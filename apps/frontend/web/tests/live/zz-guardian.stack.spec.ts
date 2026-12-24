@@ -95,6 +95,7 @@ for (const { width, role, index } of widths) {
     await expect(guardian.getByRole("region", { name: "Tabungan" })).toContainText(
       `Saldo tabungan${await balanceAtSchool(browser, unit, child.accountId)}`,
     );
+    await writesWithTeacher(browser, guardian, unit, child, width);
     const students = await guardian.request.get("/api/v1/people/students", {
       headers: { "X-Unit-ID": unit },
     });
@@ -151,6 +152,81 @@ async function readsOnlyChild(page: Page, child: { name: string }, width: number
   await expect(sheet.getByText("Murid masuk lagi hari Senin.")).toBeVisible();
   await shot(page, width, "5c-pengumuman");
   await sheet.getByRole("button", { name: "Tutup" }).click();
+}
+
+/** The homeroom teacher writes first; the guardian reads it at once and answers, which waits for the service hours. */
+async function writesWithTeacher(
+  browser: Browser,
+  guardian: Page,
+  unit: string,
+  child: { name: string; guardian: string },
+  width: number,
+) {
+  const inbox = `/messaging/inbox?unit=${unit}`;
+  const question = `Besok ada kerja bakti, ${width}.`;
+  const answer = `Baik, kami datang, ${width}.`;
+  const teacher = await asRole(browser, "homeroom_4b", { width });
+  teacher.setDefaultTimeout(15_000);
+  await teacher.goto(inbox);
+  await teacher.getByRole("button", { name: "Tulis pesan" }).first().click();
+  const sheet = teacher.getByRole("dialog");
+  const search = sheet.getByRole("searchbox", { name: "Murid" });
+  await search.fill(child.name);
+  await search.press("Enter");
+  await sheet.getByRole("button", { name: new RegExp(child.name) }).click();
+  await expect(sheet.getByRole("button", { name: child.guardian })).toBeVisible();
+  await shot(teacher, width, "10-pilih-wali");
+  await sheet.getByRole("button", { name: child.guardian }).click();
+  await sheet.getByLabel("Pesan baru").fill(question);
+  await sheet.getByRole("button", { name: "Kirim" }).click();
+  await expect(sheet.getByRole("listitem")).toContainText(question);
+  await sheet.getByRole("button", { name: "Tutup" }).click();
+
+  await guardian.reload();
+  const row = guardian.getByRole("region", { name: "Pesan" }).getByRole("button");
+  await expect(row).toContainText("Baru");
+  await expect(row).toContainText(question);
+  await shot(guardian, width, "11-pesan-baru", true);
+  await row.click();
+  const conversation = guardian.getByRole("dialog");
+  await expect(
+    conversation.getByText(/Guru menerima pesan Senin–Jumat, 07.00–16.00/),
+  ).toBeVisible();
+  await conversation.getByLabel("Pesan baru").fill(answer);
+  await conversation.getByRole("button", { name: "Kirim" }).click();
+  const sent = conversation.getByRole("listitem").filter({ hasText: answer });
+  await expect(sent).toHaveCount(1);
+  const now = Date.now();
+  const inbound = await guardian.request.get("/api/v1/communication/family/messages", {
+    headers: { "X-Child-ID": await childID(guardian) },
+  });
+  const { items } = (await inbound.json()) as { items: { body: string; reachesAt: string }[] };
+  const arrives = Date.parse(items.find(({ body }) => body === answer)!.reachesAt);
+  const waits = arrives > now;
+  await expect(sent.getByText(/Sampai ke guru/)).toHaveCount(waits ? 1 : 0);
+  await shot(guardian, width, "12-percakapan-wali");
+  await gallery(guardian, width, "percakapan-wali");
+  await conversation.getByRole("button", { name: "Tutup" }).click();
+  await expect(row).not.toContainText("Baru");
+
+  // The teacher sees the answer when the school is open, and nothing of it before.
+  await teacher.goto(inbox);
+  const talk = teacher.getByRole("main").getByRole("button", { name: new RegExp(child.guardian) });
+  await expect(talk).toBeVisible();
+  await expect(talk.getByText("Baru", { exact: true })).toHaveCount(waits ? 0 : 1);
+  await shot(teacher, width, "13-daftar-percakapan");
+  await gallery(teacher, width, "daftar-percakapan");
+  await talk.click();
+  await expect(sheet.getByText(question)).toBeVisible();
+  await expect(sheet.getByText(answer)).toHaveCount(waits ? 0 : 1);
+  await shot(teacher, width, "14-percakapan-guru");
+  await gallery(teacher, width, "percakapan-guru");
+  await teacher.context().close();
+}
+
+async function childID(guardian: Page) {
+  const answer = await guardian.request.get("/api/v1/access/my-children");
+  return ((await answer.json()) as { items: { id: string }[] }).items[0]!.id;
 }
 
 async function nobodyElse(page: Page, child: string) {

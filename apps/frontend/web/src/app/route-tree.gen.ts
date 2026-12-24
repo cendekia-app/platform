@@ -70,6 +70,7 @@ import { Route as IntegrationPrivacyRouteImport } from "./routes/integration/pri
 import { Route as LmsAssignmentsRouteImport } from "./routes/lms/assignments";
 import { Route as LmsPlansRouteImport } from "./routes/lms/plans";
 import { Route as MessagingAnnouncementsRouteImport } from "./routes/messaging/announcements";
+import { Route as MessagingInboxRouteImport } from "./routes/messaging/inbox";
 import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
@@ -411,6 +412,11 @@ const MessagingAnnouncementsRoute = MessagingAnnouncementsRouteImport.update({
   path: "/messaging/announcements",
   getParentRoute: () => rootRouteImport,
 } as any);
+const MessagingInboxRoute = MessagingInboxRouteImport.update({
+  id: "/messaging/inbox",
+  path: "/messaging/inbox",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const MyAccountAppearanceRoute = MyAccountAppearanceRouteImport.update({
   id: "/my-account/appearance",
   path: "/my-account/appearance",
@@ -629,6 +635,7 @@ export interface FileRoutesByFullPath {
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
+  "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
@@ -723,6 +730,7 @@ export interface FileRoutesByTo {
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
+  "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
@@ -818,6 +826,7 @@ export interface FileRoutesById {
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
+  "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
@@ -914,6 +923,7 @@ export interface FileRouteTypes {
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
+    | "/messaging/inbox"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
@@ -1008,6 +1018,7 @@ export interface FileRouteTypes {
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
+    | "/messaging/inbox"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
@@ -1102,6 +1113,7 @@ export interface FileRouteTypes {
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
+    | "/messaging/inbox"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
@@ -1197,6 +1209,7 @@ export interface RootRouteChildren {
   LmsAssignmentsRoute: typeof LmsAssignmentsRoute;
   LmsPlansRoute: typeof LmsPlansRoute;
   MessagingAnnouncementsRoute: typeof MessagingAnnouncementsRoute;
+  MessagingInboxRoute: typeof MessagingInboxRoute;
   MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
@@ -1659,6 +1672,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof MessagingAnnouncementsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/messaging/inbox": {
+      id: "/messaging/inbox";
+      path: "/messaging/inbox";
+      fullPath: "/messaging/inbox";
+      preLoaderRoute: typeof MessagingInboxRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/my-account/appearance": {
       id: "/my-account/appearance";
       path: "/my-account/appearance";
@@ -1941,6 +1961,7 @@ const rootRouteChildren: RootRouteChildren = {
   LmsAssignmentsRoute: LmsAssignmentsRoute,
   LmsPlansRoute: LmsPlansRoute,
   MessagingAnnouncementsRoute: MessagingAnnouncementsRoute,
+  MessagingInboxRoute: MessagingInboxRoute,
   MyAccountAppearanceRoute: MyAccountAppearanceRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,

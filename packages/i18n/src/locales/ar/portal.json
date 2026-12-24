@@ -305,5 +305,13 @@
   "child_card_none": "لم يصدر أي تقرير بعد.",
   "child_card_issued": "{name}، صدر في {date}",
   "child_card_revised": "{name}، صدر في {date}، المراجعة {revision}",
-  "child_news_class": "{date}، لصف {name}"
+  "child_news_class": "{date}، لصف {name}",
+  "msg_none": "لا توجد رسائل بعد",
+  "msg_you": "أنت",
+  "msg_text": "رسالة جديدة",
+  "msg_send": "إرسال",
+  "msg_older": "عرض الرسائل السابقة",
+  "msg_held": "تصل إلى المعلم {time}",
+  "msg_hours": "يستلم المعلم الرسائل {days}، {from}–{until} {zone}. الرسالة خارج هذه الأوقات تصل عندما تفتح المدرسة.",
+  "msg_no_teacher": "لا يوجد لهذا الصف مربي صف بعد. تواصل مع المدرسة."
 }

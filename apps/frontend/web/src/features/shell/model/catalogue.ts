@@ -1662,6 +1662,8 @@ export const sections: readonly Section[] = [
         icon: ChatsCircleIcon,
         route: "/messaging/inbox",
         permission: "communication.thread",
+        actions: ["communication.message.create"],
+        flag: "communication.family_messages",
         lenses: ["kelola", "pantau", "kelas", "pribadi"],
       },
       {

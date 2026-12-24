@@ -6,6 +6,7 @@ import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 import {
   CalendarCheckIcon,
+  ChatsCircleIcon,
   MoneyIcon,
   PercentIcon,
   StudentIcon,
@@ -32,6 +33,7 @@ const icons: Record<Group, ReactNode> = {
   deposit: <WalletIcon aria-hidden />,
   debit: <PercentIcon aria-hidden />,
   attendance: <CalendarCheckIcon aria-hidden />,
+  messages: <ChatsCircleIcon aria-hidden />,
   student: <StudentIcon aria-hidden />,
 };
 

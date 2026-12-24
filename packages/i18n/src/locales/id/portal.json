@@ -305,5 +305,13 @@
   "child_card_none": "Belum ada rapor yang terbit.",
   "child_card_issued": "{name}, terbit {date}",
   "child_card_revised": "{name}, terbit {date}, revisi {revision}",
-  "child_news_class": "{date}, untuk kelas {name}"
+  "child_news_class": "{date}, untuk kelas {name}",
+  "msg_none": "Belum ada pesan",
+  "msg_you": "Anda",
+  "msg_text": "Pesan baru",
+  "msg_send": "Kirim",
+  "msg_older": "Tampilkan pesan sebelumnya",
+  "msg_held": "Sampai ke guru {time}",
+  "msg_hours": "Guru menerima pesan {days}, {from}–{until} {zone}. Pesan di luar jam itu sampai saat sekolah buka lagi.",
+  "msg_no_teacher": "Kelas ini belum punya wali kelas. Hubungi sekolah untuk bertanya."
 }

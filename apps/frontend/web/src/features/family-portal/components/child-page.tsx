@@ -4,6 +4,7 @@ import { Tags } from "@cendekia/ui/components/tag";
 
 import { ChildAnnouncements } from "./child-announcements";
 import { ChildAttendance } from "./child-attendance";
+import { ChildMessages } from "./child-messages";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildSavings } from "./child-savings";
 
@@ -20,6 +21,7 @@ export function ChildPage({ child }: { child: MyChild }) {
       </div>
       <ChildSavings child={child.id} />
       <ChildAttendance child={child.id} />
+      <ChildMessages child={child.id} />
       <ChildReportCards child={child.id} />
       <ChildAnnouncements child={child.id} />
     </div>

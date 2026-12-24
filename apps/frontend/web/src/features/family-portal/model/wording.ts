@@ -1,7 +1,12 @@
 import type { ChildDay } from "@cendekia/api-client/attendance";
+import type { ServiceHours } from "@cendekia/api-client/communication";
 import type { ChildMovementKind } from "@cendekia/api-client/finance";
+import { zoneLabel } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
+
+import { asTimeZone } from "~/lib/pin-lock";
+import { weekdaysText } from "~/lib/weekdays";
 
 export const movementName: Record<ChildMovementKind, () => string> = {
   deposit: m.ledger_kind_deposit,
@@ -23,3 +28,13 @@ export function dayMark({ status, late }: ChildDay): { label: string; tone: Badg
   if (status === "alpa") return { label: m.presence_alpa(), tone: "danger" };
   return { label: status === "sakit" ? m.presence_sakit() : m.presence_izin(), tone: "info" };
 }
+
+const clock = (time: string) => time.replace(":", ".");
+
+export const hoursText = ({ days, opensAt, closesAt, timeZone }: ServiceHours) =>
+  m.msg_hours({
+    days: weekdaysText(days),
+    from: clock(opensAt),
+    until: clock(closesAt),
+    zone: zoneLabel[asTimeZone(timeZone)],
+  });

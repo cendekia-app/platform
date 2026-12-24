@@ -2,9 +2,9 @@ import type { FamilyAnnouncement } from "@cendekia/api-client/communication";
 import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { MegaphoneIcon } from "@phosphor-icons/react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { childAnnouncementsQuery } from "../hooks/child-api";
+import { childAnnouncementsQuery, openAnnouncement } from "../hooks/child-api";
 import { MoreButton } from "./more-button";
 import { PartCard, PartNote } from "./part-card";
 import { ReaderRow } from "./reader-row";
@@ -15,7 +15,13 @@ const aboutOf = ({ publishedAt, classGroupName }: FamilyAnnouncement) => {
 };
 
 export function ChildAnnouncements({ child }: { child: string }) {
-  const query = useInfiniteQuery(childAnnouncementsQuery(child));
+  const client = useQueryClient();
+  const options = childAnnouncementsQuery(child);
+  const query = useInfiniteQuery(options);
+  const { mutate: open } = useMutation({
+    mutationFn: (id: string) => openAnnouncement(child, id),
+    onSuccess: () => client.invalidateQueries({ queryKey: options.queryKey }),
+  });
   return (
     <PartCard title={m.nav_announcements()} icon={<MegaphoneIcon />} query={query}>
       {({ items }) => (
@@ -25,7 +31,13 @@ export function ChildAnnouncements({ child }: { child: string }) {
           ) : (
             <ul className="divide-y divide-border">
               {items.map((item) => (
-                <ReaderRow key={item.id} title={item.title} about={aboutOf(item)}>
+                <ReaderRow
+                  key={item.id}
+                  title={item.title}
+                  about={aboutOf(item)}
+                  isNew={!item.opened}
+                  onOpen={() => !item.opened && open(item.id)}
+                >
                   <p className="wrap-anywhere whitespace-pre-line">{item.body}</p>
                 </ReaderRow>
               ))}

@@ -1,6 +1,12 @@
 import { ApiError } from "@cendekia/api-client";
 import { getChildAttendance } from "@cendekia/api-client/attendance";
-import { listChildAnnouncements } from "@cendekia/api-client/communication";
+import {
+  listChildAnnouncements,
+  listTeacherMessages,
+  markTeacherMessagesSeen,
+  openChildAnnouncement,
+  sendTeacherMessage,
+} from "@cendekia/api-client/communication";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -14,6 +20,10 @@ vi.mock("@cendekia/api-client/attendance", () => ({
 }));
 vi.mock("@cendekia/api-client/communication", () => ({
   listChildAnnouncements: vi.fn<typeof listChildAnnouncements>(),
+  listTeacherMessages: vi.fn<typeof listTeacherMessages>(),
+  markTeacherMessagesSeen: vi.fn<typeof markTeacherMessagesSeen>(),
+  openChildAnnouncement: vi.fn<typeof openChildAnnouncement>(),
+  sendTeacherMessage: vi.fn<typeof sendTeacherMessage>(),
 }));
 vi.mock("@cendekia/api-client/finance", () => ({
   getChildSavings: vi.fn<typeof getChildSavings>(),
@@ -37,6 +47,25 @@ const move = (id: string, amount: number, balanceAfter: number) => ({
   amount,
   balanceAfter,
 });
+const done = { status: 204 as const, data: undefined, headers: new Headers() };
+const answer = {
+  id: "g2",
+  author: "teacher" as const,
+  body: "Silakan, Bu.",
+  sentAt: "2027-01-08T03:00:00.123456Z",
+  reachesAt: "2027-01-08T03:00:00.123456Z",
+};
+const inbox = {
+  teacherName: "Guru Contoh",
+  new: true,
+  serviceHours: {
+    days: [1, 2, 3, 4, 5],
+    opensAt: "07:00",
+    closesAt: "16:00",
+    timeZone: "Asia/Makassar",
+  },
+  items: [answer, { ...answer, id: "g1", author: "guardian" as const, body: "Izin bertanya" }],
+};
 const day = (date: string, status: "hadir" | "alpa", late = false) => ({ day: date, status, late });
 
 beforeEach(() => {
@@ -61,10 +90,20 @@ beforeEach(() => {
   vi.mocked(listChildAnnouncements).mockResolvedValue(
     ok({
       items: [
-        { id: "a1", title: "Libur", body: "Senin libur.", publishedAt: "2027-01-10T02:00:00Z" },
+        {
+          id: "a1",
+          title: "Libur",
+          body: "Senin libur.",
+          publishedAt: "2027-01-10T02:00:00Z",
+          opened: false,
+        },
       ],
     }),
   );
+  vi.mocked(listTeacherMessages).mockResolvedValue(ok(inbox));
+  vi.mocked(markTeacherMessagesSeen).mockResolvedValue(done);
+  vi.mocked(openChildAnnouncement).mockResolvedValue(done);
+  Element.prototype.scrollIntoView = vi.fn<Element["scrollIntoView"]>();
 });
 afterEach(() => vi.resetAllMocks());
 
@@ -78,7 +117,7 @@ const open = () =>
   );
 const part = (name: string) => within(screen.getByRole("region", { name }));
 
-it("asks for the four parts of this child and never through the browser's cache", async () => {
+it("asks for every part of this child and never through the browser's cache", async () => {
   open();
   expect(await part("Tabungan").findByText("Setoran")).toBeVisible();
   const about = { cache: "no-store", headers: { "X-Child-ID": "c1" } };
@@ -131,4 +170,53 @@ it("opens an announcement in full", async () => {
   open();
   fireEvent.click(await part("Pengumuman").findByRole("button", { name: /Libur/ }));
   expect(await screen.findByRole("dialog")).toHaveTextContent("Senin libur.");
+});
+
+it("marks an announcement as opened once the guardian reads it", async () => {
+  open();
+  const row = await part("Pengumuman").findByRole("button", { name: /Libur/ });
+  expect(row).toHaveTextContent("Baru");
+  expect(openChildAnnouncement).not.toHaveBeenCalled();
+  fireEvent.click(row);
+  await waitFor(() =>
+    expect(openChildAnnouncement).toHaveBeenCalledExactlyOnceWith("a1", expect.anything()),
+  );
+});
+
+it("opens the conversation, says when the teacher reads, and tells the server how far it was shown", async () => {
+  open();
+  const row = await part("Pesan").findByRole("button", { name: /Guru Contoh/ });
+  expect(row).toHaveTextContent("Baru");
+  expect(markTeacherMessagesSeen).not.toHaveBeenCalled();
+  fireEvent.click(row);
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByLabelText("Pesan baru")).toHaveAccessibleDescription(
+    /Senin–Jumat, 07\.00–16\.00 WITA/,
+  );
+  expect(
+    sheet.getAllByRole("listitem").map((item) => item.querySelector("p")?.textContent),
+  ).toEqual(["Izin bertanya", "Silakan, Bu."]);
+  await waitFor(() =>
+    expect(markTeacherMessagesSeen).toHaveBeenCalledExactlyOnceWith(
+      { until: "2027-01-08T03:00:00.123456Z" },
+      expect.anything(),
+    ),
+  );
+});
+
+it("keeps the text and its key when sending gets no answer", async () => {
+  open();
+  fireEvent.click(await part("Pesan").findByRole("button", { name: /Guru Contoh/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  const field = sheet.getByLabelText("Pesan baru");
+  fireEvent.change(field, { target: { value: "Anak saya sakit" } });
+  vi.mocked(sendTeacherMessage).mockRejectedValueOnce(new TypeError("offline"));
+  fireEvent.click(sheet.getByRole("button", { name: "Kirim" }));
+  expect(await sheet.findByText("Belum ada konfirmasi. Coba lagi.")).toBeVisible();
+  expect(field).toHaveValue("Anak saya sakit");
+  vi.mocked(sendTeacherMessage).mockResolvedValueOnce({ ...ok(answer), status: 201 });
+  fireEvent.click(sheet.getByRole("button", { name: "Kirim" }));
+  await waitFor(() => expect(field).toHaveValue(""));
+  const [first, second] = vi.mocked(sendTeacherMessage).mock.calls;
+  expect(second).toEqual(first);
 });

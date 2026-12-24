@@ -1,8 +1,16 @@
 import { getChildAttendance } from "@cendekia/api-client/attendance";
-import { listChildAnnouncements } from "@cendekia/api-client/communication";
+import {
+  listChildAnnouncements,
+  listTeacherMessages,
+  markTeacherMessagesSeen,
+  openChildAnnouncement,
+  sendTeacherMessage,
+} from "@cendekia/api-client/communication";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+
+import { ok } from "~/api/desk-requests";
 
 import { joinPages, orAbsent } from "../model/part";
 
@@ -67,3 +75,36 @@ export const childReportCardsQuery = (child: string) =>
         return result.data;
       }),
   });
+
+/** Asks again while the page is open, so an answer appears without a reload. */
+const askAgain = 30_000;
+
+export const childMessagesQuery = (child: string) =>
+  infiniteQueryOptions({
+    queryKey: key(child, "messages"),
+    queryFn: ({ pageParam }) =>
+      orAbsent(async () => {
+        const page = pageParam ? { cursor: pageParam, limit: nextPage } : { limit: nextPage };
+        const result = await listTeacherMessages(page, about(child));
+        if (result.status !== 200) throw new Error("listTeacherMessages");
+        return result.data;
+      }),
+    initialPageParam: "",
+    getNextPageParam: (last) => ("absent" in last ? undefined : last.nextCursor),
+    select: joinPages,
+    refetchInterval: askAgain,
+  });
+
+export const sendMessage = (child: string, idempotencyKey: string, body: string) =>
+  ok(
+    sendTeacherMessage(
+      { body },
+      { headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey } },
+    ),
+  );
+
+export const showedMessages = (child: string, until: string) =>
+  markTeacherMessagesSeen({ until }, about(child));
+
+export const openAnnouncement = (child: string, id: string) =>
+  openChildAnnouncement(id, about(child));

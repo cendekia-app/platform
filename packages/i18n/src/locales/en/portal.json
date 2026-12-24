@@ -305,5 +305,13 @@
   "child_card_none": "No report card published yet.",
   "child_card_issued": "{name}, issued {date}",
   "child_card_revised": "{name}, issued {date}, revision {revision}",
-  "child_news_class": "{date}, for class {name}"
+  "child_news_class": "{date}, for class {name}",
+  "msg_none": "No messages yet",
+  "msg_you": "You",
+  "msg_text": "New message",
+  "msg_send": "Send",
+  "msg_older": "Show earlier messages",
+  "msg_held": "Reaches the teacher {time}",
+  "msg_hours": "The teacher gets messages {days}, {from}–{until} {zone}. A message outside these hours arrives when the school opens again.",
+  "msg_no_teacher": "This class has no homeroom teacher yet. Contact the school with your question."
 }

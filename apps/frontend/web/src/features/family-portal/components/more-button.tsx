@@ -6,6 +6,7 @@ import { errorMessage } from "~/api/errors";
 /** Loads the next page of a part, and says why when that failed. */
 export function MoreButton({
   query,
+  label = m.deposit_more(),
 }: {
   query: {
     hasNextPage: boolean;
@@ -14,6 +15,7 @@ export function MoreButton({
     error: unknown;
     fetchNextPage: () => unknown;
   };
+  label?: string;
 }) {
   if (!query.hasNextPage) return null;
   return (
@@ -28,7 +30,7 @@ export function MoreButton({
         disabled={query.isFetchingNextPage}
         onClick={() => void query.fetchNextPage()}
       >
-        {m.deposit_more()}
+        {label}
       </Button>
     </div>
   );

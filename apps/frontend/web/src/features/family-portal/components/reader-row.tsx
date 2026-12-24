@@ -1,8 +1,11 @@
+import { m } from "@cendekia/i18n/messages";
+import { Badge } from "@cendekia/ui/components/badge";
 import {
   Sheet,
   SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -14,20 +17,29 @@ import type { ReactNode } from "react";
 export function ReaderRow({
   title,
   about,
+  isNew = false,
+  onOpen,
+  foot,
   children,
 }: {
   title: string;
   about: string;
+  /** The guardian has not opened it yet. */
+  isNew?: boolean;
+  onOpen?: () => void;
+  /** What stays in view under the text, such as an answer. */
+  foot?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <li>
-      <Sheet>
+      <Sheet onOpenChange={(open) => open && onOpen?.()}>
         <SheetTrigger className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg py-2.5 text-left outline-none hover:bg-subtle focus-visible:shadow-focus">
-          <span className="min-w-0">
+          <span className="min-w-0 flex-1">
             <span className="block font-medium wrap-anywhere">{title}</span>
-            <span className="block text-sm text-muted-foreground">{about}</span>
+            <span className="line-clamp-1 text-sm text-muted-foreground">{about}</span>
           </span>
+          {isNew && <Badge tone="info">{m.portal_new()}</Badge>}
           <CaretRightIcon aria-hidden className="shrink-0 text-muted-foreground" />
         </SheetTrigger>
         <SheetContent width="lg">
@@ -36,6 +48,7 @@ export function ReaderRow({
             <SheetDescription>{about}</SheetDescription>
           </SheetHeader>
           <SheetBody>{children}</SheetBody>
+          {foot && <SheetFooter>{foot}</SheetFooter>}
         </SheetContent>
       </Sheet>
     </li>
