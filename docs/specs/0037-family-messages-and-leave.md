@@ -1,18 +1,21 @@
-# 0037. Family messages and announcement read status
+# 0037. Family messages, announcement read status and leave notices
 
 Status: Adopted for build under Fariz's delegation, 2026-12-24; awaiting his review
 Owner: Fariz
 Lane: 3
 Release: v0.4.0
-Epics: EP-29, EP-31
-Modules: communication, access, auth, roster, people, setting, audit, apps/frontend/web
-Depends on: 0005 (permissions), 0009 (audit), 0010 (policies), 0034 (announcements), 0036 (guardian accounts)
+Epics: EP-28, EP-29, EP-31
+Modules: communication, attendance, access, auth, roster, people, setting, audit, apps/frontend/web
+Depends on: 0005 (permissions), 0009 (audit), 0010 (policies), 0022 (attendance), 0034 (announcements), 0036 (guardian accounts)
 Updated: 2026-12-24
 
 ## Objective
 
 A guardian and the homeroom teacher of their child write to each other in Cendekia, without giving out a phone number.
 The teacher gets messages during the hours the school set. The school sees how many guardians opened an announcement.
+
+A guardian tells the school that the child is sick or away, and the teacher finds it in the register of that day. A day
+recorded as _Alpa_ (unexcused) shows up in the portal, so the guardian can explain it while it can still be corrected.
 
 ## Evidence and assumptions
 
@@ -26,6 +29,12 @@ The teacher gets messages during the hours the school set. The school sees how m
   within a school year, so nobody new could read the old messages. This slice keeps one conversation per class.
 - 0023 BR-003 counts service hours in Western Indonesia Time. A school in Makassar or Jayapura means its own clock, so
   this slice uses the time zone of the unit.
+- Schools set their own rules for a letter. Published rules ask for a doctor's letter after two days, after three days, or
+  accept one day from a parent. They agree that a day without word counts as _Alpa_
+  ([one example](https://sdn-kranggan2.mojokertokota.go.id/assets/upload/files/Tatatertib.pdf)). Cendekia therefore
+  carries the word of the guardian and leaves the judgement to the teacher. It approves and refuses nothing.
+- 0022 UX-001 opens every pupil as `Belum diisi`. A teacher who then uses `Tandai sisanya hadir` would mark a sick child
+  present, so a pupil with a notice opens with the mark the guardian named (FR-014).
 
 ## Non-Goals
 
@@ -34,6 +43,8 @@ The teacher gets messages during the hours the school set. The school sees how m
   exists or the school has agreed in writing who handles a complaint.
 - Attachments, group conversations, surveys, templates, and messages to anyone but the homeroom teacher.
 - Showing the other person whether their message was read.
+- A photo of a doctor's letter with a leave notice. The school asks for it as it does today.
+- Leave for staff, and notices outside Cendekia about an absence (0022 FR-005 stays for that).
 
 ## Requirements
 
@@ -65,10 +76,25 @@ The teacher gets messages during the hours the school set. The school sees how m
 - FR-010: When somebody who may change a published announcement opens it, communication shall show how many guardians
   opened it. It names nobody.
 
+### Leave notices
+
+- FR-012: When a guardian sends a notice for their child, attendance shall store the kind (_Sakit_ or _Izin_), the first
+  and last day and the reason at once. The same key twice keeps one notice.
+- FR-013: When a guardian cancels a notice of their own before its last day has passed, attendance shall stop using it. A
+  register that was already sent stays as it is.
+- FR-014: When a teacher opens a register that was not sent yet, attendance shall name the notice for each pupil it
+  covers, and the form starts with that mark. The teacher can change it. Nothing is recorded until they send it.
+- FR-015: When a homeroom teacher or the principal opens the notices, attendance shall list those of the classes they may
+  open, with the days that are recorded as _Alpa_ and can still be corrected.
+- FR-016: When the newest register records a child as _Alpa_ within the last 14 days and the guardian has no notice for
+  that day, attendance shall point the guardian to that day. It stops when the mark is corrected or a notice is sent.
+- FR-017: Only the guardian who wrote a notice, the homeroom teacher of the child's class and the principal shall read its
+  reason. The other guardian of the child does not.
+
 ### Audit
 
-- FR-011: When a message is sent or a teacher reads a conversation, communication shall record it in the audit log
-  without the text.
+- FR-011: When a message is sent, a teacher reads a conversation, a notice is sent or cancelled, or staff read notices,
+  the module shall record it in the audit log without the text.
 
 ## Business Rules
 
@@ -77,6 +103,9 @@ The teacher gets messages during the hours the school set. The school sees how m
   not clickable.
 - BR-003: Service hours come from the policies below, in the time zone of the unit. A closed date wins over a weekday.
 - BR-004: That somebody opened an announcement proves neither consent nor agreement.
+- BR-005: A notice starts at most 14 days ago and at most 90 days ahead, and covers at most 31 days.
+- BR-006: When several notices cover one day, the newest one that is not cancelled counts.
+- BR-007: A reason is 1 to 500 characters of plain text. It may hold health data, so the register shows the kind only.
 
 | Policy                               | Type        | Default |
 | ------------------------------------ | ----------- | ------- |
@@ -97,6 +126,9 @@ The teacher gets messages during the hours the school set. The school sees how m
 - UX-003: The teacher's page `Percakapan` lists conversations, the newest first, with the child, the guardian and the
   class, and `Tugas` counts the ones with a new message.
 - UX-004: When sending fails, the text stays in the field and the same key is used again.
+- UX-005: The portal puts a day recorded as `Alpa` at the top of the child's page and marks the child in the list. The
+  button there opens the form with that day filled in.
+- UX-006: The page `Presensi` lists `Surat izin`, the ones to check first, and `Tugas` counts those.
 
 ## Contract
 
@@ -111,9 +143,16 @@ The teacher gets messages during the hours the school set. The school sees how m
 | `sendTeacherMessage`       | POST /communication/family/messages                | `communication.message.create`    | child |
 | `markTeacherMessagesSeen`  | POST /communication/family/messages/seen           | `communication.message.read`      | child |
 | `openChildAnnouncement`    | POST /communication/family/announcements/{id}/open | `communication.announcement.read` | child |
+| `listChildLeaveNotices`    | GET /attendance/family/leave-notices               | `attendance.leave_notice.read`    | child |
+| `createChildLeaveNotice`   | POST /attendance/family/leave-notices              | `attendance.leave_notice.create`  | child |
+| `cancelChildLeaveNotice`   | POST /attendance/family/leave-notices/{id}/cancel  | `attendance.leave_notice.cancel`  | child |
+| `listLeaveNotices`         | GET /attendance/leave-notices                      | `attendance.leave_notice.read`    | unit  |
+
+`getAttendanceRegisterPreview` names the notice of a pupil and `getChildAttendance` the unexplained days.
 
 A teacher names a conversation by child and guardian, so writing the first message needs no separate step. Messages are
-behind the flag `communication.family_messages`, announcements behind `communication.announcements`; both are off.
+behind the flag `communication.family_messages`, announcements behind `communication.announcements`, leave
+notices behind `attendance.leave_notices`, which also needs `attendance.daily_register`; all are off.
 
 ## Acceptance criteria
 
@@ -130,3 +169,12 @@ behind the flag `communication.family_messages`, announcements behind `communica
   number.
 - AC-007 (BR-003): the next opening is right across weekends, closed dates and the unit's time zone.
 - AC-008: a guardian and a teacher finish the exchange on the live stack at 360 and 1280 px.
+- AC-009 (FR-012, FR-014): a guardian sends a notice for today; the teacher's register opens with that mark, is sent, and
+  the guardian sees the mark.
+- AC-010 (FR-015, FR-016): a child recorded as _Alpa_ is shown to the guardian; after their notice the teacher finds the
+  day to check, corrects it, and both signals disappear.
+- AC-011 (FR-017): the other guardian, another family, another class's teacher, the operator and another unit get no
+  notice; as `cendekia_family` the database returns none either.
+- AC-012 (FR-012, FR-013, BR-005, BR-006): a repeated send keeps one notice; a cancelled notice, days out of range and
+  a notice of somebody else are refused; the newest notice counts.
+- AC-013: a guardian and a teacher finish the exchange about an absence on the live stack at 360 and 1280 px.
