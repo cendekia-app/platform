@@ -125,7 +125,7 @@ func problem(err error) error {
 			return &app.ProblemDetails{Type: "https://cendekia.app/problems/" + v.e.Error(), Title: v.title, Status: v.status}
 		}
 	}
-	return app.Problem(503, "Impor belum tersedia", nil)
+	return app.Failure(503, "Impor belum tersedia", err)
 }
 
 func view(i a.Import) Import {

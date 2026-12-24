@@ -156,6 +156,7 @@ func humaConfig(title, serverURL string) huma.Config {
 	cfg := huma.DefaultConfig(title, apiVersion)
 	cfg.OpenAPIPath, cfg.DocsPath, cfg.SchemasPath = "", "", ""
 	cfg.CreateHooks = nil
+	cfg.Transformers = append(cfg.Transformers, logFailure)
 	if serverURL != "" {
 		cfg.Servers = []*huma.Server{{URL: serverURL}}
 	}

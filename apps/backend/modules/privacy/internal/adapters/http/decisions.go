@@ -38,7 +38,7 @@ func decisionProblem(err error) error {
 	}
 	var p application.Problem
 	if !errors.As(err, &p) || titles[p] == "" {
-		return app.Problem(503, "Persetujuan belum bisa dicatat. Coba lagi sebentar lagi.", nil)
+		return app.Failure(503, "Persetujuan belum bisa dicatat. Coba lagi sebentar lagi.", err)
 	}
 	status := 422
 	if p == application.MissingRoles {
