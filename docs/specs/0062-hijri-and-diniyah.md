@@ -44,7 +44,7 @@ Islamic school can show the Hijri date beside the calendar and on what it prints
 
 ### Hijri dates
 
-- FR-001: When the principal sets the Hijri calendar of the school to the ministry's, one day earlier or one day later,
+- FR-001: When the office or the principal sets the Hijri calendar of the school to the ministry's, one day earlier or one day later,
   setting shall keep it as a policy with its first day. It starts as not shown.
 - FR-002: While the policy shows Hijri dates, the calendar page shall show the Hijri day in every cell, the Hijri months
   above the grid and the full Hijri date of a picked day.

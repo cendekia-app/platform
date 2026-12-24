@@ -16,6 +16,8 @@ export interface School {
   preschool: string;
   /** An MI of its own foundation, with the classes MI 5 and MI 6. */
   madrasah: string;
+  /** An MDT Ula of its own foundation, with the classes Ula 1 and Ula 2. */
+  diniyah: string;
   guardianPin: string;
 }
 
@@ -46,7 +48,12 @@ export type Role =
   | "mi_operator"
   | "mi_teacher"
   | "mi_guardian"
-  | "mi_second_guardian";
+  | "mi_second_guardian"
+  | "mdt_operator"
+  | "mdt_teacher"
+  | "mdt_principal"
+  | "mdt_guardian"
+  | "mdt_second_guardian";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];
