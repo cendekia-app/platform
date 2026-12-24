@@ -230,7 +230,7 @@ func (s session) Entries(ctx context.Context, report value.ID) (map[value.ID]d.E
 
 func (s session) SaveEntries(ctx context.Context, report value.ID, entries []d.Entry) error {
 	for _, e := range entries {
-		activities, err := json.Marshal(slices.Concat([]d.Activity{}, e.Activities))
+		activities, err := json.Marshal(append([]d.Activity{}, e.Activities...))
 		if err != nil {
 			return failed("save report entry", err)
 		}

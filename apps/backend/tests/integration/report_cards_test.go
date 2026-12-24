@@ -126,7 +126,11 @@ func (w reportWorld) scored(who, teaching string) []string {
 func (w reportWorld) entries(note string) string {
 	items := make([]string, 0, 3)
 	for _, p := range []string{"a1", "a2", "desk"} {
-		items = append(items, fmt.Sprintf(`{"studentId":"%s","sick":1,"excused":0,"unexcused":0,"note":"%s","cocurricular":"","activities":[{"name":"Pramuka","remark":"Aktif"}],"height":152.5}`, w.students[p], note))
+		activities := `[{"name":"Pramuka","remark":"Aktif"}]`
+		if p == "desk" {
+			activities = "[]" // most pupils have none
+		}
+		items = append(items, fmt.Sprintf(`{"studentId":"%s","sick":1,"excused":0,"unexcused":0,"note":"%s","cocurricular":"","activities":%s,"height":152.5}`, w.students[p], note, activities))
 	}
 	return `{"items":[` + strings.Join(items, ",") + `]}`
 }
@@ -287,6 +291,11 @@ func TestReportCardsAreIssuedOnce(t *testing.T) {
 	w.must(w.write(w.home, "POST", art, "/submit", ""), 200)
 	w.refused(w.write(w.head, "POST", report, "/publish", ""), 409, "report-state")
 	drafts := rows(w.must(w.call(w.home, "GET", report+"/cards", ""), 200), "items")
+	for _, c := range drafts {
+		if _, list := c["content"].(map[string]any)["activities"].([]any); !list {
+			t.Fatalf("a pupil without activities needs an empty list: %v", c["content"])
+		}
+	}
 	if len(drafts) != 3 || drafts[0]["revision"] != float64(0) || drafts[0]["issuedOn"] != nil {
 		t.Errorf("drafts: %v", drafts)
 	}

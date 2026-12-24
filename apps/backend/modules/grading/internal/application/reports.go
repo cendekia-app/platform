@@ -393,7 +393,7 @@ func (w *classWork) compose(ctx context.Context, tx Session) ([]d.Card, error) {
 			SchoolName: head.Name, SchoolNumber: head.Number, Address: head.Address, Principal: head.Principal, Homeroom: w.homeroom,
 			Name: p.Pupil.Name, NIS: p.Pupil.NIS, NISN: p.Pupil.NISN,
 			ClassName: sheet.Class.Name, Phase: d.Phase(head.Level, sheet.Class.Grade), SchoolYear: sheet.Term.YearName, Semester: sheet.Term.Number,
-			Subjects: slices.Concat([]d.CardSubject{}, subjects[i]), Cocurricular: e.Cocurricular, Activities: slices.Concat([]d.Activity{}, e.Activities),
+			Subjects: append([]d.CardSubject{}, subjects[i]...), Cocurricular: e.Cocurricular, Activities: append([]d.Activity{}, e.Activities...),
 			Sick: count(e.Sick), Excused: count(e.Excused), Unexcused: count(e.Unexcused), Note: e.Note, Height: d.Tenths(e.Height), Weight: d.Tenths(e.Weight),
 		}}
 	}
