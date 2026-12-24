@@ -9,9 +9,9 @@ import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Field } from "@cendekia/ui/components/field";
 import { Notice } from "@cendekia/ui/components/notice";
 import { Textarea } from "@cendekia/ui/components/textarea";
-import { PaperPlaneTiltIcon } from "@phosphor-icons/react";
+import { NotebookIcon, PaperPlaneTiltIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
@@ -54,7 +54,7 @@ function Diary({ unit, group, day, onDirty }: Props) {
   if (query.data) return <DiaryDay unit={unit} diary={query.data} onDirty={onDirty} />;
   return (
     <Card>
-      <CardHeader title={group.name} description={longDay(day)} />
+      <CardHeader icon={<NotebookIcon />} title={group.name} description={longDay(day)} />
       <ListState query={query} explain={errorMessage}>
         {() => null}
       </ListState>
@@ -81,7 +81,6 @@ function DiaryDay({
     return () => report(false);
   }, [dirty]);
   const editable = diary.canWrite;
-  const close = () => send(false);
   const sendable = editable && !diary.sentAt && diary.pupils.length > 0 && (
     <Button variant="primary" className="pointer-coarse:min-h-11" onClick={() => send(true)}>
       <PaperPlaneTiltIcon aria-hidden />
@@ -90,39 +89,12 @@ function DiaryDay({
   );
   return (
     <>
-      <Card>
-        <CardHeader
-          title={diary.classGroupName}
-          description={longDay(diary.day)}
-          actions={
-            <>
-              <Badge tone={diary.sentAt ? "success" : "neutral"}>
-                {diary.sentAt
-                  ? m.note_sent_at({ time: formatDateTime(new Date(diary.sentAt)) })
-                  : m.note_draft()}
-              </Badge>
-              {sendable && <span className="contents max-sm:hidden">{sendable}</span>}
-            </>
-          }
-        />
-        <CardBody>
-          {editable ? (
-            <Field label={m.note_activity()} hint={m.note_activity_hint()}>
-              <Textarea
-                className="min-h-28"
-                maxLength={2000}
-                value={activityOf(diary, edits)}
-                onChange={(event) => typed.writeActivity(event.target.value)}
-              />
-            </Field>
-          ) : (
-            <p className="max-w-prose whitespace-pre-line">{diary.activity || m.note_none()}</p>
-          )}
-        </CardBody>
-      </Card>
-      {diary.day <= diary.today && !editable && !diary.activity && (
-        <Notice title={m.note_closed()} />
-      )}
+      <Activity
+        diary={diary}
+        text={activityOf(diary, edits)}
+        action={sendable}
+        onChange={typed.writeActivity}
+      />
       <Card>
         <CardHeader title={m.note_children()} description={m.note_children_hint()} />
         {diary.pupils.length === 0 ? (
@@ -143,28 +115,91 @@ function DiaryDay({
       </Card>
       {editable && dirty && <SaveBar work={work} action={m.note_save()} />}
       {sendable && !dirty && <ActionDock>{sendable}</ActionDock>}
-      {sending && typed.empty && (
-        <MissingDialog
-          title={m.note_send_needs()}
-          lines={[m.note_activity_hint()]}
-          onClose={close}
-        />
-      )}
-      {sending && !typed.empty && (
-        <AskDialog
-          title={m.note_send_ask()}
-          about={m.note_send_about()}
-          action={m.note_send()}
-          send={typed.send}
-          onDone={(next) => {
-            typed.saved(next);
-            close();
-            toast.success(m.note_sent());
-          }}
-          onClose={close}
-        />
-      )}
+      {sending && <SendDialog typed={typed} onClose={() => send(false)} />}
     </>
+  );
+}
+
+/** What the class did that day, and whether the guardians have it yet. */
+function Activity({
+  diary,
+  text,
+  action,
+  onChange,
+}: {
+  diary: ClassDiary;
+  text: string;
+  action: ReactNode;
+  onChange: (text: string) => void;
+}) {
+  const { canWrite, sentAt, activity } = diary;
+  const closed = diary.day <= diary.today && !canWrite && !activity;
+  return (
+    <>
+      <Card>
+        <CardHeader
+          icon={<NotebookIcon />}
+          title={diary.classGroupName}
+          description={longDay(diary.day)}
+          actions={
+            <>
+              <Badge tone={sentAt ? "success" : "neutral"}>
+                {sentAt
+                  ? m.note_sent_at({ time: formatDateTime(new Date(sentAt)) })
+                  : m.note_draft()}
+              </Badge>
+              {action && <span className="contents max-sm:hidden">{action}</span>}
+            </>
+          }
+        />
+        <CardBody>
+          {canWrite ? (
+            <Field label={m.note_activity()} hint={m.note_activity_hint()}>
+              <Textarea
+                className="min-h-28"
+                maxLength={2000}
+                value={text}
+                onChange={(event) => onChange(event.target.value)}
+              />
+            </Field>
+          ) : (
+            <p className="max-w-prose whitespace-pre-line">{activity || m.note_none()}</p>
+          )}
+        </CardBody>
+      </Card>
+      {closed && <Notice title={m.note_closed()} />}
+    </>
+  );
+}
+
+function SendDialog({
+  typed,
+  onClose,
+}: {
+  typed: ReturnType<typeof useDiary>;
+  onClose: () => void;
+}) {
+  if (typed.empty)
+    return (
+      <MissingDialog
+        title={m.note_send_needs()}
+        lines={[m.note_activity_hint()]}
+        onClose={onClose}
+      />
+    );
+  return (
+    <AskDialog
+      title={m.note_send_ask()}
+      about={m.note_send_about()}
+      action={m.note_send()}
+      send={typed.send}
+      onDone={(next) => {
+        typed.saved(next);
+        onClose();
+        toast.success(m.note_sent());
+      }}
+      onClose={onClose}
+    />
   );
 }
 
@@ -199,7 +234,7 @@ function ChildNote({
     <li className="grid gap-3 px-5 py-4 text-sm @2xl:grid-cols-[13rem_minmax(0,1fr)] @2xl:gap-5">
       <span className="font-medium @2xl:pt-2">{name}</span>
       <div className="flex flex-col gap-3">
-        <div className="grid gap-3 @xl:grid-cols-2">
+        <div className="grid gap-3 @4xl:grid-cols-2">
           <TapChoice
             label={m.meal_label()}
             of={name}

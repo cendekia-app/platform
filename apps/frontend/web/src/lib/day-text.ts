@@ -9,3 +9,5 @@ export const longDay = (day: string) => formatDate(noon(day), { weekday: true })
 export const shortDay = (day: string) => formatDate(noon(day), { weekday: true, month: "short" });
 /** "11 Januari 2027". */
 export const plainDay = (day: string) => formatDate(noon(day));
+/** "11 Jan 2027", for a narrow column. */
+export const shortPlainDay = (day: string) => formatDate(noon(day), { month: "short" });

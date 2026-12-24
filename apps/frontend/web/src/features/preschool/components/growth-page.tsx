@@ -5,7 +5,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { DataList, type DataColumn } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
-import { PlusIcon } from "@phosphor-icons/react";
+import { PlantIcon, PlusIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { parseAsString, useQueryState } from "nuqs";
 import { useState } from "react";
@@ -16,7 +16,7 @@ import type { Semester } from "~/api/semesters";
 import { ListState } from "~/components/directory/directory-card";
 import { SemesterSelect } from "~/components/forms/semester-select";
 import { useSemester } from "~/hooks/use-semester";
-import { plainDay } from "~/lib/day-text";
+import { shortPlainDay } from "~/lib/day-text";
 
 import { keys, preschoolApi } from "../hooks/preschool-api";
 import { aspects, missingAspects, overlookedFirst } from "../model/aspects";
@@ -88,7 +88,7 @@ function Growth(props: Props) {
   if (query.data) return <Observed {...props} growth={query.data} />;
   return (
     <Card>
-      <CardHeader title={group.name} />
+      <CardHeader icon={<PlantIcon />} title={group.name} />
       <ListState query={query} explain={errorMessage}>
         {() => null}
       </ListState>
@@ -125,6 +125,7 @@ function Observed({ unit, group, semester, today, growth }: Props & { growth: Cl
     <>
       <Card>
         <CardHeader
+          icon={<PlantIcon />}
           title={group.name}
           description={semester.name}
           actions={
@@ -152,7 +153,7 @@ function Observed({ unit, group, semester, today, growth }: Props & { growth: Cl
               cells: [
                 <PupilCell key="pupil" pupil={pupil} />,
                 ...aspects.map(({ key }) => formatNumber(pupil.counts[key])),
-                pupil.lastObservedOn ? plainDay(pupil.lastObservedOn) : "–",
+                pupil.lastObservedOn ? shortPlainDay(pupil.lastObservedOn) : "–",
               ],
             }))}
           />

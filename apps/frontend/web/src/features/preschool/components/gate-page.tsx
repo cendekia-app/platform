@@ -7,7 +7,13 @@ import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { DataList, type DataColumn } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { FigureStrip } from "@cendekia/ui/components/figure-strip";
-import { ChalkboardTeacherIcon, ClockIcon, HouseIcon, SignInIcon } from "@phosphor-icons/react";
+import {
+  ChalkboardTeacherIcon,
+  ClockIcon,
+  HouseIcon,
+  SignInIcon,
+  UsersThreeIcon,
+} from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -52,7 +58,7 @@ function Gate(props: Props) {
   if (query.data) return <GateDay {...props} gate={query.data} />;
   return (
     <Card>
-      <CardHeader title={group.name} description={longDay(day)} />
+      <CardHeader icon={<UsersThreeIcon />} title={group.name} description={longDay(day)} />
       <ListState query={query} explain={errorMessage}>
         {() => null}
       </ListState>
@@ -102,6 +108,7 @@ function GateDay({ unit, group, day, today, can, gate }: Props & { gate: ClassGa
       />
       <Card>
         <CardHeader
+          icon={<UsersThreeIcon />}
           title={group.name}
           description={longDay(day)}
           actions={
