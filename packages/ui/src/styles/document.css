@@ -252,6 +252,79 @@
 .doc-schedule-none {
   background: #e5e7eb;
 }
+/*
+ * The report card, laid out like the one the ministry's e-Rapor prints: small sans type, shaded table heads, and the
+ * pupil's details repeated on top of every page.
+ */
+.doc-report {
+  font-family: "DejaVu Sans", Verdana, Arial, sans-serif;
+  font-size: 8pt;
+  line-height: 1.3;
+  padding: 14mm 19mm 12mm 20mm;
+}
+.doc-report-frame {
+  display: table;
+  width: 100%;
+  flex: 1;
+}
+.doc-report-head {
+  display: table-header-group;
+  break-inside: avoid;
+}
+.doc-report dl {
+  display: grid;
+  grid-template-columns: 27mm minmax(0, 1fr) 25mm 27mm;
+  gap: 0.6mm 0;
+  margin-bottom: 5mm;
+  padding-bottom: 3mm;
+  border-bottom: 0.75pt solid #111111;
+}
+.doc-report dd {
+  display: flex;
+  gap: 1.5mm;
+  padding-right: 4mm;
+}
+.doc-report dd::before {
+  content: ":";
+}
+.doc-report h2 {
+  margin-bottom: 3mm;
+  font-size: 10pt;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+.doc-report table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.doc-report :is(th, td) {
+  border: 0.75pt solid #111111;
+  padding: 0.8mm 1.2mm;
+  vertical-align: middle;
+}
+.doc-report thead th {
+  padding-block: 1.4mm;
+  background: #eef0f8;
+  text-align: center;
+}
+.doc-report tbody th {
+  text-align: left;
+}
+.doc-report-text {
+  text-align: justify;
+  white-space: pre-line;
+}
+.doc-report-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6mm;
+  padding-top: 1.5mm;
+  border-top: 0.75pt solid #111111;
+  font:
+    italic bold 7pt "Courier New",
+    monospace;
+}
 .doc-print {
   display: none;
 }
@@ -293,5 +366,13 @@
   }
   body.doc-printing .doc-print .doc-sheet:last-child {
     break-after: auto;
+  }
+  /* The head repeats on the next page only when no flex box holds it. */
+  body.doc-printing .doc-print .doc-report {
+    display: block;
+  }
+  /* The foot of a report card is printed in the page margin, where it can count pages. */
+  .doc-report-foot {
+    display: none;
   }
 }

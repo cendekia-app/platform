@@ -274,6 +274,8 @@ function cardOf(state: State, report: ClassReport, pupil: ReportPupil): ReportCa
     note: pupil.note,
     homeroom: report.homeroomName ?? "",
     principal: "Budi Santoso",
+    principalId: "NIP. 197001011995121001",
+    place: "Sukamaju",
     ...(pupil.height === undefined ? {} : { height: pupil.height }),
     ...(pupil.weight === undefined ? {} : { weight: pupil.weight }),
   };

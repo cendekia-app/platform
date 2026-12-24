@@ -62,6 +62,8 @@ type StaffInfo struct {
 	Email     string // staff notification address
 	ID        StaffID
 	FullName  string
+	NIP       string // empty when absent, like NUPTK
+	NUPTK     string
 	Positions []string // active in the caller's unit on the date
 }
 

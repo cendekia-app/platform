@@ -96,6 +96,8 @@ type classWork struct {
 	pupils   []Pupil
 	head     Letterhead
 	homeroom string
+	// homeroomID is the staff number under the homeroom teacher's signature.
+	homeroomID string
 }
 
 // class finds a class the caller may act on under permission.
@@ -133,6 +135,9 @@ func (s *Service) class(ctx context.Context, class, semester value.ID, permissio
 			return w, err
 		}
 		w.homeroom = names[*h]
+		if w.homeroomID, err = s.School.StaffNumber(ctx, *h, term.On); err != nil {
+			return w, err
+		}
 	}
 	return w, nil
 }
@@ -390,7 +395,7 @@ func (w *classWork) compose(ctx context.Context, tx Session) ([]d.Card, error) {
 	for i, p := range sheet.Pupils {
 		e := p.Entry
 		cards[i] = d.Card{Student: p.Pupil.ID, Semester: sheet.Term.ID, Class: sheet.Class.ID, Content: d.CardContent{
-			SchoolName: head.Name, SchoolNumber: head.Number, Address: head.Address, Principal: head.Principal, Homeroom: w.homeroom,
+			SchoolName: head.Name, SchoolNumber: head.Number, Address: head.Address, Place: head.Place, Principal: head.Principal, PrincipalID: head.PrincipalID, Homeroom: w.homeroom, HomeroomID: w.homeroomID,
 			Name: p.Pupil.Name, NIS: p.Pupil.NIS, NISN: p.Pupil.NISN,
 			ClassName: sheet.Class.Name, Phase: d.Phase(head.Level, sheet.Class.Grade), SchoolYear: sheet.Term.YearName, Semester: sheet.Term.Number,
 			Subjects: append([]d.CardSubject{}, subjects[i]...), Cocurricular: e.Cocurricular, Activities: append([]d.Activity{}, e.Activities...),

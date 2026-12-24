@@ -373,7 +373,7 @@ func (s *service) Staff(ctx context.Context, id StaffID, on value.Date) (StaffIn
 	if err != nil {
 		return StaffInfo{}, fmt.Errorf("staff %s: %w", id, err)
 	}
-	return StaffInfo{ID: st.ID, FullName: st.FullName, Email: st.Email, Positions: st.Positions(on)}, nil
+	return StaffInfo{ID: st.ID, FullName: st.FullName, Email: st.Email, NIP: st.NIP, NUPTK: st.NUPTK, Positions: st.Positions(on)}, nil
 }
 
 func (s *service) StaffNames(ctx context.Context, ids []StaffID) (map[StaffID]string, error) {

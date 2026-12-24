@@ -167,7 +167,7 @@ for (const { width, name, homeroom, teacher } of journeys) {
     await button(principal, "Lihat rapor").click();
     await expect(main(principal).getByText("Laporan Hasil Belajar")).toBeVisible();
     await expect(main(principal).getByText("Draf", { exact: true })).toBeVisible();
-    for (const group of ["Kelompok umum", "Muatan lokal"])
+    for (const group of ["Kelompok Umum", "Muatan Lokal"])
       await expect(principal.getByRole("rowheader", { name: group }).first()).toBeVisible();
     await shot(principal, width, "12-draf", true);
     await button(principal, `Kembali ke rapor ${name}`).click();
