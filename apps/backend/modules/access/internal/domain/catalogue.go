@@ -108,8 +108,23 @@ var implicit = []string{
 	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive",
 }
 
+// family are the permissions of a guardian for one child (spec 0036). They hold in a child scope only, and there nothing
+// else holds, whatever roles the account has as staff.
+var family = []string{
+	"finance.account.read", "finance.passbook.read", "attendance.guardian_day.read", "grading.report_card.read",
+	"communication.announcement.read",
+}
+
+// Family reports whether a guardian holds permission for the child of a family request.
+func Family(permission string) bool { return slices.Contains(family, permission) }
+
+// OwnChildren lets an account list its own children. An account that is no guardian gets an empty list.
+const OwnChildren = "access.mobile_child.read"
+
 // Implicit reports whether permission belongs to every signed-in account.
-func Implicit(permission string) bool { return slices.Contains(implicit, permission) }
+func Implicit(permission string) bool {
+	return permission == OwnChildren || slices.Contains(implicit, permission)
+}
 
 // unbuilt are the rows of a granted later spec whose operations do not exist yet.
 var unbuilt = []string{

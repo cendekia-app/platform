@@ -25,6 +25,9 @@ const (
 	BodyRead = "bodyRead"
 )
 
+// ChildScope registers an operation for guardians: it takes X-Child-ID and sees that child only.
+const ChildScope = "child"
+
 // flagExtensions names the OpenAPI extension that documents each flag.
 var flagExtensions = []struct{ name, ext string }{{Public, "x-public"}, {AllowUnlinked, "x-allow-unlinked"}, {BodyRead, "x-body-read"}}
 
@@ -65,7 +68,9 @@ func writesData(method string, op *huma.Operation) bool {
 // Allow is absent on the running server. Contract tests supply a scoped fake.
 type Contracts struct {
 	Global, Unit huma.API
-	Allow        func(huma.Context, string) bool
+	// Child holds the operations of guardians, each about one child (ADR 0021).
+	Child huma.API
+	Allow func(huma.Context, string) bool
 }
 
 // Stub documents the final success type but never reads or writes data.
@@ -86,8 +91,14 @@ func Handle[I, O any](c Contracts, scope, permission string, op huma.Operation, 
 	if scope == "unit" {
 		api = c.Unit
 	}
+	if scope == ChildScope {
+		api = c.Child
+	}
+	if api == nil { // a test that serves only the staff side of a module
+		return
+	}
 	public := hasFlag(&op, Public)
-	if public && scope == "unit" {
+	if public && (scope == "unit" || scope == ChildScope) {
 		panic(op.OperationID + ": a public operation cannot act on a unit")
 	}
 	if len(op.Tags) == 0 {

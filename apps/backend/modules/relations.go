@@ -22,7 +22,7 @@ import (
 
 // BindRelations runs after service construction. Each of the source modules
 // already depends on access, so the module graph cannot point back at them.
-var BindRelations = fx.Invoke(bindRelations)
+var BindRelations = fx.Invoke(bindRelations, bindFamilies)
 
 type relationInputs struct {
 	fx.In

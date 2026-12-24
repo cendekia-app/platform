@@ -108,6 +108,21 @@ type RelationSource interface {
 	ClassGroupOf(context.Context, value.ID, value.Date) (value.ID, bool, error)
 }
 
+// Family types of spec 0036. FamilySource is joined at startup, like RelationSource.
+type (
+	FamilyLink   = application.FamilyLink
+	FamilyChild  = application.FamilyChild
+	FamilySource = application.FamilySource
+)
+
+// Families tells auth which children a guardian of the scoped unit could see, before it invites or links them.
+type Families interface {
+	Visible(ctx context.Context, guardian value.ID) ([]FamilyChild, error)
+}
+
+// FamilyBinder receives the source after the modules it joins are built.
+type FamilyBinder interface{ BindFamilies(FamilySource) }
+
 // RelationBinder connects consumers that themselves require access.Service.
 type RelationBinder interface {
 	Bind(RelationSource)

@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
@@ -196,7 +197,9 @@ func (r Invitations) Accept(ctx context.Context, key string, digest [32]byte, us
 			replay = key == previous
 			return nil
 		}
-		if current != nil {
+		// A parent who joins the staff keeps their account and their link to their children (0036 FR-003).
+		promote := current != nil && a.Kind == "guardian" && a.Status == "active" && i.Board == nil && i.Purpose == "new_account"
+		if current != nil && !promote {
 			return domain.ErrAccountExists
 		}
 		foundation, err := r.Effects.Foundation(ctx, unit)
@@ -208,6 +211,13 @@ func (r Invitations) Accept(ctx context.Context, key string, digest [32]byte, us
 			a, err = r.relink(ctx, tx, i, key, user, foundation)
 			return err
 		}
+		if promote {
+			if a.FoundationID == nil || *a.FoundationID != foundation {
+				return domain.ErrAccountExists
+			}
+			a.Kind, a.StaffID, a.Version = "staff", &i.StaffID, a.Version+1
+			return r.grant(ctx, tx, i, a, key, true)
+		}
 		a = application.Account{ID: value.NewID(), Kind: "staff", Status: "active", StaffID: &i.StaffID, FoundationID: &foundation, CreatedAt: now, Version: 1}
 		if i.Board != nil {
 			if *i.Board != foundation {
@@ -215,7 +225,7 @@ func (r Invitations) Accept(ctx context.Context, key string, digest [32]byte, us
 			}
 			a.Kind, a.StaffID = "board", nil
 		}
-		return r.grant(ctx, tx, i, a, key)
+		return r.grant(ctx, tx, i, a, key, false)
 
 	})
 	if err != nil {
@@ -231,7 +241,7 @@ func (r Invitations) retireIdentity(ctx context.Context, account, unit, retire v
 	return nil
 }
 
-func (r Invitations) grant(ctx context.Context, tx pgx.Tx, i domain.Invitation, a application.Account, key string) error {
+func (r Invitations) grant(ctx context.Context, tx pgx.Tx, i domain.Invitation, a application.Account, key string, promote bool) error {
 	unit, foundation, now := i.UnitID, *a.FoundationID, a.CreatedAt
 	ctx = tenancy.WithSubject(ctx, a.ID.String())
 	subject := ctx
@@ -239,10 +249,19 @@ func (r Invitations) grant(ctx context.Context, tx pgx.Tx, i domain.Invitation, 
 	if err := db.ScopeTx(ctx, tx); err != nil {
 		return err
 	}
-	tag, err := tx.Exec(ctx, `INSERT INTO account(id,clerk_user_id,kind,staff_id,foundation_id,created_at)
+	var tag pgconn.CommandTag
+	var err error
+	if promote {
+		if err := accountScope(ctx, tx, []value.ID{a.ID}); err != nil {
+			return err
+		}
+		tag, err = tx.Exec(ctx, `UPDATE account SET kind='staff',staff_id=$2,version=$3,updated_at=$4 WHERE id=$1 AND kind='guardian' AND status='active'`, a.ID, a.StaffID, a.Version, r.Clock.Now())
+	} else {
+		tag, err = tx.Exec(ctx, `INSERT INTO account(id,clerk_user_id,kind,staff_id,foundation_id,created_at)
  VALUES($1,auth.current_clerk_user(),$2,$3,$4,$5) ON CONFLICT DO NOTHING`, a.ID, a.Kind, a.StaffID, foundation, now)
+	}
 	if err != nil {
-		return fmt.Errorf("insert account: %w", err)
+		return fmt.Errorf("save account: %w", err)
 	}
 	if tag.RowsAffected() != 1 {
 		return domain.ErrAccountExists

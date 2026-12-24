@@ -309,6 +309,10 @@ func (s *service) GuardianAuthorities(ctx context.Context, pairs []ChildGuardian
 	return s.store.GuardianAuthorities(ctx, pairs, on)
 }
 
+func (s *service) ChildrenOf(ctx context.Context, guardian GuardianID, on value.Date) ([]GuardedChild, error) {
+	return s.store.ChildrenOf(ctx, guardian, on)
+}
+
 func (s *service) GuardianAuthority(ctx context.Context, child StudentID, id GuardianID, on value.Date) (value.ID, value.Date, *value.Date, error) {
 	ref, start, end, err := s.store.GuardianAuthority(ctx, child, id, on)
 	if errors.Is(err, domain.ErrNotFound) {
