@@ -11,6 +11,7 @@ export {
   useCanDecide,
   useCanWrite,
   useIsOffered,
+  useLeadsClass,
   usePageAccess,
   useReadPermission,
 } from "./hooks/use-can-act";

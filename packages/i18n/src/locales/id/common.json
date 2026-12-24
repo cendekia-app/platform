@@ -481,7 +481,6 @@
   "family_request_leave": "Ajukan izin",
   "family_rsvp_yes": "Saya hadir",
   "family_rsvp_no": "Tidak bisa",
-  "tasks_live": "Papan tugas tampil setelah layanan tugas tersambung.",
   "tasks_new": "Tugas baru",
   "tasks_search_placeholder": "Cari tugas",
   "tasks_scope_mine": "Untuk saya",
@@ -1955,5 +1954,15 @@
   "tt_print_year": "Tahun ajaran {year}",
   "waiting_to_count": "{count} perlu dihitung",
   "waiting_elsewhere": "Menunggu Anda",
-  "waiting_elsewhere_failed": "Daftar yang menunggu Anda belum bisa dimuat. Muat ulang halaman ini."
+  "waiting_unread": "Belum bisa dimuat: {topics}. Muat ulang halaman ini.",
+  "waiting_registers": "{count} kelas belum dicatat hari ini",
+  "waiting_returned": "{count} mapel dikembalikan untuk diperbaiki",
+  "waiting_hand_in": "{count} kelas siap diserahkan ke kepala sekolah",
+  "waiting_publish": "{count} kelas menunggu diterbitkan",
+  "waiting_selection": "{count} gelombang menunggu keputusan seleksi",
+  "waiting_enrol": "{count} gelombang punya calon murid yang siap didaftarkan",
+  "waiting_requests": "{count} permintaan data perlu dijawab",
+  "waiting_pick_unit": "Pilih unit untuk melihat pekerjaan yang menunggu Anda.",
+  "waiting_none": "Tidak ada yang menunggu Anda",
+  "waiting_none_next": "Pekerjaan baru dari kelas, kas, dan persetujuan muncul di sini."
 }

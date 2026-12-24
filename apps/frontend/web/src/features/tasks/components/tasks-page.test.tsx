@@ -70,10 +70,16 @@ describe("tasks board domain rules", () => {
 });
 
 describe("TasksPage", () => {
-  it("keeps live tasks truthfully gated when mock mode is off", () => {
+  it("shows what waits, and no demo board, on the real API", () => {
     vi.stubEnv("VITE_API_MOCK", "false");
-    render(<TasksPage unitName="SD Bina Bangsa" viewerName="Hana Prameswari" />);
-    expect(screen.getByText(m.tasks_live())).toBeVisible();
+    render(
+      <TasksPage
+        waiting={<p>yang menunggu</p>}
+        unitName="SD Bina Bangsa"
+        viewerName="Hana Prameswari"
+      />,
+    );
+    expect(screen.getByText("yang menunggu")).toBeVisible();
     expect(screen.queryByPlaceholderText(m.tasks_search_placeholder())).toBeNull();
   });
 

@@ -12,6 +12,7 @@ import { useHomeContext, useIsOffered, useReadPermission, useScopeUnit } from "~
 import { useRepositories } from "~/providers/repositories";
 
 import { Waiting } from "./-waiting";
+import { useApprovalTopics } from "./-waiting-topics";
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -23,6 +24,7 @@ function Home() {
   const unit = useScopeUnit();
   const offered = useIsOffered("/messaging/announcements");
   const reads = useReadPermission("communication.announcement.read");
+  const approvals = useApprovalTopics();
   const { home, loading, failed, retry } = useHomeContext();
   if (failed && !home) return <ListError message={m.error_title()} onRetry={retry} />;
   if (loading) {
@@ -35,7 +37,7 @@ function Home() {
   }
   const today = live && unit && (
     <>
-      <Waiting unit={unit} />
+      <Waiting unit={unit} more={approvals} />
       {offered && reads && <LatestAnnouncements unit={unit} />}
     </>
   );
