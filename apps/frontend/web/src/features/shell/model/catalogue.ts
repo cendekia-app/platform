@@ -360,7 +360,7 @@ export type Section = ModuleRef & {
 
 /** Group order inside a system where the catalogue order is not the order people work in. */
 export const groupOrder: Partial<Record<SystemKey, readonly string[]>> = {
-  students: ["student-affairs", "counseling", "graduation"],
+  students: ["preschool", "student-affairs", "counseling", "graduation"],
   finance: ["billing", "bookkeeping", "accounting", "bos-fund"],
   savings: ["transactions", "cash", "data", "reports"],
 };
@@ -1054,6 +1054,42 @@ export const sections: readonly Section[] = [
         route: "/student-affairs/child-friendly",
         permission: "affairs.child_friendly",
         lenses: ["kelola", "pantau"],
+      },
+    ],
+  },
+  {
+    id: "preschool",
+    label: m.nav_preschool,
+    system: "students",
+    module: "preschool",
+    features: [
+      {
+        key: "pickup",
+        label: m.nav_pickup,
+        icon: HandPalmIcon,
+        route: "/preschool/pickup",
+        permission: "preschool.gate_record",
+        actions: ["preschool.collector.create", "preschool.collector.withdraw"],
+        flag: "preschool.daily_care",
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
+        key: "daily-notes",
+        label: m.nav_daily_notes,
+        icon: NotebookIcon,
+        route: "/preschool/daily-notes",
+        permission: "preschool.diary",
+        flag: "preschool.daily_care",
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
+        key: "development",
+        label: m.nav_growth,
+        icon: TrendUpIcon,
+        route: "/preschool/development",
+        permission: "preschool.observation",
+        flag: "preschool.daily_care",
+        lenses: ["kelola", "pantau", "kelas"],
       },
     ],
   },

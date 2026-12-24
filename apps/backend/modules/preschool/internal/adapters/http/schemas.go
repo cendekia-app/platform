@@ -25,7 +25,7 @@ type GateRecord struct {
 	StaffName     *string   `json:"staffName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Absent when the account has no staff record."`
 	CollectorName string    `json:"collectorName" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Empty for an arrival."`
 	Relationship  string    `json:"relationship" maxLength:"20" pattern:"^[a-z]*$" doc:"Empty for an arrival."`
-	VoidReason    *string   `json:"voidReason,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Present on a record that was taken back."`
+	VoidReason    *string   `json:"voidReason,omitempty" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$" doc:"Present on a record that was taken back."`
 }
 
 type GatePupil struct {
@@ -57,7 +57,7 @@ type PickupForm struct {
 }
 
 type GateVoidForm struct {
-	Reason string `json:"reason" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	Reason string `json:"reason" minLength:"1" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$"`
 }
 
 // Collector may take the child home today.

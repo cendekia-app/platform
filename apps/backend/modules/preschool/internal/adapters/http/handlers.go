@@ -14,7 +14,7 @@ var errNoDatabase = app.Refusal(501, "not-implemented", "Fitur ini belum tersedi
 
 // known maps what the rules refuse to what a person reads.
 var known = map[error]*app.ProblemDetails{
-	domain.ErrOff:         app.Refusal(403, "preschool-off", "Layanan TK belum dibuka untuk sekolah ini"),
+	domain.ErrOff:         app.Refusal(403, "preschool-off", "Layanan PAUD belum dibuka untuk sekolah ini"),
 	domain.ErrNoStaff:     app.Refusal(409, "preschool-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
 	domain.ErrNotFound:    app.Refusal(404, "not-found", "Data tidak ditemukan"),
 	domain.ErrNotAllowed:  app.Refusal(409, "collector-not-allowed", "Orang ini tidak boleh menjemput"),
@@ -24,7 +24,7 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrPermitLimit: app.Refusal(409, "collector-limit", "Sudah ada 10 penjemput. Hapus yang tidak dipakai"),
 	domain.ErrDayClosed:   app.Refusal(409, "preschool-day-closed", "Catatan hanya bisa diisi sampai 7 hari ke belakang"),
 	domain.ErrKeyReused:   app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
-	domain.ErrUnavailable: app.Refusal(503, "preschool-unavailable", "Data TK belum bisa diperiksa"),
+	domain.ErrUnavailable: app.Refusal(503, "preschool-unavailable", "Data PAUD belum bisa diperiksa"),
 }
 
 func problem(err error) error {
@@ -44,7 +44,7 @@ func problem(err error) error {
 			return &copied
 		}
 	}
-	return app.Failure(503, "Data TK belum bisa diproses", err)
+	return app.Failure(503, "Data PAUD belum bisa diproses", err)
 }
 
 // answer wraps a body, or explains why there is none.

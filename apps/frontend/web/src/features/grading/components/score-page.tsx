@@ -27,7 +27,7 @@ import { gradingApi, keys } from "../hooks/grading-api";
 import { useScores, type Scores } from "../hooks/use-scores";
 import { isComplete } from "../model/scores";
 import { bookState } from "../model/state";
-import { NarrativeList } from "./narrative-list";
+import { type Beside, NarrativeList } from "./narrative-list";
 import { PlanSheet } from "./plan-sheet";
 import { PupilSheet } from "./pupil-sheet";
 import { ScoreColumn } from "./score-column";
@@ -40,6 +40,7 @@ type Props = {
   semester: Semester;
   teaching: string;
   can: ScoreAccess;
+  beside?: Beside;
   onDirty: (dirty: boolean) => void;
   onBack: () => void;
 };
@@ -77,7 +78,7 @@ export function ScorePage(props: Props) {
 
 type Asking = "plan" | "submit" | "short" | "return" | GradebookPupil;
 
-function Book({ unit, semester, book, can, onDirty, onBack }: Props & { book: Gradebook }) {
+function Book({ unit, semester, book, can, beside, onDirty, onBack }: Props & { book: Gradebook }) {
   const scores = useScores(unit, book);
   const [asking, ask] = useState<Asking>();
   const editable =
@@ -141,7 +142,7 @@ function Book({ unit, semester, book, can, onDirty, onBack }: Props & { book: Gr
       <Standing book={book} />
       <Block className="flex flex-1 flex-col gap-3">
         {planned ? (
-          <Entry book={book} scores={scores} editable={editable} onPupil={ask} />
+          <Entry book={book} scores={scores} editable={editable} beside={beside} onPupil={ask} />
         ) : (
           <Card>
             <EmptyState
@@ -235,11 +236,13 @@ function Entry({
   book,
   scores,
   editable,
+  beside,
   onPupil,
 }: {
   book: Gradebook;
   scores: Scores;
   editable: boolean;
+  beside?: Beside;
   onPupil: (pupil: GradebookPupil) => void;
 }) {
   const wide = useMediaQuery("(min-width: 768px)");
@@ -288,7 +291,7 @@ function Entry({
           }
         />
       ) : book.reporting === "narrative" ? (
-        <NarrativeList {...shared} />
+        <NarrativeList {...shared} beside={beside} />
       ) : (
         <Sheet {...shared} />
       )}

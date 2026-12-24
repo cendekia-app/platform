@@ -40,7 +40,7 @@ CREATE TABLE gate_record (
     submission_key   text CHECK (length(submission_key) BETWEEN 1 AND 64),
     voided_at        timestamptz,
     voided_by        uuid,
-    void_reason      text CHECK (length(void_reason) BETWEEN 1 AND 200),
+    void_reason      text CHECK (length(void_reason) BETWEEN 1 AND 300),
     CHECK (num_nonnulls(guardian_id, permit_id) = CASE kind WHEN 'pickup' THEN 1 ELSE 0 END),
     CHECK ((kind = 'pickup') = (collector_name IS NOT NULL) AND (kind = 'pickup') = (relationship IS NOT NULL)),
     CHECK (permit_id IS NULL OR identity_checked),

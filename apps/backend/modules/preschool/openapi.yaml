@@ -610,7 +610,7 @@ components:
           type: string
         voidReason:
           description: Present on a record that was taken back.
-          maxLength: 200
+          maxLength: 300
           pattern: ^[^\x00-\x1f]*$
           type: string
       required:
@@ -625,7 +625,7 @@ components:
       description: Why the record is wrong.
       properties:
         reason:
-          maxLength: 200
+          maxLength: 300
           minLength: 1
           pattern: ^[^\x00-\x1f]*$
           type: string

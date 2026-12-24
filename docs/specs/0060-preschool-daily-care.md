@@ -149,7 +149,7 @@ needs `access.family_portal`.
 
 | Code                    | Status | Title (shown to users)                             | When                                    |
 | ----------------------- | ------ | -------------------------------------------------- | --------------------------------------- |
-| `preschool-off`         | 403    | Layanan TK belum dibuka untuk sekolah ini          | The flag is off                         |
+| `preschool-off`         | 403    | Layanan PAUD belum dibuka untuk sekolah ini        | The flag is off                         |
 | `collector-not-allowed` | 409    | Orang ini tidak boleh menjemput                    | Not on the list at this moment (FR-003) |
 | `identity-not-checked`  | 422    | Cocokkan dulu dengan kartu identitas               | FR-004                                  |
 | `gate-already-recorded` | 409    | Sudah dicatat hari ini                             | BR-002                                  |

@@ -20,13 +20,17 @@ export function PartCard<T extends object>({
   title,
   icon,
   query,
+  only = false,
   children,
 }: {
   title: string;
   icon: ReactNode;
   query: PartQuery<T>;
+  /** Only some kinds of school have it: until the school says so, and where it does not, there is no card. */
+  only?: boolean;
   children: (data: T) => ReactNode;
 }) {
+  if (only && !query.isError && (!query.data || "absent" in query.data)) return null;
   return (
     <Card aria-label={title}>
       <CardHeader title={title} icon={icon} />
