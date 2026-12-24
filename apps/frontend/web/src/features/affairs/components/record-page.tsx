@@ -50,6 +50,17 @@ function PupilPage({ record, onBack }: { record: PupilRecord; onBack: () => void
         meta={[className || m.aff_no_class()]}
       />
       <Block className="grid items-start gap-3 @4xl:grid-cols-[2fr_1fr]">
+        <Card className="@4xl:order-last">
+          <CardHeader title={m.aff_steps()} icon={<StairsIcon />} />
+          <CardBody>
+            <Facts
+              items={[
+                { label: m.aff_record_year(), value: formatNumber(points), strong: true },
+                { label: m.aff_record_step(), value: step?.action ?? m.aff_record_no_step() },
+              ]}
+            />
+          </CardBody>
+        </Card>
         <div className="flex min-w-0 flex-col gap-3">
           <Card>
             <CardHeader title={m.aff_record_reports()} icon={<NotebookIcon />} />
@@ -68,17 +79,6 @@ function PupilPage({ record, onBack }: { record: PupilRecord; onBack: () => void
             )}
           </Card>
         </div>
-        <Card className="max-@4xl:order-first">
-          <CardHeader title={m.aff_steps()} icon={<StairsIcon />} />
-          <CardBody>
-            <Facts
-              items={[
-                { label: m.aff_record_year(), value: formatNumber(points), strong: true },
-                { label: m.aff_record_step(), value: step?.action ?? m.aff_record_no_step() },
-              ]}
-            />
-          </CardBody>
-        </Card>
       </Block>
     </Page>
   );

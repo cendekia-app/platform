@@ -53,7 +53,7 @@ export function PupilReports({ items }: { items: readonly ConductReport[] }) {
       columns={[
         { label: m.aff_rule(), main: true },
         { label: m.aff_date(), width: "w-28", hide: "@lg" },
-        { label: m.aff_status(), width: "w-44" },
+        { label: m.aff_status(), width: "w-44", strong: true },
         { label: m.aff_points_label(), width: "w-12", align: "right", hide: "@md" },
       ]}
       rows={items.map((report) => ({
