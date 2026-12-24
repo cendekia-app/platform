@@ -18,7 +18,8 @@ export function ListState<T>({
   empty,
   children,
 }: {
-  query: UseQueryResult<T>;
+  /** One query, or several read as one. */
+  query: Pick<UseQueryResult<T>, "isError" | "error" | "data"> & { refetch: () => unknown };
   explain?: (error: unknown) => string;
   /** Shown in place of the rows; undefined when there are rows. */
   empty?: ReactNode;

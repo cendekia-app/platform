@@ -155,15 +155,6 @@ func NewService(pool *pgxpool.Pool) Service {
 	for _, op := range []string{"create", "update", "cancel"} {
 		fields["org.official."+op] = []string{"position", "effectiveFrom", "status", "identifierKind"}
 	}
-	for _, op := range []string{"create", "update", "activate"} {
-		fields["roster.school_year."+op] = []string{
-			"label", "startsOn", "endsOn", "status",
-			"semester1StartsOn", "semester1EndsOn", "semester2StartsOn", "semester2EndsOn",
-		}
-	}
-	for _, op := range []string{"create", "update", "archive", "homeroom"} {
-		fields["roster.class_group."+op] = []string{"schoolYearId", "gradeLevelId", "label", "capacity", "archived", "staffId", "effectiveFrom"}
-	}
 	commit := make([]string, 0, 7+4*6)
 	commit = append(commit, "kind", "source", "created", "updated", "unchanged", "excluded", "labelSupplied")
 	for _, sheet := range []string{"students", "guardians", "staff", "class_groups"} {
@@ -172,19 +163,13 @@ func NewService(pool *pgxpool.Pool) Service {
 		}
 	}
 	fields["importer.import.commit"] = commit
-	for _, op := range []string{"create", "decide", "submit", "return", "lock"} {
-		fields["roster.rollover."+op] = []string{"sourceYearId", "targetYearId", "status"}
-	}
 	admissionFields(fields)
 	gradingFields(fields)
 	examFields(fields)
 	learningFields(fields)
 	communicationFields(fields)
 	peopleFields(fields)
-	fields["roster.semester.update"] = []string{"startsOn", "endsOn"}
-	for _, op := range []string{"create", "update", "archive"} {
-		fields["roster.grade_level."+op] = []string{"code", "label", "position", "archived"}
-	}
+	rosterFields(fields)
 	for _, op := range []string{"create", "update", "revoke", "expire"} {
 		fields["access.membership."+op] = []string{"roles"}
 	}
@@ -194,6 +179,29 @@ func NewService(pool *pgxpool.Pool) Service {
 		}
 	}
 	return &service{recorder: application.NewRecorder(application.NewPolicy(fields)), pool: pool}
+}
+
+// rosterFields keeps names of years, grades and classes, days and states; what an event says stays out of the trail.
+func rosterFields(fields map[string][]string) {
+	for _, op := range []string{"create", "update", "activate"} {
+		fields["roster.school_year."+op] = []string{
+			"label", "startsOn", "endsOn", "status",
+			"semester1StartsOn", "semester1EndsOn", "semester2StartsOn", "semester2EndsOn",
+		}
+	}
+	for _, op := range []string{"create", "update", "archive", "homeroom"} {
+		fields["roster.class_group."+op] = []string{"schoolYearId", "gradeLevelId", "label", "capacity", "archived", "staffId", "effectiveFrom"}
+	}
+	for _, op := range []string{"create", "decide", "submit", "return", "lock"} {
+		fields["roster.rollover."+op] = []string{"sourceYearId", "targetYearId", "status"}
+	}
+	for _, op := range []string{"create", "update", "remove"} {
+		fields["roster.school_event."+op] = []string{"kind", "startsOn", "endsOn", "removed"}
+	}
+	for _, op := range []string{"create", "update", "archive"} {
+		fields["roster.grade_level."+op] = []string{"code", "label", "position", "archived"}
+	}
+	fields["roster.semester.update"] = []string{"startsOn", "endsOn"}
 }
 
 // admissionFields keeps the counts, days and states of an intake; names and reasons stay redacted.

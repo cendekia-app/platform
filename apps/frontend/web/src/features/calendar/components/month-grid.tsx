@@ -1,0 +1,151 @@
+import { m } from "@cendekia/i18n/messages";
+import { longDate, parts, shift, WEEKDAYS, weekday } from "@cendekia/ui/lib/calendar";
+import { cn } from "@cendekia/ui/lib/utils";
+import { type KeyboardEvent, useRef } from "react";
+
+import { weeksOf, within, type Entry, type Month } from "../model/school-calendar";
+import { kindLook } from "./entry-kind";
+
+const LINES = 3;
+const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+
+/** One month at a glance. Lines with titles when there is room, dots when there is not; a day opens its own list. */
+export function MonthGrid({
+  month,
+  entries,
+  weekdays,
+  today,
+  picked,
+  onPick,
+}: {
+  month: Month;
+  entries: readonly Entry[];
+  /** The school days, Monday 1 to Sunday 7; empty while unknown. */
+  weekdays: readonly number[];
+  today: string;
+  picked: string | null;
+  onPick: (day: string) => void;
+}) {
+  const table = useRef<HTMLTableElement>(null);
+  const weeks = weeksOf(month);
+  const shown = new Set(weeks.flat().map(({ date }) => date));
+  // One day takes the Tab key; the arrows reach the others.
+  const entrance = [picked, today].find((day) => day && shown.has(day)) ?? `${month}-01`;
+  const move = (event: KeyboardEvent, date: string) => {
+    const days = moves[event.key];
+    if (!days) return;
+    event.preventDefault();
+    table.current?.querySelector<HTMLElement>(`[data-day="${shift(date, { days })}"]`)?.focus();
+  };
+  return (
+    <table ref={table} className="w-full table-fixed border-collapse">
+      <thead>
+        <tr>
+          {WEEKDAYS.map((name) => (
+            <th key={name} scope="col" className="pb-2 text-xs font-medium text-muted-foreground">
+              {name}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {weeks.map((week) => (
+          <tr key={week[0]?.date}>
+            {week.map(({ date, inMonth }) => (
+              <td key={date} className="border-t p-0 align-top @lg:border-l @lg:first:border-l-0">
+                <Day
+                  date={date}
+                  entries={within(entries, date, date)}
+                  faded={!inMonth}
+                  schoolDay={!weekdays.length || weekdays.includes(weekday(date) + 1)}
+                  today={date === today}
+                  picked={date === picked}
+                  tabIndex={date === entrance ? 0 : -1}
+                  onKeyDown={(event) => move(event, date)}
+                  onClick={() => onPick(date)}
+                />
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Day({
+  date,
+  entries,
+  faded,
+  schoolDay,
+  today,
+  picked,
+  ...button
+}: {
+  date: string;
+  entries: Entry[];
+  faded: boolean;
+  schoolDay: boolean;
+  today: boolean;
+  picked: boolean;
+  tabIndex: number;
+  onKeyDown: (event: KeyboardEvent) => void;
+  onClick: () => void;
+}) {
+  const off = entries.some(({ kind }) => kind === "holiday");
+  const over = entries.length - LINES;
+  return (
+    <button
+      type="button"
+      data-day={date}
+      aria-label={
+        entries.length
+          ? m.cal_day_label({ date: longDate(date), count: entries.length })
+          : longDate(date)
+      }
+      aria-current={today ? "date" : undefined}
+      aria-pressed={picked}
+      className={cn(
+        "flex min-h-13 w-full flex-col items-center gap-1 p-1 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @lg:min-h-24 @lg:items-stretch @lg:p-1.5",
+        !schoolDay && "bg-subtle/60",
+        picked && "bg-primary-soft hover:bg-primary-soft",
+      )}
+      {...button}
+    >
+      <span
+        className={cn(
+          "grid size-7 place-items-center rounded-full text-sm tabular",
+          !schoolDay && "text-muted-foreground",
+          off && "font-medium text-destructive-ink",
+          faded && "opacity-45",
+          today && "bg-primary font-semibold text-primary-foreground opacity-100",
+        )}
+      >
+        {parts(date).d}
+      </span>
+      <span aria-hidden className={cn("flex gap-0.5 @lg:hidden", faded && "opacity-45")}>
+        {entries.slice(0, LINES).map(({ key, kind }) => (
+          <span key={key} className={cn("size-1.5 rounded-full", kindLook[kind].dot)} />
+        ))}
+      </span>
+      <span
+        aria-hidden
+        className={cn("hidden min-w-0 flex-col gap-0.5 @lg:flex", faded && "opacity-45")}
+      >
+        {entries.slice(0, over > 0 ? LINES - 1 : LINES).map(({ key, kind, title }) => (
+          <span
+            key={key}
+            className={cn("truncate rounded-sm px-1.5 py-0.5 text-xs", kindLook[kind].line)}
+          >
+            {title}
+          </span>
+        ))}
+        {over > 0 && (
+          <span className="px-1.5 text-xs text-muted-foreground">
+            {m.cal_more({ count: over + 1 })}
+          </span>
+        )}
+      </span>
+    </button>
+  );
+}

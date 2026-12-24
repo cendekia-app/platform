@@ -194,6 +194,10 @@ record the caller holds or made (FR-024).
 | `roster.school_year.create`          | 0007 | Y   | —   | —   | —   | —   | —   | —   | sW  |                                                              |
 | `roster.school_year.update`          | 0007 | Y   | —   | —   | —   | —   | —   | —   | sW  |                                                              |
 | `roster.school_year.activate`        | 0007 | Y   | —   | —   | —   | —   | —   | —   | sW  |                                                              |
+| `roster.school_event.read`           | 0007 | Y   | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
+| `roster.school_event.create`         | 0007 | Y   | —   | —   | —   | —   | Y   | —   | sW  |                                                              |
+| `roster.school_event.update`         | 0007 | Y   | —   | —   | —   | —   | Y   | —   | sW  |                                                              |
+| `roster.school_event.remove`         | 0007 | Y   | —   | —   | —   | —   | Y   | —   | sW  |                                                              |
 | `roster.grade_level.read`            | 0007 | Y   | Y   | Y   | Y   | Y   | Y   | Y   | sR  |                                                              |
 | `roster.grade_level.create`          | 0007 | Y   | —   | —   | —   | —   | —   | —   | sW  |                                                              |
 | `roster.grade_level.update`          | 0007 | Y   | —   | —   | —   | —   | —   | —   | sW  |                                                              |
