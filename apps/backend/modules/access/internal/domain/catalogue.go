@@ -22,6 +22,8 @@ const (
 	FoundationBoard Role = "foundation_board"
 	Guardian        Role = "guardian"
 	ConsoleStaff    Role = "console_staff"
+	// Student is no unit role: it names a student who signed in as themself (0038).
+	Student Role = "student"
 )
 
 // matrixRoles are the roles with a column in the matrix, in column order.
@@ -116,8 +118,17 @@ var family = []string{
 	"attendance.leave_notice.read", "attendance.leave_notice.create", "attendance.leave_notice.cancel",
 }
 
-// Family reports whether a guardian holds permission for the child of a family request.
-func Family(permission string) bool { return slices.Contains(family, permission) }
+// self are the permissions of a student for themself (0038 FR-007): part of the guardian's, and nothing about money,
+// messages or absence.
+var self = []string{"attendance.guardian_day.read", "grading.report_card.read", "communication.announcement.read"}
+
+// Family returns the role that holds permission in a family request: the student's when own, else the guardian's.
+func Family(permission string, own bool) (Role, bool) {
+	if own {
+		return Student, slices.Contains(self, permission)
+	}
+	return Guardian, slices.Contains(family, permission)
+}
 
 // OwnChildren lets an account list its own children. An account that is no guardian gets an empty list.
 const OwnChildren = "access.mobile_child.read"
@@ -142,7 +153,7 @@ var unbuilt = []string{
 }
 
 // builtSpecs are the later specs whose operations exist.
-var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0040", "0041"}
+var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041"}
 
 // builtRows are the rows whose operations exist while the rest of their spec does not: a school links a guardian to a
 // sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) before the
@@ -155,7 +166,7 @@ var builtRows = []string{
 
 // granted reports whether the row is in force: every Pilot row, and those of a later spec once its operations are
 // built. Fees (0019), the front office intake (0024), identity cards (0026), the year rollover (0028), savings payouts (0029),
-// report cards (0033), announcements (0034), timetables (0035), exams on paper (0040) and class work (0041) stay off behind their feature flags.
+// report cards (0033), announcements (0034), timetables (0035), student accounts (0038), exams on paper (0040) and class work (0041) stay off behind their feature flags.
 func (g Grant) granted() bool {
 	return g.Release == "" || slices.Contains(builtRows, g.Permission) ||
 		slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)

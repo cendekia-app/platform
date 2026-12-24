@@ -967,7 +967,7 @@ paths:
       description: "The accepted marks of the newest semester that has any. The read is audited. Problems: child-not-found, attendance-off."
       operationId: getChildAttendance
       parameters:
-        - description: The child the guardian asks about, from listMyChildren.
+        - description: The child the request is about, from listMyChildren.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
           in: header
           name: X-Child-ID
@@ -1057,7 +1057,7 @@ paths:
       description: "Only what the caller sent. Problems: child-not-found, attendance-off, leave-notices-off."
       operationId: listChildLeaveNotices
       parameters:
-        - description: The child the guardian asks about, from listMyChildren.
+        - description: The child the request is about, from listMyChildren.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
           in: header
           name: X-Child-ID
@@ -1156,7 +1156,7 @@ paths:
             minLength: 1
             pattern: ^[A-Za-z0-9_-]+$
             type: string
-        - description: The child the guardian asks about, from listMyChildren.
+        - description: The child the request is about, from listMyChildren.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
           in: header
           name: X-Child-ID
@@ -1268,7 +1268,7 @@ paths:
             format: uuid
             maxLength: 36
             type: string
-        - description: The child the guardian asks about, from listMyChildren.
+        - description: The child the request is about, from listMyChildren.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
           in: header
           name: X-Child-ID

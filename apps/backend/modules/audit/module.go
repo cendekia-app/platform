@@ -290,8 +290,8 @@ func actor(ctx context.Context) (application.Actor, error) {
 	case tenancy.IsConsoleIdentity(ctx) || tenancy.IsConsole(ctx) && !tenancy.HasTenantOrigin(ctx):
 		// A tenant scope wins over the console flag: the entry is staff work in that unit.
 		out.Kind = "console"
-	case a.Role == "guardian":
-		out.Kind = "guardian"
+	case a.Role == "guardian", a.Role == "student":
+		out.Kind = a.Role
 	default:
 		out.Kind = "staff"
 	}

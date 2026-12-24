@@ -111,13 +111,13 @@ const setFamilyScope = "SELECT set_config('app.unit_id', '', true), set_config('
 	"set_config('app.foundation_id', '', true), set_config('app.tenant_foundation_id', '', true), " +
 	"set_config('app.family_unit_id', $1, true), set_config('app.family_foundation_id', $2, true), " +
 	"set_config('app.family_child_id', $3, true), set_config('app.family_guardian_id', $4, true), " +
-	"set_config('app.family_class_id', $5, true), " +
+	"set_config('app.family_class_id', $5, true), set_config('app.family_pupil', $6, true), " +
 	"set_config('role', 'cendekia_family', true)"
 
 // scopeStatement is the statement that applies s to a transaction, with its arguments.
 func scopeStatement(s tenancy.Scope) (string, []any) {
 	if s.Family() {
-		return setFamilyScope, []any{s.Unit.String(), foundation(s), s.Child.String(), s.Guardian.String(), class(s)}
+		return setFamilyScope, []any{s.Unit.String(), foundation(s), s.Child.String(), guardian(s), class(s), pupil(s)}
 	}
 	write, read := unitSettings(s)
 	return setScope, []any{write, read, foundation(s)}
@@ -166,7 +166,21 @@ func ScopeTx(ctx context.Context, tx pgx.Tx) error {
 const setConsoleScope = "SELECT set_config('app.console', 'on', true), set_config('app.subject','',true), set_config('app.unit_id', '', true), " +
 	"set_config('app.unit_ids', '', true), set_config('app.tenant_foundation_id', '', true), set_config('app.foundation_id', '', true)"
 
-// foundation is the scope's foundation as a setting value, empty when unset.
+// guardian is the scope's guardian as a setting value, empty for a student who signed in.
+func guardian(s tenancy.Scope) string {
+	if s.Self {
+		return ""
+	}
+	return s.Guardian.String()
+}
+
+func pupil(s tenancy.Scope) string {
+	if s.Self {
+		return "on"
+	}
+	return ""
+}
+
 func class(s tenancy.Scope) string {
 	if s.ChildClass == (value.ID{}) {
 		return ""

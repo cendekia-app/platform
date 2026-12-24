@@ -43,12 +43,31 @@ type Scope struct {
 	// Child and Guardian are set on a family request only (ADR 0021): the caller is Guardian and sees this one child
 	// of Unit. The database then runs as cendekia_family, which reads only what a migration grants it.
 	Child, Guardian value.ID
+	// Self is set instead of Guardian when the caller is Child: a student signed in as themself (0038).
+	Self bool
 	// ChildClass is the class Child is in today, zero while there is none.
 	ChildClass value.ID
 }
 
-// Family reports whether the scope belongs to a guardian and covers one child.
+// Family reports whether the scope covers one child, for a guardian or for the child themself.
 func (s Scope) Family() bool { return s.Child != (value.ID{}) }
+
+// Pupil is the student who is signed in.
+type Pupil struct {
+	ID    value.ID
+	Class value.ID // the class of today, zero while there is none
+}
+
+// PupilFrom returns the signed-in student of a family request. It answers false for everybody else, a guardian of that
+// student included, so work handed in under it is the student's own (0038 FR-012). In a policy, use
+// tenancy.family_pupil().
+func PupilFrom(ctx context.Context) (Pupil, bool) {
+	s, ok := From(ctx)
+	if !ok || !s.Family() || !s.Self {
+		return Pupil{}, false
+	}
+	return Pupil{ID: s.Child, Class: s.ChildClass}, true
+}
 
 // UnitOnly returns ctx with a family scope widened to a read of its unit, for facts about the school that concern no
 // child: whether the unit has a module, its service hours, who leads a class. Nothing about a child or a family is read

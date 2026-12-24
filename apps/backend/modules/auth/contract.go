@@ -27,6 +27,8 @@ const (
 	KindConsole AccountKind = "console" // Cendekia staff
 	// KindGuardian is a guardian who is not staff; a staff account keeps its kind when a guardian is linked to it.
 	KindGuardian AccountKind = "guardian"
+	// KindStudent is a student who signs in as themself. Such an account is never anybody else's (0038 FR-004).
+	KindStudent AccountKind = "student"
 )
 
 // AccountStatus says whether an account may sign in.
@@ -62,8 +64,8 @@ type Service interface {
 	AccountOfStaff(ctx context.Context, staff value.ID) (AccountInfo, error)
 }
 
-// FamilyLinks lists the units where an active account is linked to a guardian. Access decides with it who sees
-// which child; nothing else should read it.
+// FamilyLinks lists the units where an active account is linked to a guardian or a student. Access decides with it who
+// sees which child; nothing else should read it.
 type FamilyLinks interface {
 	FamilyLinks(ctx context.Context, account AccountID) ([]access.FamilyLink, error)
 	// GuardiansLinked returns which of guardians are linked to an account in the scoped unit.

@@ -153,7 +153,7 @@ func (h guardianHandlers) register(c app.Contracts) {
 	registerGuardian(h, c, globalScope, "auth.invitation.accept", huma.Operation{
 		OperationID: "acceptGuardianInvitation", Method: nethttp.MethodPost, Path: "/guardian-invitations/accept",
 		Summary:     "Terima undangan wali",
-		Description: "Links the signed-in identity to the guardian after checking the invited address and the desk PIN. An existing staff account of the same foundation keeps its roles. Problems: invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, pin-incorrect, pin-locked, pin-not-set, guardian-has-no-visible-child, account-in-other-foundation, account-linked-to-other-guardian, account-deactivated, identity-provider-unavailable.",
+		Description: "Links the signed-in identity to the guardian after checking the invited address and the desk PIN. An existing staff account of the same foundation keeps its roles. Problems: invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, pin-incorrect, pin-locked, pin-not-set, guardian-has-no-visible-child, account-in-other-foundation, account-linked-to-other-guardian, account-is-a-student, account-deactivated, identity-provider-unavailable.",
 		RequestBody: &huma.RequestBody{Description: "The token from the link and the desk PIN."},
 		Metadata:    map[string]any{app.AllowUnlinked: true}, Errors: append([]int{nethttp.StatusConflict}, bodyErrors...),
 	}, h.accept)
@@ -195,6 +195,7 @@ func guardianProblem(err error) error {
 		{domain.ErrGuardianLinked, 409, "Wali ini sudah punya akses"},
 		{domain.ErrAccountTaken, 409, "Akun ini sudah dipakai wali lain di sekolah ini. Gunakan akun email yang berbeda."},
 		{domain.ErrOtherFoundation, 409, "Akun ini terdaftar di yayasan lain. Gunakan akun email yang berbeda."},
+		{domain.ErrStudentAccount, 409, "Akun ini milik siswa. Gunakan akun email Anda sendiri."},
 		{domain.ErrAccountInactive, 403, "Akun Anda dinonaktifkan"},
 	} {
 		if errors.Is(err, p.err) {
@@ -204,8 +205,8 @@ func guardianProblem(err error) error {
 	return lifecycleProblem(err)
 }
 
-func toGuardianInvitation(i domain.GuardianInvitation) GuardianInvitation {
-	return GuardianInvitation{ID: i.ID, GuardianID: i.GuardianID, MaskedEmail: i.EmailHint, Status: i.Status, ExpiresAt: i.ExpiresAt, CreatedAt: i.CreatedAt}
+func toGuardianInvitation(i domain.PersonInvitation) GuardianInvitation {
+	return GuardianInvitation{ID: i.ID, GuardianID: i.PersonID, MaskedEmail: i.EmailHint, Status: i.Status, ExpiresAt: i.ExpiresAt, CreatedAt: i.CreatedAt}
 }
 
 func (h guardianHandlers) status(ctx context.Context, in *guardianPath) (*result[GuardianAccess], error) {
@@ -218,7 +219,7 @@ func (h guardianHandlers) status(ctx context.Context, in *guardianPath) (*result
 		out.Children = append(out.Children, GuardianChild{ID: c.ID, FullName: c.Name})
 	}
 	if s.Link != nil {
-		out.Link = &GuardianAccountLink{ID: s.Link.ID, GuardianID: s.Link.GuardianID, LinkedAt: s.Link.LinkedAt}
+		out.Link = &GuardianAccountLink{ID: s.Link.ID, GuardianID: s.Link.PersonID, LinkedAt: s.Link.LinkedAt}
 	}
 	if s.Invitation != nil {
 		i := toGuardianInvitation(*s.Invitation)
@@ -248,7 +249,7 @@ func (h guardianHandlers) revokeLink(ctx context.Context, in *guardianLinkPath) 
 	if err != nil {
 		return nil, err
 	}
-	return &result[GuardianAccountLink]{Body: GuardianAccountLink{ID: l.ID, GuardianID: l.GuardianID, LinkedAt: l.LinkedAt}}, nil
+	return &result[GuardianAccountLink]{Body: GuardianAccountLink{ID: l.ID, GuardianID: l.PersonID, LinkedAt: l.LinkedAt}}, nil
 }
 
 func (h guardianHandlers) inspect(ctx context.Context, in *inspectInvitationInput) (*result[GuardianInvitationPreview], error) {

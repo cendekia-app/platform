@@ -307,6 +307,9 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        self:
+          description: "The caller is this child: a student who signed in as themself."
+          type: boolean
         unitId:
           description: School the child attends.
           format: uuid
@@ -323,6 +326,7 @@ components:
         - fullName
         - unitId
         - unitName
+        - self
       type: object
     MyChildren:
       additionalProperties: false
@@ -1647,7 +1651,7 @@ paths:
       x-scope: unit
   /my-children:
     get:
-      description: "Lists the children the caller may see now as a guardian: linked by the school, with verified authority and the guardian's consent. Empty for everybody else, without a reason."
+      description: "Lists the children the caller may see now as a guardian: linked by the school, with verified authority and the guardian's consent. A student who signs in as themself gets only themself. Empty for everybody else, without a reason."
       operationId: listMyChildren
       responses:
         "200":

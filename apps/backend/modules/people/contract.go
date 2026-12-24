@@ -138,6 +138,12 @@ type Cards interface {
 	StudentCard(ctx context.Context, code string) (CardOwner, error)
 }
 
+// Births answers a student's date of birth, apart from StudentInfo so that only who needs it sees it (0038).
+type Births interface {
+	// BornOn answers ErrNotFound for a student who is absent or in another unit.
+	BornOn(ctx context.Context, id StudentID) (value.Date, error)
+}
+
 // Graduation is one pupil's graduation decided by the unit's year rollover.
 type Graduation = application.Graduation
 

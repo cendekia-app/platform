@@ -57,7 +57,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newCards, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Births)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -291,6 +291,18 @@ func (s *service) StudentsByIDs(ctx context.Context, ids []StudentID) ([]Student
 		out[i] = StudentInfo{ID: r.ID, UnitID: r.UnitID, FoundationID: r.FoundationID, FullName: r.FullName, NIS: r.Nis.String, NISN: r.Nisn.String, Status: r.Status, StatusSince: db.ReadDate(r.StatusSince)}
 	}
 	return out, nil
+}
+
+// BornOn implements Births.
+func (s *service) BornOn(ctx context.Context, id StudentID) (value.Date, error) {
+	rows, err := s.store.Directory(ctx, []StudentID{id})
+	if err != nil {
+		return value.Date{}, err
+	}
+	if len(rows) == 0 {
+		return value.Date{}, ErrNotFound
+	}
+	return db.ReadDate(rows[0].BirthDate), nil
 }
 
 func pending(story string) error { return fmt.Errorf("%s: %w", story, ErrNotImplemented) }

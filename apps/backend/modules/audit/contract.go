@@ -118,7 +118,7 @@ type TrailFiles interface {
 	DownloadURL(context.Context, string) (string, error)
 }
 
-// RecordChildRead logs that a guardian read about the child of the request (0036 FR-014).
+// RecordChildRead logs a read about the child of the request, by a guardian (0036 FR-014) or the child (0038 FR-011).
 func RecordChildRead(ctx context.Context, s Service, operation string) error {
 	scope, ok := tenancy.From(ctx)
 	if s == nil || !ok || !scope.Family() {
