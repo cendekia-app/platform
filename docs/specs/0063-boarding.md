@@ -97,7 +97,8 @@ by the health post and that child's guardian, and by nobody else in the school.
 ## Business Rules
 
 - BR-001: Deny by default. When authority or source cannot be checked, the child stays.
-- BR-002: A pupil has at most one bed, and at most one leave that is asked, approved or outside.
+- BR-002: A pupil has at most one bed, at most one leave that is asked or approved, and at most one in use. A leave that
+  waits never holds up a trip to a health facility. A leave nobody used before its end is over.
 - BR-003: A leave begins between today and 60 days ahead and lasts at most 30 days.
 - BR-004: A caretaker acts for their own dormitories. The office and the principal act for all. The office does not approve.
 - BR-005: The principal names keepers and reads no health record. A keeper can lose the task at any moment.

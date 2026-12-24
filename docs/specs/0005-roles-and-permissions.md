@@ -648,6 +648,18 @@ These grants activate only with the requesting release and its feature and scope
 | `tahfizh.halaqah.update` | Release v0.6.0, for 0061 | Y | — | — | — | — | Y | — | — | |
 | `tahfizh.progress.read` | Release v0.6.0, for 0061 | — | — | — | own | own | Y | — | — | Circles they teach; also the class it leads; a guardian and a student for their own record (0061) |
 | `tahfizh.progress.update` | Release v0.6.0, for 0061 | — | — | — | own | own | Y | — | — | Circles they teach |
+| `boarding.dormitory.read` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of; a guardian and a student for their own room (0063) |
+| `boarding.dormitory.update` | Release v0.6.0, for 0063 | Y | — | — | — | — | Y | — | — | |
+| `boarding.resident.update` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of |
+| `boarding.leave.read` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of; a guardian for their own child (0063) |
+| `boarding.leave.create` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of; a guardian for their own child (0063) |
+| `boarding.leave.update` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of |
+| `boarding.leave.cancel` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of; a guardian for their own child (0063) |
+| `boarding.leave.approve` | Release v0.6.0, for 0063 | — | — | — | own | own | Y | — | — | Dormitories they take care of |
+| `boarding.health_keeper.read` | Release v0.6.0, for 0063 | — | — | — | — | — | Y | — | — | |
+| `boarding.health_keeper.update` | Release v0.6.0, for 0063 | — | — | — | — | — | Y | — | — | |
+| `boarding.health_record.read` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only; a guardian for their own child (0063) |
+| `boarding.health_record.update` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only |
 
 ## Contract
 
