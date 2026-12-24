@@ -144,9 +144,6 @@ func (x *cashTx) submit(ctx context.Context, c domain.HandoverCommand) (domain.H
 	if h.Holder != x.actor.Staff && !x.actor.Treasurer {
 		return h, domain.ErrForbidden
 	}
-	if h.Expected <= 0 {
-		return h, domain.ErrNothing
-	}
 	tag, err := x.Exec(ctx, `INSERT INTO handover(id,custody_account_id,holder_staff_id,business_date,expected_amount,created_by,created_at,note)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`, h.ID, h.Cash, h.Holder, h.On, h.Expected, h.Creator, h.Created, c.Note)
 	if err != nil {
@@ -155,13 +152,17 @@ func (x *cashTx) submit(ctx context.Context, c domain.HandoverCommand) (domain.H
 	if tag.RowsAffected() != 1 {
 		return h, domain.ErrAlreadyOpen
 	}
-	_, err = x.Exec(ctx, `INSERT INTO handover_line(handover_id,deposit_line_id)
+	lines, err := x.Exec(ctx, `INSERT INTO handover_line(handover_id,deposit_line_id)
  SELECT $1,l.id FROM effective_deposit_line l JOIN deposit d ON (d.unit_id,d.id)=(l.unit_id,l.deposit_id)
  WHERE d.recorded_by=$2 AND l.status='pending' AND NOT EXISTS
  (SELECT FROM handover_line hl JOIN handover h ON (h.unit_id,h.id)=(hl.unit_id,hl.handover_id)
  WHERE hl.deposit_line_id=l.id AND h.status<>'cancelled')`, h.ID, h.Holder)
 	if err != nil {
 		return h, fmt.Errorf("attach pending lines: %w", err)
+	}
+	// Without cash there is still something to hand over: slips whose money already went to a guardian.
+	if h.Expected <= 0 && lines.RowsAffected() == 0 {
+		return h, domain.ErrNothing
 	}
 	if err = x.record(ctx, "handover", "create", h.ID, "", h.State, h.Version); err != nil {
 		return h, err
