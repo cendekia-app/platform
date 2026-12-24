@@ -15,6 +15,7 @@ import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as CalendarRouteImport } from "./routes/calendar";
 import { Route as DeliveriesRouteImport } from "./routes/deliveries";
 import { Route as GuardianRouteImport } from "./routes/guardian";
+import { Route as MyChildrenRouteImport } from "./routes/my-children";
 import { Route as NotificationsRouteImport } from "./routes/notifications";
 import { Route as StudentRouteImport } from "./routes/student";
 import { Route as TasksRouteImport } from "./routes/tasks";
@@ -79,6 +80,7 @@ import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/gu
 import { Route as PeopleDataPromotionRouteImport } from "./routes/people-data/promotion";
 import { Route as PeopleDataStaffRouteImport } from "./routes/people-data/staff";
 import { Route as PeopleDataStudentsRouteImport } from "./routes/people-data/students";
+import { Route as RelationshipExportRouteImport } from "./routes/relationship/export";
 import { Route as SavingsAccountsRouteImport } from "./routes/savings/accounts";
 import { Route as SavingsClosingRouteImport } from "./routes/savings/closing";
 import { Route as SavingsCustodyRouteImport } from "./routes/savings/custody";
@@ -127,6 +129,11 @@ const DeliveriesRoute = DeliveriesRouteImport.update({
 const GuardianRoute = GuardianRouteImport.update({
   id: "/guardian",
   path: "/guardian",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const MyChildrenRoute = MyChildrenRouteImport.update({
+  id: "/my-children",
+  path: "/my-children",
   getParentRoute: () => rootRouteImport,
 } as any);
 const NotificationsRoute = NotificationsRouteImport.update({
@@ -453,6 +460,11 @@ const PeopleDataStudentsRoute = PeopleDataStudentsRouteImport.update({
   path: "/people-data/students",
   getParentRoute: () => rootRouteImport,
 } as any);
+const RelationshipExportRoute = RelationshipExportRouteImport.update({
+  id: "/relationship/export",
+  path: "/relationship/export",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const SavingsAccountsRoute = SavingsAccountsRouteImport.update({
   id: "/savings/accounts",
   path: "/savings/accounts",
@@ -556,6 +568,7 @@ export interface FileRoutesByFullPath {
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
@@ -620,6 +633,7 @@ export interface FileRoutesByFullPath {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
   "/savings/custody": typeof SavingsCustodyRoute;
@@ -647,6 +661,7 @@ export interface FileRoutesByTo {
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
@@ -711,6 +726,7 @@ export interface FileRoutesByTo {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
   "/savings/custody": typeof SavingsCustodyRoute;
@@ -739,6 +755,7 @@ export interface FileRoutesById {
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
@@ -803,6 +820,7 @@ export interface FileRoutesById {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
   "/savings/custody": typeof SavingsCustodyRoute;
@@ -832,6 +850,7 @@ export interface FileRouteTypes {
     | "/calendar"
     | "/deliveries"
     | "/guardian"
+    | "/my-children"
     | "/notifications"
     | "/student"
     | "/tasks"
@@ -896,6 +915,7 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
     | "/savings/custody"
@@ -923,6 +943,7 @@ export interface FileRouteTypes {
     | "/calendar"
     | "/deliveries"
     | "/guardian"
+    | "/my-children"
     | "/notifications"
     | "/student"
     | "/tasks"
@@ -987,6 +1008,7 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
     | "/savings/custody"
@@ -1014,6 +1036,7 @@ export interface FileRouteTypes {
     | "/calendar"
     | "/deliveries"
     | "/guardian"
+    | "/my-children"
     | "/notifications"
     | "/student"
     | "/tasks"
@@ -1078,6 +1101,7 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
     | "/savings/custody"
@@ -1106,6 +1130,7 @@ export interface RootRouteChildren {
   CalendarRoute: typeof CalendarRoute;
   DeliveriesRoute: typeof DeliveriesRoute;
   GuardianRoute: typeof GuardianRoute;
+  MyChildrenRoute: typeof MyChildrenRoute;
   NotificationsRoute: typeof NotificationsRoute;
   StudentRoute: typeof StudentRoute;
   TasksRoute: typeof TasksRoute;
@@ -1170,6 +1195,7 @@ export interface RootRouteChildren {
   PeopleDataPromotionRoute: typeof PeopleDataPromotionRoute;
   PeopleDataStaffRoute: typeof PeopleDataStaffRoute;
   PeopleDataStudentsRoute: typeof PeopleDataStudentsRoute;
+  RelationshipExportRoute: typeof RelationshipExportRoute;
   SavingsAccountsRoute: typeof SavingsAccountsRoute;
   SavingsClosingRoute: typeof SavingsClosingRoute;
   SavingsCustodyRoute: typeof SavingsCustodyRoute;
@@ -1233,6 +1259,13 @@ declare module "@tanstack/react-router" {
       path: "/guardian";
       fullPath: "/guardian";
       preLoaderRoute: typeof GuardianRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/my-children": {
+      id: "/my-children";
+      path: "/my-children";
+      fullPath: "/my-children";
+      preLoaderRoute: typeof MyChildrenRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/notifications": {
@@ -1683,6 +1716,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PeopleDataStudentsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/relationship/export": {
+      id: "/relationship/export";
+      path: "/relationship/export";
+      fullPath: "/relationship/export";
+      preLoaderRoute: typeof RelationshipExportRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/savings/accounts": {
       id: "/savings/accounts";
       path: "/savings/accounts";
@@ -1826,6 +1866,7 @@ const rootRouteChildren: RootRouteChildren = {
   CalendarRoute: CalendarRoute,
   DeliveriesRoute: DeliveriesRoute,
   GuardianRoute: GuardianRoute,
+  MyChildrenRoute: MyChildrenRoute,
   NotificationsRoute: NotificationsRoute,
   StudentRoute: StudentRoute,
   TasksRoute: TasksRoute,
@@ -1890,6 +1931,7 @@ const rootRouteChildren: RootRouteChildren = {
   PeopleDataPromotionRoute: PeopleDataPromotionRoute,
   PeopleDataStaffRoute: PeopleDataStaffRoute,
   PeopleDataStudentsRoute: PeopleDataStudentsRoute,
+  RelationshipExportRoute: RelationshipExportRoute,
   SavingsAccountsRoute: SavingsAccountsRoute,
   SavingsClosingRoute: SavingsClosingRoute,
   SavingsCustodyRoute: SavingsCustodyRoute,

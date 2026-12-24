@@ -28,12 +28,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
 
-	"github.com/cendekia-app/platform/apps/backend/adapters/clerk"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
@@ -74,7 +74,7 @@ func TestLiveStack(t *testing.T) {
 	dist := buildWeb(t)
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL)
-	api := serveAPI(t, d, idp.keys)
+	api := serveAPI(t, d, idp)
 	school := seed(t, d, api, idp)
 	seeder{t, api, idp}.feeRule(school)
 	seedClosing(t, d, api, idp, &school)
@@ -131,16 +131,17 @@ func migrate(t *testing.T, ownerURL string) {
 
 // serveAPI starts the api and the worker as cmd/api and cmd/worker compose
 // them, each on its own database login, and returns the api's handler.
-func serveAPI(t *testing.T, d *testpg.Database, keys auth.SessionKeys) http.Handler {
+func serveAPI(t *testing.T, d *testpg.Database, idp identity) http.Handler {
 	t.Helper()
 	cfg := settings(d.AppURL)
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
-	provider := fx.Provide(func() auth.IdentityProvider { return clerk.New(clerkKey) }, func() auth.SessionKeys { return keys })
+	store := &files{kept: map[string][]byte{}}
+	provider := fx.Provide(func() auth.IdentityProvider { return idp.mail }, func() auth.SessionKeys { return idp.keys }, func() importer.Objects { return store })
 	var h http.Handler
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, app.Handler(&h)))
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), settings(d.WorkerURL), logger()), modules.All, provider,
 		auth.Worker, notify.Worker, finance.Worker, app.Work))
-	return h
+	return store.over(h)
 }
 
 func start(t *testing.T, a *fx.App) {

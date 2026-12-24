@@ -77,11 +77,8 @@ func exportCell(kind string, v any, excel bool) (outputCell, error) {
 }
 
 func writeLine(w io.Writer, n int, cols []export.Column, values []any, req ExportRequest) error {
-	var b strings.Builder
 	excel := req.Format == "xlsx"
-	if excel {
-		fmt.Fprintf(&b, `<row r="%d">`, n)
-	}
+	cells := make([]outputCell, len(cols))
 	for i, col := range cols {
 		c := outputCell{text: safeText(col.Header)}
 		if n > 1 {
@@ -91,30 +88,42 @@ func writeLine(w io.Writer, n int, cols []export.Column, values []any, req Expor
 				return err
 			}
 		}
-		if excel {
-			if err := c.xlsx(&b); err != nil {
-				return err
-			}
-		} else {
-			if i > 0 {
-				if req.Delimiter == "semicolon" {
-					b.WriteByte(';')
-				} else {
-					b.WriteByte(',')
-				}
-			}
-			if c.numeric {
-				b.WriteString(c.text)
-			} else {
-				b.WriteString(`"` + strings.ReplaceAll(c.text, `"`, `""`) + `"`)
-			}
+		cells[i] = c
+	}
+	if !excel {
+		return writeCSV(w, cells, req.Delimiter)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, `<row r="%d">`, n)
+	for _, c := range cells {
+		if err := c.xlsx(&b); err != nil {
+			return err
 		}
 	}
-	if excel {
-		b.WriteString("</row>")
-	} else {
-		b.WriteString("\r\n")
+	b.WriteString("</row>")
+	if _, err := io.WriteString(w, b.String()); err != nil {
+		return fmt.Errorf("write export: %w", err)
 	}
+	return nil
+}
+
+func writeCSV(w io.Writer, cells []outputCell, delimiter string) error {
+	separator := byte(',')
+	if delimiter == "semicolon" {
+		separator = ';'
+	}
+	var b strings.Builder
+	for i, c := range cells {
+		if i > 0 {
+			b.WriteByte(separator)
+		}
+		if c.numeric {
+			b.WriteString(c.text)
+		} else {
+			b.WriteString(`"` + strings.ReplaceAll(c.text, `"`, `""`) + `"`)
+		}
+	}
+	b.WriteString("\r\n")
 	if _, err := io.WriteString(w, b.String()); err != nil {
 		return fmt.Errorf("write export: %w", err)
 	}

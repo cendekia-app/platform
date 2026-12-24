@@ -14,7 +14,7 @@ export type Draft = { absent?: boolean; cells: Readonly<Record<number, string>> 
 export type Drafts = Readonly<Record<string, Draft>>;
 
 /** An answer a pupil left open. */
-export const blank = "-";
+const blank = "-";
 
 /** What a cell shows: the typed text, else the saved answer or points. */
 export function shown(item: ExamItem, pupil: ExamPupil, draft?: Draft): string {

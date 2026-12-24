@@ -42,6 +42,8 @@ type HandlerIn struct {
 	// it. The server does not start without one if any route is Tenant.
 	Resolver  tenancy.Resolver  `optional:"true"`
 	Directory tenancy.Directory `optional:"true"`
+	// Families decides which child a guardian's request may see; access provides it.
+	Families tenancy.FamilyResolver `optional:"true"`
 	// Authorizer decides every operation's declared permission before its
 	// handler runs, and Catalogue lists the permissions that exist; the access
 	// module provides both. Without them, as in contract tests and document
@@ -91,7 +93,7 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 }
 
 func servingMiddleware(in HandlerIn, api huma.API) *serving {
-	mw := &serving{keys: EntitlementKeys(in.Manifests), tenant: tenant(in.Resolver, in.Log), foundation: foundation(in.Resolver, in.Log)}
+	mw := &serving{keys: EntitlementKeys(in.Manifests), tenant: tenant(in.Resolver, in.Log), foundation: foundation(in.Resolver, in.Log), child: child(in.Families, in.Log)}
 	if in.Guard != nil {
 		mw.entitle = func(grp *huma.Group, module string, unit bool) {
 			if key := mw.keys[module]; key != "" {
@@ -181,22 +183,36 @@ type serving struct {
 	keys                       map[string]string
 	entitle                    func(*huma.Group, string, bool)
 	tenant, foundation, permit groupMiddleware
+	child                      groupMiddleware
 }
 
 // Foundation registrations receive their scope in registerGroup. Operations
 // on a mixed global group must declare it individually.
 func (mw *serving) scopedGroup(api huma.API, module string, unit, foundation bool) *huma.Group {
-	grp := moduleGroup(api, module, unit, mw)
+	kind := accountGroup
+	if unit {
+		kind = unitGroup
+	}
+	grp := moduleGroup(api, module, kind, mw)
 	if mw != nil && mw.keys[module] != "" && !unit && !foundation {
 		grp.UseSimpleModifier(requireEntitlementScope)
 	}
 	return grp
 }
 
+// groupKind says whom the operations of a route group act for.
+type groupKind uint8
+
+const (
+	accountGroup groupKind = iota // an account, the console or a foundation
+	unitGroup                     // one unit, for its staff
+	childGroup                    // one child, for a guardian
+)
+
 // moduleGroup is one module's route group: unit groups document X-Unit-ID
 // and, when serving, resolve the tenant; every serving group checks the
 // permission when an authorizer is present.
-func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Group {
+func moduleGroup(api huma.API, module string, kind groupKind, mw *serving) *huma.Group {
 	var grp *huma.Group
 	if mw != nil {
 		grp = huma.NewGroup(api, "/api/v1/"+module)
@@ -210,21 +226,29 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 			o.Security = []map[string][]string{{"clerk": {}}}
 		}
 	})
-	if unit {
+	switch kind {
+	case unitGroup:
 		grp.UseSimpleModifier(rejectPublic)
 		grp.UseSimpleModifier(documentTenant)
 		if mw != nil {
 			grp.UseMiddleware(mw.tenant(api))
 		}
-	}
-	if !unit && mw != nil {
-		grp.UseMiddleware(mw.foundation(api))
+	case childGroup:
+		grp.UseSimpleModifier(rejectPublic)
+		grp.UseSimpleModifier(documentChild)
+		if mw != nil {
+			grp.UseMiddleware(mw.child(api))
+		}
+	case accountGroup:
+		if mw != nil {
+			grp.UseMiddleware(mw.foundation(api))
+		}
 	}
 	if mw != nil && mw.permit != nil {
 		grp.UseMiddleware(mw.permit(api))
 	}
 	if mw != nil && mw.entitle != nil {
-		mw.entitle(grp, module, unit)
+		mw.entitle(grp, module, kind != accountGroup)
 	}
 	return grp
 }
@@ -258,7 +282,7 @@ func mountAll(api huma.API, routes []Routes, mw *serving) error {
 			}
 		}
 		if r.Contracts != nil {
-			c := Contracts{Global: group(false, false), Unit: group(true, false)}
+			c := Contracts{Global: group(false, false), Unit: group(true, false), Child: moduleGroup(api, r.Module, childGroup, mw)}
 			if mw != nil && mw.permit != nil {
 				// permit has already decided the operation's permission; a
 				// nil Allow would keep every stub closed.

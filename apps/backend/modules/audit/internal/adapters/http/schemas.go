@@ -25,7 +25,7 @@ type AuditEntry struct {
 	ID           value.ID      `json:"id" format:"uuid" maxLength:"36"`
 	Seq          int64         `json:"seq" minimum:"1" maximum:"9007199254740991"`
 	OccurredAt   time.Time     `json:"occurredAt" format:"date-time"`
-	ActorKind    string        `json:"actorKind" enum:"staff,console,system,guardian_pin"`
+	ActorKind    string        `json:"actorKind" enum:"staff,console,system,guardian_pin,guardian"`
 	ActorSubject string        `json:"actorSubject,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
 	ActorName    string        `json:"actorName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Resolved at read time, not stored."`
 	Role         string        `json:"role,omitempty" maxLength:"50" pattern:"^[a-z_]+$"`
@@ -55,7 +55,7 @@ func (AuditEntryList) SchemaDescription() string { return "Audit entries, newest
 type SensitiveRead struct {
 	ID           value.ID   `json:"id" format:"uuid" maxLength:"36"`
 	OccurredAt   time.Time  `json:"occurredAt" format:"date-time"`
-	ActorKind    string     `json:"actorKind" enum:"staff,console,system,guardian_pin"`
+	ActorKind    string     `json:"actorKind" enum:"staff,console,system,guardian_pin,guardian"`
 	ActorSubject string     `json:"actorSubject,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
 	ActorName    string     `json:"actorName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Role         string     `json:"role,omitempty" maxLength:"50" pattern:"^[a-z_]+$"`

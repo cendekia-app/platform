@@ -70,6 +70,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			WriteConventions: true,
 		}
 	}),
+	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),
 )
 
@@ -307,6 +308,10 @@ func (s *service) Guardian(ctx context.Context, id GuardianID) (GuardianInfo, er
 
 func (s *service) GuardianAuthorities(ctx context.Context, pairs []ChildGuardian, on value.Date) (map[ChildGuardian]value.ID, error) {
 	return s.store.GuardianAuthorities(ctx, pairs, on)
+}
+
+func (s *service) ChildrenOf(ctx context.Context, guardian GuardianID, on value.Date) ([]GuardedChild, error) {
+	return s.store.ChildrenOf(ctx, guardian, on)
 }
 
 func (s *service) GuardianAuthority(ctx context.Context, child StudentID, id GuardianID, on value.Date) (value.ID, value.Date, *value.Date, error) {

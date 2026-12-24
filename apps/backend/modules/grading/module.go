@@ -49,6 +49,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	fx.Provide(fx.Annotate(func() roster.RolloverChecker { return unreported{} }, fx.ResultTags(`group:"roster.rollover_checks"`))),
 	fx.Provide(fx.Annotate(func(s *application.Service) intake { return intake{s} }, fx.As(new(Intake)))),
 	app.ProvideRoutes(http.Handler.Routes),
+	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),
 )
 

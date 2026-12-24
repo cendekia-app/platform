@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 	nethttp "net/http"
+	"slices"
 
 	"github.com/clerk/clerk-sdk-go/v2"
 	clerkhttp "github.com/clerk/clerk-sdk-go/v2/http"
@@ -59,6 +60,12 @@ func (l *InvitationLimits) Middleware(secretKey string, log *slog.Logger, sessio
 	}
 }
 
+// limitedPaths take an invitation token, so guessing is limited before the account is read.
+var limitedPaths = []string{
+	"/api/v1/auth/invitations/inspect", "/api/v1/auth/invitations/accept",
+	"/api/v1/auth/guardian-invitations/inspect", "/api/v1/auth/guardian-invitations/accept",
+}
+
 type callerKey struct{}
 
 // clerkUserKey carries the verified Clerk user ID, which an unlinked caller
@@ -67,10 +74,10 @@ type clerkUserKey struct{}
 
 func (l *InvitationLimits) serveVerified(w nethttp.ResponseWriter, r *nethttp.Request, next nethttp.Handler, sessions *application.Sessions, claims *clerk.SessionClaims) {
 	verified := claims.FactorVerificationAge[1] >= 0
-	ctx := r.Context()
+	ctx := application.WithProofAge(r.Context(), claims.FactorVerificationAge[0], claims.FactorVerificationAge[1])
 	// Reject repeated attempts before loading the account. Huma also checks
 	// the matched operation for anonymous callers and alternate path encodings.
-	if r.Method == nethttp.MethodPost && (r.URL.Path == "/api/v1/auth/invitations/inspect" || r.URL.Path == "/api/v1/auth/invitations/accept") {
+	if r.Method == nethttp.MethodPost && slices.Contains(limitedPaths, r.URL.Path) {
 		var forwarded string
 		if values := r.Header.Values("X-Forwarded-For"); len(values) > 0 {
 			forwarded = values[len(values)-1]

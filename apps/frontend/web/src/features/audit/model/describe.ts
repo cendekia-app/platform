@@ -22,6 +22,7 @@ const kinds = {
   staff: m.audit_someone,
   console: m.audit_kind_console,
   system: m.audit_kind_system,
+  guardian: m.audit_kind_guardian,
   guardian_pin: m.audit_kind_guardian,
 };
 

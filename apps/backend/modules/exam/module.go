@@ -39,6 +39,7 @@ const Name = "exam"
 // Module is the exam module. Everything it serves stays behind PaperFlag.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"academic", "access", "audit", "entitlement", "grading", "people", "roster"}},
 	fx.Provide(fx.Private, newService, http.NewHandler),
+	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideRoutes(http.Handler.Routes),
 	app.ProvideMigrations(Name, migrations),
 )

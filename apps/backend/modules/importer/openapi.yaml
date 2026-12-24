@@ -70,9 +70,11 @@ components:
           maxProperties: 20
           type: object
         format:
+          description: "Lists: csv or xlsx. The school copy: zip."
           enum:
             - csv
             - xlsx
+            - zip
           type: string
         source:
           maxLength: 60
@@ -160,6 +162,7 @@ components:
           enum:
             - csv
             - xlsx
+            - zip
           type: string
         id:
           format: uuid
@@ -176,7 +179,7 @@ components:
           type: string
         rowCount:
           format: int32
-          maximum: 50000
+          maximum: 2000000
           minimum: 0
           type: integer
         source:
@@ -1242,7 +1245,7 @@ paths:
       x-permission: importer.export.read
       x-scope: unit
     post:
-      description: "Also needs the list's own permission. Problems: export-source-unknown, export-filter-invalid, export-limit-reached."
+      description: "Also needs the permission of the list or of the school copy (importer.school_copy). Problems: step-up-required, school-copy-off, export-source-unknown, export-filter-invalid, export-limit-reached."
       operationId: createExport
       parameters:
         - description: One unique key per submission. Reuse it for retries.
@@ -1360,7 +1363,7 @@ paths:
       x-scope: unit
   /exports/{exportId}:
     get:
-      description: "Carries a fresh 15-minute link once the export succeeded. Problems: audit-unavailable."
+      description: "Carries a fresh 15-minute link once the export succeeded. The school copy needs a fresh proof of identity. Problems: step-up-required, audit-unavailable."
       operationId: getExport
       parameters:
         - description: Export ID.

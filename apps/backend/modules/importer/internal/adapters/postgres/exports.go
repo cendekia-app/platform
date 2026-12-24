@@ -14,7 +14,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
-	"github.com/cendekia-app/platform/apps/backend/kernel/export"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
@@ -142,7 +141,7 @@ func exportKey(unit, id value.ID) string {
 	return "units/" + unit.String() + "/importer.export/" + id.String()
 }
 
-func exportRead(x a.Export, cols []export.Column, count int32) audit.Read {
+func exportRead(x a.Export, file a.File) audit.Read {
 	details := &audit.ExportDetails{Format: x.Format, Filters: []string{}}
 	for k, v := range x.Filters {
 		details.Filters = append(details.Filters, k)
@@ -152,18 +151,16 @@ func exportRead(x a.Export, cols []export.Column, count int32) audit.Read {
 		}
 	}
 	slices.Sort(details.Filters)
-	for _, col := range cols {
-		details.Columns = append(details.Columns, col.Key)
-	}
-	return audit.Read{Operation: "createExport", Purpose: "export", TargetType: x.Source, TargetCount: count, Export: details}
+	details.Columns = file.Parts
+	return audit.Read{Operation: "createExport", Purpose: "export", TargetType: x.Source, TargetCount: file.Count, Export: details}
 }
 
-func (s Store) Deliver(ctx context.Context, x a.Export, cols []export.Column, data []byte, count int32) error {
+func (s Store) Deliver(ctx context.Context, x a.Export, file a.File) error {
 	storage, ok := s.Objects.(delivery)
 	if !ok {
 		return a.ErrMissing
 	}
-	if s.Audit == nil || s.Audit.RecordRead(ctx, exportRead(x, cols, count)) != nil {
+	if s.Audit == nil || s.Audit.RecordRead(ctx, exportRead(x, file)) != nil {
 		return a.ErrAudit
 	}
 	scope, _ := tenancy.From(ctx)
@@ -183,11 +180,11 @@ func (s Store) Deliver(ctx context.Context, x a.Export, cols []export.Column, da
 	if err != nil {
 		return err
 	}
-	if err = storage.Stage(ctx, nil, key, data); err != nil {
+	if err = storage.Stage(ctx, nil, key, file.Data); err != nil {
 		return err
 	}
 	return s.run(ctx, func(tx pgx.Tx, subject string) error {
-		tag, e := tx.Exec(ctx, `UPDATE importer.export SET status='succeeded',row_count=$3,updated_at=$4,expires_at=$5 WHERE id=$1 AND subject=$2 AND status='running'`, x.ID, subject, count, now, now.Add(24*time.Hour))
+		tag, e := tx.Exec(ctx, `UPDATE importer.export SET status='succeeded',row_count=$3,updated_at=$4,expires_at=$5 WHERE id=$1 AND subject=$2 AND status='running'`, x.ID, subject, file.Count, now, now.Add(24*time.Hour))
 		if e != nil {
 			return fmt.Errorf("finish export: %w", e)
 		}
@@ -197,7 +194,7 @@ func (s Store) Deliver(ctx context.Context, x a.Export, cols []export.Column, da
 		if _, e = tx.Exec(ctx, `UPDATE importer.job SET status='succeeded',progress=100,finished_at=$2 WHERE export_id=$1`, x.ID, now); e != nil {
 			return fmt.Errorf("finish export job: %w", e)
 		}
-		ev, e := event.New("importer.export_completed", scope.Unit, now, map[string]any{"unitId": scope.Unit, "exportId": x.ID, "subject": subject, "source": x.Source, "rowCount": count})
+		ev, e := event.New("importer.export_completed", scope.Unit, now, map[string]any{"unitId": scope.Unit, "exportId": x.ID, "subject": subject, "source": x.Source, "rowCount": file.Count})
 		if e != nil {
 			return fmt.Errorf("build export event: %w", e)
 		}
@@ -205,8 +202,10 @@ func (s Store) Deliver(ctx context.Context, x a.Export, cols []export.Column, da
 	})
 }
 
-func (s Store) Link(ctx context.Context, x a.Export) (string, error) {
-	storage, ok := s.Objects.(delivery)
+func (s Store) Link(ctx context.Context, x a.Export, fileName string) (string, error) {
+	storage, ok := s.Objects.(interface {
+		DownloadFile(ctx context.Context, key, name string) (string, error)
+	})
 	scope, _ := tenancy.From(ctx)
 	if !ok || x.Key != exportKey(scope.Unit, x.ID) || x.Expires == nil || !s.Clock.Now().Before(*x.Expires) {
 		return "", a.ErrMissing
@@ -214,7 +213,7 @@ func (s Store) Link(ctx context.Context, x a.Export) (string, error) {
 	if s.Audit == nil || s.Audit.RecordRead(ctx, audit.Read{Operation: "getExport", Purpose: "export", TargetType: "importer.export", TargetIDs: []value.ID{x.ID}, TargetCount: 1}) != nil {
 		return "", a.ErrAudit
 	}
-	return storage.DownloadURL(ctx, x.Key)
+	return storage.DownloadFile(ctx, x.Key, fileName)
 }
 
 // ActiveAccount rechecks the authenticated subject at request, job and link time.

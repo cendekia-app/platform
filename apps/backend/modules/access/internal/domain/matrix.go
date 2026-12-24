@@ -207,6 +207,7 @@ var matrix = []Grant{
 	{Permission: "notify.notification.read", Spec: "0015", Release: "", Cells: Cells{CellOwn, CellOwn, CellOwn, CellOwn, CellNone, CellOwn, CellOwn, CellNone}, Note: "own items for staff"},
 	{Permission: "notify.notification.update", Spec: "0015", Release: "", Cells: Cells{CellOwn, CellOwn, CellOwn, CellOwn, CellNone, CellOwn, CellOwn, CellNone}, Note: "own items for staff"},
 	{Permission: "notify.delivery.retry", Spec: "0015", Release: "", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: ""},
+	{Permission: "importer.school_copy.create", Spec: "0050", Release: "", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "the whole school's own data, after a fresh proof of identity"},
 	{Permission: "importer.completeness.read", Spec: "0008", Release: "", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellAll, CellNone}, Note: "console accesses counts through 0016"},
 	{Permission: "billing.activation_record.create", Spec: "0016", Release: "", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellConsole}, Note: ""},
 	{Permission: "billing.activation_record.read", Spec: "0016", Release: "", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellConsole}, Note: ""},

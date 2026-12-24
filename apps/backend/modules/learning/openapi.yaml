@@ -137,6 +137,7 @@ components:
           description: The classes that get it; the caller teaches each.
           items:
             format: uuid
+            maxLength: 36
             type: string
           maxItems: 20
           minItems: 1

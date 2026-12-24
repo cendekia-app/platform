@@ -26,7 +26,9 @@ export type Role =
   | "closing_operator"
   | "closing_principal"
   | "teacher"
-  | "homeroom_4b";
+  | "homeroom_4b"
+  | "guardian"
+  | "second_guardian";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

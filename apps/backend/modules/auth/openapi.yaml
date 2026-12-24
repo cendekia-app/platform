@@ -1,6 +1,26 @@
 # Generated from the Go code by `api openapi`. Do not edit.
 components:
   schemas:
+    AcceptGuardianInvitationRequest:
+      additionalProperties: false
+      description: The invitation token and the guardian's desk PIN.
+      properties:
+        pin:
+          description: The PIN the guardian set at the school desk. Five wrong attempts lock it.
+          maxLength: 6
+          minLength: 6
+          pattern: ^[0-9]{6}$
+          type: string
+        token:
+          description: The token from the invitation link.
+          maxLength: 43
+          minLength: 43
+          pattern: ^[A-Za-z0-9_-]{43}$
+          type: string
+      required:
+        - token
+        - pin
+      type: object
     AcceptedInvitation:
       additionalProperties: false
       description: The caller's account after accepting, and the unit to open first.
@@ -26,7 +46,7 @@ components:
           format: date-time
           type: string
         foundationId:
-          description: Present when kind is staff or board.
+          description: Absent when kind is console.
           format: uuid
           maxLength: 36
           type: string
@@ -35,11 +55,12 @@ components:
           maxLength: 36
           type: string
         kind:
-          description: staff links to a people staff record; board is a foundation board member; console is Cendekia staff.
+          description: staff links to a people staff record; board is a foundation board member; console is Cendekia staff; guardian is a parent or guardian without staff access.
           enum:
             - staff
             - board
             - console
+            - guardian
           type: string
         mfaEnrolled:
           description: Whether the Clerk user has a second factor; only in getAccount and listAccounts.
@@ -201,6 +222,137 @@ components:
         - staffId
         - email
         - roles
+      type: object
+    GuardianAccess:
+      additionalProperties: false
+      description: One guardian's access to the family portal of this unit.
+      properties:
+        children:
+          description: "Children the guardian may see: authority verified and consent mobile_view given. Empty while the family portal is off."
+          items:
+            $ref: "#/components/schemas/GuardianChild"
+          maxItems: 100
+          type: array
+        guardianId:
+          format: uuid
+          maxLength: 36
+          type: string
+        invitation:
+          $ref: "#/components/schemas/GuardianInvitation"
+          description: The latest invitation, whatever its state.
+        link:
+          $ref: "#/components/schemas/GuardianAccountLink"
+          description: Present while the guardian can sign in.
+        pinSet:
+          description: The guardian set a PIN at the school desk. Without it no invitation can be sent.
+          type: boolean
+      required:
+        - guardianId
+        - pinSet
+        - children
+      type: object
+    GuardianAccountLink:
+      additionalProperties: false
+      description: The account a guardian uses to see their children in this unit.
+      properties:
+        guardianId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        linkedAt:
+          format: date-time
+          type: string
+      required:
+        - id
+        - guardianId
+        - linkedAt
+      type: object
+    GuardianChild:
+      additionalProperties: false
+      description: A child with verified authority and consent for this guardian.
+      properties:
+        fullName:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - id
+        - fullName
+      type: object
+    GuardianInvitation:
+      additionalProperties: false
+      description: An invitation for a guardian to sign in.
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+        guardianId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        maskedEmail:
+          examples:
+            - s***@gmail.com
+          maxLength: 260
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        status:
+          enum:
+            - pending
+            - accepted
+            - revoked
+            - expired
+          type: string
+      required:
+        - id
+        - guardianId
+        - maskedEmail
+        - status
+        - expiresAt
+        - createdAt
+      type: object
+    GuardianInvitationPreview:
+      additionalProperties: false
+      description: The school behind a guardian invitation. It names no guardian and no child.
+      properties:
+        expiresAt:
+          format: date-time
+          type: string
+        maskedEmail:
+          maxLength: 260
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        status:
+          enum:
+            - pending
+            - accepted
+            - revoked
+            - expired
+          type: string
+        unitName:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+      required:
+        - status
+        - unitName
+        - maskedEmail
+        - expiresAt
       type: object
     Invitation:
       additionalProperties: false
@@ -364,6 +516,24 @@ components:
           type: string
       required:
         - token
+      type: object
+    InviteGuardianRequest:
+      additionalProperties: false
+      description: Whom to invite and where.
+      properties:
+        email:
+          description: The guardian's own address. It is used for this email and stored only as a masked hint.
+          format: email
+          maxLength: 254
+          minLength: 3
+          type: string
+        guardianId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - guardianId
+        - email
       type: object
     MFAState:
       additionalProperties: false
@@ -1357,6 +1527,622 @@ paths:
         - auth
       x-permission: auth.board_invitation.revoke
       x-scope: console
+  /guardian-access/{guardianId}:
+    get:
+      description: Shows whether a guardian can sign in, whether they are ready to be invited, and the latest invitation.
+      operationId: getGuardianAccess
+      parameters:
+        - description: Guardian that is meant.
+          in: path
+          name: guardianId
+          required: true
+          schema:
+            description: Guardian that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardianAccess"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Akses wali
+      tags:
+        - auth
+      x-permission: auth.guardian_account_link.read
+      x-scope: unit
+  /guardian-access/{linkId}/revoke:
+    post:
+      description: Ends the guardian's access in this unit from the next request on. Their access in other units and any staff role stay.
+      operationId: revokeGuardianAccess
+      parameters:
+        - description: Guardian access that is meant.
+          in: path
+          name: linkId
+          required: true
+          schema:
+            description: Guardian access that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardianAccountLink"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Akhiri akses wali
+      tags:
+        - auth
+      x-permission: auth.guardian_account_link.revoke
+      x-scope: unit
+  /guardian-invitations:
+    post:
+      description: "Emails a guardian a single-use link valid for seven days and replaces an earlier open one. The guardian needs a PIN and at least one child with verified authority and consent. Problems: guardian-pin-missing, guardian-has-no-visible-child, guardian-has-account, identity-provider-unavailable."
+      operationId: inviteGuardian
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteGuardianRequest"
+        description: The guardian and their email address.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardianInvitation"
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: true when this is the stored response of an earlier request with the same Idempotency-Key.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Timeout
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Undang wali
+      tags:
+        - auth
+      x-permission: auth.guardian_pairing.confirm
+      x-scope: unit
+  /guardian-invitations/accept:
+    post:
+      description: "Links the signed-in identity to the guardian after checking the invited address and the desk PIN. An existing staff account of the same foundation keeps its roles. Problems: invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, pin-incorrect, pin-locked, pin-not-set, guardian-has-no-visible-child, account-in-other-foundation, account-linked-to-other-guardian, account-deactivated, identity-provider-unavailable."
+      operationId: acceptGuardianInvitation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptGuardianInvitationRequest"
+        description: The token from the link and the desk PIN.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AcceptedInvitation"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Timeout
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Terima undangan wali
+      tags:
+        - auth
+      x-allow-unlinked: true
+      x-permission: auth.invitation.accept
+      x-scope: global
+  /guardian-invitations/inspect:
+    post:
+      description: "Shows which school an invitation link belongs to, without a session or before the signed-in person has an account. The token travels in the X-Invitation-Token header. Problems: invitation-not-found."
+      operationId: inspectGuardianInvitation
+      parameters:
+        - description: The token from the invitation link, base64url without padding (32 bytes).
+          in: header
+          name: X-Invitation-Token
+          required: true
+          schema:
+            description: The token from the invitation link, base64url without padding (32 bytes).
+            maxLength: 43
+            minLength: 43
+            pattern: ^[A-Za-z0-9_-]{43}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardianInvitationPreview"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Timeout
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - invitationToken: []
+      summary: Lihat undangan wali
+      tags:
+        - auth
+      x-allow-unlinked: true
+      x-permission: auth.invitation.inspect
+      x-public: true
+      x-scope: global
+  /guardian-invitations/{invitationId}/revoke:
+    post:
+      description: "Cancels an open invitation; its link stops working. Problems: invitation-not-pending."
+      operationId: revokeGuardianInvitation
+      parameters:
+        - description: Invitation that is meant.
+          in: path
+          name: invitationId
+          required: true
+          schema:
+            description: Invitation that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuardianInvitation"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Batalkan undangan wali
+      tags:
+        - auth
+      x-permission: auth.guardian_pairing.confirm
+      x-scope: unit
   /invitations:
     get:
       description: Lists the unit's staff invitations ordered by createdAt descending, then id, filtered by status and staff record.

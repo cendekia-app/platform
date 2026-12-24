@@ -39,6 +39,7 @@ components:
             - console
             - system
             - guardian_pin
+            - guardian
           type: string
         actorName:
           description: Resolved at read time, not stored.
@@ -339,6 +340,7 @@ components:
             - console
             - system
             - guardian_pin
+            - guardian
           type: string
         actorName:
           maxLength: 200

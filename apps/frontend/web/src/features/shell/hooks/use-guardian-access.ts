@@ -1,10 +1,11 @@
-import { useCanAct, useReadPermission } from "./use-can-act";
+import { useCanAct, useIsReleased, useReadPermission } from "./use-can-act";
 
 /** What the user may do with guardians, on the guardians page and on a student's page. */
 export function useGuardianAccess(route: string) {
   const match = useCanAct(route, "people.guardian.match");
   const create = useCanAct(route, "people.guardian.create");
   const link = useCanAct(route, "people.guardian_link.create");
+  const released = useIsReleased("access.family_portal");
   return {
     list: useReadPermission("people.guardian.list"),
     read: useReadPermission("people.guardian.read"),
@@ -14,5 +15,9 @@ export function useGuardianAccess(route: string) {
     end: useCanAct(route, "people.guardian_link.end"),
     setPin: useCanAct(route, "people.guardian.set_pin"),
     resetPin: useCanAct(route, "people.guardian.reset_pin"),
+    portal: useReadPermission("auth.guardian_account_link.read") && released,
+    invitePortal: useCanAct(route, "auth.guardian_pairing.confirm"),
+    endPortal: useCanAct(route, "auth.guardian_account_link.revoke"),
+    recordConsent: useReadPermission("privacy.consent.record"),
   };
 }

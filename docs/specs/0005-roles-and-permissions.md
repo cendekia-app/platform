@@ -329,6 +329,7 @@ record the caller holds or made (FR-024).
 | `notify.notification.read`           | 0015 | own | own | own | own | —   | own | own | —   | own items for staff                                          |
 | `notify.notification.update`         | 0015 | own | own | own | own | —   | own | own | —   | own items for staff                                          |
 | `notify.delivery.retry`              | 0015 | Y   | —   | —   | —   | —   | —   | —   | —   |                                                              |
+| `importer.school_copy.create`        | 0050 | —   | —   | —   | —   | —   | Y   | —   | —   | the whole school's own data, after a fresh proof of identity |
 | `importer.completeness.read`         | 0008 | Y   | —   | —   | —   | —   | Y   | Y   | —   | console accesses counts through 0016                         |
 | `billing.activation_record.create`   | 0016 | —   | —   | —   | —   | —   | —   | —   | C   |                                                              |
 | `billing.activation_record.read`     | 0016 | —   | —   | —   | —   | —   | —   | —   | C   |                                                              |
