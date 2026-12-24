@@ -15,21 +15,21 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
+import type { Semester } from "~/api/semesters";
 import { ListState } from "~/components/directory/directory-card";
 import { AskDialog, MissingDialog } from "~/components/forms/ask-dialog";
 import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { SaveBar } from "~/components/forms/save-bar";
+import { BackTitle } from "~/components/page/back-title";
 import { useMediaQuery } from "~/hooks/use-media-query";
 
 import { gradingApi, keys } from "../hooks/grading-api";
 import { useScores, type Scores } from "../hooks/use-scores";
 import { isComplete } from "../model/scores";
-import type { Semester } from "../model/semester";
 import { bookState } from "../model/state";
-import { BackTitle } from "./back-title";
 import { NarrativeList } from "./narrative-list";
 import { PlanSheet } from "./plan-sheet";
 import { PupilSheet } from "./pupil-sheet";
-import { SaveBar } from "./save-bar";
 import { ScoreColumn } from "./score-column";
 import { ScoreTable } from "./score-table";
 
@@ -158,7 +158,7 @@ function Book({ unit, semester, book, can, onDirty, onBack }: Props & { book: Gr
             />
           </Card>
         )}
-        {editable && dirty && <SaveBar scores={scores} />}
+        {editable && dirty && <SaveBar work={scores} action={m.grd_save()} />}
       </Block>
       {submit && !dirty && <ActionDock>{submit}</ActionDock>}
       {asking === "plan" && (

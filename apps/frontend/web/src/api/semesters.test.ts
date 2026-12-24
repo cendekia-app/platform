@@ -1,7 +1,7 @@
 import type { SchoolYear } from "@cendekia/api-client/roster";
 import { expect, test } from "vitest";
 
-import { semestersOf } from "./semester";
+import { semestersOf } from "./semesters";
 
 const year = {
   name: "2026/2027",

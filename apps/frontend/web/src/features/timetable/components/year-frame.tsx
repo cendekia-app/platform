@@ -2,27 +2,14 @@ import type { SchoolYear } from "@cendekia/api-client/roster";
 import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
-import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
+import { Block } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
 import type { ReactNode } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { PageMessage } from "~/components/states/page-message";
 
 import type { useSchoolYear } from "../hooks/timetable-api";
-
-/** A page about one unit asks for a unit first. */
-export function PickUnit({ title }: { title: string }) {
-  return (
-    <Page>
-      <PageHeader title={title} />
-      <Block>
-        <PageMessage>{m.sub_pick_unit()}</PageMessage>
-      </Block>
-    </Page>
-  );
-}
 
 export function YearSelect({
   items,

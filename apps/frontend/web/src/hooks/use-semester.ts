@@ -1,12 +1,14 @@
+import { formatIsoDate } from "@cendekia/i18n";
 import { useQuery } from "@tanstack/react-query";
 
-import { gradingApi, keys } from "./grading-api";
+import { readSchoolYears } from "~/api/school-years";
+import { semestersOf } from "~/api/semesters";
 
 /** The semesters of the school and the one the page is about: the one asked for, else the current one. */
 export function useSemester(unit: string, asked: string | null) {
   const query = useQuery({
-    queryKey: keys.semesters(unit),
-    queryFn: () => gradingApi.semesters(unit),
+    queryKey: ["roster", unit, "semesters"],
+    queryFn: async () => semestersOf(await readSchoolYears(unit), formatIsoDate(new Date())),
     staleTime: 5 * 60_000,
   });
   const items = query.data?.items ?? [];

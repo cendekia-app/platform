@@ -14,6 +14,7 @@ import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { PickUnit } from "~/components/states/pick-unit";
 
 import { keys, timetableApi, useSchoolYear } from "../hooks/timetable-api";
 import {
@@ -28,7 +29,7 @@ import {
   type TeacherWeek,
 } from "../model/journal";
 import { JournalSheet, outcomeName } from "./journal-sheet";
-import { PickUnit, YearState } from "./year-frame";
+import { YearState } from "./year-frame";
 
 const parameters = { minggu: parseAsString, guru: parseAsString };
 const date = (iso: string) => new Date(`${iso}T00:00:00Z`);
