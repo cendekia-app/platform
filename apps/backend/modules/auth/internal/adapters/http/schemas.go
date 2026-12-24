@@ -51,7 +51,7 @@ type Invitation struct {
 	Purpose     string     `json:"purpose" enum:"new_account,relink"`
 	StaffID     value.ID   `json:"staffId" format:"uuid" maxLength:"36"`
 	AccountID   *value.ID  `json:"accountId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Present once accepted, and for relink invitations from the start."`
-	Roles       []string   `json:"roles" minItems:"1" maxItems:"7" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,principal,foundation_board,console_staff"`
+	Roles       []string   `json:"roles" minItems:"1" maxItems:"8" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal,foundation_board,console_staff"`
 	MaskedEmail string     `json:"maskedEmail" maxLength:"254" pattern:"^[^\\x00-\\x1f]*$" doc:"First character of the local part, asterisks, and the domain, e.g. f***@gmail.com."`
 	Status      string     `json:"status" enum:"pending,accepted,revoked,expired"`
 	ExpiresAt   time.Time  `json:"expiresAt"`
@@ -81,7 +81,7 @@ func (InvitationPage) SchemaDescription() string {
 type CreateInvitationRequest struct {
 	StaffID value.ID `json:"staffId" format:"uuid" maxLength:"36" doc:"A staff record of the current unit (spec 0007)."`
 	Email   string   `json:"email" format:"email" minLength:"3" maxLength:"254" doc:"Stored lowercased and trimmed. Never echoed in errors."`
-	Roles   []string `json:"roles" minItems:"1" maxItems:"6" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,principal"`
+	Roles   []string `json:"roles" minItems:"1" maxItems:"6" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal"`
 }
 
 // InvitationToken is the token from the email link: 32 bytes, base64url
@@ -98,7 +98,7 @@ type InvitationPreview struct {
 	UnitName       *string   `json:"unitName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" doc:"Present for staff invitations."`
 	FoundationName *string   `json:"foundationName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
 	MaskedEmail    string    `json:"maskedEmail" maxLength:"254" pattern:"^[^\\x00-\\x1f]*$"`
-	Roles          []string  `json:"roles" maxItems:"7" enum:"operator,treasurer,teller,homeroom_teacher,principal,foundation_board,console_staff"`
+	Roles          []string  `json:"roles" maxItems:"8" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal,foundation_board,console_staff"`
 	ExpiresAt      time.Time `json:"expiresAt"`
 }
 

@@ -565,11 +565,12 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
               - foundation_board
               - console_staff
             type: string
-          maxItems: 8
+          maxItems: 9
           minItems: 1
           type: array
         unit:

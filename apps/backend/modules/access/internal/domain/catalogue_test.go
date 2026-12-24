@@ -43,10 +43,10 @@ func specMatrix(t *testing.T) []Grant {
 		for i := range f {
 			f[i] = strings.TrimSpace(f[i])
 		}
-		if len(f) != 10 {
+		if len(f) != 11 {
 			t.Fatalf("matrix row has %d columns: %s", len(f), line)
 		}
-		g := Grant{Permission: strings.Trim(f[0], "`"), Spec: f[1], Note: f[9]}
+		g := Grant{Permission: strings.Trim(f[0], "`"), Spec: f[1], Note: f[10]}
 		if section == "later" {
 			m := release.FindStringSubmatch(f[1])
 			if m == nil {

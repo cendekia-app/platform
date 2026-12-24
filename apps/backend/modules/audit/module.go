@@ -170,6 +170,7 @@ func NewService(pool *pgxpool.Pool) Service {
 		fields["roster.rollover."+op] = []string{"sourceYearId", "targetYearId", "status"}
 	}
 	admissionFields(fields)
+	gradingFields(fields)
 	fields["roster.semester.update"] = []string{"startsOn", "endsOn"}
 	for _, op := range []string{"create", "update", "archive"} {
 		fields["roster.grade_level."+op] = []string{"code", "label", "position", "archived"}
@@ -195,6 +196,22 @@ func admissionFields(fields map[string][]string) {
 	}
 	fields["admission.ranking.preview"] = []string{"status", "rows", "offerUntil", "tieBroken"}
 	fields["admission.ranking.publish"] = []string{"status", "rows", "offerUntil", "tieBroken", "number", "from", "documentsSeen"}
+}
+
+// gradingFields keeps the counts and states of subjects, scores and reports; names, scores and texts stay redacted.
+func gradingFields(fields map[string][]string) {
+	for _, op := range []string{"create", "update"} {
+		fields["academic.subject."+op] = []string{"code", "category", "reporting", "sequence", "archived"}
+	}
+	fields["academic.teaching.update"] = []string{"subjects"}
+	fields["grading.gradebook.plan"] = []string{"assessments", "removed", "method", "passing"}
+	fields["grading.gradebook.score"] = []string{"scores", "descriptions"}
+	fields["grading.gradebook.submit"] = []string{"status", "pupils"}
+	fields["grading.gradebook.return"] = []string{"status"}
+	fields["grading.report_card.update"] = []string{"pupils"}
+	fields["grading.report_card.submit"] = []string{"status", "pupils"}
+	fields["grading.report_card.publish"] = []string{"status", "pupils", "issued"}
+	fields["grading.report_card.return"] = []string{"status", "from"}
 }
 
 // actor reads who acts from ctx: tenancy.ActorFrom, else the signed-in subject as staff. Console scope is a console

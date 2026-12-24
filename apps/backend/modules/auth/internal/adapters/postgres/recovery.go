@@ -140,7 +140,7 @@ func (r Invitations) relink(ctx context.Context, tx pgx.Tx, i domain.Invitation,
 
 func (r Invitations) staffRoles(ctx context.Context, staff value.ID) ([]string, error) {
 	var roles []string
-	for _, role := range []string{"operator", "treasurer", "teller", "homeroom_teacher", "principal"} {
+	for _, role := range []string{"operator", "treasurer", "teller", "homeroom_teacher", "teacher", "principal"} {
 		ids, err := r.Roles.MembersWithRole(ctx, role)
 		if err != nil {
 			return nil, err

@@ -127,3 +127,19 @@ type IntakeYears interface {
 	// IntakeYear returns ErrNotFound for a year or grade level outside the unit, or one that is archived.
 	IntakeYear(ctx context.Context, year SchoolYearID, grade GradeLevelID, today value.Date) (IntakeYear, error)
 }
+
+// TermClass is a class of a school year with its homeroom teacher on the day asked for.
+type TermClass struct {
+	ID, SchoolYearID value.ID
+	Name, Grade      string
+	GradePosition    int32
+	Homeroom         *value.ID
+}
+
+// Terms gives academic and grading the classes of a year and the semester a report covers (0033).
+type Terms interface {
+	// Semester returns ErrNotFound for a semester outside the unit.
+	Semester(ctx context.Context, id SemesterID) (SemesterInfo, error)
+	// YearClasses lists the classes of a year in the unit's order; a year outside the unit is ErrNotFound.
+	YearClasses(ctx context.Context, year SchoolYearID, on value.Date) ([]TermClass, error)
+}

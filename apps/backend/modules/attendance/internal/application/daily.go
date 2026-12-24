@@ -349,3 +349,26 @@ func (s *Service) Month(ctx context.Context, class value.ID, first value.Date) (
 	})
 	return totals, last, err
 }
+
+// Absences counts the days away of a class's pupils from first to last, or to today while the period runs.
+func (s *Service) Absences(ctx context.Context, class value.ID, first, last value.Date) (map[value.ID]d.AbsenceRecap, error) {
+	if today := s.Today(); last.After(today) {
+		last = today
+	}
+	if first.After(last) {
+		return map[value.ID]d.AbsenceRecap{}, nil
+	}
+	cal, err := s.School.Calendar(ctx, last)
+	if err != nil {
+		return nil, err
+	}
+	out := map[value.ID]d.AbsenceRecap{}
+	err = s.Store.Within(ctx, false, func(tx Session) error {
+		accepted, e := tx.Between(ctx, class, first, last)
+		if e == nil {
+			out = d.Recap(cal, first, last, accepted)
+		}
+		return e
+	})
+	return out, err
+}

@@ -3,11 +3,13 @@
 package roster
 
 import (
+	"cmp"
 	"context"
 	"embed"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -48,7 +50,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		newGroups,
 		newHTTP,
 	),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)), fx.As(new(DailyClasses)), fx.As(new(FeeRoster)), fx.As(new(IntakeYears)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)), fx.As(new(DailyClasses)), fx.As(new(FeeRoster)), fx.As(new(IntakeYears)), fx.As(new(Terms)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Groups) app.Routes {
@@ -350,5 +352,53 @@ func (s *service) DailyGroups(ctx context.Context, year, staff value.ID, day, to
 		}
 		out = append(out, DailyGroup{g.ID, g.Name})
 	}
+	return out, nil
+}
+
+func (s *service) Semester(ctx context.Context, id SemesterID) (SemesterInfo, error) {
+	years, err := s.years.List(ctx)
+	if err != nil {
+		return SemesterInfo{}, err
+	}
+	for _, y := range years {
+		for _, sem := range y.Semesters {
+			if sem.ID == id {
+				return SemesterInfo{ID: sem.ID, SchoolYearID: y.ID, SchoolYearName: y.Name, Number: sem.Number, StartsOn: sem.Period.Start, EndsOn: sem.Period.End}, nil
+			}
+		}
+	}
+	return SemesterInfo{}, ErrNotFound
+}
+
+func (s *service) YearClasses(ctx context.Context, year SchoolYearID, on value.Date) ([]TermClass, error) {
+	if _, err := s.years.Get(ctx, year); err != nil {
+		return nil, feeRosterError(err)
+	}
+	grades, err := s.grades.GradeLevels(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	levels := make(map[value.ID]domain.GradeLevel, len(grades))
+	for _, g := range grades {
+		levels[g.ID] = g
+	}
+	state, err := s.groups.Store.Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []TermClass{}
+	for _, g := range state.Groups {
+		if g.SchoolYearID != year || g.Archived {
+			continue
+		}
+		c := TermClass{ID: g.ID, SchoolYearID: year, Name: g.Name, Grade: levels[g.GradeLevelID].Name, GradePosition: levels[g.GradeLevelID].Position}
+		if h, ok := g.Homeroom(on); ok {
+			c.Homeroom = h.StaffID
+		}
+		out = append(out, c)
+	}
+	slices.SortFunc(out, func(a, b TermClass) int {
+		return cmp.Or(cmp.Compare(a.GradePosition, b.GradePosition), strings.Compare(a.Name, b.Name))
+	})
 	return out, nil
 }

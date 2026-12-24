@@ -160,14 +160,14 @@ func TestListRoles(t *testing.T) {
 			mfa = append(mfa, r.Key)
 		}
 	}
-	want := []string{"operator", "principal", "treasurer", "teller", "homeroom_teacher", "foundation_board", "guardian", "console_staff"}
+	want := []string{"operator", "principal", "treasurer", "teller", "homeroom_teacher", "teacher", "foundation_board", "guardian", "console_staff"}
 	if !slices.Equal(keys, want) || page.NextCursor != nil {
 		t.Fatalf("roles %v (next %v), want %v", keys, page.NextCursor, want)
 	}
 	if !slices.Equal(mfa, []string{"operator", "treasurer", "console_staff"}) {
 		t.Fatalf("second factor required of %v", mfa)
 	}
-	board := page.Items[5]
+	board := page.Items[slices.Index(keys, "foundation_board")]
 	if !board.ReadOnly || len(board.GrantableBy) != 0 || len(board.Permissions) == 0 {
 		t.Fatalf("foundation board: %+v", board)
 	}

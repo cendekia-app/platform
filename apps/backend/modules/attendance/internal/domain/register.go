@@ -175,3 +175,45 @@ func (t *Totals) Add(marks []Mark) {
 		}
 	}
 }
+
+// AbsenceRecap counts one pupil's days away in a period. Complete means every school day so far has a mark for them.
+type AbsenceRecap struct {
+	Sick, Excused, Unexcused int32
+	Complete                 bool
+}
+
+// Recap counts the days away of every pupil the registers name. Registers of days that are no longer school days are
+// left out.
+func Recap(cal Calendar, first, last value.Date, registers map[value.Date]*Revision) map[value.ID]AbsenceRecap {
+	var open int
+	marked := map[value.ID]int{}
+	out := map[value.ID]AbsenceRecap{}
+	for day := first; !day.After(last); day = day.AddDays(1) {
+		if !cal.Open(day) {
+			continue
+		}
+		open++
+		r := registers[day]
+		if r == nil {
+			continue
+		}
+		for _, m := range r.Marks {
+			marked[m.Student]++
+			c := out[m.Student]
+			switch m.Status {
+			case "sakit":
+				c.Sick++
+			case "izin":
+				c.Excused++
+			case "alpa":
+				c.Unexcused++
+			}
+			out[m.Student] = c
+		}
+	}
+	for id, c := range out {
+		c.Complete = marked[id] == open
+		out[id] = c
+	}
+	return out
+}

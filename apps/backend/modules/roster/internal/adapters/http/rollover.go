@@ -65,7 +65,7 @@ func (LockYearRolloverRequest) SchemaDescription() string {
 }
 
 type RolloverCheck struct {
-	Code        string        `json:"code" enum:"undecided,class_invalid,teacher_invalid,over_capacity,graduates_savings,unpaid_fees"`
+	Code        string        `json:"code" enum:"undecided,class_invalid,teacher_invalid,over_capacity,graduates_savings,unpaid_fees,reports_unpublished"`
 	Severity    string        `json:"severity" enum:"blocker,warning"`
 	Count       int32         `json:"count" format:"int32" minimum:"1" maximum:"1000000"`
 	TotalAmount *value.Rupiah `json:"totalAmount,omitempty" format:"int64" minimum:"0" maximum:"9000000000000000" nullable:"false" doc:"Whole rupiah, only for readers of the unit's money."`

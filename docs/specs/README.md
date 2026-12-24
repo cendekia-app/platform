@@ -39,3 +39,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0030   | [Scale to 1,000 students and Help centre](0030-scale-and-help-centre.md)                       | v0.5.0         | EP-37, EP-23               | Draft    |
 | 0031   | [Web design system and app shell](0031-web-design-system-and-app-shell.md)                     | v0.1.0         | EP-73                      | Approved |
 | 0032   | [Plans and prepaid credits](0032-plans-and-prepaid-credits.md)                                 | v0.2.0         | EP-75                      | Approved |
+| 0033   | [Scores and report cards](0033-scores-and-report-cards.md)                                     | v0.6.0         | EP-39, EP-40, EP-41        | Adopted  |

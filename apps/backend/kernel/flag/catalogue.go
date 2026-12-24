@@ -55,6 +55,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "admission.office", Module: "admission", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Run an intake at the front office"},
 		{Key: "roster.rollover", Module: "roster", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Prepare and open the next school year"},
 		{Key: "org.fee_authority_approval", Module: "org", Default: false, Client: false, RemoveBy: "v0.4.0", Description: "Console staff put a school's signed fee rule in force"},
+		{Key: "grading.report_cards", Module: "grading", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Rollout subjects, scores and report cards"},
 		{Key: "finance.guardian_fee_web", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Verified guardian fee access"},
 		{Key: "finance.gateway_applied_refunds", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Confirmed full fee refunds"},
 
