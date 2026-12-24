@@ -22,6 +22,9 @@ import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as AccessAuditRouteImport } from "./routes/access/audit";
 import { Route as AccessSupportRouteImport } from "./routes/access/support";
 import { Route as AccessUsersRouteImport } from "./routes/access/users";
+import { Route as AdministrationBooksRouteImport } from "./routes/administration/books";
+import { Route as AdministrationGraduationRouteImport } from "./routes/administration/graduation";
+import { Route as AdministrationLettersRouteImport } from "./routes/administration/letters";
 import { Route as AdmissionsWavesRouteImport } from "./routes/admissions/waves";
 import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gradebook";
 import { Route as AssessmentReportCardsRouteImport } from "./routes/assessment/report-cards";
@@ -47,6 +50,7 @@ import { Route as ConfigurationCreditsRouteImport } from "./routes/configuration
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as ConfigurationSubscriptionRouteImport } from "./routes/configuration/subscription";
+import { Route as CounselingCasesRouteImport } from "./routes/counseling/cases";
 import { Route as CurriculumJournalRouteImport } from "./routes/curriculum/journal";
 import { Route as CurriculumScheduleRouteImport } from "./routes/curriculum/schedule";
 import { Route as DataQualityTransfersRouteImport } from "./routes/data-quality/transfers";
@@ -97,6 +101,10 @@ import { Route as SavingsPurposePaymentsRouteImport } from "./routes/savings/pur
 import { Route as SavingsPurposesRouteImport } from "./routes/savings/purposes";
 import { Route as SavingsTasksRouteImport } from "./routes/savings/tasks";
 import { Route as SavingsWithdrawalsRouteImport } from "./routes/savings/withdrawals";
+import { Route as StudentAffairsAchievementsRouteImport } from "./routes/student-affairs/achievements";
+import { Route as StudentAffairsConductRouteImport } from "./routes/student-affairs/conduct";
+import { Route as StudentAffairsExtracurricularRouteImport } from "./routes/student-affairs/extracurricular";
+import { Route as StudentAffairsRulesRouteImport } from "./routes/student-affairs/rules";
 import { Route as StudentLearningExamsRouteImport } from "./routes/student-learning/exams";
 import { Route as StudentLearningGradesRouteImport } from "./routes/student-learning/grades";
 import { Route as StudentLearningScheduleRouteImport } from "./routes/student-learning/schedule";
@@ -173,6 +181,22 @@ const AccessSupportRoute = AccessSupportRouteImport.update({
 const AccessUsersRoute = AccessUsersRouteImport.update({
   id: "/access/users",
   path: "/access/users",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AdministrationBooksRoute = AdministrationBooksRouteImport.update({
+  id: "/administration/books",
+  path: "/administration/books",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AdministrationGraduationRoute =
+  AdministrationGraduationRouteImport.update({
+    id: "/administration/graduation",
+    path: "/administration/graduation",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const AdministrationLettersRoute = AdministrationLettersRouteImport.update({
+  id: "/administration/letters",
+  path: "/administration/letters",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AdmissionsWavesRoute = AdmissionsWavesRouteImport.update({
@@ -302,6 +326,11 @@ const ConfigurationSubscriptionRoute =
     path: "/configuration/subscription",
     getParentRoute: () => rootRouteImport,
   } as any);
+const CounselingCasesRoute = CounselingCasesRouteImport.update({
+  id: "/counseling/cases",
+  path: "/counseling/cases",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const CurriculumJournalRoute = CurriculumJournalRouteImport.update({
   id: "/curriculum/journal",
   path: "/curriculum/journal",
@@ -554,6 +583,28 @@ const SavingsWithdrawalsRoute = SavingsWithdrawalsRouteImport.update({
   path: "/savings/withdrawals",
   getParentRoute: () => rootRouteImport,
 } as any);
+const StudentAffairsAchievementsRoute =
+  StudentAffairsAchievementsRouteImport.update({
+    id: "/student-affairs/achievements",
+    path: "/student-affairs/achievements",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const StudentAffairsConductRoute = StudentAffairsConductRouteImport.update({
+  id: "/student-affairs/conduct",
+  path: "/student-affairs/conduct",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const StudentAffairsExtracurricularRoute =
+  StudentAffairsExtracurricularRouteImport.update({
+    id: "/student-affairs/extracurricular",
+    path: "/student-affairs/extracurricular",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const StudentAffairsRulesRoute = StudentAffairsRulesRouteImport.update({
+  id: "/student-affairs/rules",
+  path: "/student-affairs/rules",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const StudentLearningExamsRoute = StudentLearningExamsRouteImport.update({
   id: "/student-learning/exams",
   path: "/student-learning/exams",
@@ -629,6 +680,9 @@ export interface FileRoutesByFullPath {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/administration/books": typeof AdministrationBooksRoute;
+  "/administration/graduation": typeof AdministrationGraduationRoute;
+  "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
@@ -654,6 +708,7 @@ export interface FileRoutesByFullPath {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/counseling/cases": typeof CounselingCasesRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
@@ -704,6 +759,10 @@ export interface FileRoutesByFullPath {
   "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/tasks": typeof SavingsTasksRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
+  "/student-affairs/achievements": typeof StudentAffairsAchievementsRoute;
+  "/student-affairs/conduct": typeof StudentAffairsConductRoute;
+  "/student-affairs/extracurricular": typeof StudentAffairsExtracurricularRoute;
+  "/student-affairs/rules": typeof StudentAffairsRulesRoute;
   "/student-learning/exams": typeof StudentLearningExamsRoute;
   "/student-learning/grades": typeof StudentLearningGradesRoute;
   "/student-learning/schedule": typeof StudentLearningScheduleRoute;
@@ -731,6 +790,9 @@ export interface FileRoutesByTo {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/administration/books": typeof AdministrationBooksRoute;
+  "/administration/graduation": typeof AdministrationGraduationRoute;
+  "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
@@ -756,6 +818,7 @@ export interface FileRoutesByTo {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/counseling/cases": typeof CounselingCasesRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
@@ -806,6 +869,10 @@ export interface FileRoutesByTo {
   "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/tasks": typeof SavingsTasksRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
+  "/student-affairs/achievements": typeof StudentAffairsAchievementsRoute;
+  "/student-affairs/conduct": typeof StudentAffairsConductRoute;
+  "/student-affairs/extracurricular": typeof StudentAffairsExtracurricularRoute;
+  "/student-affairs/rules": typeof StudentAffairsRulesRoute;
   "/student-learning/exams": typeof StudentLearningExamsRoute;
   "/student-learning/grades": typeof StudentLearningGradesRoute;
   "/student-learning/schedule": typeof StudentLearningScheduleRoute;
@@ -834,6 +901,9 @@ export interface FileRoutesById {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/administration/books": typeof AdministrationBooksRoute;
+  "/administration/graduation": typeof AdministrationGraduationRoute;
+  "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
@@ -859,6 +929,7 @@ export interface FileRoutesById {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/counseling/cases": typeof CounselingCasesRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
@@ -909,6 +980,10 @@ export interface FileRoutesById {
   "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/tasks": typeof SavingsTasksRoute;
   "/savings/withdrawals": typeof SavingsWithdrawalsRoute;
+  "/student-affairs/achievements": typeof StudentAffairsAchievementsRoute;
+  "/student-affairs/conduct": typeof StudentAffairsConductRoute;
+  "/student-affairs/extracurricular": typeof StudentAffairsExtracurricularRoute;
+  "/student-affairs/rules": typeof StudentAffairsRulesRoute;
   "/student-learning/exams": typeof StudentLearningExamsRoute;
   "/student-learning/grades": typeof StudentLearningGradesRoute;
   "/student-learning/schedule": typeof StudentLearningScheduleRoute;
@@ -938,6 +1013,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/administration/books"
+    | "/administration/graduation"
+    | "/administration/letters"
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
@@ -963,6 +1041,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/counseling/cases"
     | "/curriculum/journal"
     | "/curriculum/schedule"
     | "/data-quality/transfers"
@@ -1013,6 +1092,10 @@ export interface FileRouteTypes {
     | "/savings/purposes"
     | "/savings/tasks"
     | "/savings/withdrawals"
+    | "/student-affairs/achievements"
+    | "/student-affairs/conduct"
+    | "/student-affairs/extracurricular"
+    | "/student-affairs/rules"
     | "/student-learning/exams"
     | "/student-learning/grades"
     | "/student-learning/schedule"
@@ -1040,6 +1123,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/administration/books"
+    | "/administration/graduation"
+    | "/administration/letters"
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
@@ -1065,6 +1151,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/counseling/cases"
     | "/curriculum/journal"
     | "/curriculum/schedule"
     | "/data-quality/transfers"
@@ -1115,6 +1202,10 @@ export interface FileRouteTypes {
     | "/savings/purposes"
     | "/savings/tasks"
     | "/savings/withdrawals"
+    | "/student-affairs/achievements"
+    | "/student-affairs/conduct"
+    | "/student-affairs/extracurricular"
+    | "/student-affairs/rules"
     | "/student-learning/exams"
     | "/student-learning/grades"
     | "/student-learning/schedule"
@@ -1142,6 +1233,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/administration/books"
+    | "/administration/graduation"
+    | "/administration/letters"
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
@@ -1167,6 +1261,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/counseling/cases"
     | "/curriculum/journal"
     | "/curriculum/schedule"
     | "/data-quality/transfers"
@@ -1217,6 +1312,10 @@ export interface FileRouteTypes {
     | "/savings/purposes"
     | "/savings/tasks"
     | "/savings/withdrawals"
+    | "/student-affairs/achievements"
+    | "/student-affairs/conduct"
+    | "/student-affairs/extracurricular"
+    | "/student-affairs/rules"
     | "/student-learning/exams"
     | "/student-learning/grades"
     | "/student-learning/schedule"
@@ -1245,6 +1344,9 @@ export interface RootRouteChildren {
   AccessAuditRoute: typeof AccessAuditRoute;
   AccessSupportRoute: typeof AccessSupportRoute;
   AccessUsersRoute: typeof AccessUsersRoute;
+  AdministrationBooksRoute: typeof AdministrationBooksRoute;
+  AdministrationGraduationRoute: typeof AdministrationGraduationRoute;
+  AdministrationLettersRoute: typeof AdministrationLettersRoute;
   AdmissionsWavesRoute: typeof AdmissionsWavesRoute;
   AssessmentGradebookRoute: typeof AssessmentGradebookRoute;
   AssessmentReportCardsRoute: typeof AssessmentReportCardsRoute;
@@ -1270,6 +1372,7 @@ export interface RootRouteChildren {
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   ConfigurationSubscriptionRoute: typeof ConfigurationSubscriptionRoute;
+  CounselingCasesRoute: typeof CounselingCasesRoute;
   CurriculumJournalRoute: typeof CurriculumJournalRoute;
   CurriculumScheduleRoute: typeof CurriculumScheduleRoute;
   DataQualityTransfersRoute: typeof DataQualityTransfersRoute;
@@ -1320,6 +1423,10 @@ export interface RootRouteChildren {
   SavingsPurposesRoute: typeof SavingsPurposesRoute;
   SavingsTasksRoute: typeof SavingsTasksRoute;
   SavingsWithdrawalsRoute: typeof SavingsWithdrawalsRoute;
+  StudentAffairsAchievementsRoute: typeof StudentAffairsAchievementsRoute;
+  StudentAffairsConductRoute: typeof StudentAffairsConductRoute;
+  StudentAffairsExtracurricularRoute: typeof StudentAffairsExtracurricularRoute;
+  StudentAffairsRulesRoute: typeof StudentAffairsRulesRoute;
   StudentLearningExamsRoute: typeof StudentLearningExamsRoute;
   StudentLearningGradesRoute: typeof StudentLearningGradesRoute;
   StudentLearningScheduleRoute: typeof StudentLearningScheduleRoute;
@@ -1425,6 +1532,27 @@ declare module "@tanstack/react-router" {
       path: "/access/users";
       fullPath: "/access/users";
       preLoaderRoute: typeof AccessUsersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/administration/books": {
+      id: "/administration/books";
+      path: "/administration/books";
+      fullPath: "/administration/books";
+      preLoaderRoute: typeof AdministrationBooksRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/administration/graduation": {
+      id: "/administration/graduation";
+      path: "/administration/graduation";
+      fullPath: "/administration/graduation";
+      preLoaderRoute: typeof AdministrationGraduationRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/administration/letters": {
+      id: "/administration/letters";
+      path: "/administration/letters";
+      fullPath: "/administration/letters";
+      preLoaderRoute: typeof AdministrationLettersRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/admissions/waves": {
@@ -1600,6 +1728,13 @@ declare module "@tanstack/react-router" {
       path: "/configuration/subscription";
       fullPath: "/configuration/subscription";
       preLoaderRoute: typeof ConfigurationSubscriptionRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/counseling/cases": {
+      id: "/counseling/cases";
+      path: "/counseling/cases";
+      fullPath: "/counseling/cases";
+      preLoaderRoute: typeof CounselingCasesRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/curriculum/journal": {
@@ -1952,6 +2087,34 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SavingsWithdrawalsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/student-affairs/achievements": {
+      id: "/student-affairs/achievements";
+      path: "/student-affairs/achievements";
+      fullPath: "/student-affairs/achievements";
+      preLoaderRoute: typeof StudentAffairsAchievementsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/student-affairs/conduct": {
+      id: "/student-affairs/conduct";
+      path: "/student-affairs/conduct";
+      fullPath: "/student-affairs/conduct";
+      preLoaderRoute: typeof StudentAffairsConductRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/student-affairs/extracurricular": {
+      id: "/student-affairs/extracurricular";
+      path: "/student-affairs/extracurricular";
+      fullPath: "/student-affairs/extracurricular";
+      preLoaderRoute: typeof StudentAffairsExtracurricularRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/student-affairs/rules": {
+      id: "/student-affairs/rules";
+      path: "/student-affairs/rules";
+      fullPath: "/student-affairs/rules";
+      preLoaderRoute: typeof StudentAffairsRulesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/student-learning/exams": {
       id: "/student-learning/exams";
       path: "/student-learning/exams";
@@ -2053,6 +2216,9 @@ const rootRouteChildren: RootRouteChildren = {
   AccessAuditRoute: AccessAuditRoute,
   AccessSupportRoute: AccessSupportRoute,
   AccessUsersRoute: AccessUsersRoute,
+  AdministrationBooksRoute: AdministrationBooksRoute,
+  AdministrationGraduationRoute: AdministrationGraduationRoute,
+  AdministrationLettersRoute: AdministrationLettersRoute,
   AdmissionsWavesRoute: AdmissionsWavesRoute,
   AssessmentGradebookRoute: AssessmentGradebookRoute,
   AssessmentReportCardsRoute: AssessmentReportCardsRoute,
@@ -2078,6 +2244,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   ConfigurationSubscriptionRoute: ConfigurationSubscriptionRoute,
+  CounselingCasesRoute: CounselingCasesRoute,
   CurriculumJournalRoute: CurriculumJournalRoute,
   CurriculumScheduleRoute: CurriculumScheduleRoute,
   DataQualityTransfersRoute: DataQualityTransfersRoute,
@@ -2128,6 +2295,10 @@ const rootRouteChildren: RootRouteChildren = {
   SavingsPurposesRoute: SavingsPurposesRoute,
   SavingsTasksRoute: SavingsTasksRoute,
   SavingsWithdrawalsRoute: SavingsWithdrawalsRoute,
+  StudentAffairsAchievementsRoute: StudentAffairsAchievementsRoute,
+  StudentAffairsConductRoute: StudentAffairsConductRoute,
+  StudentAffairsExtracurricularRoute: StudentAffairsExtracurricularRoute,
+  StudentAffairsRulesRoute: StudentAffairsRulesRoute,
   StudentLearningExamsRoute: StudentLearningExamsRoute,
   StudentLearningGradesRoute: StudentLearningGradesRoute,
   StudentLearningScheduleRoute: StudentLearningScheduleRoute,

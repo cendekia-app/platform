@@ -37,6 +37,7 @@ export function ImportSheet({
     <PasteTableSheet
       title={m.exm_import()}
       example={m.exm_import_example()}
+      fileHint={m.exm_import_file_hint()}
       hint={m.exm_import_hint()}
       noHeader={m.exm_import_no_header()}
       read={read}

@@ -1,3 +1,5 @@
+import { m } from "@cendekia/i18n/messages";
+
 const day = 86_400_000;
 
 export const addDays = (iso: string, count: number) =>
@@ -25,3 +27,16 @@ export const isSchoolDay = (
   { calendarConfirmed, schoolDays }: { calendarConfirmed: boolean; schoolDays: readonly string[] },
   on: string,
 ) => !calendarConfirmed || schoolDays.includes(on);
+
+const names = [
+  m.policy_day_1,
+  m.policy_day_2,
+  m.policy_day_3,
+  m.policy_day_4,
+  m.policy_day_5,
+  m.policy_day_6,
+  m.policy_day_7,
+];
+/** Monday is 1. */
+export const weekdays = [1, 2, 3, 4, 5, 6, 7] as const;
+export const dayName = (weekday: number) => names[weekday - 1]?.() ?? "";

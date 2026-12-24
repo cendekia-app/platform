@@ -6,8 +6,9 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { useState, type ReactNode } from "react";
 
 import { useMediaQuery } from "~/hooks/use-media-query";
+import { dayName } from "~/lib/week";
 
-import { dayName, shown } from "../model/hours";
+import { shown } from "../model/hours";
 import {
   gridRows,
   lessonsIn,

@@ -195,7 +195,7 @@ func (s *Service) Assignment(ctx context.Context, id value.ID) (AssignmentSheet,
 	for i, p := range pupils {
 		seen[i] = p.ID
 	}
-	return sheet, s.School.Seen(ctx, "getAssignment", seen)
+	return sheet, s.School.Seen(ctx, "getAssignment", "people.student", seen)
 }
 
 // write runs one change on the caller's own assignment at the version they read.

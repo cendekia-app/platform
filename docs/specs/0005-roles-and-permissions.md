@@ -625,6 +625,25 @@ These grants activate only with the requesting release and its feature and scope
 | `preschool.diary.update` | Release v0.6.0, for 0060 | — | — | — | own | — | — | — | — | Class it leads |
 | `preschool.observation.read` | Release v0.6.0, for 0060 | — | — | — | own | — | Y | — | — | Class it leads |
 | `preschool.observation.update` | Release v0.6.0, for 0060 | — | — | — | own | — | — | — | — | Class it leads; changes only their own |
+| `affairs.pupil.read` | Release v0.7.0, for 0042 | Y | — | — | Y | Y | Y | — | — | Names of classes and pupils, to choose from |
+| `affairs.policy.read` | Release v0.7.0, for 0042 | Y | — | — | Y | Y | Y | — | — | School rules |
+| `affairs.policy.update` | Release v0.7.0, for 0042 | Y | — | — | — | — | Y | — | — | School rules |
+| `affairs.incident.read` | Release v0.7.0, for 0042 | — | — | — | own | own | Y | — | — | Own reports, own class; counsellors read all |
+| `affairs.incident.create` | Release v0.7.0, for 0042 | — | — | — | Y | Y | Y | — | — | Any pupil; corrections only by the author |
+| `affairs.incident.conclude` | Release v0.7.0, for 0042 | — | — | — | own | — | Y | — | — | Own class |
+| `affairs.achievement.read` | Release v0.7.0, for 0042 | Y | — | — | Y | Y | Y | — | — | |
+| `affairs.achievement.update` | Release v0.7.0, for 0042 | Y | — | — | own | own | Y | — | — | Own entries |
+| `affairs.club.read` | Release v0.7.0, for 0042 | Y | — | — | own | own | Y | — | — | Clubs they coach |
+| `affairs.club.create` | Release v0.7.0, for 0042 | Y | — | — | — | — | Y | — | — | |
+| `affairs.club.update` | Release v0.7.0, for 0042 | Y | — | — | own | own | Y | — | — | Clubs they coach |
+| `affairs.counselling.read` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
+| `affairs.counselling.update` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
+| `administration.letter.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Outgoing and incoming letters |
+| `administration.letter.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Drafts and incoming letters |
+| `administration.letter.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Returns, numbers or voids a letter |
+| `administration.graduation.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Every pupil of the graduating classes |
+| `administration.graduation.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Decisions, marks and diploma numbers |
+| `administration.graduation.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Issues or reopens a graduation |
 | `tahfizh.halaqah.read` | Release v0.6.0, for 0061 | Y | — | — | own | own | Y | — | — | Circles they teach |
 | `tahfizh.halaqah.update` | Release v0.6.0, for 0061 | Y | — | — | — | — | Y | — | — | |
 | `tahfizh.progress.read` | Release v0.6.0, for 0061 | — | — | — | own | own | Y | — | — | Circles they teach; also the class it leads; a guardian and a student for their own record (0061) |
@@ -1360,3 +1379,4 @@ Shows: UX-001, UX-002, UX-003
 - 24 December 2026: rows for timetables and teaching journals (0035). A teacher reads and writes only the journals of their own lessons.
 - 24 December 2026: rows for the question bank and exams on paper (0040). The office reads no questions or keys.
 - 24 December 2026: rows for lesson plans and assignments (0041). The office reads neither.
+- 24 December 2026: rows for student affairs (0042). Counselling notes need the position `counselor`; the office, the principal and the foundation read none.

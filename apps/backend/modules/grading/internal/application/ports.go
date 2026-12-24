@@ -61,7 +61,8 @@ type Absences struct {
 }
 
 // Letterhead is what a card shows about the school.
-type Letterhead struct{ Name, Number, Address, Level, Principal string }
+// Letterhead is the school as its documents name it. PrincipalID is a staff number with its kind.
+type Letterhead struct{ Name, Number, Address, Place, Level, Principal, PrincipalID string }
 
 // School is what grading asks of the modules that own people, classes and subjects.
 type School interface {
@@ -74,6 +75,8 @@ type School interface {
 	// Pupils lists a class by name.
 	Pupils(ctx context.Context, class value.ID, on value.Date) ([]Pupil, error)
 	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
+	// StaffNumber is the number that prints under a signature, empty for somebody without one.
+	StaffNumber(ctx context.Context, staff value.ID, on value.Date) (string, error)
 	Absences(ctx context.Context, class value.ID, first, last value.Date) (map[value.ID]Absences, error)
 	Letterhead(ctx context.Context, on value.Date) (Letterhead, error)
 	// MayRead is ErrNotFound for a pupil whose reports the caller may not read.
@@ -116,6 +119,8 @@ type Session interface {
 	Cards(ctx context.Context, class, semester value.ID) (map[value.ID]d.Card, error)
 	// PupilCards lists the latest revision of each semester, newest first.
 	PupilCards(ctx context.Context, student value.ID) ([]d.Card, error)
+	// IssuedCards is PupilCards for many pupils.
+	IssuedCards(ctx context.Context, students []value.ID) ([]d.Card, error)
 	// LatestRevision is 0 for a pupil without a card that semester, also from another class.
 	LatestRevision(ctx context.Context, student, semester value.ID) (int32, error)
 	Issue(ctx context.Context, cards []d.Card, by d.Person) error

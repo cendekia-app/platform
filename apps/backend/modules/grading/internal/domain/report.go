@@ -102,9 +102,12 @@ type CardContent struct {
 	Height       *float64      `json:"height,omitempty" minimum:"30" maximum:"250" doc:"Centimetres."`
 	Weight       *float64      `json:"weight,omitempty" minimum:"3" maximum:"250" doc:"Kilograms."`
 	Homeroom     string        `json:"homeroom" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Empty when the class has no homeroom teacher."`
+	Principal    string        `json:"principal" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Empty when no principal is recorded."`
+	HomeroomID   string        `json:"homeroomId,omitempty" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$" doc:"Staff number with its kind, as it prints under the name."`
+	PrincipalID  string        `json:"principalId,omitempty" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$" doc:"Staff number with its kind, as it prints under the name."`
+	Place        string        `json:"place,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Regency or city, printed before the date."`
 	Diniyah      bool          `json:"diniyah,omitempty" doc:"The card is the report book of a madrasah diniyah takmiliyah."`
 	Manners
-	Principal string `json:"principal" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Empty when no principal is recorded."`
 }
 
 func (CardContent) SchemaDescription() string { return "Everything a report card shows." }

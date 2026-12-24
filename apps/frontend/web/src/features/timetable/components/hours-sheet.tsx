@@ -11,19 +11,10 @@ import { useState } from "react";
 
 import { FormError } from "~/api/errors";
 import { FormSheet } from "~/components/forms/form-sheet";
+import { dayName, weekdays } from "~/lib/week";
 
 import { timetableApi } from "../hooks/timetable-api";
-import {
-  dayName,
-  part,
-  planFits,
-  shown,
-  timed,
-  toTime,
-  weekdays,
-  withPlan,
-  type DayPlan,
-} from "../model/hours";
+import { part, planFits, shown, timed, toTime, withPlan, type DayPlan } from "../model/hours";
 
 export type HoursDraft = { days: readonly number[]; plan: DayPlan };
 
