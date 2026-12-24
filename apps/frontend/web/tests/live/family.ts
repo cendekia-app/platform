@@ -53,16 +53,50 @@ export async function nobodyElse(page: Page, child: string) {
     if (other.name !== child) expect(shown).not.toContain(other.name);
 }
 
+/** Nobody can mark a class until the principal confirmed the calendar, which the attendance journey does on screen. */
+async function confirmCalendar(browser: Browser, unit: string) {
+  const [operator, principal] = await Promise.all([
+    asRole(browser, "operator", { width: 1280 }),
+    asRole(browser, "principal", { width: 1280 }),
+  ]);
+  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const headers = { "X-Unit-ID": unit, "Idempotency-Key": crypto.randomUUID() };
+  const proposed = await operator.request.post("/api/v1/setting/policy-changes", {
+    headers,
+    data: {
+      key: "attendance.calendar_confirmed",
+      value: { boolean: true },
+      effectiveFrom: day,
+      reason: "Kalender dinas sudah dicocokkan",
+    },
+  });
+  expect(proposed.status(), await proposed.text()).toBe(201);
+  const { id } = (await proposed.json()) as { id: string };
+  const approved = await principal.request.post(`/api/v1/setting/policy-changes/${id}/approve`, {
+    headers: { "X-Unit-ID": unit },
+    data: {},
+  });
+  expect(approved.status(), await approved.text()).toBe(200);
+  for (const page of [operator, principal]) await page.context().close();
+}
+
 /** Today's register of class 4B, everybody late, unless it exists. */
 export async function fillRegister(browser: Browser, unit: string) {
   const teacher = await asRole(browser, "homeroom_4b", { width: 1280 });
   const classGroupId = school().classes["4B"]!;
   const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
   const headers = { "X-Unit-ID": unit, "Idempotency-Key": crypto.randomUUID() };
-  const answer = await teacher.request.get(
-    `/api/v1/attendance/class-groups/${classGroupId}/register-preview?day=${day}`,
-    { headers },
-  );
+  const preview = () =>
+    teacher.request.get(
+      `/api/v1/attendance/class-groups/${classGroupId}/register-preview?day=${day}`,
+      { headers },
+    );
+  let answer = await preview();
+  if ((await answer.text()).includes("attendance-calendar-unconfirmed")) {
+    await confirmCalendar(browser, unit);
+    answer = await preview();
+  }
+  expect(answer.status(), await answer.text()).toBe(200);
   const { accepted, basis, pupils } = (await answer.json()) as {
     accepted?: object;
     basis: string;

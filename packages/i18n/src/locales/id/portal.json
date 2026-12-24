@@ -412,5 +412,10 @@
   "apply_replace": "Ganti",
   "apply_photo_add": "Tambah foto {document}",
   "apply_photo_replace": "Ganti foto {document}",
-  "apply_photo_remove": "Hapus foto {document}"
+  "apply_photo_remove": "Hapus foto {document}",
+  "install_title": "Pasang di layar utama",
+  "install_about": "Buka data anak langsung dari ikon, tanpa mencari alamatnya lagi.",
+  "install_iphone": "Ketuk Bagikan di Safari, lalu Tambah ke Layar Utama. Anda perlu masuk sekali lagi di sana.",
+  "install_do": "Pasang",
+  "install_close": "Tutup, jangan tampilkan lagi"
 }
