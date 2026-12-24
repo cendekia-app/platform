@@ -318,3 +318,29 @@ func TestInvoiceStaysWithTheWholeFoundation(t *testing.T) {
 	code, problem, _ = f2.issue(t, "one", "2026-11-01", "2026-11-01", "95000")
 	f2.want(t, "flag off", code, problem, 409, "invoices-off")
 }
+
+// TestInvoiceOnboardingFeeIsBilledOnce covers 0051 BR-003: two people bill two months at the same moment.
+func TestInvoiceOnboardingFeeIsBilledOnce(t *testing.T) {
+	f := newInvoiceFixture(t)
+	tx, err := f.owner.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(t.Context(), "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "invoice:"+f.agreement.String()); err != nil {
+		t.Fatal(err)
+	}
+	months := [][2]string{{"2026-11-01", "95000"}, {"2026-12-01", "110000"}}
+	codes, problems := make([]int, 2), make([]string, 2)
+	var wg sync.WaitGroup
+	for i, m := range months {
+		wg.Go(func() { codes[i], problems[i], _ = f.issue(t, m[0], m[0], m[0], m[1]) })
+	}
+	time.Sleep(time.Second) // Both have priced their month and wait for the agreement.
+	if err = tx.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
+	if codes[0]+codes[1] != 201+409 || problems[0]+problems[1] != "usage-changed" {
+		t.Fatalf("codes %v, problems %v", codes, problems)
+	}
+}
