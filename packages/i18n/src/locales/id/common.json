@@ -1845,6 +1845,8 @@
   "ann_empty_hint": "Tulis pengumuman pertama untuk guru, staf, atau wali murid.",
   "ann_empty_draft": "Tidak ada draf",
   "ann_empty_withdrawn": "Tidak ada pengumuman yang ditarik",
+  "ann_latest_all": "Lihat semua",
+  "ann_latest_failed": "Pengumuman belum bisa dimuat. Muat ulang halaman ini.",
   "ann_more": "Tampilkan lebih banyak",
   "ann_pick_unit": "Pilih satu sekolah untuk membaca pengumumannya.",
   "ann_publish": "Terbitkan",

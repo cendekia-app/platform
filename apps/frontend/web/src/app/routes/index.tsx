@@ -5,10 +5,10 @@ import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { apiRepositories } from "~/api/repositories";
+import { LatestAnnouncements } from "~/features/announcements";
 import { FoundationHome, SchoolHome } from "~/features/dashboards";
 import { CashStatus, LiveReports, LedgerStatus } from "~/features/reports";
-import { useHomeContext } from "~/features/shell";
-import { useActiveUnit } from "~/hooks";
+import { useHomeContext, useIsOffered, useReadPermission, useScopeUnit } from "~/features/shell";
 import { useRepositories } from "~/providers/repositories";
 
 import { Waiting } from "./-waiting";
@@ -20,7 +20,9 @@ export const Route = createFileRoute("/")({
 /** Ringkasan: the foundation's overview at the foundation tier, the school's for those who lead a unit. */
 function Home() {
   const live = useRepositories() === apiRepositories;
-  const [unit] = useActiveUnit();
+  const unit = useScopeUnit();
+  const offered = useIsOffered("/messaging/announcements");
+  const reads = useReadPermission("communication.announcement.read");
   const { home, loading, failed, retry } = useHomeContext();
   if (failed && !home) return <ListError message={m.error_title()} onRetry={retry} />;
   if (loading) {
@@ -31,6 +33,12 @@ function Home() {
       </SkeletonGroup>
     );
   }
+  const today = live && unit && (
+    <>
+      <Waiting unit={unit} />
+      {offered && reads && <LatestAnnouncements unit={unit} />}
+    </>
+  );
   if (home?.foundationTier && live) return <LiveReports board canExport={false} />;
   if (!home?.leads)
     return (
@@ -38,14 +46,14 @@ function Home() {
         <PageHeader title={m.home_title()}>
           <p className="text-sm text-muted-foreground">{m.home_description()}</p>
         </PageHeader>
-        {live && unit && <Waiting unit={unit} />}
+        {today}
         <LedgerStatus allowed={!!home?.canReadLedger} />
       </Page>
     );
   if (home.foundationTier) return <FoundationHome person={home.person} />;
   return (
     <SchoolHome person={home.person} isOn={home.isOn} approvalsRoute={home.approvalsRoute}>
-      {live && unit && <Waiting unit={unit} />}
+      {today}
       {home.canReadLedger && (
         <Block className="grid gap-3">
           {live && <CashStatus />}

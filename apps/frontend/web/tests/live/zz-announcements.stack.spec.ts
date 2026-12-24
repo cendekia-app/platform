@@ -51,6 +51,16 @@ for (const { width, name, homeroom, colleague } of journeys) {
     await expect(read.getByRole("button", { name: "Tarik pengumuman" })).toHaveCount(0);
     await shot(treasurer, width, "bendahara");
 
+    // The home page brings it to them, also when the address names no school, and only what is theirs to read.
+    await treasurer.goto("/");
+    await expect(main(treasurer).getByRole("link", { name: "Lihat semua" })).toBeVisible();
+    await expect(main(treasurer).getByText(forClass)).toHaveCount(0);
+    await shot(treasurer, width, "beranda");
+    await main(treasurer)
+      .getByRole("link", { name: new RegExp(forAll) })
+      .click();
+    await expect(read.getByText("Murid masuk lagi hari Senin.")).toBeVisible();
+
     // The principal reads every class and takes one back; its writer sees why.
     await principal.goto(path);
     await main(principal).getByText(forClass).click();

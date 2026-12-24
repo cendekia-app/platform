@@ -35,7 +35,7 @@ for (const [width, row, amount] of [
     await expect(teacher.getByRole("status").filter({ hasText: "Perlu dihitung" })).toBeVisible();
 
     // The home page tells the treasurer that cash waits, without giving the amount away.
-    await treasurer.goto("/?unit=" + unit);
+    await treasurer.goto("/");
     await expect(treasurer.getByText(/^\d+\+? perlu dihitung$/).first()).toBeVisible();
     await expect(treasurer.getByRole("main")).not.toContainText(rupiah);
     if (process.env.CDK_LIVE_SHOTS)
