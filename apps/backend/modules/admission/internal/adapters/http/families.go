@@ -58,7 +58,7 @@ type OwnApplication struct {
 }
 
 type PhotoUpload struct {
-	Data []byte `json:"data" minLength:"4" maxLength:"2796204" contentEncoding:"base64" doc:"A JPEG or PNG of at most 2 MB, in base64."`
+	Data []byte `json:"data" minLength:"4" maxLength:"2796204" format:"byte" contentEncoding:"base64" doc:"A JPEG or PNG of at most 2 MB, in base64."`
 }
 
 type OwnAnswer struct {
@@ -122,6 +122,25 @@ const (
 	family       = " Public. Problems: rate-limited, admission-unavailable, "
 )
 
+// applicationCode is the security scheme of the operations that need no account, only the code of one application.
+const applicationCode = "applicationCode"
+
+func declareApplicationCode(api huma.API) {
+	components := api.OpenAPI().Components
+	if components.SecuritySchemes == nil {
+		components.SecuritySchemes = map[string]*huma.SecurityScheme{}
+	}
+	components.SecuritySchemes[applicationCode] = &huma.SecurityScheme{
+		Type: "apiKey", In: "header", Name: "X-Application-Code",
+		Description: "The code a family got after sending its form. It opens that one application.",
+	}
+}
+
+var (
+	withCode   = []map[string][]string{{applicationCode: {}}}
+	withNobody = []map[string][]string{{}} // OpenAPI's way to say that anybody may call it
+)
+
 // public registers an operation for people without an account. It runs only while the caller's address is under limit.
 func public[I, O any](c app.Contracts, h Handler, permission string, limit *server.RollingLimit, op huma.Operation, fn func(context.Context, *I) (O, error)) {
 	op.Metadata = map[string]any{app.Public: true}
@@ -142,38 +161,39 @@ func public[I, O any](c app.Contracts, h Handler, permission string, limit *serv
 }
 
 func (h Handler) familyContracts(c app.Contracts) {
+	declareApplicationCode(c.Global)
 	public(c, h, "admission.portal.read", h.limits.codes, huma.Operation{
-		OperationID: "getAdmissionPage", Method: "GET", Path: "/pages/{address}", Summary: "Read a school's public page", Description: "The open waves of a school." + family + "page-not-found.",
+		OperationID: "getAdmissionPage", Security: withNobody, Method: "GET", Path: "/pages/{address}", Summary: "Read a school's public page", Description: "The open waves of a school." + family + "page-not-found.",
 	}, h.page)
 	public(c, h, "admission.own_application.create", h.limits.forms, huma.Operation{
-		OperationID: "submitApplication", Method: "POST", Path: "/pages/{address}/submissions", Summary: "Send a family's form", DefaultStatus: 201, RequestBody: body("The wave, the child, the guardian and their consent."),
+		OperationID: "submitApplication", Security: withNobody, Method: "POST", Path: "/pages/{address}/submissions", Summary: "Send a family's form", DefaultStatus: 201, RequestBody: body("The wave, the child, the guardian and their consent."),
 		Description: "Returns the code to follow the application. The answer never says whether the child is known. The same request again returns a new code for the same form." + family + "page-not-found, online-closed.", Errors: []int{409},
 	}, h.send)
 	public(c, h, "admission.own_application.read", h.limits.codes, huma.Operation{
-		OperationID: "getOwnApplication", Method: "GET", Path: "/own-application", Summary: "Follow an application", Description: "Where the application of a code stands." + family + "own-application-not-found.",
+		OperationID: "getOwnApplication", Security: withCode, Method: "GET", Path: "/own-application", Summary: "Follow an application", Description: "Where the application of a code stands." + family + "own-application-not-found.",
 	}, func(ctx context.Context, in *Code) (OwnApplication, error) {
 		return h.own(h.families.Read(ctx, in.Code))
 	})
 	public(c, h, "admission.own_application.update", h.limits.codes, huma.Operation{
-		OperationID: "updateOwnApplication", Method: "PUT", Path: "/own-application", Summary: "Correct a form", RequestBody: body("The whole form."),
+		OperationID: "updateOwnApplication", Security: withCode, Method: "PUT", Path: "/own-application", Summary: "Correct a form", RequestBody: body("The whole form."),
 		Description: "Until the office decides. A returned form is sent in again." + family + "own-application-not-found, submission-state.", Errors: []int{409},
 	}, func(ctx context.Context, in *correctInput) (OwnApplication, error) {
 		return h.own(h.families.Correct(ctx, in.Code.Code, application.OwnForm{Child: in.Body.Child.domain(), Guardian: in.Body.Guardian.domain()}))
 	})
 	public(c, h, "admission.evidence.create", h.limits.codes, huma.Operation{
-		OperationID: "putOwnDocument", Method: "PUT", Path: "/own-application/documents/{document}", Summary: "Add or replace a photo", RequestBody: body("The photo."), MaxBodyBytes: maxPhotoBody,
+		OperationID: "putOwnDocument", Security: withCode, Method: "PUT", Path: "/own-application/documents/{document}", Summary: "Add or replace a photo", RequestBody: body("The photo."), MaxBodyBytes: maxPhotoBody,
 		Description: "One photo per document the wave asks for." + family + "own-application-not-found, submission-state, photo-invalid.", Errors: []int{409, 413},
 	}, func(ctx context.Context, in *putPhotoInput) (OwnApplication, error) {
 		return h.own(h.families.PutPhoto(ctx, in.Code.Code, in.Document, in.Body.Data))
 	})
 	public(c, h, "admission.evidence.create", h.limits.codes, huma.Operation{
-		OperationID: "removeOwnDocument", Method: "DELETE", Path: "/own-application/documents/{document}", Summary: "Remove a photo", DefaultStatus: 200,
+		OperationID: "removeOwnDocument", Security: withCode, Method: "DELETE", Path: "/own-application/documents/{document}", Summary: "Remove a photo", DefaultStatus: 200,
 		Description: "Until the office decides." + family + "own-application-not-found, submission-state.", Errors: []int{409},
 	}, func(ctx context.Context, in *removePhotoInput) (OwnApplication, error) {
 		return h.own(h.families.RemovePhoto(ctx, in.Code.Code, in.Document))
 	})
 	public(c, h, "admission.own_application.respond", h.limits.codes, huma.Operation{
-		OperationID: "answerOwnOffer", Method: "POST", Path: "/own-application/answer", Summary: "Take the seat or withdraw", RequestBody: body("The answer."),
+		OperationID: "answerOwnOffer", Security: withCode, Method: "POST", Path: "/own-application/answer", Summary: "Take the seat or withdraw", RequestBody: body("The answer."),
 		Description: "The seat can be taken until the last day of the offer." + family + "own-application-not-found, submission-state, application-state, offer-expired.", Errors: []int{409},
 	}, func(ctx context.Context, in *answerInput) (OwnApplication, error) {
 		return h.own(h.families.Answer(ctx, in.Code.Code, in.Body.Answer == "accept"))

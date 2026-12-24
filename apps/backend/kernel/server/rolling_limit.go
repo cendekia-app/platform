@@ -82,7 +82,8 @@ func (l *RollingLimit) Take(now time.Time, keys ...string) time.Duration {
 		l.evict(keys)
 	}
 	for index, key := range keys {
-		l.hits[key] = append(current[index], now)
+		current[index] = append(current[index], now)
+		l.hits[key] = current[index]
 	}
 	return 0
 }

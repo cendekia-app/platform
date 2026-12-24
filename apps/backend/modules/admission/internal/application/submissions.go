@@ -125,7 +125,7 @@ func (s *Service) sent(ctx context.Context, q Session, id value.ID) (Sent, error
 	if out.Intake, err = one(q.Intakes(ctx, out.Submission.Intake, s.today())); err != nil {
 		return out, err
 	}
-	if out.Submission.Undecided() != nil || out.Submission.Erased {
+	if !out.Submission.Open() || out.Submission.Erased {
 		return out, nil
 	}
 	if out.Double, err = q.Known(ctx, out.Intake, d.Application{Child: out.Submission.Child}, s.today()); err != nil || out.Double {

@@ -1179,6 +1179,7 @@ components:
         data:
           contentEncoding: base64
           description: A JPEG or PNG of at most 2 MB, in base64.
+          format: byte
           maxLength: 2796204
           minLength: 4
           type: string
@@ -1493,6 +1494,11 @@ components:
         - currentVersion
       type: object
   securitySchemes:
+    applicationCode:
+      description: The code a family got after sending its form. It opens that one application.
+      in: header
+      name: X-Application-Code
+      type: apiKey
     clerk:
       bearerFormat: JWT
       description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
@@ -4182,6 +4188,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
+      security:
+        - applicationCode: []
       summary: Follow an application
       tags:
         - admission
@@ -4290,6 +4298,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
+      security:
+        - applicationCode: []
       summary: Correct a form
       tags:
         - admission
@@ -4399,6 +4409,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
+      security:
+        - applicationCode: []
       summary: Take the seat or withdraw
       tags:
         - admission
@@ -4516,6 +4528,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
+      security:
+        - applicationCode: []
       summary: Remove a photo
       tags:
         - admission
@@ -4645,6 +4659,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
+      security:
+        - applicationCode: []
       summary: Add or replace a photo
       tags:
         - admission
@@ -4741,6 +4757,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
+      security:
+        - {}
       summary: Read a school's public page
       tags:
         - admission
@@ -4860,6 +4878,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
+      security:
+        - {}
       summary: Send a family's form
       tags:
         - admission

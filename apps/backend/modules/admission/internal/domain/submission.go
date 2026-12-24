@@ -40,9 +40,14 @@ type Portal struct {
 	Published bool
 }
 
+// Open reports whether the office has not answered yet.
+func (s Submission) Open() bool {
+	return s.State == SubmissionWaiting || s.State == SubmissionReturned
+}
+
 // Undecided reports whether the family and the office may still change the submission.
 func (s Submission) Undecided() error {
-	if s.State != SubmissionWaiting && s.State != SubmissionReturned {
+	if !s.Open() {
 		return ErrSubmission
 	}
 	return nil
