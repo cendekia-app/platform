@@ -272,6 +272,7 @@ func newHTTP(in accountInputs) *http.Savings {
 		cash.Numbers = in.Setting
 	}
 	h.Requests = application.Requests{Store: cash, Roles: in.Access, Clock: in.Clock}
+	h.Payouts = application.Payouts{Store: cash, Roles: in.Access, People: in.People, Classes: in.Classes, Clock: in.Clock}
 	h.Differences = application.Differences{People: in.People, Roles: in.Access, Store: cash}
 	h.Tasks = application.SavingsTasks{Roles: in.Access, Store: cash}
 	h.Custody = application.Custody{People: in.People, Roles: in.Access, Store: cash}
@@ -290,8 +291,9 @@ func newHTTP(in accountInputs) *http.Savings {
 
 type subscriptions struct {
 	fx.In
-	Bus  event.Bus `optional:"true"`
-	Repo *postgres.SavingsRepository
+	Bus    event.Bus `optional:"true"`
+	Repo   *postgres.SavingsRepository
+	Roster roster.Service `optional:"true"`
 }
 
 func subscribeEnrolments(in subscriptions) error {
@@ -303,6 +305,13 @@ func subscribeEnrolments(in subscriptions) error {
 	}
 	if err := in.Bus.Subscribe(roster.EnrolmentChanged, "finance.open_savings", in.Repo.Enrolled); err != nil {
 		return fmt.Errorf("subscribe finance: %w", err)
+	}
+	leavers := postgres.Leavers{Repo: in.Repo, Roster: in.Roster}
+	if err := in.Bus.Subscribe(people.StudentStatusChanged, "finance.savings_leaver", leavers.StatusChanged); err != nil {
+		return fmt.Errorf("subscribe leaving students: %w", err)
+	}
+	if err := in.Bus.Subscribe(people.StudentTransferred, "finance.savings_leaver", leavers.Transferred); err != nil {
+		return fmt.Errorf("subscribe transferred students: %w", err)
 	}
 	return nil
 }

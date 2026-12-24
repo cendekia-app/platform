@@ -106,6 +106,14 @@ func DefaultDefinitions() []Definition {
 			RemoveBy:    "v0.3.0",
 		},
 		{
+			Key:         "finance.payout",
+			Module:      "finance",
+			Description: "Rollout savings payout days and hand-back when a pupil leaves",
+			Default:     false,
+			Client:      true,
+			RemoveBy:    "v0.6.0",
+		},
+		{
 			Key:         "people.guardian_pin",
 			Module:      "people",
 			Description: "Rollout guardian PIN entry and verification",

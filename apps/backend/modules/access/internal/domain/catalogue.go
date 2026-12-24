@@ -111,12 +111,18 @@ var implicit = []string{
 func Implicit(permission string) bool { return slices.Contains(implicit, permission) }
 
 // unbuilt are the rows of a granted later spec whose operations do not exist yet.
-var unbuilt = []string{"roster.rollover.reconcile", "roster.rollover_export.read"}
+var unbuilt = []string{
+	"roster.rollover.reconcile", "roster.rollover_export.read",
+	"finance.payout_line.cancel", "finance.payout_confirmation_code.create",
+}
+
+// builtSpecs are the later specs whose operations exist.
+var builtSpecs = []string{"0019", "0028", "0029"}
 
 // granted reports whether the row is in force: every Pilot row, and those of a later spec once its operations are
-// built. Fees (0019) and the year rollover (0028) stay off behind their feature flags.
+// built. Fees (0019), the year rollover (0028) and savings payouts (0029) stay off behind their feature flags.
 func (g Grant) granted() bool {
-	return g.Release == "" || (g.Spec == "0019" || g.Spec == "0028") && !slices.Contains(unbuilt, g.Permission)
+	return g.Release == "" || slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)
 }
 
 // pilot is the Pilot row of each permission, by key.

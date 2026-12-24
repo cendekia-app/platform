@@ -15,7 +15,7 @@ export function useDeskList(unit: string, kind: DeskKind, port: DeskPort) {
   return { rows: query.data?.pages.flatMap((page) => page.items) ?? [], query };
 }
 
-export function useGuardians(unit: string, studentId: string, port: DeskPort) {
+export function useGuardians(unit: string, studentId: string, port: Pick<DeskPort, "guardians">) {
   return useQuery({
     queryKey: ["cash", unit, "guardians", studentId],
     queryFn: () => port.guardians(unit, studentId),
@@ -45,7 +45,7 @@ function refusalState(error: ApiError): DeskState {
  * The guardian's decision at the desk. The PIN goes straight to the request, never into a query or mutation cache.
  * After a lost answer the same Idempotency-Key is sent again, and the request is read to see whether it went through.
  */
-export function useDeskDecision(unit: string, port: DeskPort) {
+export function useDeskDecision(unit: string, port: Pick<DeskPort, "get" | "decide">) {
   const client = useQueryClient();
   const attempt = useRef<{ id: string; approve: boolean; guardianId: string; key: string } | null>(
     null,

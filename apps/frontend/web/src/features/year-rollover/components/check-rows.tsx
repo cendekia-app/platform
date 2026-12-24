@@ -12,7 +12,11 @@ import { Link } from "@tanstack/react-router";
 
 import { checkText } from "../model/checks";
 
-const inClasses: RolloverCheck["code"][] = new Set(["teacher_invalid", "over_capacity", "class_invalid"]);
+const inClasses = new Set<RolloverCheck["code"]>([
+  "teacher_invalid",
+  "over_capacity",
+  "class_invalid",
+]);
 
 /** What must be finished before the year opens, then what the principal should know. */
 export function CheckRows({
