@@ -269,6 +269,9 @@ func TestGuardianInvitation(t *testing.T) {
 	wantProblem(t, w.accept("wali", first, familyPIN), 409, "invitation-revoked")
 	wantProblem(t, w.accept("asing", token, familyPIN), 403, "invitation-email-mismatch")
 	wantProblem(t, w.accept("tanpa-email", token, familyPIN), 403, "invitation-email-mismatch")
+	w.exec(`UPDATE auth.guardian_invitation SET expires_at=expires_at-interval '90 days' WHERE status='pending'`)
+	wantProblem(t, w.accept("wali", token, familyPIN), 409, "invitation-expired")
+	w.exec(`UPDATE auth.guardian_invitation SET expires_at=expires_at+interval '90 days' WHERE status='pending'`)
 	wantProblem(t, w.accept("wali", token, "000001"), 422, "pin-incorrect")
 	if rec := w.accept("", token, familyPIN); rec.Code != 401 {
 		t.Errorf("no session: %d", rec.Code)
@@ -391,6 +394,12 @@ func TestGuardianSeesOnlyOwnChildrenUntilRevoked(t *testing.T) {
 	gone("account link ended")
 	if w.must(w.operator("GET", "/auth/guardian-access/"+ibu.String(), "", w.unit), 200)["link"] != nil {
 		t.Error("ended link still shown")
+	}
+
+	other := w.must(w.operator("GET", "/people/guardians/"+w.guardians["b1"].String(), "", w.unit), 200)["links"].([]any)[0].(map[string]any)
+	w.must(w.call(w.subjects["operator"], "POST", fmt.Sprintf("/people/guardian-links/%v/end", other["id"]), `{"reason":"Salah hubungkan"}`, "If-Match", fmt.Sprintf(`"%v"`, other["version"])), 200)
+	if w.resolves("lain", "b1") || len(w.sees("lain")) != 0 {
+		t.Error("family link ended: access goes on")
 	}
 
 	// AC-007: a guardian's session opens no staff operation, with or without a unit header.

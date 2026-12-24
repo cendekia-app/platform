@@ -14,11 +14,11 @@ import (
 
 // MyChild is one child the signed-in guardian may see now.
 type MyChild struct {
-	ID        value.ID `json:"id" doc:"Send it as X-Child-ID to read about this child."`
-	FullName  string   `json:"fullName" maxLength:"150" example:"Aisyah Rahmawati"`
-	UnitID    value.ID `json:"unitId" doc:"School the child attends."`
-	UnitName  string   `json:"unitName" maxLength:"150" example:"SD Contoh Harapan"`
-	ClassName *string  `json:"className,omitempty" maxLength:"60" doc:"Absent while the child is in no class today." example:"4A"`
+	ID        value.ID `json:"id" format:"uuid" maxLength:"36" doc:"Send it as X-Child-ID to read about this child."`
+	FullName  string   `json:"fullName" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]*$" example:"Aisyah Rahmawati"`
+	UnitID    value.ID `json:"unitId" format:"uuid" maxLength:"36" doc:"School the child attends."`
+	UnitName  string   `json:"unitName" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]*$" example:"SD Contoh Harapan"`
+	ClassName *string  `json:"className,omitempty" maxLength:"60" pattern:"^[^\\x00-\\x1f\\x7f]*$" doc:"Absent while the child is in no class today." example:"4A"`
 }
 
 // SchemaDescription documents the schema.

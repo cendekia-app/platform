@@ -18,9 +18,9 @@ import (
 
 // GuardianInvitation is the latest invitation of a guardian. The address is only shown masked.
 type GuardianInvitation struct {
-	ID          value.ID  `json:"id"`
-	GuardianID  value.ID  `json:"guardianId"`
-	MaskedEmail string    `json:"maskedEmail" maxLength:"260" example:"s***@gmail.com"`
+	ID          value.ID  `json:"id" format:"uuid" maxLength:"36"`
+	GuardianID  value.ID  `json:"guardianId" format:"uuid" maxLength:"36"`
+	MaskedEmail string    `json:"maskedEmail" maxLength:"260" pattern:"^[^\\x00-\\x1f\\x7f]*$" example:"s***@gmail.com"`
 	Status      string    `json:"status" enum:"pending,accepted,revoked,expired"`
 	ExpiresAt   time.Time `json:"expiresAt"`
 	CreatedAt   time.Time `json:"createdAt"`
@@ -33,8 +33,8 @@ func (GuardianInvitation) SchemaDescription() string {
 
 // GuardianAccountLink is a guardian's sign-in in this unit.
 type GuardianAccountLink struct {
-	ID         value.ID  `json:"id"`
-	GuardianID value.ID  `json:"guardianId"`
+	ID         value.ID  `json:"id" format:"uuid" maxLength:"36"`
+	GuardianID value.ID  `json:"guardianId" format:"uuid" maxLength:"36"`
 	LinkedAt   time.Time `json:"linkedAt"`
 }
 
@@ -45,8 +45,8 @@ func (GuardianAccountLink) SchemaDescription() string {
 
 // GuardianChild is a child the guardian could see.
 type GuardianChild struct {
-	ID       value.ID `json:"id"`
-	FullName string   `json:"fullName" maxLength:"150"`
+	ID       value.ID `json:"id" format:"uuid" maxLength:"36"`
+	FullName string   `json:"fullName" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
 }
 
 // SchemaDescription documents the schema.
@@ -56,7 +56,7 @@ func (GuardianChild) SchemaDescription() string {
 
 // GuardianAccess is what an operator needs to give or end a guardian's access.
 type GuardianAccess struct {
-	GuardianID value.ID             `json:"guardianId"`
+	GuardianID value.ID             `json:"guardianId" format:"uuid" maxLength:"36"`
 	PINSet     bool                 `json:"pinSet" doc:"The guardian set a PIN at the school desk. Without it no invitation can be sent."`
 	Children   []GuardianChild      `json:"children" maxItems:"100" nullable:"false" doc:"Children the guardian may see: authority verified and consent mobile_view given. Empty while the family portal is off."`
 	Link       *GuardianAccountLink `json:"link,omitempty" nullable:"false" doc:"Present while the guardian can sign in."`
@@ -70,7 +70,7 @@ func (GuardianAccess) SchemaDescription() string {
 
 // InviteGuardianRequest names the guardian and the address to send the link to.
 type InviteGuardianRequest struct {
-	GuardianID value.ID `json:"guardianId"`
+	GuardianID value.ID `json:"guardianId" format:"uuid" maxLength:"36"`
 	Email      string   `json:"email" format:"email" minLength:"3" maxLength:"254" doc:"The guardian's own address. It is used for this email and stored only as a masked hint."`
 }
 
@@ -80,8 +80,8 @@ func (InviteGuardianRequest) SchemaDescription() string { return "Whom to invite
 // GuardianInvitationPreview is what the holder of a link may see.
 type GuardianInvitationPreview struct {
 	Status      string    `json:"status" enum:"pending,accepted,revoked,expired"`
-	UnitName    string    `json:"unitName" maxLength:"150"`
-	MaskedEmail string    `json:"maskedEmail" maxLength:"260"`
+	UnitName    string    `json:"unitName" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+	MaskedEmail string    `json:"maskedEmail" maxLength:"260" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
 	ExpiresAt   time.Time `json:"expiresAt"`
 }
 

@@ -234,6 +234,8 @@ components:
           maxItems: 100
           type: array
         guardianId:
+          format: uuid
+          maxLength: 36
           type: string
         invitation:
           $ref: "#/components/schemas/GuardianInvitation"
@@ -254,8 +256,12 @@ components:
       description: The account a guardian uses to see their children in this unit.
       properties:
         guardianId:
+          format: uuid
+          maxLength: 36
           type: string
         id:
+          format: uuid
+          maxLength: 36
           type: string
         linkedAt:
           format: date-time
@@ -271,8 +277,11 @@ components:
       properties:
         fullName:
           maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
           type: string
         id:
+          format: uuid
+          maxLength: 36
           type: string
       required:
         - id
@@ -289,13 +298,18 @@ components:
           format: date-time
           type: string
         guardianId:
+          format: uuid
+          maxLength: 36
           type: string
         id:
+          format: uuid
+          maxLength: 36
           type: string
         maskedEmail:
           examples:
             - s***@gmail.com
           maxLength: 260
+          pattern: ^[^\x00-\x1f\x7f]*$
           type: string
         status:
           enum:
@@ -321,6 +335,7 @@ components:
           type: string
         maskedEmail:
           maxLength: 260
+          pattern: ^[^\x00-\x1f\x7f]*$
           type: string
         status:
           enum:
@@ -331,6 +346,7 @@ components:
           type: string
         unitName:
           maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
           type: string
       required:
         - status
@@ -512,6 +528,8 @@ components:
           minLength: 3
           type: string
         guardianId:
+          format: uuid
+          maxLength: 36
           type: string
       required:
         - guardianId

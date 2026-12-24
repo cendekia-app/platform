@@ -294,22 +294,29 @@ components:
           examples:
             - 4A
           maxLength: 60
+          pattern: ^[^\x00-\x1f\x7f]*$
           type: string
         fullName:
           examples:
             - Aisyah Rahmawati
           maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
           type: string
         id:
           description: Send it as X-Child-ID to read about this child.
+          format: uuid
+          maxLength: 36
           type: string
         unitId:
           description: School the child attends.
+          format: uuid
+          maxLength: 36
           type: string
         unitName:
           examples:
             - SD Contoh Harapan
           maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
           type: string
       required:
         - id
