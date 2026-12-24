@@ -1,7 +1,14 @@
 import type { ReportCard, ReportPupil } from "@cendekia/api-client/grading";
 import { expect, test } from "vitest";
 
-import { cardTable, fromRegister, parseMeasure, shortcomings, stepStates } from "./report";
+import {
+  cardTable,
+  fromRegister,
+  parseMeasure,
+  shortcomings,
+  stepStates,
+  subjectGroups,
+} from "./report";
 
 const pupil: ReportPupil = {
   studentId: "budi",
@@ -44,6 +51,27 @@ test("a class names everything it still misses", () => {
     "Ketidakhadiran 1 murid belum diisi.",
   ]);
   expect(shortcomings({ subjects: 0, subjectsHandedIn: 0, items: [] })).toHaveLength(1);
+});
+
+test("the card groups subjects and keeps the school's order inside a group", () => {
+  const of = (name: string, category: "general" | "religion" | "elective" | "local") => ({
+    name,
+    category,
+    reporting: "score" as const,
+    description: "",
+  });
+  const names = subjectGroups([
+    of("Koding", "elective"),
+    of("PAI", "religion"),
+    of("Bahasa Daerah", "local"),
+    of("Matematika", "general"),
+  ]).map(({ name, subjects }) => [name, ...subjects.map((s) => s.name)]);
+  expect(names).toEqual([
+    ["Kelompok umum", "PAI", "Matematika"],
+    ["Kelompok pilihan", "Koding"],
+    ["Muatan lokal", "Bahasa Daerah"],
+  ]);
+  expect(subjectGroups([of("Matematika", "general")])).toHaveLength(1);
 });
 
 test("the export has one row per pupil and subject", () => {
