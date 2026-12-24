@@ -29,9 +29,10 @@ import { CashWriteState } from "~/components/states/cash-write-state";
 import { useBusinessDay } from "~/hooks/use-business-day";
 import { useCashRows } from "~/hooks/use-cash-write";
 import { useLiveHandovers } from "~/hooks/use-live-handovers";
+import { useMyStaffId } from "~/hooks/use-my-staff-id";
 import { cashDifference } from "~/lib/cash-difference";
 
-import { useHandoverChange, useMyStaffId } from "../hooks/use-live-handovers";
+import { useHandoverChange } from "../hooks/use-live-handovers";
 
 export type Actions = { canAct: boolean; canCorrect?: boolean; canResolve?: boolean };
 

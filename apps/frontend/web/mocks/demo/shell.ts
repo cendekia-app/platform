@@ -143,6 +143,12 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "finance.account.update_status",
             "finance.withdrawal.approve",
             "finance.withdrawal.cancel",
+            "finance.fee_receipt.read",
+            "finance.fee_correction.read",
+            "finance.fee_correction.propose",
+            "finance.fee_deposit.read",
+            "finance.fee_contribution.record",
+            "finance.fee_handover.resolve",
             "notify.delivery.retry",
             "notify.notification.update",
           ]
@@ -166,7 +172,7 @@ const waiting = {
   "/savings/handovers": { count: 3 },
   "/savings/withdrawals": { count: 2, urgent: true },
   "/savings/deductions": { count: 2 },
-  "/billing/receivables": { count: 14 },
+  "/billing/receivables": { count: 6 },
   "/attendance/leave": { count: 3 },
   "/counseling/cases": { count: 2 },
   "/hris/leave": { count: 4 },
@@ -310,6 +316,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
         flags: [
           { key: "finance.teller_deposit", enabled: true },
           { key: "attendance.daily_register", enabled: true },
+          { key: "finance.fees", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };

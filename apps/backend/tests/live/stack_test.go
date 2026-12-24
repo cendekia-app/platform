@@ -76,6 +76,7 @@ func TestLiveStack(t *testing.T) {
 	migrate(t, d.OwnerURL)
 	api := serveAPI(t, d, idp.keys)
 	school := seed(t, d, api, idp)
+	seeder{t, api, idp}.feeRule(school)
 	roles := serveRoles(t, api, idp, school.accounts, dist)
 
 	if mode == "up" {

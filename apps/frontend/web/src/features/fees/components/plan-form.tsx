@@ -1,0 +1,266 @@
+import type { FeePlan } from "@cendekia/api-client/finance";
+import { formatIsoDate, formatRupiah } from "@cendekia/i18n";
+import { m } from "@cendekia/i18n/messages";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
+import { Field } from "@cendekia/ui/components/field";
+import { Input } from "@cendekia/ui/components/input";
+import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
+import { Segmented } from "@cendekia/ui/components/segmented";
+import { Select } from "@cendekia/ui/components/select";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { errorMessage, FormError } from "~/api/errors";
+import { ListState } from "~/components/directory/directory-card";
+
+import { changePlan, createPlan, gradeLevels, schoolYears } from "../hooks/fees-api";
+import { shortDay, splitTerms } from "../model/periods";
+import { draftOf, planBody, type PlanDraft, type PlanKind } from "../model/plan-form";
+import { kinds, options } from "../model/words";
+import { CheckList } from "./check-list";
+import { FormSheet } from "./form-sheet";
+
+const planKinds: PlanKind[] = ["spp", "admission", "reenrolment", "activity"];
+const days = Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
+const counts = Array.from({ length: 11 }, (_, i) => ({
+  value: String(i + 2),
+  label: m.fee_terms_value({ count: i + 2 }),
+}));
+
+/** Drafts a fee or edits one that still waits for approval. Nothing is billed until the principal approves it. */
+export function PlanForm({
+  unit,
+  plan,
+  onSaved,
+  onClose,
+}: {
+  unit: string;
+  plan?: FeePlan;
+  onSaved: () => void;
+  onClose: () => void;
+}) {
+  const [today] = useState(() => formatIsoDate(new Date()));
+  const [draft, setDraft] = useState(() => draftOf(plan));
+  const [chosenYear, setChosenYear] = useState(plan?.schoolYearId);
+  const lists = useQuery({
+    queryKey: ["fees", unit, "plan-form"],
+    queryFn: async () => {
+      const [years, levels] = await Promise.all([schoolYears(unit), gradeLevels(unit)]);
+      return { years: years.filter(({ status }) => status !== "closed"), levels };
+    },
+  });
+  const years = lists.data?.years ?? [];
+  const year =
+    years.find(({ id }) => id === chosenYear) ??
+    years.find(({ status }) => status === "active") ??
+    years[0];
+  return (
+    <FormSheet
+      title={plan ? m.fee_plan_edit() : m.fee_plan_new()}
+      submit={plan ? m.fee_plan_save_changes() : m.fee_plan_save()}
+      onClose={onClose}
+      onSaved={onSaved}
+      send={async (key) => {
+        if (!year) throw new FormError(m.search_select_prompt());
+        if (draft.levels?.length === 0) throw new FormError(m.fee_levels_pick());
+        const body = planBody(draft, year, today);
+        if (!plan) return createPlan(unit, key, body);
+        const { title, amount, schedule, targetScope } = body;
+        return changePlan(unit, key, plan, { title, amount, schedule, targetScope });
+      }}
+    >
+      {(errors, changed) => {
+        const set = (patch: Partial<PlanDraft>) => {
+          changed();
+          setDraft((now) => ({ ...now, ...patch }));
+        };
+        return (
+          <ListState query={lists} explain={errorMessage}>
+            {({ levels }) => (
+              <>
+                {!plan && (
+                  <Field label={m.fee_type()}>
+                    <Select
+                      value={draft.kind}
+                      onValueChange={(value) => {
+                        const kind = value as PlanKind;
+                        // The usual name follows the type until the person writes their own.
+                        const named = draft.title === kinds[draft.kind]();
+                        set({
+                          kind,
+                          title: named ? (kind === "activity" ? "" : kinds[kind]()) : draft.title,
+                        });
+                      }}
+                      options={options(kinds, planKinds)}
+                    />
+                  </Field>
+                )}
+                <KindNote kind={draft.kind} />
+                <Field label={m.fee_name()} hint={m.fee_name_hint()} error={errors.title}>
+                  <Input
+                    name="title"
+                    required
+                    maxLength={200}
+                    value={draft.title}
+                    onChange={(event) => set({ title: event.target.value })}
+                  />
+                </Field>
+                <Field
+                  label={draft.kind === "spp" ? m.fee_amount_month() : m.fee_amount_total()}
+                  error={errors.amount}
+                >
+                  <RupiahInput
+                    name="amount"
+                    required
+                    value={draft.amount}
+                    onValueChange={(amount) => set({ amount: Math.min(amount, 100_000_000) })}
+                  />
+                </Field>
+                {years.length > 1 && !plan && (
+                  <Field label={m.fee_year()}>
+                    <Select
+                      value={year?.id}
+                      onValueChange={(id) => {
+                        changed();
+                        setChosenYear(id);
+                      }}
+                      options={years.map(({ id, name }) => ({ value: id, label: name }))}
+                    />
+                  </Field>
+                )}
+                <DueFields draft={draft} set={set} year={year} error={errors.due} />
+                <Levels
+                  options={levels.map(({ id, name }) => ({ value: id, label: name }))}
+                  value={draft.levels}
+                  onChange={(next) => set({ levels: next })}
+                />
+              </>
+            )}
+          </ListState>
+        );
+      }}
+    </FormSheet>
+  );
+}
+
+function KindNote({ kind }: { kind: PlanKind }) {
+  const note =
+    kind === "admission"
+      ? m.fee_intake_only()
+      : kind === "reenrolment"
+        ? m.fee_returning_only()
+        : undefined;
+  return note && <p className="-mt-3 text-sm text-muted-foreground">{note}</p>;
+}
+
+function DueFields({
+  draft,
+  set,
+  year,
+  error,
+}: {
+  draft: PlanDraft;
+  set: (patch: Partial<PlanDraft>) => void;
+  year: { startsOn: string; endsOn: string } | undefined;
+  error: string | undefined;
+}) {
+  if (draft.kind === "spp")
+    return (
+      <Field label={m.fee_due_day()}>
+        <Select
+          value={String(draft.dueDay)}
+          onValueChange={(day) => set({ dueDay: Number(day) })}
+          options={days}
+        />
+      </Field>
+    );
+  const inTerms = draft.terms > 1 && draft.kind !== "activity";
+  const terms =
+    inTerms && draft.dueOn && draft.amount && year
+      ? splitTerms(draft.amount, draft.terms, draft.dueOn, year.startsOn)
+      : [];
+  return (
+    <>
+      {draft.kind !== "activity" && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium">{m.fee_paid_how()}</span>
+          <Segmented
+            fill
+            label={m.fee_paid_how()}
+            value={inTerms ? "terms" : "once"}
+            onChange={(to) => set({ terms: to === "terms" ? 3 : 1 })}
+            options={[
+              { value: "once", label: m.fee_paid_once() },
+              { value: "terms", label: m.fee_paid_terms() },
+            ]}
+          />
+        </div>
+      )}
+      {inTerms && (
+        <Field label={m.fee_terms_count()}>
+          <Select
+            value={String(draft.terms)}
+            onValueChange={(count) => set({ terms: Number(count) })}
+            options={counts}
+          />
+        </Field>
+      )}
+      <Field
+        label={inTerms ? m.fee_terms_first() : m.fee_due()}
+        hint={inTerms ? m.fee_terms_hint() : undefined}
+        error={error}
+      >
+        <DatePicker
+          name="due"
+          required
+          value={draft.dueOn}
+          onChange={(dueOn) => set({ dueOn })}
+          min={year?.startsOn}
+          max={year?.endsOn}
+        />
+      </Field>
+      {terms.length > 0 && (
+        <ol className="divide-y rounded-lg border text-sm">
+          {terms.map(({ code, amount, dueOn }, index) => (
+            <li key={code} className="flex items-center justify-between gap-3 px-3 py-2">
+              <span>{m.fee_term({ number: index + 1 })}</span>
+              <span className="text-muted-foreground">{shortDay(dueOn)}</span>
+              <span className="font-medium tabular">{formatRupiah(amount)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
+
+function Levels({
+  options: levels,
+  value,
+  onChange,
+}: {
+  options: { value: string; label: string }[];
+  value: string[] | undefined;
+  onChange: (value: string[] | undefined) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium">{m.fee_levels()}</span>
+        <Segmented
+          fill
+          label={m.fee_levels()}
+          value={value ? "some" : "all"}
+          onChange={(to) => onChange(to === "all" ? undefined : [])}
+          options={[
+            { value: "all", label: m.fee_levels_all() },
+            { value: "some", label: m.fee_levels_some() },
+          ]}
+        />
+      </div>
+      {value && (
+        <CheckList label={m.fee_levels_some()} options={levels} value={value} onChange={onChange} />
+      )}
+    </div>
+  );
+}

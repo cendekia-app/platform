@@ -23,8 +23,9 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage, FormError } from "~/api/errors";
+import type { Found } from "~/components/directory/person-picker";
 
-import { recordRequest, type Found } from "../hooks/privacy-api";
+import { recordRequest } from "../hooks/privacy-api";
 import {
   identityChecks,
   oldestReceipt,
