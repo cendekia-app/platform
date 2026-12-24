@@ -16,8 +16,8 @@ import (
 const (
 	stalePreview a.FeeError = "preview-stale"
 	activeRun    a.FeeError = "bill-run-active"
-	// chunkPupils is how many pupils one request bills. Each bill costs about fourteen database trips, so 50
-	// keep a request well within five seconds (spec 0019, NFR-001) at two milliseconds a trip.
+	// chunkPupils is how many pupils one request bills. It holds the unit's fee income account until it commits, so a small
+	// chunk keeps a payment or another posting from waiting long (spec 0019 allows 200).
 	chunkPupils  = 50
 	maxRunPupils = 2000
 )

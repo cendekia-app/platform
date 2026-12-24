@@ -140,7 +140,7 @@ func TestFeePreviewAtSchoolSize(t *testing.T) {
 		t.Fatalf("preview sent %d messages for %d pupils and %d for 5", large, 5*(copies+1), small)
 	}
 
-	// Every part of the run fits the five seconds of spec 0019, NFR-001, well inside the request limit.
+	// Spec 0019, NFR-001: every part of the run within five seconds, and a thousand bills within thirty.
 	const limit = 5 * time.Second
 	var slowest time.Duration
 	path, body, match := "/finance/fee-bill-runs", fmt.Sprintf(`{"feePlanId":%q,"occurrence":%q,"previewId":%q,"previewDigest":%q}`, p["id"], month, got["previewId"], got["previewDigest"]), "*"
@@ -157,6 +157,9 @@ func TestFeePreviewAtSchoolSize(t *testing.T) {
 			break
 		}
 		path, body, match = fmt.Sprintf("/finance/fee-bill-runs/%v/resume", run["id"]), "{}", fmt.Sprintf(`"%v"`, run["version"])
+	}
+	if perThousand := time.Since(begun) * 1000 / (4 * (copies + 1)); perThousand > 30*time.Second {
+		t.Fatalf("a thousand bills would take %s, want at most 30s", perThousand)
 	}
 	if slowest > limit {
 		t.Fatalf("slowest part of the run took %s, want at most %s", slowest, limit)

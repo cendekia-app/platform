@@ -2396,5 +2396,5 @@ new approvals without erasing posted or pending verified refund evidence.
 - 2026-12-24: The treasurer's reminder goes through an event instead of a direct call to notify (reason: finance does not depend on notify, and the outbox already retries).
 - 2026-12-24: The billing screen drives a bill run chunk by chunk through `resumeFeeBillRun`, and a preview names the unfinished run in `openRun` (reason: no background worker is needed, a stopped run is found again from the same screen, and a retry with the same key never bills twice).
 - 2026-12-24: Opening arrears can be previewed, proposed, listed and decided once a unit's authority record approves opening books; without it they stay refused with `custody-unavailable`. `schoolYearId` names a school year the pupil is placed in at Cendekia, usually the current one, because older years are not in the system. A batch lists its debts, so the principal sees each pupil and amount before deciding.
-- 2026-12-24: A chunk now holds 50 pupils, within the `<= 200` limit. At two milliseconds a database trip, 200 pupils took 12
-  seconds and 50 take under 5 (NFR-001). The chunk count is no longer fixed in NFR-001 and AC-031. Awaiting Fariz's review.
+- 2026-12-24: A chunk now holds 50 pupils, within the `<= 200` limit, so it holds the fee income account only briefly. The
+  chunk count is no longer fixed in NFR-001 and AC-031. Awaiting Fariz's review.
