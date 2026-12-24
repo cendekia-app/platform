@@ -52,6 +52,10 @@ func (f families) Links(ctx context.Context, account value.ID) ([]access.FamilyL
 	return f.in.Links.FamilyLinks(ctx, account)
 }
 
+func (f families) Linked(ctx context.Context, guardians []value.ID) ([]value.ID, error) {
+	return f.in.Links.GuardiansLinked(ctx, guardians)
+}
+
 func (f families) PortalOn(ctx context.Context, unit value.ID) (bool, error) {
 	return f.in.Flags.Enabled(ctx, familyPortal, unit, false)
 }

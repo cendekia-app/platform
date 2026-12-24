@@ -50,8 +50,9 @@ type Scope struct {
 // Family reports whether the scope belongs to a guardian and covers one child.
 func (s Scope) Family() bool { return s.Child != (value.ID{}) }
 
-// UnitOnly returns ctx with a family scope widened to a read of its unit, for the kernel's own checks that concern no
-// child, such as whether the unit has a module. A module never passes a family request's data through it.
+// UnitOnly returns ctx with a family scope widened to a read of its unit, for facts about the school that concern no
+// child: whether the unit has a module, its service hours, who leads a class. Nothing about a child or a family is read
+// through it.
 func UnitOnly(ctx context.Context) context.Context {
 	s, ok := From(ctx)
 	if !ok || !s.Family() {

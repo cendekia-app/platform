@@ -110,14 +110,17 @@ type RelationSource interface {
 
 // Family types of spec 0036. FamilySource is joined at startup, like RelationSource.
 type (
-	FamilyLink   = application.FamilyLink
-	FamilyChild  = application.FamilyChild
-	FamilySource = application.FamilySource
+	FamilyLink    = application.FamilyLink
+	FamilyChild   = application.FamilyChild
+	FamilySource  = application.FamilySource
+	ChildGuardian = application.ChildGuardian
 )
 
-// Families tells auth which children a guardian of the scoped unit could see, before it invites or links them.
+// Families answers what guardians of the scoped unit see: auth asks before it invites or links one, and communication
+// before a teacher writes to one.
 type Families interface {
 	Visible(ctx context.Context, guardian value.ID) ([]FamilyChild, error)
+	Reachable(ctx context.Context, pairs []ChildGuardian) ([]ChildGuardian, error)
 }
 
 // FamilyBinder receives the source after the modules it joins are built.

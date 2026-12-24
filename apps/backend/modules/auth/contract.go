@@ -62,10 +62,12 @@ type Service interface {
 	AccountOfStaff(ctx context.Context, staff value.ID) (AccountInfo, error)
 }
 
-// FamilyLinks lists the units where an active account is linked to a guardian. Access decides with it which children the
-// account may see; nothing else should read it.
+// FamilyLinks lists the units where an active account is linked to a guardian. Access decides with it who sees
+// which child; nothing else should read it.
 type FamilyLinks interface {
 	FamilyLinks(ctx context.Context, account AccountID) ([]access.FamilyLink, error)
+	// GuardiansLinked returns which of guardians are linked to an account in the scoped unit.
+	GuardiansLinked(ctx context.Context, guardians []value.ID) ([]value.ID, error)
 }
 
 // Subject returns the AccountID of the signed-in caller. It reports false

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -21,11 +22,16 @@ type FamilyChild struct {
 	ClassName string // empty while the child is in no class
 }
 
+// ChildGuardian is one child and one of its guardians.
+type ChildGuardian struct{ Child, Guardian value.ID }
+
 // FamilySource joins auth, people, privacy, roster, org and the rollout flag. Every method except Links works in the
 // unit scope of ctx, which is the caller's own link and never a request header.
 type FamilySource interface {
 	// Links lists the units where an active account is linked to a guardian.
 	Links(ctx context.Context, account value.ID) ([]FamilyLink, error)
+	// Linked returns which of guardians are linked to an account in the unit.
+	Linked(ctx context.Context, guardians []value.ID) ([]value.ID, error)
 	// PortalOn reports whether the unit lets families in.
 	PortalOn(ctx context.Context, unit value.ID) (bool, error)
 	// MaySee reports whether guardian holds verified authority over child today and agreed to see the child's data here.
@@ -126,6 +132,41 @@ func (f *Families) Visible(ctx context.Context, guardian value.ID) ([]FamilyChil
 		return nil, err
 	}
 	return f.Source.Children(ctx, guardian)
+}
+
+// Reachable returns the pairs whose guardian sees the child in the portal now, for a staff member of the scoped unit
+// who is about to write to them (0037 FR-002).
+func (f *Families) Reachable(ctx context.Context, pairs []ChildGuardian) ([]ChildGuardian, error) {
+	s, ok := tenancy.From(ctx)
+	if !ok || s.Unit == (value.ID{}) || s.Family() || f.Source == nil {
+		return nil, tenancy.ErrForbidden
+	}
+	on, err := f.Source.PortalOn(ctx, s.Unit)
+	if err != nil || !on {
+		return nil, err
+	}
+	guardians := make([]value.ID, len(pairs))
+	for i, p := range pairs {
+		guardians[i] = p.Guardian
+	}
+	linked, err := f.Source.Linked(ctx, guardians)
+	if err != nil {
+		return nil, fmt.Errorf("find guardian accounts: %w", err)
+	}
+	var out []ChildGuardian
+	for _, p := range pairs {
+		if !slices.Contains(linked, p.Guardian) {
+			continue
+		}
+		ok, err := f.Source.MaySee(ctx, p.Child, p.Guardian)
+		if err != nil {
+			return nil, fmt.Errorf("check child access: %w", err)
+		}
+		if ok {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 var _ tenancy.FamilyResolver = (*Families)(nil)
