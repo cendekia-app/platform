@@ -291,5 +291,19 @@
   "my_children": "Anak saya",
   "my_children_none": "Belum ada data anak yang bisa ditampilkan",
   "my_children_ask": "Hubungi sekolah.",
-  "my_children_work": "Kembali ke pekerjaan"
+  "my_children_work": "Kembali ke pekerjaan",
+  "my_children_all": "Semua anak",
+  "child_balance_after": "Saldo {amount}",
+  "child_savings_none": "Belum ada setoran.",
+  "child_move_deduction": "Potongan",
+  "child_move_correction": "Koreksi",
+  "child_move_opening": "Saldo awal",
+  "child_move_other": "Perubahan lain",
+  "child_attendance_semester": "Jumlah hari semester ini",
+  "child_attendance_none": "Belum ada presensi yang dicatat.",
+  "child_late": "{count} kali telat, termasuk dalam hari hadir",
+  "child_card_none": "Belum ada rapor yang terbit.",
+  "child_card_issued": "{name}, terbit {date}",
+  "child_card_revised": "{name}, terbit {date}, revisi {revision}",
+  "child_news_class": "{date}, untuk kelas {name}"
 }

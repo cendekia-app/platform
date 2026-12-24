@@ -291,5 +291,19 @@
   "my_children": "أبنائي",
   "my_children_none": "لا توجد بيانات أبناء لعرضها بعد",
   "my_children_ask": "تواصل مع المدرسة.",
-  "my_children_work": "العودة إلى العمل"
+  "my_children_work": "العودة إلى العمل",
+  "my_children_all": "كل الأبناء",
+  "child_balance_after": "الرصيد {amount}",
+  "child_savings_none": "لا توجد إيداعات بعد.",
+  "child_move_deduction": "خصم",
+  "child_move_correction": "تصحيح",
+  "child_move_opening": "الرصيد الافتتاحي",
+  "child_move_other": "تغيير آخر",
+  "child_attendance_semester": "عدد الأيام في هذا الفصل",
+  "child_attendance_none": "لم يُسجَّل أي حضور بعد.",
+  "child_late": "تأخر {count} مرات، محسوبة ضمن الحضور",
+  "child_card_none": "لم يصدر أي تقرير بعد.",
+  "child_card_issued": "{name}، صدر في {date}",
+  "child_card_revised": "{name}، صدر في {date}، المراجعة {revision}",
+  "child_news_class": "{date}، لصف {name}"
 }

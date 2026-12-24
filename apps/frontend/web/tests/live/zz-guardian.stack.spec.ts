@@ -2,15 +2,19 @@ import { type Browser, expect, type Page, test } from "@playwright/test";
 
 import { asRole, type Role, school } from "./stack";
 
-const shot = async (page: Page, width: number, name: string) => {
+const shot = async (page: Page, width: number, name: string, fullPage = false) => {
   const dir = process.env.CDK_LIVE_SHOTS;
   if (!dir) return;
   await page.waitForTimeout(350);
-  await page.screenshot({ path: `${dir}/${width}-wali-${name}.png`, animations: "disabled" });
+  await page.screenshot({
+    path: `${dir}/${width}-wali-${name}.png`,
+    animations: "disabled",
+    fullPage,
+  });
 };
 
 /** The same screen at every width of the UI guide, in light and dark. Runs once, from the wide journey. */
-const gallery = async (page: Page, width: number, name: string) => {
+const gallery = async (page: Page, width: number, name: string, fullPage = false) => {
   const dir = process.env.CDK_LIVE_SHOTS;
   const before = page.viewportSize();
   if (!dir || !before || width !== 1280) return;
@@ -25,6 +29,7 @@ const gallery = async (page: Page, width: number, name: string) => {
       await page.screenshot({
         path: `${dir}/${name}-${size}-${dark ? "dark" : "light"}.png`,
         animations: "disabled",
+        fullPage,
       });
     }
   }
@@ -46,6 +51,8 @@ for (const { width, role, index } of widths) {
     const unit = school().units[0];
     const child = school().students["4B"]![index]!;
     const email = `${role}@example.test`;
+
+    await fillRegister(browser, unit);
 
     // The office sees that only the consent is missing, records it, and invites.
     const office = await asRole(browser, "operator", { width });
@@ -84,10 +91,10 @@ for (const { width, role, index } of widths) {
     await guardian.getByLabel("PIN 6 angka dari loket sekolah").fill(school().guardianPin);
     await guardian.getByRole("button", { name: "Buka data anak" }).click();
     await expect(guardian).toHaveURL(/\/my-children$/);
-    await expect(guardian.getByRole("heading", { name: child.name })).toBeVisible();
-    await expect(guardian.getByRole("listitem")).toHaveCount(1);
-    await shot(guardian, width, "5-anak");
-    await gallery(guardian, width, "anak");
+    await readsOnlyChild(guardian, child, width);
+    expect(await balanceAtSchool(browser, unit, child.accountId)).toBe(
+      await guardian.getByRole("region", { name: "Tabungan" }).getByText(/^Rp/).first().innerText(),
+    );
     const students = await guardian.request.get("/api/v1/people/students", {
       headers: { "X-Unit-ID": unit },
     });
@@ -114,6 +121,82 @@ for (const { width, role, index } of widths) {
     await guardian.context().close();
     await office.context().close();
   });
+}
+
+/** An only child opens at once: savings, days, the report card and the school's news, and nobody else's name. */
+async function readsOnlyChild(page: Page, child: { name: string }, width: number) {
+  await expect(page.getByRole("heading", { name: child.name, level: 1 })).toBeVisible();
+  const part = (name: string) => page.getByRole("region", { name });
+  await expect(part("Tabungan").getByText("Setoran").first()).toBeVisible();
+  await expect(part("Presensi").getByRole("listitem")).toHaveCount(1);
+  await expect(part("Presensi").getByText("Telat", { exact: true })).toBeVisible();
+  await expect(part("Rapor").getByRole("button")).toHaveCount(1);
+  const news = part("Pengumuman").getByRole("button", { name: /Libur semester 1280/ });
+  await expect(news).toBeVisible();
+  // The principal took this one back.
+  await expect(page.getByText("Latihan pentas")).toHaveCount(0);
+  await nobodyElse(page, child.name);
+  await shot(page, width, "5-anak", true);
+  await gallery(page, width, "anak", true);
+
+  const sheet = page.getByRole("dialog");
+  await part("Rapor").getByRole("button").click();
+  await expect(sheet.getByRole("heading", { name: "Matematika" })).toBeVisible();
+  await expect(sheet.getByText("Ketidakhadiran")).toBeVisible();
+  await nobodyElse(page, child.name);
+  await shot(page, width, "5b-rapor");
+  await gallery(page, width, "rapor-anak");
+  await sheet.getByRole("button", { name: "Tutup" }).click();
+  await news.click();
+  await expect(sheet.getByText("Murid masuk lagi hari Senin.")).toBeVisible();
+  await shot(page, width, "5c-pengumuman");
+  await sheet.getByRole("button", { name: "Tutup" }).click();
+}
+
+async function nobodyElse(page: Page, child: string) {
+  const shown = await page.locator("body").innerText();
+  for (const other of Object.values(school().students).flat())
+    if (other.name !== child) expect(shown).not.toContain(other.name);
+}
+
+async function balanceAtSchool(browser: Browser, unit: string, account: string) {
+  const treasurer = await asRole(browser, "treasurer", { width: 1280 });
+  const answer = await treasurer.request.get(`/api/v1/finance/savings/accounts/${account}`, {
+    headers: { "X-Unit-ID": unit },
+  });
+  const { balance } = (await answer.json()) as { balance: number };
+  await treasurer.context().close();
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(balance);
+}
+
+/** The homeroom teacher sends today's register of 4B once, everybody late. The attendance journey opened the calendar. */
+async function fillRegister(browser: Browser, unit: string) {
+  const teacher = await asRole(browser, "homeroom_4b", { width: 1280 });
+  const classGroupId = school().classes["4B"]!;
+  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
+  const headers = { "X-Unit-ID": unit, "Idempotency-Key": crypto.randomUUID() };
+  const answer = await teacher.request.get(
+    `/api/v1/attendance/class-groups/${classGroupId}/register-preview?day=${day}`,
+    { headers },
+  );
+  const { accepted, basis, pupils } = (await answer.json()) as {
+    accepted?: object;
+    basis: string;
+    pupils: { id: string }[];
+  };
+  if (!accepted) {
+    const marks = pupils.map(({ id }) => ({ studentId: id, status: "hadir", late: true }));
+    const sent = await teacher.request.post("/api/v1/attendance/registers", {
+      headers,
+      data: { classGroupId, day, basis, marks },
+    });
+    expect(sent.status(), await sent.text()).toBe(201);
+  }
+  await teacher.context().close();
 }
 
 async function openGuardian(page: Page, unit: string, name: string) {

@@ -70,6 +70,7 @@ import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/app
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
+import { Route as MyChildrenChildIdRouteImport } from "./routes/my-children_.$childId";
 import { Route as PeopleDataCardsRouteImport } from "./routes/people-data/cards";
 import { Route as PeopleDataEnrolmentsRouteImport } from "./routes/people-data/enrolments";
 import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/guardians";
@@ -405,6 +406,11 @@ const MyAccountSecurityRoute = MyAccountSecurityRouteImport.update({
   path: "/my-account/security",
   getParentRoute: () => rootRouteImport,
 } as any);
+const MyChildrenChildIdRoute = MyChildrenChildIdRouteImport.update({
+  id: "/my-children_/$childId",
+  path: "/my-children/$childId",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const PeopleDataCardsRoute = PeopleDataCardsRouteImport.update({
   id: "/people-data/cards",
   path: "/people-data/cards",
@@ -593,6 +599,7 @@ export interface FileRoutesByFullPath {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/my-children/$childId": typeof MyChildrenChildIdRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -681,6 +688,7 @@ export interface FileRoutesByTo {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/my-children/$childId": typeof MyChildrenChildIdRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -770,6 +778,7 @@ export interface FileRoutesById {
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/my-children_/$childId": typeof MyChildrenChildIdRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -860,6 +869,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/my-children/$childId"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -948,6 +958,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/my-children/$childId"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1036,6 +1047,7 @@ export interface FileRouteTypes {
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/my-children_/$childId"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1125,6 +1137,7 @@ export interface RootRouteChildren {
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
+  MyChildrenChildIdRoute: typeof MyChildrenChildIdRoute;
   PeopleDataCardsRoute: typeof PeopleDataCardsRoute;
   PeopleDataEnrolmentsRoute: typeof PeopleDataEnrolmentsRoute;
   PeopleDataGuardiansRoute: typeof PeopleDataGuardiansRoute;
@@ -1581,6 +1594,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof MyAccountSecurityRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/my-children_/$childId": {
+      id: "/my-children_/$childId";
+      path: "/my-children/$childId";
+      fullPath: "/my-children/$childId";
+      preLoaderRoute: typeof MyChildrenChildIdRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/people-data/cards": {
       id: "/people-data/cards";
       path: "/people-data/cards";
@@ -1821,6 +1841,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
+  MyChildrenChildIdRoute: MyChildrenChildIdRoute,
   PeopleDataCardsRoute: PeopleDataCardsRoute,
   PeopleDataEnrolmentsRoute: PeopleDataEnrolmentsRoute,
   PeopleDataGuardiansRoute: PeopleDataGuardiansRoute,

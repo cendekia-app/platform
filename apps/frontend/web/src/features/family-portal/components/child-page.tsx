@@ -1,0 +1,27 @@
+import type { MyChild } from "@cendekia/api-client/access";
+import { Avatar } from "@cendekia/ui/components/avatar";
+import { Tags } from "@cendekia/ui/components/tag";
+
+import { ChildAnnouncements } from "./child-announcements";
+import { ChildAttendance } from "./child-attendance";
+import { ChildReportCards } from "./child-report-cards";
+import { ChildSavings } from "./child-savings";
+
+/** What the school shows a guardian about one child. Every part asks for itself, so one that fails leaves the rest. */
+export function ChildPage({ child }: { child: MyChild }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <Avatar name={child.fullName} size="lg" aria-hidden />
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold wrap-anywhere">{child.fullName}</h1>
+          <Tags items={[child.className, child.unitName]} />
+        </div>
+      </div>
+      <ChildSavings child={child.id} />
+      <ChildAttendance child={child.id} />
+      <ChildReportCards child={child.id} />
+      <ChildAnnouncements child={child.id} />
+    </div>
+  );
+}

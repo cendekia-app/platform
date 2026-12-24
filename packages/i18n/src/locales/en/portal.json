@@ -291,5 +291,19 @@
   "my_children": "My children",
   "my_children_none": "There is no child's data to show yet",
   "my_children_ask": "Contact the school.",
-  "my_children_work": "Back to work"
+  "my_children_work": "Back to work",
+  "my_children_all": "All children",
+  "child_balance_after": "Balance {amount}",
+  "child_savings_none": "No deposits yet.",
+  "child_move_deduction": "Deduction",
+  "child_move_correction": "Correction",
+  "child_move_opening": "Opening balance",
+  "child_move_other": "Other change",
+  "child_attendance_semester": "Days this semester",
+  "child_attendance_none": "No attendance recorded yet.",
+  "child_late": "Late {count} times, counted as present",
+  "child_card_none": "No report card published yet.",
+  "child_card_issued": "{name}, issued {date}",
+  "child_card_revised": "{name}, issued {date}, revision {revision}",
+  "child_news_class": "{date}, for class {name}"
 }
