@@ -32,7 +32,7 @@ func (c *ReportClose) Add(kind ledger.Kind, holder string, bank ReportBank) erro
 	var target *value.Rupiah
 	amount := bank.Balance
 	switch kind {
-	case ledger.KindFeeReceivable, ledger.KindFeeIncome, ledger.KindFeeCash, ledger.KindFeeBank, ledger.KindContributionBank, ledger.KindContributionCash, ledger.KindContributionIncome, ledger.KindOpeningBalance:
+	case ledger.KindFeeReceivable, ledger.KindFeeIncome, ledger.KindFeeCash, ledger.KindFeeBank, ledger.KindContributionBank, ledger.KindContributionCash, ledger.KindContributionIncome, ledger.KindOpeningBalance, ledger.KindFeeUnallocated:
 		// Fees and voluntary receipts reconcile independently of savings.
 		return nil
 	case ledger.KindStudentSavings:

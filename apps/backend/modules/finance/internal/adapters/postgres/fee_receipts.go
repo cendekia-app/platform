@@ -28,7 +28,7 @@ func (f *feeTx) collections(ctx context.Context) (any, error) {
 		return nil, err
 	}
 	rows, err := f.tx.Query(ctx, `SELECT r.snapshot,EXISTS(SELECT 1 FROM fee_adjustment x WHERE x.original_journal_id=coalesce(p.journal_id,c.journal_id)),
- (SELECT x.id FROM fee_receipt x WHERE x.original_receipt_id=r.id AND x.applied_refund_id IS NOT NULL)
+ (SELECT x.id FROM fee_receipt x WHERE x.original_receipt_id=r.id AND x.applied_refund_id IS NOT NULL),EXISTS(SELECT 1`+reservedFunds+` AND p.id=r.payment_id)
  FROM fee_receipt r LEFT JOIN fee_payment p ON p.id=r.payment_id LEFT JOIN fee_contribution c ON c.id=r.contribution_id
  WHERE ($1::uuid IS NULL OR coalesce(p.recorder_staff,c.recorder_staff)=$1 AND coalesce(p.recorder_subject,c.recorder_subject)=$2)
  AND ($3::uuid IS NULL OR r.student_id=$3) AND ($4::text='' OR r.kind=$4) AND ($5::uuid IS NULL OR r.id=$5) AND ($6::uuid IS NULL OR r.id<$6) ORDER BY r.id DESC LIMIT $7`, actor, f.c.Subject, optionalFeeID(q.StudentID), q.Kind, optionalFeeID(f.c.Target), optionalFeeID(before), q.Limit+1)
@@ -39,7 +39,7 @@ func (f *feeTx) collections(ctx context.Context) (any, error) {
 	page := a.FeeReceiptPage{Items: []a.FeeReceipt{}}
 	for rows.Next() {
 		var receipt a.FeeReceipt
-		if err = rows.Scan(&receipt, &receipt.Reversed, &receipt.RefundedByReceiptID); err != nil {
+		if err = rows.Scan(&receipt, &receipt.Reversed, &receipt.RefundedByReceiptID, &receipt.AwaitsReplacement); err != nil {
 			return nil, feeStorageError("collections", err)
 		}
 		if f.page(receipt.ID, q.Limit, &page.NextCursor) {

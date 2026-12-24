@@ -260,9 +260,9 @@ func (s CashStore) DecidePayout(ctx context.Context, a domain.CashActor, d domai
 }
 
 // dueSQL lists accounts with money to hand back. A pupil may stand in two open payouts after moving class; the older
-// one that has not paid them counts.
+// one that has not paid them counts. A pupil whose leaving day is still ahead is a pupil of the school until then.
 const dueSQL = `SELECT DISTINCT ON (a.id) a.id,a.student_id,l.balance,m.batch,
- coalesce(m.class,a.left_class_id),coalesce(a.left_reason,'scheduled'),a.left_on,a.status='frozen',
+ coalesce(m.class,a.left_class_id),CASE WHEN a.left_on<=$6 THEN a.left_reason ELSE 'scheduled' END,CASE WHEN a.left_on<=$6 THEN a.left_on END,a.status='frozen',
  EXISTS (SELECT FROM debit_request d WHERE d.account_id=a.id AND d.status='pending_approval' AND d.expires_at>$5),
  EXISTS (SELECT FROM effective_deposit_line e WHERE e.account_id=a.id AND e.status='pending')
  FROM savings_account a JOIN ledger_account l ON (l.unit_id,l.id)=(a.unit_id,a.ledger_account_id)

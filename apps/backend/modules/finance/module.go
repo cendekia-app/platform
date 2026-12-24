@@ -455,25 +455,36 @@ func (s *service) SeedRegionalCheck(ctx context.Context, unit value.ID) error {
 type sweeper struct{ *postgres.SavingsRepository }
 
 // feeReminders sends overdue counts to the treasurers who may read the report (spec 0019, FR-017).
-func feeReminders(ent entitlement.Service, flags *flag.Store, staff access.Service) postgres.FeeReminders {
+func feeReminders(ent entitlement.Service, flags *flag.Store, staff access.Service, units org.Service) postgres.FeeReminders {
 	return postgres.FeeReminders{
 		Entitlement: ent,
 		Enabled: func(ctx context.Context, unit value.ID) (bool, error) {
 			return flags.Enabled(ctx, application.FeesFlag, unit, false)
 		},
-		Treasurers: func(ctx context.Context) ([]value.ID, error) {
-			members, err := staff.MembersWithRole(ctx, "treasurer")
-			if err != nil || len(members) == 0 {
-				return nil, err
-			}
-			holders, err := staff.HoldersOf(ctx, "finance.fee_aging.read", access.Target{})
-			return slices.DeleteFunc(members, func(id value.ID) bool { return !slices.Contains(holders, id) }), err
-		},
+		Treasurers: func(ctx context.Context) ([]value.ID, error) { return ReminderReaders(ctx, staff, units) },
 	}
 }
 
+// ReminderReaders names the treasurers of the unit in scope who may read its overdue bills.
+func ReminderReaders(ctx context.Context, staff access.Service, units org.Service) ([]value.ID, error) {
+	// Access answers the system only for a scope that names the unit's foundation too.
+	scope, _ := tenancy.From(ctx)
+	unit, err := units.Unit(ctx, scope.Unit)
+	if err != nil {
+		return nil, fmt.Errorf("unit of a fee reminder: %w", err)
+	}
+	scope.Foundation = unit.FoundationID
+	ctx = tenancy.With(ctx, scope)
+	members, err := staff.MembersWithRole(ctx, "treasurer")
+	if err != nil || len(members) == 0 {
+		return nil, err
+	}
+	holders, err := staff.HoldersOf(ctx, "finance.fee_aging.read", access.Target{})
+	return slices.DeleteFunc(members, func(id value.ID) bool { return !slices.Contains(holders, id) }), err
+}
+
 // Worker expires overdue requests independently of interactive traffic.
-var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s sweeper, ent entitlement.Service, flags *flag.Store, staff access.Service) {
+var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s sweeper, ent entitlement.Service, flags *flag.Store, staff access.Service, units org.Service) {
 	var cancel context.CancelFunc
 	done := make(chan struct{})
 	lc.Append(fx.Hook{OnStart: func(context.Context) error {
@@ -494,7 +505,10 @@ var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s sweeper, ent en
 					if err := s.SweepDeductions(run); err != nil {
 						log.ErrorContext(run, "deduction expiry failed", "err", err)
 					}
-					if err := s.SweepFeeReminders(run, feeReminders(ent, flags, staff)); err != nil {
+					if err := s.SweepLeavers(run); err != nil {
+						log.ErrorContext(run, "leaver sweep failed", "err", err)
+					}
+					if err := s.SweepFeeReminders(run, feeReminders(ent, flags, staff, units)); err != nil {
 						log.ErrorContext(run, "fee reminder sweep failed", "err", err)
 					}
 				}

@@ -2533,6 +2533,11 @@ components:
           maxItems: 6
           minItems: 1
           type: array
+        replaceReceiptId:
+          description: The receipt whose money still has to be recorded on the right bill.
+          format: uuid
+          maxLength: 36
+          type: string
         status:
           enum:
             - proposed
@@ -4001,6 +4006,9 @@ components:
           minLength: 1
           pattern: ^[^\x00-\x1F\x7F]+$
           type: string
+        awaitsReplacement:
+          description: The money of this reversed payment still has to be recorded on the right bill.
+          type: boolean
         channel:
           enum:
             - cash
@@ -4115,6 +4123,7 @@ components:
         - amountInWords
         - lines
         - reversed
+        - awaitsReplacement
         - stampReviewRequired
       type: object
     FeeReceiptLine:
@@ -8298,15 +8307,18 @@ paths:
             minLength: 16
             pattern: ^[A-Za-z0-9_.-]+$
             type: string
-        - explode: false
+        - description: awaiting_replacement lists approved corrections whose money still has to be recorded on the right bill.
+          explode: false
           in: query
           name: status
           schema:
+            description: awaiting_replacement lists approved corrections whose money still has to be recorded on the right bill.
             enum:
               - proposed
               - approved
               - rejected
-            maxLength: 8
+              - awaiting_replacement
+            maxLength: 20
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69

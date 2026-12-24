@@ -60,7 +60,7 @@ type FeeReceiptQuery struct {
 type FeeCorrectionQuery struct {
 	Limit  int32  `query:"limit" minimum:"1" maximum:"200" default:"50"`
 	Cursor string `query:"cursor" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
-	Status string `query:"status" maxLength:"8" enum:"proposed,approved,rejected"`
+	Status string `query:"status" maxLength:"20" enum:"proposed,approved,rejected,awaiting_replacement" doc:"awaiting_replacement lists approved corrections whose money still has to be recorded on the right bill."`
 }
 
 type FeeAgingQuery struct {
@@ -464,6 +464,7 @@ type FeeCorrection struct {
 	CreatedAt         time.Time     `json:"createdAt" maxLength:"35"`
 	DecisionReason    *string       `json:"decisionReason,omitempty" nullable:"false" maxLength:"21" enum:"evidence_confirmed,evidence_insufficient,duplicate,policy_mismatch"`
 	ReceiptID         *value.ID     `json:"receiptId,omitempty" nullable:"false" maxLength:"36" format:"uuid"`
+	ReplaceReceiptID  *value.ID     `json:"replaceReceiptId,omitempty" nullable:"false" maxLength:"36" format:"uuid" doc:"The receipt whose money still has to be recorded on the right bill."`
 	ReceiptIDs        []value.ID    `json:"receiptIds,omitempty" minItems:"1" maxItems:"6" maxLength:"36" format:"uuid"`
 }
 
@@ -499,6 +500,7 @@ type FeeReceipt struct {
 	OriginalReceiptID   *value.ID        `json:"originalReceiptId,omitempty" nullable:"false" maxLength:"36" format:"uuid"`
 	RefundedByReceiptID *value.ID        `json:"refundedByReceiptId,omitempty" nullable:"false" maxLength:"36" format:"uuid"`
 	Reversed            bool             `json:"reversed"`
+	AwaitsReplacement   bool             `json:"awaitsReplacement" doc:"The money of this reversed payment still has to be recorded on the right bill."`
 	StampReviewRequired bool             `json:"stampReviewRequired"`
 }
 

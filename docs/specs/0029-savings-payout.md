@@ -43,7 +43,8 @@ classes once, the principal approves it once, and the desk works through one lis
   that day, holds savings and was not yet paid in it.
 - FR-004: When a pupil graduates, withdraws or transfers out, finance shall close a savings account with no balance,
   no deposit waiting to be counted and no debit request waiting for a guardian, and shall otherwise list the account
-  as money to hand back, once per status entry. This also runs while the finance entitlement has lapsed.
+  as money to hand back, once per status entry, from the day the status entry takes effect. A daily sweep handles
+  leavings dated ahead. This also runs while the finance entitlement has lapsed.
 - FR-005: When that status entry is reversed, finance shall take an unpaid account off the list, and open again the
   account that the leaving had closed. The card stays blocked until someone issues a new one.
 - FR-006: When a teller, from their own cash, or a treasurer, from the safe, pays a listed account with a guardian of
@@ -200,6 +201,8 @@ and publish. The daily close counts it as `payout_out`, the reports as "Pencaira
 
 ## Changes
 
+- 25 December 2026: a leaving dated ahead keeps the account open until its day, when a daily sweep closes or lists it;
+  paying locks the open payouts of the pupil, so ending a payout and paying from it cannot cross. Awaiting Fariz's review.
 - 24 December 2026: rewritten around the school's payout day. (1) One payout covers several classes, so the principal
   approves once instead of once per class. (2) Pupils are read from the class on the day, not copied into lines.
   (3) A pupil who left is listed from the savings account instead of a one-line batch. (4) `finance.payout_dates` is not

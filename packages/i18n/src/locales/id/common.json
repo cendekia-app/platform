@@ -2007,6 +2007,7 @@
   "tt_print_all": "Semua rombel ({count} lembar)",
   "tt_print_title": "Jadwal Pelajaran {name}",
   "tt_print_year": "Tahun ajaran {year}",
+  "waiting_to_record_again": "{count} pembayaran perlu dicatat ulang",
   "waiting_to_count": "{count} perlu dihitung",
   "waiting_elsewhere": "Menunggu Anda",
   "waiting_unread": "Belum bisa dimuat: {topics}. Muat ulang halaman ini.",
