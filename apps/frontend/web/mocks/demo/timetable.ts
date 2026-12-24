@@ -105,7 +105,7 @@ const refusal = (type: string, title: string) =>
 
 const today = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
 
-function week(request: Request) {
+export function demoWeek(request: Request) {
   const { state, timetable } = open(request);
   const from = new URL(request.url).searchParams.get("from") ?? today();
   const days = Array.from({ length: 5 }, (_, i) => addDays(from, i));
@@ -189,7 +189,7 @@ export const demoTimetableHandlers = [
     state.lessons.set(row.classGroupId, saved);
     return HttpResponse.json({ ...row, version: saved.version, lessons });
   }),
-  http.get(`${base}/journal`, ({ request }) => HttpResponse.json(week(request))),
+  http.get(`${base}/journal`, ({ request }) => HttpResponse.json(demoWeek(request))),
   http.put(`${base}/journal/:teaching/:day/:hour`, async ({ request, params }) => {
     const { state } = open(request);
     const key = [params.teaching, params.day, params.hour].join("/");

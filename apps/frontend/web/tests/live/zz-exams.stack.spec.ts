@@ -1,5 +1,6 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
+import { openMaths } from "./lessons";
 import { asRole, type Role, school } from "./stack";
 
 const pasted = (group: string) => `1. Pecahan yang senilai dengan 1/2 di ${group} adalah ....
@@ -14,83 +15,6 @@ A. 3/4    B. 1/3    C. 2/3    D. 1/4
 Kunci: A, C
 3. Jelaskan cara membandingkan 2/3 dan 3/4.
 Pembahasan: Samakan penyebutnya menjadi 12.`;
-
-/** One request as the person whose origin the page is on. */
-async function call<T>(page: Page, method: string, path: string, data?: unknown, version?: number) {
-  const response = await page.request.fetch(`/api/v1${path}`, {
-    method,
-    data,
-    headers: {
-      "X-Unit-ID": school().units[0],
-      "Idempotency-Key": crypto.randomUUID(),
-      ...(version === undefined ? {} : { "If-Match": `"${version}"` }),
-    },
-  });
-  expect(response.ok(), `${method} ${path}: ${response.status()}`).toBe(true);
-  return (await response.json()) as T;
-}
-
-type List<T> = { items: T[] };
-type Year = { id: string; semesters: { id: string; startsOn: string; endsOn: string }[] };
-type Teaching = {
-  classGroupId: string;
-  classGroupName: string;
-  version: number;
-  items: { id: string; staffId: string; subjectId: string; subjectName: string }[];
-};
-
-/** Tari teaches mathematics in the class, and its grade book is open: the report card journey may have closed it. */
-async function prepare(pages: Record<"operator" | "principal" | "homeroom", Page>, group: string) {
-  const { operator, principal, homeroom } = pages;
-  await call(operator, "POST", "/academic/subjects/preset");
-  const subjects = await call<List<{ id: string; name: string }>>(
-    operator,
-    "GET",
-    "/academic/subjects",
-  );
-  const [year] = (await call<List<Year>>(operator, "GET", "/roster/school-years?limit=10")).items;
-  if (!year) throw new Error("The stack has a school year");
-  const maths = subjects.items.find(({ name }) => name === "Matematika")?.id;
-  const read = async () => {
-    const all = await call<List<Teaching>>(
-      operator,
-      "GET",
-      `/academic/teaching?schoolYearId=${year.id}`,
-    );
-    const row = all.items.find(({ classGroupName }) => classGroupName === group);
-    if (!row) throw new Error(`The stack has class ${group}`);
-    return row;
-  };
-  let row = await read();
-  if (!row.items.some(({ subjectId }) => subjectId === maths)) {
-    const staff = await call<List<{ id: string; fullName: string }>>(
-      operator,
-      "GET",
-      "/people/staff?limit=100",
-    );
-    const staffId = staff.items.find(({ fullName }) => fullName === "Tari Guru Mapel")?.id;
-    await call(
-      operator,
-      "PUT",
-      `/academic/classes/${row.classGroupId}/teaching`,
-      { schoolYearId: year.id, items: [{ subjectId: maths, staffId }] },
-      row.version,
-    );
-    row = await read();
-  }
-  const today = new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
-  const semester = year.semesters.find((s) => s.startsOn <= today && today <= s.endsOn)?.id;
-  type State = { status: string; version: number };
-  const report = `/grading/class-reports/${row.classGroupId}/${semester}`;
-  const { status, version } = await call<State>(principal, "GET", report);
-  if (status !== "draft")
-    await call(principal, "POST", `${report}/return`, { reason: "Ujian susulan" }, version);
-  const teaching = row.items.find(({ subjectId }) => subjectId === maths)?.id;
-  const path = `/grading/gradebooks/${teaching}/${semester}`;
-  const book = await call<State>(homeroom, "GET", path);
-  if (book.status === "submitted")
-    await call(homeroom, "POST", `${path}/return`, { reason: "Ujian susulan" }, book.version);
-}
 
 for (const { width, group, homeroom } of [
   { width: 360, group: "4A", homeroom: "homeroom_teacher" },
@@ -107,7 +31,7 @@ for (const { width, group, homeroom } of [
       as("principal"),
       as(homeroom),
     ]);
-    await prepare({ operator, principal, homeroom: own }, group);
+    await openMaths({ operator, principal, homeroom: own }, group);
 
     const page = await as("teacher");
     const main = page.getByRole("main");
@@ -296,6 +220,11 @@ for (const { width, group, homeroom } of [
       .getByRole("button", { name: new RegExp(group) })
       .first()
       .click();
+    // On a phone the grade book shows one assessment at a time.
+    if (width < 768) {
+      await main.getByRole("combobox", { name: "Penilaian" }).press("Enter");
+      await page.getByRole("option", { name: title }).press("Enter");
+    }
     await expect(main.getByText(title).first()).toBeVisible();
     await shot("21-buku-nilai");
     for (const one of [operator, principal, own, page]) await one.context().close();
