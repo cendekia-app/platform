@@ -4,6 +4,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
@@ -107,5 +108,17 @@ func TestExpiredOffer(t *testing.T) {
 	}
 	if e, err := a.Accept(Person{At: until.MidnightUTC()}); err != nil || e.To != Accepted || a.Status != Accepted {
 		t.Errorf("accepting on the last day: %v %v", e, err)
+	}
+}
+
+// 0039/BR-002: whoever applied online first ranks first, whatever number the office gave.
+func TestRankByTheTimeOfApplying(t *testing.T) {
+	first, second := time.Unix(100, 0), time.Unix(200, 0)
+	counter, online := ready(1, "2020-05-01", 0), ready(2, "2020-05-01", 0)
+	counter.Made.At, online.Made.At, online.Applied = second, second.Add(time.Hour), &first
+	all := []Application{counter, online}
+	rows, err := Rank(Intake{Seats: 1, Order: ByNumber}, all, nil)
+	if err != nil || !slices.Equal(numbers(rows, all, Offered), []int32{2}) {
+		t.Errorf("offers %v (%v), want number 2", numbers(rows, all, Offered), err)
 	}
 }

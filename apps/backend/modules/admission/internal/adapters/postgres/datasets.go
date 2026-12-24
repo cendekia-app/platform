@@ -24,8 +24,20 @@ FROM admission.intake WHERE unit_id = tenancy.current_unit() ORDER BY opens_on, 
 			Open: openPhone(contacts),
 			SQL: `SELECT id AS "ID pendaftar", intake_id AS "ID gelombang", number AS "Nomor", status AS "Status", child_name AS "Nama anak", gender AS "Jenis kelamin", birth_place AS "Tempat lahir", birth_date AS "Tanggal lahir", nisn AS "NISN",
  previous_school AS "Sekolah asal", guardian_name AS "Nama wali", relationship AS "Hubungan", int2send(phone_key_version) || phone_ciphertext AS "No. HP wali", documents_seen AS "Berkas yang diperiksa", score AS "Nilai seleksi",
- reserve_place AS "Urutan cadangan", offer_until AS "Batas daftar ulang", student_id AS "ID siswa", made_at AS "Didaftarkan pada", erased_at AS "Data pribadi dihapus pada"
+ reserve_place AS "Urutan cadangan", offer_until AS "Batas daftar ulang", student_id AS "ID siswa", made_at AS "Didaftarkan pada", applied_at AS "Mendaftar online pada", erased_at AS "Data pribadi dihapus pada"
 FROM admission.application WHERE unit_id = tenancy.current_unit() ORDER BY intake_id, number, id`,
+		},
+		{
+			Name: "formulir-online", Title: "Formulir pendaftaran online", Tables: []string{"admission.submission", "admission.submission_document"},
+			Open: openPhone(contacts),
+			SQL: `SELECT s.id AS "ID formulir", s.intake_id AS "ID gelombang", s.state AS "Status", s.child_name AS "Nama anak", s.gender AS "Jenis kelamin", s.birth_place AS "Tempat lahir", s.birth_date AS "Tanggal lahir", s.nisn AS "NISN",
+ s.previous_school AS "Sekolah asal", s.guardian_name AS "Nama wali", s.relationship AS "Hubungan", s.reason AS "Catatan sekolah", int2send(s.phone_key_version) || s.phone_ciphertext AS "No. HP wali",
+ ARRAY(SELECT p.document FROM admission.submission_document p WHERE (p.unit_id, p.submission_id) = (s.unit_id, s.id) ORDER BY 1) AS "Foto dokumen", s.application_id AS "ID pendaftar", s.sent_at AS "Dikirim pada", s.erased_at AS "Data pribadi dihapus pada"
+FROM admission.submission s WHERE s.unit_id = tenancy.current_unit() ORDER BY s.intake_id, s.sent_at, s.id`,
+		},
+		{
+			Name: "halaman-pendaftaran", Title: "Halaman pendaftaran online", Tables: []string{"admission.portal"},
+			SQL: `SELECT address AS "Alamat", unit_name AS "Nama sekolah", published AS "Dibuka" FROM admission.portal WHERE unit_id = tenancy.current_unit()`,
 		},
 		{
 			Name: "riwayat-pendaftar", Title: "Riwayat pendaftar", Tables: []string{"admission.application_event"},

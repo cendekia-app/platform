@@ -16,8 +16,12 @@ type School interface {
 	Year(ctx context.Context, year, grade value.ID) (d.Year, error)
 	// StaffNames maps staff to names; one that is gone is left out.
 	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
-	// Seen records that the caller read these applications.
-	Seen(ctx context.Context, operation string, applications []value.ID) error
+	// Seen records that the caller read these records of a kind, such as admission.application.
+	Seen(ctx context.Context, operation, kind string, records []value.ID) error
+	// Online returns ErrOff when a unit does not take families online.
+	Online(ctx context.Context, unit value.ID) error
+	// UnitName is the name of the caller's school.
+	UnitName(ctx context.Context) (string, error)
 }
 
 // Filter selects applications of one wave, by number.
@@ -40,7 +44,21 @@ type Change struct {
 	Fields         map[string]any
 }
 
+// Submissions are what families sent online, as the office works on them (0039).
+type Submissions interface {
+	Portal(ctx context.Context) (d.Portal, error)
+	SavePortal(ctx context.Context, p d.Portal) error
+	// Submissions lists those of a wave without phone or photos, oldest first.
+	Submissions(ctx context.Context, intake value.ID) ([]d.Submission, error)
+	Submission(ctx context.Context, id value.ID) (d.Submission, error)
+	// Twin reports whether another undecided submission of the unit names the same child.
+	Twin(ctx context.Context, s d.Submission) (bool, error)
+	SaveSubmission(ctx context.Context, s d.Submission) error
+	RenewCode(ctx context.Context, id value.ID, code d.Digest) error
+}
+
 type Session interface {
+	Submissions
 	// Intakes lists waves with their counts, newest first. A zero ID lists them all.
 	Intakes(ctx context.Context, id value.ID, today value.Date) ([]d.Intake, error)
 	// Hold locks a wave until the transaction ends and returns it as it stands.
@@ -76,9 +94,15 @@ type Store interface {
 	Within(ctx context.Context, write bool, fn func(Session) error) error
 }
 
+// Photos keeps the photos families send, each under a name fixed by the unit, the document and the submission.
+type Photos interface {
+	Link(ctx context.Context, unit, submission value.ID, document string) (string, error)
+}
+
 type Service struct {
 	School School
 	Store  Store
+	Photos Photos // nil without storage
 	Clock  value.Clock
 }
 

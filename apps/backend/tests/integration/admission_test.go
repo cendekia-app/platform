@@ -305,7 +305,7 @@ func TestAdmissionExpiryAndErasure(t *testing.T) {
 	w.exec(`UPDATE admission.intake SET closed_at=now()-interval '179 days' WHERE unit_id=$1`, w.unit)
 	erase := func() {
 		t.Helper()
-		if err := admission.EraseApplications(t.Context(), w.db.ReconcileURL); err != nil {
+		if err := admission.EraseApplications(t.Context(), w.db.ReconcileURL, w.files); err != nil {
 			t.Fatal(err)
 		}
 	}

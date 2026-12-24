@@ -56,14 +56,14 @@ func (r Role) RequiresMFA() bool {
 func (r Role) ReadOnly() bool { return r == FoundationBoard || r == Guardian }
 
 // GrantableBy lists the roles that may grant r through memberships (FR-013).
-// The board, guardian and console roles are never granted that way.
+// The board, guardian, student and console roles are never granted that way.
 func (r Role) GrantableBy() []Role {
 	switch r {
 	case Operator, Treasurer, Teller, HomeroomTeacher, Teacher:
 		return []Role{Operator, Principal}
 	case Principal:
 		return []Role{Principal}
-	case FoundationBoard, Guardian, ConsoleStaff:
+	case FoundationBoard, Guardian, ConsoleStaff, Student:
 		return nil
 	}
 	return nil
@@ -108,6 +108,9 @@ func (g Grant) Cell(r Role) Cell {
 var implicit = []string{
 	"auth.me.read", "auth.invitation.inspect", "auth.invitation.accept",
 	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive",
+	// Somebody without an account proves an address or a code of their own (0039).
+	"admission.portal.read", "admission.own_application.read", "admission.own_application.create",
+	"admission.own_application.update", "admission.own_application.respond", "admission.evidence.create",
 }
 
 // family are the permissions of a guardian for one child (spec 0036). They hold in a child scope only, and there nothing
@@ -145,10 +148,8 @@ var unbuilt = []string{
 	"people.photo.update", "people.photo.delete",
 	"roster.rollover.reconcile", "roster.rollover_export.read",
 	"finance.payout_line.cancel", "finance.payout_confirmation_code.create",
-	"admission.portal.create", "admission.portal.update", "admission.portal.read", "admission.challenge.create",
-	"admission.session.create", "admission.own_application.read", "admission.own_application.create",
-	"admission.own_application.update", "admission.own_application.submit", "admission.own_application.respond",
-	"admission.evidence.create", "admission.evidence.read", "admission.slot.create", "admission.slot.read",
+	"admission.portal.create", "admission.challenge.create",
+	"admission.session.create", "admission.own_application.submit", "admission.evidence.read", "admission.slot.create", "admission.slot.read",
 	"admission.offer.create", "admission.new_student_export.read",
 }
 

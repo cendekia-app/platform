@@ -212,6 +212,8 @@ func admissionFields(fields map[string][]string) {
 	for _, action := range []string{"admission.application.create", "admission.application.review", "admission.application.convert"} {
 		fields[action] = []string{"number", "status", "from", "documentsSeen", "studentId"}
 	}
+	fields["admission.application.review"] = append(fields["admission.application.review"], "codeRenewed")
+	fields["admission.portal.update"] = []string{"address", "published"}
 	fields["admission.ranking.preview"] = []string{"status", "rows", "offerUntil", "tieBroken"}
 	fields["admission.ranking.publish"] = []string{"status", "rows", "offerUntil", "tieBroken", "number", "from", "documentsSeen"}
 }

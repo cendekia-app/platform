@@ -1,0 +1,91 @@
+package domain
+
+import (
+	"slices"
+	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+)
+
+type SubmissionState string
+
+const (
+	SubmissionWaiting   SubmissionState = "waiting"
+	SubmissionReturned  SubmissionState = "returned"
+	SubmissionTaken     SubmissionState = "taken"
+	SubmissionRefused   SubmissionState = "refused"
+	SubmissionWithdrawn SubmissionState = "withdrawn"
+)
+
+// Submission is what a family sent online (0039). The office makes an application of it.
+type Submission struct {
+	ID, Intake  value.ID
+	State       SubmissionState
+	Child       Child
+	Guardian    Guardian
+	ConsentAt   time.Time
+	SentAt      time.Time // the first time, which decides the place in the queue
+	Reason      string    // what the office wrote when it sent the form back or refused it
+	Application *value.ID
+	Photos      []string // the documents that have a photo
+	Version     int32
+	Erased      bool
+}
+
+// Portal is a unit's public page.
+type Portal struct {
+	Unit      value.ID
+	Address   string
+	UnitName  string
+	Published bool
+}
+
+// Undecided reports whether the family and the office may still change the submission.
+func (s Submission) Undecided() error {
+	if s.State != SubmissionWaiting && s.State != SubmissionReturned {
+		return ErrSubmission
+	}
+	return nil
+}
+
+// Correct replaces the details and puts a returned submission back in the queue (0039/FR-005, FR-008).
+func (s *Submission) Correct(child Child, guardian Guardian, today value.Date) error {
+	if err := s.Undecided(); err != nil {
+		return err
+	}
+	if err := CheckDetails(&child, &guardian, today); err != nil {
+		return err
+	}
+	s.Child, s.Guardian, s.State, s.Reason = child, guardian, SubmissionWaiting, ""
+	return nil
+}
+
+// Withdraw ends a submission the family gave up.
+func (s *Submission) Withdraw() error {
+	if err := s.Undecided(); err != nil {
+		return err
+	}
+	s.State, s.Reason = SubmissionWithdrawn, ""
+	return nil
+}
+
+// Take links the submission to the application the office made of it.
+func (s *Submission) Take(application value.ID) error {
+	if err := s.Undecided(); err != nil {
+		return err
+	}
+	s.State, s.Reason, s.Application = SubmissionTaken, "", &application
+	return nil
+}
+
+// Answer sends the submission back or refuses it, with the reason the family reads.
+func (s *Submission) Answer(to SubmissionState, reason string) error {
+	if s.State != SubmissionWaiting && (s.State != SubmissionReturned || to != SubmissionRefused) {
+		return ErrSubmission
+	}
+	s.State, s.Reason = to, reason
+	return nil
+}
+
+// Asks reports whether a wave asks for a document.
+func (i Intake) Asks(document string) bool { return slices.Contains(i.Documents, document) }
