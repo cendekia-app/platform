@@ -180,6 +180,7 @@ for (const width of [360, 1280])
     await page.setViewportSize({ width, height: 900 });
     const sent = await serveConsole(page);
     await page.goto(`/foundations/${id(1, 0)}?tab=fees`);
+    await expect(page.getByRole("tab", { name: "Izin biaya" })).toBeInViewport({ ratio: 1 });
     const first = page.getByRole("button", { name: /TK Al-Hikmah/ });
     await expect(
       page

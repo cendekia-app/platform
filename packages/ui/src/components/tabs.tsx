@@ -14,10 +14,35 @@ export function Tabs({ className, ...props }: ComponentProps<typeof TabsPrimitiv
   );
 }
 
+/** Space left beside the selected tab, so the edge of the next one shows there is more. */
+const PEEK = 24;
+
+/** Moves the row, never the page, until the selected tab is whole. */
+function showSelected(list: HTMLElement) {
+  const tab = list.querySelector('[role="tab"][data-state="active"]')?.getBoundingClientRect();
+  if (!tab) return;
+  const row = list.getBoundingClientRect();
+  if (tab.left < row.left) list.scrollLeft += tab.left - row.left - PEEK;
+  else if (tab.right > row.right) list.scrollLeft += tab.right - row.right + PEEK;
+}
+
+/** Keeps the selected tab in view, also when a link or the page selects it. */
+function followSelected(list: HTMLElement | null) {
+  if (!list) return;
+  showSelected(list);
+  const changes = new MutationObserver(() => showSelected(list));
+  changes.observe(list, { attributeFilter: ["data-state"], childList: true, subtree: true });
+  return () => changes.disconnect();
+}
+
 /** The row of tabs, underlined by a hairline; a column with a hairline on its end side when vertical. */
-export function TabsList({ className, ...props }: ComponentProps<typeof TabsPrimitive.List>) {
+export function TabsList({
+  className,
+  ...props
+}: Omit<ComponentProps<typeof TabsPrimitive.List>, "ref">) {
   return (
     <TabsPrimitive.List
+      ref={followSelected}
       data-slot="tabs-list"
       className={cn(
         "flex gap-4 overflow-x-auto border-b border-border data-[orientation=vertical]:flex-col data-[orientation=vertical]:gap-1 data-[orientation=vertical]:overflow-x-visible data-[orientation=vertical]:overflow-y-auto data-[orientation=vertical]:border-e data-[orientation=vertical]:border-b-0",
