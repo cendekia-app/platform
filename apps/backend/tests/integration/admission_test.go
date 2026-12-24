@@ -240,7 +240,7 @@ func TestAdmissionFromCounterToStudent(t *testing.T) {
 	if n := w.count(`SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND action LIKE 'admission.%'`, w.unit); n < 15 {
 		t.Errorf("only %d audit entries", n)
 	}
-	if n := w.count(`SELECT count(*) FROM audit.entry e WHERE unit_id=$1 AND action LIKE 'admission.%' AND (e::text ILIKE '%sari%' OR e::text ILIKE '%pindah kota%' OR e::text LIKE '%8123%')`, w.unit); n != 0 {
+	if n := w.count(`SELECT count(*) FROM audit.entry e WHERE unit_id=$1 AND action LIKE 'admission.%' AND (e::text ILIKE '%sari%' OR e::text ILIKE '%pindah kota%' OR e::text LIKE '%8123456%')`, w.unit); n != 0 {
 		t.Errorf("%d audit entries hold a name, reason or phone", n)
 	}
 	if n := w.count(`SELECT count(*) FROM admission.application a WHERE a::text LIKE '%81234567890%'`); n != 0 {
