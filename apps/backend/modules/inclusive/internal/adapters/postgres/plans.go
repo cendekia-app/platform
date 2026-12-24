@@ -28,7 +28,7 @@ func (s session) Open(ctx context.Context) ([]d.Plan, error) {
 }
 
 func (s session) PlansOf(ctx context.Context, student value.ID) ([]d.Plan, error) {
-	return db.List(ctx, s.tx, "read plans of a pupil", plans+` AND student_id=$1 ORDER BY agreed_at DESC NULLS FIRST,written_at DESC,id`, []any{student}, scanPlan)
+	return db.List(ctx, s.tx, "read plans of a pupil", plans+` AND student_id=$1 ORDER BY array_position(ARRAY['draft','shared','agreed','ended'],state),written_at DESC,id DESC`, []any{student}, scanPlan)
 }
 
 func (s session) Plan(ctx context.Context, id value.ID) (d.Plan, error) {

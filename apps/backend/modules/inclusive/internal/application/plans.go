@@ -22,7 +22,7 @@ type (
 	// StudentPlans is everything a support teacher reads about one pupil.
 	StudentPlans struct {
 		Student   Named
-		Plans     []d.Plan // newest first
+		Plans     []d.Plan // the one in the making, the one in use, then ended ones
 		Progress  []d.Progress
 		Guardians []Guardian
 		Staff     map[value.ID]string

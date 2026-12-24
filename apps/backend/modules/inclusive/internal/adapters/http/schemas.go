@@ -102,7 +102,7 @@ type PlanGuardian struct {
 type StudentPlans struct {
 	StudentID   value.ID       `json:"studentId" format:"uuid" maxLength:"36"`
 	StudentName string         `json:"studentName" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
-	Plans       []StudentPlan  `json:"plans" maxItems:"500" nullable:"false" doc:"The one in the making first, then newest first."`
+	Plans       []StudentPlan  `json:"plans" maxItems:"500" nullable:"false" doc:"The one in the making, the one in use, then the ended ones, newest first."`
 	Guardians   []PlanGuardian `json:"guardians" maxItems:"20" nullable:"false"`
 	Today       value.Date     `json:"today" format:"date" maxLength:"10"`
 }

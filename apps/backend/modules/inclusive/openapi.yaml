@@ -712,7 +712,7 @@ components:
           maxItems: 20
           type: array
         plans:
-          description: The one in the making first, then newest first.
+          description: The one in the making, the one in use, then the ended ones, newest first.
           items:
             $ref: "#/components/schemas/StudentPlan"
           maxItems: 500
