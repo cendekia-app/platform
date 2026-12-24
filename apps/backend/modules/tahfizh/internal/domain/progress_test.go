@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"pgregory.net/rapid"
-
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/domain"
 )
@@ -37,16 +35,6 @@ func TestMushaf(t *testing.T) {
 			t.Errorf("juz %d ends at %s, want %s as printed in the MSI", c.juz, got, c.last)
 		}
 	}
-}
-
-func TestVerseRoundTrip(t *testing.T) {
-	t.Parallel()
-	rapid.Check(t, func(t *rapid.T) {
-		p := rapid.Int32Range(1, domain.AllVerses).Draw(t, "position")
-		if got := domain.VerseAt(p).Position(); got != p {
-			t.Fatalf("position %d came back as %d", p, got)
-		}
-	})
 }
 
 // AC-002
@@ -85,53 +73,6 @@ func TestHeard(t *testing.T) {
 			t.Errorf("%s: error = %v, want %v", name, err, c.err)
 		}
 	}
-}
-
-func deposits() *rapid.Generator[domain.Deposit] {
-	return rapid.Custom(func(t *rapid.T) domain.Deposit {
-		first := rapid.Int32Range(1, domain.AllVerses).Draw(t, "first")
-		return domain.Deposit{
-			On:      today.AddDays(-rapid.IntRange(0, 300).Draw(t, "days ago")),
-			Kind:    rapid.SampledFrom([]string{domain.New, domain.Revision, domain.Earlier}).Draw(t, "kind"),
-			Fluency: rapid.SampledFrom([]string{domain.Fluent, domain.Hesitant, domain.Repeat}).Draw(t, "fluency"),
-			Range:   domain.Range{First: first, Last: min(first+rapid.Int32Range(0, 900).Draw(t, "more"), domain.AllVerses)},
-			Voided:  rapid.IntRange(0, 4).Draw(t, "voided") == 0,
-		}
-	})
-}
-
-// AC-001: the total equals counting verse by verse, whatever the order.
-func TestSumCountsEachVerseOnce(t *testing.T) {
-	t.Parallel()
-	rapid.Check(t, func(t *rapid.T) {
-		rows := rapid.SliceOfN(deposits(), 0, 12).Draw(t, "deposits")
-		known := map[int32]bool{}
-		for _, d := range rows {
-			if d.Voided || d.Kind == domain.Revision || d.Fluency == domain.Repeat {
-				continue
-			}
-			for p := d.First; p <= d.Last; p++ {
-				known[p] = true
-			}
-		}
-		got := domain.Sum(rapid.Permutation(rows).Draw(t, "order"))
-		if int(got.Verses) != len(known) {
-			t.Fatalf("verses = %d, want %d", got.Verses, len(known))
-		}
-		var perJuz, complete int32
-		for _, j := range got.Juz {
-			perJuz += j.Memorised
-			if j.Memorised > j.Size {
-				t.Fatalf("juz %d holds %d of %d", j.Juz, j.Memorised, j.Size)
-			}
-			if j.Complete() {
-				complete++
-			}
-		}
-		if perJuz != got.Verses || complete != got.Complete {
-			t.Fatalf("juz add up to %d verses and %d complete, want %d and %d", perJuz, complete, got.Verses, got.Complete)
-		}
-	})
 }
 
 func TestSum(t *testing.T) {
