@@ -19,6 +19,9 @@ export function amounts(bills: readonly Bill[], edits: Edits): Record<string, nu
     }),
   );
 }
+/** Edits for a fixed amount: nothing is suggested, only the bills the cashier picked count. */
+export const pickedOnly = (bills: readonly Bill[], edits: Edits): Edits =>
+  Object.fromEntries(bills.map(({ id }) => [id, edits[id] ?? null]));
 export const sum = (values: Iterable<number>) => {
   let total = 0;
   for (const value of values) total += value;

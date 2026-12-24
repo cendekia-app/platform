@@ -36,13 +36,14 @@ of [0018](0018-billing-and-metering.md): meter, invoice, payment by bank transfe
 - FR-002: When console staff issue the invoice, billing shall store its lines, total, due day and the names of the
   foundation and units as they are, and give it the next number of the year. An issued invoice never changes.
 - FR-003: Billing shall refuse a month that has not ended, lies outside the agreement or is already on an invoice of the
-  agreement, and an invoice without an amount.
+  agreement, and an invoice without an amount. If the onboarding fee was billed after the preview, FR-004 applies.
 - FR-004: If the amount differs from the amount the person saw in the preview, then billing shall refuse to issue.
 - FR-005: When a transfer has arrived, console staff shall record its amount, day and bank reference. Several transfers may
   pay one invoice. Billing shall refuse more than what is still due.
 - FR-006: When a payment was recorded by mistake, console staff shall reverse it with a reason. Both rows stay.
 - FR-007: When an invoice is wrong and has no payment, console staff may cancel it with a reason. Its months can then be
-  billed again. The number is not used again.
+  billed again. The number is not used again. A pupil status corrected after the issue changes nothing by itself: staff
+  reverse the payment, cancel and issue again.
 - FR-008: The principal, treasurer and foundation board shall see the invoices of their foundation with the lines and
   payments, but only when they may read every unit on the invoice.
 - FR-009: Every issue, cancellation, payment and reversal shall be recorded in the audit trail.
@@ -130,3 +131,4 @@ second and fourth; only the console login writes.
 
 - 2026-12-24: First version, taken from 0018 with these changes: students are counted from the status history instead of by
   a daily job; one person records a payment; a wrong invoice is cancelled as long as it has no payment.
+- 2026-12-25: The onboarding fee is checked again under the lock, so two invoices issued together never both carry it.

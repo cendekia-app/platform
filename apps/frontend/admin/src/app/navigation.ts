@@ -8,6 +8,7 @@ import {
   DocumentTextIcon,
   FingerPrintIcon,
   HomeIcon,
+  InboxArrowDownIcon,
   LifebuoyIcon,
   MapPinIcon,
   ReceiptPercentIcon,
@@ -24,6 +25,7 @@ export const navigation = [
   {
     label: m.console_group_customers,
     items: [
+      { path: "/sign-ups", label: m.console_signups, icon: InboxArrowDownIcon },
       { path: "/foundations", label: m.console_foundations, icon: BuildingLibraryIcon },
       { path: "/agreements", label: m.console_agreements, icon: DocumentTextIcon },
       { path: "/support", label: m.console_support, icon: LifebuoyIcon },

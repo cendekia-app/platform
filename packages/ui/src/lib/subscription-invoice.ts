@@ -73,3 +73,17 @@ export function invoiceGroups(lines: readonly SubscriptionLine[]): LineGroup[] {
   });
   return [...groups.values()];
 }
+
+/** The prices of a plan, as the billing API sends them. */
+export type PlanPrice = {
+  ratePerStudentMonth: number;
+  termMultiplierBp: number;
+  unitFloorMonth: number;
+};
+
+/** What one school costs for a whole month with a steady number of students: the rule of an invoice (0051 BR-001, BR-002). */
+export function estimateMonth(plan: PlanPrice, students: number): number {
+  const product =
+    BigInt(students) * BigInt(plan.ratePerStudentMonth) * BigInt(plan.termMultiplierBp);
+  return Math.max(Number((product * 2n + 10_000n) / 20_000n), plan.unitFloorMonth);
+}

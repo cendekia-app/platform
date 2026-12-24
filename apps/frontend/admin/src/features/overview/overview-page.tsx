@@ -22,6 +22,7 @@ import { useChainBreaks } from "~/lib/use-chain-breaks";
 import { useIncidents } from "~/lib/use-incidents";
 import { usePlans } from "~/lib/use-plans";
 import { useRuns } from "~/lib/use-runs";
+import { useSignUps } from "~/lib/use-sign-ups";
 import { useTickets } from "~/lib/use-tickets";
 import { usePendingTopUps } from "~/lib/use-top-ups";
 
@@ -42,6 +43,7 @@ export function OverviewPage() {
   const incidents = useIncidents();
   const runs = useRuns();
   const topUps = usePendingTopUps();
+  const signUps = useSignUps("submitted");
   const tickets = useTickets({ status: "open" });
   const running = (agreements.data ?? []).filter((item) =>
     ["active", "ending"].includes(agreementState(item, today)),
@@ -52,16 +54,18 @@ export function OverviewPage() {
       incidents: incidents.items,
       runs: runs.items,
       topUps: topUps.items,
+      signUps: signUps.items,
       tickets: tickets.items,
       agreements: agreements.data ?? [],
     },
     today,
   );
-  const lists = [breaks, incidents, runs, topUps, tickets];
+  const lists = [breaks, incidents, runs, topUps, signUps, tickets];
   const missing = [
     query.error && m.console_foundations(),
     agreements.error && m.console_agreements(),
     tickets.error && m.console_support(),
+    signUps.error && m.console_signups(),
     topUps.error && m.prepaid_credits(),
     runs.error && m.console_nav_runs(),
     incidents.error && m.console_incidents(),

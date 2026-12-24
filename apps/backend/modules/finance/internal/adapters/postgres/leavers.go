@@ -118,11 +118,44 @@ func (r *SavingsRepository) departed(ctx context.Context, tx pgx.Tx, who leaving
 		a.ID, who.on, who.entry, who.reason, class, r.clock.Now()); err != nil {
 		return fmt.Errorf("record leaving student: %w", err)
 	}
+	if who.on.After(value.Today(r.clock)) {
+		return nil // SweepLeavers closes it on the day.
+	}
+	return r.closeLeft(ctx, tx, a)
+}
+
+// SweepLeavers closes the empty accounts of pupils whose leaving day has come (0029 FR-004).
+func (r *SavingsRepository) SweepLeavers(ctx context.Context) error {
+	return r.sweep(ctx, "report_sweep_units", func(ctx context.Context, _ value.ID) error {
+		return r.write(ctx, func(tx pgx.Tx) error {
+			rows, err := tx.Query(ctx, linkedAccount+currentAccountUnit+" AND a.left_on<=$1 AND a.status<>'closed' AND l.balance=0 ORDER BY a.id FOR UPDATE OF a", value.Today(r.clock))
+			if err != nil {
+				return fmt.Errorf("find leavers: %w", err)
+			}
+			accounts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Account, error) {
+				var a domain.Account
+				return a, scanAccount(row, &a)
+			})
+			if err != nil {
+				return fmt.Errorf("read leavers: %w", err)
+			}
+			for _, a := range accounts {
+				if err := r.closeLeft(ctx, tx, a); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+	})
+}
+
+// closeLeft closes the account of a pupil who left, once nothing is in it and nothing waits.
+func (r *SavingsRepository) closeLeft(ctx context.Context, tx pgx.Tx, a domain.Account) error {
 	if a.Balance != 0 {
 		return nil
 	}
 	var waiting bool
-	if err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM debit_request WHERE account_id=$1 AND status='pending_approval' AND expires_at>$2)
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM debit_request WHERE account_id=$1 AND status='pending_approval' AND expires_at>$2)
  OR EXISTS (SELECT FROM effective_deposit_line WHERE account_id=$1 AND status='pending')`, a.ID, r.clock.Now()).Scan(&waiting); err != nil {
 		return fmt.Errorf("check open savings requests: %w", err)
 	}

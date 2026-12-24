@@ -220,7 +220,7 @@ var invoiceProblems = []struct {
 	{domain.ErrMonthOpen, 409, "month-open", "Bulan itu belum selesai, jadi belum bisa ditagih"},
 	{domain.ErrMonthOutside, 409, "month-outside-agreement", "Bulan itu di luar masa perjanjian"},
 	{domain.ErrMonthBilled, 409, "month-billed", "Ada bulan yang sudah ditagih"},
-	{domain.ErrUsageChanged, 409, "usage-changed", "Jumlah siswa berubah. Hitung ulang sebelum menerbitkan."},
+	{domain.ErrUsageChanged, 409, "usage-changed", "Jumlah tagihan berubah. Hitung ulang sebelum menerbitkan."},
 	{domain.ErrNothingToBill, 409, "nothing-to-bill", "Tidak ada yang perlu ditagih pada bulan itu"},
 	{domain.ErrInvoiceTooLarge, 422, "amount-too-large", "Jumlah tagihan terlalu besar"},
 	{domain.ErrInvoicePaid, 409, "invoice-paid", "Tagihan sudah punya pembayaran. Batalkan pembayarannya dulu."},

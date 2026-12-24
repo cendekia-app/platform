@@ -79,6 +79,9 @@ export function BatchSheet({ unit, batch, can, onSaved, onClose }: Props) {
               <Notice tone="warning" title={m.payout_same_person()} />
             )}
             <Summary unit={unit} batch={batch} />
+            {batch.status === "waiting" && (
+              <p className="text-sm text-muted-foreground">{m.payout_amount_today()}</p>
+            )}
             <Classes batch={batch} />
           </div>
           <Failure text={approve.failure} />

@@ -71,6 +71,9 @@ var implicitPermissions = []string{
 	// A family without an account proves itself with a code (spec 0039).
 	"admission.portal.read", "admission.own_application.read", "admission.own_application.create",
 	"admission.own_application.update", "admission.own_application.respond", "admission.evidence.create",
+	// A school asks to join before it has an account (spec 0052).
+	"billing.signup_catalogue.read", "billing.signup_application.read", "billing.signup_application.submit",
+	"billing.signup_application.cancel",
 }
 
 type matrixOperation struct {

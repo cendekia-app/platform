@@ -116,8 +116,8 @@ func TestPlansCreate(t *testing.T) {
 		if rec.Action != "billing.plan.create" || rec.TargetType != "billing.plan" || rec.TargetID != got.ID {
 			t.Fatalf("audit record = %+v", rec)
 		}
-		if len(rec.Changes) != 8 {
-			t.Fatalf("got %d audit changes, want 8", len(rec.Changes))
+		if len(rec.Changes) != 9 {
+			t.Fatalf("got %d audit changes, want 9", len(rec.Changes))
 		}
 		if _, err := svc.Create(ctx, valid); !errors.Is(err, domain.ErrPlanExists) {
 			t.Fatalf("duplicate code: got %v, want ErrPlanExists", err)

@@ -84,6 +84,7 @@ for (const [width, month, name] of [
     // Once the rest arrives nothing is due for this invoice any more.
     await pay(preview.total - 100_000);
     await principal.getByRole("button", { name: "Kembali ke daftar tagihan" }).click();
+    await expect(row).toBeVisible();
     await principal.reload();
     await expect(row).toContainText("Lunas");
     await shot(principal, "lunas");

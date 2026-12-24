@@ -74,6 +74,8 @@ export const reasonsFor: Record<FeeCorrection["kind"], FeeCorrection["reason"][]
   ],
   contribution_reversal: ["duplicate_record", "wrong_custody"],
 };
+/** After these the money stays with the school and waits to be recorded on the right bill. */
+export const recordedAgain: FeeCorrection["reason"][] = ["wrong_allocation", "billing_error"];
 export const proposalStates: Record<FeeCorrection["status"], State> = {
   proposed: { label: m.fee_proposal_proposed, tone: "warning" },
   approved: { label: m.fee_proposal_approved, tone: "success" },

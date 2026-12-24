@@ -30,6 +30,15 @@ export const feeTopics = (can: Access): WaitingTopic[] => [
     load: (unit) => corrections(unit, "proposed"),
   },
   {
+    key: ["fees", "again"],
+    shown: can.pay && can.corrections,
+    label: m.fee_corrections,
+    waiting: m.waiting_to_record_again,
+    to: "/billing/payments",
+    tab: "corrections",
+    load: (unit) => corrections(unit, "awaiting_replacement"),
+  },
+  {
     key: ["fees", "opening"],
     shown: can.decideArrears,
     label: m.fee_kind_opening_arrear,

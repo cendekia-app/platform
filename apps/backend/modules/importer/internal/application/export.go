@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -24,7 +25,13 @@ type ExportRequest struct {
 	Filters                   map[string]string
 }
 
+// phoneNumber is a number other systems read as it is. A spreadsheet can do nothing with it but drop the plus.
+var phoneNumber = regexp.MustCompile(`^\+[0-9]{6,15}$`)
+
 func safeText(s string) string {
+	if phoneNumber.MatchString(s) {
+		return s
+	}
 	for _, r := range s {
 		if strings.ContainsRune("=+-@\t\r\n＝＋－＠", r) {
 			return "'" + s

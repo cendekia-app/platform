@@ -46,13 +46,22 @@ for (const width of [360, 1280]) {
     await expect(rows.filter({ hasNotText: "Menghitung serah terima kas" })).toHaveCount(0);
     await shot("3-saring");
 
+    // The office opens a pupil's record, and the principal sees that they did.
+    const operator = await asRole(browser, "operator", { width });
+    await operator.goto(`/people-data/students?unit=${unit}`);
+    const { name } = school().students["4A"]![0]!;
+    await operator.getByRole("main").getByRole("textbox").first().fill(name);
+    await operator
+      .getByRole("main")
+      .getByRole("button", { name: new RegExp(name) })
+      .click();
+    await expect(operator.getByRole("heading", { name, level: 1 })).toBeVisible();
     await page.getByRole("tab", { name: "Akses data" }).click();
     await expect(rows.filter({ hasText: "Data murid" }).first()).toBeVisible();
     await shot("4-akses");
     await page.context().close();
 
     // The office does this work but may not read the log about it.
-    const operator = await asRole(browser, "operator", { width });
     await operator.goto(`/access/audit?unit=${unit}`);
     await expect(operator.getByRole("heading", { level: 1, name: "Log aktivitas" })).toHaveCount(0);
     await expect(operator.getByText("Nomor urut")).toHaveCount(0);

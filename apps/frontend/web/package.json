@@ -17,6 +17,7 @@
   "dependencies": {
     "@cendekia/api-client": "workspace:*",
     "@cendekia/contracts": "workspace:*",
+    "@cendekia/core": "workspace:*",
     "@cendekia/i18n": "workspace:*",
     "@cendekia/observability": "workspace:*",
     "@cendekia/ui": "workspace:*",

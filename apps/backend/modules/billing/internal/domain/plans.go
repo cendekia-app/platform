@@ -69,6 +69,7 @@ type Plan struct {
 	UnitFloorMonth      value.Rupiah
 	OnboardingFee       value.Rupiah
 	Active              bool
+	Published           bool // shown to schools that are not customers yet (0052)
 	Version             int32
 }
 
@@ -102,6 +103,7 @@ func (p Plan) Validate() error {
 type PlanPatch struct {
 	Name                *string
 	Active              *bool
+	Published           *bool
 	Term                *string
 	RatePerStudentMonth *value.Rupiah
 	TermMultiplierBP    *int32
@@ -111,13 +113,13 @@ type PlanPatch struct {
 
 // Empty reports whether no field is set in the patch.
 func (p PlanPatch) Empty() bool {
-	return p.Name == nil && p.Active == nil && p.Term == nil &&
+	return p.Name == nil && p.Active == nil && p.Published == nil && p.Term == nil &&
 		p.RatePerStudentMonth == nil && p.TermMultiplierBP == nil &&
 		p.UnitFloorMonth == nil && p.OnboardingFee == nil
 }
 
 // ChangesProtectedFields reports whether the patch alters any field other than
-// name and active relative to cur (FR-002).
+// name, active and published relative to cur (FR-002).
 func (p PlanPatch) ChangesProtectedFields(cur Plan) bool {
 	return (p.Term != nil && *p.Term != cur.Term) ||
 		(p.RatePerStudentMonth != nil && *p.RatePerStudentMonth != cur.RatePerStudentMonth) ||
@@ -140,6 +142,7 @@ func (p PlanPatch) Apply(cur Plan, inUse bool) (Plan, []AuditChange, error) {
 	var changes []AuditChange
 	applyField(&changes, "name", &next.Name, p.Name)
 	applyField(&changes, "active", &next.Active, p.Active)
+	applyField(&changes, "published", &next.Published, p.Published)
 	applyField(&changes, "term", &next.Term, p.Term)
 	applyRupiah(&changes, "ratePerStudentMonth", &next.RatePerStudentMonth, p.RatePerStudentMonth)
 	applyField(&changes, "termMultiplierBp", &next.TermMultiplierBP, p.TermMultiplierBP)

@@ -230,6 +230,11 @@ func (h handler) createOnboardingGrant(ctx context.Context, i *createOnboardingG
 	return creation(h.store.CreateGrant(ctx, i.UnitID, application.Grant{Kind: "onboarding", Access: "write", Reason: i.Body.Reason, Key: i.IdempotencyKey, Duration: time.Duration(i.Body.Days) * 24 * time.Hour}))
 }
 
+func (h handler) getOnboarding(ctx context.Context, i *onboardingInput) (*result[Onboarding], error) {
+	now, err := h.store.Onboarding(ctx, i.UnitID)
+	return &result[Onboarding]{Body: now}, err
+}
+
 func (h handler) revokeSupportGrant(ctx context.Context, i *revokeSupportGrantInput) (*result[SupportGrant], error) {
 	row, err := h.store.RevokeGrant(ctx, i.GrantID)
 	return &result[SupportGrant]{Body: row}, problem(err)

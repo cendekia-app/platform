@@ -141,7 +141,14 @@ func TestAuthoritativeAccess(t *testing.T) {
 	check(call(principal, value.NewID(), "GET", "org/unit", ""), 403, forged.Body.String())
 	onboard := `{"days":1,"reason":"Menyiapkan unit"}`
 	check(call(console, none, "POST", "console/units/"+u.String()+"/onboarding-grants", onboard), 409, "unit-has-staff")
+	progress := func(unit value.ID) *httptest.ResponseRecorder {
+		return call(console, none, "GET", "console/units/"+unit.String()+"/onboarding", "")
+	}
+	check(progress(u), 200, `"state":"staffed"`)
+	check(progress(other), 200, `"state":"none"`)
+	check(call(principal, none, "GET", "console/units/"+u.String()+"/onboarding", ""), 403, "")
 	check(call(console, none, "POST", "console/units/"+other.String()+"/onboarding-grants", onboard), 201, "onboarding")
+	check(progress(other), 200, `"state":"open"`)
 	support := tenancy.WithConsoleIdentity(tenancy.WithSubject(ctx, console.String()))
 	support = tenancy.With(support, tenancy.Scope{Unit: other, Subject: console.String(), Write: true, Support: "write"})
 	if err := svc.CanGrant(support, []string{"operator"}); err != nil {
@@ -149,6 +156,20 @@ func TestAuthoritativeAccess(t *testing.T) {
 	}
 	if err := svc.CanGrant(support, []string{"principal"}); !errors.Is(err, access.ErrRoleNotGrantable) {
 		t.Fatalf("onboarding principal: %v", err)
+	}
+	granted := func(id value.ID) context.Context {
+		return tenancy.With(support, tenancy.Scope{Unit: other, Subject: console.String(), Write: true, Support: "write", SupportGrantID: id})
+	}
+	if ids, err := svc.AccountsInUnits(granted(value.NewID()), []value.ID{other}); err != nil || len(ids) != 0 {
+		t.Fatalf("accounts of the unit being prepared: %v, %v", ids, err)
+	}
+	for name, ask := range map[string]struct {
+		ctx  context.Context
+		unit value.ID
+	}{"without a grant": {granted(value.ID{}), other}, "another unit": {granted(value.NewID()), u}} {
+		if _, err := svc.AccountsInUnits(ask.ctx, []value.ID{ask.unit}); !errors.Is(err, access.ErrForbidden) {
+			t.Fatalf("accounts %s: %v", name, err)
+		}
 	}
 	pool, err := db.OpenPool(ctx, d.AppURL, "access", 2)
 	if err != nil {

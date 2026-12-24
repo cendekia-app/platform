@@ -73,12 +73,12 @@ func feeLedgerIdentifier(name string) bool {
 	switch strings.TrimSpace(kind) {
 	case "Kind":
 		switch strings.TrimSpace(id) {
-		case `"student_fee_receivable"`, `"fee_cash"`, `"fee_bank"`, `"fee_income"`:
+		case `"student_fee_receivable"`, `"fee_cash"`, `"fee_bank"`, `"fee_income"`, `"fee_unallocated"`:
 			return true
 		}
 	case "Source":
 		switch strings.TrimSpace(id) {
-		case `"finance.fee_invoice"`, `"finance.fee_payment"`, `"finance.fee_opening_arrear"`, `"finance.fee_credit"`, `"finance.fee_contribution"`, `"finance.fee_refund"`, `"finance.fee_handover"`, `"finance.fee_deposit"`:
+		case `"finance.fee_invoice"`, `"finance.fee_payment"`, `"finance.fee_opening_arrear"`, `"finance.fee_credit"`, `"finance.fee_contribution"`, `"finance.fee_refund"`, `"finance.fee_handover"`, `"finance.fee_deposit"`, `"finance.fee_reallocation"`:
 			return true
 		}
 	}

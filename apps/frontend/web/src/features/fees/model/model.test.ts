@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { amounts, fits, mostBills, reference, split, sum, type Line } from "./payment";
+import { amounts, fits, mostBills, pickedOnly, reference, split, sum, type Line } from "./payment";
 import { currentPeriod, dueOf, monthsBetween, periodsOf, splitTerms } from "./periods";
 
 const bill = (id: string, balance: number, overdueDays = 0) => ({
@@ -50,6 +50,17 @@ describe("a payment at the desk", () => {
   it("writes a file number in the letters the record accepts", () => {
     expect(reference(" 012/SK/VII/2026 ")).toBe("012-SK-VII-2026");
     expect(reference("///")).toBe("");
+  });
+});
+
+describe("a payment recorded again", () => {
+  it("settles only the bills that were picked", () => {
+    const bills = [
+      { id: "a", balance: 100, overdueDays: 5, dueOn: "2026-12-10" },
+      { id: "b", balance: 200, overdueDays: 0, dueOn: "2027-01-10" },
+    ];
+    expect(amounts(bills, pickedOnly(bills, {}))).toEqual({});
+    expect(amounts(bills, pickedOnly(bills, { b: 150 }))).toEqual({ b: 150 });
   });
 });
 

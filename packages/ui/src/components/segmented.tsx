@@ -72,7 +72,7 @@ export function Segmented<T extends string>({
             onKeyDown={(e) => handleKeyDown(e, index)}
             className={cn(
               "relative inline-flex items-center justify-center gap-1 rounded-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:shadow-focus sm:gap-1.5",
-              fill && "min-w-0 flex-1",
+              fill ? "min-w-0 flex-1" : "shrink-0",
               size === "xs"
                 ? "h-7 px-2 text-xs sm:px-2.5 pointer-coarse:h-11 pointer-coarse:min-w-11"
                 : "h-8 px-2 text-sm sm:px-3 pointer-coarse:h-11 pointer-coarse:min-w-11",

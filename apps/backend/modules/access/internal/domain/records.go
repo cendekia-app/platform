@@ -41,6 +41,17 @@ func (SupportGrant) SchemaDescription() string {
 	return "A support or onboarding grant: its access level, reason, interval and state."
 }
 
+// Onboarding says whether Cendekia still prepares a unit or the unit's own staff have taken over.
+type Onboarding struct {
+	State     string     `json:"state" enum:"none,open,staffed" example:"open" doc:"open: Cendekia may work in the unit until expiresAt; staffed: an operator or principal is in and that access has ended."`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty" format:"date-time" nullable:"false"`
+}
+
+// SchemaDescription describes Onboarding in the OpenAPI document.
+func (Onboarding) SchemaDescription() string {
+	return "How far the preparation of a unit by Cendekia is."
+}
+
 type BoardMember struct {
 	AccountID    value.ID  `json:"accountId" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a71"`
 	FoundationID value.ID  `json:"foundationId" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a60"`
