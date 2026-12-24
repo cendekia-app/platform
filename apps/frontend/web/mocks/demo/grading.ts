@@ -181,6 +181,7 @@ function seed(): State {
     status: "draft" as const,
     returnReason: "",
     mine: index === 0,
+    diniyah: false,
     version: 1,
     items: pupilsOf(index).map((p, n): ReportPupil => ({
       ...p,

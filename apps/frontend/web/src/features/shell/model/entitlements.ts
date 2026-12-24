@@ -10,6 +10,7 @@ type ModuleKey =
   | "admission"
   | "affairs"
   | "attendance"
+  | "boarding"
   | "canteen"
   | "communication"
   | "consolidation"
@@ -22,7 +23,8 @@ type ModuleKey =
   | "library"
   | "payroll"
   | "preschool"
-  | "quality";
+  | "quality"
+  | "tahfizh";
 
 /** A module's state for the unit on the school day (spec 0006 FR-008). */
 export type EntitlementState = "active" | "read_only" | "not_active";

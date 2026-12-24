@@ -25,7 +25,7 @@ import { useCommand } from "~/components/forms/use-command";
 import { BackTitle } from "~/components/page/back-title";
 
 import { gradingApi, keys } from "../hooks/grading-api";
-import { fromRegister, isCounted, shortcomings, stepStates } from "../model/report";
+import { fromRegister, pupilGap, shortcomings, stepStates } from "../model/report";
 import { bookState, reportState } from "../model/state";
 import { EntrySheet } from "./entry-sheet";
 
@@ -202,7 +202,7 @@ function Report({
             empty={m.grd_no_pupils()}
             rows={report.items.map((pupil) => ({
               key: pupil.studentId,
-              cells: pupilCells(pupil),
+              cells: pupilCells(pupil, report),
               onClick: () => (editable ? ask(pupil) : onCards(pupil.studentId)),
             }))}
           />
@@ -284,7 +284,7 @@ function Return({
 
 function Progress({ report }: { report: ClassReport }) {
   const [scores = "next", fill = "next", check = "next"] = stepStates(report);
-  const counted = report.items.filter(isCounted).length;
+  const counted = report.items.filter((pupil) => !pupilGap(pupil, report)).length;
   const of = (done: number, all: number) =>
     m.grd_of({ done: formatNumber(done), all: formatNumber(all) });
   return (
@@ -312,23 +312,24 @@ const pupilColumns: DataColumn[] = [
   { label: m.rep_note(), width: "w-36", hide: "@2xl" },
 ];
 
-function pupilCells(pupil: ReportPupil): ReactNode[] {
+function pupilCells(pupil: ReportPupil, report: ClassReport): ReactNode[] {
+  const gap = pupilGap(pupil, report);
   return [
     <span key="name" className="flex min-w-0 items-center gap-2.5">
       <Avatar name={pupil.name} size="sm" aria-hidden className="max-sm:hidden" />
       <span className="min-w-0">{pupil.name}</span>
     </span>,
-    isCounted(pupil) ? (
+    gap ? (
+      <span key="days" className="text-warning-ink">
+        {gap}
+      </span>
+    ) : (
       <span key="days" className="font-normal">
         {m.rep_absence_short({
           sick: pupil.sick ?? 0,
           excused: pupil.excused ?? 0,
           unexcused: pupil.unexcused ?? 0,
         })}
-      </span>
-    ) : (
-      <span key="days" className="text-warning-ink">
-        {m.rep_absence_missing()}
       </span>
     ),
     pupil.note ? m.rep_note_done() : "–",

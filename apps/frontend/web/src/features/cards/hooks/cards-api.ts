@@ -11,25 +11,12 @@ import {
   type PrintableCardList,
   type StaffSummary,
 } from "@cendekia/api-client/people";
-import {
-  listClassGroups,
-  listEnrolments,
-  listSchoolYears,
-  type ClassGroup,
-  type Enrolment,
-  type SchoolYear,
-} from "@cendekia/api-client/roster";
 
+import { readClasses, readClassMembers } from "~/api/class-members";
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
 
-import {
-  batches,
-  currentSemester,
-  type Holder,
-  type HolderKind,
-  type StopReason,
-} from "../model/card";
+import { batches, type Holder, type HolderKind, type StopReason } from "../model/card";
 
 const at = (unit: string, version: number) => ({
   headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
@@ -63,29 +50,10 @@ async function withCards(unit: string, kind: HolderKind, people: Holder[]): Prom
 }
 
 export const cardsApi = {
-  /** The classes of the running year, and the semester whose students they hold now. */
-  classes: async (unit: string, today: string) => {
-    const term = currentSemester(
-      await readAll<SchoolYear>((page) => listSchoolYears({ limit: 100, ...page }, json(unit))),
-      today,
-    );
-    if (!term) return { semesterId: "", items: [] };
-    const groups = await readAll<ClassGroup>((page) =>
-      listClassGroups({ limit: 100, schoolYearId: term.yearId, ...page }, json(unit)),
-    );
-    return {
-      semesterId: term.semesterId,
-      items: groups.toSorted((a, b) => a.name.localeCompare(b.name, "id", { numeric: true })),
-    };
-  },
+  classes: readClasses,
   school: (unit: string) => ok<UnitProfile>(getUnitProfile(json(unit))),
   students: async (unit: string, semesterId: string, classGroupId: string) => {
-    const rows = await readAll<Enrolment>((page) =>
-      listEnrolments(
-        { limit: 100, semesterId, classGroupId, status: "active", ...page },
-        json(unit),
-      ),
-    );
+    const rows = await readClassMembers(unit, semesterId, classGroupId);
     return withCards(
       unit,
       "student",

@@ -17,6 +17,7 @@ import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { ListState } from "~/components/directory/directory-card";
 import { PaperPreview, PrintJob } from "~/components/documents/paper";
 import { BackTitle } from "~/components/page/back-title";
+import { useHijri } from "~/hooks/use-hijri";
 
 import { gradingApi, keys } from "../hooks/grading-api";
 import { cardTable } from "../model/report";
@@ -44,6 +45,7 @@ export function CardsView({
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
+  const hijriOf = useHijri(unit);
   const [printing, print] = useState<readonly ReportCard[]>();
   const cards = query.data ?? [];
   const index = Math.max(
@@ -129,7 +131,7 @@ export function CardsView({
                   </div>
                   <div className="bg-muted p-3 sm:p-6">
                     <PaperPreview draft={card.revision === 0}>
-                      <ReportPaper card={card} />
+                      <ReportPaper card={card} hijriOf={hijriOf} />
                     </PaperPreview>
                   </div>
                 </>
@@ -144,7 +146,7 @@ export function CardsView({
           onDone={() => print(undefined)}
         >
           {printing.map((one) => (
-            <ReportPaper key={one.studentId} card={one} />
+            <ReportPaper key={one.studentId} card={one} hijriOf={hijriOf} />
           ))}
         </PrintJob>
       )}

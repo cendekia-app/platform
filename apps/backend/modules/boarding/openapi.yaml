@@ -1,0 +1,3635 @@
+# Generated from the Go code by `api openapi`. Do not edit.
+components:
+  schemas:
+    BoardingNamed:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    ChildBed:
+      additionalProperties: false
+      properties:
+        dormitory:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        room:
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - dormitory
+        - room
+      type: object
+    ChildBoarding:
+      additionalProperties: false
+      properties:
+        bed:
+          $ref: "#/components/schemas/ChildBed"
+          description: Absent for a child who does not live in a dormitory.
+      type: object
+    ChildHealthVisits:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/HealthVisit"
+          maxItems: 500
+          type: array
+      required:
+        - items
+      type: object
+    ChildLeave:
+      additionalProperties: false
+      properties:
+        askedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        askedBy:
+          enum:
+            - you
+            - guardian
+            - school
+          type: string
+        begins:
+          format: date
+          maxLength: 10
+          type: string
+        companionName:
+          description: Of the person the guardian named, else empty.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        companionRelationship:
+          enum:
+            - ""
+            - grandparent
+            - sibling
+            - relative
+            - caregiver
+            - driver
+            - neighbour
+            - other
+          maxLength: 20
+          type: string
+        company:
+          description: staff is for a health facility and only for staff to record.
+          enum:
+            - guardian
+            - named
+            - staff
+            - alone
+          type: string
+        dueAt:
+          description: When the pupil is due back.
+          format: date-time
+          maxLength: 64
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          enum:
+            - home
+            - family
+            - errand
+            - medical
+          type: string
+        late:
+          description: Back, or still outside, after dueAt.
+          type: boolean
+        note:
+          description: Of who decided.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        reason:
+          description: "Without an illness: the health post keeps that."
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        returnedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        state:
+          description: expired was not used in time.
+          enum:
+            - asked
+            - approved
+            - refused
+            - cancelled
+            - outside
+            - returned
+            - expired
+          type: string
+        wentAt:
+          format: date-time
+          maxLength: 64
+          type: string
+      required:
+        - askedBy
+        - id
+        - state
+        - late
+        - note
+        - askedAt
+        - kind
+        - reason
+        - begins
+        - dueAt
+        - company
+        - companionName
+        - companionRelationship
+      type: object
+    ChildLeaves:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ChildLeave"
+          maxItems: 500
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - today
+      type: object
+    Dormitories:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Dormitory"
+          maxItems: 200
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - today
+      type: object
+    Dormitory:
+      additionalProperties: false
+      properties:
+        gender:
+          enum:
+            - male
+            - female
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        rooms:
+          items:
+            $ref: "#/components/schemas/Room"
+          maxItems: 200
+          type: array
+        staffId:
+          format: uuid
+          maxLength: 36
+          type: string
+        staffName:
+          description: Empty when the staff record is gone.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - name
+        - gender
+        - staffId
+        - staffName
+        - rooms
+        - version
+      type: object
+    DormitoryChange:
+      additionalProperties: false
+      properties:
+        archived:
+          description: Only without residents. Cannot be undone.
+          type: boolean
+        gender:
+          description: Who sleeps there.
+          enum:
+            - male
+            - female
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        rooms:
+          description: In the order they are shown.
+          items:
+            $ref: "#/components/schemas/RoomForm"
+          maxItems: 200
+          minItems: 1
+          type: array
+        staffId:
+          description: The caretaker.
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - archived
+        - name
+        - gender
+        - staffId
+        - rooms
+      type: object
+    DormitoryForm:
+      additionalProperties: false
+      properties:
+        gender:
+          description: Who sleeps there.
+          enum:
+            - male
+            - female
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        rooms:
+          description: In the order they are shown.
+          items:
+            $ref: "#/components/schemas/RoomForm"
+          maxItems: 200
+          minItems: 1
+          type: array
+        staffId:
+          description: The caretaker.
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - name
+        - gender
+        - staffId
+        - rooms
+      type: object
+    DormitorySaved:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - id
+      type: object
+    HealthKeepers:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/BoardingNamed"
+          maxItems: 50
+          type: array
+      required:
+        - items
+      type: object
+    HealthKeepersForm:
+      additionalProperties: false
+      properties:
+        staffIds:
+          items:
+            format: uuid
+            maxLength: 36
+            type: string
+          maxItems: 50
+          type: array
+      required:
+        - staffIds
+      type: object
+    HealthNoteForm:
+      additionalProperties: false
+      properties:
+        note:
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - note
+      type: object
+    HealthVisit:
+      additionalProperties: false
+      properties:
+        care:
+          description: What was done.
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        complaint:
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        facility:
+          description: Where the pupil was referred to, else empty.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        medicine:
+          description: Given by the post, else empty.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        outcome:
+          enum:
+            - well
+            - rest
+            - referred
+          type: string
+        restUntil:
+          description: The last day of rest.
+          format: date
+          maxLength: 10
+          type: string
+        visitedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        voidReason:
+          description: Present for a voided visit.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - id
+        - visitedAt
+        - complaint
+        - care
+        - medicine
+        - outcome
+        - facility
+      type: object
+    HealthVisitForm:
+      additionalProperties: false
+      properties:
+        care:
+          description: What was done.
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        complaint:
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        facility:
+          description: Where the pupil was referred to, else empty.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        medicine:
+          description: Given by the post, else empty.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        outcome:
+          enum:
+            - well
+            - rest
+            - referred
+          type: string
+        restUntil:
+          description: The last day of rest.
+          format: date
+          maxLength: 10
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        visitedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+      required:
+        - studentId
+        - visitedAt
+        - complaint
+        - care
+        - medicine
+        - outcome
+        - facility
+      type: object
+    HealthVisits:
+      additionalProperties: false
+      properties:
+        items:
+          description: Of the last 30 days, newest first.
+          items:
+            $ref: "#/components/schemas/ResidentVisit"
+          maxItems: 5000
+          type: array
+        residents:
+          description: Whom the post may write about.
+          items:
+            $ref: "#/components/schemas/BoardingNamed"
+          maxItems: 10000
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - residents
+        - today
+      type: object
+    HealthVoidForm:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - reason
+      type: object
+    KeptVisit:
+      additionalProperties: false
+      properties:
+        care:
+          description: What was done.
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        complaint:
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        facility:
+          description: Where the pupil was referred to, else empty.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        medicine:
+          description: Given by the post, else empty.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        mine:
+          description: Only its writer may void a visit.
+          type: boolean
+        outcome:
+          enum:
+            - well
+            - rest
+            - referred
+          type: string
+        restUntil:
+          description: The last day of rest.
+          format: date
+          maxLength: 10
+          type: string
+        staffName:
+          description: Empty when the staff record is gone.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        visitedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        voidReason:
+          description: Present for a voided visit.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - staffName
+        - mine
+        - id
+        - visitedAt
+        - complaint
+        - care
+        - medicine
+        - outcome
+        - facility
+      type: object
+    LeaveDecision:
+      additionalProperties: false
+      properties:
+        approved:
+          type: boolean
+        note:
+          description: The guardian reads it. Required for a refusal.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - approved
+        - note
+      type: object
+    LeaveDeparture:
+      additionalProperties: false
+      properties:
+        identityChecked:
+          description: Staff compared the person the guardian named with an identity card.
+          type: boolean
+      required:
+        - identityChecked
+      type: object
+    LeaveForm:
+      additionalProperties: false
+      properties:
+        begins:
+          format: date
+          maxLength: 10
+          type: string
+        companionName:
+          description: Of the person the guardian named, else empty.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        companionRelationship:
+          enum:
+            - ""
+            - grandparent
+            - sibling
+            - relative
+            - caregiver
+            - driver
+            - neighbour
+            - other
+          maxLength: 20
+          type: string
+        company:
+          description: staff is for a health facility and only for staff to record.
+          enum:
+            - guardian
+            - named
+            - staff
+            - alone
+          type: string
+        dueAt:
+          description: When the pupil is due back.
+          format: date-time
+          maxLength: 64
+          type: string
+        guardianId:
+          description: Who agreed. Absent for a trip with staff.
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          enum:
+            - home
+            - family
+            - errand
+            - medical
+          type: string
+        reason:
+          description: "Without an illness: the health post keeps that."
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        via:
+          description: How the guardian agreed.
+          enum:
+            - in_person
+            - phone
+          maxLength: 20
+          type: string
+      required:
+        - studentId
+        - kind
+        - reason
+        - begins
+        - dueAt
+        - company
+        - companionName
+        - companionRelationship
+      type: object
+    LeaveGuardian:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        relationship:
+          enum:
+            - father
+            - mother
+            - guardian
+            - other
+          type: string
+        verified:
+          description: Only a verified guardian may agree to a leave.
+          type: boolean
+      required:
+        - id
+        - name
+        - relationship
+        - verified
+      type: object
+    LeaveOptions:
+      additionalProperties: false
+      properties:
+        guardians:
+          items:
+            $ref: "#/components/schemas/LeaveGuardian"
+          maxItems: 20
+          type: array
+      required:
+        - guardians
+      type: object
+    LeavePlan:
+      additionalProperties: false
+      properties:
+        begins:
+          format: date
+          maxLength: 10
+          type: string
+        companionName:
+          description: Of the person the guardian named, else empty.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        companionRelationship:
+          enum:
+            - ""
+            - grandparent
+            - sibling
+            - relative
+            - caregiver
+            - driver
+            - neighbour
+            - other
+          maxLength: 20
+          type: string
+        company:
+          description: staff is for a health facility and only for staff to record.
+          enum:
+            - guardian
+            - named
+            - staff
+            - alone
+          type: string
+        dueAt:
+          description: When the pupil is due back.
+          format: date-time
+          maxLength: 64
+          type: string
+        kind:
+          enum:
+            - home
+            - family
+            - errand
+            - medical
+          type: string
+        reason:
+          description: "Without an illness: the health post keeps that."
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - kind
+        - reason
+        - begins
+        - dueAt
+        - company
+        - companionName
+        - companionRelationship
+      type: object
+    LeaveRecord:
+      additionalProperties: false
+      properties:
+        askedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        begins:
+          format: date
+          maxLength: 10
+          type: string
+        companionName:
+          description: Of the person the guardian named, else empty.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        companionRelationship:
+          enum:
+            - ""
+            - grandparent
+            - sibling
+            - relative
+            - caregiver
+            - driver
+            - neighbour
+            - other
+          maxLength: 20
+          type: string
+        company:
+          description: staff is for a health facility and only for staff to record.
+          enum:
+            - guardian
+            - named
+            - staff
+            - alone
+          type: string
+        dueAt:
+          description: When the pupil is due back.
+          format: date-time
+          maxLength: 64
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          enum:
+            - home
+            - family
+            - errand
+            - medical
+          type: string
+        late:
+          description: Back, or still outside, after dueAt.
+          type: boolean
+        note:
+          description: Of who decided.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        reason:
+          description: "Without an illness: the health post keeps that."
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        returnedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        state:
+          description: expired was not used in time.
+          enum:
+            - asked
+            - approved
+            - refused
+            - cancelled
+            - outside
+            - returned
+            - expired
+          type: string
+        wentAt:
+          format: date-time
+          maxLength: 64
+          type: string
+      required:
+        - id
+        - state
+        - late
+        - note
+        - askedAt
+        - kind
+        - reason
+        - begins
+        - dueAt
+        - company
+        - companionName
+        - companionRelationship
+      type: object
+    ProblemDetail:
+      additionalProperties: false
+      description: Why one request field was rejected, and where it is.
+      properties:
+        location:
+          examples:
+            - body.lines[0].amount
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        message:
+          examples:
+            - expected number >= 1
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - message
+      type: object
+    ProblemDetails:
+      additionalProperties: false
+      description: "An RFC 9457 problem: what went wrong, for the user (title) and for the developer (detail)."
+      properties:
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
+    Resident:
+      additionalProperties: false
+      properties:
+        away:
+          $ref: "#/components/schemas/ResidentAway"
+          description: Present while the pupil is outside.
+        condition:
+          $ref: "#/components/schemas/ResidentCondition"
+          description: Present for a pupil who rests or was referred. The reason stays with the health post.
+        leftSchool:
+          description: The bed can be given away.
+          type: boolean
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - studentId
+        - studentName
+        - leftSchool
+      type: object
+    ResidentAway:
+      additionalProperties: false
+      properties:
+        dueAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        late:
+          type: boolean
+        leaveId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - leaveId
+        - dueAt
+        - late
+      type: object
+    ResidentCondition:
+      additionalProperties: false
+      properties:
+        outcome:
+          enum:
+            - rest
+            - referred
+          type: string
+        until:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - outcome
+        - until
+      type: object
+    ResidentLeave:
+      additionalProperties: false
+      properties:
+        askedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        begins:
+          format: date
+          maxLength: 10
+          type: string
+        companionName:
+          description: Of the person the guardian named, else empty.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        companionRelationship:
+          enum:
+            - ""
+            - grandparent
+            - sibling
+            - relative
+            - caregiver
+            - driver
+            - neighbour
+            - other
+          maxLength: 20
+          type: string
+        company:
+          description: staff is for a health facility and only for staff to record.
+          enum:
+            - guardian
+            - named
+            - staff
+            - alone
+          type: string
+        dueAt:
+          description: When the pupil is due back.
+          format: date-time
+          maxLength: 64
+          type: string
+        guardianId:
+          description: Who agreed.
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          enum:
+            - home
+            - family
+            - errand
+            - medical
+          type: string
+        late:
+          description: Back, or still outside, after dueAt.
+          type: boolean
+        note:
+          description: Of who decided.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        reason:
+          description: "Without an illness: the health post keeps that."
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        returnedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        state:
+          description: expired was not used in time.
+          enum:
+            - asked
+            - approved
+            - refused
+            - cancelled
+            - outside
+            - returned
+            - expired
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        via:
+          enum:
+            - portal
+            - in_person
+            - phone
+          maxLength: 20
+          type: string
+        wentAt:
+          format: date-time
+          maxLength: 64
+          type: string
+      required:
+        - studentId
+        - studentName
+        - id
+        - state
+        - late
+        - note
+        - askedAt
+        - kind
+        - reason
+        - begins
+        - dueAt
+        - company
+        - companionName
+        - companionRelationship
+      type: object
+    ResidentLeaves:
+      additionalProperties: false
+      properties:
+        items:
+          description: Open ones and those that ended in the last 30 days, newest first.
+          items:
+            $ref: "#/components/schemas/ResidentLeave"
+          maxItems: 2000
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - today
+      type: object
+    ResidentRoomForm:
+      additionalProperties: false
+      properties:
+        roomId:
+          description: Absent takes the bed away.
+          format: uuid
+          maxLength: 36
+          type: string
+      type: object
+    ResidentVisit:
+      additionalProperties: false
+      properties:
+        care:
+          description: What was done.
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        complaint:
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00]*$
+          type: string
+        facility:
+          description: Where the pupil was referred to, else empty.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        medicine:
+          description: Given by the post, else empty.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+        outcome:
+          enum:
+            - well
+            - rest
+            - referred
+          type: string
+        restUntil:
+          description: The last day of rest.
+          format: date
+          maxLength: 10
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        visitedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        voidReason:
+          description: Present for a voided visit.
+          maxLength: 300
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - studentId
+        - studentName
+        - id
+        - visitedAt
+        - complaint
+        - care
+        - medicine
+        - outcome
+        - facility
+      type: object
+    Room:
+      additionalProperties: false
+      properties:
+        beds:
+          format: int32
+          maximum: 100
+          minimum: 1
+          type: integer
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        residents:
+          items:
+            $ref: "#/components/schemas/Resident"
+          maxItems: 100
+          type: array
+      required:
+        - id
+        - name
+        - beds
+        - residents
+      type: object
+    RoomForm:
+      additionalProperties: false
+      properties:
+        beds:
+          format: int32
+          maximum: 100
+          minimum: 1
+          type: integer
+        id:
+          description: Absent for a new room.
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 60
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - name
+        - beds
+      type: object
+    StudentHealth:
+      additionalProperties: false
+      properties:
+        note:
+          description: Allergies and conditions; empty when none is known.
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+        noteVersion:
+          description: 0 before the first note.
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        today:
+          format: date
+          maxLength: 10
+          type: string
+        visits:
+          items:
+            $ref: "#/components/schemas/KeptVisit"
+          maxItems: 5000
+          type: array
+      required:
+        - studentId
+        - studentName
+        - note
+        - noteVersion
+        - visits
+        - today
+      type: object
+    VersionConflictProblem:
+      additionalProperties: false
+      description: An RFC 9457 version-conflict problem with the version now saved.
+      properties:
+        currentVersion:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        detail:
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        status:
+          format: int32
+          maximum: 412
+          minimum: 412
+          type: integer
+        title:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          enum:
+            - https://cendekia.app/problems/version-conflict
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - currentVersion
+      type: object
+  securitySchemes:
+    clerk:
+      bearerFormat: JWT
+      description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
+      scheme: bearer
+      type: http
+info:
+  description: Dormitories, leave and the health post.
+  title: Cendekia Boarding API
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /dormitories:
+    get:
+      description: "All of them for the office and the principal, their own for a caretaker. The read is audited. Problems: boarding-off, boarding-unavailable."
+      operationId: listDormitories
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dormitories"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the dormitories with who is where
+      tags:
+        - boarding
+      x-permission: boarding.dormitory.read
+      x-scope: unit
+    post:
+      description: "The name is unique, so a repeated request adds no second one. Problems: boarding-off, boarding-unavailable, dormitory-name-taken."
+      operationId: createDormitory
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DormitoryForm"
+        description: The caretaker and the rooms.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DormitorySaved"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Add a dormitory
+      tags:
+        - boarding
+      x-permission: boarding.dormitory.update
+      x-scope: unit
+  /dormitories/{dormitoryId}:
+    put:
+      description: "Refused when a resident would lose their bed. Problems: boarding-off, boarding-unavailable, dormitory-name-taken, room-occupied, version-conflict."
+      operationId: updateDormitory
+      parameters:
+        - description: Dormitory ID.
+          in: path
+          name: dormitoryId
+          required: true
+          schema:
+            description: Dormitory ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DormitoryChange"
+        description: The whole dormitory. A room that is left out is taken away.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DormitorySaved"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Change or archive a dormitory
+      tags:
+        - boarding
+      x-permission: boarding.dormitory.update
+      x-scope: unit
+  /family/health-visits:
+    get:
+      description: "Of the last 90 days, voided ones left out. The read is audited. Problems: child-not-found, boarding-off."
+      operationId: listChildHealthVisits
+      parameters:
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildHealthVisits"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the health visits of one's own child
+      tags:
+        - boarding
+      x-permission: boarding.health_record.read
+      x-scope: child
+  /family/leaves:
+    get:
+      description: "Open ones and those of the last 90 days. The read is audited. Problems: child-not-found, boarding-off."
+      operationId: listChildLeaves
+      parameters:
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildLeaves"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the leaves of one's own child
+      tags:
+        - boarding
+      x-permission: boarding.leave.read
+      x-scope: child
+    post:
+      description: "The caretaker decides. Problems: child-not-found, boarding-off, not-resident, leave-open, idempotency-key-reused."
+      operationId: askChildLeave
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeavePlan"
+        description: The leave.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildLeave"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ask for a leave for one's own child
+      tags:
+        - boarding
+      x-permission: boarding.leave.create
+      x-scope: child
+  /family/leaves/{leaveId}/cancel:
+    post:
+      description: "Asked and approved leaves only, whoever asked. Problems: child-not-found, boarding-off, leave-moved-on."
+      operationId: cancelChildLeave
+      parameters:
+        - description: Leave ID.
+          in: path
+          name: leaveId
+          required: true
+          schema:
+            description: Leave ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Cancel a leave of one's own child
+      tags:
+        - boarding
+      x-permission: boarding.leave.cancel
+      x-scope: child
+  /family/stay:
+    get:
+      description: "The read is audited. Problems: child-not-found, boarding-off."
+      operationId: getChildBoarding
+      parameters:
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildBoarding"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read where one's own child sleeps
+      tags:
+        - boarding
+      x-permission: boarding.dormitory.read
+      x-scope: child
+  /health/keepers:
+    get:
+      description: "Shows no health record. Problems: boarding-off, boarding-unavailable."
+      operationId: listHealthKeepers
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthKeepers"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read who keeps the health post
+      tags:
+        - boarding
+      x-permission: boarding.health_keeper.read
+      x-scope: unit
+    put:
+      description: "Somebody who is left out can open no health record any more. Problems: boarding-off, boarding-unavailable."
+      operationId: setHealthKeepers
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthKeepersForm"
+        description: Everybody who keeps it from now on.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Name who keeps the health post
+      tags:
+        - boarding
+      x-permission: boarding.health_keeper.update
+      x-scope: unit
+  /health/students/{studentId}:
+    get:
+      description: "The read is audited. Problems: boarding-off, boarding-unavailable, health-keepers-only, not-resident."
+      operationId: getStudentHealth
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentHealth"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read what the health post knows about a pupil
+      tags:
+        - boarding
+      x-permission: boarding.health_record.read
+      x-scope: unit
+  /health/students/{studentId}/note:
+    put:
+      description: "Replaces the note before it. Problems: boarding-off, boarding-unavailable, health-keepers-only, not-resident, version-conflict."
+      operationId: setStudentHealthNote
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, "0" for the first write. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version, "0" for the first write. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"(0|[1-9][0-9]{0,9})"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthNoteForm"
+        description: The whole note.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Write down allergies and conditions
+      tags:
+        - boarding
+      x-permission: boarding.health_record.update
+      x-scope: unit
+  /health/visits:
+    get:
+      description: "The read is audited. Problems: boarding-off, boarding-unavailable, health-keepers-only."
+      operationId: listHealthVisits
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthVisits"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the last visits to the health post
+      tags:
+        - boarding
+      x-permission: boarding.health_record.read
+      x-scope: unit
+    post:
+      description: "The child's guardians can read it. Problems: boarding-off, boarding-unavailable, health-keepers-only, not-resident, idempotency-key-reused."
+      operationId: recordHealthVisit
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthVisitForm"
+        description: The complaint, the care and the outcome.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthVisit"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record a visit to the health post
+      tags:
+        - boarding
+      x-permission: boarding.health_record.update
+      x-scope: unit
+  /health/visits/{visitId}/void:
+    post:
+      description: "Only its writer may. It leaves the portal and stays readable to the post. Problems: boarding-off, boarding-unavailable, health-keepers-only, health-voided."
+      operationId: voidHealthVisit
+      parameters:
+        - description: Visit ID.
+          in: path
+          name: visitId
+          required: true
+          schema:
+            description: Visit ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HealthVoidForm"
+        description: The reason.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Take back a wrong visit
+      tags:
+        - boarding
+      x-permission: boarding.health_record.update
+      x-scope: unit
+  /leaves:
+    get:
+      description: "The read is audited. Problems: boarding-off, boarding-unavailable."
+      operationId: listLeaves
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResidentLeaves"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the leaves of the residents one takes care of
+      tags:
+        - boarding
+      x-permission: boarding.leave.read
+      x-scope: unit
+    post:
+      description: "A trip to a health facility with staff begins at once, without an approval. Problems: boarding-off, boarding-unavailable, not-resident, leave-open, guardian-not-verified, idempotency-key-reused."
+      operationId: createLeave
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveForm"
+        description: The leave and who agreed.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveRecord"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record a leave a guardian agreed to
+      tags:
+        - boarding
+      x-permission: boarding.leave.create
+      x-scope: unit
+  /leaves/{leaveId}/cancel:
+    post:
+      description: "Asked and approved leaves only. Problems: boarding-off, boarding-unavailable, leave-moved-on."
+      operationId: cancelLeave
+      parameters:
+        - description: Leave ID.
+          in: path
+          name: leaveId
+          required: true
+          schema:
+            description: Leave ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Cancel a leave nobody used
+      tags:
+        - boarding
+      x-permission: boarding.leave.cancel
+      x-scope: unit
+  /leaves/{leaveId}/decision:
+    post:
+      description: "The guardian reads the note. Problems: boarding-off, boarding-unavailable, leave-moved-on."
+      operationId: decideLeave
+      parameters:
+        - description: Leave ID.
+          in: path
+          name: leaveId
+          required: true
+          schema:
+            description: Leave ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveDecision"
+        description: The decision.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Approve or refuse a leave
+      tags:
+        - boarding
+      x-permission: boarding.leave.approve
+      x-scope: unit
+  /leaves/{leaveId}/departure:
+    post:
+      description: "Checks the leave and the guardian once more. Problems: boarding-off, boarding-unavailable, leave-not-allowed, leave-open, leave-moved-on, guardian-not-verified, identity-not-checked."
+      operationId: recordLeaveDeparture
+      parameters:
+        - description: Leave ID.
+          in: path
+          name: leaveId
+          required: true
+          schema:
+            description: Leave ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveDeparture"
+        description: What staff checked.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record that a pupil goes
+      tags:
+        - boarding
+      x-permission: boarding.leave.update
+      x-scope: unit
+  /leaves/{leaveId}/return:
+    post:
+      description: "The time of the request counts. Problems: boarding-off, boarding-unavailable, leave-moved-on."
+      operationId: recordLeaveReturn
+      parameters:
+        - description: Leave ID.
+          in: path
+          name: leaveId
+          required: true
+          schema:
+            description: Leave ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record that a pupil is back
+      tags:
+        - boarding
+      x-permission: boarding.leave.update
+      x-scope: unit
+  /students/{studentId}/leave-options:
+    get:
+      description: "The read is audited. Problems: boarding-off, boarding-unavailable, not-resident."
+      operationId: getLeaveOptions
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveOptions"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read which guardians may agree to a leave
+      tags:
+        - boarding
+      x-permission: boarding.leave.create
+      x-scope: unit
+  /students/{studentId}/room:
+    put:
+      description: "An earlier bed is kept with its days. Problems: boarding-off, boarding-unavailable, room-full, room-other-gender, not-resident, leave-open."
+      operationId: setResidentRoom
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResidentRoomForm"
+        description: The room, or none.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Give a pupil a bed or take it away
+      tags:
+        - boarding
+      x-permission: boarding.resident.update
+      x-scope: unit
+servers:
+  - url: /api/v1/boarding
+tags:
+  - description: Life in the dormitories.
+    name: boarding

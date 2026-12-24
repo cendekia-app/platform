@@ -37,6 +37,26 @@ func TestMissing(t *testing.T) {
 	}
 }
 
+func TestDiniyahSubjectsHaveArabicNames(t *testing.T) {
+	for _, level := range []string{"mdt_ula", "mdt_wustha", "mdt_ulya"} {
+		list, err := Missing(level, nil)
+		if err != nil || len(list) != 9 {
+			t.Fatalf("%s: %d subjects, %v", level, len(list), err)
+		}
+		for _, s := range list {
+			if _, err := s.Clean(); err != nil {
+				t.Errorf("%s: %v", s.Code, err)
+			}
+			if s.Category == "religion" && s.NameArabic == "" {
+				t.Errorf("%s has no Arabic name", s.Code)
+			}
+		}
+	}
+	if _, err := (Subject{Code: "FIK", Name: "Fikih", NameArabic: "Fiqh", Position: 1}).Clean(); err == nil {
+		t.Error("Latin letters were taken for Arabic")
+	}
+}
+
 func TestCheckPosts(t *testing.T) {
 	a, b, staff := value.NewID(), value.NewID(), value.NewID()
 	if err := CheckPosts([]Post{{a, staff}, {b, staff}}); err != nil {

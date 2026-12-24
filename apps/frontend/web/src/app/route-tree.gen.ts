@@ -37,6 +37,10 @@ import { Route as BillingInvoicesRouteImport } from "./routes/billing/invoices";
 import { Route as BillingPaymentsRouteImport } from "./routes/billing/payments";
 import { Route as BillingReceivablesRouteImport } from "./routes/billing/receivables";
 import { Route as BillingReliefRouteImport } from "./routes/billing/relief";
+import { Route as BoardingDormitoriesRouteImport } from "./routes/boarding/dormitories";
+import { Route as BoardingHealthRouteImport } from "./routes/boarding/health";
+import { Route as BoardingHealthKeepersRouteImport } from "./routes/boarding/health-keepers";
+import { Route as BoardingLeaveRouteImport } from "./routes/boarding/leave";
 import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
 import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
 import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
@@ -112,6 +116,8 @@ import { Route as StudentLearningTasksRouteImport } from "./routes/student-learn
 import { Route as StudentSavingsCardRouteImport } from "./routes/student-savings/card";
 import { Route as StudentSavingsHistoryRouteImport } from "./routes/student-savings/history";
 import { Route as SubscriptionInvoicesRouteImport } from "./routes/subscription/invoices";
+import { Route as TahfizhCirclesRouteImport } from "./routes/tahfizh/circles";
+import { Route as TahfizhMemorisationRouteImport } from "./routes/tahfizh/memorisation";
 import { Route as TellerDeskDepositRouteImport } from "./routes/teller-desk/deposit";
 import { Route as TellerDeskHandoverRouteImport } from "./routes/teller-desk/handover";
 import { Route as TellerDeskMineRouteImport } from "./routes/teller-desk/mine";
@@ -255,6 +261,26 @@ const BillingReceivablesRoute = BillingReceivablesRouteImport.update({
 const BillingReliefRoute = BillingReliefRouteImport.update({
   id: "/billing/relief",
   path: "/billing/relief",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingDormitoriesRoute = BoardingDormitoriesRouteImport.update({
+  id: "/boarding/dormitories",
+  path: "/boarding/dormitories",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingHealthRoute = BoardingHealthRouteImport.update({
+  id: "/boarding/health",
+  path: "/boarding/health",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingHealthKeepersRoute = BoardingHealthKeepersRouteImport.update({
+  id: "/boarding/health-keepers",
+  path: "/boarding/health-keepers",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingLeaveRoute = BoardingLeaveRouteImport.update({
+  id: "/boarding/leave",
+  path: "/boarding/leave",
   getParentRoute: () => rootRouteImport,
 } as any);
 const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
@@ -638,6 +664,16 @@ const SubscriptionInvoicesRoute = SubscriptionInvoicesRouteImport.update({
   path: "/subscription/invoices",
   getParentRoute: () => rootRouteImport,
 } as any);
+const TahfizhCirclesRoute = TahfizhCirclesRouteImport.update({
+  id: "/tahfizh/circles",
+  path: "/tahfizh/circles",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const TahfizhMemorisationRoute = TahfizhMemorisationRouteImport.update({
+  id: "/tahfizh/memorisation",
+  path: "/tahfizh/memorisation",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const TellerDeskDepositRoute = TellerDeskDepositRouteImport.update({
   id: "/teller-desk/deposit",
   path: "/teller-desk/deposit",
@@ -683,6 +719,10 @@ export interface FileRoutesByFullPath {
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
+  "/boarding/dormitories": typeof BoardingDormitoriesRoute;
+  "/boarding/health": typeof BoardingHealthRoute;
+  "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
+  "/boarding/leave": typeof BoardingLeaveRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -758,6 +798,8 @@ export interface FileRoutesByFullPath {
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
+  "/tahfizh/circles": typeof TahfizhCirclesRoute;
+  "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -791,6 +833,10 @@ export interface FileRoutesByTo {
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
+  "/boarding/dormitories": typeof BoardingDormitoriesRoute;
+  "/boarding/health": typeof BoardingHealthRoute;
+  "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
+  "/boarding/leave": typeof BoardingLeaveRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -866,6 +912,8 @@ export interface FileRoutesByTo {
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
+  "/tahfizh/circles": typeof TahfizhCirclesRoute;
+  "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -900,6 +948,10 @@ export interface FileRoutesById {
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
+  "/boarding/dormitories": typeof BoardingDormitoriesRoute;
+  "/boarding/health": typeof BoardingHealthRoute;
+  "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
+  "/boarding/leave": typeof BoardingLeaveRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -975,6 +1027,8 @@ export interface FileRoutesById {
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
+  "/tahfizh/circles": typeof TahfizhCirclesRoute;
+  "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -1010,6 +1064,10 @@ export interface FileRouteTypes {
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
+    | "/boarding/dormitories"
+    | "/boarding/health"
+    | "/boarding/health-keepers"
+    | "/boarding/leave"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -1085,6 +1143,8 @@ export interface FileRouteTypes {
     | "/student-savings/card"
     | "/student-savings/history"
     | "/subscription/invoices"
+    | "/tahfizh/circles"
+    | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1118,6 +1178,10 @@ export interface FileRouteTypes {
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
+    | "/boarding/dormitories"
+    | "/boarding/health"
+    | "/boarding/health-keepers"
+    | "/boarding/leave"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -1193,6 +1257,8 @@ export interface FileRouteTypes {
     | "/student-savings/card"
     | "/student-savings/history"
     | "/subscription/invoices"
+    | "/tahfizh/circles"
+    | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1226,6 +1292,10 @@ export interface FileRouteTypes {
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
+    | "/boarding/dormitories"
+    | "/boarding/health"
+    | "/boarding/health-keepers"
+    | "/boarding/leave"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -1301,6 +1371,8 @@ export interface FileRouteTypes {
     | "/student-savings/card"
     | "/student-savings/history"
     | "/subscription/invoices"
+    | "/tahfizh/circles"
+    | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1335,6 +1407,10 @@ export interface RootRouteChildren {
   BillingPaymentsRoute: typeof BillingPaymentsRoute;
   BillingReceivablesRoute: typeof BillingReceivablesRoute;
   BillingReliefRoute: typeof BillingReliefRoute;
+  BoardingDormitoriesRoute: typeof BoardingDormitoriesRoute;
+  BoardingHealthRoute: typeof BoardingHealthRoute;
+  BoardingHealthKeepersRoute: typeof BoardingHealthKeepersRoute;
+  BoardingLeaveRoute: typeof BoardingLeaveRoute;
   BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
   BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
   BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
@@ -1410,6 +1486,8 @@ export interface RootRouteChildren {
   StudentSavingsCardRoute: typeof StudentSavingsCardRoute;
   StudentSavingsHistoryRoute: typeof StudentSavingsHistoryRoute;
   SubscriptionInvoicesRoute: typeof SubscriptionInvoicesRoute;
+  TahfizhCirclesRoute: typeof TahfizhCirclesRoute;
+  TahfizhMemorisationRoute: typeof TahfizhMemorisationRoute;
   TellerDeskDepositRoute: typeof TellerDeskDepositRoute;
   TellerDeskHandoverRoute: typeof TellerDeskHandoverRoute;
   TellerDeskMineRoute: typeof TellerDeskMineRoute;
@@ -1611,6 +1689,34 @@ declare module "@tanstack/react-router" {
       path: "/billing/relief";
       fullPath: "/billing/relief";
       preLoaderRoute: typeof BillingReliefRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/dormitories": {
+      id: "/boarding/dormitories";
+      path: "/boarding/dormitories";
+      fullPath: "/boarding/dormitories";
+      preLoaderRoute: typeof BoardingDormitoriesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/health": {
+      id: "/boarding/health";
+      path: "/boarding/health";
+      fullPath: "/boarding/health";
+      preLoaderRoute: typeof BoardingHealthRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/health-keepers": {
+      id: "/boarding/health-keepers";
+      path: "/boarding/health-keepers";
+      fullPath: "/boarding/health-keepers";
+      preLoaderRoute: typeof BoardingHealthKeepersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/leave": {
+      id: "/boarding/leave";
+      path: "/boarding/leave";
+      fullPath: "/boarding/leave";
+      preLoaderRoute: typeof BoardingLeaveRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/bookkeeping/ledger": {
@@ -2138,6 +2244,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SubscriptionInvoicesRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/tahfizh/circles": {
+      id: "/tahfizh/circles";
+      path: "/tahfizh/circles";
+      fullPath: "/tahfizh/circles";
+      preLoaderRoute: typeof TahfizhCirclesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/tahfizh/memorisation": {
+      id: "/tahfizh/memorisation";
+      path: "/tahfizh/memorisation";
+      fullPath: "/tahfizh/memorisation";
+      preLoaderRoute: typeof TahfizhMemorisationRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/teller-desk/deposit": {
       id: "/teller-desk/deposit";
       path: "/teller-desk/deposit";
@@ -2191,6 +2311,10 @@ const rootRouteChildren: RootRouteChildren = {
   BillingPaymentsRoute: BillingPaymentsRoute,
   BillingReceivablesRoute: BillingReceivablesRoute,
   BillingReliefRoute: BillingReliefRoute,
+  BoardingDormitoriesRoute: BoardingDormitoriesRoute,
+  BoardingHealthRoute: BoardingHealthRoute,
+  BoardingHealthKeepersRoute: BoardingHealthKeepersRoute,
+  BoardingLeaveRoute: BoardingLeaveRoute,
   BookkeepingLedgerRoute: BookkeepingLedgerRoute,
   BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
   BookkeepingReportsRoute: BookkeepingReportsRoute,
@@ -2266,6 +2390,8 @@ const rootRouteChildren: RootRouteChildren = {
   StudentSavingsCardRoute: StudentSavingsCardRoute,
   StudentSavingsHistoryRoute: StudentSavingsHistoryRoute,
   SubscriptionInvoicesRoute: SubscriptionInvoicesRoute,
+  TahfizhCirclesRoute: TahfizhCirclesRoute,
+  TahfizhMemorisationRoute: TahfizhMemorisationRoute,
   TellerDeskDepositRoute: TellerDeskDepositRoute,
   TellerDeskHandoverRoute: TellerDeskHandoverRoute,
   TellerDeskMineRoute: TellerDeskMineRoute,

@@ -5,6 +5,8 @@ import { ExamIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
+import { mannerRows, standing } from "~/lib/diniyah";
+
 import { childReportCardsQuery } from "../hooks/child-api";
 import { PartCard, PartNote } from "./part-card";
 import { ReaderRow } from "./reader-row";
@@ -47,6 +49,7 @@ export function ChildReportCards({ child }: { child: string }) {
 
 /** The report card as text for a narrow screen. The printed sheet comes from the school. */
 function CardText({ content: c }: { content: CardContent }) {
+  const manners = mannerRows(c);
   const growth: [string, string][] = [];
   if (c.height !== undefined)
     growth.push([m.rcd_height(), m.rcd_cm({ value: formatNumber(c.height) })]);
@@ -55,14 +58,22 @@ function CardText({ content: c }: { content: CardContent }) {
   return (
     <div className="flex flex-col gap-6">
       <ul className="divide-y divide-border">
-        {c.subjects.map(({ name, score, description }) => (
+        {c.subjects.map(({ name, nameArabic, score, description, ...rest }) => (
           <li key={name} className="py-3 first:pt-0">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="min-w-0 font-medium wrap-anywhere">{name}</h3>
+              <h3 className="min-w-0 font-medium wrap-anywhere">
+                {name}
+                {nameArabic && (
+                  <span lang="ar" dir="rtl" className="ml-2 inline-block font-normal">
+                    {nameArabic}
+                  </span>
+                )}
+              </h3>
               {score !== undefined && (
                 <span className="text-lg font-semibold tabular">{formatNumber(score)}</span>
               )}
             </div>
+            {standing(rest) && <p className="text-sm">{standing(rest)}</p>}
             <Text>{description}</Text>
           </li>
         ))}
@@ -75,6 +86,11 @@ function CardText({ content: c }: { content: CardContent }) {
       {c.activities.length > 0 && (
         <Section title={m.rcd_activities()}>
           <Pairs rows={c.activities.map(({ name, remark }) => [name, remark])} />
+        </Section>
+      )}
+      {manners.length > 0 && (
+        <Section title={m.mdt_manners()}>
+          <Pairs rows={manners} />
         </Section>
       )}
       <Section title={m.rcd_absence()}>

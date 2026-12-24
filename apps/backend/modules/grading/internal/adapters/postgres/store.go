@@ -212,14 +212,14 @@ func (s session) SaveReport(ctx context.Context, r *d.Report, by d.Person) error
 }
 
 func (s session) Entries(ctx context.Context, report value.ID) (map[value.ID]d.Entry, error) {
-	rows, err := s.tx.Query(ctx, `SELECT student_id,sick,excused,unexcused,note,cocurricular,activities,height,weight FROM grading.pupil_report
+	rows, err := s.tx.Query(ctx, `SELECT student_id,sick,excused,unexcused,note,cocurricular,activities,height,weight,conduct,diligence,cleanliness FROM grading.pupil_report
  WHERE unit_id=`+readable+` AND class_report_id=$1`, report)
 	if err != nil {
 		return nil, failed("read report entries", err)
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (d.Entry, error) {
 		var e d.Entry
-		err := row.Scan(&e.Student, &e.Sick, &e.Excused, &e.Unexcused, &e.Note, &e.Cocurricular, &e.Activities, &e.Height, &e.Weight)
+		err := row.Scan(&e.Student, &e.Sick, &e.Excused, &e.Unexcused, &e.Note, &e.Cocurricular, &e.Activities, &e.Height, &e.Weight, &e.Conduct, &e.Diligence, &e.Cleanliness)
 		return e, failed("scan report entry", err)
 	})
 	out := make(map[value.ID]d.Entry, len(list))
@@ -235,10 +235,11 @@ func (s session) SaveEntries(ctx context.Context, report value.ID, entries []d.E
 		if err != nil {
 			return failed("save report entry", err)
 		}
-		if err := s.exec(ctx, "save report entry", `INSERT INTO grading.pupil_report(class_report_id,student_id,sick,excused,unexcused,note,cocurricular,activities,height,weight)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (unit_id,class_report_id,student_id) DO UPDATE SET sick=excluded.sick,excused=excluded.excused,
- unexcused=excluded.unexcused,note=excluded.note,cocurricular=excluded.cocurricular,activities=excluded.activities,height=excluded.height,weight=excluded.weight`,
-			report, e.Student, e.Sick, e.Excused, e.Unexcused, e.Note, e.Cocurricular, activities, e.Height, e.Weight); err != nil {
+		if err := s.exec(ctx, "save report entry", `INSERT INTO grading.pupil_report(class_report_id,student_id,sick,excused,unexcused,note,cocurricular,activities,height,weight,conduct,diligence,cleanliness)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (unit_id,class_report_id,student_id) DO UPDATE SET sick=excluded.sick,excused=excluded.excused,
+ unexcused=excluded.unexcused,note=excluded.note,cocurricular=excluded.cocurricular,activities=excluded.activities,height=excluded.height,weight=excluded.weight,
+ conduct=excluded.conduct,diligence=excluded.diligence,cleanliness=excluded.cleanliness`,
+			report, e.Student, e.Sick, e.Excused, e.Unexcused, e.Note, e.Cocurricular, activities, e.Height, e.Weight, e.Conduct, e.Diligence, e.Cleanliness); err != nil {
 			return err
 		}
 	}
