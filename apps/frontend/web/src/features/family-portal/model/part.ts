@@ -1,7 +1,7 @@
 import { ApiError } from "@cendekia/api-client";
 
 /** Why a part has nothing to show, in the server's own words. */
-export type Absent = { absent: string };
+type Absent = { absent: string };
 export type Part<T> = T | Absent;
 
 /** A part the school has switched off, or savings never opened, is an answer; anything else stays a failure. */
