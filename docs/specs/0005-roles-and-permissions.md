@@ -644,6 +644,13 @@ These grants activate only with the requesting release and its feature and scope
 | `administration.graduation.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Every pupil of the graduating classes |
 | `administration.graduation.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Decisions, marks and diploma numbers |
 | `administration.graduation.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Issues or reopens a graduation |
+| `accounting.book.read` | Release v0.8.0, for 0053 | — | Y | — | — | — | Y | Y | — | Journal, ledgers, statements and budget |
+| `accounting.book.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Opens the books; accounts and funds |
+| `accounting.entry.create` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Records and cancels entries |
+| `accounting.month.close` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | After finance locked the month |
+| `accounting.month.reopen` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | The last closed month, with a reason |
+| `accounting.budget.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | While it is a draft |
+| `accounting.budget.approve` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | Approves a budget or opens it again |
 
 ## Contract
 
