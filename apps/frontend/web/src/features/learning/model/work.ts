@@ -1,0 +1,120 @@
+import type {
+  Assignment,
+  AssignmentLine,
+  AssignmentPupil,
+  AssignmentWork,
+  PupilWork,
+} from "@cendekia/api-client/learning";
+import { m } from "@cendekia/i18n/messages";
+
+import { readPupilTable } from "~/lib/pasted-table";
+import type { ExportTable } from "~/lib/spreadsheet";
+
+export type State = NonNullable<PupilWork["state"]>;
+const names: Record<State, () => string> = {
+  handed_in: m.lrn_state_in,
+  late: m.lrn_state_late,
+  missing: m.lrn_state_missing,
+  excused: m.lrn_state_excused,
+};
+export const states = Object.keys(names) as State[];
+export const stateName = (state: State) => names[state]();
+
+/** What the teacher sees for one pupil: the state and the score as typed. */
+export type Draft = { state?: State; score: string };
+/** Only pupils whose record differs from what is saved. */
+export type Drafts = Readonly<Record<string, Draft>>;
+
+export const saved = ({ state, score }: AssignmentPupil): Draft => ({
+  ...(state ? { state } : {}),
+  score: score === undefined ? "" : String(score),
+});
+export const shown = (pupil: AssignmentPupil, drafts: Drafts) =>
+  drafts[pupil.studentId] ?? saved(pupil);
+
+function put(drafts: Drafts, pupil: AssignmentPupil, next: Draft): Drafts {
+  const now = saved(pupil);
+  const { [pupil.studentId]: _, ...others } = drafts;
+  return now.state === next.state && now.score === next.score
+    ? others
+    : { ...others, [pupil.studentId]: next };
+}
+
+/** A pupil without a record, or who is excused, has no score. */
+export const setState = (drafts: Drafts, pupil: AssignmentPupil, state: State | undefined) =>
+  put(
+    drafts,
+    pupil,
+    state ? { state, score: state === "excused" ? "" : shown(pupil, drafts).score } : { score: "" },
+  );
+
+/** A score means that the work came in, unless the teacher said otherwise. */
+export const setScore = (drafts: Drafts, pupil: AssignmentPupil, score: string) => {
+  const now = shown(pupil, drafts);
+  const state = now.state ?? (score ? "handed_in" : undefined);
+  return put(drafts, pupil, { ...(state ? { state } : {}), score });
+};
+
+/** Everybody without a record handed it in; the exceptions stay. */
+export const allHandedIn = (drafts: Drafts, pupils: readonly AssignmentPupil[]) =>
+  pupils
+    .filter((pupil) => !shown(pupil, drafts).state)
+    .reduce((now, pupil) => setState(now, pupil, "handed_in"), drafts);
+
+export const isScore = (text: string) => text === "" || /^(100|[1-9]?\d)$/.test(text);
+
+/** Nothing recorded yet, or work that came in and still needs its score. */
+export const isOpen = ({ state, score }: Draft, scored: boolean) =>
+  !state || (scored && score === "" && (state === "handed_in" || state === "late"));
+
+export const toChanges = (drafts: Drafts): AssignmentWork => ({
+  items: Object.entries(drafts).map(([studentId, { state, score }]) => ({
+    studentId,
+    ...(state ? { state } : {}),
+    ...(score === "" ? {} : { score: Number(score) }),
+  })),
+});
+
+export type Status = "waiting" | "scoring" | "recorded" | "changed" | "sent";
+
+/** Where an assignment stands, from its counts. */
+export function statusOf(line: AssignmentLine): Status {
+  if (line.sentAt) return line.sentCurrent ? "sent" : "changed";
+  if (line.handedIn + line.missing === 0) return "waiting";
+  return line.scored && line.unscored > 0 ? "scoring" : "recorded";
+}
+
+/** The class as `readScores` takes it back. */
+export const workTable = ({ items, scored }: Assignment): ExportTable => ({
+  header: ["NIS", m.rcd_name(), m.lrn_state(), ...(scored ? [m.lrn_score()] : [])],
+  rows: items.map(({ nis, name, state, score }) => [
+    nis,
+    name,
+    state ? stateName(state) : "",
+    ...(scored ? [score ?? ""] : []),
+  ]),
+});
+
+export type ReadScores = { drafts: Drafts; pupils: number; unknown: string[]; invalid: number };
+
+/** Scores copied from a spreadsheet: NIS and Nilai, in any order. Undefined when that header is missing. */
+export function readScores(
+  text: string,
+  pupils: readonly AssignmentPupil[],
+): ReadScores | undefined {
+  const table = readPupilTable(text);
+  const column = table?.header.findIndex((cell) => /^(nilai|skor)$/i.test(cell)) ?? -1;
+  if (!table || column < 0) return undefined;
+  const out: ReadScores = { drafts: {}, pupils: 0, unknown: [], invalid: 0 };
+  for (const { nis, cells } of table.rows) {
+    const pupil = pupils.find((one) => one.nis === nis);
+    const score = cells[column] ?? "";
+    if (!pupil) out.unknown.push(nis);
+    else if (!isScore(score)) out.invalid += 1;
+    else {
+      out.pupils += 1;
+      if (score) out.drafts = setScore(out.drafts, pupil, score);
+    }
+  }
+  return out;
+}

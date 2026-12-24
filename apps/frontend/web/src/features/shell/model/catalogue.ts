@@ -834,6 +834,16 @@ export const sections: readonly Section[] = [
     module: "learning",
     features: [
       {
+        key: "plans",
+        label: m.nav_plans,
+        icon: NotebookIcon,
+        route: "/lms/plans",
+        permission: "learning.plan",
+        flag: "learning.class_work",
+        classScoped: false,
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
         key: "classes",
         label: m.nav_classes,
         icon: MonitorIcon,
@@ -854,8 +864,10 @@ export const sections: readonly Section[] = [
         label: m.nav_assignments,
         icon: ClipboardTextIcon,
         route: "/lms/assignments",
-        permission: "learning.assignments",
-        lenses: ["kelola", "kelas"],
+        permission: "learning.assignment",
+        flag: "learning.class_work",
+        classScoped: false,
+        lenses: ["kelola", "pantau", "kelas"],
       },
       {
         key: "quizzes",

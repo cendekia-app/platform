@@ -64,6 +64,8 @@ import { Route as InstitutionSubjectsRouteImport } from "./routes/institution/su
 import { Route as InstitutionTeachingRouteImport } from "./routes/institution/teaching";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as IntegrationPrivacyRouteImport } from "./routes/integration/privacy";
+import { Route as LmsAssignmentsRouteImport } from "./routes/lms/assignments";
+import { Route as LmsPlansRouteImport } from "./routes/lms/plans";
 import { Route as MessagingAnnouncementsRouteImport } from "./routes/messaging/announcements";
 import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
@@ -373,6 +375,16 @@ const IntegrationPrivacyRoute = IntegrationPrivacyRouteImport.update({
   path: "/integration/privacy",
   getParentRoute: () => rootRouteImport,
 } as any);
+const LmsAssignmentsRoute = LmsAssignmentsRouteImport.update({
+  id: "/lms/assignments",
+  path: "/lms/assignments",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const LmsPlansRoute = LmsPlansRouteImport.update({
+  id: "/lms/plans",
+  path: "/lms/plans",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const MessagingAnnouncementsRoute = MessagingAnnouncementsRouteImport.update({
   id: "/messaging/announcements",
   path: "/messaging/announcements",
@@ -580,6 +592,8 @@ export interface FileRoutesByFullPath {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/lms/assignments": typeof LmsAssignmentsRoute;
+  "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -667,6 +681,8 @@ export interface FileRoutesByTo {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/lms/assignments": typeof LmsAssignmentsRoute;
+  "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -755,6 +771,8 @@ export interface FileRoutesById {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/lms/assignments": typeof LmsAssignmentsRoute;
+  "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -844,6 +862,8 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/lms/assignments"
+    | "/lms/plans"
     | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
@@ -931,6 +951,8 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/lms/assignments"
+    | "/lms/plans"
     | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
@@ -1018,6 +1040,8 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/lms/assignments"
+    | "/lms/plans"
     | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
@@ -1106,6 +1130,8 @@ export interface RootRouteChildren {
   InstitutionTeachingRoute: typeof InstitutionTeachingRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   IntegrationPrivacyRoute: typeof IntegrationPrivacyRoute;
+  LmsAssignmentsRoute: typeof LmsAssignmentsRoute;
+  LmsPlansRoute: typeof LmsPlansRoute;
   MessagingAnnouncementsRoute: typeof MessagingAnnouncementsRoute;
   MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
@@ -1525,6 +1551,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof IntegrationPrivacyRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/lms/assignments": {
+      id: "/lms/assignments";
+      path: "/lms/assignments";
+      fullPath: "/lms/assignments";
+      preLoaderRoute: typeof LmsAssignmentsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/lms/plans": {
+      id: "/lms/plans";
+      path: "/lms/plans";
+      fullPath: "/lms/plans";
+      preLoaderRoute: typeof LmsPlansRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/messaging/announcements": {
       id: "/messaging/announcements";
       path: "/messaging/announcements";
@@ -1794,6 +1834,8 @@ const rootRouteChildren: RootRouteChildren = {
   InstitutionTeachingRoute: InstitutionTeachingRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   IntegrationPrivacyRoute: IntegrationPrivacyRoute,
+  LmsAssignmentsRoute: LmsAssignmentsRoute,
+  LmsPlansRoute: LmsPlansRoute,
   MessagingAnnouncementsRoute: MessagingAnnouncementsRoute,
   MyAccountAppearanceRoute: MyAccountAppearanceRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
