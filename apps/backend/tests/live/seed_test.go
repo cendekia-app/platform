@@ -196,15 +196,17 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 	}
 
 	var homeroomStaff value.ID
-	for _, p := range []struct{ role, name, gender, position string }{
-		{"treasurer", "Budi Bendahara", "male", "treasurer"},
-		{"teller", "Tono Teller", "male", "administration"},
-		{"homeroom_teacher", "Wati Wali Kelas", "female", "teacher"},
-		{"principal", "Sri Kepala Sekolah", "female", "principal"},
-		{"teacher", "Tari Guru Mapel", "female", "teacher"},
+	// account names the sign-in where it differs from the role: a counsellor is a teacher by role.
+	for _, p := range []struct{ role, name, gender, position, account string }{
+		{"treasurer", "Budi Bendahara", "male", "treasurer", "treasurer"},
+		{"teller", "Tono Teller", "male", "administration", "teller"},
+		{"homeroom_teacher", "Wati Wali Kelas", "female", "teacher", "homeroom_teacher"},
+		{"principal", "Sri Kepala Sekolah", "female", "principal", "principal"},
+		{"teacher", "Tari Guru Mapel", "female", "teacher", "teacher"},
+		{"teacher", "Kemal Guru BK", "male", "counselor", "counselor"},
 	} {
 		staff := s.create(operator, out.units[0], "/people/staff", fmt.Sprintf(`{"fullName":%q,"gender":%q,"assignment":{"position":%q,"startsOn":%q}}`, p.name, p.gender, p.position, from(start, time.July, 1)))
-		member(account(p.role, "staff", &staff, &foundation), out.units[0], p.role, false)
+		member(account(p.account, "staff", &staff, &foundation), out.units[0], p.role, false)
 		if p.role == "homeroom_teacher" {
 			homeroomStaff = staff
 		}

@@ -91,12 +91,14 @@ the school can open.
 
 ## User experience
 
-- UX-001: "Perilaku" opens with the reports that still need a conclusion for those who conclude, and with their own for others.
+- UX-001: "Perilaku" opens with the reports that still need a conclusion: those a person may conclude, and their own.
 - UX-002: Reporting takes class, pupil, rule, day and a sentence. It works with one hand on a phone.
 - UX-003: The coach marks everybody present at once and changes the exceptions.
 - UX-004: Counselling pages say who can read them, because the person who writes needs to know.
 - UX-005: Words: Tata tertib, Catatan perilaku, Perlu ditindaklanjuti, Terbukti, Tidak terbukti, Dirujuk, Pembinaan, Prestasi,
   Ekstrakurikuler, Pembina, Konseling, Tindak lanjut.
+- UX-006: "Tata tertib" shows the rules and steps to all teaching staff. An operator or principal edits them as one document,
+  or pastes them from a spreadsheet.
 
 ## Contract
 
@@ -134,7 +136,8 @@ default. Without them an operation answers `affairs-off`; a writer without a sta
 `affairs-unavailable` says that another module failed.
 
 `listAffairsPupils` gives every teacher the names of the classes and, for one class, its pupils. A teacher on duty has to be able
-to report a pupil of another class.
+to report a pupil of another class. `open` on a class says whether the caller may open the records of its pupils, and `canRefer`
+on a report whether they may refer it, so the screen offers only what the server accepts.
 
 ## Data
 
