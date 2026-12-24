@@ -9,10 +9,12 @@ import {
   useReadPermission,
   useScopeUnit,
 } from "~/features/shell";
+import { useOpenedRecord } from "~/hooks";
 
 const path = "/people-data/students";
 function StudentsRoute() {
   const unit = useScopeUnit();
+  const opened = useOpenedRecord();
   const can = {
     list: useReadPermission("people.student.list"),
     read: useReadPermission("people.student.read"),
@@ -30,8 +32,9 @@ function StudentsRoute() {
   const guardians = useGuardianAccess(path);
   return (
     <StudentsPage
-      key={JSON.stringify([unit, can, guardians])}
+      key={JSON.stringify([unit, can, guardians, opened.key])}
       unit={unit}
+      opened={opened.id}
       can={can}
       guardians={guardians}
       more={unit && cards ? (student) => <PupilCards unit={unit} student={student} /> : undefined}

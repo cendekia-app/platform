@@ -142,4 +142,50 @@ describe("command search", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/finance/savings"));
     expect(router.state.location.search).toEqual({ unit });
   });
+
+  it("finds people and opens the one chosen, without the name reaching the address", async () => {
+    const { unit, repos } = school();
+    const find = vi.fn<NonNullable<typeof repos.people>["find"]>((_unit, kind) =>
+      kind === "staff"
+        ? Promise.reject(new Error("offline"))
+        : Promise.resolve(
+            kind === "student" ? [{ id: "s-1", name: "Siti Aminah", note: "0012" }] : [],
+          ),
+    );
+    const { router } = renderApp(`/?unit=${unit}`, {
+      ...repos,
+      people: { find },
+      shell: {
+        ...repos.shell,
+        getContext: async (active) => ({
+          ...(await repos.shell.getContext(active)),
+          access: {
+            roles: ["operator"],
+            readOnly: false,
+            permissions: ["student", "staff"].flatMap((kind) =>
+              ["list", "read"].map((act) => ({
+                key: `people.${kind}.${act}`,
+                relation: "all" as const,
+              })),
+            ),
+          },
+        }),
+      },
+    });
+    const { palette, input } = await openSearch();
+    fireEvent.change(input, { target: { value: "s" } });
+    fireEvent.change(input, { target: { value: "siti" } });
+    const siti = await palette.findByRole("option", { name: /Siti Aminah/ });
+    expect(await palette.findByRole("alert")).toHaveTextContent(m.shell_search_people_failed());
+    // Guardians are not this person's to read, and one letter is never sent.
+    expect(find.mock.calls.map(([, kind, term]) => [kind, term])).toEqual([
+      ["student", "siti"],
+      ["staff", "siti"],
+    ]);
+    fireEvent.click(siti);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/people-data/students"));
+    expect(router.state.location.href).toBe(`/people-data/students?unit=${unit}`);
+    expect(router.state.location.state.open).toBe("s-1");
+    expect(JSON.stringify(router.state.location.state)).not.toContain("Siti");
+  });
 });

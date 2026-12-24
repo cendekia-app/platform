@@ -30,7 +30,13 @@ import {
   type SavingsAccountsRepository,
 } from "~/features/savings-accounts";
 import { settingsApi, type SettingsRepository } from "~/features/settings";
-import { authenticatedShell, shellApi, type ShellRepository } from "~/features/shell";
+import {
+  authenticatedShell,
+  peopleFinderApi,
+  shellApi,
+  type PeopleFinder,
+  type ShellRepository,
+} from "~/features/shell";
 import { tellerApi, type TellerDepositRepository } from "~/features/teller";
 import { withdrawalApi, type WithdrawalRepository } from "~/features/withdrawals";
 import { env } from "~/lib/env";
@@ -53,6 +59,8 @@ export type Repositories = {
   approvals: ApprovalRepository;
   identity: typeof identityApi;
   shell: ShellRepository;
+  /** Absent in the demo, which searches pages only. */
+  people?: PeopleFinder;
   savings: SavingsRepository;
   tellerDeposits: TellerDepositRepository;
   dashboards: DashboardRepository;
@@ -73,6 +81,7 @@ export const apiRepositories: Repositories = {
   classSavings: null,
   identity: identityApi,
   shell: env.VITE_CLERK_PUBLISHABLE_KEY && !env.VITE_API_MOCK ? authenticatedShell : shellApi,
+  people: peopleFinderApi,
   savings: savingsApi,
   tellerDeposits: tellerApi,
   dashboards: dashboardsApi,

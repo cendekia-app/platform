@@ -1,6 +1,6 @@
 # 0027. Search and task inbox
 
-Status: Draft
+Status: Adopted for build under Fariz's delegation, 2026-12-24 (first slice: people search); awaiting his review
 Owner: Fariz
 Lane: 3
 Release: v0.4.0
@@ -910,6 +910,7 @@ one minute for the unit, then the over-cap attempt returns 429 and `Retry-After`
 
 ## Changes
 
+- 2026-12-24: First slice. The existing "Cari" box finds students, guardians and staff of the open unit next to pages, and opens the chosen record. It calls the owner modules' own list operations, which already check permission, relation and audit, instead of a new `search` operation (reason: no second place decides who may see a child). It searches while typing, from two characters after a 300 ms pause, shows five per kind, and keeps the typed name out of the address, query keys and browser history. The pages it opens receive an opaque ID. Names and NIS only; receipts, transactions, NISN, academic periods, paging and the 30-per-minute limit of NFR-003 are not built. Guardian search, a non-goal in the draft, is included because the office already has it on the guardians page.
 - 2026-12-05: First draft for EP-33, using the owner contracts and local school workflows.
 
 - 6 December 2026: declared contracts requested by later specs (0001, 0005, 0007, 0008, 0012, 0013).

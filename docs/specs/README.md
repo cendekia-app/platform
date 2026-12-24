@@ -33,7 +33,7 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0024   | [Admissions (SPMB)](0024-admissions-spmb.md)                                                   | v0.4.0         | EP-30                      | Adopted  |
 | 0025   | [Mobile app](0025-mobile-app.md)                                                               | v0.4.0         | EP-31                      | Draft    |
 | 0026   | [Digital cards](0026-digital-cards.md)                                                         | v0.4.0         | EP-32                      | Adopted  |
-| 0027   | [Search and task inbox](0027-search-and-task-inbox.md)                                         | v0.4.0         | EP-33                      | Draft    |
+| 0027   | [Search and task inbox](0027-search-and-task-inbox.md)                                         | v0.4.0         | EP-33                      | Adopted  |
 | 0028   | [Year rollover](0028-year-rollover.md)                                                         | v0.5.0         | EP-35                      | Adopted  |
 | 0029   | [Savings payout](0029-savings-payout.md)                                                       | v0.5.0         | EP-36                      | Adopted  |
 | 0030   | [Scale to 1,000 students and Help centre](0030-scale-and-help-centre.md)                       | v0.5.0         | EP-37, EP-23               | Draft    |
