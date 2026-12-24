@@ -624,6 +624,10 @@ These grants activate only with the requesting release and its feature and scope
 | `preschool.diary.update` | Release v0.6.0, for 0060 | — | — | — | own | — | — | — | — | Class it leads |
 | `preschool.observation.read` | Release v0.6.0, for 0060 | — | — | — | own | — | Y | — | — | Class it leads |
 | `preschool.observation.update` | Release v0.6.0, for 0060 | — | — | — | own | — | — | — | — | Class it leads; changes only their own |
+| `tahfizh.halaqah.read` | Release v0.6.0, for 0061 | Y | — | — | own | own | Y | — | — | Circles they teach |
+| `tahfizh.halaqah.update` | Release v0.6.0, for 0061 | Y | — | — | — | — | Y | — | — | |
+| `tahfizh.progress.read` | Release v0.6.0, for 0061 | — | — | — | own | own | Y | — | — | Circles they teach; also the class it leads; a guardian and a student for their own record (0061) |
+| `tahfizh.progress.update` | Release v0.6.0, for 0061 | — | — | — | own | own | Y | — | — | Circles they teach |
 
 ## Contract
 

@@ -168,6 +168,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	examFields(fields)
 	learningFields(fields)
 	preschoolFields(fields)
+	tahfizhFields(fields)
 	communicationFields(fields)
 	peopleFields(fields)
 	rosterFields(fields)
@@ -282,6 +283,15 @@ func preschoolFields(fields map[string][]string) {
 	fields["preschool.observation.create"] = []string{"aspects"}
 	fields["preschool.observation.update"] = []string{"aspects"}
 	fields["preschool.observation.discard"] = []string{"aspects"}
+}
+
+// tahfizhFields keeps counts, kinds and results; names of circles and notes stay out of the trail.
+func tahfizhFields(fields map[string][]string) {
+	fields["tahfizh.halaqah.create"] = []string{"pupils", "archived"}
+	fields["tahfizh.halaqah.update"] = []string{"pupils", "archived"}
+	fields["tahfizh.deposit.create"] = []string{"kind"}
+	fields["tahfizh.exam.create"] = []string{"passed"}
+	fields["tahfizh.goal.update"] = []string{"juz"}
 }
 
 // actor reads who acts from ctx: tenancy.ActorFrom, else the signed-in subject as staff. Console scope is a console

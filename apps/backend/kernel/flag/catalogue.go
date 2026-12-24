@@ -62,6 +62,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "exam.paper_exams", Module: "exam", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Question bank and exams on paper"},
 		{Key: "learning.class_work", Module: "learning", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Lesson plans, materials and assignments"},
 		{Key: "preschool.daily_care", Module: "preschool", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Pickup, daily notes and observations of a kindergarten"},
+		{Key: "tahfizh.progress", Module: "tahfizh", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Memorisation circles, deposits and juz exams"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
 		{Key: "billing.subscription_invoices", Module: "billing", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Cendekia bills the foundation for the months its units used"},
 		{Key: "access.student_accounts", Module: "access", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Students sign in and see their own record"},

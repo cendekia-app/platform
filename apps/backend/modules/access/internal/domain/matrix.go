@@ -489,4 +489,8 @@ var matrix = []Grant{
 	{Permission: "preschool.diary.update", Spec: "0060", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellNone, CellNone, CellNone, CellNone}, Note: "Class it leads"},
 	{Permission: "preschool.observation.read", Spec: "0060", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellNone, CellAll, CellNone, CellNone}, Note: "Class it leads"},
 	{Permission: "preschool.observation.update", Spec: "0060", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellNone, CellNone, CellNone, CellNone}, Note: "Class it leads; changes only their own"},
+	{Permission: "tahfizh.halaqah.read", Spec: "0061", Release: "v0.6.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Circles they teach"},
+	{Permission: "tahfizh.halaqah.update", Spec: "0061", Release: "v0.6.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
+	{Permission: "tahfizh.progress.read", Spec: "0061", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Circles they teach; also the class it leads; a guardian and a student for their own record (0061)"},
+	{Permission: "tahfizh.progress.update", Spec: "0061", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Circles they teach"},
 }
