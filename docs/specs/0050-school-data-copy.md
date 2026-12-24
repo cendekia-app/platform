@@ -35,7 +35,8 @@ that opens in a spreadsheet and that another system can load, and it can trust t
 - FR-001: When a principal asks for a copy, importer shall queue one archive of the unit's records and keep it for 24
   hours. The same key returns the same job.
 - FR-002: Importer shall read every file of one archive from one moment, and only the rows of the unit in the request.
-- FR-003: Before it writes a file, importer shall let finance compare journals, postings and balances. If they disagree, the
+- FR-003: Before it writes a file, importer shall let finance compare journals, postings and balances, and
+  the unpaid bills of each pupil with the pupil's receivable. If they disagree, the
   job fails with `books-mismatch` and no archive exists.
 - FR-004: Importer shall refuse a request for a copy, and a request for its download link, unless the caller proved who
   they are within the last ten minutes, by the second factor when the account has one.
@@ -114,5 +115,7 @@ storage and the hourly sweep of 0008 deletes it after 24 hours.
 
 ## Changes
 
+- 25 December 2026: the check also compares bills with receivables, savings balances come from the ledger, money records
+  name staff by ID, and `BACA-DULU.txt` says to import NISN and phone numbers as text.
 - 24 December 2026: taken out of 0021. It differs from 0021 in four points: the principal asks instead of the foundation's
   owner, the files are CSV only, the archive is not encrypted by itself, and uploaded originals are left out.

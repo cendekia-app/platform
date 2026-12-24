@@ -110,14 +110,17 @@ func (f *feeTx) checkRelief(ctx context.Context, r *reliefRecord, proposal, revo
 	if p.Status != "published" {
 		return a.FeeConflict
 	}
-	rule, err := f.rule(ctx, p.Kind, f.today, false, false)
-	if err != nil {
-		return err
+	// A relief is granted under one signed rule. Stopping it stays possible after the foundation signs a newer one.
+	if !revoke {
+		rule, err := f.rule(ctx, p.Kind, f.today, false, false)
+		if err != nil {
+			return err
+		}
+		if !proposal && (r.authority != rule.AuthorityRecordID || r.revision != rule.Revision) {
+			return a.FeeConflict
+		}
+		r.authority, r.revision = rule.AuthorityRecordID, rule.Revision
 	}
-	if !proposal && (r.authority != rule.AuthorityRecordID || r.revision != rule.Revision) {
-		return a.FeeConflict
-	}
-	r.authority, r.revision = rule.AuthorityRecordID, rule.Revision
 	child, err := f.Basis.Child(ctx, f.tx, r.StudentID, p.SchoolYearID, f.today)
 	if err != nil {
 		return err

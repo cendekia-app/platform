@@ -34,7 +34,7 @@ func TestFeeCorrectionReplacement(t *testing.T) {
 	if f.invoice(t, id).Balance != 150003 {
 		t.Fatal("allocation not restored")
 	}
-	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, in, nil, a.FeeConflict)
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, in, nil, a.FeePaymentHeld)
 	in.ReplacesPaymentID = &payment.ID
 	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, in, nil, nil)
 	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, in, nil, a.FeeConflict)

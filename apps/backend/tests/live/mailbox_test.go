@@ -13,8 +13,9 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 )
 
-// invitedRoles sign in with an address of their own and no account yet: the school has to invite them.
-var invitedRoles = []string{"guardian", "second_guardian", "student", "second_student", "tk_guardian", "tk_second_guardian", "mi_guardian", "mi_second_guardian"}
+// invitedRoles sign in with an address of their own and no account yet: a school has to invite them, or they ask to
+// join with one.
+var invitedRoles = []string{"guardian", "second_guardian", "student", "second_student", "applicant", "second_applicant", "tk_guardian", "tk_second_guardian", "mi_guardian", "mi_second_guardian"}
 
 const mailboxPath = "/_live/invitation"
 

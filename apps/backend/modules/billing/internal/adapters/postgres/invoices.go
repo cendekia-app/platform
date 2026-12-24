@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -125,6 +126,10 @@ WHERE invoice_id = $1 ORDER BY recorded_at, id`, id).Query(func(rows pgx.Rows) e
 	return out, nil
 }
 
+// onboardingBilled asks whether an invoice that still counts carries the onboarding fee of agreement $1.
+const onboardingBilled = `EXISTS (SELECT FROM billing.invoice i JOIN billing.invoice_line l ON l.invoice_id = i.id
+WHERE i.agreement_id = $1 AND i.cancelled_at IS NULL AND l.kind = 'onboarding')`
+
 func (r *Invoices) History(ctx context.Context, agreement value.ID) ([]value.Date, bool, error) {
 	var billed []value.Date
 	var onboarded bool
@@ -134,8 +139,7 @@ func (r *Invoices) History(ctx context.Context, agreement value.ID) ([]value.Dat
 			billed, err = pgx.CollectRows(rows, pgx.RowTo[value.Date])
 			return err //nolint:wrapcheck // History says what was read.
 		})
-		b.Queue(`SELECT EXISTS (SELECT FROM billing.invoice i JOIN billing.invoice_line l ON l.invoice_id = i.id
-WHERE i.agreement_id = $1 AND i.cancelled_at IS NULL AND l.kind = 'onboarding')`, agreement).QueryRow(func(row pgx.Row) error { return row.Scan(&onboarded) })
+		b.Queue("SELECT "+onboardingBilled, agreement).QueryRow(func(row pgx.Row) error { return row.Scan(&onboarded) })
 	})
 	if err != nil {
 		return nil, false, fmt.Errorf("read billed months: %w", err)
@@ -184,12 +188,32 @@ func (r *Invoices) Issue(ctx context.Context, in domain.Invoice, by, key string,
 			id = first
 			return nil
 		}
+		if err := stillAsPriced(ctx, tx, in); err != nil {
+			return err
+		}
 		if err := r.insert(ctx, tx, in, by, key); err != nil {
 			return err
 		}
 		return recordPlatformAudit(ctx, tx, r.Audit, rec)
 	})
 	return id, err
+}
+
+// stillAsPriced looks once more under the lock: the lines were priced before it, and another invoice may have taken a
+// month or the onboarding fee since.
+func stillAsPriced(ctx context.Context, tx pgx.Tx, in domain.Invoice) error {
+	var month, onboarded bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM billing.invoice_month WHERE agreement_id = $1 AND month = ANY($2)), `+onboardingBilled,
+		in.AgreementID, domain.Months(in.FromMonth, in.ToMonth)).Scan(&month, &onboarded); err != nil {
+		return fmt.Errorf("check billed months: %w", err)
+	}
+	if month {
+		return domain.ErrMonthBilled
+	}
+	if onboarded && slices.ContainsFunc(in.Lines, func(l domain.InvoiceLine) bool { return l.Kind == domain.LineOnboarding }) {
+		return domain.ErrUsageChanged
+	}
+	return nil
 }
 
 func (*Invoices) insert(ctx context.Context, tx pgx.Tx, in domain.Invoice, by, key string) error {

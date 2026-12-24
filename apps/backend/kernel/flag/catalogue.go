@@ -65,6 +65,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "tahfizh.progress", Module: "tahfizh", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Memorisation circles, deposits and juz exams"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
 		{Key: "billing.subscription_invoices", Module: "billing", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Cendekia bills the foundation for the months its units used"},
+		{Key: "billing.self_serve_signup", Module: "billing", Default: false, Client: false, RemoveBy: "v0.6.0", Description: "Schools see prices and ask to join"},
 		{Key: "access.student_accounts", Module: "access", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Students sign in and see their own record"},
 		{Key: "people.cards", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Identity cards for students and staff"},
 		{Key: "communication.family_messages", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Messages between guardians and homeroom teachers"},

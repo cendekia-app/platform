@@ -33,14 +33,14 @@ func NewPlans(pool *pgxpool.Pool, console db.ConsolePool, auditSvc audit.Service
 	return &Plans{pool: pool, console: console, audit: auditSvc}
 }
 
-const selectPlanCols = `id, code, name, term, rate_per_student_month, term_multiplier_bp, unit_floor_month, onboarding_fee, active, version`
+const selectPlanCols = `id, code, name, term, rate_per_student_month, term_multiplier_bp, unit_floor_month, onboarding_fee, active, published, version`
 
 func scanPlan(row pgx.Row) (domain.Plan, error) {
 	var p domain.Plan
 	err := row.Scan(
 		&p.ID, &p.Code, &p.Name, &p.Term,
 		&p.RatePerStudentMonth, &p.TermMultiplierBP,
-		&p.UnitFloorMonth, &p.OnboardingFee, &p.Active, &p.Version,
+		&p.UnitFloorMonth, &p.OnboardingFee, &p.Active, &p.Published, &p.Version,
 	)
 	if err != nil {
 		return domain.Plan{}, fmt.Errorf("scan plan: %w", err)
@@ -141,8 +141,8 @@ func (r *Plans) GetPlanByCode(ctx context.Context, code string) (domain.Plan, er
 const insertPlanSQL = `
 INSERT INTO billing.plan (
 	id, code, name, term, rate_per_student_month, term_multiplier_bp,
-	unit_floor_month, onboarding_fee, active, version, created_by, created_at, updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)`
+	unit_floor_month, onboarding_fee, active, published, version, created_by, created_at, updated_at
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)`
 
 func (r *Plans) CreatePlan(ctx context.Context, plan domain.Plan, createdBy string, now time.Time, rec domain.AuditRecord) (domain.Plan, error) {
 	err := inConsoleTx(ctx, r.console, func(tx pgx.Tx) error {
@@ -150,7 +150,7 @@ func (r *Plans) CreatePlan(ctx context.Context, plan domain.Plan, createdBy stri
 			plan.ID, plan.Code, plan.Name, plan.Term,
 			int64(plan.RatePerStudentMonth), plan.TermMultiplierBP,
 			int64(plan.UnitFloorMonth), int64(plan.OnboardingFee),
-			plan.Active, plan.Version, createdBy, now,
+			plan.Active, plan.Published, plan.Version, createdBy, now,
 		)
 		if err != nil {
 			var pe *pgconn.PgError
@@ -171,8 +171,8 @@ const updatePlanSQL = `
 UPDATE billing.plan
 SET name = $1, active = $2, term = $3, rate_per_student_month = $4,
     term_multiplier_bp = $5, unit_floor_month = $6, onboarding_fee = $7,
-    version = $8, updated_at = $9
-WHERE id = $10 AND version = $11`
+    version = $8, updated_at = $9, published = $10
+WHERE id = $11 AND version = $12`
 
 func (r *Plans) UpdatePlan(ctx context.Context, id value.ID, expectedVersion int32, next domain.Plan, now time.Time, rec domain.AuditRecord) (domain.Plan, error) {
 	err := inConsoleTx(ctx, r.console, func(tx pgx.Tx) error {
@@ -180,7 +180,7 @@ func (r *Plans) UpdatePlan(ctx context.Context, id value.ID, expectedVersion int
 			next.Name, next.Active, next.Term,
 			int64(next.RatePerStudentMonth), next.TermMultiplierBP,
 			int64(next.UnitFloorMonth), int64(next.OnboardingFee),
-			next.Version, now, id, expectedVersion,
+			next.Version, now, next.Published, id, expectedVersion,
 		)
 		if err != nil {
 			return fmt.Errorf("update plan: %w", err)

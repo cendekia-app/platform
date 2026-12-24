@@ -1,4 +1,5 @@
 import type { AssignmentLine } from "@cendekia/api-client/learning";
+import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { useState } from "react";
 
@@ -8,6 +9,7 @@ import type { Semester } from "~/api/semesters";
 import { CheckList } from "~/components/forms/check-list";
 
 import { learningApi } from "../hooks/learning-api";
+import { firstDays } from "../model/assignment-days";
 import { AssignmentForm } from "./assignment-form";
 
 /** Gives the same work to one or more classes; the semester follows from the day it is given. */
@@ -27,11 +29,13 @@ export function GiveSheet({
   const [teachingIds, choose] = useState<string[]>(() =>
     lessons.length === 1 ? lessons.map(({ id }) => id) : [],
   );
+  const [days] = useState(() => firstDays(semesters, formatIsoDate(new Date())));
   const oneSubject = new Set(lessons.map(({ subjectId }) => subjectId)).size === 1;
   return (
     <AssignmentForm
       title={m.lrn_give()}
       submit={m.lrn_give()}
+      text={days}
       send={async (key, text) => {
         if (!teachingIds.length) throw new FormError(m.lrn_give_no_class());
         const semester = semesters.find(

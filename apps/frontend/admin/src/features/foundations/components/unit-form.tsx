@@ -3,6 +3,7 @@ import {
   updateUnitIdentity,
   type CreateUnitRequestLevel,
   type CreateUnitRequestTimeZone,
+  type Institution,
   type UnitIdentifierCheck,
   type UnitSummary,
 } from "@cendekia/api-client/org";
@@ -29,6 +30,9 @@ const zones: Record<CreateUnitRequestTimeZone, () => string> = {
   "Asia/Jayapura": m.console_zone_wit,
 };
 
+/** What a school said about itself, to start the form with; its numbers are still looked up in the register. */
+export type UnitDraft = Pick<UnitSummary, "name" | "level" | "npsn" | "nsm">;
+
 /**
  * Adds a school or corrects its name and official numbers. A new or changed number needs a look in the official
  * register (0004 FR-027), so the check appears only when a number changed.
@@ -36,14 +40,20 @@ const zones: Record<CreateUnitRequestTimeZone, () => string> = {
 export function UnitForm({
   institution,
   unit,
+  draft,
+  institutions = [],
   onClose,
 }: {
   institution: string;
   unit?: UnitSummary;
+  draft?: UnitDraft;
+  /** Lets the person choose, starting with `institution`, when the foundation has more than one. */
+  institutions?: Institution[];
   onClose: () => void;
 }) {
-  const [npsn, setNpsn] = useState(unit?.npsn ?? "");
-  const [nsm, setNsm] = useState(unit?.nsm ?? "");
+  const start = unit ?? draft;
+  const [npsn, setNpsn] = useState(start?.npsn ?? "");
+  const [nsm, setNsm] = useState(start?.nsm ?? "");
   const changed = needsCheck({ npsn, nsm }, unit);
   return (
     <FormSheet
@@ -70,7 +80,7 @@ export function UnitForm({
             matchOptions(unit.version),
           );
         const body = {
-          institutionId: institution,
+          institutionId: text(form, "institutionId") ?? institution,
           name,
           level: text(form, "level") as CreateUnitRequestLevel,
           timeZone: text(form, "timeZone") as CreateUnitRequestTimeZone,
@@ -89,16 +99,27 @@ export function UnitForm({
               name="name"
               required
               maxLength={200}
-              defaultValue={unit?.name}
+              defaultValue={start?.name}
               placeholder={m.console_unit_example()}
             />
           </Field>
+          {institutions.length > 1 && (
+            <Field label={m.console_institution()} error={errors.institutionId}>
+              <Select
+                name="institutionId"
+                required
+                defaultValue={institution}
+                options={institutions.map(({ id, name }) => ({ value: id, label: name }))}
+              />
+            </Field>
+          )}
           {!unit && (
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <Field label={m.console_unit_level()} error={errors.level}>
                 <Select
                   name="level"
                   required
+                  defaultValue={draft?.level}
                   placeholder={m.group_prompt()}
                   options={Object.entries(levels).map(([value, label]) => ({ value, label }))}
                 />

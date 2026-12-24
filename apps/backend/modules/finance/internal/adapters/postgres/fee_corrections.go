@@ -17,7 +17,8 @@ const correctionSelect = `SELECT id,kind,coalesce(invoice_id,payment_id,session_
  ARRAY(SELECT r.id FROM fee_receipt r JOIN fee_adjustment x ON x.id=r.adjustment_id WHERE x.correction_id=c.id ORDER BY r.id),
  coalesce((SELECT i.title FROM fee_invoice i WHERE i.id=c.invoice_id),
   (SELECT string_agg(r.number,', ' ORDER BY r.id) FROM fee_receipt r LEFT JOIN fee_payment p ON p.id=r.payment_id WHERE r.payment_id=c.payment_id OR p.session_id=c.session_id OR r.contribution_id=c.contribution_id)),
- coalesce((SELECT i.student_id FROM fee_invoice i WHERE i.id=c.invoice_id),(SELECT p.student_id FROM fee_payment p WHERE p.id=c.payment_id))
+ coalesce((SELECT i.student_id FROM fee_invoice i WHERE i.id=c.invoice_id),(SELECT p.student_id FROM fee_payment p WHERE p.id=c.payment_id)),
+ ` + heldReceipt + ` AS held
  FROM fee_correction c`
 
 type correctionRecord struct {
@@ -28,7 +29,7 @@ type correctionRecord struct {
 
 func scanCorrection(row pgx.Row) (correctionRecord, error) {
 	var r correctionRecord
-	e := row.Scan(&r.ID, &r.Kind, &r.TargetID, &r.Amount, &r.Reason, &r.EvidenceReference, &r.Status, &r.Version, &r.CreatedAt, &r.DecisionReason, &r.subject, &r.staff, &r.ReceiptIDs, &r.TargetLabel, &r.student)
+	e := row.Scan(&r.ID, &r.Kind, &r.TargetID, &r.Amount, &r.Reason, &r.EvidenceReference, &r.Status, &r.Version, &r.CreatedAt, &r.DecisionReason, &r.subject, &r.staff, &r.ReceiptIDs, &r.TargetLabel, &r.student, &r.ReplaceReceiptID)
 	if len(r.ReceiptIDs) == 1 {
 		r.ReceiptID = &r.ReceiptIDs[0]
 	}
@@ -96,7 +97,7 @@ func (f *feeTx) listCorrections(ctx context.Context, q a.FeeCorrectionQuery) (an
 	if e != nil {
 		return nil, e
 	}
-	rows, e := f.tx.Query(ctx, correctionSelect+" WHERE ($1::text='' OR status=$1) AND ($2::uuid IS NULL OR id<$2) ORDER BY id DESC LIMIT $3", q.Status, optionalFeeID(cursor), q.Limit+1)
+	rows, e := f.tx.Query(ctx, correctionSelect+" WHERE ($1::text='' OR status=$1 OR $1='awaiting_replacement' AND "+heldReceipt+" IS NOT NULL) AND ($2::uuid IS NULL OR id<$2) ORDER BY id DESC LIMIT $3", q.Status, optionalFeeID(cursor), q.Limit+1)
 	if e != nil {
 		return nil, feeStorageError("list corrections", e)
 	}
@@ -250,42 +251,74 @@ func (f *feeTx) postCredit(ctx context.Context, r correctionRecord, day value.Da
 	}
 	return nil
 }
+
+// takenMoney is money a receipt was written for, as far as taking it back needs to know.
+type takenMoney struct {
+	journal, slip, custody value.ID
+	student, session       *value.ID
+	amount                 value.Rupiah
+	channel                string
+}
+
+// taken finds the money a correction takes back, unless it was taken back before.
+func (f *feeTx) taken(ctx context.Context, kind string, id value.ID) (takenMoney, error) {
+	sql := `SELECT p.journal_id,p.amount,p.student_id,p.session_id,p.channel,r.id,p.custody_account_id FROM fee_payment p JOIN fee_receipt r ON r.payment_id=p.id WHERE p.id=$1 AND p.origin='counter' AND NOT EXISTS(SELECT 1 FROM fee_adjustment x WHERE x.original_journal_id=p.journal_id)`
+	if kind == "contribution_reversal" {
+		sql = `SELECT p.journal_id,p.amount,NULL::uuid,NULL::uuid,p.channel,r.id,p.custody_account_id FROM fee_contribution p JOIN fee_receipt r ON r.contribution_id=p.id WHERE p.id=$1 AND NOT EXISTS(SELECT 1 FROM fee_adjustment x WHERE x.original_journal_id=p.journal_id)`
+	}
+	var t takenMoney
+	err := f.tx.QueryRow(ctx, sql, id).Scan(&t.journal, &t.amount, &t.student, &t.session, &t.channel, &t.slip, &t.custody)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return t, a.FeeConflict
+	}
+	if err != nil {
+		return t, feeStorageError("find the money taken", err)
+	}
+	return t, nil
+}
+
 func (f *feeTx) undo(ctx context.Context, r correctionRecord, id value.ID, day value.Date, apply bool) (value.Rupiah, error) {
-	var original, slip value.ID
-	var student, session *value.ID
-	var amount value.Rupiah
-	var channel string
-	sql := `SELECT p.journal_id,p.amount,p.student_id,p.session_id,p.channel,r.id FROM fee_payment p JOIN fee_receipt r ON r.payment_id=p.id WHERE p.id=$1 AND p.origin='counter' AND NOT EXISTS(SELECT 1 FROM fee_adjustment x WHERE x.original_journal_id=p.journal_id)`
-	if r.Kind == "contribution_reversal" {
-		sql = `SELECT p.journal_id,p.amount,NULL::uuid,NULL::uuid,p.channel,r.id FROM fee_contribution p JOIN fee_receipt r ON r.contribution_id=p.id WHERE p.id=$1 AND NOT EXISTS(SELECT 1 FROM fee_adjustment x WHERE x.original_journal_id=p.journal_id)`
+	t, err := f.taken(ctx, r.Kind, id)
+	if err != nil {
+		return 0, err
 	}
-	e := f.tx.QueryRow(ctx, sql, id).Scan(&original, &amount, &student, &session, &channel, &slip)
-	if errors.Is(e, pgx.ErrNoRows) {
-		return 0, a.FeeConflict
-	}
-	if e != nil {
-		return 0, feeStorageError("undo", e)
-	}
-	if session != nil && channel == "bank_transfer" && r.Kind != "payment_session_reversal" && (r.Reason == "duplicate_record" || r.Reason == "wrong_custody") {
+	if t.session != nil && t.channel == "bank_transfer" && r.Kind != "payment_session_reversal" && (r.Reason == "duplicate_record" || r.Reason == "wrong_custody") {
 		return 0, a.FeeError("session-reversal-required")
 	}
 	if !apply {
-		return amount, nil
+		return t.amount, nil
 	}
-	if student != nil {
-		tag, err := f.tx.Exec(ctx, `UPDATE fee_invoice_balance b SET balance=b.balance+l.amount,paid_amount=b.paid_amount-l.amount,version=b.version+1 FROM fee_payment_allocation l WHERE l.invoice_id=b.invoice_id AND l.payment_id=$1`, id)
-		if err != nil {
-			return 0, feeStorageError("undo", err)
-		}
-		if tag.RowsAffected() == 0 {
-			return 0, a.FeeConflict
+	if t.student != nil {
+		if err = f.owedAgain(ctx, id); err != nil {
+			return 0, err
 		}
 	}
-	j, e := f.book().Reverse(ctx, f.tx, original, "Fee correction "+r.Reason, day, ledger.Approval{CorrectionID: r.ID, RequestedBy: r.staff, ApprovedBy: f.c.Staff})
-	if e != nil {
-		return 0, e
+	if reallocates(r.Reason) {
+		if err = f.reallocate(ctx, r.ID, t.custody, t.amount, day); err != nil {
+			return 0, err
+		}
 	}
-	return amount, f.note(ctx, r, day, &original, j, amount, student, &slip, nil)
+	j, err := f.book().Reverse(ctx, f.tx, t.journal, "Fee correction "+r.Reason, day, ledger.Approval{CorrectionID: r.ID, RequestedBy: r.staff, ApprovedBy: f.c.Staff})
+	var short *ledger.InsufficientBalanceError
+	if errors.As(err, &short) {
+		return 0, a.FeeCashMoved
+	}
+	if err != nil {
+		return 0, err
+	}
+	return t.amount, f.note(ctx, r, day, &t.journal, j, t.amount, t.student, &t.slip, nil)
+}
+
+// owedAgain puts what a payment settled back on its bills.
+func (f *feeTx) owedAgain(ctx context.Context, payment value.ID) error {
+	tag, err := f.tx.Exec(ctx, `UPDATE fee_invoice_balance b SET balance=b.balance+l.amount,paid_amount=b.paid_amount-l.amount,version=b.version+1 FROM fee_payment_allocation l WHERE l.invoice_id=b.invoice_id AND l.payment_id=$1`, payment)
+	if err != nil {
+		return feeStorageError("undo", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return a.FeeConflict
+	}
+	return nil
 }
 func (f *feeTx) note(ctx context.Context, r correctionRecord, day value.Date, original *value.ID, j value.ID, amount value.Rupiah, student, slip, invoice *value.ID) error {
 	id := value.NewID()

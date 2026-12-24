@@ -43,8 +43,9 @@ func SavingsDatasets() []export.Dataset {
 	return []export.Dataset{
 		{
 			Name: "rekening-tabungan", Title: "Rekening tabungan", Tables: []string{"finance.savings_account"},
-			SQL: `SELECT id AS "ID tabungan", student_id AS "ID siswa", ledger_account_id AS "ID akun", balance AS "Saldo (Rp)", status AS "Status", frozen_reason AS "Alasan dibekukan", opened_on AS "Dibuka", closed_on AS "Ditutup", left_on AS "Siswa keluar pada"
-FROM finance.savings_account WHERE unit_id = tenancy.current_unit() ORDER BY created_at, id`,
+			SQL: `SELECT a.id AS "ID tabungan", a.student_id AS "ID siswa", a.ledger_account_id AS "ID akun", coalesce(l.balance, a.balance) AS "Saldo (Rp)", a.status AS "Status", a.frozen_reason AS "Alasan dibekukan", a.opened_on AS "Dibuka", a.closed_on AS "Ditutup", a.left_on AS "Siswa keluar pada"
+FROM finance.savings_account a LEFT JOIN finance.ledger_account l ON (l.unit_id, l.id) = (a.unit_id, a.ledger_account_id)
+WHERE a.unit_id = tenancy.current_unit() ORDER BY a.created_at, a.id`,
 		},
 		{
 			Name: "kartu-tabungan", Title: "Kartu tabungan", Tables: []string{"finance.savings_card"},
@@ -59,23 +60,23 @@ FROM finance.savings_entry WHERE unit_id = tenancy.current_unit() ORDER BY creat
 		{
 			Name: "setoran", Title: "Setoran tabungan", Tables: []string{"finance.deposit", "finance.deposit_line"},
 			SQL: `SELECT l.id AS "ID setoran", d.id AS "ID kumpulan", d.channel AS "Cara", d.class_group_id AS "ID kelas", d.posted_on AS "Tanggal", l.position AS "Baris", l.student_id AS "ID siswa", l.account_id AS "ID tabungan", l.journal_id AS "ID jurnal",
- l.amount AS "Nominal (Rp)", l.receipt_number AS "Nomor kuitansi", l.balance_after AS "Saldo sesudahnya (Rp)", l.status AS "Status", d.note AS "Catatan"
+ l.amount AS "Nominal (Rp)", l.receipt_number AS "Nomor kuitansi", l.balance_after AS "Saldo sesudahnya (Rp)", l.status AS "Status", d.note AS "Catatan", d.recorded_by AS "ID pencatat"
 FROM finance.deposit d JOIN finance.deposit_line l ON (l.unit_id, l.deposit_id) = (d.unit_id, d.id)
 WHERE d.unit_id = tenancy.current_unit() ORDER BY d.posted_on, d.id, l.position`,
 		},
 		{
 			Name: "koreksi-setoran", Title: "Koreksi setoran", Tables: []string{"finance.deposit_correction"},
-			SQL: `SELECT id AS "ID", deposit_line_id AS "ID setoran", original_amount AS "Nominal awal (Rp)", corrected_amount AS "Nominal benar (Rp)", reason AS "Alasan", status AS "Status", requested_at AS "Diajukan pada", decided_at AS "Diputuskan pada", decision_reason AS "Alasan keputusan", reversal_journal_id AS "ID jurnal pembatalan", adjustment_journal_id AS "ID jurnal penyesuaian", receipt_number AS "Nomor kuitansi"
+			SQL: `SELECT id AS "ID", deposit_line_id AS "ID setoran", original_amount AS "Nominal awal (Rp)", corrected_amount AS "Nominal benar (Rp)", reason AS "Alasan", status AS "Status", requested_at AS "Diajukan pada", decided_at AS "Diputuskan pada", decision_reason AS "Alasan keputusan", reversal_journal_id AS "ID jurnal pembatalan", adjustment_journal_id AS "ID jurnal penyesuaian", receipt_number AS "Nomor kuitansi", requested_by AS "ID pengaju", decided_by AS "ID pemutus"
 FROM finance.deposit_correction WHERE unit_id = tenancy.current_unit() ORDER BY requested_at, id`,
 		},
 		{
 			Name: "pengembalian-tabungan", Title: "Pengembalian tabungan", Tables: []string{"finance.payout"},
-			SQL: `SELECT id AS "ID", batch_id AS "ID jadwal", account_id AS "ID tabungan", student_id AS "ID siswa", reason AS "Alasan", amount AS "Nominal (Rp)", posting_date AS "Tanggal buku", journal_id AS "ID jurnal", receipt_number AS "Nomor kuitansi", guardian_id AS "ID wali", paid_at AS "Dibayar pada", closed_account AS "Tabungan ditutup"
+			SQL: `SELECT id AS "ID", batch_id AS "ID jadwal", account_id AS "ID tabungan", student_id AS "ID siswa", reason AS "Alasan", amount AS "Nominal (Rp)", posting_date AS "Tanggal buku", journal_id AS "ID jurnal", receipt_number AS "Nomor kuitansi", guardian_id AS "ID wali", paid_at AS "Dibayar pada", closed_account AS "Tabungan ditutup", paid_by AS "ID pembayar"
 FROM finance.payout WHERE unit_id = tenancy.current_unit() ORDER BY paid_at, id`,
 		},
 		{
 			Name: "jadwal-pengembalian", Title: "Jadwal pengembalian tabungan", Tables: []string{"finance.payout_batch", "finance.payout_batch_class"},
-			SQL: `SELECT b.id AS "ID jadwal", b.pay_on AS "Tanggal bayar", b.status AS "Status", c.class_group_id AS "ID kelas", b.requested_at AS "Diajukan pada", b.decided_at AS "Diputuskan pada", b.reason AS "Alasan"
+			SQL: `SELECT b.id AS "ID jadwal", b.pay_on AS "Tanggal bayar", b.status AS "Status", c.class_group_id AS "ID kelas", b.requested_at AS "Diajukan pada", b.decided_at AS "Diputuskan pada", b.reason AS "Alasan", b.requested_by AS "ID pengaju", b.decided_by AS "ID pemutus"
 FROM finance.payout_batch b LEFT JOIN finance.payout_batch_class c ON (c.unit_id, c.batch_id) = (b.unit_id, b.id)
 WHERE b.unit_id = tenancy.current_unit() ORDER BY b.requested_at, b.id, c.class_group_id`,
 		},
@@ -87,7 +88,7 @@ func WithdrawalDatasets() []export.Dataset {
 	return []export.Dataset{
 		{
 			Name: "penarikan", Title: "Penarikan dan potongan tabungan", Tables: []string{"finance.debit_request"},
-			SQL: `SELECT id AS "ID penarikan", kind AS "Jenis", batch_id AS "ID kumpulan", account_id AS "ID tabungan", student_id AS "ID siswa", purpose_id AS "ID tujuan", amount AS "Nominal (Rp)", status AS "Status", requested_at AS "Diajukan pada", decided_at AS "Diputuskan pada", posting_date AS "Tanggal buku", journal_id AS "ID jurnal", cancel_reason AS "Alasan batal", note AS "Catatan"
+			SQL: `SELECT id AS "ID penarikan", kind AS "Jenis", batch_id AS "ID kumpulan", account_id AS "ID tabungan", student_id AS "ID siswa", purpose_id AS "ID tujuan", amount AS "Nominal (Rp)", status AS "Status", requested_at AS "Diajukan pada", decided_at AS "Diputuskan pada", posting_date AS "Tanggal buku", journal_id AS "ID jurnal", cancel_reason AS "Alasan batal", note AS "Catatan", requested_by AS "ID pengaju"
 FROM finance.debit_request WHERE unit_id = tenancy.current_unit() ORDER BY requested_at, id`,
 		},
 		{
@@ -97,7 +98,7 @@ FROM finance.debit_batch WHERE unit_id = tenancy.current_unit() ORDER BY created
 		},
 		{
 			Name: "persetujuan-penarikan", Title: "Persetujuan wali atas penarikan", Tables: []string{"finance.debit_approval"},
-			SQL: `SELECT id AS "ID", request_id AS "ID penarikan", channel AS "Cara", decision AS "Keputusan", guardian_id AS "ID wali", decided_at AS "Diputuskan pada", receipt_number AS "Nomor kuitansi"
+			SQL: `SELECT id AS "ID", request_id AS "ID penarikan", channel AS "Cara", decision AS "Keputusan", guardian_id AS "ID wali", decided_at AS "Diputuskan pada", receipt_number AS "Nomor kuitansi", desk_staff_id AS "ID petugas"
 FROM finance.debit_approval WHERE unit_id = tenancy.current_unit() ORDER BY decided_at, id`,
 		},
 		{
@@ -112,7 +113,7 @@ FROM finance.purpose_event WHERE unit_id = tenancy.current_unit() ORDER BY at, i
 		},
 		{
 			Name: "pembayaran-potongan", Title: "Pembayaran hasil potongan", Tables: []string{"finance.purpose_payment"},
-			SQL: `SELECT id AS "ID", purpose_id AS "ID tujuan", amount AS "Nominal (Rp)", recipient AS "Penerima", reference AS "Referensi", status AS "Status", requested_at AS "Diajukan pada", decided_at AS "Diputuskan pada", posting_date AS "Tanggal buku", journal_id AS "ID jurnal"
+			SQL: `SELECT id AS "ID", purpose_id AS "ID tujuan", amount AS "Nominal (Rp)", recipient AS "Penerima", reference AS "Referensi", status AS "Status", requested_at AS "Diajukan pada", decided_at AS "Diputuskan pada", posting_date AS "Tanggal buku", journal_id AS "ID jurnal", requested_by AS "ID pengaju", decided_by AS "ID pemutus"
 FROM finance.purpose_payment WHERE unit_id = tenancy.current_unit() ORDER BY requested_at, id`,
 		},
 	}
@@ -129,12 +130,12 @@ WHERE h.unit_id = tenancy.current_unit() ORDER BY h.created_at, h.id, l.deposit_
 		},
 		{
 			Name: "hitungan-serah-terima", Title: "Hitungan serah terima", Tables: []string{"finance.handover_count"},
-			SQL: `SELECT id AS "ID", handover_id AS "ID serah terima", counted_amount AS "Nominal dihitung (Rp)", expected_amount AS "Nominal menurut catatan (Rp)", counted_at AS "Dihitung pada"
+			SQL: `SELECT id AS "ID", handover_id AS "ID serah terima", counted_amount AS "Nominal dihitung (Rp)", expected_amount AS "Nominal menurut catatan (Rp)", counted_at AS "Dihitung pada", counted_by AS "ID penghitung"
 FROM finance.handover_count WHERE unit_id = tenancy.current_unit() ORDER BY counted_at, id`,
 		},
 		{
 			Name: "koreksi-serah-terima", Title: "Koreksi serah terima", Tables: []string{"finance.handover_correction"},
-			SQL: `SELECT id AS "ID", handover_id AS "ID serah terima", deposit_line_id AS "ID setoran", old_amount AS "Nominal lama (Rp)", new_amount AS "Nominal baru (Rp)", reason AS "Alasan", journal_id AS "ID jurnal", created_at AS "Dicatat pada"
+			SQL: `SELECT id AS "ID", handover_id AS "ID serah terima", deposit_line_id AS "ID setoran", old_amount AS "Nominal lama (Rp)", new_amount AS "Nominal baru (Rp)", reason AS "Alasan", journal_id AS "ID jurnal", created_at AS "Dicatat pada", created_by AS "ID pencatat"
 FROM finance.handover_correction WHERE unit_id = tenancy.current_unit() ORDER BY created_at, id`,
 		},
 		{
@@ -144,22 +145,22 @@ FROM finance.cash_difference WHERE unit_id = tenancy.current_unit() ORDER BY cre
 		},
 		{
 			Name: "pelunasan-selisih", Title: "Pelunasan selisih kas", Tables: []string{"finance.shortage_settlement"},
-			SQL: `SELECT id AS "ID", difference_id AS "ID selisih", amount AS "Nominal (Rp)", business_date AS "Tanggal", journal_id AS "ID jurnal", note AS "Catatan"
+			SQL: `SELECT id AS "ID", difference_id AS "ID selisih", amount AS "Nominal (Rp)", business_date AS "Tanggal", journal_id AS "ID jurnal", note AS "Catatan", created_by AS "ID pencatat"
 FROM finance.shortage_settlement WHERE unit_id = tenancy.current_unit() ORDER BY created_at, id`,
 		},
 		{
 			Name: "pindah-kas", Title: "Pemindahan kas dan setor bank", Tables: []string{"finance.cash_transfer"},
-			SQL: `SELECT id AS "ID", kind AS "Jenis", from_account_id AS "ID akun asal", to_account_id AS "ID akun tujuan", amount AS "Nominal (Rp)", reference AS "Referensi", business_date AS "Tanggal", journal_id AS "ID jurnal"
+			SQL: `SELECT id AS "ID", kind AS "Jenis", from_account_id AS "ID akun asal", to_account_id AS "ID akun tujuan", amount AS "Nominal (Rp)", reference AS "Referensi", business_date AS "Tanggal", journal_id AS "ID jurnal", created_by AS "ID pencatat"
 FROM finance.cash_transfer WHERE unit_id = tenancy.current_unit() ORDER BY created_at, id`,
 		},
 		{
 			Name: "tutup-kas", Title: "Tutup kas", Tables: []string{"finance.day_close"},
-			SQL: `SELECT id AS "ID", business_date AS "Tanggal", status AS "Status", opening_amount AS "Saldo awal (Rp)", expected_amount AS "Saldo menurut catatan (Rp)", counted_amount AS "Saldo dihitung (Rp)", report_number AS "Nomor berita acara", difference_journal_id AS "ID jurnal selisih", locked_at AS "Dikunci pada", note AS "Catatan"
+			SQL: `SELECT id AS "ID", business_date AS "Tanggal", status AS "Status", opening_amount AS "Saldo awal (Rp)", expected_amount AS "Saldo menurut catatan (Rp)", counted_amount AS "Saldo dihitung (Rp)", report_number AS "Nomor berita acara", difference_journal_id AS "ID jurnal selisih", locked_at AS "Dikunci pada", note AS "Catatan", locked_by AS "ID pengunci"
 FROM finance.day_close WHERE unit_id = tenancy.current_unit() ORDER BY business_date, id`,
 		},
 		{
 			Name: "hitungan-tutup-kas", Title: "Hitungan tutup kas", Tables: []string{"finance.day_close_count"},
-			SQL: `SELECT id AS "ID", day_close_id AS "ID tutup kas", attempt AS "Hitungan ke", denominations::text AS "Pecahan", counted_amount AS "Nominal dihitung (Rp)", counted_at AS "Dihitung pada"
+			SQL: `SELECT id AS "ID", day_close_id AS "ID tutup kas", attempt AS "Hitungan ke", denominations::text AS "Pecahan", counted_amount AS "Nominal dihitung (Rp)", counted_at AS "Dihitung pada", counted_by AS "ID penghitung"
 FROM finance.day_close_count WHERE unit_id = tenancy.current_unit() ORDER BY day_close_id, attempt, id`,
 		},
 		{

@@ -65,8 +65,10 @@ func (f *feeTx) collect(ctx context.Context) (any, error) {
 	if e = a.ValidateFeeAllocations(m.amount, pupils, invoices); e != nil {
 		return nil, e
 	}
-	if e = f.custody(ctx, &m, "fee"); e != nil {
-		return nil, e
+	if m.replaces == nil {
+		if e = f.custody(ctx, &m, "fee"); e != nil {
+			return nil, e
+		}
 	}
 	if e = f.checkReplacement(ctx, &m, ids); e != nil {
 		return nil, e
@@ -90,11 +92,12 @@ func (f *feeTx) lockAllocations(ctx context.Context, pupils []a.FeePaymentSessio
 		if err != nil {
 			return nil, nil, feeStorageError("lock allocations", err)
 		}
-		kind := i.Kind
-		if kind == "opening_arrear" {
-			return nil, nil, a.FeeCustodyUnavailable
+		// An old debt was approved under the kind it had in the old books.
+		kind, opening := i.Kind, i.Kind == "opening_arrear"
+		if opening {
+			kind = i.FeeCode
 		}
-		if _, err = f.rule(ctx, kind, posted, true, false); err != nil {
+		if _, err = f.rule(ctx, kind, posted, true, opening); err != nil {
 			return nil, nil, err
 		}
 		pupil, err := f.Basis.Child(ctx, f.tx, i.StudentID, i.SchoolYearID, f.today)
@@ -148,12 +151,17 @@ func (f *feeTx) collectionDay(ctx context.Context, m *collection, day string) er
 	return e
 }
 func (m collection) checkChannel(received, today value.Date) error {
-	switch m.channel {
-	case "cash":
-		if received != today && m.replaces == nil || m.bank != nil || m.reference != nil || m.evidence != nil || m.checked != nil {
+	switch {
+	case m.replaces != nil:
+		// The first payment already says where the money is and which bank credit it came with.
+		if m.bank != nil || m.reference != nil || m.evidence != nil || m.checked != nil {
 			return a.FeeAllocationInvalid
 		}
-	case "bank_transfer":
+	case m.channel == "cash":
+		if received != today || m.bank != nil || m.reference != nil || m.evidence != nil || m.checked != nil {
+			return a.FeeAllocationInvalid
+		}
+	case m.channel == "bank_transfer":
 		return m.checkTransfer()
 	default:
 		return a.FeeAllocationInvalid
@@ -199,17 +207,6 @@ func (f *feeTx) reserveCredit(ctx context.Context, m *collection, stream string)
 	if err != nil || len(digest) != 32 {
 		return a.FeeError("bank-credit-unverified")
 	}
-	if m.replaces != nil {
-		var matches bool
-		err = f.tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM fee_payment p JOIN fee_bank_credit b ON b.id=p.bank_credit_id WHERE p.id=$1 AND b.bank_account_id=$2 AND b.credit_digest=$3)", *m.replaces, *m.bank, digest).Scan(&matches)
-		if err != nil {
-			return feeStorageError("reserve credit", err)
-		}
-		if !matches {
-			return a.FeeConflict
-		}
-		return nil
-	}
 	id := value.NewID()
 	tag, err := f.tx.Exec(ctx, `INSERT INTO fee_bank_credit(id,bank_account_id,credit_digest,verified_amount,verified_on,evidence_reference,verifier_subject,claim_owner)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(unit_id,bank_account_id,credit_digest) DO NOTHING`, id, *m.bank, digest, m.amount, m.received, *m.evidence, f.c.Subject, stream)
@@ -232,6 +229,11 @@ func (f *feeTx) postPupil(ctx context.Context, m collection, p a.FeePaymentSessi
 	j, e := b.Post(ctx, f.tx, ledger.Journal{Source: ledger.SourceFeePayment, SourceRef: out.ID, On: m.posted, RecordedBy: f.c.Staff, Postings: []ledger.Posting{{Account: m.account, Amount: p.Amount}, {Account: ar, Amount: -p.Amount}}})
 	if e != nil {
 		return out, e
+	}
+	if m.replaces != nil {
+		if e = f.reallocate(ctx, out.ID, m.account, -p.Amount, m.posted); e != nil {
+			return out, e
+		}
 	}
 	_, e = f.tx.Exec(ctx, `INSERT INTO fee_payment(id,channel,received_on,posted_on,recorder_subject,recorder_staff,custody_account_id,bank_credit_id,student_id,amount,session_id,journal_id,replaces_payment_id,origin) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'counter')`, out.ID, m.channel, m.received, m.posted, f.c.Subject, f.c.Staff, m.account, m.credit, p.StudentID, p.Amount, m.session, j, m.replaces)
 	if e != nil {

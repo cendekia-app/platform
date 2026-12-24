@@ -54,6 +54,7 @@ import {
   type FeeBillSelection,
   type FeePayment,
   type FeePaymentSessionCreate,
+  type FeePaymentSessionPupil,
   type FeePlan,
   type FeePlanCreate,
   type FeePlanPatch,
@@ -224,6 +225,22 @@ export async function recordPayment(unit: string, key: string, body: FeePaymentS
   );
   return [result.data as FeePayment];
 }
+/** Records the money of a corrected payment on other bills. It keeps the day, place and bank credit it came with. */
+export async function recordAgain(
+  unit: string,
+  key: string,
+  held: FeeReceipt,
+  { amount, allocations }: FeePaymentSessionPupil,
+) {
+  if (!held.receivedOn || !held.channel || held.channel === "online")
+    throw new Error("recordAgain");
+  const { channel, receivedOn, paymentId } = held;
+  const result = await recordFeePayment(
+    { channel, receivedOn, amount, allocations, replacesPaymentId: paymentId },
+    keyed(unit, key),
+  );
+  return result.data as FeePayment;
+}
 export const recordContribution = async (unit: string, key: string, body: FeeContributionCreate) =>
   (await recordFeeContribution(body, keyed(unit, key))).data as FeeReceipt;
 
@@ -246,7 +263,11 @@ export async function printReceipt(unit: string, id: string, number?: string) {
   openPdf(read(result, "getFeeReceipt"), `kuitansi-${(number ?? id).replaceAll("/", "-")}.pdf`);
 }
 
-export async function corrections(unit: string, status: FeeCorrection["status"], cursor?: string) {
+export async function corrections(
+  unit: string,
+  status: FeeCorrection["status"] | "awaiting_replacement",
+  cursor?: string,
+) {
   const result = await listFeeCorrections({ status, cursor, limit: pageSize }, scope(unit));
   if (result.status !== 200) throw new Error("listFeeCorrections");
   return result.data;

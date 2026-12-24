@@ -106,6 +106,8 @@ var feeProblems = map[application.FeeError]struct {
 	application.FeeForbidden:          {403, "Anda tidak punya akses"},
 	application.FeeUnauthorised:       {422, "Unit ini belum diizinkan memungut biaya tersebut"},
 	application.FeeHandoverOpen:       {409, "Setoran sebelumnya belum selesai dihitung"},
+	application.FeePaymentHeld:        {409, "Pembayaran yang dikoreksi pada tagihan ini belum dicatat ulang. Selesaikan dari menu Koreksi"},
+	application.FeeCashMoved:          {409, "Uang tunainya sudah disetor. Pembatalan hanya bisa selama uang masih di petugas penerima"},
 	application.FeeCashEmpty:          {422, "Belum ada uang tunai untuk disetor"},
 	application.FeeCustodyUnavailable: {409, "Kas atau rekening tujuan tidak tersedia"},
 }
