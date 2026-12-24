@@ -9,6 +9,8 @@ import { PlusIcon } from "@heroicons/react/20/solid";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { Facts, type Fact } from "~/components/display/fact-list";
+
 import { activePlans, decideRelief, reliefs } from "../hooks/fees-api";
 import type { Access } from "../model/access";
 import { periodText } from "../model/periods";
@@ -20,7 +22,6 @@ import {
   stopReasons,
 } from "../model/words";
 import { DecisionSheet } from "./decision-sheet";
-import { Facts, type Fact } from "./fee-facts";
 import { FeeList, useListView, useRefresh } from "./fee-list";
 import { ReliefForm } from "./relief-form";
 import { StopReliefSheet } from "./stop-relief-sheet";

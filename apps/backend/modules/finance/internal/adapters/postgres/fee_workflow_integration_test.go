@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
@@ -41,6 +42,7 @@ type feeFixture struct {
 	repo           *pgfees.FeeRepository
 	maker, checker a.FeeCommand
 	plan, student  value.ID
+	owner          *pgxpool.Pool
 }
 
 func newFees(t *testing.T) *feeFixture {
@@ -57,7 +59,7 @@ func newFees(t *testing.T) *feeFixture {
 	r := pgfees.NewSavingsRepository(p, clock)
 	r.Audit = feeAudit{}
 	rule := org.FeeAuthority{AuthorityRecordID: value.NewID(), Revision: 1, Ownership: "private", EducationStream: "sekolah", ReliefApproved: true, CustodyApproved: true, AllowedFeeKinds: []string{"spp"}, ValidFrom: value.Today(clock).AddDays(-300), ValidThrough: value.Today(clock).AddDays(300)}
-	return &feeFixture{ctx: ctx, repo: &pgfees.FeeRepository{SavingsRepository: r, Basis: feeBasis{rule}}, maker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, checker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, student: value.NewID()}
+	return &feeFixture{ctx: ctx, repo: &pgfees.FeeRepository{SavingsRepository: r, Basis: feeBasis{rule}}, maker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, checker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, student: value.NewID(), owner: d.Owner}
 }
 func (f *feeFixture) call(t *testing.T, c a.FeeCommand, op string, id value.ID, v int32, in, out any, want error) {
 	t.Helper()

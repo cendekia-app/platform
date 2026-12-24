@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { FormSheet } from "~/components/forms/form-sheet";
 
 import { bankAccounts, cash, deposits, recordDeposit } from "../hooks/fees-api";
 import type { Access } from "../model/access";
@@ -22,7 +23,6 @@ import { reference } from "../model/payment";
 import { shortDay } from "../model/periods";
 import { options, streams } from "../model/words";
 import { FeeList, useListView, useRefresh } from "./fee-list";
-import { FormSheet } from "./form-sheet";
 
 const columns: DataColumn[] = [
   { label: m.fee_deposit_ref(), main: true },

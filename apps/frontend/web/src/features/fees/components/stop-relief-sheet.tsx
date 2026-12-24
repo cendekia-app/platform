@@ -6,12 +6,13 @@ import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { FormSheet } from "~/components/forms/form-sheet";
+
 import { askToStop } from "../hooks/fees-api";
 import { reference } from "../model/payment";
 import { periodsOf, periodText } from "../model/periods";
 import { options, stopReasons } from "../model/words";
 import { EvidenceField } from "./evidence-field";
-import { FormSheet } from "./form-sheet";
 
 /** Asks to end a relief from a later bill on. Bills already issued keep what they were given. */
 export function StopReliefSheet({

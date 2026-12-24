@@ -3,9 +3,10 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 
+import { Facts, type Fact } from "~/components/display/fact-list";
+
 import { dayText } from "../model/periods";
 import { channels, receiptKinds } from "../model/words";
-import { Facts, type Fact } from "./fee-facts";
 
 /** The receipt as it is printed, so a screen reader and a phone get the same words as the paper. */
 export function ReceiptView({ receipt }: { receipt: FeeReceipt }) {

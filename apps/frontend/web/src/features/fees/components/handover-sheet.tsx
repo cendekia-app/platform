@@ -18,12 +18,13 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { Facts, type Fact } from "~/components/display/fact-list";
+import { FormSheet } from "~/components/forms/form-sheet";
+
 import { countCash, resolveCash } from "../hooks/fees-api";
 import type { Access } from "../model/access";
 import { dayText } from "../model/periods";
 import { handoverStates, streams } from "../model/words";
-import { Facts, type Fact } from "./fee-facts";
-import { FormSheet } from "./form-sheet";
 
 type Step = "count" | "resolve";
 

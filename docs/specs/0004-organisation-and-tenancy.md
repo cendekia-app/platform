@@ -872,6 +872,8 @@ keys from the caller. The regular 15-minute `DownloadURL` stays unchanged.
 
 #### Release v0.5.0, for 0028
 
+Superseded by the rewritten [0028](0028-year-rollover.md), whose Contract section is what is built.
+
 **Rollover stream.** `RolloverStream(ctx context.Context, tx pgx.Tx, id UnitID) (RolloverStream, error)` returns the approved registry
 route (`sekolah`, `madrasah`, `pesantren`), institutional identifier references, registered track eligibility and
 revision. NSPP is optional issued text, never inferred or constrained by an unverified issuer format. The owner

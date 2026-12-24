@@ -77,6 +77,7 @@ func TestLiveStack(t *testing.T) {
 	api := serveAPI(t, d, idp.keys)
 	school := seed(t, d, api, idp)
 	seeder{t, api, idp}.feeRule(school)
+	seedClosing(t, d, api, idp, &school)
 	roles := serveRoles(t, api, idp, school.accounts, dist)
 
 	if mode == "up" {

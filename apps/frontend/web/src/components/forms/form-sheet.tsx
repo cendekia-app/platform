@@ -12,7 +12,7 @@ import {
 import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { useId, type ReactNode } from "react";
 
-import { useCommand } from "../hooks/use-command";
+import { useCommand } from "./use-command";
 
 type Errors = Readonly<Record<string, string>>;
 

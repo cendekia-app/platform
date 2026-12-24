@@ -519,6 +519,16 @@ export const sections: readonly Section[] = [
         classScoped: false,
       },
       {
+        key: "promotion",
+        label: m.nav_promotion,
+        icon: TrendUpIcon,
+        route: "/people-data/promotion",
+        permission: "roster.rollover",
+        actions: ["roster.rollover.update", "roster.rollover.lock"],
+        flag: "roster.rollover",
+        lenses: ["kelola", "pantau"],
+      },
+      {
         key: "guardians",
         label: m.nav_guardians,
         icon: UsersThreeIcon,
@@ -659,14 +669,6 @@ export const sections: readonly Section[] = [
         icon: SwatchesIcon,
         route: "/curriculum/cocurricular",
         permission: "academic.cocurricular",
-        lenses: ["kelola", "pantau"],
-      },
-      {
-        key: "promotion",
-        label: m.nav_promotion,
-        icon: TrendUpIcon,
-        route: "/curriculum/promotion",
-        permission: "academic.promotion",
         lenses: ["kelola", "pantau"],
       },
       {

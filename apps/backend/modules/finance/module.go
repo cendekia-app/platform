@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
@@ -73,6 +74,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	fx.Provide(fx.Annotate(func(h *http.Savings) []export.Source {
 		return []export.Source{application.FeeExport{Fees: h.Fees}, application.FeeExport{Fees: h.Fees, Monthly: true}}
 	}, fx.ResultTags(`group:"export.sources,flatten"`))),
+	fx.Provide(fx.Annotate(func() roster.RolloverChecker { return rolloverMoney{} }, fx.ResultTags(`group:"roster.rollover_checks"`))),
 	fx.Provide(fx.Annotate(newActivationGuard, fx.ResultTags(`group:"entitlement.guards"`))),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
 	app.ProvideRoutes(func(h *http.Savings) app.Routes {
@@ -375,6 +377,30 @@ func (s *service) SavingsCleared(ctx context.Context, unit value.ID) (bool, erro
 }
 
 type activationGuard struct{ finance Service }
+
+// rolloverMoney tells the principal what pupils still have open when a school year closes (0028 FR-009).
+type rolloverMoney struct{}
+
+func (rolloverMoney) CheckRollover(ctx context.Context, tx pgx.Tx, cohort roster.RolloverCohort) ([]roster.RolloverCheck, error) {
+	savings, err := postgres.OpenSavings(ctx, tx, cohort.Graduates)
+	if err != nil {
+		return nil, err
+	}
+	fees, err := postgres.OpenFees(ctx, tx, slices.Concat(cohort.Graduates, cohort.Continuing))
+	if err != nil {
+		return nil, err
+	}
+	var out []roster.RolloverCheck
+	for _, c := range []struct {
+		code string
+		open postgres.OpenMoney
+	}{{"graduates_savings", savings}, {"unpaid_fees", fees}} {
+		if c.open.Pupils > 0 {
+			out = append(out, roster.RolloverCheck{Code: c.code, Severity: "warning", Count: c.open.Pupils, Total: &c.open.Total})
+		}
+	}
+	return out, nil
+}
 
 func newActivationGuard(s Service) entitlement.ActivationGuard { return activationGuard{s} }
 func (activationGuard) Module() string                         { return Name }

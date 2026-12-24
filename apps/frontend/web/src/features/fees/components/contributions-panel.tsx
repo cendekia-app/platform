@@ -7,10 +7,11 @@ import { PlusIcon } from "@heroicons/react/20/solid";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { FormSheet } from "~/components/forms/form-sheet";
+
 import { recordContribution } from "../hooks/fees-api";
 import type { Access } from "../model/access";
 import { useRefresh } from "./fee-list";
-import { FormSheet } from "./form-sheet";
 import { MoneySource, sourceBody, startSource } from "./money-source";
 import { ReceiptSheet } from "./receipt-sheet";
 import { ReceiptsPanel } from "./receipts-panel";

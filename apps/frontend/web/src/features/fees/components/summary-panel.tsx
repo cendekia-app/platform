@@ -11,11 +11,11 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { Facts } from "~/components/display/fact-list";
 
 import { monthly } from "../hooks/fees-api";
 import { dayText, monthsBetween, monthText } from "../model/periods";
 import { channels, kinds } from "../model/words";
-import { Facts } from "./fee-facts";
 import { Reconciliation } from "./reconciliation";
 
 const columns: DataColumn[] = [

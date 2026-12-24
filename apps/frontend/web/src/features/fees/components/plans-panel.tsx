@@ -27,14 +27,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { Facts } from "~/components/display/fact-list";
+import { Failure } from "~/components/forms/form-sheet";
+import { useCommand } from "~/components/forms/use-command";
+
 import { gradeLevels, movePlan, plans, schoolYears } from "../hooks/fees-api";
-import { useCommand } from "../hooks/use-command";
 import type { Access } from "../model/access";
 import { dueText, periodsOf, periodText, shortDay } from "../model/periods";
 import { kinds, planStates } from "../model/words";
-import { Facts } from "./fee-facts";
 import { FeeList, useListView, useRefresh } from "./fee-list";
-import { Failure } from "./form-sheet";
 import { PlanForm } from "./plan-form";
 
 type View = FeePlan["status"];

@@ -12,13 +12,13 @@ import { useState } from "react";
 
 import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { FormSheet } from "~/components/forms/form-sheet";
 
 import { changePlan, createPlan, gradeLevels, schoolYears } from "../hooks/fees-api";
 import { shortDay, splitTerms } from "../model/periods";
 import { draftOf, planBody, type PlanDraft, type PlanKind } from "../model/plan-form";
 import { kinds, options } from "../model/words";
 import { CheckList } from "./check-list";
-import { FormSheet } from "./form-sheet";
 
 const planKinds: PlanKind[] = ["spp", "admission", "reenrolment", "activity"];
 const days = Array.from({ length: 28 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));

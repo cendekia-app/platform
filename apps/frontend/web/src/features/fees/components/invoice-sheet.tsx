@@ -17,13 +17,13 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { Facts, type Fact } from "~/components/display/fact-list";
 
 import { invoice } from "../hooks/fees-api";
 import type { Access } from "../model/access";
 import { dayText, shortDay } from "../model/periods";
 import { channels } from "../model/words";
 import { CorrectionSheet } from "./correction-sheet";
-import { Facts, type Fact } from "./fee-facts";
 import { useRefresh } from "./fee-list";
 import { InvoiceBadge } from "./invoice-badge";
 import { ReceiptSheet } from "./receipt-sheet";

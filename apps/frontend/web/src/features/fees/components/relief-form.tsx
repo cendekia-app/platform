@@ -13,13 +13,13 @@ import { toast } from "sonner";
 import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { PersonPicker, type Found } from "~/components/directory/person-picker";
+import { FormSheet } from "~/components/forms/form-sheet";
 
 import { activePlans, findStudents, proposeRelief } from "../hooks/fees-api";
 import { reference } from "../model/payment";
 import { currentPeriod, periodsOf, periodText } from "../model/periods";
 import { options, reliefModes, reliefReasons } from "../model/words";
 import { EvidenceField } from "./evidence-field";
-import { FormSheet } from "./form-sheet";
 
 type Mode = FeeReliefTerms["mode"];
 

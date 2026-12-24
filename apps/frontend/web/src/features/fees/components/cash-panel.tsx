@@ -19,15 +19,15 @@ import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { Facts } from "~/components/display/fact-list";
+import { Failure } from "~/components/forms/form-sheet";
+import { useCommand } from "~/components/forms/use-command";
 import { useMyStaffId } from "~/hooks/use-my-staff-id";
 
 import { cash, handovers, submitCash } from "../hooks/fees-api";
-import { useCommand } from "../hooks/use-command";
 import type { Access } from "../model/access";
 import { streams } from "../model/words";
-import { Facts } from "./fee-facts";
 import { useRefresh } from "./fee-list";
-import { Failure } from "./form-sheet";
 import { HandoversPanel } from "./handovers-panel";
 
 const places: Record<FeeCashPocket["kind"], () => string> = {

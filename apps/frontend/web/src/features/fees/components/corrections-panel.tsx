@@ -5,11 +5,12 @@ import { Badge } from "@cendekia/ui/components/badge";
 import type { DataColumn } from "@cendekia/ui/components/data-list";
 import { useState } from "react";
 
+import { Facts } from "~/components/display/fact-list";
+
 import { corrections, decideCorrection } from "../hooks/fees-api";
 import type { Access } from "../model/access";
 import { correctionKinds, decisionReasons, proposalStates, reasonWords } from "../model/words";
 import { DecisionSheet } from "./decision-sheet";
-import { Facts } from "./fee-facts";
 import { FeeList, useListView, useRefresh } from "./fee-list";
 
 type View = FeeCorrection["status"];

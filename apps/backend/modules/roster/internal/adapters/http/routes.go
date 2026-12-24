@@ -145,6 +145,7 @@ func (h *Groups) RegisterContracts(c app.Contracts) {
 	h.registerGradeLevels(c)
 	h.registerClassGroups(c)
 	h.registerEnrolments(c)
+	h.registerRollovers(c)
 }
 
 func (h *Groups) registerCalendar(c app.Contracts) {

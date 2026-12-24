@@ -8,12 +8,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { FormError } from "~/api/errors";
+import { FormSheet } from "~/components/forms/form-sheet";
 
 import { proposeCorrection } from "../hooks/fees-api";
 import { reference } from "../model/payment";
 import { correctionKinds, options, reasonsFor, reasonWords } from "../model/words";
 import { EvidenceField } from "./evidence-field";
-import { FormSheet } from "./form-sheet";
 
 export type CorrectionTarget = {
   kind: FeeCorrectionCreate["kind"];

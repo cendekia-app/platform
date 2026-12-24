@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
 
 	"github.com/jackc/pgx/v5"
 
@@ -98,4 +99,18 @@ type FeeRoster interface {
 	FeePlacement(ctx context.Context, tx pgx.Tx, year SchoolYearID, student people.StudentID, on value.Date) (FeePlacement, error)
 	// FeeCandidates lists students placed at any time that year, by ID; no classes means all of them.
 	FeeCandidates(ctx context.Context, tx pgx.Tx, year SchoolYearID, classes []ClassGroupID, limit int32) ([]people.StudentID, error)
+}
+
+// RolloverCheck is one warning or blocker an owner reports on a year rollover (0028).
+type RolloverCheck = domain.RolloverCheck
+
+// RolloverCohort is who leaves and who stays when the next school year opens.
+type RolloverCohort struct {
+	Graduates, Continuing []people.StudentID
+}
+
+// RolloverChecker reads what the pupils still have open, in roster's transaction. It is registered in the group
+// "roster.rollover_checks", changes nothing, and fails when it cannot tell.
+type RolloverChecker interface {
+	CheckRollover(ctx context.Context, tx pgx.Tx, cohort RolloverCohort) ([]RolloverCheck, error)
 }

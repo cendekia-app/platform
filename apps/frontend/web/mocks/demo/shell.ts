@@ -116,6 +116,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "setting.policy.approve",
             "people.staff.list",
             "roster.enrolment.read",
+            "roster.rollover.create",
+            "roster.rollover.rollback",
             "audit.sensitive_read.read",
             "audit.entry.export",
             "attendance.monthly_report.read",
@@ -317,6 +319,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "finance.teller_deposit", enabled: true },
           { key: "attendance.daily_register", enabled: true },
           { key: "finance.fees", enabled: true },
+          { key: "roster.rollover", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };

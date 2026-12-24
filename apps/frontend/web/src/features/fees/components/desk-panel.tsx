@@ -15,14 +15,14 @@ import { useEffect, useRef, useState } from "react";
 
 import { errorMessage, FormError } from "~/api/errors";
 import { PersonPicker, type Found } from "~/components/directory/person-picker";
+import { Facts } from "~/components/display/fact-list";
+import { Failure } from "~/components/forms/form-sheet";
+import { useCommand } from "~/components/forms/use-command";
 
 import { findStudents, owedBy, recordPayment, student } from "../hooks/fees-api";
-import { useCommand } from "../hooks/use-command";
 import { amounts, fits, split, sum, type Edits } from "../model/payment";
 import { shortDay } from "../model/periods";
-import { Facts } from "./fee-facts";
 import { useRefresh } from "./fee-list";
-import { Failure } from "./form-sheet";
 import { MoneySource, sourceBody, startSource } from "./money-source";
 import { PrintButton } from "./print-button";
 import { TenderedCash } from "./tendered-cash";

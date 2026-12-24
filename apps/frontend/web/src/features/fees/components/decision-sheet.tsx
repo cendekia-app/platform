@@ -14,9 +14,10 @@ import {
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { useCommand } from "../hooks/use-command";
+import { Failure } from "~/components/forms/form-sheet";
+import { useCommand } from "~/components/forms/use-command";
+
 import { decisionReasons, options } from "../model/words";
-import { Failure } from "./form-sheet";
 
 const refusals = options(decisionReasons, [
   "evidence_insufficient",
