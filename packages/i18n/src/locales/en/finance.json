@@ -111,7 +111,7 @@
   "approvals_tab_purposes": "Purposes",
   "approvals_queue_title": "Queue",
   "approvals_queue_waiting": "{count} waiting",
-  "approvals_queue_empty": "Nothing waiting for a decision.",
+  "approvals_queue_empty": "No savings decisions waiting.",
   "approvals_status_approved": "Approved",
   "approvals_status_rejected": "Rejected",
   "approvals_fact_amount": "Amount",

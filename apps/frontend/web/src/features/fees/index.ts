@@ -1,3 +1,4 @@
+export { FeeDecisions } from "./components/fee-decisions";
 export {
   CashPage,
   ContributionsPage,

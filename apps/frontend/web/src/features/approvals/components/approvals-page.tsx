@@ -9,7 +9,7 @@ import { Tag } from "@cendekia/ui/components/tag";
 import { cn } from "@cendekia/ui/lib/utils";
 import { CheckCircleIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { PageMessage } from "~/components/states/page-message";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
@@ -30,15 +30,19 @@ export function ApprovalsPage({
   unit,
   kinds,
   canDecidePolicies,
+  elsewhere,
 }: {
   unit: string | null;
   kinds: readonly ApprovalKind[];
   canDecidePolicies: boolean;
+  /** What waits on the pages of other features. */
+  elsewhere?: ReactNode;
 }) {
   return (
     <Page className="wrap-anywhere">
       <PageHeader title={m.nav_approvals()} />
       {unit && canDecidePolicies && <PolicyNotice unit={unit} />}
+      {unit && elsewhere}
       {unit && kinds.length > 0 && <Inbox unit={unit} kinds={kinds} />}
       {unit && !kinds.length && (
         <Block>

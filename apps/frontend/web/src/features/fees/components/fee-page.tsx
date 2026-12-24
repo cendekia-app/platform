@@ -1,7 +1,8 @@
 import { m } from "@cendekia/i18n/messages";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
-import { useState, type ReactNode } from "react";
+import { useQueryState } from "nuqs";
+import type { ReactNode } from "react";
 
 import { PageMessage } from "~/components/states/page-message";
 
@@ -17,7 +18,7 @@ export function FeePage({
   unit: string | null;
   views: View[];
 }) {
-  const [chosen, setChosen] = useState<string>();
+  const [chosen, setChosen] = useQueryState("tab");
   const open = views.filter(({ shown }) => shown);
   const view = open.find(({ value }) => value === chosen) ?? open[0];
   return (
@@ -32,7 +33,7 @@ export function FeePage({
               <Segmented
                 label={m.fee_view()}
                 value={view.value}
-                onChange={setChosen}
+                onChange={(to) => void setChosen(to)}
                 options={open}
                 className="sm:justify-self-start"
               />

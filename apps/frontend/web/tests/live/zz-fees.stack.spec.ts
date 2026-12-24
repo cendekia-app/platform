@@ -176,8 +176,11 @@ for (const width of [360, 1280]) {
 
     const principal = await as(browser, "principal", width);
     const report = principal.getByRole("main");
-    await principal.goto(`/billing/receivables?unit=${unit}`);
-    await principal.getByRole("tab", { name: "Tunggakan awal" }).click();
+    await principal.goto(`/approvals?unit=${unit}`);
+    const open = report.getByRole("link", { name: "Buka Tunggakan awal" });
+    await expect(open).toBeVisible();
+    await shot(principal, width, "15-persetujuan");
+    await open.click();
     await report.getByRole("button", { name: new RegExp(`BUKU-${width}`) }).click();
     await expect(principal.getByRole("dialog").getByText(second!.name)).toBeVisible();
     await shot(principal, width, "14-tunggakan-putuskan");

@@ -2,11 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
 
 import { ApprovalsPage, type ApprovalKind } from "~/features/approvals";
+import { FeeDecisions } from "~/features/fees";
 import { useCanDecide } from "~/features/shell";
 import { useActiveUnit } from "~/hooks";
 
+import { useFeeAccess } from "./billing/-fee-access";
+
 function ApprovalsRoute() {
   const [unit] = useActiveUnit();
+  const fees = useFeeAccess("/billing/fees");
   const payment = useCanDecide("/savings/purpose-payments", "finance.purpose_payment.approve");
   const purpose = useCanDecide("/savings/purposes", "finance.purpose.approve");
   const correction = useCanDecide("/class-savings/history", "finance.correction.approve");
@@ -23,6 +27,7 @@ function ApprovalsRoute() {
       key={unit}
       unit={unit ?? null}
       kinds={kinds}
+      elsewhere={unit && <FeeDecisions unit={unit} can={fees} />}
       canDecidePolicies={useCanDecide("/configuration/policies", "setting.policy.approve")}
     />
   );
