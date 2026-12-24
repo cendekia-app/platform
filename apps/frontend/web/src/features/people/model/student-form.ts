@@ -24,7 +24,10 @@ export type Access = {
   graduate: boolean;
   withdraw: boolean;
   reinstate: boolean;
+  /** Absent where the school has no student accounts or the person may not look after them. */
+  account?: StudentAccountAccess;
 };
+export type StudentAccountAccess = { invite: boolean; end: boolean; recordConsent: boolean };
 export function initial(data?: Student) {
   return {
     fullName: data?.fullName ?? "",

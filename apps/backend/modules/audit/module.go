@@ -212,15 +212,18 @@ func admissionFields(fields map[string][]string) {
 	for _, action := range []string{"admission.application.create", "admission.application.review", "admission.application.convert"} {
 		fields[action] = []string{"number", "status", "from", "documentsSeen", "studentId"}
 	}
+	fields["admission.application.review"] = append(fields["admission.application.review"], "codeRenewed")
+	fields["admission.portal.update"] = []string{"address", "published"}
 	fields["admission.ranking.preview"] = []string{"status", "rows", "offerUntil", "tieBroken"}
 	fields["admission.ranking.publish"] = []string{"status", "rows", "offerUntil", "tieBroken", "number", "from", "documentsSeen"}
 }
 
-// communicationFields keeps who an announcement was for; its text stays out of the trail.
+// communicationFields keeps who an announcement was for; and who wrote a message; the text stays out of the trail.
 func communicationFields(fields map[string][]string) {
 	for _, op := range []string{"create", "update", "publish", "withdraw"} {
 		fields["communication.announcement."+op] = []string{"audience", "status"}
 	}
+	fields["communication.message.create"] = []string{"author"}
 }
 
 // gradingFields keeps the counts and states of subjects, scores and reports; names, scores and texts stay redacted.
@@ -289,8 +292,8 @@ func actor(ctx context.Context) (application.Actor, error) {
 	case tenancy.IsConsoleIdentity(ctx) || tenancy.IsConsole(ctx) && !tenancy.HasTenantOrigin(ctx):
 		// A tenant scope wins over the console flag: the entry is staff work in that unit.
 		out.Kind = "console"
-	case a.Role == "guardian":
-		out.Kind = "guardian"
+	case a.Role == "guardian", a.Role == "student":
+		out.Kind = a.Role
 	default:
 		out.Kind = "staff"
 	}

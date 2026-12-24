@@ -41,7 +41,7 @@ const Name = "grading"
 
 // Module is the grading module. Everything it serves stays behind academic.ReportsFlag.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"academic", "access", "attendance", "audit", "entitlement", "org", "people", "roster"}},
-	fx.Provide(fx.Private, newService, http.NewHandler),
+	fx.Provide(fx.Private, newService, newFamily, http.NewHandler),
 	fx.Provide(fx.Annotate(func(s *application.Service) []export.Source {
 		return []export.Source{application.ScoreExport{Service: s}}
 	},
@@ -270,4 +270,30 @@ func (unreported) CheckRollover(ctx context.Context, tx pgx.Tx, cohort roster.Ro
 		return nil, err
 	}
 	return []roster.RolloverCheck{{Code: "reports_unpublished", Severity: "warning", Count: n}}, nil
+}
+
+// newFamily returns nil without a database, like newService.
+func newFamily(in storage, owners sources, clock value.Clock) *application.Family {
+	if in.Pool == nil {
+		return nil
+	}
+	return &application.Family{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: familySchool{school{sources: owners, clock: clock, audit: in.Audit}}}
+}
+
+// familySchool implements application.FamilySchool; it logs reads the way staff reads are logged.
+type familySchool struct{ school }
+
+func (f familySchool) Open(ctx context.Context) (value.ID, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || !scope.Family() || f.Flags == nil {
+		return value.ID{}, domain.ErrOff
+	}
+	on, err := f.Flags.Enabled(ctx, academic.ReportsFlag, scope.Unit, false)
+	if err != nil {
+		return value.ID{}, fmt.Errorf("read report flag: %w", err)
+	}
+	if !on {
+		return value.ID{}, domain.ErrOff
+	}
+	return scope.Child, nil
 }

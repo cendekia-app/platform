@@ -1,7 +1,7 @@
 import type { JournalLesson, JournalWeek, Timetable } from "@cendekia/api-client/academic";
 import { describe, expect, it } from "vitest";
 
-import { mondayOf, weekName } from "~/lib/week";
+import { mondayOf, daySpan } from "~/lib/week";
 
 import { dayGroups, daysName, part, planFits, planOf, timed, withPlan } from "./hours";
 import { byDay, canWriteOn, missing, perTeacher } from "./journal";
@@ -165,6 +165,6 @@ describe("journals", () => {
   it("finds the week of a day", () => {
     expect(mondayOf("2027-02-14")).toBe("2027-02-08");
     expect(mondayOf("2027-02-08")).toBe("2027-02-08");
-    expect(weekName("2027-02-08", "2027-02-14")).toBe("8–14 Feb 2027");
+    expect(daySpan("2027-02-08", "2027-02-14")).toBe("8–14 Feb 2027");
   });
 });

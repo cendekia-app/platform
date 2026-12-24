@@ -6,19 +6,30 @@ import { signInLook } from "@cendekia/ui/lib/sign-in-look";
 import { ClerkProvider } from "@clerk/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { LazyMotion, MotionConfig } from "motion/react";
-import { type ReactNode } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 
 import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import { invitation } from "~/entry-invitation";
-import { AcceptInvitation } from "~/features/family-portal";
+import { InvitationPage } from "~/features/family-portal";
 import { Entry, Session } from "~/features/identity";
+import { familyAdmission } from "~/lib/admission-paths";
 import { env } from "~/lib/env";
-import { invitationPath } from "~/lib/portal-paths";
+import { invitedTo } from "~/lib/portal-paths";
 
 import { RepositoriesProvider } from "./repositories";
 
 configureApi({ baseUrl: env.VITE_API_URL });
+
+/** Pages a family opens without an account, loaded only for them. */
+const ApplyPage = lazy(async () => {
+  const { ApplyPage: page } = await import("~/features/admission");
+  return { default: page };
+});
+const FollowPage = lazy(async () => {
+  const { FollowPage: page } = await import("~/features/admission");
+  return { default: page };
+});
 
 const entries = new Set([
   "/sign-in",
@@ -44,7 +55,9 @@ export function Providers({
   repositories?: Repositories;
   children: ReactNode;
 }) {
-  const key = env.VITE_API_MOCK ? undefined : env.VITE_CLERK_PUBLISHABLE_KEY;
+  const admission = familyAdmission(window.location.pathname);
+  const key = env.VITE_API_MOCK || admission ? undefined : env.VITE_CLERK_PUBLISHABLE_KEY;
+  const invited = invitedTo(window.location.pathname);
   const content = (
     <QueryClientProvider client={queryClient}>
       <LazyMotion features={loadMotion} strict>
@@ -52,14 +65,22 @@ export function Providers({
           <RepositoriesProvider repositories={repositories}>
             {key ? (
               <Session
-                guardianInvitation={(entry) => (
-                  <AcceptInvitation token={invitation?.token} {...entry} />
-                )}
+                portalInvitation={(entry) =>
+                  invited && <InvitationPage who={invited} token={invitation?.token} {...entry} />
+                }
               >
                 {children}
               </Session>
-            ) : window.location.pathname === invitationPath ? (
-              <AcceptInvitation token={invitation?.token} />
+            ) : admission ? (
+              <Suspense>
+                {admission.page === "apply" ? (
+                  <ApplyPage address={admission.address} />
+                ) : (
+                  <FollowPage />
+                )}
+              </Suspense>
+            ) : invited ? (
+              <InvitationPage who={invited} token={invitation?.token} />
             ) : entries.has(window.location.pathname) ? (
               <Entry />
             ) : (

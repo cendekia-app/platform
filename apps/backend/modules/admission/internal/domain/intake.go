@@ -140,6 +140,9 @@ func (i Intake) Accepts(day value.Date) error {
 	return nil
 }
 
+// OnlineRoom is how many submissions of a wave may wait at once (0039/BR-003).
+func (i Intake) OnlineRoom() int { return max(200, 20*int(i.Seats)) }
+
 // Decidable reports whether a decision may be proposed on a day. An order that compares everyone needs everyone.
 func (i Intake) Decidable(day value.Date) error {
 	switch {

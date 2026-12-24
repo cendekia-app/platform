@@ -22,6 +22,10 @@ export type Access = {
   /** Approve or return a proposal, and turn a family down. */
   decide: boolean;
   enrol: boolean;
+  /** Families can apply online here (spec 0039). */
+  online: boolean;
+  /** Open or close the public page. */
+  page: boolean;
 };
 
 type Label = { label: () => string; tone: BadgeTone };

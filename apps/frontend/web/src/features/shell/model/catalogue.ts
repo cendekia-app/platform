@@ -740,7 +740,8 @@ export const sections: readonly Section[] = [
         label: m.nav_absence_requests,
         icon: TrayIcon,
         route: "/attendance/leave",
-        permission: "attendance.correction_request",
+        permission: "attendance.leave_notice",
+        flag: "attendance.leave_notices",
         lenses: ["kelola", "pantau", "kelas"],
       },
       {
@@ -1662,6 +1663,8 @@ export const sections: readonly Section[] = [
         icon: ChatsCircleIcon,
         route: "/messaging/inbox",
         permission: "communication.thread",
+        actions: ["communication.message.create"],
+        flag: "communication.family_messages",
         lenses: ["kelola", "pantau", "kelas", "pribadi"],
       },
       {

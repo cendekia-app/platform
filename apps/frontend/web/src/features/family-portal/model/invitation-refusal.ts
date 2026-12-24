@@ -9,7 +9,7 @@ const over = new Set([
 ]);
 
 /**
- * What a refused invitation asks of the guardian: a new invitation, the invited address, or, with the server's own
+ * What a refused invitation asks of the invited person: a new invitation, the invited address, or, with the server's own
  * sentence, another try. Undefined when nobody refused it and the same try may work later.
  */
 export function invitationRefusal(error: unknown) {

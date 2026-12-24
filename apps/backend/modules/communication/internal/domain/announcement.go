@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -66,12 +65,7 @@ type Announcement struct {
 // Clean trims what a person typed and checks it. The body keeps its line breaks and loses everything invisible.
 func (a Announcement) Clean() (Announcement, error) {
 	a.Title = strings.Join(strings.Fields(a.Title), " ")
-	a.Body = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)) {
-			return -1
-		}
-		return r
-	}, a.Body))
+	a.Body = cleanText(a.Body)
 	switch n := utf8.RuneCountInString(a.Title); {
 	case n < 3 || n > 120:
 		return a, &FieldError{"body.title", "Judul berisi 3 sampai 120 karakter"}

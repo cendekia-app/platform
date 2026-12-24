@@ -53,6 +53,7 @@ func DefaultDefinitions() []Definition {
 	return []Definition{
 		{Key: "finance.fees", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Student fee writes"},
 		{Key: "admission.office", Module: "admission", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Run an intake at the front office"},
+		{Key: "admission.online", Module: "admission", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Families apply online with a code"},
 		{Key: "roster.rollover", Module: "roster", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Prepare and open the next school year"},
 		{Key: "org.fee_authority_approval", Module: "org", Default: false, Client: false, RemoveBy: "v0.4.0", Description: "Console staff put a school's signed fee rule in force"},
 		{Key: "grading.report_cards", Module: "grading", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Rollout subjects, scores and report cards"},
@@ -62,12 +63,15 @@ func DefaultDefinitions() []Definition {
 		{Key: "learning.class_work", Module: "learning", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Lesson plans, materials and assignments"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
 		{Key: "billing.subscription_invoices", Module: "billing", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Cendekia bills the foundation for the months its units used"},
+		{Key: "access.student_accounts", Module: "access", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Students sign in and see their own record"},
 		{Key: "people.cards", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Identity cards for students and staff"},
+		{Key: "communication.family_messages", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Messages between guardians and homeroom teachers"},
 		{Key: "communication.announcements", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Announcements for staff, the school and classes"},
 		{Key: "finance.guardian_fee_web", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Verified guardian fee access"},
 		{Key: "finance.gateway_applied_refunds", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Confirmed full fee refunds"},
 
 		{Key: "attendance.daily_register", Module: "attendance", Default: false, Client: true, RemoveBy: "v0.5.0", Description: "Rollout daily class attendance and monthly recaps"},
+		{Key: "attendance.leave_notices", Module: "attendance", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians tell the school that a child is sick or away"},
 		{Key: "finance.teller_deposit", Module: "finance", Default: false, Client: true, RemoveBy: "v0.3.0", Description: "Rollout individual teller deposit collection"},
 		{Key: "finance.cash_custody", Module: "finance", Default: false, Client: true, RemoveBy: "v0.3.0", Description: "Rollout cash custody accounts and handovers"},
 		{Key: "finance.day_close", Module: "finance", Default: false, Client: true, RemoveBy: "v0.3.0", Description: "Rollout daily cash close and blind recount"},

@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { acceptInvitation, inspectInvitation } from "../hooks/portal-api";
-import { AcceptInvitation } from "./accept-invitation";
+import { InvitationPage } from "./invitation-page";
 
 vi.mock("../hooks/portal-api", () => ({
   acceptInvitation: vi.fn<typeof acceptInvitation>(),
@@ -22,7 +22,7 @@ const open = (status: "pending" | "revoked" = "pending", token: string | undefin
   const client = new QueryClient();
   render(
     <QueryClientProvider client={client}>
-      <AcceptInvitation token={token} />
+      <InvitationPage who="guardian" token={token} />
     </QueryClientProvider>,
   );
   return client;
@@ -85,10 +85,35 @@ it("repeats the server's reason when the invitation cannot be shown", async () =
   );
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <AcceptInvitation token="t" />
+      <InvitationPage who="guardian" token="t" />
     </QueryClientProvider>,
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Aktifkan verifikasi dua langkah untuk melanjutkan",
   );
+});
+
+it("asks a student for a complete date of birth and sends it once", async () => {
+  vi.mocked(inspectInvitation).mockResolvedValue({
+    status: "pending",
+    unitName: "SD Contoh",
+    maskedEmail: "m***@example.test",
+    expiresAt: "2099-01-01T00:00:00Z",
+  });
+  refuse(422, "birth-date-incorrect", "Tanggal lahir tidak cocok. Sisa 4 percobaan.");
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <InvitationPage who="student" token="t" />
+    </QueryClientProvider>,
+  );
+  const birth = await screen.findByLabelText("Tanggal lahir");
+  const send = screen.getByRole("button", { name: "Buka data saya" });
+  fireEvent.change(birth, { target: { value: "0204" } });
+  fireEvent.click(send);
+  expect(screen.getByRole("alert")).toHaveTextContent("Isi tanggal lahir lengkap");
+  expect(acceptInvitation).not.toHaveBeenCalled();
+  fireEvent.change(birth, { target: { value: "02/04/2016" } });
+  fireEvent.click(send);
+  expect(await screen.findByText("Tanggal lahir tidak cocok. Sisa 4 percobaan.")).toBeVisible();
+  expect(acceptInvitation).toHaveBeenCalledExactlyOnceWith("student", "t", "2016-04-02");
 });

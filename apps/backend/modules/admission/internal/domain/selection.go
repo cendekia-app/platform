@@ -54,7 +54,9 @@ func compare(o Order) func(a, b Application) int {
 		return func(a, b Application) int { return cmp.Compare(*b.Score, *a.Score) }
 	case ByNumber:
 	}
-	return func(a, b Application) int { return cmp.Compare(a.Number, b.Number) }
+	return func(a, b Application) int {
+		return cmp.Or(a.AppliedAt().Compare(b.AppliedAt()), cmp.Compare(a.Number, b.Number))
+	}
 }
 
 // Rank orders the ready applications of a wave and says who gets a seat (FR-005). An equal rank across the last seat

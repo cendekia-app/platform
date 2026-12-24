@@ -26,7 +26,7 @@ key set: the test signs tokens itself (`apps/backend/tests/live/identity_test.go
 In a spec, `asRole(browser, "treasurer", { width: 360 })` from `./stack` returns a signed-in page. Add
 `?unit=` to deep links, as the app's own links do.
 
-`guardian` and `second_guardian` have a verified address (`<role>@example.test`) and no account until a school invites
+`guardian`, `second_guardian`, `student` and `second_student` have a verified address (`<role>@example.test`) and no account until a school invites
 them. `GET /_live/invitation?email=` on any origin returns the newest invitation link sent to that address.
 
 Not included: notification delivery and file storage.

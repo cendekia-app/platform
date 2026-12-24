@@ -1,6 +1,111 @@
 # Generated from the Go code by `api openapi`. Do not edit.
 components:
   schemas:
+    ChildAttendance:
+      additionalProperties: false
+      description: The child's days of the newest semester with a register.
+      properties:
+        alpa:
+          format: int64
+          maximum: 200
+          minimum: 0
+          type: integer
+        days:
+          description: Newest first. A day without a register is absent from the list.
+          items:
+            $ref: "#/components/schemas/ChildDay"
+          maxItems: 200
+          type: array
+        hadir:
+          format: int64
+          maximum: 200
+          minimum: 0
+          type: integer
+        izin:
+          format: int64
+          maximum: 200
+          minimum: 0
+          type: integer
+        late:
+          description: Included in hadir.
+          format: int64
+          maximum: 200
+          minimum: 0
+          type: integer
+        sakit:
+          format: int64
+          maximum: 200
+          minimum: 0
+          type: integer
+        unexplained:
+          description: Recent alpa days this guardian has not explained with a leave notice, newest first. Empty for a student.
+          items:
+            format: date
+            maxLength: 10
+            type: string
+          maxItems: 15
+          type: array
+      required:
+        - hadir
+        - sakit
+        - izin
+        - alpa
+        - late
+        - days
+        - unexplained
+      type: object
+    ChildDay:
+      additionalProperties: false
+      description: The child's mark on one school day.
+      properties:
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        late:
+          type: boolean
+        status:
+          enum:
+            - hadir
+            - sakit
+            - izin
+            - alpa
+          maxLength: 5
+          type: string
+      required:
+        - day
+        - status
+        - late
+      type: object
+    ChildLeaveNotices:
+      additionalProperties: false
+      description: The caller's own leave notices about the child, newest first.
+      properties:
+        earliestDay:
+          description: The first day a new notice may start on.
+          format: date
+          maxLength: 10
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/LeaveNotice"
+          maxItems: 50
+          type: array
+        latestDay:
+          description: The last day a new notice may start on.
+          format: date
+          maxLength: 10
+          type: string
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - today
+        - earliestDay
+        - latestDay
+      type: object
     Class:
       additionalProperties: false
       description: One accessible class.
@@ -19,6 +124,89 @@ components:
       required:
         - id
         - name
+      type: object
+    ClassLeaveNotice:
+      additionalProperties: false
+      description: A guardian's leave notice for a child of the caller's class.
+      properties:
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        classGroupName:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        daysToCheck:
+          description: Days recorded as alpa that can still be corrected.
+          items:
+            format: date
+            maxLength: 10
+            type: string
+          maxItems: 31
+          type: array
+        firstDay:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          description: The mark the notice stands for.
+          enum:
+            - sakit
+            - izin
+          maxLength: 5
+          type: string
+        lastDay:
+          description: Equal to firstDay for one day.
+          format: date
+          maxLength: 10
+          type: string
+        reason:
+          description: Plain text.
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        sentAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - studentId
+        - studentName
+        - classGroupId
+        - classGroupName
+        - sentAt
+        - daysToCheck
+        - reason
+        - kind
+        - firstDay
+        - lastDay
+      type: object
+    ClassLeaveNotices:
+      additionalProperties: false
+      description: Leave notices of the caller's classes, those to check first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ClassLeaveNotice"
+          maxItems: 500
+          type: array
+      required:
+        - items
       type: object
     ClassTotals:
       additionalProperties: false
@@ -128,6 +316,55 @@ components:
         - basis
         - marks
       type: object
+    LeaveNotice:
+      additionalProperties: false
+      description: A leave notice of the caller.
+      properties:
+        canCancel:
+          description: False once the last day has passed or the notice is cancelled.
+          type: boolean
+        cancelled:
+          type: boolean
+        firstDay:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          description: The mark the notice stands for.
+          enum:
+            - sakit
+            - izin
+          maxLength: 5
+          type: string
+        lastDay:
+          description: Equal to firstDay for one day.
+          format: date
+          maxLength: 10
+          type: string
+        reason:
+          description: Plain text.
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        sentAt:
+          format: date-time
+          maxLength: 40
+          type: string
+      required:
+        - id
+        - sentAt
+        - cancelled
+        - canCancel
+        - reason
+        - kind
+        - firstDay
+        - lastDay
+      type: object
     Mark:
       additionalProperties: false
       description: A daily mark. Late is allowed only when present.
@@ -221,6 +458,38 @@ components:
         - missing
         - held
       type: object
+    NewLeaveNotice:
+      additionalProperties: false
+      description: A guardian's word that the child is sick or away.
+      properties:
+        firstDay:
+          format: date
+          maxLength: 10
+          type: string
+        kind:
+          description: The mark the notice stands for.
+          enum:
+            - sakit
+            - izin
+          maxLength: 5
+          type: string
+        lastDay:
+          description: Equal to firstDay for one day.
+          format: date
+          maxLength: 10
+          type: string
+        reason:
+          description: Plain text.
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+      required:
+        - reason
+        - kind
+        - firstDay
+        - lastDay
+      type: object
     ProblemDetail:
       additionalProperties: false
       description: Why one request field was rejected, and where it is.
@@ -289,6 +558,9 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        leave:
+          $ref: "#/components/schemas/PupilLeave"
+          description: What a guardian said about this day. A suggestion; the mark the teacher sends counts.
         name:
           maxLength: 200
           pattern: ^[^\x00-\x1f]*$
@@ -296,6 +568,31 @@ components:
       required:
         - id
         - name
+      type: object
+    PupilLeave:
+      additionalProperties: false
+      description: A guardian's notice for this day, without its reason.
+      properties:
+        firstDay:
+          format: date
+          maxLength: 10
+          type: string
+        kind:
+          description: The mark the notice stands for.
+          enum:
+            - sakit
+            - izin
+          maxLength: 5
+          type: string
+        lastDay:
+          description: Equal to firstDay for one day.
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - kind
+        - firstDay
+        - lastDay
       type: object
     Register:
       additionalProperties: false
@@ -664,6 +961,505 @@ paths:
       tags:
         - attendance
       x-permission: attendance.register.read
+      x-scope: unit
+  /family/attendance:
+    get:
+      description: "The accepted marks of the newest semester that has any. The read is audited. Problems: child-not-found, attendance-off."
+      operationId: getChildAttendance
+      parameters:
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildAttendance"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the attendance of one's own child
+      tags:
+        - attendance
+      x-permission: attendance.guardian_day.read
+      x-scope: child
+  /family/leave-notices:
+    get:
+      description: "Only what the caller sent. Problems: child-not-found, attendance-off, leave-notices-off."
+      operationId: listChildLeaveNotices
+      parameters:
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChildLeaveNotices"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List one's own leave notices about a child
+      tags:
+        - attendance
+      x-permission: attendance.leave_notice.read
+      x-scope: child
+    post:
+      description: "Nobody approves it; the teacher's mark counts. Problems: child-not-found, attendance-off, leave-notices-off, leave-days-out-of-range, leave-reason-invalid, idempotency-key-reused."
+      operationId: createChildLeaveNotice
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewLeaveNotice"
+        description: The days and the reason.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveNotice"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Tell the school that a child is sick or away
+      tags:
+        - attendance
+      x-permission: attendance.leave_notice.create
+      x-scope: child
+  /family/leave-notices/{noticeId}/cancel:
+    post:
+      description: "A register that was already sent stays as it is. Cancelling twice gives the same answer. Problems: child-not-found, attendance-off, leave-notices-off, leave-notice-unknown, leave-notice-over."
+      operationId: cancelChildLeaveNotice
+      parameters:
+        - description: A leave notice of the caller.
+          in: path
+          name: noticeId
+          required: true
+          schema:
+            description: A leave notice of the caller.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveNotice"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Cancel a leave notice
+      tags:
+        - attendance
+      x-permission: attendance.leave_notice.cancel
+      x-scope: child
+  /leave-notices:
+    get:
+      description: "Of the classes the caller may open today, from two weeks ago on. The read is audited. Problems: attendance-off, leave-notices-off, attendance-no-staff-record, attendance-semester-missing, attendance-source-unavailable."
+      operationId: listLeaveNotices
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassLeaveNotices"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Private attendance data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List guardians' leave notices
+      tags:
+        - attendance
+      x-permission: attendance.leave_notice.read
       x-scope: unit
   /monthly-reports:
     get:

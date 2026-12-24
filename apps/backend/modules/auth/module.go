@@ -58,6 +58,7 @@ type identityIn struct {
 	Identity  application.IdentityProvider `optional:"true"`
 	Mailer    InvitationMailer             `optional:"true"`
 	Families  access.Families              `optional:"true"`
+	Births    people.Births                `optional:"true"`
 }
 
 // Module is the auth module. It puts session verification in front of every
@@ -91,13 +92,13 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		}
 		return &application.StaffInvitations{Store: store, Lifecycle: lifecycle, Permissions: in, Identity: identity, Units: in, Names: in, Clock: clock, WebOrigin: origin}
 	}),
-	fx.Provide(newGuardianAccess, func(pool *pgxpool.Pool) FamilyLinks { return postgres.Accounts{Pool: pool} }),
-	app.ProvideRoutes(func(invitations *application.StaffInvitations, guardians *application.GuardianAccess, limits *http.InvitationLimits) app.Routes {
+	fx.Provide(newGuardianAccess, newStudentAccess, func(pool *pgxpool.Pool) FamilyLinks { return postgres.Accounts{Pool: pool} }),
+	app.ProvideRoutes(func(invitations *application.StaffInvitations, guardians *application.GuardianAccess, students *application.StudentAccess, limits *http.InvitationLimits) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Auth API",
 			Description: "Sign-in, invitations and accounts. Staff get into Cendekia from an emailed invitation; " +
 				"operators invite, deactivate and reset accounts of their unit.",
 			Tags:      []*huma.Tag{{Name: "auth", Description: "Akun, undangan dan masuk"}},
-			Contracts: limits.Contracts(invitations, guardians)}
+			Contracts: limits.Contracts(invitations, guardians, students)}
 	}),
 )
 
@@ -278,17 +279,35 @@ func newGuardianAccess(pool *pgxpool.Pool, clock value.Clock, cfg config.Config,
 	if in.Staff == nil || in.Audit == nil || in.Families == nil {
 		return nil // an application without these modules describes the operations and serves none
 	}
+	records := guardianRecords{in}
+	person, _ := newPersonAccess(pool, clock, cfg, in, postgres.Guardians, "/undangan-wali", "Wali murid")
+	person.Admission = application.GuardianAdmission{Records: records}
+	return &application.GuardianAccess{PersonAccess: person, Records: records}
+}
+
+func newStudentAccess(pool *pgxpool.Pool, clock value.Clock, cfg config.Config, in identityIn) *application.StudentAccess {
+	if in.Births == nil || in.Audit == nil || in.Families == nil {
+		return nil
+	}
+	records := studentRecords{in}
+	person, store := newPersonAccess(pool, clock, cfg, in, postgres.Students, "/undangan-siswa", "Siswa")
+	person.Admission = application.StudentAdmission{Records: records, Attempts: store}
+	return &application.StudentAccess{PersonAccess: person, Records: records}
+}
+
+func newPersonAccess(pool *pgxpool.Pool, clock value.Clock, cfg config.Config, in identityIn, kind postgres.PersonKind, page, label string) (application.PersonAccess, postgres.People) {
 	var identity application.IdentityProvider = application.UnwiredIdentity{}
 	if in.Identity != nil {
 		identity = in.Identity
 	}
-	store := postgres.Guardians{Pool: pool, Audit: in.Audit, Clock: clock}
+	store := postgres.People{Kind: kind, Pool: pool, Audit: in.Audit, Clock: clock}
 	if in.Mailer != nil {
-		store.Enqueue = func(ctx context.Context, tx pgx.Tx, i domain.GuardianInvitation, email, link string) error {
-			return in.Mailer(ctx, tx, InvitationMail{ID: i.ID, UnitID: i.UnitID, Address: email, RoleLabel: "Wali murid", ExpiresAt: i.ExpiresAt, Link: link})
+		store.Enqueue = func(ctx context.Context, tx pgx.Tx, i domain.PersonInvitation, email, link string) error {
+			return in.Mailer(ctx, tx, InvitationMail{ID: i.ID, UnitID: i.UnitID, Address: email, RoleLabel: label, ExpiresAt: i.ExpiresAt, Link: link})
 		}
 	}
-	return &application.GuardianAccess{Store: store, Records: guardianRecords{in}, Identity: identity, Units: in, Clock: clock, WebOrigin: config.SchoolOrigin(cfg)}
+	return application.PersonAccess{Store: store, Identity: identity, Units: in, Foundations: postgres.AccessEffects{Directory: in.Directory}, Clock: clock,
+		Page: strings.TrimRight(config.SchoolOrigin(cfg), "/") + page}, store
 }
 
 type guardianRecords struct{ identityIn }
@@ -317,6 +336,16 @@ func (r guardianRecords) VisibleChildren(ctx context.Context, guardian value.ID)
 	return out, nil
 }
 
-func (r guardianRecords) Foundation(ctx context.Context, unit value.ID) (value.ID, error) {
-	return postgres.AccessEffects{Directory: r.Directory}.Foundation(ctx, unit)
+type studentRecords struct{ identityIn }
+
+func (r studentRecords) Standing(ctx context.Context, student value.ID) (string, error) {
+	standing, err := r.Families.StudentStanding(ctx, student)
+	if errors.Is(err, access.ErrNoStudent) {
+		return "", application.ErrMissing
+	}
+	return string(standing), err
+}
+
+func (r studentRecords) BornOn(ctx context.Context, student value.ID) (value.Date, error) {
+	return r.Births.BornOn(ctx, student)
 }

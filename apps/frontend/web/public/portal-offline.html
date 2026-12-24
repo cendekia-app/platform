@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tidak terhubung - Cendekia</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --canvas: #f3f5fa;
+        --ink: #17181c;
+        --quiet: #5c6270;
+        --button: #2453e6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #0e0e10;
+          --ink: #f4f4f5;
+          --quiet: #a3a7b3;
+        }
+      }
+      body {
+        display: grid;
+        min-height: 100dvh;
+        margin: 0;
+        place-content: center;
+        gap: 12px;
+        padding: 24px;
+        box-sizing: border-box;
+        background: var(--canvas);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        text-align: center;
+      }
+      h1 {
+        margin: 0;
+        font-size: 20px;
+      }
+      p {
+        max-width: 22rem;
+        margin: 0;
+        color: var(--quiet);
+      }
+      a {
+        justify-self: center;
+        margin-top: 8px;
+        padding: 10px 20px;
+        border-radius: 10px;
+        background: var(--button);
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Tidak terhubung</h1>
+    <p>Data anak hanya bisa dibaca saat ada internet. Periksa jaringan, lalu coba lagi.</p>
+    <a href="">Coba lagi</a>
+    <script>
+      addEventListener("online", () => location.reload());
+    </script>
+  </body>
+</html>

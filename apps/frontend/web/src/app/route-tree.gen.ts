@@ -25,6 +25,7 @@ import { Route as AccessUsersRouteImport } from "./routes/access/users";
 import { Route as AdmissionsWavesRouteImport } from "./routes/admissions/waves";
 import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gradebook";
 import { Route as AssessmentReportCardsRouteImport } from "./routes/assessment/report-cards";
+import { Route as AttendanceLeaveRouteImport } from "./routes/attendance/leave";
 import { Route as AttendanceStudentsRouteImport } from "./routes/attendance/students";
 import { Route as BillingCashRouteImport } from "./routes/billing/cash";
 import { Route as BillingContributionsRouteImport } from "./routes/billing/contributions";
@@ -70,10 +71,12 @@ import { Route as IntegrationPrivacyRouteImport } from "./routes/integration/pri
 import { Route as LmsAssignmentsRouteImport } from "./routes/lms/assignments";
 import { Route as LmsPlansRouteImport } from "./routes/lms/plans";
 import { Route as MessagingAnnouncementsRouteImport } from "./routes/messaging/announcements";
+import { Route as MessagingInboxRouteImport } from "./routes/messaging/inbox";
 import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
+import { Route as MyChildrenChildIdRouteImport } from "./routes/my-children_.$childId";
 import { Route as PeopleDataCardsRouteImport } from "./routes/people-data/cards";
 import { Route as PeopleDataEnrolmentsRouteImport } from "./routes/people-data/enrolments";
 import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/guardians";
@@ -180,6 +183,11 @@ const AssessmentGradebookRoute = AssessmentGradebookRouteImport.update({
 const AssessmentReportCardsRoute = AssessmentReportCardsRouteImport.update({
   id: "/assessment/report-cards",
   path: "/assessment/report-cards",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AttendanceLeaveRoute = AttendanceLeaveRouteImport.update({
+  id: "/attendance/leave",
+  path: "/attendance/leave",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AttendanceStudentsRoute = AttendanceStudentsRouteImport.update({
@@ -411,6 +419,11 @@ const MessagingAnnouncementsRoute = MessagingAnnouncementsRouteImport.update({
   path: "/messaging/announcements",
   getParentRoute: () => rootRouteImport,
 } as any);
+const MessagingInboxRoute = MessagingInboxRouteImport.update({
+  id: "/messaging/inbox",
+  path: "/messaging/inbox",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const MyAccountAppearanceRoute = MyAccountAppearanceRouteImport.update({
   id: "/my-account/appearance",
   path: "/my-account/appearance",
@@ -429,6 +442,11 @@ const MyAccountProfileRoute = MyAccountProfileRouteImport.update({
 const MyAccountSecurityRoute = MyAccountSecurityRouteImport.update({
   id: "/my-account/security",
   path: "/my-account/security",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const MyChildrenChildIdRoute = MyChildrenChildIdRouteImport.update({
+  id: "/my-children_/$childId",
+  path: "/my-children/$childId",
   getParentRoute: () => rootRouteImport,
 } as any);
 const PeopleDataCardsRoute = PeopleDataCardsRouteImport.update({
@@ -584,6 +602,7 @@ export interface FileRoutesByFullPath {
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
+  "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -629,10 +648,12 @@ export interface FileRoutesByFullPath {
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
+  "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/my-children/$childId": typeof MyChildrenChildIdRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -678,6 +699,7 @@ export interface FileRoutesByTo {
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
+  "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -723,10 +745,12 @@ export interface FileRoutesByTo {
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
+  "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/my-children/$childId": typeof MyChildrenChildIdRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -773,6 +797,7 @@ export interface FileRoutesById {
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
+  "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -818,10 +843,12 @@ export interface FileRoutesById {
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
+  "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/my-children_/$childId": typeof MyChildrenChildIdRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -869,6 +896,7 @@ export interface FileRouteTypes {
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
+    | "/attendance/leave"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -914,10 +942,12 @@ export interface FileRouteTypes {
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
+    | "/messaging/inbox"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/my-children/$childId"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -963,6 +993,7 @@ export interface FileRouteTypes {
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
+    | "/attendance/leave"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -1008,10 +1039,12 @@ export interface FileRouteTypes {
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
+    | "/messaging/inbox"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/my-children/$childId"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1057,6 +1090,7 @@ export interface FileRouteTypes {
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
+    | "/attendance/leave"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -1102,10 +1136,12 @@ export interface FileRouteTypes {
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
+    | "/messaging/inbox"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/my-children_/$childId"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1152,6 +1188,7 @@ export interface RootRouteChildren {
   AdmissionsWavesRoute: typeof AdmissionsWavesRoute;
   AssessmentGradebookRoute: typeof AssessmentGradebookRoute;
   AssessmentReportCardsRoute: typeof AssessmentReportCardsRoute;
+  AttendanceLeaveRoute: typeof AttendanceLeaveRoute;
   AttendanceStudentsRoute: typeof AttendanceStudentsRoute;
   BillingCashRoute: typeof BillingCashRoute;
   BillingContributionsRoute: typeof BillingContributionsRoute;
@@ -1197,10 +1234,12 @@ export interface RootRouteChildren {
   LmsAssignmentsRoute: typeof LmsAssignmentsRoute;
   LmsPlansRoute: typeof LmsPlansRoute;
   MessagingAnnouncementsRoute: typeof MessagingAnnouncementsRoute;
+  MessagingInboxRoute: typeof MessagingInboxRoute;
   MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
+  MyChildrenChildIdRoute: typeof MyChildrenChildIdRoute;
   PeopleDataCardsRoute: typeof PeopleDataCardsRoute;
   PeopleDataEnrolmentsRoute: typeof PeopleDataEnrolmentsRoute;
   PeopleDataGuardiansRoute: typeof PeopleDataGuardiansRoute;
@@ -1342,6 +1381,13 @@ declare module "@tanstack/react-router" {
       path: "/assessment/report-cards";
       fullPath: "/assessment/report-cards";
       preLoaderRoute: typeof AssessmentReportCardsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/attendance/leave": {
+      id: "/attendance/leave";
+      path: "/attendance/leave";
+      fullPath: "/attendance/leave";
+      preLoaderRoute: typeof AttendanceLeaveRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/attendance/students": {
@@ -1659,6 +1705,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof MessagingAnnouncementsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/messaging/inbox": {
+      id: "/messaging/inbox";
+      path: "/messaging/inbox";
+      fullPath: "/messaging/inbox";
+      preLoaderRoute: typeof MessagingInboxRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/my-account/appearance": {
       id: "/my-account/appearance";
       path: "/my-account/appearance";
@@ -1685,6 +1738,13 @@ declare module "@tanstack/react-router" {
       path: "/my-account/security";
       fullPath: "/my-account/security";
       preLoaderRoute: typeof MyAccountSecurityRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/my-children_/$childId": {
+      id: "/my-children_/$childId";
+      path: "/my-children/$childId";
+      fullPath: "/my-children/$childId";
+      preLoaderRoute: typeof MyChildrenChildIdRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/people-data/cards": {
@@ -1896,6 +1956,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdmissionsWavesRoute: AdmissionsWavesRoute,
   AssessmentGradebookRoute: AssessmentGradebookRoute,
   AssessmentReportCardsRoute: AssessmentReportCardsRoute,
+  AttendanceLeaveRoute: AttendanceLeaveRoute,
   AttendanceStudentsRoute: AttendanceStudentsRoute,
   BillingCashRoute: BillingCashRoute,
   BillingContributionsRoute: BillingContributionsRoute,
@@ -1941,10 +2002,12 @@ const rootRouteChildren: RootRouteChildren = {
   LmsAssignmentsRoute: LmsAssignmentsRoute,
   LmsPlansRoute: LmsPlansRoute,
   MessagingAnnouncementsRoute: MessagingAnnouncementsRoute,
+  MessagingInboxRoute: MessagingInboxRoute,
   MyAccountAppearanceRoute: MyAccountAppearanceRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
+  MyChildrenChildIdRoute: MyChildrenChildIdRoute,
   PeopleDataCardsRoute: PeopleDataCardsRoute,
   PeopleDataEnrolmentsRoute: PeopleDataEnrolmentsRoute,
   PeopleDataGuardiansRoute: PeopleDataGuardiansRoute,

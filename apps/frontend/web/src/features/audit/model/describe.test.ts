@@ -51,6 +51,9 @@ describe("who did it", () => {
       "Tim Cendekia",
     );
     expect(whoDid(entry({ actorKind: "system" }), people).name).toBe("Sistem");
+    expect(
+      whoDid(entry({ actorKind: "system", actorSubject: "system:applicant" }), people).name,
+    ).toBe("Keluarga pendaftar");
   });
 });
 

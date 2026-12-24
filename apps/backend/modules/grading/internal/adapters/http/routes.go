@@ -10,10 +10,15 @@ import (
 )
 
 // Handler serves scores and report cards. It has no service until the module has a database.
-type Handler struct{ service *application.Service }
+type Handler struct {
+	service *application.Service
+	family  *application.Family
+}
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service) Handler { return Handler{service: s} }
+func NewHandler(s *application.Service, f *application.Family) Handler {
+	return Handler{service: s, family: f}
+}
 
 // StartMatch accepts "0" for a record nobody has written yet.
 type StartMatch struct {
@@ -107,6 +112,7 @@ const (
 func body(what string) *huma.RequestBody { return &huma.RequestBody{Description: what} }
 
 func (h Handler) contracts(c app.Contracts) {
+	h.familyContracts(c)
 	h.bookContracts(c)
 	h.reportContracts(c)
 }

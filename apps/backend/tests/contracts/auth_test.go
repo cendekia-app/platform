@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -61,6 +62,15 @@ var authCalls = []accessCall{
 	{op: "revokeGuardianInvitation", method: http.MethodPost, path: "guardian-invitations/" + testInvitation + "/revoke", unit: testUnit, permission: "auth.guardian_pairing.confirm"},
 	{op: "inspectGuardianInvitation", method: http.MethodPost, path: "guardian-invitations/inspect", headers: tokenHeader(testToken), permission: "auth.invitation.inspect"},
 	{op: "acceptGuardianInvitation", method: http.MethodPost, path: "guardian-invitations/accept", body: `{"token":"` + testToken + `","pin":"739214"}`, permission: "auth.invitation.accept"},
+	{op: "getStudentAccess", method: http.MethodGet, path: "student-access/" + testStaff, unit: testUnit, permission: "auth.student_account_link.read"},
+	{op: "revokeStudentAccess", method: http.MethodPost, path: "student-access/" + testInvitation + "/revoke", unit: testUnit, permission: "auth.student_account_link.revoke"},
+	{
+		op: "inviteStudent", method: http.MethodPost, path: "student-invitations", unit: testUnit, permission: "auth.student_account_link.create",
+		body: `{"studentId":"` + testStaff + `","email":"murid@example.test"}`, headers: idem,
+	},
+	{op: "revokeStudentInvitation", method: http.MethodPost, path: "student-invitations/" + testInvitation + "/revoke", unit: testUnit, permission: "auth.student_account_link.create"},
+	{op: "inspectStudentInvitation", method: http.MethodPost, path: "student-invitations/inspect", headers: tokenHeader(testToken), permission: "auth.invitation.inspect"},
+	{op: "acceptStudentInvitation", method: http.MethodPost, path: "student-invitations/accept", body: `{"token":"` + testToken + `","birthDate":"2016-05-12"}`, permission: "auth.invitation.accept"},
 	{op: "revokeBoardInvitation", method: http.MethodPost, path: "console/board-invitations/" + testInvitation + "/revoke", permission: "auth.board_invitation.revoke"},
 }
 
@@ -74,6 +84,9 @@ func authDoc(t *testing.T) huma.API {
 	t.Helper()
 	return moduleDoc(t, auth.Module, auth.Name)
 }
+
+// publicInvitationOps answer the holder of a link before there is a session.
+var publicInvitationOps = []string{"inspectInvitation", "inspectGuardianInvitation", "inspectStudentInvitation"}
 
 // invitationOps run their use cases, so they no longer answer a fixed 501.
 var invitationOps = map[string]bool{"createInvitation": true, "inspectInvitation": true, "acceptInvitation": true}
@@ -117,6 +130,7 @@ func TestAuthContractsDeclareEveryOperation(t *testing.T) {
 	flags := map[string][2]bool{ // public, allowUnlinked
 		"getMyAccount": {false, true}, "inspectInvitation": {true, false}, "acceptInvitation": {false, true},
 		"inspectGuardianInvitation": {true, true}, "acceptGuardianInvitation": {false, true},
+		"inspectStudentInvitation": {true, true}, "acceptStudentInvitation": {false, true},
 	}
 	for _, c := range authCalls {
 		op := ops[c.op]
@@ -143,7 +157,7 @@ func TestAuthWithoutSession(t *testing.T) {
 		t.Run(c.op, func(t *testing.T) {
 			t.Parallel()
 			w := c.do(t, h, "")
-			if c.op == "inspectInvitation" || c.op == "inspectGuardianInvitation" {
+			if slices.Contains(publicInvitationOps, c.op) {
 				// Public: it reaches the use case, which needs a database this test lacks.
 				if w.Code == http.StatusUnauthorized {
 					t.Fatalf("%s must not need a session: %s", c.op, w.Body.String())
@@ -246,7 +260,7 @@ func TestInspectInvitationDeclaresItsToken(t *testing.T) {
 			if op == nil {
 				continue
 			}
-			if op.OperationID != "inspectInvitation" && op.OperationID != "inspectGuardianInvitation" {
+			if !slices.Contains(publicInvitationOps, op.OperationID) {
 				if len(op.Security) != 0 {
 					t.Errorf("%s %s declares its own security %v", path, op.OperationID, op.Security)
 				}
