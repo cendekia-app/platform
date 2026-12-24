@@ -43,3 +43,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0034   | [Announcements](0034-announcements.md)                                                         | v0.4.0         | EP-29                      | Adopted  |
 | 0035   | [Timetable and teaching journal](0035-timetable-and-teaching-journal.md)                       | v0.6.0         | EP-38, EP-39               | Adopted  |
 | 0040   | [Question bank and exams on paper](0040-question-bank-and-paper-exams.md)                      | v0.7.0         | EP-45, EP-40               | Adopted  |
+| 0041   | [Lesson plans, materials and assignments](0041-lesson-plans-and-assignments.md)                | v0.7.0         | EP-46                      | Adopted  |

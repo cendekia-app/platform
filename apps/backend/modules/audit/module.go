@@ -178,6 +178,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	admissionFields(fields)
 	gradingFields(fields)
 	examFields(fields)
+	learningFields(fields)
 	communicationFields(fields)
 	peopleFields(fields)
 	fields["roster.semester.update"] = []string{"startsOn", "endsOn"}
@@ -246,6 +247,17 @@ func examFields(fields map[string][]string) {
 	fields["exam.sitting.create"] = []string{"heldOn"}
 	fields["exam.sitting.answer"] = []string{"pupils", "answers"}
 	fields["exam.sitting.send"] = []string{"pupils"}
+}
+
+// learningFields keeps counts, days and states; texts and scores stay out of the trail.
+func learningFields(fields map[string][]string) {
+	fields["learning.plan.create"] = []string{"shared"}
+	fields["learning.plan.update"] = []string{"shared", "archived"}
+	fields["learning.schedule.update"] = []string{"meetings", "planned"}
+	fields["learning.assignment.create"] = []string{"classes", "dueOn"}
+	fields["learning.assignment.update"] = []string{"dueOn", "scored"}
+	fields["learning.assignment.record"] = []string{"pupils"}
+	fields["learning.assignment.send"] = []string{"pupils"}
 }
 
 // actor reads who acts from ctx: tenancy.ActorFrom, else the signed-in subject as staff. Console scope is a console

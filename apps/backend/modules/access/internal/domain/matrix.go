@@ -462,4 +462,8 @@ var matrix = []Grant{
 	{Permission: "exam.paper.update", Spec: "0040", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Own only"},
 	{Permission: "exam.result.read", Spec: "0040", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Classes in which they teach the subject"},
 	{Permission: "exam.result.update", Spec: "0040", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Classes in which they teach the subject"},
+	{Permission: "learning.plan.read", Spec: "0041", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Own and shared ones for subjects they teach"},
+	{Permission: "learning.plan.update", Spec: "0041", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Own only"},
+	{Permission: "learning.assignment.read", Spec: "0041", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Classes in which they teach the subject"},
+	{Permission: "learning.assignment.update", Spec: "0041", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Classes in which they teach the subject"},
 }

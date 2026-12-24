@@ -58,6 +58,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "grading.report_cards", Module: "grading", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Rollout subjects, scores and report cards"},
 		{Key: "academic.timetable", Module: "academic", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Lesson hours, timetables and teaching journals"},
 		{Key: "exam.paper_exams", Module: "exam", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Question bank and exams on paper"},
+		{Key: "learning.class_work", Module: "learning", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Lesson plans, materials and assignments"},
 		{Key: "people.cards", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Identity cards for students and staff"},
 		{Key: "communication.announcements", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Announcements for staff, the school and classes"},
 		{Key: "finance.guardian_fee_web", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Verified guardian fee access"},
