@@ -1,9 +1,12 @@
 /** A table ready to leave the app: a header row and plain cell values. */
 export type ExportTable = { header: string[]; rows: (string | number)[][] };
 
+/** Excel runs a cell that starts like a formula, so typed text gets a leading apostrophe. Signed numbers stay numbers. */
+const asText = (s: string) => (/^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d.,]*$/.test(s) ? `'${s}` : s);
+
 const escapeCsv = (v: string | number) => {
-  const s = String(v);
-  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const s = typeof v === "number" ? String(v) : asText(v);
+  return /[",\r\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 /** CSV with a BOM, so Excel on Indonesian Windows opens accents and rupiah without mojibake. */
