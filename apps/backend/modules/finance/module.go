@@ -449,7 +449,7 @@ func feeReminders(ent entitlement.Service, flags *flag.Store, staff access.Servi
 	return postgres.FeeReminders{
 		Entitlement: ent,
 		Enabled: func(ctx context.Context, unit value.ID) (bool, error) {
-			return flags.Enabled(ctx, "finance.fees", unit, false)
+			return flags.Enabled(ctx, application.FeesFlag, unit, false)
 		},
 		Treasurers: func(ctx context.Context) ([]value.ID, error) {
 			members, err := staff.MembersWithRole(ctx, "treasurer")

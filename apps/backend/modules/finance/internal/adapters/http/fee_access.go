@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	nethttp "net/http"
-	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -54,9 +53,6 @@ func feeCall(ctx context.Context, h *Savings, permission string, op huma.Operati
 	if err := h.Fees.Authorize(ctx, permission, op.Method != nethttp.MethodGet); err != nil {
 		return feeProblem(err)
 	}
-	if strings.HasPrefix(permission, "finance.fee_opening_arrear.") {
-		return feeProblem(application.FeeCustodyUnavailable)
-	}
 	cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == nethttp.MethodGet}
 	if !bindFee(&cmd, in) {
 		return feeProblem(application.FeeInvalid)
@@ -93,6 +89,7 @@ var feeProblems = map[application.FeeError]struct {
 	"bank-credit-unverified":          {422, "Pastikan dana sudah masuk ke rekening sekolah"},
 	"session-reversal-required":       {409, "Pembayaran beberapa anak harus dibatalkan satu sesi"},
 	"preview-stale":                   {409, "Data berubah sejak diperiksa. Periksa lagi sebelum melanjutkan"},
+	"opening-arrear-duplicate":        {409, "Referensi tunggakan awal sudah tercatat"},
 	"bill-run-active":                 {409, "Penerbitan sebelumnya untuk biaya dan periode ini belum selesai. Periksa lagi untuk melanjutkannya"},
 	application.FeeConflict:           {409, "Data sudah berubah. Muat ulang halaman"},
 	"idempotency-conflict":            {409, "Data sudah berubah. Muat ulang halaman"},

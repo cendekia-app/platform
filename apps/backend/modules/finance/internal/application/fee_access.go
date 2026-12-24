@@ -14,6 +14,9 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
+// FeesFlag switches school fees on for a unit.
+const FeesFlag = "finance.fees"
+
 type FeeAccess struct {
 	GuardianVerification bool
 	Store                FeeStore
@@ -73,7 +76,7 @@ func (a FeeAccess) checkRollout(ctx context.Context, permission string, unit val
 		if a.Flags == nil {
 			return FeeReadOnly
 		}
-		enabled, err := a.Flags.Enabled(ctx, "finance.fees", unit, false)
+		enabled, err := a.Flags.Enabled(ctx, FeesFlag, unit, false)
 		if err != nil {
 			return FeeDependency
 		}
