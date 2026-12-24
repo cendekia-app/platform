@@ -67,9 +67,9 @@ test("the card groups subjects and keeps the school's order inside a group", () 
     of("Matematika", "general"),
   ]).map(({ name, subjects }) => [name, ...subjects.map((s) => s.name)]);
   expect(names).toEqual([
-    ["Kelompok umum", "PAI", "Matematika"],
-    ["Kelompok pilihan", "Koding"],
-    ["Muatan lokal", "Bahasa Daerah"],
+    ["Kelompok Umum", "PAI", "Matematika"],
+    ["Kelompok Pilihan", "Koding"],
+    ["Muatan Lokal", "Bahasa Daerah"],
   ]);
   expect(subjectGroups([of("Matematika", "general")])).toHaveLength(1);
 });

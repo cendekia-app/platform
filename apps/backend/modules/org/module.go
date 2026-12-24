@@ -277,7 +277,7 @@ func (s *service) LetterheadOn(ctx context.Context, id UnitID, on value.Date) (L
 		return Letterhead{}, err
 	}
 	for _, a := range appointments {
-		h.Officials = append(h.Officials, Official{Position: a.Position, Name: a.Name})
+		h.Officials = append(h.Officials, Official{Position: a.Position, Name: a.Name, IdentifierKind: a.Kind, IdentifierValue: a.Number})
 	}
 	return h, nil
 }

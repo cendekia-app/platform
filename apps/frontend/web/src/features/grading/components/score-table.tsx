@@ -1,7 +1,8 @@
 import type { Gradebook, GradebookPupil } from "@cendekia/api-client/grading";
 import { m } from "@cendekia/i18n/messages";
 import { cn } from "@cendekia/ui/lib/utils";
-import { useRef, type KeyboardEvent } from "react";
+
+import { useCellKeys } from "~/hooks/use-cell-keys";
 
 import type { Scores } from "../hooks/use-scores";
 import { finalScore } from "../model/scores";
@@ -16,37 +17,10 @@ export type EntryProps = {
   onPupil?: (pupil: GradebookPupil) => void;
 };
 
-const steps: Record<string, [row: number, column: number]> = {
-  ArrowDown: [1, 0],
-  ArrowUp: [-1, 0],
-  ArrowRight: [0, 1],
-  ArrowLeft: [0, -1],
-};
-
 /** Every assessment of every pupil. Enter and the arrow keys move between cells, as in a spreadsheet. */
 export function ScoreTable({ book, scores, editable, pupils, onPupil }: EntryProps) {
-  const table = useRef<HTMLTableElement>(null);
+  const { table, move } = useCellKeys(pupils.length, book.plan.length);
   const weighted = book.method === "weighted";
-
-  function move(event: KeyboardEvent<HTMLInputElement>) {
-    const input = event.currentTarget;
-    const step =
-      event.key === "Enter" ? (event.shiftKey ? steps.ArrowUp : steps.ArrowDown) : steps[event.key];
-    if (!step || event.nativeEvent.isComposing) return;
-    const [down, across] = step;
-    // Inside a number the side arrows move the caret; at its edge, or with all of it selected, they change cell.
-    const { selectionStart: from, selectionEnd: to, value } = input;
-    const whole = from === 0 && to === value.length;
-    if (across && !whole && !(from === to && from === (across > 0 ? value.length : 0))) return;
-    event.preventDefault();
-    let [row = 0, column = 0] = (input.dataset.cell ?? "").split(":").map(Number);
-    while (row >= 0 && row < pupils.length && column >= 0 && column < book.plan.length) {
-      row += down;
-      column += across;
-      const next = table.current?.querySelector<HTMLInputElement>(`[data-cell="${row}:${column}"]`);
-      if (next) return next.focus();
-    }
-  }
 
   return (
     <>

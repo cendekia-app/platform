@@ -183,7 +183,7 @@ func (s *Service) Sitting(ctx context.Context, id value.ID) (AnswerSheet, error)
 	if err := s.Store.Within(ctx, false, func(tx Session) error { return sheet.load(ctx, tx, me, pupils, false) }); err != nil {
 		return sheet, err
 	}
-	return sheet, s.School.Seen(ctx, "getExamSitting", pupilIDs(pupils))
+	return sheet, s.School.Seen(ctx, "getExamSitting", "people.student", pupilIDs(pupils))
 }
 
 // write runs one change on the caller's own sitting at the version they read.
@@ -389,5 +389,5 @@ func (s *Service) Analyse(ctx context.Context, paper, sitting value.ID) (Facts, 
 	if err != nil {
 		return out, err
 	}
-	return out, s.School.Seen(ctx, "getExamAnalysis", seen)
+	return out, s.School.Seen(ctx, "getExamAnalysis", "people.student", seen)
 }
