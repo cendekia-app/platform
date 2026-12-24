@@ -68,6 +68,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "finance.gateway_applied_refunds", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Confirmed full fee refunds"},
 
 		{Key: "attendance.daily_register", Module: "attendance", Default: false, Client: true, RemoveBy: "v0.5.0", Description: "Rollout daily class attendance and monthly recaps"},
+		{Key: "attendance.leave_notices", Module: "attendance", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians tell the school that a child is sick or away"},
 		{Key: "finance.teller_deposit", Module: "finance", Default: false, Client: true, RemoveBy: "v0.3.0", Description: "Rollout individual teller deposit collection"},
 		{Key: "finance.cash_custody", Module: "finance", Default: false, Client: true, RemoveBy: "v0.3.0", Description: "Rollout cash custody accounts and handovers"},
 		{Key: "finance.day_close", Module: "finance", Default: false, Client: true, RemoveBy: "v0.3.0", Description: "Rollout daily cash close and blind recount"},

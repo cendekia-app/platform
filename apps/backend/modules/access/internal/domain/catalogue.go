@@ -113,6 +113,7 @@ var implicit = []string{
 var family = []string{
 	"finance.account.read", "finance.passbook.read", "attendance.guardian_day.read", "grading.report_card.read",
 	"communication.announcement.read", "communication.message.read", "communication.message.create",
+	"attendance.leave_notice.read", "attendance.leave_notice.create", "attendance.leave_notice.cancel",
 }
 
 // Family reports whether a guardian holds permission for the child of a family request.
@@ -144,10 +145,12 @@ var unbuilt = []string{
 var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0040", "0041"}
 
 // builtRows are the rows whose operations exist while the rest of their spec does not: a school links a guardian to a
-// sign-in (0036) before the mobile app (0025), and a homeroom teacher writes to guardians (0037) before surveys (0023).
+// sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) before the
+// rest of attendance (0022).
 var builtRows = []string{
 	"auth.guardian_pairing.confirm", "auth.guardian_account_link.read", "auth.guardian_account_link.revoke",
 	"communication.thread.read", "communication.thread.create", "communication.message.read", "communication.message.create",
+	"attendance.leave_notice.read", "attendance.leave_notice.create", "attendance.leave_notice.cancel",
 }
 
 // granted reports whether the row is in force: every Pilot row, and those of a later spec once its operations are

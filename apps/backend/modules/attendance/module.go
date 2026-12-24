@@ -37,10 +37,13 @@ const Name = "attendance"
 // dailyRegister switches the daily register on for a unit (0022).
 const dailyRegister = "attendance.daily_register"
 
+// leaveNotices lets guardians tell the school that a child is away (0037).
+const leaveNotices = "attendance.leave_notices"
+
 // Module is the attendance module. pnpm new:resource adds its layers and routes,
 // pnpm new:migration its tables.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "people", "roster", "setting", "audit", "entitlement"}},
-	fx.Provide(fx.Private, newService, newFamily, http.NewHandler),
+	fx.Provide(fx.Private, newService, newFamily, newFamilyLeave, http.NewHandler),
 	fx.Provide(fx.Annotate(func(s *application.Service, in sources) absences { return absences{s, in.Flags} }, fx.As(new(Absences)))),
 	fx.Provide(fx.Annotate(func(in sources) schoolDays { return schoolDays{in} }, fx.As(new(SchoolDays)))),
 	// A changed school day changes who counts as absent, so a second person approves each of these.
@@ -78,6 +81,7 @@ type sources struct {
 	Groups   roster.DailyClasses `optional:"true"`
 	Settings setting.Service     `optional:"true"`
 	Flags    *flag.Store         `optional:"true"`
+	Audit    audit.Service       `optional:"true"`
 }
 
 // Viewer returns the signed-in person as attendance sees them: the principal, or a homeroom teacher with a staff recordomain.
@@ -203,15 +207,52 @@ func (s sources) Calendar(ctx context.Context, day value.Date) (domain.Calendar,
 	return c, nil
 }
 
-// newFamily returns nil without a database, like newService.
-func newFamily(in storage, owners sources) *application.Family {
+// TakesLeave reports whether guardians send leave notices to this unit.
+func (s sources) TakesLeave(ctx context.Context) (bool, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || s.Flags == nil {
+		return false, nil
+	}
+	on, err := s.Flags.Enabled(ctx, leaveNotices, scope.Unit, false)
+	if err != nil {
+		return false, fmt.Errorf("read leave flag: %w", err)
+	}
+	return on, nil
+}
+
+// LeavesRead logs who read the reasons; an unlogged read shows nothing.
+func (s sources) LeavesRead(ctx context.Context, students []value.ID) error {
+	if s.Audit == nil {
+		return domain.ErrUnavailable
+	}
+	if len(students) == 0 {
+		return nil
+	}
+	if err := s.Audit.RecordRead(ctx, audit.Read{
+		Operation: "listLeaveNotices", Purpose: "view", TargetType: "people.student", TargetIDs: students, TargetCount: int32(len(students)), //nolint:gosec // at most 500 notices
+	}); err != nil {
+		return fmt.Errorf("record leave read: %w", err)
+	}
+	return nil
+}
+
+// newFamilyLeave returns nil without a database, like newService.
+func newFamilyLeave(in storage, owners sources, clock value.Clock) *application.FamilyLeave {
 	if in.Pool == nil {
 		return nil
 	}
-	return &application.Family{School: familySchool{flags: owners.Flags, audit: in.Audit}, Store: postgres.Store{Pool: in.Pool}}
+	return &application.FamilyLeave{School: familySchool{flags: owners.Flags, audit: in.Audit}, Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, Clock: clock}
 }
 
-// familySchool implements application.FamilySchool.
+// newFamily returns nil without a database, like newService.
+func newFamily(in storage, owners sources, clock value.Clock) *application.Family {
+	if in.Pool == nil {
+		return nil
+	}
+	return &application.Family{School: familySchool{flags: owners.Flags, audit: in.Audit}, Store: postgres.Store{Pool: in.Pool}, Clock: clock}
+}
+
+// familySchool implements application.FamilySchool and application.LeaveSchool.
 type familySchool struct {
 	flags *flag.Store
 	audit audit.Service
@@ -230,6 +271,18 @@ func (f familySchool) Open(ctx context.Context) error {
 		return domain.ErrOff
 	}
 	return nil
+}
+
+// TakesLeave refuses while the unit keeps no register or takes no notices.
+func (f familySchool) TakesLeave(ctx context.Context) error {
+	if err := f.Open(ctx); err != nil {
+		return err
+	}
+	on, err := (sources{Flags: f.flags}).TakesLeave(ctx)
+	if err == nil && !on {
+		err = domain.ErrLeaveOff
+	}
+	return err
 }
 
 func (f familySchool) Seen(ctx context.Context, operation string) error {

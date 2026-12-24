@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/domain"
 )
 
@@ -17,22 +18,30 @@ type FamilySchool interface {
 // FamilyStore reads the child of a family request.
 type FamilyStore interface {
 	ChildDays(ctx context.Context) ([]d.ChildDay, error)
+	ChildLeaves(ctx context.Context) ([]d.Leave, error)
 }
 
 // Family shows a guardian the days of their child (0036 FR-011).
 type Family struct {
 	School FamilySchool
 	Store  FamilyStore
+	Clock  value.Clock
 }
 
-// Days returns the child's marks of the newest semester that has any, newest first.
-func (f *Family) Days(ctx context.Context) ([]d.ChildDay, error) {
+// Days returns the child's marks of the newest semester that has any, newest first, and which of them still need a word
+// from this guardian.
+func (f *Family) Days(ctx context.Context) ([]d.ChildDay, []value.Date, error) {
 	if err := f.School.Open(ctx); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	days, err := f.Store.ChildDays(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return days, f.School.Seen(ctx, "getChildAttendance")
+	notices, err := f.Store.ChildLeaves(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	unexplained := d.Unexplained(days, notices, value.DayOf(f.Clock.Now()))
+	return days, unexplained, f.School.Seen(ctx, "getChildAttendance")
 }

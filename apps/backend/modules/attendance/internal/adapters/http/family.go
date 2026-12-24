@@ -21,12 +21,13 @@ func (ChildDay) SchemaDescription() string { return "The child's mark on one sch
 
 // ChildAttendance is what a guardian sees of the daily register.
 type ChildAttendance struct {
-	Present   int        `json:"hadir" minimum:"0" maximum:"200"`
-	Sick      int        `json:"sakit" minimum:"0" maximum:"200"`
-	Excused   int        `json:"izin" minimum:"0" maximum:"200"`
-	Unexcused int        `json:"alpa" minimum:"0" maximum:"200"`
-	Late      int        `json:"late" minimum:"0" maximum:"200" doc:"Included in hadir."`
-	Days      []ChildDay `json:"days" maxItems:"200" nullable:"false" doc:"Newest first. A day without a register is absent from the list."`
+	Present     int          `json:"hadir" minimum:"0" maximum:"200"`
+	Sick        int          `json:"sakit" minimum:"0" maximum:"200"`
+	Excused     int          `json:"izin" minimum:"0" maximum:"200"`
+	Unexcused   int          `json:"alpa" minimum:"0" maximum:"200"`
+	Late        int          `json:"late" minimum:"0" maximum:"200" doc:"Included in hadir."`
+	Days        []ChildDay   `json:"days" maxItems:"200" nullable:"false" doc:"Newest first. A day without a register is absent from the list."`
+	Unexplained []value.Date `json:"unexplained" format:"date" maxLength:"10" maxItems:"15" nullable:"false" doc:"Recent alpa days this guardian has not explained with a leave notice, newest first."`
 }
 
 func (ChildAttendance) SchemaDescription() string {
@@ -44,11 +45,11 @@ func (h Handler) childAttendance(ctx context.Context, _ *struct{}) (*Result[Chil
 	if h.family == nil {
 		return nil, errNoDatabase
 	}
-	days, err := h.family.Days(ctx)
+	days, unexplained, err := h.family.Days(ctx)
 	if err != nil {
 		return nil, problem(err)
 	}
-	body := ChildAttendance{Days: make([]ChildDay, len(days))}
+	body := ChildAttendance{Days: make([]ChildDay, len(days)), Unexplained: unexplained}
 	marks := make([]domain.Mark, len(days))
 	for i, day := range days {
 		body.Days[i] = ChildDay{Day: day.On, Status: day.Status, Late: day.Late}
