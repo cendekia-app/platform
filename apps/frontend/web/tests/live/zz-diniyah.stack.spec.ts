@@ -9,8 +9,8 @@ const journeys = [
   { width: 1280, group: "Ula 2", guardian: "mdt_second_guardian" },
 ] as const;
 const teacherName = "Hasan Guru Diniyah";
-// The mean is 75.8, so the card says 76. The score to reach is 75: below it D, then C, B and A.
-const scores = ["92", "80", "77", "70", "60"];
+// The mean is 76.2, so the card says 76. The score to reach is 75, and the guide gives A above 92.
+const scores = ["94", "80", "77", "70", "60"];
 const hijri = /\d{1,2} \S+( \S+)? 14\d{2} H/;
 
 for (const { width, group, guardian: role } of journeys) {
@@ -122,7 +122,7 @@ for (const { width, group, guardian: role } of journeys) {
       await expect(paper).toContainText(text);
     await expect(paper).toContainText(hijri);
     await expect(paper).not.toContainText("Capaian Kompetensi");
-    await expect(paper.getByRole("row", { name: /Fikih/ })).toContainText(/92\s*A\s*76/);
+    await expect(paper.getByRole("row", { name: /Fikih/ })).toContainText(/94\s*A\s*76/);
     await shot(principal, "08-rapor", true);
     await gallery(principal, width, "rapor-diniyah", true);
     await principal.evaluate(() => {
