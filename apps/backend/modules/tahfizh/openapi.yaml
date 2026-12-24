@@ -633,6 +633,7 @@ components:
         teacherName:
           description: Who teaches the circle.
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         today:
           format: date
