@@ -5,6 +5,7 @@ import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 import {
+  CalendarBlankIcon,
   CalendarCheckIcon,
   ChatsCircleIcon,
   MoneyIcon,
@@ -35,6 +36,7 @@ const icons: Record<Group, ReactNode> = {
   attendance: <CalendarCheckIcon aria-hidden />,
   messages: <ChatsCircleIcon aria-hidden />,
   student: <StudentIcon aria-hidden />,
+  calendar: <CalendarBlankIcon aria-hidden />,
 };
 
 export interface PoliciesPageProps {

@@ -1,10 +1,11 @@
 import type { JuzState, StudentTahfizh } from "@cendekia/api-client/tahfizh";
-import { formatNumber } from "@cendekia/i18n";
+import { formatHijri, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Fragment, type ReactNode } from "react";
 
-import { Letterhead, Paper } from "~/components/documents/paper";
+import { Arabic, Letterhead, Paper } from "~/components/documents/paper";
 import { plainDay } from "~/lib/day-text";
+import type { HijriOf } from "~/lib/hijri";
 import { examText, sharePercent } from "~/lib/memorisation";
 import { passageText, surahOf } from "~/lib/mushaf";
 
@@ -14,9 +15,11 @@ const cell = "border doc-rule px-2 py-1 align-top";
 export function TahfizhPaper({
   school,
   pupil,
+  hijriOf,
 }: {
   school: { name: string; number: string; address: string };
   pupil: StudentTahfizh;
+  hijriOf: HijriOf;
 }) {
   const begun = pupil.juz.filter(({ memorised }) => memorised > 0);
   const exams = pupil.exams.filter(({ voidReason }) => voidReason === undefined);
@@ -24,7 +27,7 @@ export function TahfizhPaper({
     <Paper>
       <Letterhead {...school} />
       <h2 className="doc-text-title mt-5 text-center uppercase">{m.thf_paper_title()}</h2>
-      <Identity pupil={pupil} />
+      <Identity pupil={pupil} hijriOf={hijriOf} />
       {begun.length === 0 ? <p>{m.thf_paper_none()}</p> : <Juz items={begun} />}
       {exams.length > 0 && (
         <Table
@@ -55,11 +58,15 @@ export function TahfizhPaper({
   );
 }
 
-function Identity({ pupil }: { pupil: StudentTahfizh }) {
+function Identity({ pupil, hijriOf }: { pupil: StudentTahfizh; hijriOf: HijriOf }) {
+  const hijri = hijriOf(pupil.today);
   const rows = [
     [m.thf_paper_name(), pupil.studentName],
     [m.thf_paper_circle(), pupil.halaqah?.name ?? "–"],
-    [m.thf_paper_day(), plainDay(pupil.today)],
+    [
+      m.thf_paper_day(),
+      [plainDay(pupil.today), hijri && formatHijri(hijri)].filter(Boolean).join(" / "),
+    ],
     [m.hafalan_juz(), m.hafalan_juz_count({ count: formatNumber(pupil.completeJuz) })],
     [m.hafalan_verses(), formatNumber(pupil.verses)],
     ...(pupil.goal
@@ -96,9 +103,7 @@ function Juz({ items }: { items: readonly JuzState[] }) {
         <tr key={state.juz} className="break-inside-avoid">
           <td className={`${cell} text-center`}>{formatNumber(state.juz)}</td>
           <td className={cell}>
-            <span lang="ar" dir="rtl" className="doc-arabic block">
-              {arabicNames(state)}
-            </span>
+            <Arabic>{arabicNames(state)}</Arabic>
             {passageText(state.first, state.last)}
           </td>
           <td className={cell}>{formatNumber(sharePercent(state))}%</td>
