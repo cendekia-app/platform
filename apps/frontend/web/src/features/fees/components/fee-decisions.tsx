@@ -39,6 +39,14 @@ export function FeeDecisions({ unit, can }: { unit: string; can: Access }) {
       load: (id) => arrearBatches(id, "proposed"),
     },
     {
+      key: "counts",
+      shown: can.count,
+      label: m.nav_fee_cash,
+      waiting: m.waiting_to_count,
+      to: "/billing/cash",
+      load: (id) => handovers(id, "open"),
+    },
+    {
       key: "handovers",
       shown: can.resolve,
       label: m.nav_fee_cash,

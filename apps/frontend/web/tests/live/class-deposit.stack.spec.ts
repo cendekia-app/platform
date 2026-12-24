@@ -34,7 +34,15 @@ for (const [width, row, amount] of [
     await teacher.getByRole("button", { name: "Serahkan kas" }).click();
     await expect(teacher.getByRole("status").filter({ hasText: "Perlu dihitung" })).toBeVisible();
 
-    await treasurer.goto("/savings/handovers?unit=" + unit);
+    // The home page tells the treasurer that cash waits, without giving the amount away.
+    await treasurer.goto("/?unit=" + unit);
+    await expect(treasurer.getByText(/^\d+\+? perlu dihitung$/).first()).toBeVisible();
+    await expect(treasurer.getByRole("main")).not.toContainText(rupiah);
+    if (process.env.CDK_LIVE_SHOTS)
+      await treasurer.screenshot({
+        path: `${process.env.CDK_LIVE_SHOTS}/${width}-beranda-bendahara.png`,
+      });
+    await treasurer.getByRole("link", { name: "Buka Serah Terima" }).click();
     const counted = treasurer.getByRole("textbox", { name: "Jumlah uang yang dihitung" });
     await expect(counted).toBeVisible();
     // The count is blind: nothing on the page gives the expected amount away.

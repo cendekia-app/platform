@@ -9,12 +9,15 @@ export type WaitingTopic = {
   /** Whether this person decides it. A topic they cannot act on is never asked for. */
   shown: boolean;
   label: () => string;
+  /** What the count means; a decision unless said otherwise. */
+  waiting?: (inputs: { count: string }) => string;
   to:
     | "/billing/fees"
     | "/billing/relief"
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/cash"
+    | "/savings/handovers"
     | "/savings/payouts"
     | "/data-quality/transfers";
   tab?: string;
@@ -64,13 +67,11 @@ export function WaitingWork({
     <Card>
       <CardHeader title={title} />
       <ul className="divide-y">
-        {waiting.map(({ key, label, count, to, tab }) => (
-          <li key={key} className="flex min-h-14 items-center gap-3 px-4 py-2">
+        {waiting.map(({ key, label, waiting: say = m.fee_decisions_waiting, count, to, tab }) => (
+          <li key={key} className="flex min-h-14 items-center gap-3 px-5 py-2.5">
             <span className="flex min-w-0 flex-1 flex-col text-sm">
               <span className="font-medium">{label()}</span>
-              <span className="text-muted-foreground tabular">
-                {m.fee_decisions_waiting({ count })}
-              </span>
+              <span className="text-muted-foreground tabular">{say({ count })}</span>
             </span>
             <Button asChild className="pointer-coarse:min-h-11">
               <Link
