@@ -168,6 +168,12 @@ type Identities interface {
 	Identities(ctx context.Context, ids []StudentID) ([]Identity, error)
 }
 
+// Workforce lists who works in the unit (0044).
+type Workforce interface {
+	// StaffOn lists the staff with a position in the scoped unit on the day, by name, without contact details.
+	StaffOn(ctx context.Context, on value.Date) ([]StaffInfo, error)
+}
+
 // Graduation is one pupil's graduation decided by the unit's year rollover.
 type Graduation = application.Graduation
 

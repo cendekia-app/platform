@@ -65,6 +65,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "administration.office", Module: "administration", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Letters with numbers and approval, and graduation documents"},
 		{Key: "affairs.student_life", Module: "affairs", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "School rules, conduct reports, achievements and clubs"},
 		{Key: "affairs.counselling", Module: "affairs", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Counselling notes for counsellors, after the DPIA"},
+		{Key: "library.circulation", Module: "library", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Library catalogue, loans and late books"},
 		{Key: "billing.subscription_invoices", Module: "billing", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Cendekia bills the foundation for the months its units used"},
 		{Key: "access.student_accounts", Module: "access", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Students sign in and see their own record"},
 		{Key: "people.cards", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Identity cards for students and staff"},

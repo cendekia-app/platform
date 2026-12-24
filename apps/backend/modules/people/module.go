@@ -57,7 +57,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newCards, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)), fx.As(new(Workforce)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -411,6 +411,29 @@ func (s *service) Staff(ctx context.Context, id StaffID, on value.Date) (StaffIn
 
 func (s *service) StaffNames(ctx context.Context, ids []StaffID) (map[StaffID]string, error) {
 	return s.staff.Names(ctx, ids)
+}
+
+// staffPage is how many staff StaffOn reads at once.
+const staffPage = 200
+
+// StaffOn implements Workforce.
+func (s *service) StaffOn(ctx context.Context, on value.Date) ([]StaffInfo, error) {
+	out, after := []StaffInfo{}, ""
+	for {
+		page, next, err := s.staff.List(ctx, application.StaffQuery{On: on, After: after, Limit: staffPage})
+		if err != nil {
+			return nil, fmt.Errorf("list who works here: %w", err)
+		}
+		for _, st := range page {
+			if positions := st.Positions(on); len(positions) > 0 {
+				out = append(out, StaffInfo{ID: st.ID, FullName: st.FullName, Positions: positions})
+			}
+		}
+		if next == "" {
+			return out, nil
+		}
+		after = next
+	}
 }
 
 // StaffAssignable is nil only when the staff member holds an active assignment in the scoped unit on the date, so a
