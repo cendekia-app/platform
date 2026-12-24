@@ -29,6 +29,7 @@ const context = (over: Partial<NavigationContext> = {}): NavigationContext => ({
   flags: [
     { key: "finance.teller_deposit", enabled: true },
     { key: "finance.fees", enabled: true },
+    { key: "billing.subscription_invoices", enabled: true },
   ],
   access: everything,
   ...over,

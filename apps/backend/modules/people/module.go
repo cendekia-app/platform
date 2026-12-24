@@ -57,7 +57,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newCards, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -293,6 +293,18 @@ func (s *service) StudentsByIDs(ctx context.Context, ids []StudentID) ([]Student
 	return out, nil
 }
 
+// BornOn implements Births.
+func (s *service) BornOn(ctx context.Context, id StudentID) (value.Date, error) {
+	rows, err := s.store.Directory(ctx, []StudentID{id})
+	if err != nil {
+		return value.Date{}, err
+	}
+	if len(rows) == 0 {
+		return value.Date{}, ErrNotFound
+	}
+	return db.ReadDate(rows[0].BirthDate), nil
+}
+
 func pending(story string) error { return fmt.Errorf("%s: %w", story, ErrNotImplemented) }
 
 func (s *service) Guardian(ctx context.Context, id GuardianID) (GuardianInfo, error) {
@@ -404,6 +416,10 @@ func (s *service) ActiveStudentsInFoundation(ctx context.Context, foundation val
 		return 0, tenancy.ErrForbidden
 	}
 	return s.store.ActiveTotal(ctx, foundation)
+}
+
+func (s *service) StudentDays(ctx context.Context, ranges []DayRange) ([]int64, error) {
+	return s.store.StudentDays(ctx, ranges)
 }
 
 func (s *service) ImportStaff(ctx context.Context, tx pgx.Tx, rows []StaffRow) ([]RowOutcome, error) {

@@ -66,6 +66,9 @@ var implicitPermissions = []string{
 	"auth.me.read", "auth.invitation.inspect", "auth.invitation.accept",
 	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive",
 	"access.mobile_child.read", // the caller's own children, empty for everybody else (spec 0036)
+	// A family without an account proves itself with a code (spec 0039).
+	"admission.portal.read", "admission.own_application.read", "admission.own_application.create",
+	"admission.own_application.update", "admission.own_application.respond", "admission.evidence.create",
 }
 
 type matrixOperation struct {
@@ -95,7 +98,7 @@ func TestPermissionMatrix(t *testing.T) {
 	// features also return 403, independently of the caller's permissions.
 	seed.Queue(`INSERT INTO flag.feature_flags(key,unit_id,enabled)
  VALUES ('finance.cash_custody',$1,true),('finance.day_close',$1,true),
- ('finance.deduction',$1,true),('finance.withdrawal',$1,true),('finance.payout',$1,true),('admission.office',$1,true),('attendance.daily_register',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true)`, unit)
+ ('finance.deduction',$1,true),('finance.withdrawal',$1,true),('finance.payout',$1,true),('admission.office',$1,true),('admission.online',$1,true),('attendance.daily_register',$1,true),('attendance.leave_notices',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('communication.family_messages',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true)`, unit)
 	agreementID := value.NewID()
 	seed.Queue(`INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
 VALUES($1,$2,'test','test',1000,'2000-01-01','2100-01-01','test')`, agreementID, f)

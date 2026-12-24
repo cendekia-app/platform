@@ -21,3 +21,15 @@ export function useGuardianAccess(route: string) {
     recordConsent: useReadPermission("privacy.consent.record"),
   };
 }
+
+/** What the user may do with the accounts of students (0038); undefined where there is nothing to look after. */
+export function useStudentAccounts(route: string) {
+  const read = useReadPermission("auth.student_account_link.read");
+  const released = useIsReleased("access.student_accounts");
+  const access = {
+    invite: useCanAct(route, "auth.student_account_link.create"),
+    end: useCanAct(route, "auth.student_account_link.revoke"),
+    recordConsent: useReadPermission("privacy.consent.record"),
+  };
+  return read && released ? access : undefined;
+}

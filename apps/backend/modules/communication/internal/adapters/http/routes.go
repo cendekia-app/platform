@@ -18,13 +18,20 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/communication/internal/domain"
 )
 
-// Handler serves announcements. It has no service until the module has a database.
-type Handler struct{ service *application.Service }
+// Handler serves announcements and messages. It has no services until the module has a database.
+type Handler struct {
+	service  *application.Service
+	family   *application.Family
+	teacher  *application.TeacherMessages
+	guardian *application.GuardianMessages
+}
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service) Handler { return Handler{service: s} }
+func NewHandler(s *application.Service, f *application.Family, t *application.TeacherMessages, g *application.GuardianMessages) Handler {
+	return Handler{service: s, family: f, teacher: t, guardian: g}
+}
 
-// AnnouncementKey makes a retry of a new draft return the first one.
+// AnnouncementKey makes a retry return what the first attempt wrote.
 type AnnouncementKey struct {
 	Key string `header:"Idempotency-Key" required:"true" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$" doc:"One key per submission, reused for retries."`
 }
@@ -59,6 +66,7 @@ type Announcement struct {
 	WithdrawnAt    *time.Time `json:"withdrawnAt,omitempty" maxLength:"40"`
 	Reason         *string    `json:"reason,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Why it was withdrawn."`
 	Editable       bool       `json:"editable" doc:"The caller may write to this audience."`
+	OpenedBy       *int32     `json:"openedBy,omitempty" minimum:"0" maximum:"2147483647" doc:"How many guardians opened it. Present in getAnnouncement, for whoever may change an announcement that families read."`
 	CreatedAt      time.Time  `json:"createdAt" maxLength:"40"`
 	Version        int32      `json:"version" minimum:"1" maximum:"2147483647"`
 }
@@ -117,7 +125,7 @@ func private[T any](body T) *result[T] { return &result[T]{Cache: "private, no-s
 // Routes describes the module's operations.
 func (h Handler) Routes() app.Routes {
 	return app.Routes{Module: "communication", Title: "Cendekia Communication API", Description: "What the school tells its staff and families.", WriteConventions: true,
-		Tags: []*huma.Tag{{Name: "communication", Description: "Announcements."}}, Contracts: h.contracts}
+		Tags: []*huma.Tag{{Name: "communication", Description: "Announcements and messages."}}, Contracts: h.contracts}
 }
 
 const always = " Problems: announcements-off, communication-unavailable"
@@ -125,6 +133,8 @@ const always = " Problems: announcements-off, communication-unavailable"
 func body(what string) *huma.RequestBody { return &huma.RequestBody{Description: what} }
 
 func (h Handler) contracts(c app.Contracts) {
+	h.familyContracts(c)
+	h.messageContracts(c)
 	const one = "/announcements/{announcementId}"
 	app.Handle[listInput, result[AnnouncementPage]](c, "unit", "communication.announcement.read", huma.Operation{
 		OperationID: "listAnnouncements", Method: "GET", Path: "/announcements", Summary: "List the announcements the caller reads",
@@ -224,7 +234,7 @@ func (h Handler) bodies(ctx context.Context, rows ...application.Sheet) ([]Annou
 	out := make([]Announcement, len(rows))
 	for i, a := range rows {
 		out[i] = Announcement{ID: a.ID, AnnouncementForm: AnnouncementForm{Title: a.Title, Body: a.Body, Audience: a.Audience, ClassGroupID: a.Class},
-			ClassGroupName: a.ClassName, Status: a.Status, PublishedAt: a.PublishedAt, WithdrawnAt: a.WithdrawnAt, Reason: a.Note, Editable: a.Editable, CreatedAt: a.CreatedAt, Version: a.Version}
+			ClassGroupName: a.ClassName, Status: a.Status, PublishedAt: a.PublishedAt, WithdrawnAt: a.WithdrawnAt, Reason: a.Note, Editable: a.Editable, OpenedBy: a.OpenedBy, CreatedAt: a.CreatedAt, Version: a.Version}
 		if name, ok := names[a.Author]; ok {
 			out[i].AuthorName = &name
 		}

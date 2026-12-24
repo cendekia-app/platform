@@ -42,6 +42,12 @@ var problems = []struct {
 	{domain.ErrStale, 409, "selection-stale", "Data pendaftar berubah. Susun ulang urutannya."},
 	{domain.ErrNoFreeSeat, 409, "no-free-seat", "Belum ada kursi kosong"},
 	{domain.ErrNoReserve, 409, "no-reserve", "Tidak ada cadangan yang menunggu"},
+	{domain.ErrNoPage, 404, "page-not-found", "Halaman pendaftaran tidak ditemukan"},
+	{domain.ErrNoOwn, 404, "own-application-not-found", "Kode pendaftaran tidak cocok"},
+	{domain.ErrOnlineClosed, 409, "online-closed", "Gelombang ini tidak menerima pendaftaran online saat ini"},
+	{domain.ErrSubmission, 409, "submission-state", "Status pendaftaran sudah berubah"},
+	{domain.ErrPhoto, 422, "photo-invalid", "Foto harus JPEG atau PNG, paling besar 2 MB"},
+	{domain.ErrAddressTaken, 409, "address-taken", "Alamat ini sudah dipakai"},
 	{domain.ErrUnavailable, 503, "admission-unavailable", "Data penerimaan belum bisa diperiksa"},
 }
 

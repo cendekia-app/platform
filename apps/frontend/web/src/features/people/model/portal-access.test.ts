@@ -1,8 +1,8 @@
-import type { GuardianAccess } from "@cendekia/api-client/auth";
+import type { GuardianAccess, StudentAccess } from "@cendekia/api-client/auth";
 import type { GuardianLink } from "@cendekia/api-client/people";
 import { expect, it } from "vitest";
 
-import { accessStep, childSights } from "./portal-access";
+import { accessStep, childSights, studentStep } from "./portal-access";
 
 const access = (patch: Partial<GuardianAccess> = {}): GuardianAccess => ({
   guardianId: "g",
@@ -46,4 +46,18 @@ it("offers an invitation only when the server would accept one", () => {
   expect(
     accessStep(access({ link: { id: "l", guardianId: "g", linkedAt: "2026-12-24T00:00:00Z" } })),
   ).toBe("linked");
+});
+
+it("invites a student only while nothing is missing", () => {
+  const student = (patch: Partial<StudentAccess> = {}): StudentAccess => ({
+    studentId: "s",
+    standing: "ready",
+    ...patch,
+  });
+  const linked = { id: "l", studentId: "s", linkedAt: "2026-12-24T00:00:00Z" };
+  expect(studentStep(student())).toBe("ready");
+  expect(studentStep(student({ standing: "consent_missing" }))).toBe("blocked");
+  expect(studentStep(student({ link: linked }))).toBe("linked");
+  // A withdrawn consent closes the account and leaves the link, which the office may still end.
+  expect(studentStep(student({ link: linked, standing: "consent_missing" }))).toBe("linked");
 });

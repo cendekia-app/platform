@@ -1,0 +1,315 @@
+import { ApiError } from "@cendekia/api-client";
+import {
+  cancelChildLeaveNotice,
+  createChildLeaveNotice,
+  getChildAttendance,
+  listChildLeaveNotices,
+} from "@cendekia/api-client/attendance";
+import {
+  listChildAnnouncements,
+  listTeacherMessages,
+  markTeacherMessagesSeen,
+  openChildAnnouncement,
+  sendTeacherMessage,
+} from "@cendekia/api-client/communication";
+import { getChildSavings } from "@cendekia/api-client/finance";
+import { listChildReportCards } from "@cendekia/api-client/grading";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { ChildPage } from "./child-page";
+
+vi.mock("@cendekia/api-client/attendance", () => ({
+  cancelChildLeaveNotice: vi.fn<typeof cancelChildLeaveNotice>(),
+  createChildLeaveNotice: vi.fn<typeof createChildLeaveNotice>(),
+  getChildAttendance: vi.fn<typeof getChildAttendance>(),
+  listChildLeaveNotices: vi.fn<typeof listChildLeaveNotices>(),
+}));
+vi.mock("@cendekia/api-client/communication", () => ({
+  listChildAnnouncements: vi.fn<typeof listChildAnnouncements>(),
+  listTeacherMessages: vi.fn<typeof listTeacherMessages>(),
+  markTeacherMessagesSeen: vi.fn<typeof markTeacherMessagesSeen>(),
+  openChildAnnouncement: vi.fn<typeof openChildAnnouncement>(),
+  sendTeacherMessage: vi.fn<typeof sendTeacherMessage>(),
+}));
+vi.mock("@cendekia/api-client/finance", () => ({
+  getChildSavings: vi.fn<typeof getChildSavings>(),
+}));
+vi.mock("@cendekia/api-client/grading", () => ({
+  listChildReportCards: vi.fn<typeof listChildReportCards>(),
+}));
+
+const child = {
+  id: "c1",
+  unitId: "u1",
+  fullName: "Murid Contoh",
+  className: "4A",
+  unitName: "SD Contoh",
+  self: false,
+};
+const ok = <T,>(data: T) => ({ status: 200 as const, data, headers: new Headers() });
+const move = (id: string, amount: number, balanceAfter: number) => ({
+  id,
+  kind: "deposit" as const,
+  postedOn: "2027-01-11",
+  amount,
+  balanceAfter,
+});
+const done = { status: 204 as const, data: undefined, headers: new Headers() };
+const answer = {
+  id: "g2",
+  author: "teacher" as const,
+  body: "Silakan, Bu.",
+  sentAt: "2027-01-08T03:00:00.123456Z",
+  reachesAt: "2027-01-08T03:00:00.123456Z",
+};
+const inbox = {
+  teacherName: "Guru Contoh",
+  new: true,
+  serviceHours: {
+    days: [1, 2, 3, 4, 5],
+    opensAt: "07:00",
+    closesAt: "16:00",
+    timeZone: "Asia/Makassar",
+  },
+  items: [answer, { ...answer, id: "g1", author: "guardian" as const, body: "Izin bertanya" }],
+};
+const notice = {
+  id: "l1",
+  kind: "izin" as const,
+  firstDay: "2027-01-20",
+  lastDay: "2027-01-21",
+  reason: "Acara keluarga",
+  sentAt: "2027-01-08T03:00:00Z",
+  cancelled: false,
+  canCancel: true,
+};
+const notices = {
+  items: [notice],
+  today: "2027-01-11",
+  earliestDay: "2026-12-28",
+  latestDay: "2027-04-11",
+};
+const day = (date: string, status: "hadir" | "alpa", late = false) => ({ day: date, status, late });
+
+beforeEach(() => {
+  vi.mocked(getChildSavings).mockResolvedValue(
+    ok({ balance: 20_000, status: "active", items: [move("m2", 10_000, 20_000)], nextCursor: "n" }),
+  );
+  vi.mocked(getChildAttendance).mockResolvedValue(
+    ok({
+      hadir: 5,
+      sakit: 0,
+      izin: 0,
+      alpa: 1,
+      late: 1,
+      unexplained: ["2027-01-04"],
+      days: [
+        day("2027-01-11", "hadir", true),
+        ...[8, 7, 6, 5].map((n) => day(`2027-01-0${n}`, "hadir")),
+        day("2027-01-04", "alpa"),
+      ],
+    }),
+  );
+  vi.mocked(listChildLeaveNotices).mockResolvedValue(ok(notices));
+  vi.mocked(listChildReportCards).mockResolvedValue(ok({ items: [] }));
+  vi.mocked(listChildAnnouncements).mockResolvedValue(
+    ok({
+      items: [
+        {
+          id: "a1",
+          title: "Libur",
+          body: "Senin libur.",
+          publishedAt: "2027-01-10T02:00:00Z",
+          opened: false,
+        },
+      ],
+    }),
+  );
+  vi.mocked(listTeacherMessages).mockResolvedValue(ok(inbox));
+  vi.mocked(markTeacherMessagesSeen).mockResolvedValue(done);
+  vi.mocked(openChildAnnouncement).mockResolvedValue(done);
+  Element.prototype.scrollIntoView = vi.fn<Element["scrollIntoView"]>();
+});
+afterEach(() => vi.resetAllMocks());
+
+const open = (who = child) =>
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <ChildPage child={who} />
+    </QueryClientProvider>,
+  );
+const part = (name: string) => within(screen.getByRole("region", { name }));
+
+it("asks for every part of this child and never through the browser's cache", async () => {
+  open();
+  expect(await part("Tabungan").findByText("Setoran")).toBeVisible();
+  const about = { cache: "no-store", headers: { "X-Child-ID": "c1" } };
+  expect(getChildSavings).toHaveBeenCalledWith({ limit: 5 }, about);
+  expect(listChildAnnouncements).toHaveBeenCalledWith({ limit: 5 }, about);
+  expect(getChildAttendance).toHaveBeenCalledWith(about);
+  expect(listChildReportCards).toHaveBeenCalledWith(about);
+  expect(await part("Rapor").findByText("Belum ada rapor yang terbit.")).toBeVisible();
+});
+
+it("keeps the other parts when one fails and another is not used", async () => {
+  vi.mocked(getChildAttendance).mockRejectedValue(
+    new ApiError(403, "Presensi harian belum dibuka untuk sekolah ini"),
+  );
+  vi.mocked(listChildReportCards).mockRejectedValue(new ApiError(500, "x"));
+  open();
+  expect(await part("Presensi").findByText(/belum dibuka untuk sekolah ini/)).toBeVisible();
+  expect(part("Presensi").queryByRole("alert")).toBeNull();
+  expect(await part("Rapor").findByRole("button", { name: "Muat ulang" })).toBeVisible();
+  expect(await part("Tabungan").findByText("Setoran")).toBeVisible();
+  expect(await part("Pengumuman").findByText("Libur")).toBeVisible();
+});
+
+it("loads older savings below the newest and keeps them when the next page fails", async () => {
+  open();
+  const more = await part("Tabungan").findByRole("button", { name: "Tampilkan lagi" });
+  vi.mocked(getChildSavings).mockRejectedValueOnce(new ApiError(500, "x"));
+  fireEvent.click(more);
+  expect(await part("Tabungan").findByRole("alert")).toBeVisible();
+  expect(part("Tabungan").getByText("Setoran")).toBeVisible();
+  vi.mocked(getChildSavings).mockResolvedValueOnce(
+    ok({ balance: 20_000, status: "active", items: [move("m1", 10_000, 10_000)] }),
+  );
+  fireEvent.click(more);
+  await waitFor(() => expect(part("Tabungan").getAllByText("Setoran")).toHaveLength(2));
+  expect(getChildSavings).toHaveBeenLastCalledWith({ cursor: "n", limit: 20 }, expect.anything());
+  expect(part("Tabungan").queryByRole("button")).toBeNull();
+});
+
+it("shows the newest days first and a late day as late, not absent", async () => {
+  open();
+  const attendance = part("Presensi");
+  expect(await attendance.findByText("Telat")).toBeVisible();
+  expect(attendance.getAllByRole("listitem")).toHaveLength(5);
+  fireEvent.click(attendance.getByRole("button", { name: "Tampilkan lagi" }));
+  expect(attendance.getAllByRole("listitem")[5]).toHaveTextContent("Alpa");
+});
+
+it("opens an announcement in full", async () => {
+  open();
+  fireEvent.click(await part("Pengumuman").findByRole("button", { name: /Libur/ }));
+  expect(await screen.findByRole("dialog")).toHaveTextContent("Senin libur.");
+});
+
+it("marks an announcement as opened once the guardian reads it", async () => {
+  open();
+  const row = await part("Pengumuman").findByRole("button", { name: /Libur/ });
+  expect(row).toHaveTextContent("Baru");
+  expect(openChildAnnouncement).not.toHaveBeenCalled();
+  fireEvent.click(row);
+  await waitFor(() =>
+    expect(openChildAnnouncement).toHaveBeenCalledExactlyOnceWith("a1", expect.anything()),
+  );
+});
+
+it("opens the conversation, says when the teacher reads, and tells the server how far it was shown", async () => {
+  open();
+  const row = await part("Pesan").findByRole("button", { name: /Guru Contoh/ });
+  expect(row).toHaveTextContent("Baru");
+  expect(markTeacherMessagesSeen).not.toHaveBeenCalled();
+  fireEvent.click(row);
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByLabelText("Pesan baru")).toHaveAccessibleDescription(
+    /Senin–Jumat, 07\.00–16\.00 WITA/,
+  );
+  expect(
+    sheet.getAllByRole("listitem").map((item) => item.querySelector("p")?.textContent),
+  ).toEqual(["Izin bertanya", "Silakan, Bu."]);
+  await waitFor(() =>
+    expect(markTeacherMessagesSeen).toHaveBeenCalledExactlyOnceWith(
+      { until: "2027-01-08T03:00:00.123456Z" },
+      expect.anything(),
+    ),
+  );
+});
+
+it("keeps the text and its key when sending gets no answer", async () => {
+  open();
+  fireEvent.click(await part("Pesan").findByRole("button", { name: /Guru Contoh/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  const field = sheet.getByLabelText("Pesan baru");
+  fireEvent.change(field, { target: { value: "Anak saya sakit" } });
+  vi.mocked(sendTeacherMessage).mockRejectedValueOnce(new TypeError("offline"));
+  fireEvent.click(sheet.getByRole("button", { name: "Kirim" }));
+  expect(await sheet.findByText("Belum ada konfirmasi. Coba lagi.")).toBeVisible();
+  expect(field).toHaveValue("Anak saya sakit");
+  vi.mocked(sendTeacherMessage).mockResolvedValueOnce({ ...ok(answer), status: 201 });
+  fireEvent.click(sheet.getByRole("button", { name: "Kirim" }));
+  await waitFor(() => expect(field).toHaveValue(""));
+  const [first, second] = vi.mocked(sendTeacherMessage).mock.calls;
+  expect(second).toEqual(first);
+});
+
+it("points to an unexplained absence and sends the reason for exactly that day", async () => {
+  vi.mocked(createChildLeaveNotice).mockResolvedValue({ ...ok(notice), status: 201 });
+  open();
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Murid Contoh tercatat alpa pada 4 Jan 2027.");
+  fireEvent.click(await within(alert).findByRole("button", { name: "Kirim surat izin" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  const send = sheet.getByRole("button", { name: "Kirim surat izin" });
+  expect(send).toBeDisabled();
+  fireEvent.change(sheet.getByLabelText("Alasan"), { target: { value: "Demam" } });
+  fireEvent.click(send);
+  await waitFor(() =>
+    expect(createChildLeaveNotice).toHaveBeenCalledExactlyOnceWith(
+      { kind: "sakit", firstDay: "2027-01-04", lastDay: "2027-01-04", reason: "Demam" },
+      { headers: { "X-Child-ID": "c1", "Idempotency-Key": expect.any(String) } },
+    ),
+  );
+  await waitFor(() => expect(getChildAttendance).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("keeps the reason on the screen when sending fails", async () => {
+  vi.mocked(createChildLeaveNotice).mockRejectedValue(new ApiError(500, "x"));
+  open();
+  fireEvent.click(await part("Surat izin").findByRole("button", { name: "Kirim surat izin" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  fireEvent.change(sheet.getByLabelText("Alasan"), { target: { value: "Demam" } });
+  fireEvent.click(sheet.getByRole("button", { name: "Kirim surat izin" }));
+  expect(await sheet.findByRole("alert")).toBeVisible();
+  expect(sheet.getByLabelText("Alasan")).toHaveValue("Demam");
+});
+
+it("cancels a notice from its own sheet", async () => {
+  vi.mocked(cancelChildLeaveNotice).mockResolvedValue(ok({ ...notice, cancelled: true }));
+  open();
+  fireEvent.click(await part("Surat izin").findByRole("button", { name: /Izin, 20–21 Jan 2027/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByText("Acara keluarga")).toBeVisible();
+  fireEvent.click(sheet.getByRole("button", { name: "Batalkan surat izin" }));
+  await waitFor(() =>
+    expect(cancelChildLeaveNotice).toHaveBeenCalledExactlyOnceWith("l1", expect.anything()),
+  );
+});
+
+it("shows the absence without a button when the school takes no notices", async () => {
+  vi.mocked(listChildLeaveNotices).mockRejectedValue(
+    new ApiError(403, "Surat izin belum dibuka untuk sekolah ini"),
+  );
+  open();
+  expect(await part("Surat izin").findByText(/belum dibuka/)).toBeVisible();
+  expect(within(await screen.findByRole("alert")).queryByRole("button")).toBeNull();
+});
+
+it("shows a student their own record without money, messages or leave", async () => {
+  open({ ...child, self: true });
+  expect(await part("Presensi").findByText("Telat")).toBeVisible();
+  expect(part("Rapor")).toBeDefined();
+  expect(part("Pengumuman")).toBeDefined();
+  for (const name of ["Tabungan", "Pesan", "Surat izin"])
+    expect(screen.queryByRole("region", { name })).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(getChildSavings).not.toHaveBeenCalled();
+  expect(listTeacherMessages).not.toHaveBeenCalled();
+  expect(listChildLeaveNotices).not.toHaveBeenCalled();
+});

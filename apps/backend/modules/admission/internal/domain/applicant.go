@@ -44,6 +44,7 @@ type Application struct {
 	Child        Child
 	Guardian     Guardian
 	ConsentAt    time.Time
+	Applied      *time.Time // when the family applied online; nil at the counter
 	Seen         []string
 	Score        *int32 // hundredths, 0 to MaxScore
 	ReservePlace *int32
@@ -83,17 +84,25 @@ func line(raw, field, missing string, limit int) (string, error) {
 // NameKey compares names without case or spacing.
 func NameKey(name string) string { return strings.ToLower(strings.Join(strings.Fields(name), " ")) }
 
-// Check tidies the details and refuses what people would refuse later (FR-003).
+// Check tidies the application and refuses what does not fit (FR-003).
 func (a *Application) Check(today value.Date) error {
+	if a.Score != nil && (*a.Score < 0 || *a.Score > MaxScore) {
+		return &FieldError{"body.score", "Nilai antara 0 dan 100"}
+	}
+	return CheckDetails(&a.Child, &a.Guardian, today)
+}
+
+// CheckDetails tidies what the office or the family wrote down and refuses what people would refuse later.
+func CheckDetails(child *Child, guardian *Guardian, today value.Date) error {
 	for _, f := range []struct {
 		value          *string
 		field, missing string
 		limit          int
 	}{
-		{&a.Child.Name, "body.child.name", "Isi nama anak", 150},
-		{&a.Child.BirthPlace, "body.child.birthPlace", "", 100},
-		{&a.Child.From, "body.child.previousSchool", "", 200},
-		{&a.Guardian.Name, "body.guardian.name", "Isi nama wali", 150},
+		{&child.Name, "body.child.name", "Isi nama anak", 150},
+		{&child.BirthPlace, "body.child.birthPlace", "", 100},
+		{&child.From, "body.child.previousSchool", "", 200},
+		{&guardian.Name, "body.guardian.name", "Isi nama wali", 150},
 	} {
 		v, err := line(*f.value, f.field, f.missing, f.limit)
 		if err != nil {
@@ -101,24 +110,22 @@ func (a *Application) Check(today value.Date) error {
 		}
 		*f.value = v
 	}
-	return a.checkIdentity(today)
+	return checkIdentity(*child, *guardian, today)
 }
 
-func (a *Application) checkIdentity(today value.Date) error {
-	born := a.Child.BirthDate
+func checkIdentity(child Child, guardian Guardian, today value.Date) error {
+	born := child.BirthDate
 	switch {
-	case a.Child.Gender != "male" && a.Child.Gender != "female":
+	case child.Gender != "male" && child.Gender != "female":
 		return &FieldError{"body.child.gender", "Pilih jenis kelamin"}
 	case born.After(today) || born.Before(today.AddDays(-30*366)):
 		return &FieldError{"body.child.birthDate", "Periksa tanggal lahir"}
-	case a.Child.NISN != "" && !nisnPattern.MatchString(a.Child.NISN):
+	case child.NISN != "" && !nisnPattern.MatchString(child.NISN):
 		return &FieldError{"body.child.nisn", "NISN terdiri dari 10 angka"}
-	case !slices.Contains([]string{"father", "mother", "guardian", "other"}, a.Guardian.Relationship):
+	case !slices.Contains([]string{"father", "mother", "guardian", "other"}, guardian.Relationship):
 		return &FieldError{"body.guardian.relationship", "Pilih hubungan wali dengan anak"}
-	case !phonePattern.MatchString(a.Guardian.Phone):
+	case !phonePattern.MatchString(guardian.Phone):
 		return &FieldError{"body.guardian.phone", "Periksa nomor HP wali"}
-	case a.Score != nil && (*a.Score < 0 || *a.Score > MaxScore):
-		return &FieldError{"body.score", "Nilai antara 0 dan 100"}
 	}
 	return nil
 }
@@ -129,6 +136,14 @@ func (a Application) StatusOn(day value.Date) Status {
 		return Expired
 	}
 	return a.Status
+}
+
+// AppliedAt is when the family applied, online or at the counter.
+func (a Application) AppliedAt() time.Time {
+	if a.Applied != nil {
+		return *a.Applied
+	}
+	return a.Made.At
 }
 
 // Live reports whether the application still asks for a place.

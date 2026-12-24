@@ -22,8 +22,8 @@ import { toast } from "sonner";
 
 import { errorMessage, FormError } from "~/api/errors";
 import type { Found } from "~/components/directory/person-picker";
+import { formPhoto } from "~/lib/form-photo";
 
-import { formPhoto } from "../hooks/form-photo";
 import { noticeQuery } from "../hooks/notice-query";
 import { recordConsent, uploadForm } from "../hooks/privacy-api";
 import { evidences, nextStep, type Answer, type Guardian } from "../model/consent";

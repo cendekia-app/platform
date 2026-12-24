@@ -38,6 +38,12 @@ var problems = []struct {
 	{domain.ErrExists, 409, "attendance-register-exists", "Presensi rombel sudah tercatat"},
 	{domain.ErrWindow, 409, "attendance-correction-window", "Masa pengisian atau koreksi sudah lewat"},
 	{domain.ErrVersion, 412, "attendance-version-conflict", "Presensi sudah dikoreksi orang lain"},
+	{domain.ErrLeaveOff, 403, "leave-notices-off", "Surat izin belum dibuka untuk sekolah ini"},
+	{domain.ErrLeaveUnknown, 404, "leave-notice-unknown", "Surat izin ini tidak ditemukan"},
+	{domain.ErrLeaveOver, 409, "leave-notice-over", "Hari izin ini sudah lewat, jadi suratnya tidak bisa dibatalkan"},
+	{domain.ErrLeaveDays, 422, "leave-days-out-of-range", "Pilih paling lama 31 hari, mulai 14 hari yang lalu sampai 90 hari ke depan"},
+	{domain.ErrLeaveKind, 422, "leave-kind-unknown", "Pilih sakit atau izin"},
+	{domain.ErrLeaveReason, 422, "leave-reason-invalid", "Tulis alasan, paling banyak 500 karakter"},
 	{domain.ErrUnavailable, 503, "attendance-source-unavailable", "Data presensi belum bisa diperiksa"},
 }
 
@@ -111,7 +117,7 @@ func (h Handler) preview(ctx context.Context, in *previewInput) (*Result[Registe
 		Stale: p.Stale, Editable: p.Editable, Through: p.Through, Pupils: make([]Pupil, 0, len(p.Names)),
 	}
 	for _, n := range p.Names {
-		body.Pupils = append(body.Pupils, Pupil{ID: n.ID, Name: n.Name})
+		body.Pupils = append(body.Pupils, Pupil{ID: n.ID, Name: n.Name, Leave: pupilLeave(p.Leaves, n.ID)})
 	}
 	if p.Accepted != nil {
 		r := register(*p.Accepted)

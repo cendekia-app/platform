@@ -25,10 +25,13 @@ it("accepts a private token fragment following a provider ticket and drops both"
   expect(replace).toHaveBeenCalledWith("/invitations");
 });
 
-it("keeps a guardian's invitation on its own page without the token", () => {
-  const replace = vi.fn<(path: string) => void>();
-  const token = "c".repeat(43);
-  const url = new URL("https://example.invalid/undangan-wali#token=" + token);
-  expect(takeInvitation(url, replace)).toMatchObject({ token, ticket: null });
-  expect(replace).toHaveBeenCalledWith("/undangan-wali");
-});
+it.each(["/undangan-wali", "/undangan-siswa"])(
+  "keeps %s on its own page without the token",
+  (path) => {
+    const replace = vi.fn<(path: string) => void>();
+    const token = "c".repeat(43);
+    const url = new URL("https://example.invalid" + path + "#token=" + token);
+    expect(takeInvitation(url, replace)).toMatchObject({ token, ticket: null });
+    expect(replace).toHaveBeenCalledWith(path);
+  },
+);

@@ -41,7 +41,8 @@ export function formatDateTime(date: Date, opts: { timeZone?: TimeZone } = {}): 
   }).format(date);
 }
 
-const zoneLabel: Record<TimeZone, string> = {
+/** The short name people in the zone use. */
+export const zoneLabel: Record<TimeZone, string> = {
   "Asia/Jakarta": "WIB",
   "Asia/Makassar": "WITA",
   "Asia/Jayapura": "WIT",

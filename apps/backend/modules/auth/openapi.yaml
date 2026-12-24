@@ -21,6 +21,25 @@ components:
         - token
         - pin
       type: object
+    AcceptStudentInvitationRequest:
+      additionalProperties: false
+      description: The invitation token and the student's date of birth.
+      properties:
+        birthDate:
+          description: The student's date of birth. Five wrong dates end the invitation.
+          format: date
+          maxLength: 10
+          type: string
+        token:
+          description: The token from the invitation link.
+          maxLength: 43
+          minLength: 43
+          pattern: ^[A-Za-z0-9_-]{43}$
+          type: string
+      required:
+        - token
+        - birthDate
+      type: object
     AcceptedInvitation:
       additionalProperties: false
       description: The caller's account after accepting, and the unit to open first.
@@ -55,12 +74,13 @@ components:
           maxLength: 36
           type: string
         kind:
-          description: staff links to a people staff record; board is a foundation board member; console is Cendekia staff; guardian is a parent or guardian without staff access.
+          description: staff links to a people staff record; board is a foundation board member; console is Cendekia staff; guardian is a parent or guardian without staff access; student is a student who signs in as themself.
           enum:
             - staff
             - board
             - console
             - guardian
+            - student
           type: string
         mfaEnrolled:
           description: Whether the Clerk user has a second factor; only in getAccount and listAccounts.
@@ -535,6 +555,24 @@ components:
         - guardianId
         - email
       type: object
+    InviteStudentRequest:
+      additionalProperties: false
+      description: Whom to invite and where.
+      properties:
+        email:
+          description: The student's own address, such as the one the school manages. It is used for this email and stored only as a masked hint.
+          format: email
+          maxLength: 254
+          minLength: 3
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+        - email
+      type: object
     MFAState:
       additionalProperties: false
       description: Whether the account needs a second factor and whether this session has one.
@@ -650,6 +688,119 @@ components:
           $ref: "#/components/schemas/Invitation"
       required:
         - account
+      type: object
+    StudentAccess:
+      additionalProperties: false
+      description: One student's access to their own record in this unit.
+      properties:
+        invitation:
+          $ref: "#/components/schemas/StudentInvitation"
+          description: The latest invitation, whatever its state.
+        link:
+          $ref: "#/components/schemas/StudentAccountLink"
+          description: Present while the account is linked. It opens nothing unless standing is ready.
+        standing:
+          description: "Whether the student may have an account now. off: the school does not offer them. left: the student is not active. consent_missing: the student is under 18 and no guardian with verified authority has given the consent student_account."
+          enum:
+            - ready
+            - "off"
+            - left
+            - consent_missing
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+        - standing
+      type: object
+    StudentAccountLink:
+      additionalProperties: false
+      description: The account a student uses to see their own record in this unit.
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        linkedAt:
+          format: date-time
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - id
+        - studentId
+        - linkedAt
+      type: object
+    StudentInvitation:
+      additionalProperties: false
+      description: An invitation for a student to sign in.
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        expiresAt:
+          format: date-time
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        maskedEmail:
+          examples:
+            - s***@sd.belajar.id
+          maxLength: 260
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        status:
+          enum:
+            - pending
+            - accepted
+            - revoked
+            - expired
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - id
+        - studentId
+        - maskedEmail
+        - status
+        - expiresAt
+        - createdAt
+      type: object
+    StudentInvitationPreview:
+      additionalProperties: false
+      description: The school behind a student invitation. It names no student.
+      properties:
+        expiresAt:
+          format: date-time
+          type: string
+        maskedEmail:
+          maxLength: 260
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        status:
+          enum:
+            - pending
+            - accepted
+            - revoked
+            - expired
+          type: string
+        unitName:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+      required:
+        - status
+        - unitName
+        - maskedEmail
+        - expiresAt
       type: object
   securitySchemes:
     clerk:
@@ -1841,7 +1992,7 @@ paths:
       x-scope: unit
   /guardian-invitations/accept:
     post:
-      description: "Links the signed-in identity to the guardian after checking the invited address and the desk PIN. An existing staff account of the same foundation keeps its roles. Problems: invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, pin-incorrect, pin-locked, pin-not-set, guardian-has-no-visible-child, account-in-other-foundation, account-linked-to-other-guardian, account-deactivated, identity-provider-unavailable."
+      description: "Links the signed-in identity to the guardian after checking the invited address and the desk PIN. An existing staff account of the same foundation keeps its roles. Problems: invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, pin-incorrect, pin-locked, pin-not-set, guardian-has-no-visible-child, account-in-other-foundation, account-linked-to-other-guardian, account-is-a-student, account-deactivated, identity-provider-unavailable."
       operationId: acceptGuardianInvitation
       requestBody:
         content:
@@ -2903,6 +3054,622 @@ paths:
       x-allow-unlinked: true
       x-permission: auth.me.read
       x-scope: global
+  /student-access/{linkId}/revoke:
+    post:
+      description: Ends the student's access in this unit from the next request on.
+      operationId: revokeStudentAccess
+      parameters:
+        - description: Student access that is meant.
+          in: path
+          name: linkId
+          required: true
+          schema:
+            description: Student access that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentAccountLink"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Akhiri akses siswa
+      tags:
+        - auth
+      x-permission: auth.student_account_link.revoke
+      x-scope: unit
+  /student-access/{studentId}:
+    get:
+      description: Shows whether a student can sign in, whether they are ready to be invited, and the latest invitation.
+      operationId: getStudentAccess
+      parameters:
+        - description: Student that is meant.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentAccess"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Akses siswa
+      tags:
+        - auth
+      x-permission: auth.student_account_link.read
+      x-scope: unit
+  /student-invitations:
+    post:
+      description: "Emails a student a single-use link valid for seven days and replaces an earlier open one. The student must be active and, under 18, have a guardian's consent. Problems: student-account-not-ready, student-has-account, identity-provider-unavailable."
+      operationId: inviteStudent
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteStudentRequest"
+        description: The student and their email address.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentInvitation"
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: true when this is the stored response of an earlier request with the same Idempotency-Key.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Timeout
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Undang siswa
+      tags:
+        - auth
+      x-permission: auth.student_account_link.create
+      x-scope: unit
+  /student-invitations/accept:
+    post:
+      description: "Links the signed-in identity to the student after checking the invited address and the date of birth. An account of staff or of a guardian is refused. Problems: invitation-not-found, invitation-expired, invitation-revoked, invitation-used, invitation-email-mismatch, birth-date-incorrect, student-account-not-ready, account-not-a-student, account-in-other-foundation, account-linked-to-other-student, account-deactivated, identity-provider-unavailable."
+      operationId: acceptStudentInvitation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptStudentInvitationRequest"
+        description: The token from the link and the date of birth.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AcceptedInvitation"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Timeout
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Terima undangan siswa
+      tags:
+        - auth
+      x-allow-unlinked: true
+      x-permission: auth.invitation.accept
+      x-scope: global
+  /student-invitations/inspect:
+    post:
+      description: "Shows which school an invitation link belongs to, without a session or before the signed-in person has an account. The token travels in the X-Invitation-Token header. Problems: invitation-not-found."
+      operationId: inspectStudentInvitation
+      parameters:
+        - description: The token from the invitation link, base64url without padding (32 bytes).
+          in: header
+          name: X-Invitation-Token
+          required: true
+          schema:
+            description: The token from the invitation link, base64url without padding (32 bytes).
+            maxLength: 43
+            minLength: 43
+            pattern: ^[A-Za-z0-9_-]{43}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentInvitationPreview"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "408":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Timeout
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unsupported Media Type
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - invitationToken: []
+      summary: Lihat undangan siswa
+      tags:
+        - auth
+      x-allow-unlinked: true
+      x-permission: auth.invitation.inspect
+      x-public: true
+      x-scope: global
+  /student-invitations/{invitationId}/revoke:
+    post:
+      description: "Cancels an open invitation; its link stops working. Problems: invitation-not-pending."
+      operationId: revokeStudentInvitation
+      parameters:
+        - description: Invitation that is meant.
+          in: path
+          name: invitationId
+          required: true
+          schema:
+            description: Invitation that is meant.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentInvitation"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Batalkan undangan siswa
+      tags:
+        - auth
+      x-permission: auth.student_account_link.create
+      x-scope: unit
 servers:
   - url: /api/v1/auth
 tags:

@@ -98,6 +98,11 @@ export function AnnouncementSheet({
                   <p className="max-w-prose text-base leading-relaxed wrap-anywhere whitespace-pre-line">
                     {data.body}
                   </p>
+                  {data.openedBy !== undefined && (
+                    <p className="text-sm text-muted-foreground tabular">
+                      {m.ann_opened_by({ count: data.openedBy })}
+                    </p>
+                  )}
                   {data.status === "published" && (
                     <Share text={shareText(data, school)} families={data.audience !== "staff"} />
                   )}

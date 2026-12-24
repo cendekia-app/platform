@@ -29,7 +29,10 @@ export type Role =
   | "counselor"
   | "homeroom_4b"
   | "guardian"
-  | "second_guardian";
+  | "second_guardian"
+  | "student"
+  | "second_student"
+  | "visitor";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

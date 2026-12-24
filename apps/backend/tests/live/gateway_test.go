@@ -25,7 +25,7 @@ import (
 // serves the build with its own address in its place.
 const apiPlaceholder = "http://api.live-stack.invalid"
 
-var roleNames = []string{"operator", "treasurer", "teller", "homeroom_teacher", "principal", "foundation_board", "console", "closing_operator", "closing_principal", "teacher", "homeroom_4b", "guardian", "second_guardian", "counselor"}
+var roleNames = []string{"operator", "treasurer", "teller", "homeroom_teacher", "principal", "foundation_board", "console", "closing_operator", "closing_principal", "teacher", "homeroom_4b", "guardian", "second_guardian", "student", "second_student", "visitor", "counselor"}
 
 // serveRoles opens one 127.0.0.1 origin per role. It serves the web build (the
 // console's for "console") and hands /api/ to the api with that role's session,
@@ -54,8 +54,12 @@ func serveRoles(t *testing.T, api http.Handler, idp identity, accounts map[strin
 		if role == "console" {
 			app = "admin"
 		}
+		session := "" // a visitor has no account
+		if role != "visitor" {
+			session = "Bearer " + idp.token(t, accounts[role])
+		}
 		server := &http.Server{
-			Handler:           origin(api, idp.mail, "Bearer "+idp.token(t, accounts[role]), host, os.DirFS(filepath.Join(dist, app))),
+			Handler:           origin(api, idp.mail, session, host, os.DirFS(filepath.Join(dist, app))),
 			ReadHeaderTimeout: 5 * time.Second,
 		}
 		go func() {
@@ -81,7 +85,10 @@ func origin(api http.Handler, mail *mailbox, session, host string, build fs.FS) 
 			return
 		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
-			r.Header.Set("Authorization", session)
+			r.Header.Del("Authorization")
+			if session != "" {
+				r.Header.Set("Authorization", session)
+			}
 			api.ServeHTTP(w, r)
 			return
 		}

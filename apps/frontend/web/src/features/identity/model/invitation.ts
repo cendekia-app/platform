@@ -1,13 +1,13 @@
-import { invitationPath } from "~/lib/portal-paths";
+import { invitedTo } from "~/lib/portal-paths";
 
 /** Strip credentials before the router, telemetry and query client can observe them. */
 export function takeInvitation(url: URL, replace: (path: string) => void) {
-  const guardian = url.pathname === invitationPath;
-  if (!guardian && !["/invitations", "/undangan"].includes(url.pathname)) return null;
+  const portal = invitedTo(url.pathname);
+  if (!portal && !["/invitations", "/undangan"].includes(url.pathname)) return null;
   const token =
     url.searchParams.get("token") ?? new URLSearchParams(url.hash.slice(1)).get("token");
   const ticket = url.searchParams.get("__clerk_ticket");
-  replace(guardian ? invitationPath : "/invitations");
+  replace(portal ? url.pathname : "/invitations");
   if (!token || !/^[\w-]{43}$/.test(token)) return null;
   return { token, ticket, key: crypto.randomUUID() };
 }

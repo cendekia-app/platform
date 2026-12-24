@@ -24,6 +24,7 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { admissionApi, keys } from "../hooks/admission-api";
 import { day, waveState, type Access } from "../model/intake";
 import { IntakeSheet } from "./intake-sheet";
+import { PortalCard } from "./portal-card";
 import { WavePage } from "./wave-page";
 
 /** The intake at the front office (spec 0024): the waves of the school, then one wave at a time. */
@@ -69,6 +70,11 @@ function Waves({ unit, can, onOpen }: { unit: string; can: Access; onOpen: (id: 
         title={m.nav_intakes()}
         actions={!none && action && <span className="contents max-sm:hidden">{action}</span>}
       />
+      {can.online && (
+        <Block>
+          <PortalCard unit={unit} canChange={can.page} />
+        </Block>
+      )}
       <Block>
         <Card>
           <ListState

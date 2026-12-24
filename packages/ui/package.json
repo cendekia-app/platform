@@ -20,6 +20,7 @@
     "./lib/stored-choice": "./src/lib/stored-choice.ts",
     "./lib/sign-in-look": "./src/lib/sign-in-look.ts",
     "./lib/use-theme": "./src/lib/use-theme.ts",
+    "./lib/subscription-invoice": "./src/lib/subscription-invoice.ts",
     "./lib/tone": "./src/lib/tone.ts",
     "./lib/glyph-for": "./src/lib/glyph-for.ts",
     "./charts/use-chart-colors": "./src/charts/use-chart-colors.ts",

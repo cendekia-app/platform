@@ -24,7 +24,11 @@ const kinds = {
   system: m.audit_kind_system,
   guardian: m.audit_kind_guardian,
   guardian_pin: m.audit_kind_guardian,
+  student: m.audit_kind_student,
 };
+
+/** The server's name for a family that acts on its own application without an account (spec 0039). */
+const applicant = "system:applicant";
 
 /** Who did it, by name when the account belongs to someone who has or had access here. */
 export function whoDid(
@@ -32,6 +36,7 @@ export function whoDid(
   people: readonly Person[],
 ) {
   const role = item.role ? roles[item.role]?.() : undefined;
+  if (item.actorSubject === applicant) return { name: m.audit_kind_applicant(), role: undefined };
   if (item.actorKind !== "staff") return { name: kinds[item.actorKind](), role: undefined };
   const name = item.actorName ?? people.find((person) => person.id === item.actorSubject)?.name;
   // Without a name the role still says who it was; it is not repeated next to itself.

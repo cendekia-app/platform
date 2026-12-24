@@ -14,5 +14,11 @@ func Datasets() []export.Dataset {
 FROM attendance.register_revision r CROSS JOIN LATERAL jsonb_array_elements(r.marks) mark
 WHERE r.unit_id = tenancy.current_unit() ORDER BY r.school_day, r.class_group_id, r.revision, mark->>'studentId'`,
 		},
+		{
+			Name: "surat-izin", Title: "Surat izin dari wali", Tables: []string{"attendance.leave_notice"},
+			SQL: `SELECT id AS "ID", student_id AS "ID siswa", guardian_id AS "ID wali", kind AS "Jenis", first_day AS "Mulai", last_day AS "Sampai", reason AS "Alasan",
+ sent_at AS "Dikirim pada", cancelled_at AS "Dibatalkan pada"
+FROM attendance.leave_notice WHERE unit_id = tenancy.current_unit() ORDER BY sent_at, id`,
+		},
 	}
 }

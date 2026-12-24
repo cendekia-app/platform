@@ -8,6 +8,7 @@ import {
   isChanged,
   marksOf,
   openPupils,
+  proposedBy,
   tally,
 } from "./marks";
 import { openFirst, recentMonths, schoolTotals, share } from "./school-day";
@@ -35,6 +36,15 @@ describe("class marks", () => {
     const draft = fillPresent(pupils, { b: "sakit" });
     expect(draft).toEqual({ a: "hadir", b: "sakit", c: "hadir" });
     expect(tally(pupils, draft)).toEqual({ hadir: 2, telat: 0, sakit: 1, izin: 0, alpa: 0 });
+  });
+  it("starts from what guardians said, and the teacher's own mark wins", () => {
+    const said = { kind: "sakit" as const, firstDay: "2027-01-11", lastDay: "2027-01-12" };
+    const proposed = proposedBy([
+      { id: "a", name: "A", leave: said },
+      { id: "b", name: "B" },
+    ]);
+    expect(proposed).toEqual({ a: "sakit" });
+    expect(fillPresent(pupils, proposed)).toEqual({ a: "sakit", b: "hadir", c: "hadir" });
   });
   it("puts who was away on top of a sent class, the rest in name order", () => {
     expect(

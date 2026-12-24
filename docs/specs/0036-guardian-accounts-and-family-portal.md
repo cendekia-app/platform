@@ -77,6 +77,17 @@ the installation key and pairing QR with an invitation and the PIN the guardian 
 - FR-014: When a link or invitation changes, auth shall record it in the audit log without the email address. When the
   portal returns savings, attendance or a report card, the owning module shall record the read with the role `guardian`.
 
+### On the home screen
+
+- FR-015: The portal shall be installable as an app of its own that opens on `/my-children`. Where the browser can
+  start the installation, one button does it; on an iPhone the portal says which two steps to take. The staff
+  workspace offers no installation.
+- FR-016: When the portal opens without a connection, it shall say so in its own page with a way to try again. That
+  page is the only thing the portal keeps on the device: no answer of the API, no page with a name in it, and no code
+  of the app itself.
+- FR-017: If somebody closes the offer to install, then that device shall not see it again. An installed portal never
+  shows it.
+
 ## Business Rules
 
 - BR-001: One parent's refusal does not close the portal for the other: `mobile_view` is each guardian's own answer
@@ -84,6 +95,13 @@ the installation key and pairing QR with an invitation and the PIN the guardian 
 - BR-002: The database decides last. A family request runs as the role `cendekia_family`, which can read only the
   tables and columns granted to it, and only rows of the one child ([ADR 0021](../adrs/0021-give-family-requests-their-own-scope-and-database-role.md)).
 - BR-003: On a shared phone, signing out removes every loaded answer. No child data is written to the device.
+- BR-004: Savings show only money the school has counted. Cash still on its way to the treasurer does not appear
+  until it is counted.
+- BR-005: Attendance covers the semester of the child's newest mark, so a holiday between semesters does not empty the
+  page. The newest accepted revision of a day decides. If the school later declares a marked day a holiday, the report
+  card leaves that day out and this list still shows it.
+- BR-006: A register holds a whole class in one record. A guardian's request therefore never reads the register; a
+  database function returns the marks of the one child.
 
 ## Quality Requirements
 
@@ -99,6 +117,8 @@ the installation key and pairing QR with an invitation and the PIN the guardian 
 - UX-003: The home page shows one card per child. With one child it opens directly on that child.
 - UX-004: A guardian who can no longer see any child reads `Belum ada data anak yang bisa ditampilkan. Hubungi sekolah.`
   The page gives no reason, because the reason can concern the other parent.
+- UX-005: A report card opens as text that fits a phone. The printed sheet comes from the school.
+- UX-006: The offer to install stands below the children's data, never over it, and nothing opens by itself.
 
 ## Contract
 
@@ -111,9 +131,14 @@ the installation key and pairing QR with an invitation and the PIN the guardian 
 | `inspectGuardianInvitation` | POST /auth/guardian-invitations/inspect               | `auth.invitation.inspect`           | public  |
 | `acceptGuardianInvitation`  | POST /auth/guardian-invitations/accept                | `auth.invitation.accept`            | account |
 | `listMyChildren`            | GET /access/my-children                               | `access.mobile_child.read`          | account |
+| `getChildSavings`           | GET /finance/family/savings                           | `finance.account.read`              | child   |
+| `getChildAttendance`        | GET /attendance/family/attendance                     | `attendance.guardian_day.read`      | child   |
+| `listChildReportCards`      | GET /grading/family/report-cards                      | `grading.report_card.read`          | child   |
+| `listChildAnnouncements`    | GET /communication/family/announcements               | `communication.announcement.read`   | child   |
 
 Reads of one child take the header `X-Child-ID`. Their paths are `/<module>/family/...` and belong to the module that
-owns the record.
+owns the record. A module or flag that is off answers 403 with a title the portal shows in that part. Savings that were
+never opened answer 404 `savings-not-opened`.
 
 ## Acceptance criteria
 
@@ -127,3 +152,17 @@ owns the record.
 - AC-007 (FR-009): a guardian's session gets 403 on every staff operation, and a treasurer's gets 404 on a family one.
 - AC-008 (BR-002): as `cendekia_family`, the database returns no row of another child and no other table.
 - AC-009 (FR-011, FR-012): the live portal shows the four parts at 360 and 1280 px, and no other child's name.
+- AC-010 (FR-015): the browser reports no obstacle to installing the portal, and the staff workspace has no manifest.
+- AC-011 (FR-016): without a connection a guardian reads the offline page, and the device holds nothing else.
+- AC-012 (FR-017, UX-006): a closed offer stays closed, and an installed portal shows none.
+
+## Why an installable page before the mobile app
+
+- Chrome offers the installation itself only for a manifest with a name, two icons, a start address and a display mode,
+  and a worker that answers requests ([Chrome](https://developer.chrome.com/blog/update-install-criteria),
+  [web.dev](https://web.dev/articles/install-criteria)). The worker here does that and nothing more.
+- An app on an iPhone's home screen does not share the session of Safari
+  ([WebKit 181849](https://bugs.webkit.org/show_bug.cgi?id=181849)), so a guardian signs in once more there. The
+  portal says so before they start.
+- 0025 allows a copy of a child's data on the device only with a device key, a time limit and a remote wipe. A web page
+  has none of these, so the installed portal keeps no data and BR-003 stands.

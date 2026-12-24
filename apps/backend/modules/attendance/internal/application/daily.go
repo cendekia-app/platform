@@ -29,6 +29,9 @@ type School interface {
 	Pupils(ctx context.Context, group value.ID, on value.Date) ([]value.ID, error)
 	Names(ctx context.Context, ids []value.ID) ([]Group, error)
 	Calendar(ctx context.Context, on value.Date) (d.Calendar, error)
+	TakesLeave(ctx context.Context) (bool, error)
+	// LeavesRead logs that the caller read the reasons given for these pupils.
+	LeavesRead(ctx context.Context, students []value.ID) error
 }
 type Command struct {
 	Class, Register    value.ID
@@ -51,6 +54,8 @@ type Session interface {
 	Between(ctx context.Context, class value.ID, first, last value.Date) (map[value.Date]*d.Revision, error)
 	Replay(context.Context, value.ID, string, string) (*d.Revision, error)
 	Append(context.Context, Entry) error
+	// Leaves returns the notices about these pupils that end on or after from, newest first, without cancelled ones.
+	Leaves(ctx context.Context, students []value.ID, from value.Date) ([]d.Leave, error)
 }
 type Store interface {
 	Within(context.Context, bool, func(Session) error) error
@@ -64,6 +69,7 @@ type Preview struct {
 	Facts    d.Facts
 	Names    []Group
 	Accepted *d.Revision
+	Leaves   map[value.ID]d.Leave // what guardians said about the day, by pupil
 	Stale    bool
 	Editable bool       // this person may enter or correct the register now
 	Through  value.Date // the last day of the routine window
@@ -180,6 +186,9 @@ func (s *Service) Preview(ctx context.Context, class value.ID, day value.Date) (
 	}
 	p.Names, err = s.School.Names(ctx, p.Facts.Pupils)
 	if err != nil {
+		return p, err
+	}
+	if p.Leaves, err = s.leavesOn(ctx, p.Facts.Pupils, day); err != nil {
 		return p, err
 	}
 	err = s.Store.Within(ctx, false, func(tx Session) error {

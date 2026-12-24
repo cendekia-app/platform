@@ -4,6 +4,8 @@ import {
   lookupPlan,
   getCreditBalance,
   getCreditUsage,
+  getInvoice,
+  listInvoices,
   listCreditTariffs,
   listCreditEntries,
   listTopUpRequests,
@@ -18,8 +20,8 @@ import {
 
 import type { BillingRepository } from "../model/billing-repository";
 
-function options(unit: string, key?: string) {
-  const headers: Record<string, string> = { "X-Unit-ID": unit };
+function options(unit: string | null, key?: string) {
+  const headers: Record<string, string> = unit ? { "X-Unit-ID": unit } : {};
   if (key) headers["Idempotency-Key"] = key;
   return { headers, cache: "no-store", redirect: "error" } as const;
 }
@@ -60,6 +62,17 @@ export const billingApi: BillingRepository = {
     ]);
     if (quota.status !== 200 || modules.status !== 200) throw new Error();
     return { agreement, plan, quota: quota.data, modules: modules.data.items };
+  },
+  // One page: a foundation gets a few invoices a year, and the server gives up to 200 at once.
+  async invoices(unit) {
+    const result = await listInvoices({ limit: 200 }, options(unit));
+    if (result.status !== 200) throw new Error();
+    return result.data.items;
+  },
+  async invoice(unit, id) {
+    const result = await getInvoice(id, options(unit));
+    if (result.status !== 200) throw new Error();
+    return result.data;
   },
   async wallet(unit, month) {
     const opts = options(unit);

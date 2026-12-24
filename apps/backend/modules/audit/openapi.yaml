@@ -40,6 +40,7 @@ components:
             - system
             - guardian_pin
             - guardian
+            - student
           type: string
         actorName:
           description: Resolved at read time, not stored.
@@ -341,6 +342,7 @@ components:
             - system
             - guardian_pin
             - guardian
+            - student
           type: string
         actorName:
           maxLength: 200

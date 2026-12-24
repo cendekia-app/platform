@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/application"
 )
 
@@ -26,6 +27,14 @@ func (c *Chain) Append(ctx context.Context, a application.Append) error {
 	var ip any
 	if a.Actor.IP.IsValid() {
 		ip = a.Actor.IP.Unmap().String()
+	}
+	if scope, ok := tenancy.From(ctx); ok && scope.Family() {
+		// The function takes the unit and the actor kind from the family scope.
+		if _, err := c.tx.Exec(ctx, `SELECT audit.append_family_entry($1, $2::inet, $3, $4, $5, $6, $7::jsonb)`,
+			a.Actor.Subject, ip, empty(a.Actor.UserAgent), a.Action, a.TargetType, a.TargetID, string(changes)); err != nil {
+			return fmt.Errorf("audit: append family entry: %w", err)
+		}
+		return nil
 	}
 	if _, err := c.tx.Exec(ctx, `SELECT audit.append_entry($1, $2, $3, $4, $5::inet, $6, $7, $8, $9, $10::jsonb, $11)`,
 		a.Unit, a.Actor.Kind, empty(a.Actor.Subject), empty(a.Actor.Role), ip, empty(a.Actor.UserAgent),

@@ -94,6 +94,7 @@ function applicant(
     documentsSeen: 3,
     seen: ["birth_certificate", "family_card", "guardian_identity"],
     erased: false,
+    online: false,
     registeredAt: registered.at,
     consentAt: registered.at,
     registered,

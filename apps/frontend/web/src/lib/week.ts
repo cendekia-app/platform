@@ -11,8 +11,8 @@ const range = new Intl.DateTimeFormat("id-ID", {
   year: "numeric",
   timeZone: "UTC",
 });
-/** "8–14 Feb 2027". */
-export const weekName = (from: string, to: string) =>
+/** "8–14 Feb 2027", and "8 Feb 2027" for one day. */
+export const daySpan = (from: string, to: string) =>
   range.formatRange(new Date(from), new Date(to));
 
 /** The Monday of a day's week. */

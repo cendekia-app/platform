@@ -54,7 +54,7 @@ func (a absences) ClassAbsences(ctx context.Context, class value.ID, first, last
 	if !ok || a.service == nil || a.flags == nil {
 		return map[value.ID]AbsenceRecap{}, nil
 	}
-	on, err := a.flags.Enabled(ctx, "attendance.daily_register", scope.Unit, false)
+	on, err := a.flags.Enabled(ctx, dailyRegister, scope.Unit, false)
 	if err != nil {
 		return nil, fmt.Errorf("read attendance flag: %w", err)
 	}
