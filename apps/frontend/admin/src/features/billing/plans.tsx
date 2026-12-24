@@ -76,6 +76,13 @@ function PlanForm({ plan }: { plan?: Plan }) {
           <Checkbox name="active" defaultChecked={plan?.active ?? true} />
           {m.prepaid_active()}
         </label>
+        <label className="flex min-h-9 items-start gap-3 text-sm sm:col-span-2 pointer-coarse:min-h-11">
+          <Checkbox name="published" defaultChecked={plan?.published} className="mt-0.5" />
+          <span className="grid gap-0.5">
+            {m.console_plan_published()}
+            <span className="text-muted-foreground">{m.console_plan_published_hint()}</span>
+          </span>
+        </label>
       </div>
     </ConfirmedForm>
   );
@@ -166,7 +173,11 @@ export function ConsolePlans() {
             key: plan.id,
             onClick: () => setOpen(plan.id),
             cells: [
-              <TwoLine key="name" title={plan.name} note={plan.code} />,
+              <TwoLine
+                key="name"
+                title={plan.name}
+                note={plan.published ? `${plan.code}, ${m.console_plan_public()}` : plan.code}
+              />,
               termNames[plan.term](),
               formatRupiah(plan.onboardingFee),
               formatRupiah(plan.ratePerStudentMonth),

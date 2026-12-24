@@ -14,6 +14,7 @@ import { invitation } from "~/entry-invitation";
 import { clearDrafts } from "~/lib/deposit-draft";
 import { env } from "~/lib/env";
 import { invitedTo, isPortalPath, portalHome } from "~/lib/portal-paths";
+import { signUpPath } from "~/lib/sign-up-path";
 import { forgetWorkspace } from "~/lib/workspace-choice";
 import { useRepositories } from "~/providers/repositories";
 
@@ -155,11 +156,11 @@ function SignInElsewhere() {
   );
 }
 
-/** What the session adds to the invitation page of a guardian or a student: the way in before signing in, the way out after. */
-type InvitationEntry = { signIn?: ReactNode; exit?: ReactNode };
-type InvitationPage = (entry: InvitationEntry) => ReactNode;
+/** What the session adds to a page that also serves people without an account: the way in before signing in, the way out after. */
+type OpenEntry = { signIn?: ReactNode; exit?: ReactNode };
+type OpenPage = (entry: OpenEntry) => ReactNode;
 
-function PortalInvitation({ page }: { page: InvitationPage }) {
+function PortalInvitation({ page }: { page: OpenPage }) {
   const { isSignedIn } = useAuth();
   const enter = useTicket();
   const [failed, setFailed] = useState(false);
@@ -173,6 +174,22 @@ function PortalInvitation({ page }: { page: InvitationPage }) {
       ) : (
         <SignInElsewhere />
       ),
+  });
+}
+
+/** A school asks to join. Whoever has no account makes one here, and comes back to the same page. */
+function SchoolSignUp({ page }: { page: OpenPage }) {
+  const { isSignedIn } = useAuth();
+  if (isSignedIn) return page({ exit: <Exit /> });
+  return page({
+    signIn: (
+      <SignIn
+        routing="hash"
+        withSignUp
+        forceRedirectUrl={signUpPath}
+        signUpForceRedirectUrl={signUpPath}
+      />
+    ),
   });
 }
 
@@ -357,9 +374,11 @@ function AllowedWorkspace({
 
 export function Session({
   portalInvitation,
+  schoolSignUp,
   children,
 }: {
-  portalInvitation: InvitationPage;
+  portalInvitation: OpenPage;
+  schoolSignUp: OpenPage;
   children: ReactNode;
 }) {
   const { isLoaded, isSignedIn, getToken, sessionId } = useAuth();
@@ -396,6 +415,7 @@ export function Session({
   const path = window.location.pathname;
   if (path === "/invitations") return <Invitation />;
   if (invitedTo(path)) return <PortalInvitation page={portalInvitation} />;
+  if (path === signUpPath) return <SchoolSignUp page={schoolSignUp} />;
   if (["/recover", "/signed-out", "/session-expired", "/deactivated", "/demo"].includes(path))
     return <Entry />;
   if (!isSignedIn) {

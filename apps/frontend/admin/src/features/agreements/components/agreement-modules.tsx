@@ -1,7 +1,5 @@
 import {
   createActivation,
-  listActivations,
-  listModuleCatalogue,
   updateActivation,
   type Activation,
   type Agreement,
@@ -16,21 +14,15 @@ import { Field } from "@cendekia/ui/components/field";
 import { ListError } from "@cendekia/ui/components/list-state";
 import { SearchSelect } from "@cendekia/ui/components/search-select";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Section } from "~/components/detail-sheet";
 import { FormSheet, text } from "~/components/form-sheet";
 import { UnitField } from "~/components/record-fields";
-import {
-  consoleError,
-  everyPage,
-  matchOptions,
-  ok,
-  readOptions,
-  writeOptions,
-} from "~/lib/console-api";
+import { consoleError, matchOptions, writeOptions } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
+import { useActivations } from "~/lib/use-activations";
+import { useModules } from "~/lib/use-modules";
 
 const states: Record<Activation["state"], { tone: BadgeTone; label: () => string }> = {
   active: { tone: "success", label: m.console_state_active },
@@ -38,28 +30,12 @@ const states: Record<Activation["state"], { tone: BadgeTone; label: () => string
   not_active: { tone: "neutral", label: m.prepaid_inactive },
 };
 
-const useCatalogue = () =>
-  useQuery({
-    queryKey: ["modules"],
-    staleTime: Infinity,
-    queryFn: () =>
-      everyPage<ModuleCatalogueItem>((cursor) =>
-        ok(listModuleCatalogue({ limit: 200, cursor }, readOptions)),
-      ),
-  });
-
 /** The modules a licence turns on, school by school, with the dates each runs. */
 export function AgreementModules({ agreement }: { agreement: Agreement }) {
   const [editing, setEditing] = useState<Activation | "new">();
   const { nameOf } = useDirectory();
-  const catalogue = useCatalogue();
-  const activations = useQuery({
-    queryKey: ["activations", agreement.id],
-    queryFn: () =>
-      everyPage<Activation>((cursor) =>
-        ok(listActivations(agreement.id, { limit: 200, cursor }, readOptions)),
-      ),
-  });
+  const catalogue = useModules();
+  const activations = useActivations(agreement.id);
   const titleOf = (key: string) =>
     catalogue.data?.find((module) => module.key === key)?.title ?? key;
   const byUnit = Map.groupBy(activations.data ?? [], (activation) => activation.unitId);
@@ -167,9 +143,7 @@ function ModuleForm({
                 <SearchSelect
                   name="module"
                   required
-                  options={modules
-                    .filter((module) => module.kind !== "core")
-                    .map((module) => ({ value: module.key, label: module.title }))}
+                  options={modules.map(({ key, title }) => ({ value: key, label: title }))}
                 />
               </Field>
             </>

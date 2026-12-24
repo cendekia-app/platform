@@ -60,6 +60,7 @@ test("the worklist drops what is settled and keeps the most serious first", asyn
         run("bad", "u", "2026-12-23", "failed"),
       ],
       topUps: [],
+      signUps: [{ id: "joining", foundationName: "Yayasan Baru", submittedAt: "2026-12-24" }],
       tickets: [
         { id: "late", foundationId: "f", status: "open", receivedAt: "2026-12-23" },
         { id: "early", foundationId: "f", status: "open", receivedAt: "2026-12-21" },
@@ -74,7 +75,7 @@ test("the worklist drops what is settled and keeps the most serious first", asyn
   );
   assert.deepEqual(
     tasks.map((task) => task.id),
-    ["due", "bad", "early", "late", "alone"],
+    ["due", "bad", "joining", "early", "late", "alone"],
   );
 });
 
@@ -153,4 +154,18 @@ test("an approved fee rule allows nothing outside the dates of its decree", asyn
     (day) => standing(rule, day).label,
   );
   assert.deepEqual(words, ["Belum mulai", "Berlaku", "Berlaku", "Masa berlaku habis"]);
+});
+
+test("a requested school is found by either official number", async (t) => {
+  const { sameSchool, studentsOf } = await load(t, "/src/features/sign-ups/model/preparation.ts");
+  const units = [
+    { id: "a", npsn: "20100001" },
+    { id: "b", npsn: "20100002", nsm: "121231740001" },
+  ];
+  assert.equal(sameSchool({ npsn: "20100001" }, units)?.id, "a");
+  assert.equal(sameSchool({ nsm: "121231740001" }, units)?.id, "b");
+  assert.equal(sameSchool({ npsn: "20109999" }, units), undefined);
+  // A school without an NSM never matches another one without it.
+  assert.equal(sameSchool({ npsn: "20109999", nsm: undefined }, units), undefined);
+  assert.equal(studentsOf([{ students: 40 }, { students: 60 }]), 100);
 });

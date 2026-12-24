@@ -23,6 +23,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/application"
@@ -43,7 +44,7 @@ var migrations embed.FS
 
 // Module provides credit and plan contracts to other modules and serves
 // all billing tenant and console operations (spec 0032).
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org", "audit", "finance", "document", "entitlement", "importer", "people"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org", "audit", "auth", "finance", "document", "entitlement", "importer", "people"}},
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideOutbox(Name),
 	fx.Provide(
@@ -61,6 +62,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		http.NewConsole,
 		newActivations,
 		newInvoices,
+		newSignups,
 		fx.Annotate(func(pool db.ConsolePool, clock value.Clock, targets org.ConsoleTargets, service audit.Service) application.TicketStore {
 			return &postgres.Tickets{Console: pool, Clock: clock, Org: targets, Audit: service}
 		}, fx.ParamTags(`optional:"true"`, "", `optional:"true"`, `optional:"true"`)),
@@ -69,8 +71,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		fx.Annotate(application.NewCredits, fx.As(new(Credits))),
 		fx.Annotate(newPlansContract, fx.As(new(Plans))),
 	),
-	app.ProvideRoutes(func(h *http.Console, records *application.Activations, tickets application.TicketStore, invoices *application.Invoices) app.Routes {
-		h.Invoices = invoices
+	app.ProvideRoutes(func(h *http.Console, records *application.Activations, tickets application.TicketStore, invoices *application.Invoices, signups *application.Signups) app.Routes {
+		h.Invoices, h.Signups = invoices, signups
 		h.WithActivations(records)
 		h.Tickets = tickets
 		return app.Routes{
@@ -246,4 +248,48 @@ func (m meter) Open(ctx context.Context, unit value.ID) error {
 		return domain.ErrInvoicesOff
 	}
 	return nil
+}
+
+type signupInputs struct {
+	fx.In
+	Pool        *pgxpool.Pool  `optional:"true"`
+	Console     db.ConsolePool `optional:"true"`
+	Clock       value.Clock
+	Foundations application.FoundationLookup
+	Audit       audit.Service `optional:"true"`
+	Caller      auth.Caller   `optional:"true"`
+	Flags       *flag.Store   `optional:"true"`
+}
+
+func newSignups(in signupInputs) *application.Signups {
+	return &application.Signups{
+		Store: &postgres.Signups{Pool: in.Pool, Console: in.Console, Audit: in.Audit}, Applicant: applicant{in.Caller},
+		Foundations: in.Foundations, Clock: in.Clock, Open: func(ctx context.Context) (bool, error) {
+			if in.Flags == nil || in.Pool == nil {
+				return false, domain.ErrSignupUnavailable
+			}
+			return in.Flags.Enabled(ctx, SignupFlag, value.ID{}, false)
+		},
+	}
+}
+
+// applicant asks auth who is signed in and answers in billing's own terms.
+type applicant struct{ caller auth.Caller }
+
+func (a applicant) Key(ctx context.Context) string {
+	if a.caller == nil {
+		return ""
+	}
+	return a.caller.Key(ctx)
+}
+
+func (a applicant) VerifiedEmail(ctx context.Context) (string, error) {
+	email, err := a.caller.VerifiedEmail(ctx)
+	if errors.Is(err, auth.ErrEmailUnverified) {
+		return "", domain.ErrEmailUnverified
+	}
+	if err != nil {
+		return "", fmt.Errorf("read verified email: %w", err)
+	}
+	return email, nil
 }

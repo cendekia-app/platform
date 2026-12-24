@@ -42,6 +42,12 @@ const kinds: Record<
     badge: m.console_task_payment,
     tone: "warning",
   },
+  "sign-up": {
+    to: "/sign-ups",
+    title: m.console_task_signup,
+    badge: m.console_signups,
+    tone: "info",
+  },
   ticket: {
     to: "/support",
     title: m.console_task_ticket,
@@ -90,7 +96,7 @@ export function Tasks({ tasks, loading }: { tasks: Task[]; loading: boolean }) {
                         : kind.title()}
                     </span>
                     <span className="truncate text-xs text-muted-foreground tabular">
-                      {nameOf(task.about)}, {when(task)}
+                      {task.kind === "sign-up" ? task.name : nameOf(task.about)}, {when(task)}
                     </span>
                   </span>
                   <Badge tone={kind.tone} className="hidden sm:inline-flex">

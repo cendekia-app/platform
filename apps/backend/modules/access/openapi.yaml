@@ -340,6 +340,25 @@ components:
       required:
         - items
       type: object
+    Onboarding:
+      additionalProperties: false
+      description: How far the preparation of a unit by Cendekia is.
+      properties:
+        expiresAt:
+          format: date-time
+          type: string
+        state:
+          description: "open: Cendekia may work in the unit until expiresAt; staffed: an operator or principal is in and that access has ended."
+          enum:
+            - none
+            - open
+            - staffed
+          examples:
+            - open
+          type: string
+      required:
+        - state
+      type: object
     ProblemDetail:
       additionalProperties: false
       description: Why one request field was rejected, and where it is.
@@ -826,6 +845,88 @@ paths:
       tags:
         - access
       x-permission: access.board_member.revoke
+      x-scope: console
+  /console/units/{unitId}/onboarding:
+    get:
+      description: Says whether Cendekia may still prepare the unit or its own operator or principal has taken over. It shows nothing about the people in it.
+      operationId: getUnitOnboarding
+      parameters:
+        - description: Unit that Cendekia prepares.
+          in: path
+          name: unitId
+          required: true
+          schema:
+            description: Unit that Cendekia prepares.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Onboarding"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Kemajuan penyiapan unit
+      tags:
+        - access
+      x-permission: access.onboarding.read
       x-scope: console
   /console/units/{unitId}/onboarding-grants:
     post:

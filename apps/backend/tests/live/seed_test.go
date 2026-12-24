@@ -270,6 +270,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 	s.feeConsent(out)
 	s.invitedSignIns(out)
 	pastSubscription(t, d, out)
+	openSignUp(t, d)
 	return out
 }
 
@@ -293,6 +294,16 @@ func pastSubscription(t *testing.T, d *testpg.Database, out school) {
  VALUES($1,$2,$3,'registered','active','2026-09-01','seeder')`, value.NewID(), unit, student.ID)
 		}
 	}
+	ownerExec(t, d, b)
+}
+
+// openSignUp publishes one plan, so a school that is not a customer yet can see its price and ask to join.
+func openSignUp(t *testing.T, d *testpg.Database) {
+	t.Helper()
+	b := &pgx.Batch{}
+	b.Queue(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES('billing.self_serve_signup',NULL,true)`)
+	b.Queue(`INSERT INTO billing.plan(id,code,name,term,rate_per_student_month,term_multiplier_bp,unit_floor_month,onboarding_fee,created_by,published)
+ VALUES($1,'tahunan','Paket Tahunan','one_year',2500,13000,150000,500000,'seeder',true)`, value.NewID())
 	ownerExec(t, d, b)
 }
 
