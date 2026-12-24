@@ -101,6 +101,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		}
 	}),
 	app.ProvideOutbox(Name),
+	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),
 )
 

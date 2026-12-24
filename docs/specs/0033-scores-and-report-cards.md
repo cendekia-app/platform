@@ -28,6 +28,15 @@ they know. Success: a class of 32 has its report cards approved and printed with
 - Reporting happens at least once each semester. The school chooses the format and how it decides on promotion.
 - No public API of e-Rapor or RDM was verified ([external systems](../architecture/external-systems.md)), so the school
   gets a worksheet to copy from.
+- The official e-Rapor manuals of version 2025.1 for [SD](https://ditsd.kemendikdasmen.go.id/s/erapor2025) (20 November
+  2025, pages 122 to 126) and [SMA](https://sma.kemendikdasmen.go.id/erapor/aplikasi-e-rapor-versi-tahun-2026) (pages 142
+  to 145) say that scores are imported only from the file the school's own e-Rapor makes for one class and subject. It
+  names pupils by NISN and marks learning goals with codes of that installation; some of its columns are hidden. A file
+  made by Cendekia is therefore not offered as an import. The directorate still lists 2025.1 on 24 December 2026.
+- RDM: the [official portal](https://rdm.kemenag.go.id) shows no manual or template without an account. Nothing about its
+  import is confirmed.
+- The card that e-Rapor SD 2025.1 prints (manual, page 104) puts religion in the general group, elective subjects in their
+  own, and numbers each group from one.
 - PRD: Cendekia never withholds a report card over an unpaid bill.
 - Assumption: a subject has one teacher per class, and parallel classes may have different teachers.
 
@@ -81,7 +90,8 @@ they know. Success: a class of 32 has its report cards approved and printed with
   change it. Publishing again issues a next revision for each pupil whose card differs; the earlier ones stay
   readable.
 - FR-013: When anyone with access opens the reports of a class or a pupil, grading shall show them as they will be
-  printed, and mark those that are not issued as drafts.
+  printed, and mark those that are not issued as drafts. Scored subjects stand under their group (general with religion,
+  elective, local content) when a card has more than one.
 - FR-014: When an operator, a principal or the homeroom teacher exports a class, the export shall hold one row per
   pupil and subject with the score and description, to copy into e-Rapor or RDM.
 - FR-015: When a school year is being closed (0028), grading shall warn how many pupils got no report card in the
@@ -244,10 +254,12 @@ subjects changes.
   TK often has one person in both roles, and the audit log shows it.
 - For Fariz: how long are scores and cards kept after a pupil leaves? Built as: no erasing job. The privacy notice
   (0009) needs the period.
-- Formats: the exact worksheet columns of e-Rapor and RDM for 2026/2027 need the official templates.
+- Formats: a school that uses e-Rapor or RDM can give one import file from its own installation, without pupils. With it
+  Cendekia can fill in the scores of that file. Until then the worksheet is copied by hand.
 
 ## Changes
 
+- 24 December 2026: subject groups on the printed card; what the official e-Rapor manuals say about imports.
 - 24 December 2026: first draft from the brief of v0.6.0 and the 2025 guide. The brief planned a separate assessment
   engine before grading. The engine waits until exams (EP-45) need the same scores, so that it is drawn from two real
   uses instead of one guess.

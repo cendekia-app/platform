@@ -106,6 +106,8 @@ func problem(err error) error {
 		{a.ErrRunning, 409, "Tunggu ekspor sebelumnya selesai"},
 		{a.ErrFilter, 422, "Filter ekspor tidak valid"},
 		{a.ErrSource, 422, "Daftar ini tidak bisa diekspor"},
+		{a.ErrStepUp, 403, "Pastikan dulu bahwa ini Anda"},
+		{a.ErrCopyOff, 403, "Salinan data belum dibuka untuk sekolah ini"},
 		{a.ErrForbidden, 403, "Anda tidak memiliki akses"},
 		{a.ErrUpload, 422, "File unggahan tidak ditemukan atau sudah kedaluwarsa"},
 		{a.ErrSize, 422, "File terlalu besar (maksimal 5 MB)"},

@@ -112,6 +112,28 @@ func TestDeleteStagedObject(t *testing.T) {
 	}
 }
 
+func TestDownloadFileName(t *testing.T) {
+	cfg := config.Config{R2AccountID: strings.Repeat("a", 32), R2FilesBucket: "files", R2AccessKeyID: "synthetic", R2SecretAccessKey: "example"}
+	c, err := New(cfg, value.FixedClock{T: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "units/" + value.NewID().String() + "/importer.export/" + value.NewID().String()
+	raw, err := c.DownloadFile(t.Context(), key, "salinan-data-sekolah-2026-12-24.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(raw)
+	if err != nil || strings.Contains(u.RawQuery, "+") || u.Query().Get("response-content-disposition") != `attachment; filename="salinan-data-sekolah-2026-12-24.zip"` {
+		t.Fatalf("wrong file name in %s", u.RawQuery)
+	}
+	for _, name := range []string{"", "a\"b.zip", "../a.zip", "a\r\nb.zip"} {
+		if _, err := c.DownloadFile(t.Context(), key, name); err == nil {
+			t.Errorf("accepted %q", name)
+		}
+	}
+}
+
 func TestExportLinkLifetime(t *testing.T) {
 	cfg := config.Config{R2AccountID: strings.Repeat("a", 32), R2FilesBucket: "files", R2AccessKeyID: "synthetic", R2SecretAccessKey: "example"}
 	c, err := New(cfg, value.FixedClock{T: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})

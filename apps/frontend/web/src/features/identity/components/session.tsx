@@ -17,6 +17,8 @@ import { invitationPath, isPortalPath, portalHome } from "~/lib/portal-paths";
 import { forgetWorkspace } from "~/lib/workspace-choice";
 import { useRepositories } from "~/providers/repositories";
 
+import { IdentityProof } from "./identity-proof";
+
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <EntryFrame title={title} footer={<AppVersion />}>
@@ -409,7 +411,11 @@ export function Session({
       </Frame>
     );
   }
-  return <Workspace key={sessionId}>{children}</Workspace>;
+  return (
+    <IdentityProof>
+      <Workspace key={sessionId}>{children}</Workspace>
+    </IdentityProof>
+  );
 }
 
 export function AccountDetails({ security = false }: { security?: boolean }) {

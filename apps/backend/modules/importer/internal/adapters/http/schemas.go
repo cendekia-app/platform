@@ -280,7 +280,7 @@ func (ExportSourcePage) SchemaDescription() string {
 
 type CreateExportRequest struct {
 	Source       string                    `json:"source" pattern:"^[a-z]+\\.[a-z_]+$" maxLength:"60"`
-	Format       string                    `json:"format" enum:"csv,xlsx"`
+	Format       string                    `json:"format" enum:"csv,xlsx,zip" doc:"Lists: csv or xlsx. The school copy: zip."`
 	CSVDelimiter server.PatchValue[string] `json:"csvDelimiter,omitzero" enum:"comma,semicolon" doc:"Default: comma."`
 	Filters      map[string]string         `json:"filters,omitempty" doc:"The list's own query parameters."`
 }
@@ -292,10 +292,10 @@ func (CreateExportRequest) SchemaDescription() string {
 type Export struct {
 	ID        value.ID   `json:"id" format:"uuid" maxLength:"36"`
 	Source    string     `json:"source" pattern:"^[a-z]+\\.[a-z_]+$" maxLength:"60"`
-	Format    string     `json:"format" enum:"csv,xlsx"`
+	Format    string     `json:"format" enum:"csv,xlsx,zip"`
 	Status    string     `json:"status" enum:"queued,running,succeeded,failed,expired"`
 	JobID     *value.ID  `json:"jobId,omitempty" format:"uuid" maxLength:"36"`
-	RowCount  *int32     `json:"rowCount,omitempty" minimum:"0" maximum:"50000"`
+	RowCount  *int32     `json:"rowCount,omitempty" minimum:"0" maximum:"2000000"`
 	ErrorCode string     `json:"errorCode,omitempty" minLength:"2" maxLength:"40" pattern:"^[a-z-]{2,40}$"`
 	ResultURL string     `json:"resultUrl,omitempty" format:"uri" maxLength:"2048" doc:"Only from getExport, valid for 15 minutes."`
 	CreatedAt time.Time  `json:"createdAt" format:"date-time"`

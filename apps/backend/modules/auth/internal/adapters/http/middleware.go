@@ -74,7 +74,7 @@ type clerkUserKey struct{}
 
 func (l *InvitationLimits) serveVerified(w nethttp.ResponseWriter, r *nethttp.Request, next nethttp.Handler, sessions *application.Sessions, claims *clerk.SessionClaims) {
 	verified := claims.FactorVerificationAge[1] >= 0
-	ctx := r.Context()
+	ctx := application.WithProofAge(r.Context(), claims.FactorVerificationAge[0], claims.FactorVerificationAge[1])
 	// Reject repeated attempts before loading the account. Huma also checks
 	// the matched operation for anonymous callers and alternate path encodings.
 	if r.Method == nethttp.MethodPost && slices.Contains(limitedPaths, r.URL.Path) {

@@ -1,32 +1,10 @@
 import type { JournalLesson, JournalWeek } from "@cendekia/api-client/academic";
 
-const day = 86_400_000;
-export const addDays = (iso: string, count: number) =>
-  new Date(Date.parse(`${iso}T00:00:00Z`) + count * day).toISOString().slice(0, 10);
-
-const range = new Intl.DateTimeFormat("id-ID", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
-/** "8–14 Feb 2027". */
-export const weekName = (from: string, to: string) =>
-  range.formatRange(new Date(from), new Date(to));
-
-/** The Monday of a day's week. */
-export const mondayOf = (iso: string) =>
-  addDays(iso, -((new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7));
-
-export const validDay = (value: string | null): value is string =>
-  !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
-
-const open = (week: JournalWeek, on: string) =>
-  !week.calendarConfirmed || week.schoolDays.includes(on);
+import { isSchoolDay } from "~/lib/week";
 
 /** A lesson that should have a journal by now. A day the school was closed asks for none. */
 const due = (item: JournalLesson, week: JournalWeek) =>
-  item.planned && item.day <= week.today && open(week, item.day);
+  item.planned && item.day <= week.today && isSchoolDay(week, item.day);
 
 export const missing = (item: JournalLesson, week: JournalWeek) => due(item, week) && !item.entry;
 
@@ -37,7 +15,7 @@ export const canWriteOn = (item: JournalLesson, week: JournalWeek) =>
 export function byDay(items: readonly JournalLesson[], week: JournalWeek) {
   const days = new Map<string, JournalLesson[]>();
   for (const item of items) {
-    if (!item.entry && !open(week, item.day)) continue;
+    if (!item.entry && !isSchoolDay(week, item.day)) continue;
     days.set(item.day, [...(days.get(item.day) ?? []), item]);
   }
   return [...days].map(([on, lessons]) => ({ on, lessons }));

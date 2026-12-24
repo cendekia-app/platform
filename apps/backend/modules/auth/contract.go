@@ -80,6 +80,10 @@ func Subject(ctx context.Context) (AccountID, bool) {
 	return id, err == nil
 }
 
+// JustVerified reports whether the caller proved who they are within the last ten minutes. A guarded operation
+// answers 403 step-up-required without it, and the app asks for the proof again.
+func JustVerified(ctx context.Context) bool { return application.JustVerified(ctx) }
+
 // IdentityProvider is implemented by the Clerk adapter in the composition root.
 type IdentityProvider = application.IdentityProvider
 

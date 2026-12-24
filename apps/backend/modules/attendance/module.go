@@ -51,6 +51,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 		setting.KeyDef{Key: "attendance.correction_school_days", Module: Name, Money: true, Type: "integer", Default: int32(3), MinInteger: 1, MaxInteger: 10},
 	),
 	app.ProvideRoutes(http.Handler.Routes),
+	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),
 )
 

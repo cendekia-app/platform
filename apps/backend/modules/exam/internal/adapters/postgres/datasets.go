@@ -1,0 +1,44 @@
+package postgres
+
+import (
+	"github.com/cendekia-app/platform/apps/backend/kernel/export"
+)
+
+// Datasets are the module's tables in the school's own copy (spec 0050). What a teacher has neither shared nor
+// given to a class stays with the teacher, as in the bank itself.
+func Datasets() []export.Dataset {
+	return []export.Dataset{
+		{
+			Name: "soal", Title: "Bank soal yang dibagikan", Tables: []string{"exam.question"},
+			SQL: `SELECT id AS "ID soal", author_id AS "ID pembuat", subject_id AS "ID mapel", grade AS "Tingkat", topic AS "Materi", indicator AS "Indikator", kind AS "Bentuk", content::text AS "Isi soal",
+ archived AS "Diarsipkan", created_at AS "Dibuat pada"
+FROM exam.question WHERE unit_id = tenancy.current_unit() AND shared ORDER BY id`,
+		},
+		{
+			Name: "naskah-ujian", Title: "Naskah ujian", Tables: []string{"exam.paper"},
+			SQL: `SELECT id AS "ID naskah", author_id AS "ID pembuat", subject_id AS "ID mapel", grade AS "Tingkat", title AS "Judul", minutes AS "Waktu (menit)", instructions AS "Petunjuk", status AS "Status", created_at AS "Dibuat pada"
+FROM exam.paper WHERE unit_id = tenancy.current_unit() AND (shared OR status = 'final') ORDER BY id`,
+		},
+		{
+			Name: "soal-naskah", Title: "Soal dalam naskah ujian", Tables: []string{"exam.paper_item"},
+			SQL: `SELECT i.id AS "ID soal naskah", i.paper_id AS "ID naskah", i.question_id AS "ID soal", i.position AS "Nomor", i.points AS "Skor", i.frozen::text AS "Isi soal"
+FROM exam.paper_item i JOIN exam.paper p ON p.unit_id = i.unit_id AND p.id = i.paper_id
+WHERE i.unit_id = tenancy.current_unit() AND (p.shared OR p.status = 'final') ORDER BY i.paper_id, i.position, i.id`,
+		},
+		{
+			Name: "ujian", Title: "Ujian kelas", Tables: []string{"exam.sitting"},
+			SQL: `SELECT id AS "ID ujian", paper_id AS "ID naskah", teaching_id AS "ID pengampu", class_group_id AS "ID kelas", semester_id AS "ID semester", held_on AS "Tanggal", sent_at AS "Nilai dikirim pada"
+FROM exam.sitting WHERE unit_id = tenancy.current_unit() ORDER BY held_on, id`,
+		},
+		{
+			Name: "peserta-ujian", Title: "Peserta ujian", Tables: []string{"exam.attempt"},
+			SQL: `SELECT sitting_id AS "ID ujian", student_id AS "ID siswa", absent AS "Tidak hadir"
+FROM exam.attempt WHERE unit_id = tenancy.current_unit() ORDER BY sitting_id, student_id`,
+		},
+		{
+			Name: "jawaban-ujian", Title: "Jawaban ujian", Tables: []string{"exam.response"},
+			SQL: `SELECT sitting_id AS "ID ujian", student_id AS "ID siswa", item_id AS "ID soal naskah", answer AS "Jawaban", points AS "Skor"
+FROM exam.response WHERE unit_id = tenancy.current_unit() ORDER BY sitting_id, student_id, item_id`,
+		},
+	}
+}

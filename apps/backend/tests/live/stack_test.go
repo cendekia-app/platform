@@ -33,6 +33,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
@@ -134,12 +135,13 @@ func serveAPI(t *testing.T, d *testpg.Database, idp identity) http.Handler {
 	t.Helper()
 	cfg := settings(d.AppURL)
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
-	provider := fx.Provide(func() auth.IdentityProvider { return idp.mail }, func() auth.SessionKeys { return idp.keys })
+	store := &files{kept: map[string][]byte{}}
+	provider := fx.Provide(func() auth.IdentityProvider { return idp.mail }, func() auth.SessionKeys { return idp.keys }, func() importer.Objects { return store })
 	var h http.Handler
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, app.Handler(&h)))
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), settings(d.WorkerURL), logger()), modules.All, provider,
 		auth.Worker, notify.Worker, finance.Worker, app.Work))
-	return h
+	return store.over(h)
 }
 
 func start(t *testing.T, a *fx.App) {

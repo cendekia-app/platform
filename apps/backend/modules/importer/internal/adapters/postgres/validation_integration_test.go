@@ -249,6 +249,15 @@ func (r *reportStorage) DownloadURL(context.Context, string) (string, error) {
 	r.calls = append(r.calls, "sign")
 	return "https://example.invalid/file", nil
 }
+
+// DownloadFile refuses a link that would not save under the list's own name.
+func (r *reportStorage) DownloadFile(_ context.Context, _, name string) (string, error) {
+	r.calls = append(r.calls, "sign")
+	if !strings.HasPrefix(name, "daftar-wali-20") || !strings.HasSuffix(name, ".xlsx") {
+		return "", errors.New("wrong file name")
+	}
+	return "https://example.invalid/file", nil
+}
 func (r *reportStorage) Delete(context.Context, string) error {
 	r.calls = append(r.calls, "delete")
 	return nil

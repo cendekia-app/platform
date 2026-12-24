@@ -37,6 +37,8 @@ import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledg
 import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
 import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
 import { Route as BookkeepingWeeklyRouteImport } from "./routes/bookkeeping/weekly";
+import { Route as CbtBankRouteImport } from "./routes/cbt/bank";
+import { Route as CbtPackagesRouteImport } from "./routes/cbt/packages";
 import { Route as ClassSavingsBalancesRouteImport } from "./routes/class-savings/balances";
 import { Route as ClassSavingsHistoryRouteImport } from "./routes/class-savings/history";
 import { Route as ClassSavingsRecapRouteImport } from "./routes/class-savings/recap";
@@ -65,6 +67,8 @@ import { Route as InstitutionSubjectsRouteImport } from "./routes/institution/su
 import { Route as InstitutionTeachingRouteImport } from "./routes/institution/teaching";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as IntegrationPrivacyRouteImport } from "./routes/integration/privacy";
+import { Route as LmsAssignmentsRouteImport } from "./routes/lms/assignments";
+import { Route as LmsPlansRouteImport } from "./routes/lms/plans";
 import { Route as MessagingAnnouncementsRouteImport } from "./routes/messaging/announcements";
 import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
@@ -77,6 +81,7 @@ import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/gu
 import { Route as PeopleDataPromotionRouteImport } from "./routes/people-data/promotion";
 import { Route as PeopleDataStaffRouteImport } from "./routes/people-data/staff";
 import { Route as PeopleDataStudentsRouteImport } from "./routes/people-data/students";
+import { Route as RelationshipExportRouteImport } from "./routes/relationship/export";
 import { Route as SavingsAccountsRouteImport } from "./routes/savings/accounts";
 import { Route as SavingsClosingRouteImport } from "./routes/savings/closing";
 import { Route as SavingsCustodyRouteImport } from "./routes/savings/custody";
@@ -238,6 +243,16 @@ const BookkeepingWeeklyRoute = BookkeepingWeeklyRouteImport.update({
   path: "/bookkeeping/weekly",
   getParentRoute: () => rootRouteImport,
 } as any);
+const CbtBankRoute = CbtBankRouteImport.update({
+  id: "/cbt/bank",
+  path: "/cbt/bank",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CbtPackagesRoute = CbtPackagesRouteImport.update({
+  id: "/cbt/packages",
+  path: "/cbt/packages",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const ClassSavingsBalancesRoute = ClassSavingsBalancesRouteImport.update({
   id: "/class-savings/balances",
   path: "/class-savings/balances",
@@ -381,6 +396,16 @@ const IntegrationPrivacyRoute = IntegrationPrivacyRouteImport.update({
   path: "/integration/privacy",
   getParentRoute: () => rootRouteImport,
 } as any);
+const LmsAssignmentsRoute = LmsAssignmentsRouteImport.update({
+  id: "/lms/assignments",
+  path: "/lms/assignments",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const LmsPlansRoute = LmsPlansRouteImport.update({
+  id: "/lms/plans",
+  path: "/lms/plans",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const MessagingAnnouncementsRoute = MessagingAnnouncementsRouteImport.update({
   id: "/messaging/announcements",
   path: "/messaging/announcements",
@@ -439,6 +464,11 @@ const PeopleDataStaffRoute = PeopleDataStaffRouteImport.update({
 const PeopleDataStudentsRoute = PeopleDataStudentsRouteImport.update({
   id: "/people-data/students",
   path: "/people-data/students",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const RelationshipExportRoute = RelationshipExportRouteImport.update({
+  id: "/relationship/export",
+  path: "/relationship/export",
   getParentRoute: () => rootRouteImport,
 } as any);
 const SavingsAccountsRoute = SavingsAccountsRouteImport.update({
@@ -566,6 +596,8 @@ export interface FileRoutesByFullPath {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/cbt/bank": typeof CbtBankRoute;
+  "/cbt/packages": typeof CbtPackagesRoute;
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
   "/class-savings/history": typeof ClassSavingsHistoryRoute;
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
@@ -594,6 +626,8 @@ export interface FileRoutesByFullPath {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/lms/assignments": typeof LmsAssignmentsRoute;
+  "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -606,6 +640,7 @@ export interface FileRoutesByFullPath {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
   "/savings/custody": typeof SavingsCustodyRoute;
@@ -655,6 +690,8 @@ export interface FileRoutesByTo {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/cbt/bank": typeof CbtBankRoute;
+  "/cbt/packages": typeof CbtPackagesRoute;
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
   "/class-savings/history": typeof ClassSavingsHistoryRoute;
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
@@ -683,6 +720,8 @@ export interface FileRoutesByTo {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/lms/assignments": typeof LmsAssignmentsRoute;
+  "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -695,6 +734,7 @@ export interface FileRoutesByTo {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
   "/savings/custody": typeof SavingsCustodyRoute;
@@ -745,6 +785,8 @@ export interface FileRoutesById {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/cbt/bank": typeof CbtBankRoute;
+  "/cbt/packages": typeof CbtPackagesRoute;
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
   "/class-savings/history": typeof ClassSavingsHistoryRoute;
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
@@ -773,6 +815,8 @@ export interface FileRoutesById {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/lms/assignments": typeof LmsAssignmentsRoute;
+  "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
@@ -785,6 +829,7 @@ export interface FileRoutesById {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
   "/savings/custody": typeof SavingsCustodyRoute;
@@ -836,6 +881,8 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/cbt/bank"
+    | "/cbt/packages"
     | "/class-savings/balances"
     | "/class-savings/history"
     | "/class-savings/recap"
@@ -864,6 +911,8 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/lms/assignments"
+    | "/lms/plans"
     | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
@@ -876,6 +925,7 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
     | "/savings/custody"
@@ -925,6 +975,8 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/cbt/bank"
+    | "/cbt/packages"
     | "/class-savings/balances"
     | "/class-savings/history"
     | "/class-savings/recap"
@@ -953,6 +1005,8 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/lms/assignments"
+    | "/lms/plans"
     | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
@@ -965,6 +1019,7 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
     | "/savings/custody"
@@ -1014,6 +1069,8 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/cbt/bank"
+    | "/cbt/packages"
     | "/class-savings/balances"
     | "/class-savings/history"
     | "/class-savings/recap"
@@ -1042,6 +1099,8 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/lms/assignments"
+    | "/lms/plans"
     | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
@@ -1054,6 +1113,7 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
     | "/savings/custody"
@@ -1104,6 +1164,8 @@ export interface RootRouteChildren {
   BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
   BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
   BookkeepingWeeklyRoute: typeof BookkeepingWeeklyRoute;
+  CbtBankRoute: typeof CbtBankRoute;
+  CbtPackagesRoute: typeof CbtPackagesRoute;
   ClassSavingsBalancesRoute: typeof ClassSavingsBalancesRoute;
   ClassSavingsHistoryRoute: typeof ClassSavingsHistoryRoute;
   ClassSavingsRecapRoute: typeof ClassSavingsRecapRoute;
@@ -1132,6 +1194,8 @@ export interface RootRouteChildren {
   InstitutionTeachingRoute: typeof InstitutionTeachingRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   IntegrationPrivacyRoute: typeof IntegrationPrivacyRoute;
+  LmsAssignmentsRoute: typeof LmsAssignmentsRoute;
+  LmsPlansRoute: typeof LmsPlansRoute;
   MessagingAnnouncementsRoute: typeof MessagingAnnouncementsRoute;
   MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
@@ -1144,6 +1208,7 @@ export interface RootRouteChildren {
   PeopleDataPromotionRoute: typeof PeopleDataPromotionRoute;
   PeopleDataStaffRoute: typeof PeopleDataStaffRoute;
   PeopleDataStudentsRoute: typeof PeopleDataStudentsRoute;
+  RelationshipExportRoute: typeof RelationshipExportRoute;
   SavingsAccountsRoute: typeof SavingsAccountsRoute;
   SavingsClosingRoute: typeof SavingsClosingRoute;
   SavingsCustodyRoute: typeof SavingsCustodyRoute;
@@ -1363,6 +1428,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof BookkeepingWeeklyRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/cbt/bank": {
+      id: "/cbt/bank";
+      path: "/cbt/bank";
+      fullPath: "/cbt/bank";
+      preLoaderRoute: typeof CbtBankRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/cbt/packages": {
+      id: "/cbt/packages";
+      path: "/cbt/packages";
+      fullPath: "/cbt/packages";
+      preLoaderRoute: typeof CbtPackagesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/class-savings/balances": {
       id: "/class-savings/balances";
       path: "/class-savings/balances";
@@ -1559,6 +1638,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof IntegrationPrivacyRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/lms/assignments": {
+      id: "/lms/assignments";
+      path: "/lms/assignments";
+      fullPath: "/lms/assignments";
+      preLoaderRoute: typeof LmsAssignmentsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/lms/plans": {
+      id: "/lms/plans";
+      path: "/lms/plans";
+      fullPath: "/lms/plans";
+      preLoaderRoute: typeof LmsPlansRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/messaging/announcements": {
       id: "/messaging/announcements";
       path: "/messaging/announcements";
@@ -1641,6 +1734,13 @@ declare module "@tanstack/react-router" {
       path: "/people-data/students";
       fullPath: "/people-data/students";
       preLoaderRoute: typeof PeopleDataStudentsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/relationship/export": {
+      id: "/relationship/export";
+      path: "/relationship/export";
+      fullPath: "/relationship/export";
+      preLoaderRoute: typeof RelationshipExportRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/savings/accounts": {
@@ -1808,6 +1908,8 @@ const rootRouteChildren: RootRouteChildren = {
   BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
   BookkeepingReportsRoute: BookkeepingReportsRoute,
   BookkeepingWeeklyRoute: BookkeepingWeeklyRoute,
+  CbtBankRoute: CbtBankRoute,
+  CbtPackagesRoute: CbtPackagesRoute,
   ClassSavingsBalancesRoute: ClassSavingsBalancesRoute,
   ClassSavingsHistoryRoute: ClassSavingsHistoryRoute,
   ClassSavingsRecapRoute: ClassSavingsRecapRoute,
@@ -1836,6 +1938,8 @@ const rootRouteChildren: RootRouteChildren = {
   InstitutionTeachingRoute: InstitutionTeachingRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   IntegrationPrivacyRoute: IntegrationPrivacyRoute,
+  LmsAssignmentsRoute: LmsAssignmentsRoute,
+  LmsPlansRoute: LmsPlansRoute,
   MessagingAnnouncementsRoute: MessagingAnnouncementsRoute,
   MyAccountAppearanceRoute: MyAccountAppearanceRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
@@ -1848,6 +1952,7 @@ const rootRouteChildren: RootRouteChildren = {
   PeopleDataPromotionRoute: PeopleDataPromotionRoute,
   PeopleDataStaffRoute: PeopleDataStaffRoute,
   PeopleDataStudentsRoute: PeopleDataStudentsRoute,
+  RelationshipExportRoute: RelationshipExportRoute,
   SavingsAccountsRoute: SavingsAccountsRoute,
   SavingsClosingRoute: SavingsClosingRoute,
   SavingsCustodyRoute: SavingsCustodyRoute,

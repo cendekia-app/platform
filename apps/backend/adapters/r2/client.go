@@ -34,6 +34,7 @@ var (
 	logoKey    = regexp.MustCompile("^units/[a-f0-9-]{36}/unit_logo/[a-f0-9-]{36}$")
 	durable    = regexp.MustCompile("^units/[a-f0-9-]{36}/[a-z][a-z_.]+/[a-f0-9-]{36}$")
 	pending    = regexp.MustCompile("^uploads/[a-f0-9-]{36}/[a-f0-9-]{36}$")
+	fileName   = regexp.MustCompile("^[a-z0-9][a-z0-9.-]{0,119}$")
 	errInvalid = errors.New("invalid R2 object or expiry")
 )
 
@@ -64,9 +65,21 @@ func (c *Client) DownloadURL(_ context.Context, key string) (string, error) {
 	return c.sign(http.MethodGet, key, c.clock.Now().UTC(), 15*time.Minute, "", 0), nil
 }
 
+// DownloadFile signs a permanent key like DownloadURL and makes the browser save it under name.
+func (c *Client) DownloadFile(_ context.Context, key, name string) (string, error) {
+	if !durable.MatchString(key) || !fileName.MatchString(name) {
+		return "", errInvalid
+	}
+	return c.signNamed(http.MethodGet, key, c.clock.Now().UTC(), 15*time.Minute, "", 0, name), nil
+}
+
 // S3 Signature Version 4 query authentication, restricted to ASCII object keys.
 // R2 uses the auto region. Browser PUTs bind both declared headers.
 func (c *Client) sign(method, key string, now time.Time, ttl time.Duration, kind string, size int32) string {
+	return c.signNamed(method, key, now, ttl, kind, size, "")
+}
+
+func (c *Client) signNamed(method, key string, now time.Time, ttl time.Duration, kind string, size int32, name string) string {
 	const algorithm = "AWS4-HMAC-SHA256"
 	day, stamp := now.Format("20060102"), now.Format("20060102T150405Z")
 	scope := day + "/auto/s3/aws4_request"
@@ -75,10 +88,14 @@ func (c *Client) sign(method, key string, now time.Time, ttl time.Duration, kind
 		names = "content-length;content-type;host"
 		headers = fmt.Sprintf("content-length:%d\ncontent-type:%s\n", size, kind) + headers
 	}
-	query := url.Values{
+	values := url.Values{
 		"X-Amz-Algorithm": {algorithm}, "X-Amz-Credential": {c.access + "/" + scope},
 		"X-Amz-Date": {stamp}, "X-Amz-Expires": {strconv.FormatInt(int64(ttl/time.Second), 10)}, "X-Amz-SignedHeaders": {names},
-	}.Encode()
+	}
+	if name != "" {
+		values.Set("response-content-disposition", `attachment; filename="`+name+`"`)
+	}
+	query := strings.ReplaceAll(values.Encode(), "+", "%20") // the signature needs %20 for a space
 	path := "/" + c.bucket + "/" + key
 	request := strings.Join([]string{method, path, query, headers, names, "UNSIGNED-PAYLOAD"}, "\n")
 	toSign := fmt.Sprintf("%s\n%s\n%s\n%x", algorithm, stamp, scope, sha256.Sum256([]byte(request)))
@@ -91,6 +108,9 @@ func (c *Client) sign(method, key string, now time.Time, ttl time.Duration, kind
 	return fmt.Sprintf("https://%s%s?%s&X-Amz-Signature=%x", c.host, path, query, sig)
 }
 
+// smallUpload is what fits in the usual ten seconds. A school's whole archive does not.
+const smallUpload = 5 << 20
+
 func (c *Client) request(ctx context.Context, method, key string, data []byte) (io.ReadCloser, error) {
 	raw := c.sign(method, key, c.clock.Now().UTC(), time.Minute, "", 0)
 	req, err := http.NewRequestWithContext(ctx, method, raw, bytes.NewReader(data))
@@ -100,7 +120,11 @@ func (c *Client) request(ctx context.Context, method, key string, data []byte) (
 	if method == http.MethodPut {
 		req.Header.Set("Content-Type", http.DetectContentType(data))
 	}
-	res, err := c.http.Do(req)
+	client := *c.http
+	if len(data) > smallUpload {
+		client.Timeout = 5 * time.Minute
+	}
+	res, err := client.Do(req)
 	if err != nil {
 		return nil, errors.New("R2 request failed")
 	}

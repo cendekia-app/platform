@@ -63,6 +63,7 @@ func TestImporterContracts(t *testing.T) {
 		{"GET", "importer/export-sources", "importer.export.read", ""},
 		{"POST", "importer/exports", "importer.export.create", exportIn},
 		{"POST", "importer/exports", "importer.export.create", withField(exportIn, `"csvDelimiter":"semicolon"`)},
+		{"POST", "importer/exports", "importer.export.create", `{"source":"importer.school_copy","format":"zip","csvDelimiter":"semicolon"}`},
 		{"GET", "importer/exports?status=succeeded", "importer.export.read", ""},
 		{"GET", "importer/exports/" + unit, "importer.export.read", ""},
 		{"GET", "importer/jobs/" + unit, "importer.import.read", ""},

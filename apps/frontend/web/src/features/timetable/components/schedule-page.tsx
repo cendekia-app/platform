@@ -17,13 +17,16 @@ import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { PickUnit } from "~/components/states/pick-unit";
+import { YearState } from "~/components/states/year-state";
+import { useSchoolYear } from "~/hooks/use-school-year";
 
-import { keys, useSchoolYear, useTimetable } from "../hooks/timetable-api";
+import { keys, useTimetable } from "../hooks/timetable-api";
 import { classSheet, teacherSheet, teachersOf, type WeekSheet } from "../model/schedule";
 import { ScheduleEditor } from "./schedule-editor";
 import { SchedulePrint } from "./schedule-print";
 import { WeekTable } from "./week-table";
-import { PickUnit, YearSelect, YearState } from "./year-frame";
+import { YearSelect } from "./year-frame";
 
 const views = ["guru", "rombel"] as const;
 const parameters = {

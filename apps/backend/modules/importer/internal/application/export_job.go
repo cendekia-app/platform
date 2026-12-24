@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
@@ -18,6 +17,8 @@ var (
 	ErrFilter    = errors.New("export-filter-invalid")
 	ErrRunning   = errors.New("export-limit-reached")
 	ErrForbidden = errors.New("forbidden")
+	// ErrStepUp asks the caller to prove who they are again before the file is made or handed over.
+	ErrStepUp = errors.New("step-up-required")
 )
 
 type Export struct {
@@ -35,45 +36,83 @@ type ExportStore interface {
 	Reserve(context.Context, string, ExportRequest) (Export, error)
 	Claim(context.Context, value.ID) (Export, error)
 	Reject(context.Context, value.ID, string) error
-	Deliver(context.Context, Export, []export.Column, []byte, int32) error
+	Deliver(context.Context, Export, File) error
 	History(context.Context, string, int32, int32) ([]Export, error)
 	Lookup(context.Context, value.ID) (Export, error)
-	Link(context.Context, Export) (string, error)
+	Link(ctx context.Context, x Export, fileName string) (string, error)
+}
+
+// File is a finished download. Parts name what it holds, for the audit trail.
+type File struct {
+	Data  []byte
+	Parts []string
+	Count int32
+}
+
+// Product is something the export queue can make: one list, or the school's copy.
+type Product interface {
+	Name() string
+	Permission() string
+	FileStem() string // the downloaded file's name, without date or extension
+	// Ready refuses a request this product cannot serve, before it is queued.
+	Ready(context.Context, ExportRequest) error
+	// Guarded products need a fresh proof of identity to ask for and to download.
+	Guarded() bool
+	Write(context.Context, ExportRequest) (File, error)
 }
 
 type Exports struct {
 	ExportStore
 	Sources []export.Source
+	Copy    *SchoolCopy
 	Queue   job.Queue
 	Auth    authz.Authorizer
+	// JustVerified reports whether the caller proved who they are in the last few minutes.
+	JustVerified func(context.Context) bool
 }
 
 const exportJob = "importer.export"
 
-func (s *Exports) source(ctx context.Context, name string) (export.Source, error) {
+func (s *Exports) product(ctx context.Context, name string) (Product, error) {
+	p := s.find(name)
+	if p == nil {
+		return nil, ErrSource
+	}
+	if !s.ActiveAccount(ctx) || s.Auth.Authorize(ctx, p.Permission()) != nil {
+		return nil, ErrForbidden
+	}
+	return p, nil
+}
+
+func (s *Exports) find(name string) Product {
+	if s.Copy != nil && name == s.Copy.Name() {
+		return s.Copy
+	}
 	for _, src := range s.Sources {
 		if src.Name() == name {
-			if !s.ActiveAccount(ctx) || s.Auth.Authorize(ctx, src.Permission()) != nil {
-				return nil, ErrForbidden
-			}
-			return src, nil
+			return listProduct{src}
 		}
 	}
-	return nil, ErrSource
+	return nil
+}
+
+func (s *Exports) verified(ctx context.Context, p Product) error {
+	if p.Guarded() && (s.JustVerified == nil || !s.JustVerified(ctx)) {
+		return ErrStepUp
+	}
+	return nil
 }
 
 func (s *Exports) Start(ctx context.Context, key string, req ExportRequest) (Export, error) {
-	src, err := s.source(ctx, req.Source)
+	p, err := s.product(ctx, req.Source)
 	if err != nil {
 		return Export{}, err
 	}
-	for k := range req.Filters {
-		if !slices.Contains(src.Filters(), k) {
-			return Export{}, ErrFilter
-		}
+	if err = p.Ready(ctx, req); err != nil {
+		return Export{}, err
 	}
-	if validator, ok := src.(interface{ Validate(map[string]string) error }); ok && validator.Validate(req.Filters) != nil {
-		return Export{}, ErrFilter
+	if err = s.verified(ctx, p); err != nil {
+		return Export{}, err
 	}
 	x, err := s.Reserve(ctx, key, req)
 	if err != nil || x.Replay {
@@ -107,13 +146,13 @@ func (s *Exports) Run(ctx context.Context, id value.ID) error {
 	if err != nil {
 		return err
 	}
-	src, err := s.source(ctx, x.Source)
+	p, err := s.product(ctx, x.Source)
 	if err != nil || s.Auth.Authorize(ctx, "importer.export.create") != nil {
 		return s.Reject(ctx, id, "forbidden")
 	}
-	data, count, err := WriteExport(ctx, src, x.ExportRequest)
+	file, err := p.Write(ctx, x.ExportRequest)
 	if err == nil {
-		err = s.Deliver(ctx, x, src.Columns(), data, count)
+		err = s.Deliver(ctx, x, file)
 	}
 	if err == nil {
 		return nil
@@ -122,6 +161,8 @@ func (s *Exports) Run(ctx context.Context, id value.ID) error {
 	switch {
 	case errors.Is(err, ErrExportLarge):
 		code = ErrExportLarge.Error()
+	case errors.Is(err, export.ErrMismatch):
+		code = "books-mismatch"
 	case errors.Is(err, ErrAudit):
 		code = ErrAudit.Error()
 	case errors.Is(err, authz.ErrForbidden), errors.Is(err, ErrForbidden):
@@ -135,9 +176,13 @@ func (s *Exports) GetExport(ctx context.Context, id value.ID) (Export, error) {
 	if err != nil || x.Status != "succeeded" {
 		return x, err
 	}
-	if _, err = s.source(authz.FreshReads(ctx), x.Source); err != nil {
+	p, err := s.product(authz.FreshReads(ctx), x.Source)
+	if err != nil {
 		return Export{}, err
 	}
-	x.URL, err = s.Link(ctx, x)
+	if err = s.verified(ctx, p); err != nil {
+		return Export{}, err
+	}
+	x.URL, err = s.Link(ctx, x, p.FileStem()+"-"+value.DayOf(x.Created).String()+"."+x.Format)
 	return x, err
 }
