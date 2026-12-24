@@ -166,3 +166,72 @@ test("a notice is published once it is confirmed, and a use of data is closed", 
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]?.url()).toContain(`/consent-purposes/${id(16, 0)}/deactivate`);
 });
+
+for (const width of [360, 1280])
+  test(`a fee rule is decided by someone else and copied from its decree at ${width}`, async ({
+    page,
+  }) => {
+    const shot = async (name: string) => {
+      const dir = process.env.SHOTS;
+      if (!dir) return;
+      await page.waitForTimeout(400); // the sheet has settled
+      await page.screenshot({ path: `${dir}/izin-${name}-${width}.png` });
+    };
+    await page.setViewportSize({ width, height: 900 });
+    const sent = await serveConsole(page);
+    await page.goto(`/foundations/${id(1, 0)}?tab=fees`);
+    const first = page.getByRole("button", { name: /TK Al-Hikmah/ });
+    await expect(
+      page
+        .getByRole("row", { name: /TK Al-Hikmah/ })
+        .or(first)
+        .first(),
+    ).toContainText("Menunggu keputusan");
+    await shot("daftar");
+    await first.click();
+    const sheet = page.getByRole("dialog");
+    await expect(sheet.getByText("013/SK/2026")).toBeVisible();
+    await shot("rincian");
+    await sheet.getByRole("button", { name: "Setujui" }).click();
+    const form = sheet.last();
+    await form.getByLabel("Catatan").fill("SK asli sudah dicocokkan.");
+    await shot("setujui");
+    await form.getByRole("button", { name: "Setujui" }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]?.url()).toContain(`/fee-authorities/${id(17, 1)}/decide`);
+    expect(sent[0]?.headers()["if-match"]).toBe('"1"');
+    await expect(sheet).toHaveCount(1);
+    await sheet.getByRole("button", { name: "Tutup" }).click();
+    await expect(sheet).toHaveCount(0);
+
+    // The second school has nothing yet. A compulsory fee needs an approved relief scheme.
+    await page.getByRole("button", { name: /RA Al-Hikmah/ }).click();
+    await sheet.getByRole("button", { name: "Catat izin" }).click();
+    await form.getByRole("checkbox", { name: "SPP bulanan" }).click();
+    for (const [name, day] of [
+      ["from", "2026-07-01"],
+      ["through", "2027-06-30"],
+      ["decreedOn", "2026-06-20"],
+    ] as const)
+      await form.locator(`input[name="${name}"]`).fill(day);
+    await form.getByLabel("Nomor SK").fill("014/SK/2026");
+    await form.getByLabel("Ditandatangani oleh").fill("Ketua Pengurus Yayasan");
+    await form.getByLabel("Rujukan aturan").fill("Dinas Pendidikan Contoh");
+    await form.getByRole("button", { name: "Ajukan" }).click();
+    await expect(form.getByText(/skema keringanan disetujui/).last()).toBeVisible();
+    expect(sent).toHaveLength(1);
+    await form.getByRole("checkbox", { name: "Skema keringanan disetujui" }).click();
+    await shot("catat");
+    await form.getByRole("button", { name: "Ajukan" }).click();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]?.postDataJSON()).toMatchObject({
+      ownership: "private",
+      educationStream: "madrasah",
+      allowedFeeKinds: ["spp"],
+      reliefApproved: true,
+      openingApproved: false,
+      validFrom: "2026-07-01",
+      validThrough: "2027-06-30",
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });

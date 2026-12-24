@@ -161,6 +161,45 @@ const audit = (
   ),
 }));
 
+const rule = (n: number, unit: number, patch: object) => ({
+  id: id(17, n),
+  unitId: id(3, unit),
+  revision: n + 1,
+  ownership: "private",
+  educationStream: "sekolah",
+  allowedFeeKinds: ["spp", "admission"],
+  acceptVoluntary: true,
+  reliefApproved: true,
+  custodyApproved: true,
+  openingApproved: false,
+  validFrom: on(-150),
+  validThrough: on(200),
+  issuer: "Ketua Pengurus Yayasan",
+  decreeNumber: `0${n + 12}/SK/2026`,
+  decreedOn: on(-160),
+  jurisdiction: "Dinas Pendidikan Contoh",
+  status: "approved",
+  proposedByMe: true,
+  proposedAt: at(-155),
+  version: 2,
+  ...patch,
+});
+/** The first school's rule applies while its next one waits for this member of staff. */
+const feeRules: Record<string, object[]> = {
+  [id(3, 0)]: [
+    rule(1, 0, {
+      status: "proposed",
+      proposedByMe: false,
+      proposedAt: at(-1),
+      validFrom: on(201),
+      validThrough: on(565),
+      allowedFeeKinds: ["spp", "admission", "activity"],
+      version: 1,
+    }),
+    rule(0, 0, {}),
+  ],
+};
+
 const list = (items: unknown[]) => ({ items });
 const byFoundation = <T extends { foundationId: string }>(items: T[], url: URL) => {
   const wanted = url.searchParams.get("foundationId");
@@ -184,6 +223,7 @@ function answer(path: string, url: URL): unknown {
       low: false,
       version: 1,
     };
+  if (path.endsWith("/fee-authorities")) return list(feeRules[path.split("/")[2] ?? ""] ?? []);
   if (path.endsWith("/board-members"))
     return list([{ accountId: id(13, 0), foundationId: id(1, 0), createdAt: at(-20) }]);
   if (path.endsWith("/notices"))
