@@ -28,12 +28,12 @@ afterEach(() => {
   auth.isSignedIn = true;
   auth.sessionId = "one";
 });
-function setup(verified: boolean) {
+function setup(verified: boolean, kind: "staff" | "guardian" = "staff") {
   const client = new QueryClient();
   const account = {
     id: "a",
     status: "active",
-    kind: "staff",
+    kind,
     version: 1,
     createdAt: "2026-01-01",
   } as const;
@@ -58,7 +58,7 @@ function setup(verified: boolean) {
   const app = () => (
     <QueryClientProvider client={client}>
       <RepositoriesProvider repositories={repositories}>
-        <Session>
+        <Session guardianInvitation={() => null}>
           <p>workspace</p>
         </Session>
       </RepositoriesProvider>
@@ -82,6 +82,21 @@ it("keeps the requested route through an interrupted challenge and clears prior 
 it("withholds the workspace until server MFA verification", async () => {
   const view = setup(false);
   await screen.findByText(m.entry_mfa());
+  expect(view.getWorkspace).not.toHaveBeenCalled();
+});
+it("sends a guardian to the family portal without loading a staff workspace", async () => {
+  const replace = vi.fn<(path: string) => void>();
+  vi.stubGlobal("location", { pathname: "/tasks", search: "", hash: "", replace });
+  const view = setup(true, "guardian");
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/my-children"));
+  expect(screen.queryByText("workspace")).toBeNull();
+  expect(view.getWorkspace).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
+it("opens the family portal for staff who are guardians without the staff workspace", async () => {
+  window.history.replaceState(null, "", "/my-children");
+  const view = setup(true);
+  await screen.findByText("workspace");
   expect(view.getWorkspace).not.toHaveBeenCalled();
 });
 it("refuses a deep link outside current memberships", async () => {

@@ -2,6 +2,7 @@ import { parseAsString, useQueryState } from "nuqs";
 
 import { findFeature } from "../model/catalogue";
 import { moduleState } from "../model/entitlements";
+import { type FlagKey, isReleased } from "../model/flags";
 import { canAct, lensesFor } from "../model/lenses";
 import { pageLens } from "../model/page-lens";
 import { routeAccess } from "../model/route-access";
@@ -64,6 +65,12 @@ export function useCanWrite(route: string, permission: string): boolean {
 export function useReadPermission(permission: string) {
   const { context } = useShell();
   return context?.access.permissions.some((item) => item.key === permission) ?? false;
+}
+
+/** True when the flow behind a rollout flag is open for the unit. */
+export function useIsReleased(flag: FlagKey) {
+  const { context } = useShell();
+  return !!context && isReleased(context.flags, flag);
 }
 
 /** True when the unit runs the flow behind `route`, whoever may open the page itself. */
