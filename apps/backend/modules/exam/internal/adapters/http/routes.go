@@ -15,24 +15,6 @@ type Handler struct{ service *application.Service }
 // NewHandler returns the module's handler.
 func NewHandler(s *application.Service) Handler { return Handler{service: s} }
 
-// ExamKey makes a retry return what the first request created.
-type ExamKey struct {
-	Key string `header:"Idempotency-Key" required:"true" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$" doc:"One key per submission, reused for retries."`
-}
-
-// ExamMatch carries the version the caller read.
-type ExamMatch struct {
-	Match string `header:"If-Match" pattern:"^\"[1-9][0-9]{0,9}\"$" minLength:"3" maxLength:"12" doc:"Quoted record version. Missing values return 428."`
-}
-
-// Resolve distinguishes an absent version from an invalid one.
-func (in *ExamMatch) Resolve(_ huma.Context) []error {
-	if in.Match == "" {
-		return []error{huma.Error428PreconditionRequired("Versi data diperlukan")}
-	}
-	return nil
-}
-
 type QuestionPath struct {
 	ID value.ID `path:"questionId" format:"uuid" maxLength:"36" doc:"Question ID."`
 }
@@ -55,12 +37,12 @@ type (
 		Cursor   value.ID `query:"cursor" format:"uuid" maxLength:"36" doc:"Token from the previous page."`
 	}
 	addQuestionsInput struct {
-		ExamKey
+		app.OnceKey
 		Body ExamQuestionBatch
 	}
 	saveQuestionInput struct {
 		QuestionPath
-		ExamMatch
+		app.ReadVersion
 		Body ExamQuestionUpdate
 	}
 	listPapersInput struct {
@@ -68,35 +50,35 @@ type (
 		Cursor value.ID `query:"cursor" format:"uuid" maxLength:"36" doc:"Token from the previous page."`
 	}
 	addPaperInput struct {
-		ExamKey
+		app.OnceKey
 		Body ExamPaperForm
 	}
 	savePaperInput struct {
 		PaperPath
-		ExamMatch
+		app.ReadVersion
 		Body ExamPaperUpdate
 	}
 	movePaperInput struct {
 		PaperPath
-		ExamMatch
+		app.ReadVersion
 	}
 	addSittingInput struct {
 		PaperPath
-		ExamKey
+		app.OnceKey
 		Body ExamSittingForm
 	}
 	moveSittingInput struct {
 		SittingPath
-		ExamMatch
+		app.ReadVersion
 	}
 	answersInput struct {
 		SittingPath
-		ExamMatch
+		app.ReadVersion
 		Body ExamAnswerChanges
 	}
 	sendInput struct {
 		SittingPath
-		ExamMatch
+		app.ReadVersion
 		Body ExamResultForm
 	}
 	analysisInput struct {
@@ -105,28 +87,7 @@ type (
 	}
 )
 
-type result[T any] struct {
-	Cache string `header:"Cache-Control" enum:"private, no-store" doc:"Keys and pupils' answers cannot be cached."`
-	Body  T
-}
-
-type created[T any] struct {
-	Replay string `header:"Idempotent-Replayed" enum:"true" doc:"True for an accepted retry."`
-	Cache  string `header:"Cache-Control" enum:"private, no-store" doc:"Keys and pupils' answers cannot be cached."`
-	Body   T
-}
-
 type noContent struct{}
-
-func private[T any](body T) *result[T] { return &result[T]{Cache: "private, no-store", Body: body} }
-
-func fresh[T any](body T, replay bool) *created[T] {
-	out := &created[T]{Cache: "private, no-store", Body: body}
-	if replay {
-		out.Replay = "true"
-	}
-	return out
-}
 
 // Routes describes the module's operations.
 func (h Handler) Routes() app.Routes {
@@ -150,39 +111,39 @@ func (h Handler) contracts(c app.Contracts) {
 }
 
 func (h Handler) questionContracts(c app.Contracts) {
-	app.Handle[listQuestionsInput, result[ExamQuestionPage]](c, "unit", "exam.question.read", huma.Operation{
+	app.Handle[listQuestionsInput, app.PrivateBody[ExamQuestionPage]](c, "unit", "exam.question.read", huma.Operation{
 		OperationID: "listExamQuestions", Method: "GET", Path: "/questions", Summary: "List the question bank", Description: "The caller's own questions and those shared for a subject they teach, newest first. A principal reads all." + always + ".", Errors: []int{409},
 	}, h.listQuestions)
-	app.Handle[addQuestionsInput, created[ExamQuestionPage]](c, "unit", "exam.question.update", huma.Operation{
+	app.Handle[addQuestionsInput, app.CreatedBody[ExamQuestionPage]](c, "unit", "exam.question.update", huma.Operation{
 		OperationID: "createExamQuestions", Method: "POST", Path: "/questions", Summary: "Add questions", DefaultStatus: 201, RequestBody: body("One or more questions of subjects the caller teaches."),
 		Description: "One wrong question refuses the batch and names its place." + always + ", exam-subject-invalid, idempotency-key-reused.", Errors: []int{409},
 	}, h.addQuestions)
-	app.Handle[saveQuestionInput, result[ExamQuestion]](c, "unit", "exam.question.update", huma.Operation{
+	app.Handle[saveQuestionInput, app.PrivateBody[ExamQuestion]](c, "unit", "exam.question.update", huma.Operation{
 		OperationID: "updateExamQuestion", Method: "PUT", Path: "/questions/{questionId}", Summary: "Change, share or archive a question", RequestBody: body("The whole question."),
 		Description: "Final exams keep the question they were printed with." + always + changed + ", exam-subject-invalid.", Errors: []int{409, 412, 428},
 	}, h.saveQuestion)
 }
 
 func (h Handler) paperContracts(c app.Contracts) {
-	app.Handle[listPapersInput, result[ExamPaperPage]](c, "unit", "exam.paper.read", huma.Operation{
+	app.Handle[listPapersInput, app.PrivateBody[ExamPaperPage]](c, "unit", "exam.paper.read", huma.Operation{
 		OperationID: "listExamPapers", Method: "GET", Path: "/papers", Summary: "List exams", Description: "The caller's own and the final ones shared for a subject they teach, newest first. A principal reads all." + always + ".", Errors: []int{409},
 	}, h.listPapers)
-	app.Handle[addPaperInput, created[ExamPaper]](c, "unit", "exam.paper.update", huma.Operation{
+	app.Handle[addPaperInput, app.CreatedBody[ExamPaper]](c, "unit", "exam.paper.update", huma.Operation{
 		OperationID: "createExamPaper", Method: "POST", Path: "/papers", Summary: "Start an exam", DefaultStatus: 201, RequestBody: body("What the exam is."),
 		Description: "A draft without questions." + always + ", exam-subject-invalid, idempotency-key-reused.", Errors: []int{409},
 	}, h.addPaper)
-	app.Handle[PaperPath, result[ExamPaper]](c, "unit", "exam.paper.read", huma.Operation{
+	app.Handle[PaperPath, app.PrivateBody[ExamPaper]](c, "unit", "exam.paper.read", huma.Operation{
 		OperationID: "getExamPaper", Method: "GET", Path: paperAt, Summary: "Read an exam with its questions and key", Description: always[1:] + ".", Errors: []int{409},
 	}, h.getPaper)
-	app.Handle[savePaperInput, result[ExamPaper]](c, "unit", "exam.paper.update", huma.Operation{
+	app.Handle[savePaperInput, app.PrivateBody[ExamPaper]](c, "unit", "exam.paper.update", huma.Operation{
 		OperationID: "saveExamPaper", Method: "PUT", Path: paperAt, Summary: "Save a draft with its questions", RequestBody: body("The whole exam."),
 		Description: "The subject stays. An exam that was given to a class stays shared." + always + changed + ", exam-state, exam-question-invalid.", Errors: []int{409, 412, 428},
 	}, h.savePaper)
-	app.Handle[movePaperInput, result[ExamPaper]](c, "unit", "exam.paper.update", huma.Operation{
+	app.Handle[movePaperInput, app.PrivateBody[ExamPaper]](c, "unit", "exam.paper.update", huma.Operation{
 		OperationID: "finalizeExamPaper", Method: "POST", Path: paperAt + "/finalize", Summary: "Finalise an exam", DefaultStatus: 200,
 		Description: "The questions are copied, so that paper and key stay the same." + always + changed + ", exam-state, exam-empty.", Errors: []int{409, 412, 428},
 	}, h.finalize)
-	app.Handle[movePaperInput, result[ExamPaper]](c, "unit", "exam.paper.update", huma.Operation{
+	app.Handle[movePaperInput, app.PrivateBody[ExamPaper]](c, "unit", "exam.paper.update", huma.Operation{
 		OperationID: "reopenExamPaper", Method: "POST", Path: paperAt + "/reopen", Summary: "Make a final exam a draft again", DefaultStatus: 200,
 		Description: "Until the first answer is recorded." + always + changed + ", exam-state, exam-has-answers.", Errors: []int{409, 412, 428},
 	}, h.reopen)
@@ -190,28 +151,28 @@ func (h Handler) paperContracts(c app.Contracts) {
 		OperationID: "discardExamPaper", Method: "POST", Path: paperAt + "/discard", Summary: "Throw a draft away", DefaultStatus: 204,
 		Description: "Its questions stay in the bank." + always + changed + ", exam-state.", Errors: []int{409, 412, 428},
 	}, h.discardPaper)
-	app.Handle[analysisInput, result[ExamAnalysis]](c, "unit", "exam.result.read", huma.Operation{
+	app.Handle[analysisInput, app.PrivateBody[ExamAnalysis]](c, "unit", "exam.result.read", huma.Operation{
 		OperationID: "getExamAnalysis", Method: "GET", Path: paperAt + "/analysis", Summary: "Read how the questions did", Description: "Over pupils with every answer recorded. The read is audited." + always + ".", Errors: []int{409},
 	}, h.analysis)
 }
 
 func (h Handler) sittingContracts(c app.Contracts) {
-	app.Handle[addSittingInput, created[ExamSitting]](c, "unit", "exam.result.update", huma.Operation{
+	app.Handle[addSittingInput, app.CreatedBody[ExamSitting]](c, "unit", "exam.result.update", huma.Operation{
 		OperationID: "createExamSitting", Method: "POST", Path: paperAt + "/sittings", Summary: "Give an exam to a class", DefaultStatus: 201, RequestBody: body("The class and the day."),
 		Description: "A class gets an exam once; asking again returns it." + always + ", exam-state, exam-class-invalid.", Errors: []int{409},
 	}, h.addSitting)
-	app.Handle[SittingPath, result[ExamSitting]](c, "unit", "exam.result.read", huma.Operation{
+	app.Handle[SittingPath, app.PrivateBody[ExamSitting]](c, "unit", "exam.result.read", huma.Operation{
 		OperationID: "getExamSitting", Method: "GET", Path: sittedAt, Summary: "Read the answers of a class", Description: "The read is audited." + always + ".", Errors: []int{409},
 	}, h.getSitting)
 	app.Handle[moveSittingInput, noContent](c, "unit", "exam.result.update", huma.Operation{
 		OperationID: "discardExamSitting", Method: "POST", Path: sittedAt + "/discard", Summary: "Take an exam back from a class", DefaultStatus: 204,
 		Description: "Until the first answer is recorded." + always + changed + ", exam-has-answers.", Errors: []int{409, 412, 428},
 	}, h.discardSitting)
-	app.Handle[answersInput, result[ExamSitting]](c, "unit", "exam.result.update", huma.Operation{
+	app.Handle[answersInput, app.PrivateBody[ExamSitting]](c, "unit", "exam.result.update", huma.Operation{
 		OperationID: "saveExamAnswers", Method: "PATCH", Path: sittedAt + "/answers", Summary: "Record answers and points", RequestBody: body("Only what changed."),
 		Description: "What has a key is marked at once." + always + changed + ", exam-state.", Errors: []int{409, 412, 428},
 	}, h.saveAnswers)
-	app.Handle[sendInput, result[ExamResultsSent]](c, "unit", "exam.result.update", huma.Operation{
+	app.Handle[sendInput, app.PrivateBody[ExamResultsSent]](c, "unit", "exam.result.update", huma.Operation{
 		OperationID: "sendExamResults", Method: "POST", Path: sittedAt + "/send", Summary: "Send the marks to the grade book", DefaultStatus: 200, RequestBody: body("How the assessment appears there."),
 		Description: "Sending again updates the same assessment; remedial scores stay." + always + changed + ", exam-incomplete, gradebook-locked, report-locked, gradebook-narrative, gradebook-full.", Errors: []int{409, 412, 428},
 	}, h.send)

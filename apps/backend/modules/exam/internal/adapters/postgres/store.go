@@ -5,10 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"maps"
-	"slices"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -32,72 +28,33 @@ type Store struct {
 
 type session struct {
 	Store
-	tx pgx.Tx
+	tx db.TenantTx
 }
 
 func (s Store) Within(ctx context.Context, write bool, fn func(a.Session) error) error {
 	if write && s.Audit == nil {
 		return d.ErrUnavailable
 	}
-	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
-		if err := db.ScopeTx(ctx, tx); err != nil {
-			return err
-		}
-		return fn(session{s, tx})
-	})
-	if err != nil {
-		return fmt.Errorf("exam transaction: %w", err)
-	}
-	return nil
+	return db.InTenantTx(ctx, s.Pool, "exam transaction", func(tx db.TenantTx) error { return fn(session{s, tx}) })
 }
 
-func failed(what string, err error) error {
-	if err == nil {
-		return nil
-	}
-	return fmt.Errorf("%s: %w", what, err)
-}
-
-// readable names the caller's unit in a read, where tenancy.current_unit() is NULL for a read-only scope.
-const readable = "(SELECT coalesce(tenancy.current_unit(),(tenancy.readable_units())[1]))"
-
-func (s session) exec(ctx context.Context, what, query string, args ...any) (int64, error) {
-	tag, err := s.tx.Exec(ctx, query, args...)
-	return tag.RowsAffected(), failed(what, err)
-}
-
-func collect[T any](ctx context.Context, s session, what, query string, args []any, scan pgx.RowToFunc[T]) ([]T, error) {
-	rows, err := s.tx.Query(ctx, query, args...)
-	if err != nil {
-		return nil, failed(what, err)
-	}
-	out, err := pgx.CollectRows(rows, scan)
-	return out, failed(what, err)
-}
+const nobody = "'00000000-0000-0000-0000-000000000000'"
 
 const questionColumns = "q.id,q.author_id,q.subject_id,q.grade,q.topic,q.indicator,q.kind,q.content,q.shared,q.archived,q.created_at,q.version"
 
 func scanQuestion(row pgx.CollectableRow) (d.Question, error) {
 	var q d.Question
 	err := row.Scan(&q.ID, &q.Author, &q.Subject, &q.Grade, &q.Topic, &q.Indicator, &q.Kind, &q.Content, &q.Shared, &q.Archived, &q.CreatedAt, &q.Version)
-	return q, failed("scan question", err)
-}
-
-// pattern matches a word anywhere, with the signs of LIKE taken literally.
-func pattern(search string) string {
-	if search = strings.TrimSpace(search); search == "" {
-		return ""
-	}
-	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(search) + "%"
+	return q, db.Doing("scan question", err)
 }
 
 func (s session) Questions(ctx context.Context, f a.QuestionFilter) ([]d.Question, error) {
-	return collect(ctx, s, "read questions", `SELECT `+questionColumns+` FROM exam.question q WHERE q.unit_id=`+readable+`
+	return db.List(ctx, s.tx, "read questions", `SELECT `+questionColumns+` FROM exam.question q WHERE q.unit_id=`+db.ReadableUnit+`
  AND (q.author_id=$1 OR NOT $2 AND ($3 OR q.shared AND q.subject_id=ANY($4::uuid[])))
- AND ($5::uuid[] IS NULL OR q.id=ANY($5)) AND ($6::uuid='00000000-0000-0000-0000-000000000000' OR q.subject_id=$6)
+ AND ($5::uuid[] IS NULL OR q.id=ANY($5)) AND ($6::uuid=`+nobody+` OR q.subject_id=$6)
  AND ($7='' OR q.grade=$7) AND ($8='' OR q.kind=$8) AND ($9='' OR q.topic ILIKE $9 OR q.content->>'text' ILIKE $9)
- AND ($10 OR q.archived=$11) AND ($12::uuid='00000000-0000-0000-0000-000000000000' OR q.id<$12) ORDER BY q.id DESC LIMIT $13`,
-		[]any{f.Reader.Staff, f.Mine, f.Reader.All, f.Subjects, f.IDs, f.Subject, f.Grade, f.Kind, pattern(f.Search), f.WithArchived, f.Archived, f.Before, f.Limit}, scanQuestion)
+ AND ($10 OR q.archived=$11) AND ($12::uuid=`+nobody+` OR q.id<$12) ORDER BY q.id DESC LIMIT $13`,
+		[]any{f.Reader.Staff, f.Mine, f.Reader.All, f.Subjects, f.IDs, f.Subject, f.Grade, f.Kind, db.Containing(f.Search), f.WithArchived, f.Archived, f.Before, f.Limit}, scanQuestion)
 }
 
 func (s session) AddQuestions(ctx context.Context, rows []d.Question, key string) (bool, error) {
@@ -112,12 +69,12 @@ func (s session) AddQuestions(ctx context.Context, rows []d.Question, key string
 	for range rows {
 		tag, err := results.Exec()
 		if err != nil {
-			return false, failed("add question", errors.Join(err, results.Close()))
+			return false, db.Doing("add question", errors.Join(err, results.Close()))
 		}
 		added += tag.RowsAffected()
 	}
 	if err := results.Close(); err != nil {
-		return false, failed("add questions", err)
+		return false, db.Doing("add questions", err)
 	}
 	if added != 0 && added != int64(len(rows)) {
 		return false, d.ErrKeyReused
@@ -126,12 +83,12 @@ func (s session) AddQuestions(ctx context.Context, rows []d.Question, key string
 }
 
 func (s session) QuestionsByKey(ctx context.Context, author value.ID, key string) ([]d.Question, error) {
-	return collect(ctx, s, "read questions of a key", `SELECT `+questionColumns+` FROM exam.question q WHERE q.unit_id=tenancy.current_unit()
+	return db.List(ctx, s.tx, "read questions of a key", `SELECT `+questionColumns+` FROM exam.question q WHERE q.unit_id=tenancy.current_unit()
  AND q.author_id=$1 AND q.submission_key=$2 ORDER BY q.ordinal`, []any{author, key}, scanQuestion)
 }
 
 func (s session) SaveQuestion(ctx context.Context, q d.Question) error {
-	n, err := s.exec(ctx, "save question", `UPDATE exam.question SET subject_id=$2,grade=$3,topic=$4,indicator=$5,kind=$6,content=$7,shared=$8,archived=$9,version=$10
+	n, err := s.tx.Run(ctx, "save question", `UPDATE exam.question SET subject_id=$2,grade=$3,topic=$4,indicator=$5,kind=$6,content=$7,shared=$8,archived=$9,version=$10
  WHERE unit_id=tenancy.current_unit() AND id=$1 AND version=$10-1`, q.ID, q.Subject, q.Grade, q.Topic, q.Indicator, q.Kind, q.Content, q.Shared, q.Archived, q.Version)
 	if err == nil && n == 0 {
 		return &d.VersionError{Current: q.Version}
@@ -144,7 +101,7 @@ const paperColumns = "p.id,p.author_id,p.subject_id,p.grade,p.title,p.minutes,p.
 func scanPaper(row pgx.CollectableRow) (d.Paper, error) {
 	var p d.Paper
 	err := row.Scan(&p.ID, &p.Author, &p.Subject, &p.Grade, &p.Title, &p.Minutes, &p.Instructions, &p.Shared, &p.Status, &p.CreatedAt, &p.Version)
-	return p, failed("scan paper", err)
+	return p, db.Doing("scan paper", err)
 }
 
 func (s session) Papers(ctx context.Context, f a.PaperFilter) ([]d.Paper, error) {
@@ -152,21 +109,21 @@ func (s session) Papers(ctx context.Context, f a.PaperFilter) ([]d.Paper, error)
 	if f.Lock {
 		lock = " FOR UPDATE"
 	}
-	return collect(ctx, s, "read papers", `SELECT `+paperColumns+` FROM exam.paper p WHERE p.unit_id=`+readable+`
+	return db.List(ctx, s.tx, "read papers", `SELECT `+paperColumns+` FROM exam.paper p WHERE p.unit_id=`+db.ReadableUnit+`
  AND (p.author_id=$1 OR $2 OR p.shared AND p.status='final' AND p.subject_id=ANY($3::uuid[]))
- AND ($4::uuid='00000000-0000-0000-0000-000000000000' OR p.id=$4) AND ($5::uuid='00000000-0000-0000-0000-000000000000' OR p.id<$5)
+ AND ($4::uuid=`+nobody+` OR p.id=$4) AND ($5::uuid=`+nobody+` OR p.id<$5)
  ORDER BY p.id DESC LIMIT $6`+lock, []any{f.Reader.Staff, f.Reader.All, f.Subjects, f.ID, f.Before, f.Limit}, scanPaper)
 }
 
 func (s session) AddPaper(ctx context.Context, p d.Paper, key string) (bool, error) {
-	n, err := s.exec(ctx, "add paper", `INSERT INTO exam.paper(id,author_id,subject_id,grade,title,minutes,instructions,shared,submission_key,created_at)
+	n, err := s.tx.Run(ctx, "add paper", `INSERT INTO exam.paper(id,author_id,subject_id,grade,title,minutes,instructions,shared,submission_key,created_at)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (unit_id,author_id,submission_key) DO NOTHING`,
 		p.ID, p.Author, p.Subject, p.Grade, p.Title, p.Minutes, p.Instructions, p.Shared, key, p.CreatedAt)
 	return n > 0, err
 }
 
 func (s session) PaperByKey(ctx context.Context, author value.ID, key string) (d.Paper, error) {
-	rows, err := collect(ctx, s, "read paper of a key", `SELECT `+paperColumns+` FROM exam.paper p WHERE p.unit_id=tenancy.current_unit() AND p.author_id=$1 AND p.submission_key=$2`,
+	rows, err := db.List(ctx, s.tx, "read paper of a key", `SELECT `+paperColumns+` FROM exam.paper p WHERE p.unit_id=tenancy.current_unit() AND p.author_id=$1 AND p.submission_key=$2`,
 		[]any{author, key}, scanPaper)
 	if err != nil || len(rows) == 0 {
 		return d.Paper{}, errors.Join(err, d.ErrNotFound)
@@ -183,8 +140,8 @@ type frozen struct {
 }
 
 func (s session) Items(ctx context.Context, paper value.ID) ([]d.Item, error) {
-	return collect(ctx, s, "read paper items", `SELECT i.id,i.points,i.frozen,`+questionColumns+` FROM exam.paper_item i
- JOIN exam.question q ON (q.unit_id,q.id)=(i.unit_id,i.question_id) WHERE i.unit_id=`+readable+` AND i.paper_id=$1 ORDER BY i.position`, []any{paper},
+	return db.List(ctx, s.tx, "read paper items", `SELECT i.id,i.points,i.frozen,`+questionColumns+` FROM exam.paper_item i
+ JOIN exam.question q ON (q.unit_id,q.id)=(i.unit_id,i.question_id) WHERE i.unit_id=`+db.ReadableUnit+` AND i.paper_id=$1 ORDER BY i.position`, []any{paper},
 		func(row pgx.CollectableRow) (d.Item, error) {
 			var i d.Item
 			var f *frozen
@@ -193,12 +150,12 @@ func (s session) Items(ctx context.Context, paper value.ID) ([]d.Item, error) {
 			if f != nil {
 				q.Topic, q.Indicator, q.Kind, q.Content = f.Topic, f.Indicator, f.Kind, f.Content
 			}
-			return i, failed("scan paper item", err)
+			return i, db.Doing("scan paper item", err)
 		})
 }
 
 func (s session) SavePaper(ctx context.Context, p *d.Paper) error {
-	return failed("save paper", s.tx.QueryRow(ctx, `UPDATE exam.paper SET grade=$2,title=$3,minutes=$4,instructions=$5,shared=$6,status=$7,version=version+1
+	return db.Doing("save paper", s.tx.QueryRow(ctx, `UPDATE exam.paper SET grade=$2,title=$3,minutes=$4,instructions=$5,shared=$6,status=$7,version=version+1
  WHERE unit_id=tenancy.current_unit() AND id=$1 RETURNING version`, p.ID, p.Grade, p.Title, p.Minutes, p.Instructions, p.Shared, p.Status).Scan(&p.Version))
 }
 
@@ -208,10 +165,10 @@ func (s session) SaveItems(ctx context.Context, p d.Paper) error {
 	for i, x := range p.Items {
 		ids[i], questions[i], points[i] = x.ID, x.Question.ID, x.Points
 	}
-	if _, err := s.exec(ctx, "remove paper items", `DELETE FROM exam.paper_item WHERE unit_id=tenancy.current_unit() AND paper_id=$1 AND id<>ALL($2::uuid[])`, p.ID, ids); err != nil {
+	if _, err := s.tx.Run(ctx, "remove paper items", `DELETE FROM exam.paper_item WHERE unit_id=tenancy.current_unit() AND paper_id=$1 AND id<>ALL($2::uuid[])`, p.ID, ids); err != nil {
 		return err
 	}
-	_, err := s.exec(ctx, "save paper items", `INSERT INTO exam.paper_item(id,paper_id,question_id,points,position)
+	_, err := s.tx.Run(ctx, "save paper items", `INSERT INTO exam.paper_item(id,paper_id,question_id,points,position)
  SELECT i,$1,q,s,n FROM unnest($2::uuid[],$3::uuid[],$4::int[]) WITH ORDINALITY AS x(i,q,s,n)
  ON CONFLICT (id) DO UPDATE SET points=excluded.points,position=excluded.position`, p.ID, ids, questions, points)
 	return err
@@ -219,24 +176,24 @@ func (s session) SaveItems(ctx context.Context, p d.Paper) error {
 
 func (s session) Freeze(ctx context.Context, p d.Paper, on bool) error {
 	if !on {
-		_, err := s.exec(ctx, "open paper items", `UPDATE exam.paper_item SET frozen=NULL WHERE unit_id=tenancy.current_unit() AND paper_id=$1`, p.ID)
+		_, err := s.tx.Run(ctx, "open paper items", `UPDATE exam.paper_item SET frozen=NULL WHERE unit_id=tenancy.current_unit() AND paper_id=$1`, p.ID)
 		return err
 	}
 	ids, copies := make([]value.ID, len(p.Items)), make([]string, len(p.Items))
 	for i, x := range p.Items {
 		c, err := json.Marshal(frozen{x.Question.Topic, x.Question.Indicator, x.Question.Kind, x.Question.Content})
 		if err != nil {
-			return failed("copy question", err)
+			return db.Doing("copy question", err)
 		}
 		ids[i], copies[i] = x.ID, string(c)
 	}
-	_, err := s.exec(ctx, "freeze paper items", `UPDATE exam.paper_item i SET frozen=x.c::jsonb FROM unnest($1::uuid[],$2::text[]) AS x(i,c)
+	_, err := s.tx.Run(ctx, "freeze paper items", `UPDATE exam.paper_item i SET frozen=x.c::jsonb FROM unnest($1::uuid[],$2::text[]) AS x(i,c)
  WHERE i.unit_id=tenancy.current_unit() AND i.id=x.i`, ids, copies)
 	return err
 }
 
 func (s session) RemovePaper(ctx context.Context, id value.ID) error {
-	_, err := s.exec(ctx, "remove paper", `DELETE FROM exam.paper WHERE unit_id=tenancy.current_unit() AND id=$1`, id)
+	_, err := s.tx.Run(ctx, "remove paper", `DELETE FROM exam.paper WHERE unit_id=tenancy.current_unit() AND id=$1`, id)
 	return err
 }
 
@@ -247,17 +204,17 @@ func sittingInto(s *d.Sitting) []any {
 }
 
 func (s session) Sittings(ctx context.Context, papers []value.ID) ([]a.Progress, error) {
-	return collect(ctx, s, "read sittings", `SELECT `+sittingColumns+`,(SELECT count(*)::int FROM exam.attempt t WHERE (t.unit_id,t.sitting_id)=(s.unit_id,s.id))
- FROM exam.sitting s WHERE s.unit_id=`+readable+` AND s.paper_id=ANY($1::uuid[]) ORDER BY s.held_on,s.id`, []any{papers},
+	return db.List(ctx, s.tx, "read sittings", `SELECT `+sittingColumns+`,(SELECT count(*)::int FROM exam.attempt t WHERE (t.unit_id,t.sitting_id)=(s.unit_id,s.id))
+ FROM exam.sitting s WHERE s.unit_id=`+db.ReadableUnit+` AND s.paper_id=ANY($1::uuid[]) ORDER BY s.held_on,s.id`, []any{papers},
 		func(row pgx.CollectableRow) (a.Progress, error) {
 			var p a.Progress
 			err := row.Scan(append(sittingInto(&p.Sitting), &p.Started)...)
-			return p, failed("scan sitting", err)
+			return p, db.Doing("scan sitting", err)
 		})
 }
 
 func (s session) Sitting(ctx context.Context, id value.ID, lock bool) (d.Sitting, error) {
-	query := `SELECT ` + sittingColumns + ` FROM exam.sitting s WHERE s.unit_id=` + readable + ` AND s.id=$1`
+	query := `SELECT ` + sittingColumns + ` FROM exam.sitting s WHERE s.unit_id=` + db.ReadableUnit + ` AND s.id=$1`
 	if lock {
 		query += " FOR UPDATE"
 	}
@@ -266,37 +223,37 @@ func (s session) Sitting(ctx context.Context, id value.ID, lock bool) (d.Sitting
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, d.ErrNotFound
 	}
-	return out, failed("read sitting", err)
+	return out, db.Doing("read sitting", err)
 }
 
 func (s session) AddSitting(ctx context.Context, x d.Sitting) (bool, error) {
-	n, err := s.exec(ctx, "add sitting", `INSERT INTO exam.sitting(id,paper_id,teaching_id,class_group_id,semester_id,held_on) VALUES($1,$2,$3,$4,$5,$6)
+	n, err := s.tx.Run(ctx, "add sitting", `INSERT INTO exam.sitting(id,paper_id,teaching_id,class_group_id,semester_id,held_on) VALUES($1,$2,$3,$4,$5,$6)
  ON CONFLICT (unit_id,paper_id,teaching_id) DO NOTHING`, x.ID, x.Paper, x.Teaching, x.Class, x.Semester, x.HeldOn)
 	return n > 0, err
 }
 
 func (s session) RemoveSitting(ctx context.Context, id value.ID) error {
-	_, err := s.exec(ctx, "remove sitting", `DELETE FROM exam.sitting WHERE unit_id=tenancy.current_unit() AND id=$1`, id)
+	_, err := s.tx.Run(ctx, "remove sitting", `DELETE FROM exam.sitting WHERE unit_id=tenancy.current_unit() AND id=$1`, id)
 	return err
 }
 
 func (s session) SaveSitting(ctx context.Context, x *d.Sitting) error {
-	return failed("save sitting", s.tx.QueryRow(ctx, `UPDATE exam.sitting SET version=version+1,sent_version=$2,sent_at=$3
+	return db.Doing("save sitting", s.tx.QueryRow(ctx, `UPDATE exam.sitting SET version=version+1,sent_version=$2,sent_at=$3
  WHERE unit_id=tenancy.current_unit() AND id=$1 RETURNING version`, x.ID, x.SentVersion, x.SentAt).Scan(&x.Version))
 }
 
 func (s session) Results(ctx context.Context, sitting value.ID) (map[value.ID]d.Result, error) {
 	out := map[value.ID]d.Result{}
-	_, err := collect(ctx, s, "read answers", `SELECT t.student_id,t.absent,r.item_id,r.answer,r.points FROM exam.attempt t
+	_, err := db.List(ctx, s.tx, "read answers", `SELECT t.student_id,t.absent,r.item_id,r.answer,r.points FROM exam.attempt t
  LEFT JOIN exam.response r ON (r.unit_id,r.sitting_id,r.student_id)=(t.unit_id,t.sitting_id,t.student_id)
- WHERE t.unit_id=`+readable+` AND t.sitting_id=$1`, []any{sitting}, func(row pgx.CollectableRow) (struct{}, error) {
+ WHERE t.unit_id=`+db.ReadableUnit+` AND t.sitting_id=$1`, []any{sitting}, func(row pgx.CollectableRow) (struct{}, error) {
 		var student value.ID
 		var absent bool
 		var item *value.ID
 		var answer *string
 		var points *int32
 		if err := row.Scan(&student, &absent, &item, &answer, &points); err != nil {
-			return struct{}{}, failed("scan answer", err)
+			return struct{}{}, db.Doing("scan answer", err)
 		}
 		r, ok := out[student]
 		if !ok {
@@ -333,17 +290,13 @@ func (s session) SaveResults(ctx context.Context, sitting value.ID, changes []a.
  ON CONFLICT (unit_id,sitting_id,student_id,item_id) DO UPDATE SET answer=excluded.answer,points=excluded.points`, sitting, c.Student, items, answers, points)
 		}
 	}
-	return failed("save answers", s.tx.SendBatch(ctx, batch).Close())
+	return db.Doing("save answers", s.tx.SendBatch(ctx, batch).Close())
 }
 
 func (s session) Record(ctx context.Context, c a.Change) error {
-	e := audit.Entry{Action: c.Action, TargetType: c.Target, TargetID: c.ID}
-	for _, field := range slices.Sorted(maps.Keys(c.Fields)) {
-		v, err := json.Marshal(c.Fields[field])
-		if err != nil {
-			return failed("audit exam", err)
-		}
-		e.Changes = append(e.Changes, audit.Change{Field: field, New: v})
+	changes, err := audit.NewValues(c.Fields)
+	if err != nil {
+		return db.Doing("audit exam", err)
 	}
-	return failed("audit exam", s.Audit.Record(ctx, s.tx, e))
+	return db.Doing("audit exam", s.Audit.Record(ctx, s.tx, audit.Entry{Action: c.Action, TargetType: c.Target, TargetID: c.ID, Changes: changes}))
 }

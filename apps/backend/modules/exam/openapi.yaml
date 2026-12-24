@@ -1166,7 +1166,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -1278,7 +1278,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -1389,7 +1389,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -1509,7 +1509,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -1635,7 +1635,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -1863,7 +1863,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -1989,7 +1989,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -2123,7 +2123,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -2302,7 +2302,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -2414,7 +2414,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -2541,7 +2541,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -2658,7 +2658,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -2779,7 +2779,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -3026,7 +3026,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Keys and pupils' answers cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"

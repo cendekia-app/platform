@@ -14,7 +14,7 @@ func TestMarksStayInRange(t *testing.T) {
 	t.Parallel()
 	rapid.Check(t, func(t *rapid.T) {
 		three := []d.Option{{Text: "1", Correct: true, Match: "x"}, {Text: "2", Match: "z"}, {Text: "3", Match: "y"}}
-		var kinds []d.Question
+		kinds := make([]d.Question, 0, 4)
 		for _, kind := range []string{d.Choice, d.Multiple, d.Statement, d.Match} {
 			kinds = append(kinds, d.Question{Kind: kind, Content: d.Content{Options: three}})
 		}

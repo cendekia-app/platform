@@ -3,8 +3,11 @@ package audit
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -27,6 +30,19 @@ type Change struct {
 	Field    string          // JSON field name, e.g. "endsOn" or "lines[3].amount"
 	Old, New json.RawMessage // nil when absent
 	Secret   bool            // Force omission. Record also applies the central action-and-field allowlist (FR-005).
+}
+
+// NewValues lists the new values of an audited write by field name.
+func NewValues(fields map[string]any) ([]Change, error) {
+	out := make([]Change, 0, len(fields))
+	for _, field := range slices.Sorted(maps.Keys(fields)) {
+		v, err := json.Marshal(fields[field])
+		if err != nil {
+			return nil, fmt.Errorf("audit field %s: %w", field, err)
+		}
+		out = append(out, Change{Field: field, New: v})
+	}
+	return out, nil
 }
 
 // Entry is one audited write.
