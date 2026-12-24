@@ -14,7 +14,8 @@ CARA MEMBACA
   data/nilai.csv sama dengan "ID siswa" di data/siswa.csv.
 - Tanggal ditulis tahun-bulan-hari. Waktu ditulis dalam WIB (+07:00).
 - Nominal ditulis dalam rupiah tanpa titik.
-- Teks yang diawali tanda seperti = atau + diberi tanda petik satu di depannya, supaya tidak
+- NISN dan nomor HP: impor kolomnya sebagai Teks supaya angka 0 di depan tidak hilang.
+- Teks yang diawali tanda seperti = atau - diberi tanda petik satu di depannya, supaya tidak
   dijalankan sebagai rumus.
 
 YANG TIDAK ADA DI ARSIP INI
