@@ -46,6 +46,7 @@ const child = {
   fullName: "Murid Contoh",
   className: "4A",
   unitName: "SD Contoh",
+  self: false,
 };
 const ok = <T,>(data: T) => ({ status: 200 as const, data, headers: new Headers() });
 const move = (id: string, amount: number, balanceAfter: number) => ({
@@ -133,12 +134,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.resetAllMocks());
 
-const open = () =>
+const open = (who = child) =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <ChildPage child={child} />
+      <ChildPage child={who} />
     </QueryClientProvider>,
   );
 const part = (name: string) => within(screen.getByRole("region", { name }));
@@ -298,4 +299,17 @@ it("shows the absence without a button when the school takes no notices", async 
   open();
   expect(await part("Surat izin").findByText(/belum dibuka/)).toBeVisible();
   expect(within(await screen.findByRole("alert")).queryByRole("button")).toBeNull();
+});
+
+it("shows a student their own record without money, messages or leave", async () => {
+  open({ ...child, self: true });
+  expect(await part("Presensi").findByText("Telat")).toBeVisible();
+  expect(part("Rapor")).toBeDefined();
+  expect(part("Pengumuman")).toBeDefined();
+  for (const name of ["Tabungan", "Pesan", "Surat izin"])
+    expect(screen.queryByRole("region", { name })).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(getChildSavings).not.toHaveBeenCalled();
+  expect(listTeacherMessages).not.toHaveBeenCalled();
+  expect(listChildLeaveNotices).not.toHaveBeenCalled();
 });

@@ -235,6 +235,10 @@ func TestStudentReadsOnlyOwnRecord(t *testing.T) {
 	t.Parallel()
 	w := newStudentWorld(t)
 	w.enrol("murid", "a1")
+	w.register("homeroom_a", "2027-02-11", 1, "a1", "alpa")
+	if got := w.must(w.about("murid", "a1", "/attendance/family/attendance"), 200); got["alpa"] != float64(1) || len(got["unexplained"].([]any)) != 0 {
+		t.Errorf("attendance %v, want the alpa day and no question about it", got)
+	}
 	for _, path := range []string{"/attendance/family/attendance", "/grading/family/report-cards", "/communication/family/announcements"} {
 		w.must(w.about("murid", "a1", path), 200)
 		wantProblem(t, w.about("murid", "a2", path), 404, "child-not-found")

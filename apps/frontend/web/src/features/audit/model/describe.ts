@@ -24,6 +24,7 @@ const kinds = {
   system: m.audit_kind_system,
   guardian: m.audit_kind_guardian,
   guardian_pin: m.audit_kind_guardian,
+  student: m.audit_kind_student,
 };
 
 /** Who did it, by name when the account belongs to someone who has or had access here. */

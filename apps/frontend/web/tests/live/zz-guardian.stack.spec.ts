@@ -1,41 +1,17 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
-import { asRole, type Role, school } from "./stack";
+import {
+  fillRegister,
+  gallery,
+  nobodyElse,
+  openMail,
+  recordConsent,
+  shot as shoot,
+} from "./family";
+import { asRole, school } from "./stack";
 
-const shot = async (page: Page, width: number, name: string, fullPage = false) => {
-  const dir = process.env.CDK_LIVE_SHOTS;
-  if (!dir) return;
-  await page.waitForTimeout(350);
-  await page.screenshot({
-    path: `${dir}/${width}-wali-${name}.png`,
-    animations: "disabled",
-    fullPage,
-  });
-};
-
-/** The same screen at every width of the UI guide, in light and dark. Runs once, from the wide journey. */
-const gallery = async (page: Page, width: number, name: string, fullPage = false) => {
-  const dir = process.env.CDK_LIVE_SHOTS;
-  const before = page.viewportSize();
-  if (!dir || !before || width !== 1280) return;
-  for (const dark of [false, true]) {
-    await page.evaluate((on) => document.documentElement.classList.toggle("dark", on), dark);
-    for (const size of [1440, 1024, 768, 390, 320]) {
-      await page.setViewportSize({ width: size, height: 800 });
-      await page.waitForTimeout(250);
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-      ).toBeLessThanOrEqual(0);
-      await page.screenshot({
-        path: `${dir}/${name}-${size}-${dark ? "dark" : "light"}.png`,
-        animations: "disabled",
-        fullPage,
-      });
-    }
-  }
-  await page.evaluate(() => document.documentElement.classList.remove("dark"));
-  await page.setViewportSize(before);
-};
+const shot = (page: Page, width: number, name: string, fullPage = false) =>
+  shoot(page, "wali", width, name, fullPage);
 
 const widths = [
   { width: 360, role: "guardian", index: 2 },
@@ -65,7 +41,7 @@ for (const { width, role, index } of widths) {
     await shot(office, width, "1-belum-lengkap");
     await gallery(office, width, "kartu-akses");
     await card.getByRole("link", { name: "Catat persetujuan" }).click();
-    await recordConsent(office, child.name);
+    await recordConsent(office, child.name, "Melihat data anak di portal wali");
     await openGuardian(office, unit, child.guardian);
     await card.getByRole("button", { name: "Undang wali" }).click();
     const dialog = office.getByRole("dialog");
@@ -118,7 +94,7 @@ for (const { width, role, index } of widths) {
     await dialog.getByRole("button", { name: "Akhiri akses" }).click();
     await expect(card).toContainText("Belum punya akses");
     await guardian.goto("/my-children");
-    await expect(guardian.getByText("Belum ada data anak yang bisa ditampilkan")).toBeVisible();
+    await expect(guardian.getByText("Belum ada data yang bisa ditampilkan")).toBeVisible();
     await shot(guardian, width, "9-kosong");
     await guardian.context().close();
     await office.context().close();
@@ -238,13 +214,13 @@ async function explainsAbsence(
   const main = teacher.getByRole("main");
   const pupil = main.getByRole("listitem").filter({ hasText: child });
   const correct = async (mark: string, reason: string) => {
-    await main.getByRole("button", { name: "Koreksi" }).click();
+    await main.getByRole("button", { name: "Koreksi", exact: true }).click();
     await pupil.getByText(mark, { exact: true }).click();
     await main.getByRole("combobox", { name: "Alasan koreksi" }).click();
     await teacher.getByRole("option", { name: reason }).click();
     await main.getByRole("button", { name: "Simpan koreksi" }).click();
     await expect(main.getByText(/^Dikoreksi /)).toBeVisible();
-    await expect(main.getByRole("button", { name: "Koreksi" })).toBeVisible();
+    await expect(main.getByRole("button", { name: "Koreksi", exact: true })).toBeVisible();
   };
   await teacher.goto(`/attendance/students?unit=${unit}`);
   await correct("Alpa", "Salah isi");
@@ -304,12 +280,6 @@ async function childID(guardian: Page) {
   return ((await answer.json()) as { items: { id: string }[] }).items[0]!.id;
 }
 
-async function nobodyElse(page: Page, child: string) {
-  const shown = await page.locator("body").innerText();
-  for (const other of Object.values(school().students).flat())
-    if (other.name !== child) expect(shown).not.toContain(other.name);
-}
-
 async function balanceAtSchool(browser: Browser, unit: string, account: string) {
   const treasurer = await asRole(browser, "treasurer", { width: 1280 });
   const answer = await treasurer.request.get(`/api/v1/finance/savings/accounts/${account}`, {
@@ -327,30 +297,6 @@ async function balanceAtSchool(browser: Browser, unit: string, account: string) 
 }
 
 /** The homeroom teacher sends today's register of 4B once, everybody late. The attendance journey opened the calendar. */
-async function fillRegister(browser: Browser, unit: string) {
-  const teacher = await asRole(browser, "homeroom_4b", { width: 1280 });
-  const classGroupId = school().classes["4B"]!;
-  const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
-  const headers = { "X-Unit-ID": unit, "Idempotency-Key": crypto.randomUUID() };
-  const answer = await teacher.request.get(
-    `/api/v1/attendance/class-groups/${classGroupId}/register-preview?day=${day}`,
-    { headers },
-  );
-  const { accepted, basis, pupils } = (await answer.json()) as {
-    accepted?: object;
-    basis: string;
-    pupils: { id: string }[];
-  };
-  if (!accepted) {
-    const marks = pupils.map(({ id }) => ({ studentId: id, status: "hadir", late: true }));
-    const sent = await teacher.request.post("/api/v1/attendance/registers", {
-      headers,
-      data: { classGroupId, day, basis, marks },
-    });
-    expect(sent.status(), await sent.text()).toBe(201);
-  }
-  await teacher.context().close();
-}
 
 async function openGuardian(page: Page, unit: string, name: string) {
   await page.goto(`/people-data/guardians?unit=${unit}`);
@@ -362,28 +308,4 @@ async function openGuardian(page: Page, unit: string, name: string) {
     .first()
     .click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
-}
-
-async function recordConsent(page: Page, child: string) {
-  await page.getByRole("tab", { name: "Persetujuan" }).click();
-  await page.getByRole("searchbox", { name: "Murid" }).fill(child);
-  await page.getByRole("button", { name: new RegExp(child) }).click();
-  const row = page
-    .getByRole("main")
-    .getByRole("listitem")
-    .filter({ hasText: "Melihat data anak di portal wali" });
-  await row.getByRole("button").click();
-  const sheet = page.getByRole("dialog");
-  await sheet.getByRole("radio", { name: "Setuju", exact: true }).click();
-  await sheet.getByRole("radio", { name: "Disaksikan langsung" }).click();
-  await sheet.getByRole("button", { name: "Simpan jawaban" }).click();
-  await expect(row).toContainText("Setuju");
-}
-
-async function openMail(browser: Browser, role: Role, email: string, width: number) {
-  const page = await asRole(browser, role, { width });
-  page.setDefaultTimeout(15_000);
-  const answer = await page.request.get(`/_live/invitation?email=${email}`);
-  const { link } = (await answer.json()) as { link: string };
-  return { page, link };
 }

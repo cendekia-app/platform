@@ -38,7 +38,7 @@ components:
           minimum: 0
           type: integer
         unexplained:
-          description: Recent alpa days this guardian has not explained with a leave notice, newest first.
+          description: Recent alpa days this guardian has not explained with a leave notice, newest first. Empty for a student.
           items:
             format: date
             maxLength: 10

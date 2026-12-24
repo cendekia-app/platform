@@ -1,3 +1,4 @@
+import type { MyChild } from "@cendekia/api-client/access";
 import type { ChildDay, NewLeaveNotice } from "@cendekia/api-client/attendance";
 import type { ServiceHours } from "@cendekia/api-client/communication";
 import type { ChildMovementKind } from "@cendekia/api-client/finance";
@@ -8,6 +9,12 @@ import type { BadgeTone } from "@cendekia/ui/components/badge";
 import { asTimeZone } from "~/lib/pin-lock";
 import { daySpan } from "~/lib/week";
 import { weekdaysText } from "~/lib/weekdays";
+
+/** The portal's name for whoever reads it. Until that is known, or with nothing to read, only the product's. */
+export function portalTitle(people: readonly Pick<MyChild, "self">[] | undefined) {
+  if (!people?.length) return m.app_name();
+  return people[0]?.self ? m.my_record() : m.my_children();
+}
 
 export const movementName: Record<ChildMovementKind, () => string> = {
   deposit: m.ledger_kind_deposit,

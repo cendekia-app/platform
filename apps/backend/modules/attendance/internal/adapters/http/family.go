@@ -27,7 +27,7 @@ type ChildAttendance struct {
 	Unexcused   int          `json:"alpa" minimum:"0" maximum:"200"`
 	Late        int          `json:"late" minimum:"0" maximum:"200" doc:"Included in hadir."`
 	Days        []ChildDay   `json:"days" maxItems:"200" nullable:"false" doc:"Newest first. A day without a register is absent from the list."`
-	Unexplained []value.Date `json:"unexplained" format:"date" maxLength:"10" maxItems:"15" nullable:"false" doc:"Recent alpa days this guardian has not explained with a leave notice, newest first."`
+	Unexplained []value.Date `json:"unexplained" format:"date" maxLength:"10" maxItems:"15" nullable:"false" doc:"Recent alpa days this guardian has not explained with a leave notice, newest first. Empty for a student."`
 }
 
 func (ChildAttendance) SchemaDescription() string {
@@ -49,7 +49,7 @@ func (h Handler) childAttendance(ctx context.Context, _ *struct{}) (*Result[Chil
 	if err != nil {
 		return nil, problem(err)
 	}
-	body := ChildAttendance{Days: make([]ChildDay, len(days)), Unexplained: unexplained}
+	body := ChildAttendance{Days: make([]ChildDay, len(days)), Unexplained: append([]value.Date{}, unexplained...)}
 	marks := make([]domain.Mark, len(days))
 	for i, day := range days {
 		body.Days[i] = ChildDay{Day: day.On, Status: day.Status, Late: day.Late}

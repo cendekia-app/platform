@@ -14,6 +14,8 @@ const things: Words = {
   "auth.account": m.audit_thing_auth_account,
   "auth.guardian_account_link": m.audit_thing_auth_guardian_account_link,
   "auth.guardian_invitation": m.audit_thing_auth_guardian_invitation,
+  "auth.student_account_link": m.audit_thing_auth_student_account_link,
+  "auth.student_invitation": m.audit_thing_auth_student_invitation,
   "auth.invitation": m.audit_thing_auth_invitation,
   "auth.board_invitation": m.audit_thing_auth_board_invitation,
   "billing.activation_record": m.audit_thing_billing_activation_record,

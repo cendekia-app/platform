@@ -1,0 +1,118 @@
+import { expect, type Page, test } from "@playwright/test";
+
+import {
+  fillRegister,
+  gallery,
+  nobodyElse,
+  openMail,
+  recordConsent,
+  shot as shoot,
+} from "./family";
+import { asRole, school } from "./stack";
+
+/** Every pupil of the seeded school is born on this day. */
+const born = "04032016";
+
+const shot = (page: Page, width: number, name: string, fullPage = false) =>
+  shoot(page, "siswa", width, name, fullPage);
+
+async function openStudent(page: Page, unit: string, name: string) {
+  await page.goto(`/people-data/students?unit=${unit}`);
+  await page.getByRole("main").getByRole("textbox").first().fill(name);
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: new RegExp(name) })
+    .click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
+}
+
+const widths = [
+  { width: 360, role: "student", index: 0 },
+  { width: 1280, role: "second_student", index: 1 },
+] as const;
+
+for (const { width, role, index } of widths) {
+  test(`a student gets in, reads their own record and loses access at ${width} px`, async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const unit = school().units[0];
+    const child = school().students["4B"]![index]!;
+    const classmate = school().students["4B"]![2]!;
+    const email = `${role}@example.test`;
+    await fillRegister(browser, unit);
+
+    // The office may not invite the student before a parent agreed.
+    const office = await asRole(browser, "operator", { width });
+    office.setDefaultTimeout(15_000);
+    await openStudent(office, unit, child.name);
+    const card = office.locator('[data-slot="card"]').filter({ hasText: "Akun siswa" });
+    await expect(card).toContainText("Butuh persetujuan wali");
+    await expect(card.getByRole("button", { name: "Undang siswa" })).toHaveCount(0);
+    await card.scrollIntoViewIfNeeded();
+    await shot(office, width, "1-butuh-persetujuan");
+    await card.getByRole("link", { name: "Catat persetujuan" }).click();
+    await recordConsent(office, child.name, "Akun siswa");
+    await openStudent(office, unit, child.name);
+    await card.scrollIntoViewIfNeeded();
+    await gallery(office, width, "kartu-akun-siswa");
+    await card.getByRole("button", { name: "Undang siswa" }).click();
+    const dialog = office.getByRole("dialog");
+    await dialog.getByLabel("Email siswa").fill(email);
+    await shot(office, width, "2-undang");
+    await dialog.getByRole("button", { name: "Kirim undangan" }).click();
+    await expect(card).toContainText("Menunggu");
+    await card.scrollIntoViewIfNeeded();
+    await shot(office, width, "3-menunggu");
+
+    // The student opens the link and proves who they are.
+    const { page: student, link } = await openMail(browser, role, email, width);
+    await student.goto(link);
+    await expect(student.getByText("SD Contoh Harapan mengundang")).toBeVisible();
+    expect(student.url()).not.toContain("token");
+    await expect(student.getByText(child.name)).toHaveCount(0);
+    const birth = student.getByLabel("Tanggal lahir");
+    await birth.pressSequentially("05032016");
+    await student.getByRole("button", { name: "Buka data saya" }).click();
+    await expect(student.getByRole("alert")).toContainText("Sisa 4 percobaan.");
+    await shot(student, width, "4-tanggal-salah");
+    await gallery(student, width, "undangan-siswa");
+    await birth.pressSequentially(born);
+    await student.getByRole("button", { name: "Buka data saya" }).click();
+    await expect(student).toHaveURL(/\/my-children$/);
+
+    // Their own record, and nothing that belongs to the guardian or to a classmate.
+    await expect(student.getByRole("heading", { name: child.name, level: 1 })).toBeVisible();
+    await expect(student.getByRole("banner")).toContainText("Data saya");
+    const part = (name: string) => student.getByRole("region", { name });
+    await expect(part("Presensi").getByRole("listitem")).toHaveCount(1);
+    await expect(part("Rapor").getByRole("button")).toHaveCount(1);
+    await expect(part("Pengumuman").getByRole("button").first()).toBeVisible();
+    for (const closed of ["Tabungan", "Pesan", "Surat izin"])
+      await expect(part(closed)).toHaveCount(0);
+    await nobodyElse(student, child.name);
+    await shot(student, width, "5-data-saya", true);
+    await gallery(student, width, "data-saya", true);
+    const about = (id: string, path: string) =>
+      student.request.get(`/api/v1${path}`, { headers: { "X-Child-ID": id } });
+    expect((await about(classmate.studentId, "/attendance/family/attendance")).status()).toBe(404);
+    expect((await about(child.studentId, "/finance/family/savings")).status()).toBe(403);
+    await student.goto(`/people-data/students?unit=${unit}`);
+    await nobodyElse(student, child.name);
+
+    // The school ends the access and the next look shows nothing.
+    await openStudent(office, unit, child.name);
+    await expect(card).toContainText("Bisa masuk");
+    await card.scrollIntoViewIfNeeded();
+    await shot(office, width, "6-bisa-masuk");
+    await card.getByRole("button", { name: "Akhiri akses" }).click();
+    await shot(office, width, "7-akhiri");
+    await dialog.getByRole("button", { name: "Akhiri akses" }).click();
+    await expect(card).toContainText("Belum punya akses");
+    await student.goto("/my-children");
+    await expect(student.getByText("Belum ada data yang bisa ditampilkan")).toBeVisible();
+    await shot(student, width, "8-kosong");
+    await student.context().close();
+    await office.context().close();
+  });
+}

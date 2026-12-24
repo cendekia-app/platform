@@ -40,6 +40,7 @@ import {
   type ChangeKind,
 } from "../model/student-status";
 import { GuardianDetail } from "./guardian-detail";
+import { StudentAccountCard } from "./student-account-card";
 import { StudentEditor } from "./student-editor";
 import { StudentGuardians } from "./student-guardians";
 import { changeTitle, StudentStatusDialog } from "./student-status-dialog";
@@ -146,6 +147,7 @@ export function StudentDetail({ unit, id, can, guardians, more, back }: Props) {
                 open={viewGuardian}
               />
             )}
+            {can.account && <StudentAccountCard unit={unit} student={student} can={can.account} />}
             {more?.(student.id)}
           </div>
           <div className="flex min-w-0 flex-col gap-3">

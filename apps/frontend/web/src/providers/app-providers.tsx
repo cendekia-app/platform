@@ -11,10 +11,10 @@ import { type ReactNode } from "react";
 import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import { invitation } from "~/entry-invitation";
-import { AcceptInvitation } from "~/features/family-portal";
+import { InvitationPage } from "~/features/family-portal";
 import { Entry, Session } from "~/features/identity";
 import { env } from "~/lib/env";
-import { invitationPath } from "~/lib/portal-paths";
+import { invitedTo } from "~/lib/portal-paths";
 
 import { RepositoriesProvider } from "./repositories";
 
@@ -45,6 +45,7 @@ export function Providers({
   children: ReactNode;
 }) {
   const key = env.VITE_API_MOCK ? undefined : env.VITE_CLERK_PUBLISHABLE_KEY;
+  const invited = invitedTo(window.location.pathname);
   const content = (
     <QueryClientProvider client={queryClient}>
       <LazyMotion features={loadMotion} strict>
@@ -52,14 +53,14 @@ export function Providers({
           <RepositoriesProvider repositories={repositories}>
             {key ? (
               <Session
-                guardianInvitation={(entry) => (
-                  <AcceptInvitation token={invitation?.token} {...entry} />
-                )}
+                portalInvitation={(entry) =>
+                  invited && <InvitationPage who={invited} token={invitation?.token} {...entry} />
+                }
               >
                 {children}
               </Session>
-            ) : window.location.pathname === invitationPath ? (
-              <AcceptInvitation token={invitation?.token} />
+            ) : invited ? (
+              <InvitationPage who={invited} token={invitation?.token} />
             ) : entries.has(window.location.pathname) ? (
               <Entry />
             ) : (

@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/domain"
 )
@@ -29,7 +30,7 @@ type Family struct {
 }
 
 // Days returns the child's marks of the newest semester that has any, newest first, and which of them still need a word
-// from this guardian.
+// from this guardian. A student is asked for none (0038 BR-004).
 func (f *Family) Days(ctx context.Context) ([]d.ChildDay, []value.Date, error) {
 	if err := f.School.Open(ctx); err != nil {
 		return nil, nil, err
@@ -37,6 +38,9 @@ func (f *Family) Days(ctx context.Context) ([]d.ChildDay, []value.Date, error) {
 	days, err := f.Store.ChildDays(ctx)
 	if err != nil {
 		return nil, nil, err
+	}
+	if _, own := tenancy.PupilFrom(ctx); own {
+		return days, nil, f.School.Seen(ctx, "getChildAttendance")
 	}
 	notices, err := f.Store.ChildLeaves(ctx)
 	if err != nil {

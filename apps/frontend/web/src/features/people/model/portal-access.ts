@@ -1,4 +1,4 @@
-import type { GuardianAccess } from "@cendekia/api-client/auth";
+import type { GuardianAccess, StudentAccess } from "@cendekia/api-client/auth";
 import type { GuardianLink } from "@cendekia/api-client/people";
 import { m } from "@cendekia/i18n/messages";
 
@@ -30,9 +30,27 @@ export function childSights(links: readonly GuardianLink[], access: GuardianAcce
     }));
 }
 
-/** The step the office is at with this guardian. An invitation that ended counts as none. */
-export function accessStep(access: GuardianAccess) {
-  if (access.link) return "linked";
-  if (access.invitation?.status === "pending") return "invited";
-  return access.pinSet && access.children.length > 0 ? "ready" : "blocked";
+/** The sign-in and the latest invitation of a guardian or a student. */
+export type Access = Pick<GuardianAccess | StudentAccess, "link" | "invitation">;
+
+/** What is already under way. An invitation that ended counts as none. */
+export function openStep({ link, invitation }: Access) {
+  if (link) return "linked";
+  return invitation?.status === "pending" ? "invited" : undefined;
 }
+
+/** The step the office is at with this guardian. */
+export const accessStep = (access: GuardianAccess) =>
+  openStep(access) ?? (access.pinSet && access.children.length > 0 ? "ready" : "blocked");
+
+/** The step the office is at with this student. An open invitation is no use while something is missing. */
+export const studentStep = (access: StudentAccess) =>
+  openStep(access) ?? (access.standing === "ready" ? "ready" : "blocked");
+
+/** What keeps a student from signing in, in words; undefined when nothing does. */
+export const studentObstacle: Record<StudentAccess["standing"], (() => string) | undefined> = {
+  ready: undefined,
+  off: m.student_account_off,
+  left: m.student_account_left,
+  consent_missing: m.student_account_consent,
+};
