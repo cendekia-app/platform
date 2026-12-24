@@ -293,6 +293,7 @@
   "exm_import_example": "NIS\t1\t2\t3\n1001\tA\tC\tB",
   "exm_import_file": "File CSV",
   "exm_import_file_hint": "Dari Excel atau pemindai lembar jawaban, paling besar 1 MB.",
+  "exm_import_file_plain": "Dari Excel, paling besar 1 MB.",
   "exm_import_found": "{pupils} murid dan {columns} nomor soal terbaca",
   "exm_import_hint": "Salin dari Excel beserta judul kolomnya: NIS, lalu nomor soal.",
   "exm_import_invalid": "{count} jawaban tidak ada di pilihan soal dan dilewati",

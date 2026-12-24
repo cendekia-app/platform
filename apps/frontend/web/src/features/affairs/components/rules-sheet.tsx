@@ -46,10 +46,10 @@ function Lines<T extends Line>({
       {lines.map(({ key, text, points }, index) => {
         const number = formatNumber(index + 1);
         return (
-          <div key={key} className="flex items-center gap-2">
+          <div key={key} className="flex flex-wrap items-center justify-end gap-2">
             <Input
               aria-label={words.text({ number })}
-              className="min-w-0 flex-1"
+              className="min-w-0 max-sm:basis-full sm:flex-1"
               required
               maxLength={200}
               pattern=".*\S.*"

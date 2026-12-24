@@ -23,11 +23,16 @@ for (const { width, group, homeroom } of [
       await sheet.getByRole("combobox", { name: label }).press("Enter");
       await page.getByRole("option", { name: option }).first().press("Enter");
     };
+    const search = async (label: string, option: string) => {
+      await sheet.getByRole("button", { name: label, exact: true }).click();
+      await page.getByRole("option", { name: option }).click();
+    };
     return {
       page,
       main,
       sheet,
       pick,
+      search,
       field: (name: string | RegExp) => sheet.getByRole("textbox", { name }),
       button: (name: string | RegExp) =>
         main.getByRole("button", { name }).filter({ visible: true }).first(),
@@ -37,7 +42,7 @@ for (const { width, group, homeroom } of [
       },
       choosePupil: async (index: number) => {
         await pick("Rombel", group);
-        await pick("Murid", new RegExp(pupil(index)));
+        await search("Murid", pupil(index));
       },
       shot: async (name: string) => {
         if (process.env.CDK_LIVE_SHOTS) {
@@ -92,7 +97,7 @@ for (const { width, group, homeroom } of [
     ] as const) {
       await teacher.button("Catat pelanggaran").click();
       await teacher.choosePupil(index);
-      await teacher.pick("Aturan", rule);
+      await teacher.search("Aturan", rule);
       await teacher.field("Yang terjadi").fill("Terlihat saat istirahat pertama.");
       if (!index) await teacher.shot("05-catat");
       await teacher.send("Simpan catatan");
@@ -184,7 +189,7 @@ for (const { width, group, homeroom } of [
     await open(operator.page, "/student-affairs/extracurricular");
     await operator.button("Tambah ekstrakurikuler").click();
     await operator.field("Nama kegiatan").fill(club);
-    await operator.pick("Pembina", "Tari Guru Mapel");
+    await operator.search("Pembina", "Tari Guru Mapel");
     await operator.pick("Hari", "Jumat");
     await operator.sheet.getByLabel("Mulai", { exact: true }).fill("14:00");
     await operator.sheet.getByLabel("Selesai", { exact: true }).fill("13:00");
