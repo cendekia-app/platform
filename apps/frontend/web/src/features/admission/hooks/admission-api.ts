@@ -131,3 +131,12 @@ export const admissionApi = {
   enrol: (unit: string, wave: Intake, body: AdmitRequest) =>
     ok<AdmittedResult>(enrolApplications(wave.id, body, at(unit, wave))),
 };
+
+/** Waves whose proposed selection waits for a decision. */
+export const toSelect = async (unit: string) => ({
+  items: (await admissionApi.waves(unit)).filter(({ waitingSelection }) => waitingSelection),
+});
+/** Waves with applicants who took their seat and are not a student yet. */
+export const toEnrol = async (unit: string) => ({
+  items: (await admissionApi.waves(unit)).filter(({ counts }) => counts.accepted > 0),
+});

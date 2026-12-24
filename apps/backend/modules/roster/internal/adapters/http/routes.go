@@ -142,6 +142,7 @@ type classHistoryInput struct {
 // RegisterContracts binds the roster operations.
 func (h *Groups) RegisterContracts(c app.Contracts) {
 	h.registerCalendar(c)
+	h.registerSchoolEvents(c)
 	h.registerGradeLevels(c)
 	h.registerClassGroups(c)
 	h.registerEnrolments(c)

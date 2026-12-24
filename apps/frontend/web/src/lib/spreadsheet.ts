@@ -1,5 +1,10 @@
 /** A table ready to leave the app: a header row and plain cell values. */
-export type ExportTable = { header: string[]; rows: (string | number)[][] };
+export type ExportTable = {
+  header: string[];
+  rows: (string | number)[][];
+  /** Columns of numbers that are names, such as a NIS: Excel then keeps the zeros in front. Counted from 0. */
+  text?: number[];
+};
 
 /** Excel runs a cell that starts like a formula, so typed text gets a leading apostrophe. Signed numbers stay numbers. */
 const asText = (s: string) => (/^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d.,]*$/.test(s) ? `'${s}` : s);
@@ -41,10 +46,55 @@ export async function downloadTable(t: ExportTable, base: string, format: "csv" 
       ),
     );
   });
+  t.text?.forEach((column) => (ws.getColumn(column + 1).numFmt = "@"));
   ws.views = [{ state: "frozen", ySplit: 1 }];
   const buf = await wb.xlsx.writeBuffer();
   saveFile(
     new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
     `${base}.xlsx`,
   );
+}
+
+export type Cell = string | number | Date;
+
+/** Reads the first sheet of an Excel file, or a CSV with commas or semicolons, as rows of plain cells. */
+export async function readTable(file: File): Promise<Cell[][]> {
+  if (!/\.xlsx$/i.test(file.name)) return fromCsv(await file.text());
+  const { Workbook } = await import("exceljs");
+  const book = new Workbook();
+  await book.xlsx.load(await file.arrayBuffer());
+  const rows: Cell[][] = [];
+  book.worksheets[0]?.eachRow({ includeEmpty: true }, (row, at) => {
+    const cells: Cell[] = [];
+    row.eachCell({ includeEmpty: true }, (cell, column) => {
+      const value = cell.type === FORMULA ? cell.result : cell.value;
+      cells[column - 1] = typeof value === "number" || value instanceof Date ? value : cell.text;
+    });
+    rows[at - 1] = Array.from(cells, (cell) => cell ?? "");
+  });
+  return Array.from(rows, (row) => row ?? []);
+}
+/** ExcelJS's number for a formula cell; its enum would load the library with the page. */
+const FORMULA = 6;
+
+/** Excel on Indonesian Windows writes semicolons, because the comma is the decimal mark. */
+export function fromCsv(text: string): string[][] {
+  const body = text.replace(/^\uFEFF/, "");
+  const head = body.slice(0, body.search(/[\r\n]|$/));
+  const mark = head.split(";").length > head.split(",").length ? ";" : ",";
+  const rows: string[][] = [[""]];
+  let quoted = false;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i]!;
+    const row = rows.at(-1)!;
+    if (quoted && c === '"' && body[i + 1] === '"') {
+      row[row.length - 1] += '"';
+      i++;
+    } else if (c === '"') quoted = !quoted;
+    else if (quoted) row[row.length - 1] += c;
+    else if (c === mark) row.push("");
+    else if (c === "\n") rows.push([""]);
+    else if (c !== "\r") row[row.length - 1] += c;
+  }
+  return rows;
 }

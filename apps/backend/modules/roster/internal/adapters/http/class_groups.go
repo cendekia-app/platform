@@ -19,6 +19,7 @@ import (
 
 type Groups struct {
 	Years      *application.SchoolYears
+	Events     *application.SchoolEvents
 	Grades     *application.GradeLevels
 	Enrolments application.Enrolments
 	Core       entitlement.Service
@@ -58,6 +59,7 @@ func groupProblem(err error) error {
 		{domain.ErrGradeLevelNameTaken, 409, "grade-level-name-taken", "Nama tingkat kelas sudah dipakai"},
 		{domain.ErrGradeLevelInUse, 409, "grade-level-in-use", "Tingkat kelas masih dipakai rombel"},
 		{domain.ErrGradeLevelNotFound, 404, "not-found", "Tingkat kelas tidak ditemukan"},
+		{domain.ErrSchoolEventNotFound, 404, "not-found", "Kegiatan tidak ditemukan"},
 		{domain.ErrSchoolYearClosed, 409, "school-year-closed", "Tahun ajaran sudah ditutup"},
 		{domain.ErrGradeLevelArchived, 409, "grade-level-archived", "Tingkat kelas sudah diarsipkan"},
 		{domain.ErrClassGroupNotEmpty, 409, "class-group-not-empty", "Rombel masih berisi siswa"},

@@ -15,8 +15,9 @@ import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 
-import { usePageDestination } from "~/hooks";
+import { openRecord, usePageDestination } from "~/hooks";
 
+import { usePeopleSearch } from "../hooks/use-people-search";
 import { useShell } from "../hooks/use-shell";
 import { matchesQuery, searchFeatures } from "../model/feature-search";
 import { ArrowRightMini, MoonOutline, SparklesOutline } from "./heroicons";
@@ -43,16 +44,35 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
     filter,
   );
   const commands = useCommands(filter);
+  const people = usePeopleSearch();
+  const found = people.groups.reduce((count, { items }) => count + items.length, 0);
+  const count = matches.length + commands.length + found;
+  // People arrive after the pages, so Enter always takes the first result until another is picked.
+  const [picked, pick] = useState("");
+  const options = [
+    ...matches.map(({ route }) => route),
+    ...people.groups.flatMap(({ items }) => items.map(({ id }) => id)),
+    ...commands.map(({ id }) => id),
+  ];
 
   return (
     <DialogContent size="lg" aria-describedby={undefined}>
       <DialogTitle className="sr-only">{m.shell_search_label()}</DialogTitle>
       <div className="px-5 py-4">
-        <Command label={m.shell_search_label()} shouldFilter={false} loop>
+        <Command
+          label={m.shell_search_label()}
+          shouldFilter={false}
+          loop
+          value={options.includes(picked) ? picked : (options[0] ?? "")}
+          onValueChange={pick}
+        >
           <CommandInput
             ref={input}
             value={query}
-            onValueChange={setQuery}
+            onValueChange={(text) => {
+              setQuery(text);
+              people.search(text);
+            }}
             placeholder={m.shell_search_placeholder()}
           >
             {query && (
@@ -68,16 +88,17 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
                 }}
                 onClick={() => {
                   setQuery("");
+                  people.search("");
                   input.current?.focus();
                 }}
               >
                 <XCircleIcon aria-hidden />
               </Button>
             )}
-            <Kbd>Esc</Kbd>
+            <Kbd className="max-sm:hidden pointer-coarse:hidden">Esc</Kbd>
           </CommandInput>
           <CommandList>
-            <CommandEmpty aria-hidden>{m.shell_search_empty()}</CommandEmpty>
+            {!people.busy && <CommandEmpty aria-hidden>{m.shell_search_empty()}</CommandEmpty>}
             {matches.length > 0 && (
               <CommandGroup heading={m.shell_search_pages()}>
                 {matches.map(({ route, label, system, group, icon: Glyph }) => (
@@ -106,6 +127,27 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
                 ))}
               </CommandGroup>
             )}
+            {people.groups.map(({ kind, heading, route, items }) => (
+              <CommandGroup key={kind} heading={heading()}>
+                {items.map((person) => (
+                  <CommandItem
+                    key={person.id}
+                    value={person.id}
+                    className="h-auto min-h-9 py-1.5"
+                    onSelect={() => {
+                      onDone();
+                      void navigate({ ...destination(route), state: openRecord(person) });
+                    }}
+                  >
+                    <span className="min-w-0 truncate">{person.name}</span>
+                    {person.note && (
+                      <span className="shrink-0 text-muted-foreground tabular">{person.note}</span>
+                    )}
+                    <ArrowRightMini className="ml-auto opacity-0 in-data-[selected=true]:opacity-100" />
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
             {commands.length > 0 && (
               <CommandGroup heading={m.shell_commands()}>
                 {commands.map((c) => (
@@ -124,8 +166,18 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
               </CommandGroup>
             )}
           </CommandList>
-          <MatchStatus query={query} filter={filter} count={matches.length + commands.length} />
-          <div className="flex items-center gap-3 border-t bg-subtle px-4 py-2 text-xs text-muted-foreground">
+          {people.busy && (
+            <output className="block px-4 pb-3 text-sm text-muted-foreground">
+              {m.shell_search_people_busy()}
+            </output>
+          )}
+          {people.failed && (
+            <p role="alert" className="px-4 pb-3 text-sm text-destructive-ink">
+              {m.shell_search_people_failed()}
+            </p>
+          )}
+          {!people.busy && <MatchStatus query={query} filter={filter} count={count} />}
+          <div className="flex items-center gap-3 border-t bg-subtle px-4 py-2 text-xs text-muted-foreground max-sm:hidden pointer-coarse:hidden">
             <span className="flex items-center gap-1">
               <Kbd>↑</Kbd>
               <Kbd>↓</Kbd> {m.shell_search_pick()}

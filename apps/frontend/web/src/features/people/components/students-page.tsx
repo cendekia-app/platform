@@ -21,7 +21,13 @@ import { statusLabel, studentProblem } from "../model/student-status";
 import { StudentDetail } from "./student-detail";
 import { StudentEditor } from "./student-editor";
 
-type Props = { can: Access; guardians: GuardianAccess; more?: (student: string) => ReactNode };
+type Props = {
+  can: Access;
+  guardians: GuardianAccess;
+  more?: (student: string) => ReactNode;
+  /** The student to show on arrival, from the search box. */
+  opened?: string;
+};
 export function StudentsPage({ unit, ...access }: Props & { unit: string | null }) {
   if (unit && access.can.list) return <Directory key={unit} unit={unit} {...access} />;
   return (
@@ -42,10 +48,10 @@ const columns: DataColumn[] = [
 
 const statuses = Object.entries(statusLabel).map(([value, label]) => ({ value, label: label() }));
 
-function Directory({ unit, can, guardians, more }: Props & { unit: string }) {
+function Directory({ unit, can, guardians, more, opened }: Props & { unit: string }) {
   const list = usePrivateList();
   const [status, setStatus] = useState<StudentStatus>("active");
-  const [viewing, view] = useState<string>();
+  const [viewing, view] = useState(can.read ? opened : undefined);
   const [last, setLast] = useState<string>();
   const [adding, add] = useState(false);
   const query = useQuery({

@@ -1,4 +1,4 @@
-import type { FeeOpeningArrearRowInput, FeeOpeningPreviewRow } from "@cendekia/api-client/finance";
+import type { FeeOpeningPreviewRow } from "@cendekia/api-client/finance";
 import { formatIsoDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -18,21 +18,21 @@ import { PersonPicker, type Found } from "~/components/directory/person-picker";
 import { Failure, FormSheet } from "~/components/forms/form-sheet";
 
 import { findStudents, proposeArrears } from "../hooks/fees-api";
+import { arrearKinds, mostArrears, type ArrearKind } from "../model/arrear-sheet";
 import { reference } from "../model/payment";
 import { dayText } from "../model/periods";
 import { arrearProblems, kinds, options } from "../model/words";
+import { ArrearsUpload } from "./arrears-upload";
 import { EvidenceField } from "./evidence-field";
 
-type Kind = FeeOpeningArrearRowInput["underlyingKind"];
 type Debt = {
   person: Found;
-  kind: Kind;
+  kind: ArrearKind;
   label: string;
   dueOn: string;
   amount: number;
   status?: FeeOpeningPreviewRow["rowStatus"];
 };
-const most = 200;
 /** The same debt always gets the same reference, so entering it twice is refused. */
 const oldReference = ({ kind, dueOn, label }: Debt) =>
   `${kind}-${dueOn}-${label
@@ -40,7 +40,7 @@ const oldReference = ({ kind, dueOn, label }: Debt) =>
     .replaceAll(/[^a-z0-9]+/g, "-")
     .replaceAll(/^-|-$/g, "")}`.slice(0, 64);
 
-/** Collects unpaid bills from the old books one by one and proposes them together. */
+/** Collects unpaid bills from the old books, one by one or from a spreadsheet, and proposes them together. */
 export function ArrearsForm({
   unit,
   onSent,
@@ -105,6 +105,24 @@ export function ArrearsForm({
             />
           </Field>
           <EvidenceField error={errors.evidence} />
+          <ArrearsUpload
+            unit={unit}
+            cutoff={cutoff}
+            room={mostArrears - debts.length}
+            onAdd={(rows) => {
+              changed();
+              setDebts([
+                ...debts,
+                ...rows.map(({ person: owner, kind, label, dueOn, amount }) => ({
+                  person: owner,
+                  kind,
+                  label,
+                  dueOn,
+                  amount,
+                })),
+              ]);
+            }}
+          />
           <DebtEntry
             key={debts.length}
             unit={unit}
@@ -115,7 +133,7 @@ export function ArrearsForm({
               setPerson(found);
             }}
             cutoff={cutoff}
-            full={debts.length >= most}
+            full={debts.length >= mostArrears}
             onAdd={(debt) => {
               changed();
               setDebts([...debts, debt]);
@@ -139,7 +157,7 @@ export function ArrearsForm({
                         {debt.label}, {dayText(debt.dueOn)}
                       </span>
                       {debt.status && debt.status !== "valid" && (
-                        <span className="text-danger text-xs font-medium">
+                        <span className="text-xs font-medium text-destructive-ink">
                           {arrearProblems[debt.status]()}
                         </span>
                       )}
@@ -190,7 +208,7 @@ function DebtEntry({
   onPick: (person: Found | undefined) => void;
   onAdd: (debt: Debt) => void;
 }) {
-  const [kind, setKind] = useState<Kind>(last?.kind ?? "spp");
+  const [kind, setKind] = useState<ArrearKind>(last?.kind ?? "spp");
   const [label, setLabel] = useState(last?.label ?? "");
   const [due, setDue] = useState(last?.dueOn ?? cutoff);
   const [amount, setAmount] = useState(0);
@@ -221,8 +239,8 @@ function DebtEntry({
       <Field label={m.fee_type()}>
         <Select
           value={kind}
-          onValueChange={(value) => setKind(value as Kind)}
-          options={options(kinds, ["spp", "admission", "reenrolment", "activity"])}
+          onValueChange={(value) => setKind(value as ArrearKind)}
+          options={options(kinds, arrearKinds)}
         />
       </Field>
       <Field label={m.fee_arrear_label()}>

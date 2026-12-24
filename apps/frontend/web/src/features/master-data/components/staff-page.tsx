@@ -25,8 +25,21 @@ import { StaffEditor, type Editor } from "./staff-editor";
 
 type Person = Awaited<ReturnType<StaffRepository["list"]>>[number];
 
-export function StaffPage({ unit, can }: { unit: string | null; can: StaffPermissions }) {
-  const [editor, setEditor] = useState<Editor>();
+export function StaffPage({
+  unit,
+  can,
+  opened,
+}: {
+  unit: string | null;
+  can: StaffPermissions;
+  /** The person to show on arrival, from the search box. */
+  opened?: { id?: string; name?: string };
+}) {
+  const [editor, setEditor] = useState<Editor | undefined>(
+    can.read && opened?.id
+      ? { kind: "detail", id: opened.id, fullName: opened.name ?? m.nav_staff() }
+      : undefined,
+  );
   if (!unit)
     return (
       <Page>

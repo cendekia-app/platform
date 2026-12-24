@@ -44,6 +44,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		fx.Annotate(postgres.NewSchoolYearStore, fx.ParamTags("", `optional:"true"`), fx.As(new(application.SchoolYearStore))),
 		application.NewSchoolYears,
 		fx.Annotate(postgres.NewGradeLevelStore, fx.ParamTags("", `optional:"true"`)),
+		fx.Annotate(postgres.NewSchoolEventStore, fx.ParamTags("", `optional:"true"`), fx.As(new(application.SchoolEventStore))),
+		application.NewSchoolEvents,
 		fx.Annotate(postgres.NewGroupStore, fx.ParamTags("", "", `optional:"true"`)),
 		newEnrolmentStore,
 		newRollovers,
@@ -139,6 +141,7 @@ func (u unitLevel) Level(ctx context.Context) (string, error) {
 
 type routeInputs struct {
 	Years      *application.SchoolYears
+	Events     *application.SchoolEvents
 	Grades     *postgres.GradeLevelStore
 	Directory  org.Service `optional:"true"`
 	Enrolments *postgres.EnrolmentStore
@@ -154,6 +157,7 @@ type routeInputs struct {
 func newHTTP(in routeInputs) *http.Groups {
 	return &http.Groups{
 		Years:      in.Years,
+		Events:     in.Events,
 		Grades:     application.NewGradeLevels(in.Grades, unitLevel{in.Directory}),
 		Use:        in.Groups,
 		Access:     in.Access,

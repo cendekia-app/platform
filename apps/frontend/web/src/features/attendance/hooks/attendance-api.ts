@@ -43,3 +43,9 @@ export async function send(unit: string, command: Command) {
     : await createAttendanceRegister(command.body, { headers });
   return result.data;
 }
+
+/** The classes the caller still has to record today; none on a day without school. */
+export async function openRegisters(unit: string) {
+  const { calendar, items } = await classDay(unit, undefined);
+  return { items: calendar === "open" ? items.filter(({ register }) => !register) : [] };
+}

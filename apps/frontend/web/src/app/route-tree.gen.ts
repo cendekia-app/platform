@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
 import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
+import { Route as CalendarRouteImport } from "./routes/calendar";
 import { Route as DeliveriesRouteImport } from "./routes/deliveries";
 import { Route as GuardianRouteImport } from "./routes/guardian";
 import { Route as MyChildrenRouteImport } from "./routes/my-children";
@@ -58,6 +59,7 @@ import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as InstitutionHoursRouteImport } from "./routes/institution/hours";
 import { Route as InstitutionPeriodsRouteImport } from "./routes/institution/periods";
 import { Route as InstitutionProfileRouteImport } from "./routes/institution/profile";
+import { Route as InstitutionSchoolCalendarRouteImport } from "./routes/institution/school-calendar";
 import { Route as InstitutionStructureRouteImport } from "./routes/institution/structure";
 import { Route as InstitutionSubjectsRouteImport } from "./routes/institution/subjects";
 import { Route as InstitutionTeachingRouteImport } from "./routes/institution/teaching";
@@ -107,6 +109,11 @@ const SplatRoute = SplatRouteImport.update({
 const ApprovalsRoute = ApprovalsRouteImport.update({
   id: "/approvals",
   path: "/approvals",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CalendarRoute = CalendarRouteImport.update({
+  id: "/calendar",
+  path: "/calendar",
   getParentRoute: () => rootRouteImport,
 } as any);
 const DeliveriesRoute = DeliveriesRouteImport.update({
@@ -342,6 +349,12 @@ const InstitutionProfileRoute = InstitutionProfileRouteImport.update({
   path: "/institution/profile",
   getParentRoute: () => rootRouteImport,
 } as any);
+const InstitutionSchoolCalendarRoute =
+  InstitutionSchoolCalendarRouteImport.update({
+    id: "/institution/school-calendar",
+    path: "/institution/school-calendar",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 const InstitutionStructureRoute = InstitutionStructureRouteImport.update({
   id: "/institution/structure",
   path: "/institution/structure",
@@ -522,6 +535,7 @@ export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
+  "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
   "/my-children": typeof MyChildrenRoute;
@@ -568,6 +582,7 @@ export interface FileRoutesByFullPath {
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
+  "/institution/school-calendar": typeof InstitutionSchoolCalendarRoute;
   "/institution/structure": typeof InstitutionStructureRoute;
   "/institution/subjects": typeof InstitutionSubjectsRoute;
   "/institution/teaching": typeof InstitutionTeachingRoute;
@@ -608,6 +623,7 @@ export interface FileRoutesByTo {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
+  "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
   "/my-children": typeof MyChildrenRoute;
@@ -654,6 +670,7 @@ export interface FileRoutesByTo {
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
+  "/institution/school-calendar": typeof InstitutionSchoolCalendarRoute;
   "/institution/structure": typeof InstitutionStructureRoute;
   "/institution/subjects": typeof InstitutionSubjectsRoute;
   "/institution/teaching": typeof InstitutionTeachingRoute;
@@ -695,6 +712,7 @@ export interface FileRoutesById {
   "/": typeof IndexRoute;
   "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
+  "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
   "/my-children": typeof MyChildrenRoute;
@@ -741,6 +759,7 @@ export interface FileRoutesById {
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
+  "/institution/school-calendar": typeof InstitutionSchoolCalendarRoute;
   "/institution/structure": typeof InstitutionStructureRoute;
   "/institution/subjects": typeof InstitutionSubjectsRoute;
   "/institution/teaching": typeof InstitutionTeachingRoute;
@@ -783,6 +802,7 @@ export interface FileRouteTypes {
     | "/"
     | "/$"
     | "/approvals"
+    | "/calendar"
     | "/deliveries"
     | "/guardian"
     | "/my-children"
@@ -829,6 +849,7 @@ export interface FileRouteTypes {
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
+    | "/institution/school-calendar"
     | "/institution/structure"
     | "/institution/subjects"
     | "/institution/teaching"
@@ -869,6 +890,7 @@ export interface FileRouteTypes {
     | "/"
     | "/$"
     | "/approvals"
+    | "/calendar"
     | "/deliveries"
     | "/guardian"
     | "/my-children"
@@ -915,6 +937,7 @@ export interface FileRouteTypes {
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
+    | "/institution/school-calendar"
     | "/institution/structure"
     | "/institution/subjects"
     | "/institution/teaching"
@@ -955,6 +978,7 @@ export interface FileRouteTypes {
     | "/"
     | "/$"
     | "/approvals"
+    | "/calendar"
     | "/deliveries"
     | "/guardian"
     | "/my-children"
@@ -1001,6 +1025,7 @@ export interface FileRouteTypes {
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
+    | "/institution/school-calendar"
     | "/institution/structure"
     | "/institution/subjects"
     | "/institution/teaching"
@@ -1042,6 +1067,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
   SplatRoute: typeof SplatRoute;
   ApprovalsRoute: typeof ApprovalsRoute;
+  CalendarRoute: typeof CalendarRoute;
   DeliveriesRoute: typeof DeliveriesRoute;
   GuardianRoute: typeof GuardianRoute;
   MyChildrenRoute: typeof MyChildrenRoute;
@@ -1088,6 +1114,7 @@ export interface RootRouteChildren {
   InstitutionHoursRoute: typeof InstitutionHoursRoute;
   InstitutionPeriodsRoute: typeof InstitutionPeriodsRoute;
   InstitutionProfileRoute: typeof InstitutionProfileRoute;
+  InstitutionSchoolCalendarRoute: typeof InstitutionSchoolCalendarRoute;
   InstitutionStructureRoute: typeof InstitutionStructureRoute;
   InstitutionSubjectsRoute: typeof InstitutionSubjectsRoute;
   InstitutionTeachingRoute: typeof InstitutionTeachingRoute;
@@ -1146,6 +1173,13 @@ declare module "@tanstack/react-router" {
       path: "/approvals";
       fullPath: "/approvals";
       preLoaderRoute: typeof ApprovalsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/calendar": {
+      id: "/calendar";
+      path: "/calendar";
+      fullPath: "/calendar";
+      preLoaderRoute: typeof CalendarRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/deliveries": {
@@ -1470,6 +1504,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof InstitutionProfileRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/institution/school-calendar": {
+      id: "/institution/school-calendar";
+      path: "/institution/school-calendar";
+      fullPath: "/institution/school-calendar";
+      preLoaderRoute: typeof InstitutionSchoolCalendarRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/institution/structure": {
       id: "/institution/structure";
       path: "/institution/structure";
@@ -1722,6 +1763,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   SplatRoute: SplatRoute,
   ApprovalsRoute: ApprovalsRoute,
+  CalendarRoute: CalendarRoute,
   DeliveriesRoute: DeliveriesRoute,
   GuardianRoute: GuardianRoute,
   MyChildrenRoute: MyChildrenRoute,
@@ -1768,6 +1810,7 @@ const rootRouteChildren: RootRouteChildren = {
   InstitutionHoursRoute: InstitutionHoursRoute,
   InstitutionPeriodsRoute: InstitutionPeriodsRoute,
   InstitutionProfileRoute: InstitutionProfileRoute,
+  InstitutionSchoolCalendarRoute: InstitutionSchoolCalendarRoute,
   InstitutionStructureRoute: InstitutionStructureRoute,
   InstitutionSubjectsRoute: InstitutionSubjectsRoute,
   InstitutionTeachingRoute: InstitutionTeachingRoute,

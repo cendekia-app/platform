@@ -73,6 +73,12 @@ export function useIsReleased(flag: FlagKey) {
   return !!context && isReleased(context.flags, flag);
 }
 
+/** True for a homeroom teacher, whose own class waits for them; others with the same permission only step in. */
+export function useLeadsClass() {
+  const { context } = useShell();
+  return context?.access.roles.includes("homeroom_teacher") ?? false;
+}
+
 /** True when the unit runs the flow behind `route`, whoever may open the page itself. */
 export function useIsOffered(route: string) {
   const { context } = useShell();

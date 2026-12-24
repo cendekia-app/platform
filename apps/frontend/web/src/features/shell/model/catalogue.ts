@@ -448,7 +448,12 @@ export const sections: readonly Section[] = [
         label: m.nav_school_calendar,
         icon: CalendarIcon,
         route: "/institution/school-calendar",
-        permission: "roster.school_calendar",
+        permission: "roster.school_event",
+        actions: [
+          "roster.school_event.create",
+          "roster.school_event.update",
+          "roster.school_event.remove",
+        ],
         lenses: ["kelola", "pantau"],
       },
       {
