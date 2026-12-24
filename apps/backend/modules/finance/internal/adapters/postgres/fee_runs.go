@@ -16,8 +16,8 @@ import (
 const (
 	stalePreview a.FeeError = "preview-stale"
 	activeRun    a.FeeError = "bill-run-active"
-	// chunkPupils is how many pupils one request bills. Each bill costs about twenty database trips, so 50 keep a
-	// request within five seconds (spec 0019, NFR-001) at two milliseconds a trip; 200 took twelve.
+	// chunkPupils is how many pupils one request bills. Each bill costs about fourteen database trips, so 50
+	// keep a request well within five seconds (spec 0019, NFR-001) at two milliseconds a trip.
 	chunkPupils  = 50
 	maxRunPupils = 2000
 )
@@ -220,12 +220,13 @@ func (f *feeTx) commitNext(ctx context.Context, run a.FeeBillRun, preview value.
 	}
 	if found {
 		var billed value.Rupiah
-		for _, line := range linesOf(s.Lines, chunk.Students) {
-			id, err := f.insertInvoice(ctx, s, line, &run.ID)
-			if err != nil {
-				return nil, err
-			}
-			run.InvoiceIDs = append(run.InvoiceIDs, id)
+		lines := linesOf(s.Lines, chunk.Students)
+		ids, e := f.insertInvoices(ctx, s, lines, &run.ID)
+		if e != nil {
+			return nil, e
+		}
+		run.InvoiceIDs = append(run.InvoiceIDs, ids...)
+		for _, line := range lines {
 			run.IssuedCount++
 			billed += s.Term.Amount - line.Reduction
 		}

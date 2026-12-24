@@ -53,32 +53,35 @@ func FeeYear(ctx context.Context, tx pgx.Tx, year value.ID) (application.FeeYear
 // A placement that only the semester's end closed still holds through the break, until the next semester starts. An exit, a
 // move or a semester that began without the student ends it. The first year a unit records says nothing about who is new:
 // everyone in it arrives in the system together, so their admission year stays unknown.
-const feePlacement = `WITH spans AS (
+const feePlacements = `SELECT wanted.student,p.known,p.active,p.grade_level_id,p.class,p.revision,p.since,p.admission,p.unknown
+FROM unnest($2::uuid[]) AS wanted(student) CROSS JOIN LATERAL (
+WITH spans AS (
  SELECT p.class_group_id,p.effective_from,p.through_day,p.revision,s.number,s.ends_on
  FROM roster.placement_span p JOIN roster.semester s ON (s.unit_id,s.id)=(p.unit_id,p.semester_id)
- WHERE p.unit_id=tenancy.current_unit() AND p.student_id=$2 AND s.school_year_id=$1 AND p.through_day>=p.effective_from
+ WHERE p.unit_id=(SELECT tenancy.current_unit()) AND p.student_id=wanted.student AND s.school_year_id=$1 AND p.through_day>=p.effective_from
 ), latest AS (
  SELECT * FROM spans WHERE effective_from<=$3 ORDER BY number DESC,effective_from DESC,revision DESC LIMIT 1
 ), years AS (
  SELECT DISTINCT y.id,y.starts_on
  FROM roster.enrolment e JOIN roster.semester s ON (s.unit_id,s.id)=(e.unit_id,e.semester_id)
  JOIN roster.school_year y ON (y.unit_id,y.id)=(s.unit_id,s.school_year_id)
- WHERE e.unit_id=tenancy.current_unit() AND e.student_id=$2 AND e.end_reason IS DISTINCT FROM 'entered_in_error'
+ WHERE e.unit_id=(SELECT tenancy.current_unit()) AND e.student_id=wanted.student AND e.end_reason IS DISTINCT FROM 'entered_in_error'
 ), admission AS (
  SELECT id,NOT EXISTS(SELECT FROM roster.enrolment e JOIN roster.semester s ON (s.unit_id,s.id)=(e.unit_id,e.semester_id)
   JOIN roster.school_year y ON (y.unit_id,y.id)=(s.unit_id,s.school_year_id)
-  WHERE e.unit_id=tenancy.current_unit() AND e.end_reason IS DISTINCT FROM 'entered_in_error' AND y.starts_on<years.starts_on) AS unknown
+  WHERE e.unit_id=(SELECT tenancy.current_unit()) AND e.end_reason IS DISTINCT FROM 'entered_in_error' AND y.starts_on<years.starts_on) AS unknown
  FROM years ORDER BY starts_on LIMIT 1
 )
-SELECT EXISTS(SELECT FROM years),
+SELECT EXISTS(SELECT FROM years) AS known,
  coalesce(l.through_day>=$3 OR (l.through_day=l.ends_on AND $3<=y.ends_on AND NOT EXISTS(
-  SELECT FROM roster.semester n WHERE n.unit_id=y.unit_id AND n.school_year_id=y.id AND n.number>l.number AND n.starts_on<=$3)),false),
- g.grade_level_id,coalesce(g.name,''),coalesce(l.revision,0),(SELECT min(effective_from) FROM spans),
- a.id,coalesce(a.unknown,true)
+  SELECT FROM roster.semester n WHERE n.unit_id=y.unit_id AND n.school_year_id=y.id AND n.number>l.number AND n.starts_on<=$3)),false) AS active,
+ g.grade_level_id,coalesce(g.name,'') AS class,coalesce(l.revision,0) AS revision,(SELECT min(effective_from) FROM spans) AS since,
+ a.id AS admission,coalesce(a.unknown,true) AS unknown
 FROM roster.school_year y LEFT JOIN latest l ON true
 LEFT JOIN roster.class_group g ON g.unit_id=y.unit_id AND g.id=l.class_group_id
 LEFT JOIN admission a ON true
-WHERE y.unit_id=tenancy.current_unit() AND y.id=$1`
+WHERE y.unit_id=(SELECT tenancy.current_unit()) AND y.id=$1
+) p`
 
 // FeePlacement reads where one student stands in a school year on a day.
 func FeePlacement(ctx context.Context, tx pgx.Tx, year, student value.ID, on value.Date) (application.FeePlacement, error) {
@@ -99,32 +102,33 @@ func FeePlacements(ctx context.Context, tx pgx.Tx, year value.ID, students []val
 		return nil, err
 	}
 	found := make(map[value.ID]application.FeePlacement, len(students))
-	batch := &pgx.Batch{}
-	for _, student := range students {
-		batch.Queue(feePlacement, year, student, on).QueryRow(func(row pgx.Row) error {
-			out, known, err := scanFeePlacement(row, year)
-			if known {
-				found[student] = out
-			}
-			return err
-		})
+	rows, err := tx.Query(ctx, feePlacements, year, students, on)
+	if err != nil {
+		return nil, fmt.Errorf("read fee placements: %w", err)
 	}
-	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+	defer rows.Close()
+	for rows.Next() {
+		student, out, known, err := scanFeePlacement(rows, year)
+		if err != nil {
+			return nil, err
+		}
+		if known {
+			found[student] = out
+		}
+	}
+	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("read fee placements: %w", err)
 	}
 	return found, nil
 }
 
-func scanFeePlacement(row pgx.Row, year value.ID) (out application.FeePlacement, known bool, err error) {
+func scanFeePlacement(row pgx.Row, year value.ID) (student value.ID, out application.FeePlacement, known bool, err error) {
 	var unknown bool
 	var grade, admission *value.ID
 	var from *value.Date
-	err = row.Scan(&known, &out.Active, &grade, &out.ClassGroupName, &out.Revision, &from, &admission, &unknown)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return out, false, nil
-	}
+	err = row.Scan(&student, &known, &out.Active, &grade, &out.ClassGroupName, &out.Revision, &from, &admission, &unknown)
 	if err != nil {
-		return out, false, fmt.Errorf("read fee placement: %w", err)
+		return student, out, false, fmt.Errorf("read fee placement: %w", err)
 	}
 	if grade != nil {
 		out.GradeLevelID = *grade
@@ -143,7 +147,7 @@ func scanFeePlacement(row pgx.Row, year value.ID) (out application.FeePlacement,
 			out.AdmissionYearID = *admission
 		}
 	}
-	return out, known, nil
+	return student, out, known, nil
 }
 
 // FeeCandidates lists the students placed at any time in a school year, in the given classes or in all of them, by ID.

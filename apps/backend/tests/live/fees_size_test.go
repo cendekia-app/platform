@@ -144,12 +144,13 @@ func TestFeePreviewAtSchoolSize(t *testing.T) {
 	const limit = 5 * time.Second
 	var slowest time.Duration
 	path, body, match := "/finance/fee-bill-runs", fmt.Sprintf(`{"feePlanId":%q,"occurrence":%q,"previewId":%q,"previewDigest":%q}`, p["id"], month, got["previewId"], got["previewDigest"]), "*"
+	begun := time.Now()
 	for parts := 1; ; parts++ {
 		start := time.Now()
 		run := s.post(treasurer, unit, path, body, "Expect-Status", "202", "If-Match", match)
 		slowest = max(slowest, time.Since(start))
 		if run["status"] == "completed" {
-			t.Logf("run: %v bills in %d parts, slowest %s", run["issuedCount"], parts, slowest.Round(time.Millisecond))
+			t.Logf("run: %v bills in %d parts, %s, slowest %s", run["issuedCount"], parts, time.Since(begun).Round(time.Millisecond), slowest.Round(time.Millisecond))
 			if run["issuedCount"] != got["totalEligibleCount"] || run["billedAmount"] != got["totalNetAmount"] {
 				t.Fatalf("run issued %v bills for %v, preview had %v for %v", run["issuedCount"], run["billedAmount"], got["totalEligibleCount"], got["totalNetAmount"])
 			}
