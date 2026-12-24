@@ -3,6 +3,7 @@ export { AppShell } from "./components/app-shell";
 export { UpcomingPage } from "./components/upcoming-page";
 export { isListedPath } from "./model/page-label";
 export { shellApi, authenticatedShell } from "./hooks/shell-api";
+export { peopleFinderApi } from "./hooks/people-finder-api";
 export { useAccountIdentity } from "./hooks/use-account-identity";
 export {
   useScopeUnit,
@@ -10,11 +11,13 @@ export {
   useCanDecide,
   useCanWrite,
   useIsOffered,
+  useLeadsClass,
   usePageAccess,
   useReadPermission,
 } from "./hooks/use-can-act";
 export { useHomeContext } from "./hooks/use-home-context";
 export { shellQueryKey } from "./hooks/use-shell";
+export type { PeopleFinder } from "./model/people-finder";
 export type { ShellRepository } from "./model/shell-repository";
 
 // The module catalogue and the rules that read it: what a unit may use and which lens a person has on each page.

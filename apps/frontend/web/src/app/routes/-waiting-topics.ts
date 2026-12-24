@@ -1,0 +1,155 @@
+import { m } from "@cendekia/i18n/messages";
+
+import type { WaitingTopic } from "~/components/common/waiting-work";
+import { toEnrol, toSelect } from "~/features/admission";
+import type { ApprovalKind } from "~/features/approvals";
+import { openRegisters } from "~/features/attendance";
+import { feeTopics } from "~/features/fees";
+import { reportsToHandIn, reportsToPublish, returnedBooks } from "~/features/grading";
+import { incomingTransfers } from "~/features/people";
+import { openRequests } from "~/features/privacy";
+import { payoutsToDecide } from "~/features/savings-payout";
+import {
+  useCanAct,
+  useCanDecide,
+  useCanWrite,
+  useIsOffered,
+  useLeadsClass,
+} from "~/features/shell";
+import { openHandovers } from "~/hooks/use-live-handovers";
+import { useRepositories } from "~/providers/repositories";
+
+import { useFeeAccess } from "./billing/-fee-access";
+
+/** The savings changes this person may approve. */
+export function useApprovalKinds(): ApprovalKind[] {
+  const can: Record<ApprovalKind, boolean> = {
+    payment: useCanDecide("/savings/purpose-payments", "finance.purpose_payment.approve"),
+    purpose: useCanDecide("/savings/purposes", "finance.purpose.approve"),
+    correction: useCanDecide("/class-savings/history", "finance.correction.approve"),
+  };
+  return (Object.keys(can) as ApprovalKind[]).filter((kind) => can[kind]);
+}
+
+/** The queue of the approvals page, for every place but that page. */
+export function useApprovalTopics(): WaitingTopic[] {
+  const { approvals, settings } = useRepositories();
+  const kinds = useApprovalKinds();
+  const policies = useCanDecide("/configuration/policies", "setting.policy.approve");
+  return [
+    {
+      key: ["cash", "approvals"],
+      shown: kinds.length > 0,
+      label: m.nav_approvals,
+      to: "/approvals",
+      load: async (unit) => ({ items: await approvals.pending(unit, kinds) }),
+    },
+    {
+      key: ["settings", "policies"],
+      shown: policies,
+      label: m.nav_policies,
+      to: "/configuration/policies",
+      load: async (unit) => ({
+        items: (await settings.changes(unit)).filter(({ status }) => status === "proposed"),
+      }),
+    },
+  ];
+}
+
+export function useMoneyTopics(): WaitingTopic[] {
+  return [
+    {
+      key: ["cash", "handovers"],
+      shown: useCanDecide("/savings/handovers", "finance.handover.count"),
+      label: m.nav_handovers,
+      waiting: m.waiting_to_count,
+      to: "/savings/handovers",
+      load: openHandovers,
+    },
+    {
+      key: ["cash", "payouts"],
+      shown: useCanDecide("/savings/payouts", "finance.payout_batch.approve"),
+      label: m.nav_payouts,
+      to: "/savings/payouts",
+      load: payoutsToDecide,
+    },
+    ...feeTopics(useFeeAccess("/billing/fees")),
+  ];
+}
+
+export function useSchoolTopics(): WaitingTopic[] {
+  const attendance = "/attendance/students";
+  const books = "/assessment/gradebook";
+  const cards = "/assessment/report-cards";
+  const admission = "/admissions/waves";
+  const privacy = "/integration/privacy";
+  const offersAttendance = useIsOffered(attendance);
+  const marksClass = useCanWrite(attendance, "attendance.register.create");
+  const leadsClass = useLeadsClass();
+  const handsIn = useCanWrite(cards, "grading.report_card.submit");
+  return [
+    {
+      key: ["attendance", "registers"],
+      shown: offersAttendance && marksClass && leadsClass,
+      label: m.nav_attendance,
+      waiting: m.waiting_registers,
+      to: attendance,
+      load: openRegisters,
+    },
+    {
+      key: ["grading", "returned"],
+      shown: useCanWrite(books, "grading.gradebook.submit"),
+      label: m.nav_gradebook,
+      waiting: m.waiting_returned,
+      to: books,
+      load: returnedBooks,
+    },
+    {
+      key: ["grading", "hand-in"],
+      shown: handsIn && leadsClass,
+      label: m.nav_report_cards,
+      waiting: m.waiting_hand_in,
+      to: cards,
+      load: reportsToHandIn,
+    },
+    {
+      key: ["grading", "publish"],
+      shown: useCanWrite(cards, "grading.report_card.publish"),
+      label: m.nav_report_cards,
+      waiting: m.waiting_publish,
+      to: cards,
+      load: reportsToPublish,
+    },
+    {
+      key: ["admission", "selection"],
+      shown: useCanDecide(admission, "admission.ranking.publish"),
+      label: m.nav_admissions,
+      waiting: m.waiting_selection,
+      to: admission,
+      load: toSelect,
+    },
+    {
+      key: ["admission", "enrol"],
+      shown: useCanDecide(admission, "admission.application.convert"),
+      label: m.nav_admissions,
+      waiting: m.waiting_enrol,
+      to: admission,
+      load: toEnrol,
+    },
+    {
+      key: ["transfers", "incoming"],
+      shown: useCanAct("/data-quality/transfers", "people.transfer.accept"),
+      label: m.nav_student_transfers,
+      to: "/data-quality/transfers",
+      load: (unit) => incomingTransfers(unit, "pending"),
+    },
+    {
+      key: ["privacy", "requests"],
+      shown: useCanDecide(privacy, "privacy.request.update"),
+      label: m.nav_privacy,
+      waiting: m.waiting_requests,
+      to: privacy,
+      load: openRequests,
+    },
+  ];
+}

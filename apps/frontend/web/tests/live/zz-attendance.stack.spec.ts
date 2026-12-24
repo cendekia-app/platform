@@ -38,7 +38,8 @@ test("the daily register runs from an unconfirmed calendar to the principal's mo
 
   const principal = await asRole(browser, "principal", { width: 360 });
   principal.setDefaultTimeout(15_000);
-  await principal.goto(`/configuration/policies?unit=${unit}`);
+  await principal.goto(`/tasks?unit=${unit}`);
+  await principal.getByRole("main").getByRole("link", { name: "Buka Kebijakan" }).click();
   const proposal = principal.getByRole("listitem", { name: waiting });
   await expect(proposal.getByText(/Rina Operator/)).toBeVisible();
   await shot(principal, 360, "3-setujui");
@@ -47,8 +48,11 @@ test("the daily register runs from an unconfirmed calendar to the principal's mo
   await principal.context().close();
 
   // The teacher sends the class: one pupil ill, one late, the rest present.
-  await teacher.reload();
   const main = teacher.getByRole("main");
+  await teacher.goto(`/tasks?unit=${unit}`);
+  await expect(main.getByText("1 kelas belum dicatat hari ini")).toBeVisible();
+  await shot(teacher, 360, "3b-tugas");
+  await main.getByRole("link", { name: "Buka Presensi" }).click();
   await expect(main.getByRole("heading", { name: "Rombel 4A" })).toBeVisible();
   const row = (page: Page, i: number) =>
     page.getByRole("main").getByRole("listitem").filter({ hasText: pupils[i]!.name });
@@ -58,6 +62,10 @@ test("the daily register runs from an unconfirmed calendar to the principal's mo
   await shot(teacher, 360, "4-terisi");
   await main.getByRole("button", { name: "Kirim presensi" }).click();
   await expect(main.getByText(/^Terkirim /)).toBeVisible();
+  await teacher.goto(`/tasks?unit=${unit}`);
+  await expect(main.getByText("Tidak ada yang menunggu Anda")).toBeVisible();
+  await shot(teacher, 360, "4b-tugas-kosong");
+  await teacher.goBack();
   await teacher.reload();
   await expect(main.getByText(/^Terkirim /)).toBeVisible();
   await expect(row(teacher, 0)).toContainText("Sakit");

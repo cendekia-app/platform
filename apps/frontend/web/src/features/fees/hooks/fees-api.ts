@@ -111,6 +111,22 @@ export async function findStudents(unit: string, q: string): Promise<Found[]> {
   if (result.status !== 200) throw new Error("listStudents");
   return result.data.items.map(({ id, fullName, nis }) => ({ id, name: fullName, note: nis }));
 }
+/** Finds active pupils by their exact NIS, a few at a time. The page never asks for the whole school to match a short list. */
+export async function studentsByNis(unit: string, wanted: string[]): Promise<Map<string, Found>> {
+  const found = new Map<string, Found>();
+  const waiting = [...new Set(wanted)].filter((nis) => nis.length >= 2);
+  const next = async (): Promise<void> => {
+    const nis = waiting.pop();
+    if (!nis) return;
+    const result = await listStudents({ q: nis, status: "active", limit: 50 }, scope(unit));
+    if (result.status !== 200) throw new Error("listStudents");
+    const match = result.data.items.find((row) => row.nis === nis);
+    if (match) found.set(nis, { id: match.id, name: match.fullName, note: match.nis });
+    await next();
+  };
+  await Promise.all(Array.from({ length: 5 }, next));
+  return found;
+}
 export async function student(unit: string, id: string): Promise<Found> {
   const result = await getStudent(id, scope(unit));
   if (result.status !== 200) throw new Error("getStudent");

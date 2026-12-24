@@ -15,8 +15,13 @@ import { guardians } from "../hooks/guardian-api";
 import { guardianProblem, pinLabel, pinTone, type GuardianAccess } from "../model/guardian";
 import { GuardianDetail } from "./guardian-detail";
 
-export function GuardiansPage({ unit, can }: { unit: string | null; can: GuardianAccess }) {
-  if (unit && can.list) return <Directory key={unit} unit={unit} can={can} />;
+type Props = {
+  can: GuardianAccess;
+  /** The guardian to show on arrival, from the search box. */
+  opened?: string;
+};
+export function GuardiansPage({ unit, ...props }: Props & { unit: string | null }) {
+  if (unit && props.can.list) return <Directory key={unit} unit={unit} {...props} />;
   return (
     <Page>
       <PageHeader title={m.family_title()} />
@@ -33,10 +38,10 @@ const columns: DataColumn[] = [
   { label: m.family_pin(), width: "w-32 @sm:w-36", strong: true, align: "right" },
 ];
 
-function Directory({ unit, can }: { unit: string; can: GuardianAccess }) {
+function Directory({ unit, can, opened }: Props & { unit: string }) {
   const list = usePrivateList();
   const [unverified, onlyUnverified] = useState(false);
-  const [viewing, view] = useState<string>();
+  const [viewing, view] = useState(can.read ? opened : undefined);
   const [last, setLast] = useState<string>();
   const query = useQuery({
     queryKey: ["guardian-page", unit, list.token, unverified],
