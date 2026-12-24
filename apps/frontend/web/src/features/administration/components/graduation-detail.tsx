@@ -1,4 +1,4 @@
-import type { Graduation } from "@cendekia/api-client/administration";
+import type { Graduate, Graduation } from "@cendekia/api-client/administration";
 import { m } from "@cendekia/i18n/messages";
 import { Notice } from "@cendekia/ui/components/notice";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
@@ -13,18 +13,19 @@ import { LoadingPage } from "~/components/page/loading-page";
 
 import { keys, officeApi } from "../hooks/office-api";
 import { useGraduateDrafts } from "../hooks/use-graduate-drafts";
-import type { OfficeAccess } from "../model/access";
+import type { GraduationAccess } from "../model/access";
 import { day } from "../model/letter";
 import { DiplomasCard } from "./diplomas-card";
 import { DocumentsCard } from "./documents-card";
 import { GraduationActions } from "./graduation-actions";
 import { GraduationDialogs, type GraduationStep } from "./graduation-dialogs";
 import { MarksCard } from "./marks-card";
+import { PupilDataSheet } from "./pupil-data-sheet";
 import { StateBadge } from "./state-badge";
 
 type Props = {
   unit: string;
-  can: OfficeAccess;
+  can: GraduationAccess;
   onDirty: (dirty: boolean) => void;
   onBack: () => void;
 };
@@ -63,8 +64,10 @@ function Opened({
   const client = useQueryClient();
   const [step, ask] = useState<GraduationStep>();
   const [view, show] = useState<View>("marks");
+  const [completing, complete] = useState<Graduate>();
   const [numbering, setNumbering] = useState(false);
   const issued = g.state === "issued";
+  const editable = g.state === "draft" && can.write;
   const done = (message: string, next: Graduation) => {
     client.setQueryData(keys.graduation(unit, g.id), next);
     void client.invalidateQueries({ queryKey: keys.graduations(unit) });
@@ -121,10 +124,25 @@ function Opened({
             onSaved={(next) => done(m.ofc_diplomas_saved(), next)}
           />
         ) : (
-          <MarksCard g={g} entry={entry} editable={g.state === "draft" && can.write} />
+          <MarksCard
+            {...{ g, entry, editable }}
+            onComplete={editable && can.record ? complete : undefined}
+          />
         )}
         {(dirty || work.failure) && <SaveBar work={work} action={m.ofc_save()} />}
       </Block>
+      {completing && (
+        <PupilDataSheet
+          unit={unit}
+          one={completing}
+          onSaved={() => {
+            complete(undefined);
+            toast.success(m.pupil_saved());
+            onReload();
+          }}
+          onClose={() => complete(undefined)}
+        />
+      )}
       {step && (
         <GraduationDialogs
           {...{ unit, g, step }}

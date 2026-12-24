@@ -4,3 +4,6 @@ export type OfficeAccess = {
   /** Signs: issues, returns and voids. */
   approve: boolean;
 };
+
+/** Preparing documents may show a gap in a pupil's own record. Not everybody who prepares them may change that record. */
+export type GraduationAccess = OfficeAccess & { record: boolean };

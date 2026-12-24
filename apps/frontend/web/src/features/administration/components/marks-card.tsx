@@ -1,4 +1,4 @@
-import type { Graduation } from "@cendekia/api-client/administration";
+import type { Graduate, Graduation } from "@cendekia/api-client/administration";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -22,10 +22,12 @@ export function MarksCard({
   g,
   entry,
   editable,
+  onComplete,
 }: {
   g: Graduation;
   entry: Entry;
   editable: boolean;
+  onComplete?: (one: Graduate) => void;
 }) {
   const wide = useMediaQuery("(min-width: 768px)");
   const names = [...new Set(g.pupils.map(({ pupil }) => pupil.className))];
@@ -44,7 +46,7 @@ export function MarksCard({
   const undecided = pupils.filter(
     (one) => decisionOf(one, entry.drafts[one.pupil.id]) === undefined,
   );
-  const shared = { subjects: g.subjects, pupils, entry, editable };
+  const shared = { subjects: g.subjects, pupils, entry, editable, onComplete };
   return (
     <Card>
       {(names.length > 1 || (editable && undecided.length > 0)) && (

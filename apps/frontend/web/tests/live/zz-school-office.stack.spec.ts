@@ -284,8 +284,38 @@ test("a class graduates with its documents at 1280 and 360 px", async ({ browser
   await expect(office.ask.getByText(new RegExp(`${first}:.*NISN belum ada`))).toBeVisible();
   await office.shot("26-belum-lengkap");
   await office.ask.getByRole("button").click();
+  // The office completes a record from here, on a desk and on a phone.
+  const complete = async (desk: Desk, nisn: string) => {
+    await desk.field("Tempat lahir").fill("Bandung");
+    await desk.field("NISN").fill(nisn);
+    await desk.choose("sheet", "NISN dicocokkan di", "Laman NISN Kemendikdasmen");
+  };
+  await office.main
+    .getByRole("row", { name: new RegExp(first) })
+    .getByRole("button", { name: /NISN belum ada/ })
+    .click();
+  await complete(office, "0012345600");
+  await office.shot("26b-lengkapi-data");
+  await office.send("Simpan");
+  await expect(
+    office.main.getByRole("row", { name: new RegExp(first) }).getByText(/belum ada/),
+  ).toHaveCount(0);
+  const early = await as(browser, "operator", 360);
+  await early.open("/administration/graduation");
+  await early.button(/^\d{4}\/\d{4}/).click();
+  await early.shot("18-murid");
+  await early.button(new RegExp(names[2] ?? "")).click();
+  await early.shot("19-data-kurang");
+  await early.sheet.getByRole("button", { name: "Lengkapi" }).click();
+  await complete(early, "0012345602");
+  await early.shot("19b-lengkapi-data");
+  await early.sheet.getByRole("button", { name: "Simpan", exact: true }).click();
+  await expect(early.sheet.getByRole("button", { name: "Lengkapi" })).toHaveCount(0);
+  await early.sheet.getByRole("button", { name: "Selesai" }).click();
+  await early.page.context().close();
   for (const [index, { studentId }] of pupils.entries())
-    await completeRecord(office, studentId, `001234560${index}`);
+    if (index % 2) await completeRecord(office, studentId, `001234560${index}`);
+  await completeRecord(office, pupils[4]?.studentId ?? "", "0012345604");
   await office.page.reload();
   // Marks that are still missing come from a spreadsheet.
   await expect(office.main.getByRole("columnheader", { name: "IPAS" })).toBeVisible();
@@ -333,7 +363,7 @@ test("a class graduates with its documents at 1280 and 360 px", async ({ browser
   const letters = await office.printed(() => office.button(/^Cetak semua/).click(), "skl");
   expect(letters).toContain("84,75");
   await office.choose("main", "Jenis dokumen", "Transkrip nilai");
-  await expect(office.main.getByText("DRAF")).toBeVisible();
+  await expect(office.main.getByText("DRAF", { exact: true })).toBeVisible();
   await office.shot("33-transkrip-draf", true);
   await office.main.getByRole("tab", { name: "Nomor ijazah" }).click();
   await office.main.getByRole("textbox", { name: `Nomor ijazah ${first}` }).fill("DN-02/D-SD/0001");

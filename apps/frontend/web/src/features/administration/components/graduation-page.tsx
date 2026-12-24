@@ -20,14 +20,20 @@ import { useUnitParameter } from "~/hooks";
 import { useHeld } from "~/hooks/use-held";
 
 import { keys, officeApi } from "../hooks/office-api";
-import type { OfficeAccess } from "../model/access";
+import type { GraduationAccess } from "../model/access";
 import { day } from "../model/letter";
 import { GraduationDetail } from "./graduation-detail";
 import { SetupSheet } from "./setup-sheet";
 import { StateBadge } from "./state-badge";
 
 /** Who graduated each school year, and their documents (spec 0043). `kelulusan` is the one that is open. */
-export function GraduationPage({ unit: scope, can }: { unit: string | null; can: OfficeAccess }) {
+export function GraduationPage({
+  unit: scope,
+  can,
+}: {
+  unit: string | null;
+  can: GraduationAccess;
+}) {
   const [asked, open] = useQueryState("kelulusan", parseAsString.withOptions({ history: "push" }));
   const [unitParameter, setUnitParameter] = useUnitParameter();
   const page = useHeld(

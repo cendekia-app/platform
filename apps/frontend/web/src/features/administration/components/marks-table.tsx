@@ -15,6 +15,8 @@ export type MarksProps = {
   pupils: readonly Graduate[];
   entry: Entry;
   editable: boolean;
+  /** Opens the form for what a pupil's own record lacks, for those who may change it. */
+  onComplete?: (one: Graduate) => void;
 };
 
 const averageText = (one: Graduate, { subjects, entry }: MarksProps) => {
@@ -23,7 +25,7 @@ const averageText = (one: Graduate, { subjects, entry }: MarksProps) => {
 };
 
 /** What the pupil's own record lacks. Decisions and marks are missing in plain sight. */
-const recordLacks = (one: Graduate) =>
+export const recordLacks = (one: Graduate) =>
   missingText({
     ...one,
     missing: one.missing.filter((what) => what === "nisn" || what === "birth"),
@@ -37,7 +39,7 @@ export const DecisionBadge = ({ graduated }: { graduated: boolean | undefined })
 
 /** Every decision and mark. Enter and the arrow keys move between marks, as in a spreadsheet. */
 export function MarksTable(props: MarksProps) {
-  const { subjects, pupils, entry, editable } = props;
+  const { subjects, pupils, entry, editable, onComplete } = props;
   const { table, move } = useCellKeys(pupils.length, subjects.length);
   return (
     <section aria-label={m.ofc_marks()} className="overflow-x-auto">
@@ -68,7 +70,18 @@ export function MarksTable(props: MarksProps) {
               <tr key={one.pupil.id} className="*:border-b *:px-3 *:py-1.5 last:*:border-b-0">
                 <th scope="row" className="sticky left-0 z-10 bg-card text-left font-medium">
                   {one.pupil.name}
-                  {lacks && <span className="block font-normal text-warning-ink">{lacks}</span>}
+                  {lacks &&
+                    (onComplete ? (
+                      <button
+                        type="button"
+                        className="-mx-1.5 block rounded-sm px-1.5 text-left font-normal text-warning-ink underline outline-none focus-visible:shadow-focus pointer-coarse:min-h-11"
+                        onClick={() => onComplete(one)}
+                      >
+                        {lacks}
+                      </button>
+                    ) : (
+                      <span className="block font-normal text-warning-ink">{lacks}</span>
+                    ))}
                 </th>
                 <td>
                   {editable ? (

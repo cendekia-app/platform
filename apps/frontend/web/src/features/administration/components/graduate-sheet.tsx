@@ -1,6 +1,7 @@
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { Notice } from "@cendekia/ui/components/notice";
 import {
   Sheet,
   SheetBody,
@@ -16,7 +17,7 @@ import { Facts } from "~/components/display/fact-list";
 
 import { markText } from "../model/marks";
 import { DecisionField, MarkField } from "./mark-fields";
-import { DecisionBadge, type MarksProps } from "./marks-table";
+import { DecisionBadge, recordLacks, type MarksProps } from "./marks-table";
 
 /** One pupil's decision and marks on a phone. What is typed stays on the page until it is saved there. */
 export function GraduateSheet({
@@ -25,9 +26,10 @@ export function GraduateSheet({
   onClose,
   ...props
 }: MarksProps & { index: number; onGo: (index: number) => void; onClose: () => void }) {
-  const { subjects, pupils, entry, editable } = props;
+  const { subjects, pupils, entry, editable, onComplete } = props;
   const one = pupils[index];
   if (!one) return null;
+  const lacks = recordLacks(one);
   const last = index === pupils.length - 1;
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -42,6 +44,18 @@ export function GraduateSheet({
           </SheetDescription>
         </SheetHeader>
         <SheetBody key={one.pupil.id}>
+          {lacks && (
+            <Notice
+              tone="warning"
+              className="mb-4"
+              title={lacks}
+              action={
+                onComplete && (
+                  <Button onClick={() => onComplete(one)}>{m.ofc_complete_record()}</Button>
+                )
+              }
+            />
+          )}
           {editable ? (
             <div className="flex flex-col divide-y text-sm">
               <div className="flex items-center justify-between gap-4 py-2">

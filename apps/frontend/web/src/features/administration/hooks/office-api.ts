@@ -41,11 +41,13 @@ import {
   listStudentGuardians,
   listStudents,
   listStudentStatusHistory,
+  updateStudent,
   type GuardianLink,
   type StatusEntry,
   type Student,
   type StudentStatus,
   type StudentSummary,
+  type UpdateStudentRequest,
 } from "@cendekia/api-client/people";
 import {
   listClassGroups,
@@ -151,6 +153,11 @@ export const officeApi = {
     ok<Page<StudentSummary>>(
       listStudents({ limit: 20, status, ...about(q), ...after(cursor) }, json(unit)),
     ),
+  /** Writes what a document needs on the pupil's own record, at the version it has now. */
+  completePupil: async (unit: string, id: string, body: UpdateStudentRequest) => {
+    const { version } = await ok<Student>(getStudent(id, json(unit)));
+    return ok<Student>(updateStudent(id, body, at(unit, version)));
+  },
   /** Everything the master register prints about one pupil, from the modules that own it. */
   register: async (unit: string, id: string) => {
     const [pupil, guardians, statuses, classes, cards, graduated] = await Promise.all([
