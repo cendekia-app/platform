@@ -1379,15 +1379,6 @@ export const sections: readonly Section[] = [
         flag: "finance.fees",
         lenses: ["kelola", "pantau"],
       },
-      {
-        key: "reminders",
-        label: m.nav_reminders,
-        icon: BellRingingIcon,
-        route: "/billing/reminders",
-        permission: "finance.fee_reminder",
-        flag: "finance.fees",
-        lenses: ["kelola", "pantau"],
-      },
     ],
   },
   {

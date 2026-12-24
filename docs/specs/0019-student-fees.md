@@ -2066,7 +2066,7 @@ Each night in Asia/Jakarta, run a repeatable-read scoped check through the last 
 invoice net, credits, allocation originals, reversals and confirmed applied refunds with the receivable journals, and verify that every
 confirmed collection has a unique receipt whose total matches the journal. Compare custody by stream against the
 applicable count and verified bank proof when present. Persist reconciled-through and mismatch state. A matching result covers only its own through-day, so a report for a later day stays `pending` and names the last matched day in `reconciledThrough`. A mismatch stands for every later day until a later check matches. The job reads amounts, dates and links on the reconcile login, never names, notes or receipt snapshots. Reconciliation is unit-wide even when the report has a year filter. The reminder job claims a unique recipient/day summary and
-does not repeat `enqueue` if the claim committed. Include invoices that became overdue since the last completed
+does not repeat it if the claim committed. The claim and the `finance.fees_overdue` event commit in one transaction; notify (0015) delivers it in-app only, to treasurers holding `finance.fee_aging.read`. The event carries a count, never a pupil or an amount. Include invoices that became overdue since the last completed
 reminder day and are still unpaid. If a worker was unavailable, the next run coalesces outstanding days into one
 summary per recipient. The guardian reminder appears alongside the bill on access with no independent delivery
 credential.
@@ -2372,3 +2372,4 @@ new approvals without erasing posted or pending verified refund evidence.
 - 2026-12-24: A bill's title names its period (`SPP Desember 2026`, `Uang pangkal, cicilan 3`) (reason: every month shared the plan's title, so a family could not tell bills or receipt lines apart).
 - 2026-12-24: A bill whose scheduled due date has passed takes the earliest day it can be posted when the treasurer chooses none, and a chosen date before that day has its own error (reason: after the day's cash is closed, bills post on the next open day and the form's date of today was refused without saying why).
 - 2026-12-24: The arrears report names the last matched day, and an unresolved mismatch carries over to later days (reason: a report for today could never be matched, so it always warned, and yesterday's mismatch disappeared behind that warning).
+- 2026-12-24: The treasurer's reminder goes through an event instead of a direct call to notify (reason: finance does not depend on notify, and the outbox already retries).

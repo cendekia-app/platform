@@ -214,32 +214,6 @@ func (f *feeTx) unclosed(ctx context.Context, out *a.FeeMonthlySummary, start, e
 	return nil
 }
 
-// FeeNotice queues a staff-only in-app count in the same transaction as its claim.
-type FeeNotice interface {
-	EnqueueFeeCount(context.Context, pgx.Tx, value.ID, value.Date, int32) error
-}
-
-func (r *FeeRepository) RemindOn(ctx context.Context, staff value.ID, day value.Date, notice FeeNotice) error {
-	if notice == nil || staff == (value.ID{}) {
-		return a.FeeDependency
-	}
-	return r.write(ctx, func(tx pgx.Tx) error {
-		var n int32
-		if e := tx.QueryRow(ctx, `SELECT count(*)::int FROM fee_invoice i JOIN fee_invoice_balance b ON b.invoice_id=i.id
- WHERE b.balance>0 AND i.due_on<$1 AND i.due_on>=coalesce((SELECT max(school_day) FROM fee_reminder WHERE recipient_staff_id=$2),'-infinity'::date)`, day, staff).Scan(&n); e != nil {
-			return feeStorageError("remind on", e)
-		}
-		if n == 0 {
-			return nil
-		}
-		tag, e := tx.Exec(ctx, "INSERT INTO fee_reminder(id,school_day,recipient_staff_id,invoice_count) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING", value.NewID(), day, staff, n)
-		if e != nil || tag.RowsAffected() == 0 || n == 0 {
-			return feeStorageError("remind on", e)
-		}
-		return notice.EnqueueFeeCount(ctx, tx, staff, day, n)
-	})
-}
-
 // ReconcileFees records whether the unit's bills match its receivable journals
 // through day, and returns how many things do not.
 func (r *FeeRepository) ReconcileFees(ctx context.Context, day value.Date) (int32, error) {

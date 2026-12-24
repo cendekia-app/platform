@@ -316,3 +316,14 @@ type WeeklyReportReadyV1 struct {
 	WeekStart        value.Date `json:"week_start"`
 	StaffWithSignals int32      `json:"staff_with_signals"`
 }
+
+// FeesOverdue tells one treasurer that bills passed their due date (spec 0019).
+const FeesOverdue = "finance.fees_overdue"
+
+// FeesOverdueV1 carries a count, never a pupil or an amount.
+type FeesOverdueV1 struct {
+	UnitID        value.ID   `json:"unit_id"`
+	HolderStaffID value.ID   `json:"holder_staff_id"`
+	SchoolDay     value.Date `json:"school_day"`
+	InvoiceCount  int32      `json:"invoice_count"`
+}

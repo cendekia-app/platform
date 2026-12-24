@@ -328,6 +328,7 @@ Consumed (names owned by the publishing spec; notify maps each to a template and
 | `finance.deduction_expired`            | 0013  | `finance_status`       | Requester with `finance.deduction.read`                           |
 | `finance.withdrawal_paid`              | 0013  | `finance_status`       | Requester with `finance.withdrawal.read`                          |
 | `finance.purpose_payment_paid`         | 0013  | `finance_status`       | Requester with `finance.purpose_payment.read`                     |
+| `finance.fees_overdue`                 | 0019  | `work_status`          | Treasurer it names, with `finance.fee_aging.read`                 |
 | `finance.weekly_report_ready`          | 0014  | `weekly_report_ready`  | Principal with `finance.weekly_report.read`                       |
 | `auth.account_deactivated`             | 0003  | —                      | Cancel the account’s queued deliveries                            |
 | `access.membership_changed`            | 0005  | `work_status`          | Affected staff account if it can still read its inbox in the unit |
@@ -835,3 +836,5 @@ invitations can be delivered only in development (the fake logs a delivery ID, n
 - 5 December 2026: declared full data layouts (module-local outbox and subscriber inbox layouts).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0018, 0019, 0020, 0022, 0023, 0024, 0025).
+
+- 24 December 2026: added `finance.fees_overdue`, a daily in-app count for treasurers (0019, FR-017).

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -53,6 +54,7 @@ var routes = map[string]route{
 	"finance.withdrawal_paid":              {a.FinanceStatus, "finance.withdrawal.read", "requester", "Penarikan dibayar", "/savings/withdrawals"},
 	"finance.purpose_payment_paid":         {a.FinanceStatus, "finance.purpose_payment.read", "requester", "Pembayaran selesai", "/savings/purpose-payments"},
 	"finance.weekly_report_ready":          {a.WeeklyReportReady, "finance.weekly_report.read", "principal", "", "/bookkeeping/weekly"},
+	"finance.fees_overdue":                 {a.WorkStatus, "finance.fee_aging.read", "holder", "tagihan melewati jatuh tempo", "/billing/receivables"},
 	"access.membership_changed":            {a.WorkStatus, "notify.notification.read", "requester", "Hak akses berubah", "/my-account/profile"},
 	"roster.homeroom_assigned":             {a.WorkStatus, "roster.class_group.read", "assigned", "Penugasan wali kelas berubah", "/tasks"},
 	"people.guardian_pin_locked":           {a.WorkStatus, "people.guardian.reset_pin", "operator", "PIN wali terkunci", "/people-data/guardians"},
@@ -72,6 +74,7 @@ type refs struct {
 	Assigned  value.ID `json:"staffId"`
 	Class     value.ID `json:"classGroupId"`
 	Delivery  value.ID `json:"delivery_id"`
+	Bills     int32    `json:"invoice_count"`
 }
 
 func (c Consumers) Subscribe(bus event.Bus) error {
@@ -189,6 +192,9 @@ func (c Consumers) route(ctx context.Context, tx pgx.Tx, e event.Event, r refs, 
 		return a.ErrInvalidMessage
 	case a.FinanceStatus, a.WorkStatus:
 		p["statusLabel"] = rule.label
+		if r.Bills > 0 {
+			p["statusLabel"] = strconv.Itoa(int(r.Bills)) + " " + rule.label
+		}
 		p["link"] = rule.path
 	}
 	for group := range slices.Chunk(recipients, 50) {

@@ -12,11 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	pgfees "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 )
@@ -95,39 +96,62 @@ UPDATE finance.fee_invoice SET gross_amount=gross_amount+1 WHERE id='`+id.String
 		t.Fatal(logs.String())
 	}
 }
-func dateForFees(t *testing.T, s string) value.Date {
-	t.Helper()
-	d, e := value.ParseDate(s)
+
+// FR-017: a reminder that could not be queued claims nothing, the next sweep
+// sends it once, and a unit with fees off or a lapsed subscription gets none.
+func TestFeeReminderSweep(t *testing.T) {
+	f := newFees(t)
+	f.bill(t)
+	scope, _ := tenancy.From(f.ctx)
+	worker, e := db.OpenPool(t.Context(), f.workerURL, "finance", 2)
 	if e != nil {
 		t.Fatal(e)
 	}
-	return d
-}
-
-type testNotice struct{ calls int }
-
-func (n *testNotice) EnqueueFeeCount(_ context.Context, _ pgx.Tx, _ value.ID, _ value.Date, count int32) error {
-	n.calls++
-	if count != 1 || n.calls == 1 {
-		return a.FeeDependency
+	t.Cleanup(worker.Close)
+	flags, ent := false, reminderEntitlement{err: entitlement.ErrModuleReadOnly}
+	sweep := func(day int) error {
+		clock := value.FixedClock{T: time.Date(2026, 12, day, 2, 0, 0, 0, time.UTC)}
+		return pgfees.NewSavingsRepository(worker, clock).SweepFeeReminders(t.Context(), pgfees.FeeReminders{Entitlement: &ent,
+			Enabled:    func(_ context.Context, unit value.ID) (bool, error) { return flags && unit == scope.Unit, nil },
+			Treasurers: func(context.Context) ([]value.ID, error) { return []value.ID{f.maker.Staff}, nil }})
 	}
-	return nil
-}
-func TestFeeReminderRetry(t *testing.T) {
-	f := newFees(t)
-	f.bill(t)
-	n := &testNotice{}
-	day := dateForFees(t, "2026-12-16")
-	e := f.repo.RemindOn(f.ctx, f.maker.Staff, day, n)
-	if !errors.Is(e, a.FeeDependency) {
-		t.Fatal(e)
-	}
-	for range 2 {
-		if e = f.repo.RemindOn(f.ctx, f.maker.Staff, day, n); e != nil {
-			t.Fatal(e)
+	sent := func(want int) {
+		t.Helper()
+		var claims, events int
+		if e := f.owner.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM finance.fee_reminder),
+ (SELECT count(*) FROM finance.outbox WHERE name='finance.fees_overdue' AND payload->>'holder_staff_id'=$1 AND payload->>'invoice_count'='1')`, f.maker.Staff.String()).Scan(&claims, &events); e != nil || claims != want || events != want {
+			t.Fatalf("%d claims and %d events, want %d: %v", claims, events, want, e)
 		}
 	}
-	if n.calls != 2 {
-		t.Fatal(n.calls)
+	run := func(day, want int) {
+		t.Helper()
+		if e := sweep(day); e != nil {
+			t.Fatal(e)
+		}
+		sent(want)
 	}
+	run(16, 0) // Fees are off.
+	flags = true
+	run(16, 0) // The subscription lapsed.
+	ent.err = nil
+	if _, e := f.owner.Exec(t.Context(), "ALTER TABLE finance.outbox ADD CONSTRAINT refuse CHECK (name<>'finance.fees_overdue')"); e != nil {
+		t.Fatal(e)
+	}
+	if sweep(16) == nil {
+		t.Fatal("a refused event went unnoticed")
+	}
+	sent(0)
+	if _, e := f.owner.Exec(t.Context(), "ALTER TABLE finance.outbox DROP CONSTRAINT refuse"); e != nil {
+		t.Fatal(e)
+	}
+	run(16, 1)
+	run(16, 1)
+	run(17, 1) // Nothing new became overdue.
 }
+
+type reminderEntitlement struct {
+	entitlement.Service
+	err error
+}
+
+func (r *reminderEntitlement) Check(context.Context, string, bool) error { return r.err }
