@@ -520,3 +520,8 @@ func policyKeys() fx.Option {
 		setting.KeyDef{Key: "finance.payout_dates", Module: Name, Type: "dates", Default: []value.Date{}, MaxItems: 12, Money: true, Unlisted: true},
 	)
 }
+
+// ReconcileFees runs the nightly fee check of every unit under the reconcile login (spec 0019).
+func ReconcileFees(ctx context.Context, pool *pgxpool.Pool, clock value.Clock, log *slog.Logger) error {
+	return postgres.ReconcileFeesNightly(ctx, pool, clock, log)
+}

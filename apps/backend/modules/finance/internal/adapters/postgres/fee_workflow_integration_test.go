@@ -38,6 +38,7 @@ type feeAudit struct{ cashAudit }
 func (feeAudit) RecordRead(context.Context, audit.Read) error { return nil }
 
 type feeFixture struct {
+	reconcileURL   string
 	ctx            context.Context
 	repo           *pgfees.FeeRepository
 	maker, checker a.FeeCommand
@@ -59,7 +60,7 @@ func newFees(t *testing.T) *feeFixture {
 	r := pgfees.NewSavingsRepository(p, clock)
 	r.Audit = feeAudit{}
 	rule := org.FeeAuthority{AuthorityRecordID: value.NewID(), Revision: 1, Ownership: "private", EducationStream: "sekolah", ReliefApproved: true, CustodyApproved: true, AllowedFeeKinds: []string{"spp"}, ValidFrom: value.Today(clock).AddDays(-300), ValidThrough: value.Today(clock).AddDays(300)}
-	return &feeFixture{ctx: ctx, repo: &pgfees.FeeRepository{SavingsRepository: r, Basis: feeBasis{rule}}, maker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, checker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, student: value.NewID(), owner: d.Owner}
+	return &feeFixture{ctx: ctx, repo: &pgfees.FeeRepository{SavingsRepository: r, Basis: feeBasis{rule}}, maker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, checker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, student: value.NewID(), owner: d.Owner, reconcileURL: d.ReconcileURL}
 }
 func (f *feeFixture) call(t *testing.T, c a.FeeCommand, op string, id value.ID, v int32, in, out any, want error) {
 	t.Helper()

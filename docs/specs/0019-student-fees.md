@@ -2065,7 +2065,7 @@ result expiry belong to 0008.
 Each night in Asia/Jakarta, run a repeatable-read scoped check through the last complete day. Compare posted
 invoice net, credits, allocation originals, reversals and confirmed applied refunds with the receivable journals, and verify that every
 confirmed collection has a unique receipt whose total matches the journal. Compare custody by stream against the
-applicable count and verified bank proof when present. Persist reconciled-through and mismatch state. Use the last result only if its through-day equals the requested as-of day. Reconciliation is unit-wide even when the report has a year filter. The reminder job claims a unique recipient/day summary and
+applicable count and verified bank proof when present. Persist reconciled-through and mismatch state. A matching result covers only its own through-day, so a report for a later day stays `pending` and names the last matched day in `reconciledThrough`. A mismatch stands for every later day until a later check matches. The job reads amounts, dates and links on the reconcile login, never names, notes or receipt snapshots. Reconciliation is unit-wide even when the report has a year filter. The reminder job claims a unique recipient/day summary and
 does not repeat `enqueue` if the claim committed. Include invoices that became overdue since the last completed
 reminder day and are still unpaid. If a worker was unavailable, the next run coalesces outstanding days into one
 summary per recipient. The guardian reminder appears alongside the bill on access with no independent delivery
@@ -2371,3 +2371,4 @@ new approvals without erasing posted or pending verified refund evidence.
 - 2026-12-24: Billing a pupil needs a current `fee_administration` consent from a guardian with verified authority (0009). This is the strictest reading. Whether another legal basis applies waits for Fariz.
 - 2026-12-24: A bill's title names its period (`SPP Desember 2026`, `Uang pangkal, cicilan 3`) (reason: every month shared the plan's title, so a family could not tell bills or receipt lines apart).
 - 2026-12-24: A bill whose scheduled due date has passed takes the earliest day it can be posted when the treasurer chooses none, and a chosen date before that day has its own error (reason: after the day's cash is closed, bills post on the next open day and the form's date of today was refused without saying why).
+- 2026-12-24: The arrears report names the last matched day, and an unresolved mismatch carries over to later days (reason: a report for today could never be matched, so it always warned, and yesterday's mismatch disappeared behind that warning).

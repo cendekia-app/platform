@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -43,11 +44,32 @@ func (f *feeTx) aging(ctx context.Context, on value.Date, year value.ID) (a.FeeA
 	if e = rows.Err(); e != nil {
 		return out, feeStorageError("aging", e)
 	}
-	e = f.tx.QueryRow(ctx, `SELECT coalesce((SELECT CASE WHEN mismatch_count=0 AND invoice_total=ledger_total THEN 'matched' ELSE 'unmatched' END FROM fee_reconciliation WHERE through_on=$1 ORDER BY created_at DESC,id DESC LIMIT 1),'pending')`, on).Scan(&out.Reconciliation)
-	if out.Reconciliation != "pending" {
-		out.ReconciledThrough = &out.AsOf
+	return out, f.lastReconciled(ctx, &out, on)
+}
+
+// lastReconciled reports the latest nightly check up to the report's day. A
+// match covers only its own day, so a later day stays pending; a mismatch
+// stands until a later check matches.
+func (f *feeTx) lastReconciled(ctx context.Context, out *a.FeeAging, on value.Date) error {
+	var through value.Date
+	var matched bool
+	out.Reconciliation = "pending"
+	e := f.tx.QueryRow(ctx, `SELECT through_on,mismatch_count=0 AND invoice_total=ledger_total FROM fee_reconciliation WHERE through_on<=$1 ORDER BY through_on DESC,created_at DESC,id DESC LIMIT 1`, on).Scan(&through, &matched)
+	if errors.Is(e, pgx.ErrNoRows) {
+		return nil
 	}
-	return out, feeStorageError("aging", e)
+	if e != nil {
+		return feeStorageError("aging", e)
+	}
+	day := through.String()
+	out.ReconciledThrough = &day
+	switch {
+	case !matched:
+		out.Reconciliation = "unmatched"
+	case through == on:
+		out.Reconciliation = "matched"
+	}
+	return nil
 }
 func (f *feeTx) reports(ctx context.Context) (any, error) {
 	if e := f.visible(ctx); e != nil {
@@ -218,9 +240,12 @@ func (r *FeeRepository) RemindOn(ctx context.Context, staff value.ID, day value.
 	})
 }
 
-func (r *FeeRepository) ReconcileFees(ctx context.Context, day value.Date) error {
+// ReconcileFees records whether the unit's bills match its receivable journals
+// through day, and returns how many things do not.
+func (r *FeeRepository) ReconcileFees(ctx context.Context, day value.Date) (int32, error) {
+	var count int32
 	if day.IsZero() || !day.Before(value.Today(r.clock)) {
-		return a.FeeInvalid
+		return 0, a.FeeInvalid
 	}
 	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead}, func(tx pgx.Tx) error {
 		if e := db.ScopeTx(ctx, tx); e != nil {
@@ -228,7 +253,6 @@ func (r *FeeRepository) ReconcileFees(ctx context.Context, day value.Date) error
 		}
 		var total value.Rupiah
 		var issues []value.ID
-		var count int32
 		if e := tx.QueryRow(ctx, postedFees+` ,bad AS (
  SELECT p.id FROM fee_payment p LEFT JOIN fee_receipt r ON r.payment_id=p.id WHERE p.posted_on<=$1 AND
  (r.amount IS DISTINCT FROM p.amount OR (SELECT sum(amount) FROM fee_payment_allocation l WHERE l.payment_id=p.id) IS DISTINCT FROM p.amount)
@@ -247,5 +271,5 @@ func (r *FeeRepository) ReconcileFees(ctx context.Context, day value.Date) error
 		_, e = tx.Exec(ctx, "INSERT INTO fee_reconciliation(id,through_on,invoice_total,ledger_total,mismatch_count,issue_ids) VALUES($1,$2,$3,$4,$5,$6)", value.NewID(), day, total, control, count, issues)
 		return feeStorageError("reconcile fees", e)
 	})
-	return feeStorageError("reconcile fees", err)
+	return count, feeStorageError("reconcile fees", err)
 }

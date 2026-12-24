@@ -757,7 +757,8 @@ const reportHandlers = [
     const all = part(owed);
     return HttpResponse.json({
       asOf: today(),
-      reconciliation: "matched",
+      reconciliation: "pending",
+      reconciledThrough: formatIsoDate(new Date(Date.now() - 86_400_000)),
       total: all.total,
       buckets: all.buckets,
       currentBills: all,
