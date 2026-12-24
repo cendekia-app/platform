@@ -234,7 +234,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			{"Aisyah Rahmawati", "Dewi Rahmawati"}, {"Bima Nugraha", "Agus Nugraha"}, {"Citra Lestari", "Sari Lestari"},
 			{"Daffa Pratama", "Joko Pratama"}, {"Fitri Handayani", "Maya Handayani"},
 		}},
-		{"4B", 0, "Yuni Wali Kelas", [][2]string{{"Galih Saputra", "Hendra Saputra"}, {"Hana Permata", "Laras Permata"}, {"Iqbal Maulana", "Yusuf Maulana"}}},
+		{"4B", 0, "Yuni Wali Kelas", [][2]string{{"Galih Saputra", "Hendra Saputra"}, {"Hana Permata", "Laras Permata"}, {"Iqbal Maulana", "Yusuf Maulana"}, {"Jihan Lestari", "Kartika Lestari"}, {"Lukman Hakim", "Nurdin Hakim"}}},
 		{"7A", 1, "Dodi Wali Kelas", [][2]string{{"Kirana Wijaya", "Ratna Wijaya"}, {"Malik Hidayat", "Taufik Hidayat"}}},
 	} {
 		unit := out.units[c.unit]

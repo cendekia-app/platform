@@ -16,7 +16,8 @@ for (const [index, width] of [360, 1280].entries()) {
     test.setTimeout(180_000);
     const { units, students, guardianPin } = school();
     const unit = units[0];
-    const pupil = students["4B"]![index]!;
+    // Other journeys leave requests waiting for a PIN on the first pupils, and those hold a payout.
+    const pupil = students["4B"]![index + 3]!;
     const leaver = students["4A"]![index + 3]!;
     const url = `/savings/payouts?unit=${unit}`;
     const headers = { "X-Unit-ID": unit };
