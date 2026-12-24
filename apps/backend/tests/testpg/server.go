@@ -80,6 +80,8 @@ func Main(m *testing.M, out **Server, opts ...testcontainers.ContainerCustomizer
 		postgres.WithPassword("owner"),
 		testcontainers.WithWaitStrategy(wait.ForLog("database system is ready to accept connections").
 			WithOccurrence(2).WithStartupTimeout(60 * time.Second)),
+		// Every module of an app under test has its own pool, so a few parallel tests pass the default of 100.
+		testcontainers.WithCmdArgs("-c", "max_connections=500"),
 	}, opts...)...)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "testpg: start postgres:", err)
