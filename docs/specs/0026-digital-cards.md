@@ -1,13 +1,40 @@
 # 0026. Digital cards
 
-Status: Draft
+Status: First slice adopted for build under Fariz's delegation, 2026-12-24; awaiting his review. The rest is a draft
 Owner: Fariz
 Lane: 3
 Release: v0.4.0
 Epics: EP-32
 Modules: people (cards, student photo), document (card PDFs, uploads), finance (0001 card operations become a facade), apps/frontend/web
 Depends on: 0001 (student card QR, BR-008), 0004 (unit profile, logo), 0005 (permissions), 0006 (entitlement, flags), 0007 (students, staff, roster), 0009 (audit, sensitive reads)
-Updated: 2026-12-06
+Updated: 2026-12-24
+
+## First slice
+
+What is built, behind the flag `people.cards`, which stays off for every real unit until this spec is approved. Where it
+differs from the draft below, this section applies.
+
+- S-001: `people.card` holds one working card per student or staff member, with the code, the reason it was blocked and
+  the card it replaces (FR-001, BR-001 to BR-005).
+- S-002: `issueIdentityCards` gives up to 100 holders who have no working card a new one and returns every working card
+  with its code, to print. Repeating it changes nothing. Somebody who left the unit is left out (FR-002, FR-003, FR-016).
+- S-003: `blockIdentityCard` and `replaceIdentityCard` take the reason `lost`, `damaged` or `misuse` (FR-004, FR-005).
+- S-004: A card stops working on the day its holder is no longer active in the unit. That is read from the student or the
+  staff assignment on each use and never stored, so no event has to arrive for it (instead of FR-006). A student who is
+  reinstated can use the same card again.
+- S-005: `listIdentityCards` gives the state of each holder's newest card and never a code. Only an operator or a
+  treasurer reads codes, and each such read is in the sensitive-read log with the purpose `print` (FR-022).
+- S-006: A teller who scans an identity card opens the student's savings account through `lookupSavingsCard`. The deposit
+  then names the account and no card. A blocked card is shown as blocked (FR-020, UX-005).
+- S-007: The browser prints ten cards of 85.6 by 54 mm on an A4 sheet. The card shows the school's name and logo, the
+  holder's name, the NIS or NIP and the QR. It names no class, so it lasts until the holder leaves (BR-006).
+- S-008: The page `Kartu` lists a class or the staff with the state of each card.
+
+Not built: templates, photos, print jobs on the server, card events, and moving the savings cards of 0001 into `people`
+(FR-008 to FR-015, FR-017 to FR-019). A savings card issued under 0001 keeps working next to an identity card and is
+blocked on its own.
+
+A homeroom teacher no longer reads cards (0005), because nothing in this slice needs it.
 
 ## Objective
 
@@ -925,3 +952,4 @@ is attempted in the unit's scope as `cendekia_app`, then the database denies it 
 
 - 2026-12-05: first draft from ROADMAP EP-32 and 0001/FR-006–FR-008; cards move from `finance` to `people`.
 - 6 December 2026: closed requirement coverage and EARS gaps; aligned with conventions
+- 24 December 2026: added the first slice; cards of people who left stop working without an event.

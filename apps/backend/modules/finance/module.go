@@ -167,6 +167,7 @@ type accountInputs struct {
 	Clock       value.Clock
 	Access      access.Service        `optional:"true"`
 	People      people.Service        `optional:"true"`
+	Cards       people.Cards          `optional:"true"`
 	Roster      roster.Service        `optional:"true"`
 	Audit       audit.Service         `optional:"true"`
 	Flags       *flag.Store           `optional:"true"`
@@ -253,6 +254,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	}
 	reads := &application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit, Roles: in.Access}
 	h.WithReads(reads)
+	h.StudentCards = in.Cards
 	if in.Repo.Region != nil && in.Audit != nil {
 		h.Checks = in.Repo
 	}

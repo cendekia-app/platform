@@ -30,6 +30,7 @@ type Students struct {
 	Staff     *application.Staff
 	Clock     value.Clock
 	Peers     org.TransferDirectory
+	Cards     *application.Cards
 }
 
 func (p *PossibleDuplicateProblem) Error() string { return p.Title }
@@ -65,6 +66,9 @@ func studentError(err error) error {
 		status      int
 		slug, title string
 	}{
+		{domain.ErrCardsOff, 409, "cards-off", "Kartu belum diaktifkan untuk sekolah ini"},
+		{domain.ErrCardBlocked, 409, "card-blocked", "Kartu ini sudah diblokir"},
+		{domain.ErrHolderLeft, 409, "card-holder-left", "Pemilik kartu sudah tidak aktif di sekolah ini"},
 		{application.ErrDestination, 422, "destination-unit-invalid", "Pilih unit lain di yayasan ini"},
 		{application.ErrAccepted, 409, "transfer-already-accepted", "Unit tujuan sudah menerima siswa"},
 		{application.ErrPending, 409, "transfer-not-pending", "Mutasi sudah diproses atau kedaluwarsa"},

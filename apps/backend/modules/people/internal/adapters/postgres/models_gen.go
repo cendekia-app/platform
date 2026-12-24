@@ -15,6 +15,20 @@ type ActiveStudentTotal struct {
 	Active       int32
 }
 
+type Card struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	HolderKind    string
+	HolderID      uuid.UUID
+	Code          string
+	Status        string
+	BlockedReason pgtype.Text
+	BlockedAt     pgtype.Timestamptz
+	ReplacesID    pgtype.UUID
+	IssuedAt      pgtype.Timestamptz
+	Version       int32
+}
+
 type Guardian struct {
 	ID              uuid.UUID
 	UnitID          uuid.UUID

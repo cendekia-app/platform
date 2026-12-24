@@ -69,11 +69,12 @@ export const tellerApi: TellerDepositRepository = {
     if (!res) return null;
     if (res.status !== 200) throw new Error(`Unexpected status: ${res.status}`);
     const account = res.data.items[0];
-    if (!account?.card) return null;
+    if (!account) return null;
     return {
       ...studentOf(account),
-      cardId: account.card.id,
-      blocked: account.card.status === "blocked",
+      // An identity card opens the account without being a savings card, so it may name none.
+      cardId: account.card?.id,
+      blocked: account.card?.status === "blocked",
     };
   },
   async deposit({ accountId, amount, cardId }, idempotencyKey, unitId) {

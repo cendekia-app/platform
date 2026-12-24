@@ -21,6 +21,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -40,6 +41,7 @@ const Name = "people"
 const (
 	nisAutoNumber = "people.nis_auto_number"
 	nisSeries     = "people.nis"
+	cardsFlag     = "people.cards" // identity cards (0026)
 )
 
 //go:embed migrations/*.sql
@@ -53,9 +55,9 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	setting.ProvideSeries(setting.SeriesDef{
 		Code: nisSeries, Title: "NIS", DefaultFormat: "{YYYY}-{SEQ:4}", DefaultReset: "yearly",
 	}),
-	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newHTTP),
+	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newCards, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -97,6 +99,7 @@ type inputs struct {
 	Audit    audit.Service       `optional:"true"`
 	Settings setting.Service     `optional:"true"`
 	Quota    entitlement.Service `optional:"true"`
+	Flags    *flag.Store         `optional:"true"`
 }
 
 func newStore(in inputs) *postgres.StudentStore {
@@ -128,10 +131,24 @@ func newStudents(in inputs, s *postgres.StudentStore) *application.Students {
 	return application.NewStudents(s, in.Vault, nil, in, in.Clock)
 }
 
-func newHTTP(in inputs, s *postgres.StudentStore, staff *postgres.StaffStore, students *application.Students) *http.Students {
+func newCards(in inputs, s *postgres.StudentStore) *application.Cards {
+	return &application.Cards{Store: s, Clock: in.Clock, On: func(ctx context.Context) (bool, error) {
+		scope, ok := tenancy.From(ctx)
+		if !ok || in.Flags == nil {
+			return false, nil
+		}
+		on, err := in.Flags.Enabled(ctx, cardsFlag, scope.Unit, false)
+		if err != nil {
+			return false, fmt.Errorf("read card flag: %w", err)
+		}
+		return on, nil
+	}}
+}
+
+func newHTTP(in inputs, s *postgres.StudentStore, staff *postgres.StaffStore, students *application.Students, cards *application.Cards) *http.Students {
 	return &http.Students{
 		Transfers: s, Guardians: s, Use: students, Directory: s, Access: in.Access, Audit: in.Audit, Core: in.Quota,
-		Staff: application.NewStaff(staff, in.Vault, in, in.Clock), Clock: in.Clock, Peers: in.Peers,
+		Staff: application.NewStaff(staff, in.Vault, in, in.Clock), Clock: in.Clock, Peers: in.Peers, Cards: cards,
 	}
 }
 
@@ -164,6 +181,9 @@ func (in inputs) Record(ctx context.Context, tx pgx.Tx, a application.AuditEntry
 	e := audit.Entry{Action: a.Permission, TargetType: "people.student", TargetID: a.TargetID}
 	if strings.HasPrefix(a.Permission, "people.guardian") {
 		e.TargetType = "people.guardian"
+	}
+	if strings.HasPrefix(a.Permission, "people.card") {
+		e.TargetType = "people.card"
 	}
 	if strings.HasPrefix(a.Permission, "people.staff") {
 		e.TargetType = "people.staff"
@@ -215,10 +235,23 @@ type service struct {
 	staff    *postgres.StaffStore
 	clock    value.Clock
 	students *application.Students
+	cards    *application.Cards
 }
 
-func newService(store *postgres.StudentStore, staff *postgres.StaffStore, clock value.Clock, students *application.Students) *service {
-	return &service{store: store, staff: staff, clock: clock, students: students}
+// StudentCard finds whose card a code is. A staff card, an unknown code and a unit without cards all answer ErrNotFound.
+func (s *service) StudentCard(ctx context.Context, code string) (CardOwner, error) {
+	c, err := s.cards.Scan(ctx, code)
+	if errors.Is(err, domain.ErrNotFound) || errors.Is(err, domain.ErrCardsOff) || err == nil && c.Kind != domain.CardStudent {
+		return CardOwner{}, ErrNotFound
+	}
+	if err != nil {
+		return CardOwner{}, err
+	}
+	return CardOwner{Card: c.ID, Student: c.Holder, Version: c.Version, Blocked: c.Reason() != ""}, nil
+}
+
+func newService(store *postgres.StudentStore, staff *postgres.StaffStore, clock value.Clock, students *application.Students, cards *application.Cards) *service {
+	return &service{cards: cards, store: store, staff: staff, clock: clock, students: students}
 }
 
 func (s *service) StudentsForRollover(ctx context.Context, tx pgx.Tx, ids []StudentID) ([]RolloverStudent, error) {

@@ -56,6 +56,12 @@ type State = {
 };
 const units = new Map<string, State>();
 
+/** The pupils of the demo classes, as the class list and the cards name them. */
+export const demoClassPupils = () =>
+  classes.flatMap(({ id }, i) =>
+    pupilsOf(i).map((pupil) => Object.assign({ classGroupId: id }, pupil)),
+  );
+
 const nameOf = (seed: number) =>
   `${(seed % 2 ? femaleNames : maleNames)[(seed * 7) % femaleNames.length] ?? "Bintang"} ${familyNames[(seed * 5) % familyNames.length] ?? "Contoh"}`;
 const pupilsOf = (index: number) =>

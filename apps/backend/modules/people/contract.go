@@ -113,6 +113,21 @@ type Service interface {
 	CompletenessCounts(ctx context.Context) (Completeness, error)
 }
 
+// CardOwner is the student a scanned identity card belongs to. Blocked cards still name their owner, so that a desk can
+// say why it refuses the card.
+type CardOwner struct {
+	Card    value.ID
+	Student StudentID
+	Version int32
+	Blocked bool
+}
+
+// Cards reads identity cards (0026). A card says who somebody is and authorises nothing.
+type Cards interface {
+	// StudentCard answers ErrNotFound for a staff card, an unknown code and a unit without cards.
+	StudentCard(ctx context.Context, code string) (CardOwner, error)
+}
+
 // Graduation is one pupil's graduation decided by the unit's year rollover.
 type Graduation = application.Graduation
 

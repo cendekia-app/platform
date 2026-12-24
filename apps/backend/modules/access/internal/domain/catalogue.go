@@ -113,6 +113,9 @@ func Implicit(permission string) bool { return slices.Contains(implicit, permiss
 
 // unbuilt are the rows of a granted later spec whose operations do not exist yet.
 var unbuilt = []string{
+	"people.card_print.read", "people.card_print_job.create", "people.card_print_job.read",
+	"people.card_template.read", "people.card_template.create", "people.card_template.update", "people.card_template.activate",
+	"people.photo.update", "people.photo.delete",
 	"roster.rollover.reconcile", "roster.rollover_export.read",
 	"finance.payout_line.cancel", "finance.payout_confirmation_code.create",
 	"admission.portal.create", "admission.portal.update", "admission.portal.read", "admission.challenge.create",
@@ -123,10 +126,11 @@ var unbuilt = []string{
 }
 
 // builtSpecs are the later specs whose operations exist.
-var builtSpecs = []string{"0019", "0024", "0028", "0029", "0033", "0034"}
+var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034"}
 
 // granted reports whether the row is in force: every Pilot row, and those of a later spec once its operations are
-// built. Fees (0019), the front office intake (0024), the year rollover (0028), savings payouts (0029) report cards (0033) and announcements (0034) stay off behind their feature flags.
+// built. Fees (0019), the front office intake (0024), identity cards (0026), the year rollover (0028), savings payouts (0029),
+// report cards (0033) and announcements (0034) stay off behind their feature flags.
 func (g Grant) granted() bool {
 	return g.Release == "" || slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)
 }

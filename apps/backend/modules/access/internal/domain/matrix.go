@@ -417,7 +417,7 @@ var matrix = []Grant{
 	{Permission: "notify.console_support_ticket.read", Spec: "0030", Release: "v0.5.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellConsole}, Note: "Explicit console role and case scope"},
 	{Permission: "notify.console_support_ticket.reply", Spec: "0030", Release: "v0.5.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellConsole}, Note: "Explicit console role and case scope"},
 	{Permission: "notify.console_support_ticket.resolve", Spec: "0030", Release: "v0.5.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellConsole}, Note: "Explicit console role and case scope"},
-	{Permission: "people.card.read", Spec: "0026", Release: "v0.4.0", Cells: Cells{CellAll, CellAll, CellAll, CellOwn, CellNone, CellAll, CellNone, CellSupportRead}, Note: "hrt: class (students of own class groups)"},
+	{Permission: "people.card.read", Spec: "0026", Release: "v0.4.0", Cells: Cells{CellAll, CellAll, CellAll, CellNone, CellNone, CellAll, CellNone, CellSupportRead}, Note: "print and desk only"},
 	{Permission: "people.card.create", Spec: "0026", Release: "v0.4.0", Cells: Cells{CellAll, CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "treasurer through 0001's facade and directly"},
 	{Permission: "people.card.replace", Spec: "0026", Release: "v0.4.0", Cells: Cells{CellAll, CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "same role grants as card issuance"},
 	{Permission: "people.card.block", Spec: "0026", Release: "v0.4.0", Cells: Cells{CellAll, CellAll, CellAll, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "teller blocks a reported lost card at desk"},

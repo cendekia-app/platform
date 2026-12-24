@@ -5,12 +5,27 @@ import type {
 } from "@cendekia/api-client/roster";
 import { http, HttpResponse } from "msw";
 
+import { demoClassPupils } from "./grading";
+
 const path = "*/api/v1/roster/enrolments";
 const SECOND_SEMESTER = "2027-01-04";
 const units = new Map<string, Enrolment[]>();
 function list(request: Request) {
   const unit = request.headers.get("X-Unit-ID") ?? "";
-  const rows = units.get(unit) ?? [];
+  const rows =
+    units.get(unit) ??
+    demoClassPupils().map(({ classGroupId, studentId, name, nis }): Enrolment => ({
+      id: `demo-enrolment-${studentId}`,
+      semesterId: "demo-term-1",
+      effectiveFrom: "2026-07-13",
+      classGroupId,
+      studentId,
+      studentName: name,
+      studentNis: nis,
+      studentStatus: "active",
+      status: "active",
+      version: 1,
+    }));
   units.set(unit, rows);
   return rows;
 }
@@ -22,9 +37,9 @@ const student = {
   gender: "female",
   version: 1,
 };
-function matches(params: URLSearchParams) {
+function matches(params: URLSearchParams, name = student.fullName, nis = student.nis) {
   const q = params.get("q")?.toLowerCase() ?? "";
-  return [student.fullName, student.nis].some((field) => field.toLowerCase().includes(q));
+  return [name, nis].some((field) => field.toLowerCase().includes(q));
 }
 export const demoEnrolments = [
   http.get("*/api/v1/people/students", ({ request }) =>
@@ -35,7 +50,7 @@ export const demoEnrolments = [
     return HttpResponse.json({
       items: list(request).filter(
         (row) =>
-          matches(params) &&
+          matches(params, row.studentName, row.studentNis) &&
           ["classGroupId", "semesterId", "status"].every(
             (key) => !params.has(key) || params.get(key) === row[key as keyof Enrolment],
           ),

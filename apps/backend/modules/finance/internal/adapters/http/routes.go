@@ -12,6 +12,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 type result[T any] struct{ Body T }
@@ -60,6 +61,7 @@ type Savings struct {
 	Payouts         application.Payouts
 	Names           NameDirectory
 	cardLimits      cardWindow
+	StudentCards    people.Cards
 	Reconciliations ReconciliationStore
 	Checks          CheckStore
 	Documents       *application.Documents

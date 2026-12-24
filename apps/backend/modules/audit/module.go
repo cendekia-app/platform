@@ -106,6 +106,12 @@ type service struct {
 	pool     *pgxpool.Pool
 }
 
+func peopleFields(fields map[string][]string) {
+	for _, op := range []string{"create", "block", "replace"} {
+		fields["people.card."+op] = []string{"status", "reason"}
+	}
+}
+
 // Keep activation evidence, counts and custody state changes. Free text and personal
 // fields remain redacted by default (0009 FR-005).
 func NewService(pool *pgxpool.Pool) Service {
@@ -172,6 +178,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	admissionFields(fields)
 	gradingFields(fields)
 	communicationFields(fields)
+	peopleFields(fields)
 	fields["roster.semester.update"] = []string{"startsOn", "endsOn"}
 	for _, op := range []string{"create", "update", "archive"} {
 		fields["roster.grade_level."+op] = []string{"code", "label", "position", "archived"}

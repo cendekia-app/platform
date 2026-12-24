@@ -552,7 +552,7 @@ These grants activate only with the requesting release and its feature and scope
 | `notify.console_support_ticket.reply`             | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                                                                                                                        |
 | `notify.console_support_ticket.resolve`           | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                                                                                                                        |
 
-| `people.card.read` | Release v0.4.0, for 0026 | Y | Y | Y | own | — | Y | — | sR | hrt: class (students of own class groups) |
+| `people.card.read` | Release v0.4.0, for 0026 | Y | Y | Y | — | — | Y | — | sR | print and desk only |
 | `people.card.create` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | — | treasurer through 0001's facade and directly |
 | `people.card.replace` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | — | same role grants as card issuance |
 | `people.card.block` | Release v0.4.0, for 0026 | Y | Y | Y | — | — | Y | — | — | teller blocks a reported lost card at desk |
@@ -1313,3 +1313,5 @@ Shows: UX-001, UX-002, UX-003
 - 5 December 2026: closed real-world gaps from external-systems (authority attestation restricted to the school operator and support-grant operation clarified).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0018, 0019, 0020, 0021, 0022, 0023, 0024, 0025, 0026, 0027, 0028, 0029, 0030).
+
+- 24 December 2026: `people.card.read` no longer goes to homeroom teachers, because the first slice of 0026 gives them no use for it.

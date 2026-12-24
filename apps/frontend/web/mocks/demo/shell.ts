@@ -334,6 +334,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "admission.office", enabled: true },
           { key: "grading.report_cards", enabled: true },
           { key: "communication.announcements", enabled: true },
+          { key: "people.cards", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };
