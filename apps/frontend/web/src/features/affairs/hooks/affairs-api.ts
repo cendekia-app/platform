@@ -45,8 +45,11 @@ import {
   type ListConductReportsParams,
   type PupilRecord,
 } from "@cendekia/api-client/affairs";
+import { listStaff } from "@cendekia/api-client/people";
 
 import { json, ok } from "~/api/desk-requests";
+import { refusalOf } from "~/api/errors";
+import { readAll } from "~/api/savings-accounts";
 
 type Ref = { id: string; version: number };
 
@@ -68,6 +71,7 @@ export const keys = {
   record: (unit: string, id: string) => ["affairs", unit, "record", id],
   achievements: (unit: string) => ["affairs", unit, "achievements"],
   clubs: (unit: string) => ["affairs", unit, "clubs"],
+  staff: (unit: string) => ["affairs", unit, "staff"],
   club: (unit: string, id: string) => ["affairs", unit, "club", id],
   meeting: (unit: string, id: string, day: string) => ["affairs", unit, "club", id, day],
   counselled: (unit: string) => ["affairs", unit, "counselled"],
@@ -114,8 +118,24 @@ export const affairsApi = {
     ok<Club>(saveClubMembers(one.id, { studentIds }, at(unit, one.version))),
   meeting: (unit: string, id: string, day: string) =>
     ok<ClubMeeting>(getClubMeeting(id, day, json(unit))),
+  hasMeeting: (unit: string, id: string, day: string) =>
+    affairsApi.meeting(unit, id, day).then(
+      () => true,
+      (error: unknown) => {
+        if (refusalOf(error) === "not-found") return false;
+        throw error;
+      },
+    ),
   saveMeeting: (unit: string, id: string, day: string, body: ClubMeetingForm) =>
     ok<ClubMeeting>(saveClubMeeting(id, day, body, json(unit))),
+
+  /** Who may coach a club: everyone who works here now. */
+  staff: async (unit: string) =>
+    (
+      await readAll<{ id: string; fullName: string }>((page) =>
+        listStaff({ limit: 100, ...page }, json(unit)),
+      )
+    ).map(({ id, fullName }) => ({ id, name: fullName })),
 
   counselled: async (unit: string) =>
     (await ok<CounselledPupils>(listCounselled(json(unit)))).items,
