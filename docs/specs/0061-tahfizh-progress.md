@@ -81,7 +81,8 @@ the portal how far the child is, and the school prints a report with the names o
 
 - UX-001: The page `Tahfizh` opens on the teacher's own circle. One press on a pupil opens the deposit form with the
   surah and verse where the last new deposit ended.
-- UX-002: The thirty juz are one row of small bars with their number, and a list says the same in words.
+- UX-002: The thirty juz are small bars with their number, ten in a row, and a line below says the same in words.
+- UX-004: A whole juz is one choice in the deposit form, for revision and for what a pupil knew before.
 - UX-003: The marks are `Lancar`, `Kurang lancar` and `Ulang`. The word `Ulang` says that the verses do not count.
 
 ## Contract

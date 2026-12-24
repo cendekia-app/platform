@@ -1071,6 +1071,7 @@ export const sections: readonly Section[] = [
         permission: "preschool.gate_record",
         actions: ["preschool.collector.create", "preschool.collector.withdraw"],
         flag: "preschool.daily_care",
+        classScoped: false,
         lenses: ["kelola", "pantau", "kelas"],
       },
       {
@@ -1080,6 +1081,7 @@ export const sections: readonly Section[] = [
         route: "/preschool/daily-notes",
         permission: "preschool.diary",
         flag: "preschool.daily_care",
+        classScoped: false,
         lenses: ["kelola", "pantau", "kelas"],
       },
       {
@@ -1089,6 +1091,7 @@ export const sections: readonly Section[] = [
         route: "/preschool/development",
         permission: "preschool.observation",
         flag: "preschool.daily_care",
+        classScoped: false,
         lenses: ["kelola", "pantau", "kelas"],
       },
     ],
@@ -1106,6 +1109,7 @@ export const sections: readonly Section[] = [
         route: "/tahfizh/memorisation",
         permission: "tahfizh.progress",
         flag: "tahfizh.progress",
+        classScoped: false,
         lenses: ["kelola", "pantau", "kelas"],
       },
       {
