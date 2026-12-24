@@ -14,6 +14,12 @@ import {
 } from "@cendekia/api-client/communication";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
+import {
+  createChildCollector,
+  getChildPickup,
+  listChildDiary,
+  withdrawChildCollector,
+} from "@cendekia/api-client/preschool";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -38,6 +44,12 @@ vi.mock("@cendekia/api-client/finance", () => ({
 }));
 vi.mock("@cendekia/api-client/grading", () => ({
   listChildReportCards: vi.fn<typeof listChildReportCards>(),
+}));
+vi.mock("@cendekia/api-client/preschool", () => ({
+  createChildCollector: vi.fn<typeof createChildCollector>(),
+  getChildPickup: vi.fn<typeof getChildPickup>(),
+  listChildDiary: vi.fn<typeof listChildDiary>(),
+  withdrawChildCollector: vi.fn<typeof withdrawChildCollector>(),
 }));
 
 const child = {
@@ -93,7 +105,11 @@ const notices = {
 };
 const day = (date: string, status: "hadir" | "alpa", late = false) => ({ day: date, status, late });
 
+const noPreschool = () => new ApiError(403, "Layanan PAUD belum dibuka untuk sekolah ini");
+
 beforeEach(() => {
+  vi.mocked(getChildPickup).mockRejectedValue(noPreschool());
+  vi.mocked(listChildDiary).mockRejectedValue(noPreschool());
   vi.mocked(getChildSavings).mockResolvedValue(
     ok({ balance: 20_000, status: "active", items: [move("m2", 10_000, 20_000)], nextCursor: "n" }),
   );
@@ -306,10 +322,108 @@ it("shows a student their own record without money, messages or leave", async ()
   expect(await part("Presensi").findByText("Telat")).toBeVisible();
   expect(part("Rapor")).toBeDefined();
   expect(part("Pengumuman")).toBeDefined();
-  for (const name of ["Tabungan", "Pesan", "Surat izin"])
+  for (const name of ["Tabungan", "Pesan", "Surat izin", "Penjemputan", "Catatan harian"])
     expect(screen.queryByRole("region", { name })).toBeNull();
   expect(screen.queryByRole("alert")).toBeNull();
   expect(getChildSavings).not.toHaveBeenCalled();
   expect(listTeacherMessages).not.toHaveBeenCalled();
   expect(listChildLeaveNotices).not.toHaveBeenCalled();
+  expect(getChildPickup).not.toHaveBeenCalled();
+});
+
+it("leaves preschool out for a child whose school has none", async () => {
+  open();
+  expect(await part("Presensi").findByText("Telat")).toBeVisible();
+  await waitFor(() => expect(listChildDiary).toHaveBeenCalled());
+  for (const name of ["Penjemputan", "Catatan harian"])
+    expect(screen.queryByRole("region", { name })).toBeNull();
+});
+
+const permit = {
+  id: "p1",
+  name: "Bibi Contoh",
+  relationship: "relative" as const,
+  firstDay: "2027-01-11",
+  lastDay: "2027-01-11",
+  givenBy: "guardian" as const,
+};
+const pickup = {
+  today: "2027-01-11",
+  permits: [permit],
+  records: [
+    {
+      day: "2027-01-08",
+      kind: "pickup" as const,
+      recordedAt: "2027-01-08T03:30:00Z",
+      collectorName: "Wali Contoh",
+      relationship: "mother",
+    },
+  ],
+};
+
+it("shows who took the child home and lets a guardian name a collector for today", async () => {
+  vi.mocked(getChildPickup).mockResolvedValue(ok(pickup));
+  vi.mocked(createChildCollector).mockResolvedValue({ ...ok(permit), status: 201 });
+  open();
+  await screen.findByRole("region", { name: "Penjemputan" });
+  const card = part("Penjemputan");
+  expect(card.getByText("Dijemput Wali Contoh")).toBeVisible();
+  expect(card.getByText("Izin dari wali lain")).toBeVisible();
+  fireEvent.click(card.getByRole("button", { name: "Izinkan penjemput" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  const send = sheet.getByRole("button", { name: "Izinkan penjemput" });
+  fireEvent.change(sheet.getByLabelText("Nama penjemput"), { target: { value: "Bibi Contoh" } });
+  fireEvent.click(send);
+  expect(createChildCollector).not.toHaveBeenCalled();
+  expect(sheet.getByText("Wajib diisi.")).toBeVisible();
+  const relation = document.querySelector<HTMLSelectElement>('select[name="relationship"]');
+  if (!relation) throw new Error("no relationship");
+  fireEvent.change(relation, { target: { value: "relative" } });
+  fireEvent.click(send);
+  await waitFor(() =>
+    expect(createChildCollector).toHaveBeenCalledExactlyOnceWith(
+      {
+        name: "Bibi Contoh",
+        relationship: "relative",
+        firstDay: "2027-01-11",
+        lastDay: "2027-01-11",
+      },
+      { headers: { "X-Child-ID": "c1", "Idempotency-Key": expect.any(String) } },
+    ),
+  );
+});
+
+it("stops a permit after asking once", async () => {
+  vi.mocked(getChildPickup).mockResolvedValue(ok(pickup));
+  vi.mocked(withdrawChildCollector).mockResolvedValue(done);
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: "Hentikan izin" }));
+  const ask = within(await screen.findByRole("alertdialog"));
+  expect(ask.getByText("Mulai sekarang Bibi Contoh tidak boleh lagi menjemput.")).toBeVisible();
+  fireEvent.click(ask.getByRole("button", { name: "Hentikan izin" }));
+  await waitFor(() =>
+    expect(withdrawChildCollector).toHaveBeenCalledExactlyOnceWith("p1", expect.anything()),
+  );
+});
+
+it("opens a day with what the teacher wrote about the child", async () => {
+  vi.mocked(listChildDiary).mockResolvedValue(
+    ok({
+      items: [
+        {
+          day: "2027-01-11",
+          activity: "Melukis daun",
+          note: "Berani maju",
+          meal: "some" as const,
+          updatedAt: "2027-01-11T05:00:00Z",
+        },
+      ],
+    }),
+  );
+  open();
+  fireEvent.click(await screen.findByRole("button", { name: /Senin, 11 Januari 2027/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByText("Berani maju")).toBeVisible();
+  expect(sheet.getByText("Sebagian")).toBeVisible();
+  expect(sheet.getByText("Melukis daun")).toBeVisible();
 });

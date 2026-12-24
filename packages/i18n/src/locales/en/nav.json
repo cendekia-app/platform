@@ -1,6 +1,10 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "nav_absence_requests": "Absence Requests",
+  "nav_preschool": "Preschool",
+  "nav_pickup": "Pickup",
+  "nav_daily_notes": "Daily Notes",
+  "nav_growth": "Development",
   "nav_academic": "Academic",
   "nav_academic_ability_test": "Academic Ability Test",
   "nav_access": "Access",

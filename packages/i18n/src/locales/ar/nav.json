@@ -1,6 +1,10 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "nav_absence_requests": "طلبات الغياب",
+  "nav_preschool": "خدمات الروضة",
+  "nav_pickup": "الاستلام",
+  "nav_daily_notes": "الملاحظات اليومية",
+  "nav_growth": "النمو",
   "nav_academic": "الشؤون الأكاديمية",
   "nav_academic_ability_test": "اختبار القدرات الأكاديمية",
   "nav_access": "الوصول",

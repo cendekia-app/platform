@@ -26,9 +26,27 @@ func (in *ReadVersion) Resolve(_ huma.Context) []error {
 }
 
 // Version is the number in the header, or -1, which no record has.
-func (in *ReadVersion) Version() int32 {
+func (in *ReadVersion) Version() int32 { return quotedVersion(in.Match) }
+
+// StartVersion accepts "0" for a record nobody has written yet.
+type StartVersion struct {
+	Match string `header:"If-Match" pattern:"^\"(0|[1-9][0-9]{0,9})\"$" minLength:"3" maxLength:"12" doc:"Quoted record version, \"0\" for the first write. Missing values return 428."`
+}
+
+// Resolve distinguishes an absent version from an invalid one.
+func (in *StartVersion) Resolve(_ huma.Context) []error {
+	if in.Match == "" {
+		return []error{huma.Error428PreconditionRequired("Versi data diperlukan")}
+	}
+	return nil
+}
+
+// Version is the number in the header, or -1, which no record has.
+func (in *StartVersion) Version() int32 { return quotedVersion(in.Match) }
+
+func quotedVersion(match string) int32 {
 	var v int32
-	if _, err := fmt.Sscanf(strings.Trim(in.Match, `"`), "%d", &v); err != nil {
+	if _, err := fmt.Sscanf(strings.Trim(match, `"`), "%d", &v); err != nil {
 		return -1
 	}
 	return v
