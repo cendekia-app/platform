@@ -79,16 +79,11 @@ function Register({ unit }: { unit: string }) {
               columns={[
                 { label: m.staff_name(), main: true },
                 { label: m.pupil_nis(), width: "w-28", strong: true },
-                { label: m.pupil_nisn(), width: "w-32" },
               ]}
               rows={items.map((one) => ({
                 key: one.id,
                 onClick: () => void open(one.id),
-                cells: [
-                  <NameCell key="name" name={one.fullName} />,
-                  one.nis ?? "–",
-                  one.nisn ?? "–",
-                ],
+                cells: [<NameCell key="name" name={one.fullName} />, one.nis ?? "–"],
               }))}
             />
           )}

@@ -24,7 +24,11 @@ export function RegisterPaper({ school, record }: { school: School; record: Regi
         <Rows
           rows={[
             [m.ofc_doc_name(), pupil.fullName],
-            [m.ofc_doc_numbers(), [pupil.nis, pupil.nisn].map((n) => n || "–").join(" / ")],
+            [
+              m.ofc_doc_numbers(),
+              // A role without the check status gets no NISN either, so a dash would say that there is none.
+              `${pupil.nis || "–"} / ${pupil.nisn || (pupil.identityStatus ? "–" : m.ofc_nisn_withheld())}`,
+            ],
             [
               m.ofc_doc_birth(),
               [pupil.birthPlace, day(pupil.birthDate)].filter(Boolean).join(", "),

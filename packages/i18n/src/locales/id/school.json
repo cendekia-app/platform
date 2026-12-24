@@ -710,6 +710,7 @@
   "ofc_nisn_source": "NISN dicocokkan di",
   "ofc_nisn_source_hint": "Hanya NISN yang sudah dicocokkan yang dicetak di dokumen.",
   "ofc_nisn_verval": "Verval PD",
+  "ofc_nisn_withheld": "hanya terlihat oleh operator",
   "ofc_no_class": "Tanpa rombel",
   "ofc_no_match": "Tidak ada surat yang cocok",
   "ofc_no_pupils": "Belum ada murid di rombel ini",

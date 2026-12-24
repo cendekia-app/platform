@@ -31,7 +31,7 @@ export function GraduationActions({
   return (
     <>
       {editable && (
-        <Button onClick={() => onAsk("fill")}>
+        <Button className="max-sm:hidden" onClick={() => onAsk("fill")}>
           <CalculatorIcon aria-hidden />
           {m.ofc_fill()}
         </Button>
@@ -68,6 +68,9 @@ export function GraduationActions({
           <MenuContent align="end">
             {editable && (
               <>
+                <MenuItem className="sm:hidden" onSelect={() => onAsk("fill")}>
+                  {m.ofc_fill()}
+                </MenuItem>
                 <MenuItem onSelect={() => onAsk("subjects")}>{m.ofc_subjects_edit()}</MenuItem>
                 <MenuItem onSelect={() => onAsk("import")}>{m.ofc_marks_import()}</MenuItem>
                 <MenuItem onSelect={() => onAsk("setup")}>{m.ofc_setup_edit()}</MenuItem>

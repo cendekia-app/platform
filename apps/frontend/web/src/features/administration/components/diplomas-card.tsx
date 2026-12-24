@@ -145,7 +145,7 @@ function Numbers({
   const { table, move } = useCellKeys(graduates.length, 1);
   return (
     <table ref={table} className="w-full text-sm">
-      <thead>
+      <thead className="max-sm:sr-only">
         <tr className="text-left text-xs text-muted-foreground *:border-b *:px-4 *:py-2.5 *:font-medium">
           <th scope="col">{m.aff_pupil()}</th>
           <th scope="col" className="w-28 max-sm:hidden">
@@ -158,11 +158,11 @@ function Numbers({
       </thead>
       <tbody className="divide-y">
         {graduates.map(({ pupil, diplomaNumber = "" }, row) => (
-          <tr key={pupil.id} className="*:px-4 *:py-1.5">
+          <tr key={pupil.id} className="*:px-4 *:py-1.5 max-sm:block max-sm:py-1.5 max-sm:*:block">
             <th scope="row" className="text-left font-medium">
               {pupil.name}
             </th>
-            <td className="text-muted-foreground max-sm:hidden">{pupil.className}</td>
+            <td className="text-muted-foreground max-sm:hidden!">{pupil.className}</td>
             <td>
               {canWrite ? (
                 <Input

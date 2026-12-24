@@ -407,7 +407,9 @@ test("a class graduates with its documents at 1280 and 360 px", async ({ browser
   await expect(phone.main.getByText("90,00")).toBeVisible();
   await phone.shot("25-transkrip", true);
   await phone.main.getByRole("tab", { name: "Nomor ijazah" }).click();
-  await expect(phone.main.getByText("DN-02/D-SD/0001")).toHaveCount(1);
+  await expect(phone.main.getByRole("textbox", { name: `Nomor ijazah ${first}` })).toHaveValue(
+    "DN-02/D-SD/0001",
+  );
   await phone.shot("26-nomor-ijazah");
 
   // The register page of a graduate carries the same numbers.
@@ -417,7 +419,7 @@ test("a class graduates with its documents at 1280 and 360 px", async ({ browser
   ] as const) {
     await reader.open("/administration/books");
     await reader.shot(`${name}-buku-induk`);
-    await reader.main.getByRole("searchbox").fill(first);
+    await reader.main.getByRole("textbox", { name: "Nama, NIS, atau NISN" }).fill(first);
     await reader.button(new RegExp(first)).click();
     await expect(reader.main.getByText("DN-02/D-SD/0001")).toBeVisible();
     await reader.shot(`${name}-halaman`, true);
