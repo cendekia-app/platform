@@ -79,7 +79,7 @@ type AssignmentText struct {
 type AssignmentForm struct {
 	AssignmentText
 	SemesterID  value.ID   `json:"semesterId" format:"uuid" maxLength:"36"`
-	TeachingIDs []value.ID `json:"teachingIds" format:"uuid" minItems:"1" maxItems:"20" uniqueItems:"true" doc:"The classes that get it; the caller teaches each."`
+	TeachingIDs []value.ID `json:"teachingIds" format:"uuid" maxLength:"36" minItems:"1" maxItems:"20" uniqueItems:"true" doc:"The classes that get it; the caller teaches each."`
 }
 
 type AssignmentLine struct {
