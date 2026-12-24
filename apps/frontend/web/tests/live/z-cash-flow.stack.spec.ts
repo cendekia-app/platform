@@ -113,6 +113,7 @@ for (const [index, width] of [360, 1280].entries()) {
     if (index === 0) {
       const tenThousand = treasurer.getByRole("spinbutton", { name: /Rp\s*10\.000/ }).first();
       await tenThousand.fill("10");
+      await shot(treasurer, "cash-07-closing-pecahan");
       const contributions = treasurer.getByRole("textbox", { name: "Sumbangan" });
       await contributions.fill("40000");
       await shot(treasurer, "cash-07-closing-blind");

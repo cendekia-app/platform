@@ -402,36 +402,43 @@ function CountRow({
       ? m.closing_count_label_note({ value: formatRupiah(d.value) })
       : m.closing_count_label_coin({ value: formatRupiah(d.value) });
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg px-2 py-2 text-sm hover:bg-subtle">
+    <div className="flex items-center gap-3 rounded-lg py-2 text-sm hover:bg-subtle sm:px-2">
       <span
         aria-hidden
         className={cn(
           "shadow-tile relative shrink-0 overflow-hidden",
-          d.form === "coin" ? "size-5 rounded-full" : "h-5 w-8 rounded-chip",
+          d.form === "coin" ? "mx-1.5 size-5 rounded-full" : "h-5 w-8 rounded-chip",
           DENOM_COLOR[d.value] ?? "bg-border-strong",
         )}
       >
         <span className="absolute inset-y-1 right-1 w-1.5 rounded-full bg-white/30" />
       </span>
       <label htmlFor={key} className="min-w-0 flex-1 font-medium text-foreground">
-        {label}
+        <span className="block whitespace-nowrap tabular">{formatRupiah(d.value)}</span>
+        <span className="block font-normal text-muted-foreground">
+          {d.form === "note" ? m.closing_count_unit_note() : m.closing_count_unit_coin()}
+          {d.quantity > 0 && (
+            <span className="tabular sm:hidden"> · {formatRupiah(d.subtotal)}</span>
+          )}
+        </span>
       </label>
       <Input
         id={key}
+        aria-label={label}
         type="number"
         inputMode="numeric"
         min={0}
         max={100000}
         step={1}
         placeholder="0"
-        className="w-24 text-right tabular pointer-coarse:min-h-11"
+        className="w-24 shrink-0 text-right tabular pointer-coarse:min-h-11"
         value={d.quantity || ""}
         onChange={(event) => {
           const n = Number(event.target.value);
           if (Number.isInteger(n) && n >= 0 && n <= 100000) onQuantity(n);
         }}
       />
-      <span className="w-28 text-right font-medium text-foreground tabular">
+      <span className="hidden w-28 text-right font-medium text-foreground tabular sm:block">
         {formatRupiah(d.subtotal)}
       </span>
     </div>
