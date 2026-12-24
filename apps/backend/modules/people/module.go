@@ -37,15 +37,25 @@ import (
 // Name is the module's name: its database schema, URL segment and log field.
 const Name = "people"
 
+const (
+	nisAutoNumber = "people.nis_auto_number"
+	nisSeries     = "people.nis"
+)
+
 //go:embed migrations/*.sql
 var migrations embed.FS
 
 // Module serves students. Guardian, transfer and staff operations follow in their stories.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "audit", "setting", "entitlement"}},
 	fx.Provide(func(s *postgres.StaffStore) org.OfficialVerifier { return s }),
-	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newHTTP),
+	// A unit may let the system number its students (spec 0007, FR-026). Off until the unit turns it on.
+	setting.ProvidePolicies(setting.KeyDef{Key: nisAutoNumber, Module: Name, Type: "boolean", Default: false}),
+	setting.ProvideSeries(setting.SeriesDef{
+		Code: nisSeries, Title: "NIS", DefaultFormat: "{YYYY}-{SEQ:4}", DefaultReset: "yearly",
+	}),
+	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -114,9 +124,13 @@ func newStore(in inputs) *postgres.StudentStore {
 
 func newStaffStore(s *postgres.StudentStore) *postgres.StaffStore { return postgres.NewStaffStore(s) }
 
-func newHTTP(in inputs, s *postgres.StudentStore, staff *postgres.StaffStore) *http.Students {
+func newStudents(in inputs, s *postgres.StudentStore) *application.Students {
+	return application.NewStudents(s, in.Vault, nil, in, in.Clock)
+}
+
+func newHTTP(in inputs, s *postgres.StudentStore, staff *postgres.StaffStore, students *application.Students) *http.Students {
 	return &http.Students{
-		Transfers: s, Guardians: s, Use: application.NewStudents(s, in.Vault, nil, in, in.Clock), Directory: s, Access: in.Access, Audit: in.Audit, Core: in.Quota,
+		Transfers: s, Guardians: s, Use: students, Directory: s, Access: in.Access, Audit: in.Audit, Core: in.Quota,
 		Staff: application.NewStaff(staff, in.Vault, in, in.Clock), Clock: in.Clock, Peers: in.Peers,
 	}
 }
@@ -136,10 +150,10 @@ func (in inputs) NextNIS(ctx context.Context, tx pgx.Tx) (string, bool, error) {
 	}
 	var on bool
 	today := value.Today(in.Clock)
-	if err := in.Settings.Policy(ctx, "people.nis_auto_number", today, &on); err != nil || !on {
+	if err := in.Settings.Policy(ctx, nisAutoNumber, today, &on); err != nil || !on {
 		return "", false, err
 	}
-	n, err := in.Settings.NextNumber(ctx, tx, "people.nis", today)
+	n, err := in.Settings.NextNumber(ctx, tx, nisSeries, today)
 	return n, true, err
 }
 
@@ -200,10 +214,23 @@ type service struct {
 	store    *postgres.StudentStore
 	staff    *postgres.StaffStore
 	clock    value.Clock
+	students *application.Students
 }
 
-func newService(store *postgres.StudentStore, staff *postgres.StaffStore, clock value.Clock) *service {
-	return &service{store: store, staff: staff, clock: clock}
+func newService(store *postgres.StudentStore, staff *postgres.StaffStore, clock value.Clock, students *application.Students) *service {
+	return &service{store: store, staff: staff, clock: clock, students: students}
+}
+
+func (s *service) StudentsForRollover(ctx context.Context, tx pgx.Tx, ids []StudentID) ([]RolloverStudent, error) {
+	return s.store.StudentsForRollover(ctx, tx, ids)
+}
+
+func (s *service) GraduateStudents(ctx context.Context, tx pgx.Tx, in []Graduation) (entries []value.ID, err error) {
+	err = s.store.WriteIn(ctx, tx, func(w application.StudentWriter) error {
+		entries, err = s.students.GraduateIn(ctx, w, in)
+		return err
+	})
+	return entries, err
 }
 
 func (s *service) Student(ctx context.Context, id StudentID) (StudentInfo, error) {
