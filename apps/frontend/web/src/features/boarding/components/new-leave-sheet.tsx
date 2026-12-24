@@ -45,7 +45,7 @@ export function NewLeaveSheet({
   return (
     <FormSheet
       title={m.lvo_new()}
-      description={m.lvo_new_hint()}
+      description={withStaff ? undefined : m.lvo_new_hint()}
       submit={withStaff ? m.lvo_staff_submit() : m.lvo_new()}
       send={(key, form) =>
         boardingApi.ask(unit, key, {

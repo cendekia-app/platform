@@ -13,14 +13,7 @@ import { type Fact, Facts } from "~/components/display/fact-list";
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { BoardingLeaveFields } from "~/components/forms/boarding-leave-fields";
 import { FormSheet } from "~/components/forms/form-sheet";
-import {
-  companyLine,
-  leaveKinds,
-  leaveSpan,
-  momentText,
-  planOf,
-  standingOf,
-} from "~/lib/boarding-leave";
+import { companyLine, leaveKinds, momentText, planOf, standingOf } from "~/lib/boarding-leave";
 import { shortPlainDay } from "~/lib/day-text";
 
 import {
@@ -169,7 +162,7 @@ function Leave({ leave, onCancel }: { leave: StayLeave; onCancel: () => void }) 
   return (
     <ReaderRow
       title={leaveKinds[leave.kind]()}
-      about={leaveSpan(leave)}
+      about={shortPlainDay(leave.begins)}
       subtitle={companyLine(leave)}
       badge={<Badge tone={standing.tone}>{standing.name}</Badge>}
       foot={

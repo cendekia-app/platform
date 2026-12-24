@@ -147,7 +147,7 @@ function RoomFields({
       <legend className="mb-1.5 text-sm font-medium">{m.dorm_rooms()}</legend>
       <div className="flex items-center gap-2 text-xs text-muted-foreground" aria-hidden>
         <span className="min-w-0 flex-1">{m.dorm_name_column()}</span>
-        <span className="w-28">{m.dorm_beds()}</span>
+        <span className="w-24">{m.dorm_beds()}</span>
         <span className="w-9 pointer-coarse:w-11" />
       </div>
       {rooms.map(({ key, name, beds, held }, index) => {
@@ -165,7 +165,7 @@ function RoomFields({
               onChange={(event) => set(key, { name: event.target.value })}
             />
             <NumberStepper
-              className="w-28 shrink-0"
+              className="w-24 shrink-0"
               label={m.dorm_room_beds({ number })}
               value={beds}
               min={Math.max(1, held)}

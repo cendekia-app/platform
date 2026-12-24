@@ -53,11 +53,7 @@ function Keepers({ unit, canWrite }: { unit: string; canWrite: boolean }) {
       <PageHeader title={m.nav_health_keepers()} actions={keepers.length > 0 && add} />
       <Block>
         <Card>
-          <CardHeader
-            icon={<FirstAidKitIcon />}
-            title={m.nav_health_post()}
-            description={keepers.length > 0 && m.hpk_about()}
-          />
+          <CardHeader icon={<FirstAidKitIcon />} title={m.nav_health_post()} />
           <ListState
             query={query}
             explain={errorMessage}
@@ -72,25 +68,28 @@ function Keepers({ unit, canWrite }: { unit: string; canWrite: boolean }) {
             }
           >
             {({ items }) => (
-              <ul className="divide-y px-4 pb-1">
-                {items.map((keeper) => (
-                  <li
-                    key={keeper.id}
-                    className="flex min-h-12 items-center justify-between gap-3 py-1.5"
-                  >
-                    <span className="min-w-0 text-sm font-medium">{keeper.name}</span>
-                    {canWrite && (
-                      <Button
-                        className="shrink-0 pointer-coarse:min-h-11"
-                        aria-label={`${m.hpk_remove()} ${keeper.name}`}
-                        onClick={() => ask(keeper)}
-                      >
-                        {m.hpk_remove()}
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <p className="px-4 pb-2 text-sm text-muted-foreground">{m.hpk_about()}</p>
+                <ul className="divide-y px-4 pb-1">
+                  {items.map((keeper) => (
+                    <li
+                      key={keeper.id}
+                      className="flex min-h-12 items-center justify-between gap-3 py-1.5"
+                    >
+                      <span className="min-w-0 text-sm font-medium">{keeper.name}</span>
+                      {canWrite && (
+                        <Button
+                          className="shrink-0 pointer-coarse:min-h-11"
+                          aria-label={`${m.hpk_remove()} ${keeper.name}`}
+                          onClick={() => ask(keeper)}
+                        >
+                          {m.hpk_remove()}
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </ListState>
         </Card>

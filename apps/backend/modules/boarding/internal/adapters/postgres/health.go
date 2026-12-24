@@ -33,11 +33,11 @@ const visits = `SELECT id,student_id,staff_id,visited_at,complaint,care,medicine
  FROM boarding.health_visit WHERE unit_id=tenancy.current_unit()`
 
 func (s session) Visits(ctx context.Context, since time.Time) ([]d.Visit, error) {
-	return db.List(ctx, s.tx, "read health visits", visits+` AND visited_at>=$1 ORDER BY visited_at DESC,id`, []any{since}, pgx.RowToStructByPos[d.Visit])
+	return db.List(ctx, s.tx, "read health visits", visits+` AND visited_at>=$1 ORDER BY visited_at DESC,recorded_at DESC,id`, []any{since}, pgx.RowToStructByPos[d.Visit])
 }
 
 func (s session) VisitsOf(ctx context.Context, student value.ID) ([]d.Visit, error) {
-	return db.List(ctx, s.tx, "read health visits of a pupil", visits+` AND student_id=$1 ORDER BY visited_at DESC,id`, []any{student}, pgx.RowToStructByPos[d.Visit])
+	return db.List(ctx, s.tx, "read health visits of a pupil", visits+` AND student_id=$1 ORDER BY visited_at DESC,recorded_at DESC,id`, []any{student}, pgx.RowToStructByPos[d.Visit])
 }
 
 func (s session) Visit(ctx context.Context, id value.ID) (d.Visit, error) {

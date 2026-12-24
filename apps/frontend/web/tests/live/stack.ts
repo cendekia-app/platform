@@ -18,6 +18,8 @@ export interface School {
   madrasah: string;
   /** An MDT Ula of its own foundation, with the classes Ula 1 and Ula 2. */
   diniyah: string;
+  /** A pesantren of its own foundation, with the classes Wustha 1 and Wustha 2 and no dormitory. */
+  pesantren: string;
   guardianPin: string;
 }
 
@@ -53,7 +55,13 @@ export type Role =
   | "mdt_teacher"
   | "mdt_principal"
   | "mdt_guardian"
-  | "mdt_second_guardian";
+  | "mdt_second_guardian"
+  | "psn_operator"
+  | "psn_caretaker"
+  | "psn_keeper"
+  | "psn_principal"
+  | "psn_guardian"
+  | "psn_second_guardian";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

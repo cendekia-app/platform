@@ -234,7 +234,7 @@ SELECT v.id, v.visited_at, v.complaint, v.care, v.medicine, v.outcome, v.rest_un
 FROM boarding.health_visit v
 WHERE v.unit_id = (SELECT tenancy.family_unit()) AND v.student_id = (SELECT tenancy.family_child())
     AND (SELECT tenancy.family_pupil()) IS NULL AND v.visited_at >= since AND v.voided_at IS NULL
-ORDER BY v.visited_at DESC, v.id
+ORDER BY v.visited_at DESC, v.recorded_at DESC, v.id
 $$;
 REVOKE ALL ON FUNCTION family_bed(), family_health(timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION family_bed(), family_health(timestamptz) TO cendekia_family;

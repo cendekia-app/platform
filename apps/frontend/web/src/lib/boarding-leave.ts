@@ -1,5 +1,5 @@
 import type { LeavePlan, LeaveRecord } from "@cendekia/api-client/boarding";
-import { formatDateTime } from "@cendekia/i18n";
+import { formatDateTime, formatIsoDate, formatTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
@@ -55,9 +55,12 @@ export function companyLine(leave: LeavePlan): string {
 
 export const momentText = (iso: string) => formatDateTime(new Date(iso));
 
-/** "12 Feb 2027 – 13 Feb 2027 12.00": the first day and the moment the pupil is due back. */
-export const leaveSpan = ({ begins, dueAt }: LeavePlan) =>
-  `${shortPlainDay(begins)} – ${momentText(dueAt)}`;
+/** "12 Feb 2027 – 13 Feb 2027, 12.00", or "12 Feb 2027 – 12.00" for a pupil who is due back the same day. */
+export function leaveSpan({ begins, dueAt }: Pick<LeavePlan, "begins" | "dueAt">): string {
+  const due = new Date(dueAt);
+  const end = formatIsoDate(due) === begins ? formatTime(due).slice(0, 5) : formatDateTime(due);
+  return `${shortPlainDay(begins)} – ${end}`;
+}
 
 const keyOf = <T extends string>(words: Words<T>, asked: string, otherwise: T): T =>
   (Object.keys(words) as T[]).find((key) => key === asked) ?? otherwise;

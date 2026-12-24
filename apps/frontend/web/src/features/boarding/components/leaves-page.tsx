@@ -42,7 +42,7 @@ export function LeavesPage({ unit, can }: { unit: string | null; can: LeaveAcces
 const columns: DataColumn[] = [
   { label: m.lvo_pupil(), main: true },
   { label: m.brd_kind(), width: "w-40", hide: "@2xl" },
-  { label: m.lvo_when(), width: "w-64", hide: "@xl" },
+  { label: m.lvo_when(), width: "w-72", hide: "@xl" },
   { label: m.lvo_status(), width: "w-32", align: "right", strong: true },
 ];
 
