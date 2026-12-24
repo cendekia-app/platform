@@ -127,6 +127,8 @@ for (const [index, width] of [360, 1280].entries()) {
     await expect(desk.getByRole("button", { name: "Konfirmasi PIN wali" })).toHaveCount(0);
     await shot(teller, width, "7-tertahan");
 
+    // Earlier journeys pay money out of the same safe, and it cannot pay what it does not hold.
+    await deposit(teller.request, unit, students["4B"]![0]!.accountId, 200_000);
     await count(teller.request, treasurer.request, unit);
     await treasurer.goto(url);
     await line(treasurer, leaver.name).click();
