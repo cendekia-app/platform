@@ -145,6 +145,10 @@ const verbs: Words = {
 /** Actions whose stored name says something else than what happened. */
 const sentences: Words = {
   "academic.teaching.update": m.audit_action_academic_teaching,
+  "academic.lesson_hour.update": m.audit_action_academic_hours,
+  "academic.timetable.update": m.audit_action_academic_timetable,
+  "academic.journal.create": m.audit_action_academic_journal_create,
+  "academic.journal.update": m.audit_action_academic_journal_update,
   "grading.gradebook.plan": m.audit_action_grading_plan,
   "grading.gradebook.score": m.audit_action_grading_score,
   "people.card.create": m.audit_action_card_create,

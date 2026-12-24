@@ -18,6 +18,7 @@ import { demoProfileHandlers } from "./demo/profile";
 import { demoRolloverHandlers } from "./demo/rollover";
 import { demoStaffHandlers } from "./demo/staff";
 import { demoStudentHandlers } from "./demo/students";
+import { demoTimetableHandlers } from "./demo/timetable";
 
 /** Every module's generated request handlers, answering with the examples in its openapi.yaml; demo data goes first. */
 export const handlers = [
@@ -30,6 +31,7 @@ export const handlers = [
   ...demoAttendanceHandlers,
   ...demoPrivacyHandlers,
   ...demoGradingHandlers,
+  ...demoTimetableHandlers,
   ...demoGuardianHandlers,
   ...demoStudentHandlers,
   ...demoProfileHandlers,

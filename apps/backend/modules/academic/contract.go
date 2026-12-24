@@ -10,6 +10,9 @@ import (
 // ReportsFlag switches subjects, scores and report cards on for a unit (0033).
 const ReportsFlag = "grading.report_cards"
 
+// TimetableFlag switches lesson hours, timetables and teaching journals on for a unit that uses subjects (0035).
+const TimetableFlag = "academic.timetable"
+
 // ErrOff means the unit does not use academics yet.
 var ErrOff = domain.ErrOff
 

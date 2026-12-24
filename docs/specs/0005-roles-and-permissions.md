@@ -578,6 +578,10 @@ These grants activate only with the requesting release and its feature and scope
 | `academic.subject.update` | Release v0.6.0, for 0033 | Y | — | — | — | — | Y | — | — | |
 | `academic.teaching.read` | Release v0.6.0, for 0033 | Y | — | — | Y | Y | Y | — | — | |
 | `academic.teaching.update` | Release v0.6.0, for 0033 | Y | — | — | — | — | Y | — | — | |
+| `academic.timetable.read` | Release v0.6.0, for 0035 | Y | — | — | Y | Y | Y | — | — | |
+| `academic.timetable.update` | Release v0.6.0, for 0035 | Y | — | — | — | — | Y | — | — | |
+| `academic.journal.read` | Release v0.6.0, for 0035 | — | — | — | own | own | Y | — | — | Own lessons |
+| `academic.journal.update` | Release v0.6.0, for 0035 | — | — | — | own | own | — | — | — | Own lessons only |
 | `grading.gradebook.read` | Release v0.6.0, for 0033 | Y | — | — | own | own | Y | — | — | Own subjects; homeroom also reads the other subjects of its class |
 | `grading.gradebook.update` | Release v0.6.0, for 0033 | — | — | — | own | own | — | — | — | Own subjects only |
 | `grading.gradebook.submit` | Release v0.6.0, for 0033 | — | — | — | own | own | — | — | — | Own subjects only |
@@ -1315,3 +1319,4 @@ Shows: UX-001, UX-002, UX-003
 - 6 December 2026: declared contracts requested by later specs (0017, 0018, 0019, 0020, 0021, 0022, 0023, 0024, 0025, 0026, 0027, 0028, 0029, 0030).
 
 - 24 December 2026: `people.card.read` no longer goes to homeroom teachers, because the first slice of 0026 gives them no use for it.
+- 24 December 2026: rows for timetables and teaching journals (0035). A teacher reads and writes only the journals of their own lessons.

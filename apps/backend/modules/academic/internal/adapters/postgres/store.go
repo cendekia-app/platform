@@ -163,6 +163,10 @@ func (s session) SavePlan(ctx context.Context, class a.Class, posts []d.Post) er
  AND subject_id<>ALL($2::uuid[])`, class.ID, subjects); err != nil {
 		return err
 	}
+	if err := s.exec(ctx, "drop lessons of removed teaching", `DELETE FROM academic.lesson l USING academic.teaching t
+ WHERE l.unit_id=tenancy.current_unit() AND l.class_group_id=$1 AND (t.unit_id,t.id)=(l.unit_id,l.teaching_id) AND NOT t.active`, class.ID); err != nil {
+		return err
+	}
 	return s.exec(ctx, "save teaching", `INSERT INTO academic.teaching(id,school_year_id,class_group_id,subject_id,staff_id)
  SELECT i,$1,$2,s,p FROM unnest($3::uuid[],$4::uuid[],$5::uuid[]) AS x(i,s,p)
  ON CONFLICT (unit_id,class_group_id,subject_id) DO UPDATE SET staff_id=excluded.staff_id,active=true`, class.SchoolYear, class.ID, ids, subjects, staff)

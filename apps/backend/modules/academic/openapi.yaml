@@ -33,6 +33,319 @@ components:
         - items
         - version
       type: object
+    ClassTimetable:
+      additionalProperties: false
+      properties:
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        classGroupName:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        gradeLevelName:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        lessons:
+          items:
+            $ref: "#/components/schemas/LessonPost"
+          maxItems: 112
+          type: array
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+      required:
+        - classGroupId
+        - classGroupName
+        - gradeLevelName
+        - lessons
+        - version
+      type: object
+    HourForm:
+      additionalProperties: false
+      properties:
+        endsAt:
+          maxLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+        label:
+          description: Name of a break or activity. Absent for a lesson.
+          maxLength: 40
+          minLength: 2
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        startsAt:
+          maxLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+      required:
+        - startsAt
+        - endsAt
+      type: object
+    JournalEntry:
+      additionalProperties: false
+      properties:
+        lastHour:
+          format: int32
+          maximum: 16
+          minimum: 1
+          type: integer
+        note:
+          description: For the next lesson. It never names a pupil.
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+        outcome:
+          description: Taught, left an assignment, or did not take place.
+          enum:
+            - taught
+            - assignment
+            - cancelled
+          maxLength: 10
+          type: string
+        topic:
+          description: What was taught, or why the lesson did not take place.
+          maxLength: 300
+          minLength: 3
+          pattern: ^[^\x00]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - version
+        - lastHour
+        - outcome
+        - topic
+        - note
+      type: object
+    JournalForm:
+      additionalProperties: false
+      properties:
+        lastHour:
+          format: int32
+          maximum: 16
+          minimum: 1
+          type: integer
+        note:
+          description: For the next lesson. It never names a pupil.
+          maxLength: 1000
+          pattern: ^[^\x00]*$
+          type: string
+        outcome:
+          description: Taught, left an assignment, or did not take place.
+          enum:
+            - taught
+            - assignment
+            - cancelled
+          maxLength: 10
+          type: string
+        topic:
+          description: What was taught, or why the lesson did not take place.
+          maxLength: 300
+          minLength: 3
+          pattern: ^[^\x00]*$
+          type: string
+      required:
+        - lastHour
+        - outcome
+        - topic
+        - note
+      type: object
+    JournalLesson:
+      additionalProperties: false
+      properties:
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        classGroupName:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        entry:
+          $ref: "#/components/schemas/JournalEntry"
+          description: Absent when nothing is written yet.
+        firstHour:
+          format: int32
+          maximum: 16
+          minimum: 1
+          type: integer
+        lastHour:
+          format: int32
+          maximum: 16
+          minimum: 1
+          type: integer
+        planned:
+          description: Whether the timetable has this lesson.
+          type: boolean
+        staffId:
+          description: Who wrote the journal, else who is planned.
+          format: uuid
+          maxLength: 36
+          type: string
+        staffName:
+          description: Absent when the staff record is gone.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        subjectName:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        teachingId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - day
+        - firstHour
+        - lastHour
+        - teachingId
+        - classGroupId
+        - classGroupName
+        - subjectName
+        - staffId
+        - planned
+      type: object
+    JournalWeek:
+      additionalProperties: false
+      properties:
+        calendarConfirmed:
+          description: Whether the school confirmed its calendar.
+          type: boolean
+        items:
+          description: By day and hour.
+          items:
+            $ref: "#/components/schemas/JournalLesson"
+          maxItems: 10000
+          type: array
+        schoolDays:
+          description: The open days, when the calendar is confirmed.
+          items:
+            format: date
+            type: string
+          maxItems: 7
+          type: array
+        scope:
+          description: Whose journals these are.
+          enum:
+            - own
+            - all
+          maxLength: 3
+          type: string
+        staffId:
+          description: The caller's own staff record.
+          format: uuid
+          maxLength: 36
+          type: string
+        today:
+          format: date
+          maxLength: 10
+          type: string
+        writeFrom:
+          description: The first day that can still be written about.
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - schoolDays
+        - calendarConfirmed
+        - scope
+        - today
+        - writeFrom
+      type: object
+    LessonHour:
+      additionalProperties: false
+      properties:
+        endsAt:
+          maxLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+        label:
+          description: Name of a break or activity. Absent for a lesson.
+          maxLength: 40
+          minLength: 2
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        number:
+          description: Number of the lesson that day. Absent for a break.
+          format: int32
+          maximum: 16
+          minimum: 1
+          type: integer
+        startsAt:
+          maxLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+      required:
+        - startsAt
+        - endsAt
+      type: object
+    LessonHours:
+      additionalProperties: false
+      properties:
+        days:
+          items:
+            $ref: "#/components/schemas/SchoolDay"
+          maxItems: 7
+          type: array
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+      required:
+        - days
+        - version
+      type: object
+    LessonHoursForm:
+      additionalProperties: false
+      properties:
+        days:
+          description: Days without hours are left out.
+          items:
+            $ref: "#/components/schemas/SchoolDayForm"
+          maxItems: 7
+          type: array
+      required:
+        - days
+      type: object
+    LessonPost:
+      additionalProperties: false
+      properties:
+        hour:
+          description: Number of the lesson that day.
+          format: int32
+          maximum: 16
+          minimum: 1
+          type: integer
+        teachingId:
+          format: uuid
+          maxLength: 36
+          type: string
+        weekday:
+          description: 1 is Monday.
+          format: int32
+          maximum: 7
+          minimum: 1
+          type: integer
+      required:
+        - weekday
+        - hour
+        - teachingId
+      type: object
     NewSubject:
       additionalProperties: false
       properties:
@@ -133,6 +446,42 @@ components:
         - type
         - title
         - status
+      type: object
+    SchoolDay:
+      additionalProperties: false
+      properties:
+        hours:
+          items:
+            $ref: "#/components/schemas/LessonHour"
+          maxItems: 24
+          type: array
+        weekday:
+          description: 1 is Monday.
+          format: int32
+          maximum: 7
+          minimum: 1
+          type: integer
+      required:
+        - weekday
+        - hours
+      type: object
+    SchoolDayForm:
+      additionalProperties: false
+      properties:
+        hours:
+          items:
+            $ref: "#/components/schemas/HourForm"
+          maxItems: 24
+          type: array
+        weekday:
+          description: 1 is Monday.
+          format: int32
+          maximum: 7
+          minimum: 1
+          type: integer
+      required:
+        - weekday
+        - hours
       type: object
     Subject:
       additionalProperties: false
@@ -238,6 +587,42 @@ components:
       required:
         - items
       type: object
+    TaughtSubject:
+      additionalProperties: false
+      properties:
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          description: Teaching ID, which scores hang on.
+          format: uuid
+          maxLength: 36
+          type: string
+        staffId:
+          format: uuid
+          maxLength: 36
+          type: string
+        staffName:
+          description: Absent when the staff record is gone.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        subjectId:
+          format: uuid
+          maxLength: 36
+          type: string
+        subjectName:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - classGroupId
+        - id
+        - subjectId
+        - subjectName
+        - staffId
+      type: object
     TeachingList:
       additionalProperties: false
       properties:
@@ -312,6 +697,49 @@ components:
         - subjectName
         - staffId
       type: object
+    Timetable:
+      additionalProperties: false
+      properties:
+        classes:
+          items:
+            $ref: "#/components/schemas/ClassTimetable"
+          maxItems: 500
+          type: array
+        hours:
+          $ref: "#/components/schemas/LessonHours"
+        staffId:
+          description: The caller's own staff record.
+          format: uuid
+          maxLength: 36
+          type: string
+        teaching:
+          description: The subjects and teachers that the lessons name.
+          items:
+            $ref: "#/components/schemas/TaughtSubject"
+          maxItems: 5000
+          type: array
+      required:
+        - hours
+        - classes
+        - teaching
+      type: object
+    TimetableForm:
+      additionalProperties: false
+      properties:
+        lessons:
+          description: Every lesson of the class's week.
+          items:
+            $ref: "#/components/schemas/LessonPost"
+          maxItems: 112
+          type: array
+        schoolYearId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - schoolYearId
+        - lessons
+      type: object
     VersionConflictProblem:
       additionalProperties: false
       description: An RFC 9457 version-conflict problem with the version now saved.
@@ -352,14 +780,14 @@ components:
       scheme: bearer
       type: http
 info:
-  description: What a unit teaches and who teaches it.
+  description: What a unit teaches, who teaches it, when, and what was taught.
   title: Cendekia Academic API
   version: 0.1.0
 openapi: 3.1.0
 paths:
   /classes/{classGroupId}/teaching:
     put:
-      description: "A subject left out leaves the class; its scores come back with it. Problems: grading-off, academic-unavailable, teaching-invalid, version-conflict."
+      description: "A subject left out leaves the class; its scores come back with it. Problems: grading-off, academic-unavailable, teaching-invalid, teacher-clash, version-conflict."
       operationId: saveClassTeaching
       parameters:
         - description: Class ID.
@@ -402,6 +830,411 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ClassTeaching"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Save the subjects and teachers of a class
+      tags:
+        - academic
+      x-permission: academic.teaching.update
+      x-scope: unit
+  /classes/{classGroupId}/timetable:
+    put:
+      description: "Refuses a teacher who would be in two classes at once. Problems: grading-off, timetable-off, academic-unavailable, teacher-clash, lesson-hour-missing, teaching-invalid, version-conflict."
+      operationId: saveClassTimetable
+      parameters:
+        - description: Class ID.
+          in: path
+          name: classGroupId
+          required: true
+          schema:
+            description: Class ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, "0" for the first write. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version, "0" for the first write. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"(0|[1-9][0-9]{0,9})"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimetableForm"
+        description: Every lesson of the week.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassTimetable"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Save the timetable of a class
+      tags:
+        - academic
+      x-permission: academic.timetable.update
+      x-scope: unit
+  /journal:
+    get:
+      description: "A teacher reads their own, a principal everybody's. Problems: grading-off, timetable-off, academic-unavailable."
+      operationId: listJournal
+      parameters:
+        - description: School year ID.
+          explode: false
+          in: query
+          name: schoolYearId
+          required: true
+          schema:
+            description: School year ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: First day.
+          explode: false
+          in: query
+          name: from
+          required: true
+          schema:
+            description: First day.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Last day, at most six days later.
+          explode: false
+          in: query
+          name: to
+          required: true
+          schema:
+            description: Last day, at most six days later.
+            format: date
+            maxLength: 10
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalWeek"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List lessons with their journals
+      tags:
+        - academic
+      x-permission: academic.journal.read
+      x-scope: unit
+  /journal/{teachingId}/{day}/{firstHour}:
+    put:
+      description: "Only for a subject the caller teaches, until 14 days after the lesson. Repeating it changes nothing. Problems: grading-off, timetable-off, academic-unavailable, journal-closed, version-conflict."
+      operationId: saveJournal
+      parameters:
+        - description: Teaching ID.
+          in: path
+          name: teachingId
+          required: true
+          schema:
+            description: Teaching ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The day of the lesson.
+          in: path
+          name: day
+          required: true
+          schema:
+            description: The day of the lesson.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Number of the first lesson hour.
+          in: path
+          name: firstHour
+          required: true
+          schema:
+            description: Number of the first lesson hour.
+            format: int32
+            maximum: 16
+            minimum: 1
+            type: integer
+        - description: Quoted record version, "0" for the first write. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version, "0" for the first write. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"(0|[1-9][0-9]{0,9})"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JournalForm"
+        description: The whole journal.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalEntry"
           description: OK
           headers:
             Cache-Control:
@@ -479,10 +1312,10 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Save the subjects and teachers of a class
+      summary: Write or correct the journal of a lesson
       tags:
         - academic
-      x-permission: academic.teaching.update
+      x-permission: academic.journal.update
       x-scope: unit
   /subjects:
     get:
@@ -993,8 +1826,240 @@ paths:
         - academic
       x-permission: academic.teaching.read
       x-scope: unit
+  /timetables/{schoolYearId}:
+    get:
+      description: "Lesson hours, and the lessons of every class. Problems: grading-off, timetable-off, academic-unavailable."
+      operationId: getTimetable
+      parameters:
+        - description: School year ID.
+          in: path
+          name: schoolYearId
+          required: true
+          schema:
+            description: School year ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Timetable"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the timetable of a school year
+      tags:
+        - academic
+      x-permission: academic.timetable.read
+      x-scope: unit
+  /timetables/{schoolYearId}/hours:
+    put:
+      description: "Lessons are numbered in the order given. Problems: grading-off, timetable-off, academic-unavailable, lesson-hours-in-use, version-conflict."
+      operationId: saveLessonHours
+      parameters:
+        - description: School year ID.
+          in: path
+          name: schoolYearId
+          required: true
+          schema:
+            description: School year ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, "0" for the first write. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version, "0" for the first write. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"(0|[1-9][0-9]{0,9})"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LessonHoursForm"
+        description: The whole week.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LessonHours"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Save the lesson hours of a school year
+      tags:
+        - academic
+      x-permission: academic.timetable.update
+      x-scope: unit
 servers:
   - url: /api/v1/academic
 tags:
-  - description: Subjects and teaching.
+  - description: Subjects, teaching, timetables and journals.
     name: academic

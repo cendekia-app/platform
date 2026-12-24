@@ -126,6 +126,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "roster.enrolment.read",
             "academic.subject.update",
             "academic.teaching.update",
+            "academic.timetable.update",
+            "academic.journal.update",
             "roster.rollover.create",
             "roster.rollover.rollback",
             "audit.sensitive_read.read",
@@ -335,6 +337,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "grading.report_cards", enabled: true },
           { key: "communication.announcements", enabled: true },
           { key: "people.cards", enabled: true },
+          { key: "academic.timetable", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };

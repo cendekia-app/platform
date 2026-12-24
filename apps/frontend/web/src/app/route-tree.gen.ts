@@ -42,6 +42,8 @@ import { Route as ConfigurationCreditsRouteImport } from "./routes/configuration
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as ConfigurationSubscriptionRouteImport } from "./routes/configuration/subscription";
+import { Route as CurriculumJournalRouteImport } from "./routes/curriculum/journal";
+import { Route as CurriculumScheduleRouteImport } from "./routes/curriculum/schedule";
 import { Route as DataQualityTransfersRouteImport } from "./routes/data-quality/transfers";
 import { Route as FamilyFeesInvoicesRouteImport } from "./routes/family-fees/invoices";
 import { Route as FamilySavingsCardRouteImport } from "./routes/family-savings/card";
@@ -52,6 +54,7 @@ import { Route as FamilySchoolAttendanceRouteImport } from "./routes/family-scho
 import { Route as FamilySchoolReportCardRouteImport } from "./routes/family-school/report-card";
 import { Route as FamilySchoolScheduleRouteImport } from "./routes/family-school/schedule";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
+import { Route as InstitutionHoursRouteImport } from "./routes/institution/hours";
 import { Route as InstitutionPeriodsRouteImport } from "./routes/institution/periods";
 import { Route as InstitutionProfileRouteImport } from "./routes/institution/profile";
 import { Route as InstitutionStructureRouteImport } from "./routes/institution/structure";
@@ -257,6 +260,16 @@ const ConfigurationSubscriptionRoute =
     path: "/configuration/subscription",
     getParentRoute: () => rootRouteImport,
   } as any);
+const CurriculumJournalRoute = CurriculumJournalRouteImport.update({
+  id: "/curriculum/journal",
+  path: "/curriculum/journal",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CurriculumScheduleRoute = CurriculumScheduleRouteImport.update({
+  id: "/curriculum/schedule",
+  path: "/curriculum/schedule",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const DataQualityTransfersRoute = DataQualityTransfersRouteImport.update({
   id: "/data-quality/transfers",
   path: "/data-quality/transfers",
@@ -306,6 +319,11 @@ const FamilySchoolScheduleRoute = FamilySchoolScheduleRouteImport.update({
 const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
   id: "/finance/savings",
   path: "/finance/savings",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const InstitutionHoursRoute = InstitutionHoursRouteImport.update({
+  id: "/institution/hours",
+  path: "/institution/hours",
   getParentRoute: () => rootRouteImport,
 } as any);
 const InstitutionPeriodsRoute = InstitutionPeriodsRouteImport.update({
@@ -528,6 +546,8 @@ export interface FileRoutesByFullPath {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/curriculum/journal": typeof CurriculumJournalRoute;
+  "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
@@ -538,6 +558,7 @@ export interface FileRoutesByFullPath {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
   "/institution/structure": typeof InstitutionStructureRoute;
@@ -610,6 +631,8 @@ export interface FileRoutesByTo {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/curriculum/journal": typeof CurriculumJournalRoute;
+  "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
@@ -620,6 +643,7 @@ export interface FileRoutesByTo {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
   "/institution/structure": typeof InstitutionStructureRoute;
@@ -693,6 +717,8 @@ export interface FileRoutesById {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/curriculum/journal": typeof CurriculumJournalRoute;
+  "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
@@ -703,6 +729,7 @@ export interface FileRoutesById {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
   "/institution/structure": typeof InstitutionStructureRoute;
@@ -777,6 +804,8 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/curriculum/journal"
+    | "/curriculum/schedule"
     | "/data-quality/transfers"
     | "/family-fees/invoices"
     | "/family-savings/card"
@@ -787,6 +816,7 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
     | "/institution/structure"
@@ -859,6 +889,8 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/curriculum/journal"
+    | "/curriculum/schedule"
     | "/data-quality/transfers"
     | "/family-fees/invoices"
     | "/family-savings/card"
@@ -869,6 +901,7 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
     | "/institution/structure"
@@ -941,6 +974,8 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/curriculum/journal"
+    | "/curriculum/schedule"
     | "/data-quality/transfers"
     | "/family-fees/invoices"
     | "/family-savings/card"
@@ -951,6 +986,7 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
     | "/institution/structure"
@@ -1024,6 +1060,8 @@ export interface RootRouteChildren {
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   ConfigurationSubscriptionRoute: typeof ConfigurationSubscriptionRoute;
+  CurriculumJournalRoute: typeof CurriculumJournalRoute;
+  CurriculumScheduleRoute: typeof CurriculumScheduleRoute;
   DataQualityTransfersRoute: typeof DataQualityTransfersRoute;
   FamilyFeesInvoicesRoute: typeof FamilyFeesInvoicesRoute;
   FamilySavingsCardRoute: typeof FamilySavingsCardRoute;
@@ -1034,6 +1072,7 @@ export interface RootRouteChildren {
   FamilySchoolReportCardRoute: typeof FamilySchoolReportCardRoute;
   FamilySchoolScheduleRoute: typeof FamilySchoolScheduleRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
+  InstitutionHoursRoute: typeof InstitutionHoursRoute;
   InstitutionPeriodsRoute: typeof InstitutionPeriodsRoute;
   InstitutionProfileRoute: typeof InstitutionProfileRoute;
   InstitutionStructureRoute: typeof InstitutionStructureRoute;
@@ -1306,6 +1345,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ConfigurationSubscriptionRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/curriculum/journal": {
+      id: "/curriculum/journal";
+      path: "/curriculum/journal";
+      fullPath: "/curriculum/journal";
+      preLoaderRoute: typeof CurriculumJournalRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/curriculum/schedule": {
+      id: "/curriculum/schedule";
+      path: "/curriculum/schedule";
+      fullPath: "/curriculum/schedule";
+      preLoaderRoute: typeof CurriculumScheduleRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/data-quality/transfers": {
       id: "/data-quality/transfers";
       path: "/data-quality/transfers";
@@ -1374,6 +1427,13 @@ declare module "@tanstack/react-router" {
       path: "/finance/savings";
       fullPath: "/finance/savings";
       preLoaderRoute: typeof FinanceSavingsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/institution/hours": {
+      id: "/institution/hours";
+      path: "/institution/hours";
+      fullPath: "/institution/hours";
+      preLoaderRoute: typeof InstitutionHoursRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/institution/periods": {
@@ -1672,6 +1732,8 @@ const rootRouteChildren: RootRouteChildren = {
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   ConfigurationSubscriptionRoute: ConfigurationSubscriptionRoute,
+  CurriculumJournalRoute: CurriculumJournalRoute,
+  CurriculumScheduleRoute: CurriculumScheduleRoute,
   DataQualityTransfersRoute: DataQualityTransfersRoute,
   FamilyFeesInvoicesRoute: FamilyFeesInvoicesRoute,
   FamilySavingsCardRoute: FamilySavingsCardRoute,
@@ -1682,6 +1744,7 @@ const rootRouteChildren: RootRouteChildren = {
   FamilySchoolReportCardRoute: FamilySchoolReportCardRoute,
   FamilySchoolScheduleRoute: FamilySchoolScheduleRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
+  InstitutionHoursRoute: InstitutionHoursRoute,
   InstitutionPeriodsRoute: InstitutionPeriodsRoute,
   InstitutionProfileRoute: InstitutionProfileRoute,
   InstitutionStructureRoute: InstitutionStructureRoute,

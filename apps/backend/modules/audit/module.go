@@ -219,6 +219,10 @@ func gradingFields(fields map[string][]string) {
 		fields["academic.subject."+op] = []string{"code", "category", "reporting", "sequence", "archived"}
 	}
 	fields["academic.teaching.update"] = []string{"subjects"}
+	fields["academic.lesson_hour.update"] = []string{"days"}
+	fields["academic.timetable.update"] = []string{"lessons"}
+	fields["academic.journal.create"] = []string{"outcome"}
+	fields["academic.journal.update"] = []string{"outcome"}
 	fields["grading.gradebook.plan"] = []string{"assessments", "removed", "method", "passing"}
 	fields["grading.gradebook.score"] = []string{"scores", "descriptions"}
 	fields["grading.gradebook.submit"] = []string{"status", "pupils"}
