@@ -209,7 +209,10 @@ func (r Invitations) Accept(ctx context.Context, key string, digest [32]byte, us
 			return err
 		}
 		if existing != nil {
-			return r.promote(ctx, tx, i, *existing, foundation, key)
+			if a, err = promoted(*existing, i, foundation); err != nil {
+				return err
+			}
+			return r.grant(ctx, tx, i, a, key, r.promoteAccount)
 		}
 		if a, err = invitedAccount(i, foundation, now); err != nil {
 			return err
@@ -257,13 +260,13 @@ func invitedAccount(i domain.Invitation, foundation value.ID, now time.Time) (ap
 	return a, nil
 }
 
-// promote turns a guardian's account into the account of the invited staff member.
-func (r Invitations) promote(ctx context.Context, tx pgx.Tx, i domain.Invitation, a application.Account, foundation value.ID, key string) error {
+// promoted is a guardian's account once it is the account of the invited staff member.
+func promoted(a application.Account, i domain.Invitation, foundation value.ID) (application.Account, error) {
 	if a.FoundationID == nil || *a.FoundationID != foundation {
-		return domain.ErrAccountExists
+		return application.Account{}, domain.ErrAccountExists
 	}
 	a.Kind, a.StaffID, a.Version = "staff", &i.StaffID, a.Version+1
-	return r.grant(ctx, tx, i, a, key, r.promoteAccount)
+	return a, nil
 }
 
 func insertAccount(ctx context.Context, tx pgx.Tx, a application.Account) error {
