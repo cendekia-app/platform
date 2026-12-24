@@ -244,3 +244,38 @@ func TestFamilyRoleSeesOneChild(t *testing.T) {
 		t.Error("a read about another child was logged")
 	}
 }
+
+// Writing the trail borrows the unit setting that staff policies read; keeping it would open the unit to the family.
+func TestFamilyEntryGivesTheUnitBack(t *testing.T) {
+	t.Parallel()
+	w := portalWorld(t)
+	pool, err := pgxpool.New(t.Context(), w.db.AppURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Subject: "x", Unit: w.unit, Child: w.students["a1"], Guardian: w.guardians["a1"], Write: true})
+	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(ctx, tx); err != nil {
+			return err
+		}
+		var before, after string
+		const setting = `SELECT coalesce(current_setting('app.unit_id', true), '')`
+		if err := tx.QueryRow(ctx, setting).Scan(&before); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `SELECT audit.append_family_entry('x', NULL, NULL, 'people.test', 'people.student', $1, '[]')`, w.students["a1"]); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, setting).Scan(&after); err != nil {
+			return err
+		}
+		if before != "" || after != "" {
+			t.Errorf("unit setting %q before and %q after, want none", before, after)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
