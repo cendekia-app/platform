@@ -21,7 +21,7 @@ export function AchievementList({
         // Strong keeps the level on a phone, where only one more column fits.
         { label: m.aff_ach_level(), width: "w-36", strong: true },
         { label: m.aff_ach_field(), width: "w-28", hide: "@2xl" },
-        { label: m.aff_date(), width: "w-28", hide: "@lg" },
+        { label: m.aff_date(), width: "w-36", hide: "@lg" },
       ]}
       rows={items.map((one) => ({
         key: one.id,

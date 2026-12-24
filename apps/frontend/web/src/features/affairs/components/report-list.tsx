@@ -22,7 +22,7 @@ export function ReportList({
         { label: m.aff_pupil(), main: true },
         { label: m.aff_class(), width: "w-20" },
         { label: m.aff_rule(), width: "w-56", hide: "@xl" },
-        { label: m.aff_date(), width: "w-28", hide: "@2xl" },
+        { label: m.aff_date(), width: "w-36", hide: "@2xl" },
         { label: m.aff_status(), width: "w-44" },
       ]}
       rows={items.map((report) => ({
@@ -52,7 +52,7 @@ export function PupilReports({ items }: { items: readonly ConductReport[] }) {
     <DataList
       columns={[
         { label: m.aff_rule(), main: true },
-        { label: m.aff_date(), width: "w-28", hide: "@lg" },
+        { label: m.aff_date(), width: "w-36", hide: "@lg" },
         { label: m.aff_status(), width: "w-44", strong: true },
         { label: m.aff_points_label(), width: "w-12", align: "right", hide: "@md" },
       ]}
