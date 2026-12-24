@@ -43,12 +43,13 @@ type school struct {
 	classes    map[string]value.ID
 	students   map[string][]seededStudent // by class name
 	closing    [2]value.ID                // units of another foundation whose year ended yesterday
+	preschool  value.ID                   // a kindergarten of its own foundation
 }
 
 // fixture is what a spec needs to know about the school.
 func (s school) fixture() map[string]any {
 	return map[string]any{
-		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "guardianPin": guardianPIN,
+		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "preschool": s.preschool, "guardianPin": guardianPIN,
 	}
 }
 
@@ -160,7 +161,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction", "payout"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)
 		}
-		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('preschool.daily_care',$1,true),('access.family_portal',$1,true),('billing.subscription_invoices',$1,true),('admission.online',$1,true),('access.student_accounts',$1,true),('communication.family_messages',$1,true),('attendance.leave_notices',$1,true)", unit)
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('access.family_portal',$1,true),('billing.subscription_invoices',$1,true),('admission.online',$1,true),('access.student_accounts',$1,true),('communication.family_messages',$1,true),('attendance.leave_notices',$1,true)", unit)
 	}
 	if now.Year() > start {
 		semesterStart = from(start+1, time.January, 1)
@@ -369,7 +370,7 @@ func entitle(t *testing.T, d *testpg.Database, foundation value.ID, units []valu
 		}
 		// The seeder activates what the first schools buy; the modules of the later specs are on trial.
 		trial := &pgx.Batch{}
-		for _, module := range []string{"attendance", "admission", "academic", "grading", "communication", "exam", "learning", "preschool"} {
+		for _, module := range []string{"attendance", "admission", "academic", "grading", "communication", "exam", "learning"} {
 			trial.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
  SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit, module)
 		}

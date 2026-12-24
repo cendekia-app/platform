@@ -14,7 +14,7 @@ import (
 )
 
 // invitedRoles sign in with an address of their own and no account yet: the school has to invite them.
-var invitedRoles = []string{"guardian", "second_guardian", "student", "second_student"}
+var invitedRoles = []string{"guardian", "second_guardian", "student", "second_student", "tk_guardian", "tk_second_guardian"}
 
 const mailboxPath = "/_live/invitation"
 

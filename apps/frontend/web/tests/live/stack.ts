@@ -12,6 +12,8 @@ export interface School {
   >;
   /** Two units of another foundation whose school year ended yesterday, one per screen width. */
   closing: [string, string];
+  /** A kindergarten of its own foundation, with the classes TK A and TK B. */
+  preschool: string;
   guardianPin: string;
 }
 
@@ -31,7 +33,11 @@ export type Role =
   | "second_guardian"
   | "student"
   | "second_student"
-  | "visitor";
+  | "visitor"
+  | "tk_operator"
+  | "tk_teacher"
+  | "tk_guardian"
+  | "tk_second_guardian";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];
