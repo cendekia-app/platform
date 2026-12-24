@@ -18,6 +18,7 @@ import { useState } from "react";
 import { editLink, endLink } from "../hooks/guardian-api";
 import { relationshipLabel } from "../model/guardian";
 import { day } from "../model/student-status";
+import { AuthorityState, CheckAuthority, RevokeAuthority } from "./guardian-authority";
 import {
   complete,
   GuardianDialog,
@@ -27,7 +28,7 @@ import {
 } from "./guardian-form";
 import { focus } from "./waiting";
 
-type Action = "edit" | "end";
+type Action = "edit" | "end" | "check" | "revoke";
 type ListProps = {
   unit: string;
   links: readonly GuardianLink[];
@@ -76,6 +77,17 @@ export function GuardianLinks(props: ListProps) {
                 {row.endedAt && <Tag>{m.family_ended_on({ date: day(row.endedAt) })}</Tag>}
                 {row.isPrimary && <Badge tone="info">{m.family_primary()}</Badge>}
               </span>
+              <AuthorityState link={row} />
+              {can.change && pending(row) && (
+                <Button
+                  size="sm"
+                  className="mt-2"
+                  aria-label={m.authority_check_named({ name: label(row) })}
+                  onClick={() => act({ link: row, action: "check" })}
+                >
+                  {m.authority_check()}
+                </Button>
+              )}
             </div>
             {!row.endedAt && (can.change || can.end) && (
               <Menu>
@@ -94,6 +106,16 @@ export function GuardianLinks(props: ListProps) {
                       {m.family_link_edit()}
                     </MenuItem>
                   )}
+                  {can.change && row.authorityStatus === "verified" && (
+                    <>
+                      <MenuItem onSelect={() => act({ link: row, action: "check" })}>
+                        {m.authority_check_again()}
+                      </MenuItem>
+                      <MenuItem tone="danger" onSelect={() => act({ link: row, action: "revoke" })}>
+                        {m.authority_revoke()}
+                      </MenuItem>
+                    </>
+                  )}
                   {can.end && (
                     <MenuItem tone="danger" onSelect={() => act({ link: row, action: "end" })}>
                       {m.family_link_end()}
@@ -108,12 +130,21 @@ export function GuardianLinks(props: ListProps) {
       {acting?.action === "edit" && (
         <EditLink unit={unit} link={acting.link} replaces={replaces} close={close} />
       )}
+      {acting?.action === "check" && (
+        <CheckAuthority unit={unit} link={acting.link} close={close} />
+      )}
+      {acting?.action === "revoke" && (
+        <RevokeAuthority unit={unit} link={acting.link} close={close} />
+      )}
       {acting?.action === "end" && (
         <EndLink unit={unit} link={acting.link} name={label(acting.link)} close={close} />
       )}
     </>
   );
 }
+
+const pending = (link: GuardianLink) =>
+  !link.endedAt && !!link.authorityStatus && link.authorityStatus !== "verified";
 
 type LinkProps = { unit: string; link: GuardianLink; close: (outcome: Outcome) => void };
 

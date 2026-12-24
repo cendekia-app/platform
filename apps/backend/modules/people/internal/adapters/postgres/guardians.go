@@ -77,8 +77,8 @@ func (s *StudentStore) guardian(ctx context.Context, tx pgx.Tx, id value.ID, now
 	return g, err
 }
 
-func (s *StudentStore) ListGuardians(ctx context.Context, q, after string, limit int32, now time.Time) ([]application.Guardian, string, error) {
-	c, err := readCursor(after)
+func (s *StudentStore) ListGuardians(ctx context.Context, f application.GuardianFilter, now time.Time) ([]application.Guardian, string, error) {
+	c, err := readCursor(f.Cursor)
 	if err != nil {
 		return nil, "", err
 	}
@@ -88,13 +88,18 @@ func (s *StudentStore) ListGuardians(ctx context.Context, q, after string, limit
 		rows, err := tx.Query(ctx, `SELECT g.id,g.full_name,g.version,`+pinStatus+`,
  (SELECT count(*) FROM people.guardian_link l WHERE l.guardian_id=g.id AND l.ended_at IS NULL)
  FROM people.guardian g LEFT JOIN people.guardian_pin p ON p.guardian_id=g.id
- WHERE starts_with(g.name_key,$1) AND (g.name_key,g.id)>($3,$4) ORDER BY g.name_key,g.id LIMIT $5`, domain.NameKey(q), now, c.Key, c.ID, limit+1)
+ WHERE starts_with(g.name_key,$1) AND (g.name_key,g.id)>($3,$4)
+ AND (NOT $6 OR EXISTS(SELECT 1 FROM people.guardian_link l JOIN people.student s ON s.id=l.student_id AND s.status='active'
+  LEFT JOIN LATERAL (SELECT * FROM people.guardian_authority WHERE link_id=l.id ORDER BY revision DESC LIMIT 1) a ON true
+  WHERE l.guardian_id=g.id AND l.ended_at IS NULL
+  AND (a.id IS NULL OR a.revokes_id IS NOT NULL OR a.valid_from>$7 OR a.valid_until<=$7)))
+ ORDER BY g.name_key,g.id LIMIT $5`, domain.NameKey(f.Name), now, c.Key, c.ID, f.Limit+1, f.Unverified, value.DayOf(now))
 		if err != nil {
 			return peopleError("list guardians", err)
 		}
 		defer rows.Close()
 		for rows.Next() {
-			if len(out) == int(limit) {
+			if len(out) == int(f.Limit) {
 				last := out[len(out)-1]
 				next = writeCursor(cursor{Key: domain.NameKey(last.Name), ID: last.ID})
 				break

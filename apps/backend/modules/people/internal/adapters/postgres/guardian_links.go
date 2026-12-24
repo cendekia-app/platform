@@ -17,9 +17,10 @@ func links(ctx context.Context, tx pgx.Tx, student, guardian *value.ID, ended bo
 	rows, err := tx.Query(ctx, `SELECT l.id,l.student_id,l.guardian_id,s.full_name,coalesce(g.full_name,''),l.relationship,
  CASE WHEN a.id IS NULL THEN 'unverified' WHEN l.ended_at IS NOT NULL OR a.revokes_id IS NOT NULL THEN 'revoked'
  WHEN a.valid_until<=$4 THEN 'expired' WHEN a.valid_from>$4 THEN 'unverified' ELSE 'verified' END,
- a.id,l.is_primary,l.started_at,l.ended_at,l.version
+ a.id,e.document,CASE WHEN a.revokes_id IS NULL THEN a.checked_at END,a.valid_until,l.is_primary,l.started_at,l.ended_at,l.version
  FROM people.guardian_link l JOIN people.student s ON s.id=l.student_id LEFT JOIN people.guardian g ON g.id=l.guardian_id
  LEFT JOIN LATERAL (SELECT * FROM people.guardian_authority WHERE link_id=l.id ORDER BY revision DESC LIMIT 1) a ON true
+ LEFT JOIN people.guardian_evidence e ON e.id=a.evidence_ref
  WHERE ($1::uuid IS NULL OR l.student_id=$1) AND ($2::uuid IS NULL OR l.guardian_id=$2) AND ($3 OR l.ended_at IS NULL)
  ORDER BY l.is_primary DESC,l.started_at,l.id`, student, guardian, ended, on)
 	if err != nil {
@@ -183,15 +184,11 @@ func appendAuthority(ctx context.Context, tx pgx.Tx, link value.ID, a applicatio
 		}
 		a.From = value.DayOf(now)
 	} else {
-		if a.Until != nil && !a.Until.After(a.From) {
-			return application.ErrEvidence
+		if err := a.Check(value.DayOf(now)); err != nil {
+			return err
 		}
-		var known bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM people.guardian_evidence WHERE id=$1)`, a.Evidence).Scan(&known); err != nil {
-			return peopleError("append authority", err)
-		}
-		if !known {
-			return application.ErrEvidence
+		if err := authorityEvidence(ctx, tx, &a); err != nil {
+			return err
 		}
 		evidence = &a.Evidence
 		previous = nil
@@ -199,4 +196,21 @@ func appendAuthority(ctx context.Context, tx pgx.Tx, link value.ID, a applicatio
 	_, err = tx.Exec(ctx, `INSERT INTO people.guardian_authority(id,link_id,revision,basis,evidence_ref,valid_from,valid_until,checked_by,checked_at,revokes_id)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, value.NewID(), link, revision+1, nilIfEmpty(a.Basis), evidence, a.From, a.Until, a.Verifier, now, previous)
 	return peopleError("append authority", err)
+}
+
+// authorityEvidence records the document the operator saw, or finds the evidence the unit already holds.
+func authorityEvidence(ctx context.Context, tx pgx.Tx, a *application.Authority) error {
+	if a.Document != "" {
+		a.Evidence = value.NewID()
+		_, err := tx.Exec(ctx, `INSERT INTO people.guardian_evidence(id,document,seen_on) VALUES($1,$2,$3)`, a.Evidence, a.Document, a.SeenOn)
+		return peopleError("record guardian evidence", err)
+	}
+	var known bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM people.guardian_evidence WHERE id=$1)`, a.Evidence).Scan(&known); err != nil {
+		return peopleError("find guardian evidence", err)
+	}
+	if !known {
+		return application.ErrEvidence
+	}
+	return nil
 }

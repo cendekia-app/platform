@@ -383,6 +383,17 @@ components:
       additionalProperties: false
       description: A guardian's link to a student of this unit.
       properties:
+        authorityCheckedAt:
+          description: Authorised operators only.
+          format: date-time
+          type: string
+        authorityDocument:
+          description: The original an operator saw. Authorised operators only.
+          enum:
+            - birth_certificate
+            - family_card
+            - court_order
+          type: string
         authorityId:
           description: Authorised operators only.
           format: uuid
@@ -395,6 +406,11 @@ components:
             - verified
             - expired
             - revoked
+          type: string
+        authorityUntil:
+          description: Exclusive end date. Authorised operators only.
+          format: date
+          maxLength: 10
           type: string
         endedAt:
           format: date-time
@@ -1616,17 +1632,50 @@ components:
       properties:
         authority:
           additionalProperties: false
-          description: A verified basis for a guardian's legal authority over the child (FR-072).
+          description: A verified basis for a guardian's legal authority over the child (FR-072), resting on held evidence or on an original the operator saw.
+          oneOf:
+            - additionalProperties: false
+              properties:
+                basis: {}
+                document: {}
+                seenOn: {}
+                validFrom: {}
+                validUntil: {}
+              required:
+                - document
+                - seenOn
+              type: object
+            - additionalProperties: false
+              properties:
+                basis: {}
+                evidenceRef: {}
+                validFrom: {}
+                validUntil: {}
+              required:
+                - evidenceRef
+              type: object
           properties:
             basis:
               enum:
                 - parental_authority
                 - legal_guardianship
               type: string
+            document:
+              description: The original the operator saw. A guardianship needs the court's order.
+              enum:
+                - birth_certificate
+                - family_card
+                - court_order
+              type: string
             evidenceRef:
               description: Restricted reference to unit-held evidence.
               format: uuid
               maxLength: 36
+              type: string
+            seenOn:
+              description: The day the operator saw it.
+              format: date
+              maxLength: 10
               type: string
             validFrom:
               format: date
@@ -1639,7 +1688,6 @@ components:
               type: string
           required:
             - basis
-            - evidenceRef
             - validFrom
           type: object
         isPrimary:
@@ -2164,6 +2212,15 @@ paths:
             maxLength: 100
             minLength: 2
             pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Only guardians whose authority over an active student still has to be checked. Authorised operators only.
+          explode: false
+          in: query
+          name: authority
+          schema:
+            description: Only guardians whose authority over an active student still has to be checked. Authorised operators only.
+            enum:
+              - unverified
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69

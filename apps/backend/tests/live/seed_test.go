@@ -250,16 +250,10 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			s.create(operator, unit, "/roster/enrolments", fmt.Sprintf(`{"studentId":%q,"semesterId":%q,"classGroupId":%q,"effectiveFrom":%q}`, student, semesters[c.unit], class, semesterStart))
 			linked := s.post(operator, unit, "/people/guardians", fmt.Sprintf(`{"fullName":%q,"phone":"+62812000%05d","link":{"studentId":%q,"relationship":"guardian","isPrimary":true}}`, names[1], number, student))
 			guardian := fmt.Sprint(linked["id"])
-			// A guardian approves money leaving an account only with verified legal authority over the child. Nothing
-			// in the product registers the evidence yet (people.RegisterGuardianEvidence has no caller), so the
-			// owner inserts it and the operator verifies the link against it.
-			evidence := value.NewID()
-			proof := &pgx.Batch{}
-			proof.Queue("INSERT INTO people.guardian_evidence(id,unit_id) VALUES($1,$2)", evidence, unit)
-			ownerExec(t, d, proof)
+			// A guardian approves money leaving an account only with verified legal authority over the child.
 			link := linked["links"].([]any)[0].(map[string]any)
 			verified := s.call(http.MethodPatch, operator, unit, fmt.Sprintf("/people/guardian-links/%s", link["id"]),
-				fmt.Sprintf(`{"authority":{"basis":"parental_authority","evidenceRef":%q,"validFrom":%q}}`, evidence, from(start, time.July, 1)),
+				fmt.Sprintf(`{"authority":{"basis":"legal_guardianship","document":"court_order","seenOn":%q,"validFrom":%q}}`, from(start, time.July, 1), from(start, time.July, 1)),
 				"If-Match", fmt.Sprintf(`"%v"`, link["version"]))
 			s.post(operator, unit, "/people/guardians/"+guardian+"/pin", fmt.Sprintf(`{"pin":%q,"pinConfirmation":%q}`, guardianPIN, guardianPIN))
 			entry := seededStudent{Name: names[0], Guardian: names[1], ID: student, guardian: guardian, authority: fmt.Sprint(verified["authorityId"])}

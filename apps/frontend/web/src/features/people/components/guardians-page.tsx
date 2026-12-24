@@ -3,6 +3,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { DataList, NameCell, type DataColumn } from "@cendekia/ui/components/data-list";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
+import { Segmented } from "@cendekia/ui/components/segmented";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -34,11 +35,12 @@ const columns: DataColumn[] = [
 
 function Directory({ unit, can }: { unit: string; can: GuardianAccess }) {
   const list = usePrivateList();
+  const [unverified, onlyUnverified] = useState(false);
   const [viewing, view] = useState<string>();
   const [last, setLast] = useState<string>();
   const query = useQuery({
-    queryKey: ["guardian-page", unit, list.token],
-    queryFn: () => guardians(unit, list.term, list.cursor),
+    queryKey: ["guardian-page", unit, list.token, unverified],
+    queryFn: () => guardians(unit, list.term, list.cursor, unverified),
     enabled: !viewing,
     placeholderData: keepPreviousData,
     gcTime: 0,
@@ -65,10 +67,28 @@ function Directory({ unit, can }: { unit: string; can: GuardianAccess }) {
           query={query}
           placeholder={m.family_search()}
           explain={guardianProblem}
+          filters={
+            can.change && (
+              <Segmented
+                label={m.authority_filter()}
+                value={unverified ? "unverified" : "all"}
+                onChange={(next) => {
+                  onlyUnverified(next === "unverified");
+                  list.restart();
+                }}
+                options={[
+                  { value: "all", label: m.authority_filter_all() },
+                  { value: "unverified", label: m.authority_filter_pending() },
+                ]}
+              />
+            )
+          }
           empty={
             list.term
               ? { title: m.family_no_results() }
-              : { title: m.family_none(), description: m.family_empty_next() }
+              : unverified
+                ? { title: m.authority_all_done(), description: m.authority_all_done_note() }
+                : { title: m.family_none(), description: m.family_empty_next() }
           }
         >
           {(items) => (

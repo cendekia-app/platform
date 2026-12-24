@@ -79,18 +79,21 @@ func (GuardianSummaryPage) SchemaDescription() string {
 }
 
 type GuardianLink struct {
-	ID              value.ID     `json:"id" format:"uuid" maxLength:"36"`
-	GuardianID      value.ID     `json:"guardianId" format:"uuid" maxLength:"36"`
-	GuardianName    *string      `json:"guardianName,omitempty" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
-	StudentID       value.ID     `json:"studentId" format:"uuid" maxLength:"36"`
-	StudentName     *string      `json:"studentName,omitempty" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
-	Relationship    Relationship `json:"relationship"`
-	IsPrimary       bool         `json:"isPrimary"`
-	StartedAt       time.Time    `json:"startedAt" format:"date-time"`
-	EndedAt         *time.Time   `json:"endedAt,omitempty" format:"date-time" nullable:"false"`
-	AuthorityStatus *string      `json:"authorityStatus,omitempty" enum:"unverified,verified,expired,revoked" nullable:"false" doc:"Authorised operators only."`
-	AuthorityID     *value.ID    `json:"authorityId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Authorised operators only."`
-	Version         int32        `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
+	ID                 value.ID     `json:"id" format:"uuid" maxLength:"36"`
+	GuardianID         value.ID     `json:"guardianId" format:"uuid" maxLength:"36"`
+	GuardianName       *string      `json:"guardianName,omitempty" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
+	StudentID          value.ID     `json:"studentId" format:"uuid" maxLength:"36"`
+	StudentName        *string      `json:"studentName,omitempty" maxLength:"150" pattern:"^[^\\x00-\\x1f\\x7f]*$" nullable:"false"`
+	Relationship       Relationship `json:"relationship"`
+	IsPrimary          bool         `json:"isPrimary"`
+	StartedAt          time.Time    `json:"startedAt" format:"date-time"`
+	EndedAt            *time.Time   `json:"endedAt,omitempty" format:"date-time" nullable:"false"`
+	AuthorityStatus    *string      `json:"authorityStatus,omitempty" enum:"unverified,verified,expired,revoked" nullable:"false" doc:"Authorised operators only."`
+	AuthorityID        *value.ID    `json:"authorityId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Authorised operators only."`
+	AuthorityDocument  *string      `json:"authorityDocument,omitempty" enum:"birth_certificate,family_card,court_order" nullable:"false" doc:"The original an operator saw. Authorised operators only."`
+	AuthorityCheckedAt *time.Time   `json:"authorityCheckedAt,omitempty" format:"date-time" nullable:"false" doc:"Authorised operators only."`
+	AuthorityUntil     *value.Date  `json:"authorityUntil,omitempty" format:"date" maxLength:"10" nullable:"false" doc:"Exclusive end date. Authorised operators only."`
+	Version            int32        `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
 }
 
 func (GuardianLink) SchemaDescription() string { return "A guardian's link to a student of this unit." }
@@ -178,14 +181,29 @@ func (r *LinkGuardianRequest) Resolve(_ huma.Context) []error {
 }
 
 type GuardianAuthority struct {
-	Basis       string                    `json:"basis" enum:"parental_authority,legal_guardianship"`
-	EvidenceRef value.ID                  `json:"evidenceRef" format:"uuid" maxLength:"36" doc:"Restricted reference to unit-held evidence."`
-	ValidFrom   value.Date                `json:"validFrom" format:"date" maxLength:"10"`
-	ValidUntil  server.PatchValue[string] `json:"validUntil,omitzero" format:"date" maxLength:"10" doc:"Exclusive end date."`
+	Basis       string                        `json:"basis" enum:"parental_authority,legal_guardianship"`
+	EvidenceRef server.PatchValue[value.ID]   `json:"evidenceRef,omitzero" format:"uuid" maxLength:"36" doc:"Restricted reference to unit-held evidence."`
+	Document    server.PatchValue[string]     `json:"document,omitzero" enum:"birth_certificate,family_card,court_order" doc:"The original the operator saw. A guardianship needs the court's order."`
+	SeenOn      server.PatchValue[value.Date] `json:"seenOn,omitzero" format:"date" maxLength:"10" doc:"The day the operator saw it."`
+	ValidFrom   value.Date                    `json:"validFrom" format:"date" maxLength:"10"`
+	ValidUntil  server.PatchValue[string]     `json:"validUntil,omitzero" format:"date" maxLength:"10" doc:"Exclusive end date."`
 }
 
 func (GuardianAuthority) SchemaDescription() string {
-	return "A verified basis for a guardian's legal authority over the child (FR-072)."
+	return "A verified basis for a guardian's legal authority over the child (FR-072), resting on held evidence or on an original the operator saw."
+}
+
+// TransformSchema publishes the two kinds of proof as closed branches.
+func (*GuardianAuthority) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
+	seen := selector(s, "document", "evidenceRef")
+	seen.Required = append(seen.Required, "seenOn")
+	s.OneOf = []*huma.Schema{seen, selector(s, "evidenceRef", "document", "seenOn")}
+	return s
+}
+
+// proven mirrors those branches for the request decoder.
+func (a *GuardianAuthority) proven() bool {
+	return (a.EvidenceRef.Value != nil) != (a.Document.Value != nil) && (a.Document.Value != nil) == (a.SeenOn.Value != nil)
 }
 
 type UpdateGuardianLinkRequest struct {
@@ -214,6 +232,9 @@ func (*UpdateGuardianLinkRequest) TransformSchema(_ huma.Registry, s *huma.Schem
 func (r *UpdateGuardianLinkRequest) Resolve(_ huma.Context) []error {
 	if r.Authority.Value != nil && r.RevokeAuthority.Value != nil {
 		return []error{&huma.ErrorDetail{Location: "body", Message: "Pilih tetapkan atau cabut kewenangan, bukan keduanya"}}
+	}
+	if a := r.Authority.Value; a != nil && !a.proven() {
+		return []error{&huma.ErrorDetail{Location: "body.authority", Message: "Pilih dokumen dan isi tanggal melihatnya"}}
 	}
 	return nil
 }
