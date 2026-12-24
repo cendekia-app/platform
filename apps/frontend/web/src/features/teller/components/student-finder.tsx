@@ -10,12 +10,12 @@ import { QrCodeIcon, UserIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 
 import { errorMessage } from "~/api/errors";
+import { CodeCamera } from "~/components/desk/code-camera";
+import { scannedCode } from "~/lib/card-code";
 
 import { useScanCard } from "../hooks/use-live-desk";
-import { scannedCode } from "../model/card-code";
 import type { DeskStudent } from "../model/teller-deposit-repository";
 import { tellerProblemOf } from "../model/teller-problem";
-import { CardCamera } from "./card-camera";
 
 const userIcon = <UserIcon />;
 const SHOWN = 8;
@@ -120,7 +120,9 @@ export function StudentFinder({
           </p>
         )}
         {camera && (
-          <CardCamera
+          <CodeCamera
+            label={m.teller_scan()}
+            accept={scannedCode}
             onRead={lookup}
             onDenied={() => refuse(m.teller_camera_denied())}
             onClose={() => setCamera(false)}

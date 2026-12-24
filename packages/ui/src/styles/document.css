@@ -91,6 +91,31 @@
   font-size: 6pt;
   color: #4b5563;
 }
+/* Labels for the spines and covers of books, three in a row and eight rows on A4. */
+@utility doc-a4-labels {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 10mm;
+  display: grid;
+  grid-template-columns: repeat(3, 63mm);
+  grid-auto-rows: 34mm;
+  justify-content: center;
+  align-content: start;
+}
+@utility doc-label {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  overflow: hidden;
+  padding: 3mm;
+  outline: 0.2mm dashed #9ca3af;
+  outline-offset: -0.1mm;
+  break-inside: avoid;
+}
+@utility doc-label-qr {
+  width: 22mm;
+  height: 22mm;
+}
 @utility doc-f4 {
   width: 215mm;
   min-height: 330mm;
@@ -381,7 +406,7 @@
     min-height: 0;
     padding: 0;
   }
-  body.doc-printing .doc-print .doc-a4-cards {
+  body.doc-printing .doc-print :is(.doc-a4-cards, .doc-a4-labels) {
     page: doc-a4-cards;
     width: auto;
     min-height: 0;

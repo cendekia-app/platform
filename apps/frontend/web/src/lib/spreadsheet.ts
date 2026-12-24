@@ -77,11 +77,12 @@ export async function readTable(file: File): Promise<Cell[][]> {
 /** ExcelJS's number for a formula cell; its enum would load the library with the page. */
 const FORMULA = 6;
 
-/** Excel on Indonesian Windows writes semicolons, because the comma is the decimal mark. */
+/** Excel on Indonesian Windows writes semicolons, because the comma is the decimal mark. Copied cells come with tabs. */
 export function fromCsv(text: string): string[][] {
   const body = text.replace(/^\uFEFF/, "");
   const head = body.slice(0, body.search(/[\r\n]|$/));
-  const mark = head.split(";").length > head.split(",").length ? ";" : ",";
+  const semicolons = head.split(";").length > head.split(",").length;
+  const mark = head.includes("\t") ? "\t" : semicolons ? ";" : ",";
   const rows: string[][] = [[""]];
   let quoted = false;
   for (let i = 0; i < body.length; i++) {

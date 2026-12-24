@@ -1,4 +1,3 @@
-import { ApiError } from "@cendekia/api-client";
 import type {
   CreateGuardianRequest,
   FirstLink,
@@ -14,6 +13,7 @@ import {
 } from "@cendekia/contracts/people";
 import { m } from "@cendekia/i18n/messages";
 
+import { problemCode } from "~/api/errors";
 import { phoneNumber } from "~/lib/phone";
 
 import { studentProblem } from "./student-status";
@@ -130,8 +130,6 @@ const refusals: Record<string, () => string> = {
   "student-has-account": m.student_account_exists,
   "rate-limited": m.family_limited,
 };
-export const problemCode = (error: unknown) =>
-  error instanceof ApiError ? error.type?.split("/").pop() : undefined;
 
 /** Explains a refusal in the app's own words; the server's text is never repeated. */
 export function guardianProblem(error: unknown): string {

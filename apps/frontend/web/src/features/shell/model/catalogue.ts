@@ -1924,7 +1924,9 @@ export const sections: readonly Section[] = [
         label: m.nav_catalogue,
         icon: BooksIcon,
         route: "/library/catalog",
-        permission: "library.catalog",
+        permission: "library.book",
+        flag: "library.circulation",
+        classScoped: false,
         lenses: ["kelola"],
       },
       {
@@ -1932,7 +1934,9 @@ export const sections: readonly Section[] = [
         label: m.nav_circulation,
         icon: ArrowsLeftRightIcon,
         route: "/library/circulation",
-        permission: "library.circulation",
+        permission: "library.loan",
+        flag: "library.circulation",
+        classScoped: false,
         lenses: ["kelola"],
       },
       {
