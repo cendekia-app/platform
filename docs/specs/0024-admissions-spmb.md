@@ -82,7 +82,7 @@ the first visit to the class list, and at any moment the principal sees how many
 
 - BR-001: Offered, accepted and enrolled applications together never exceed the seats of the wave.
 - BR-002: One person never both proposes and approves the same decision, or prepares and opens the same wave.
-- BR-003: `registered` ranks by registration number, `age` by the oldest birth date, `score` by the highest score.
+- BR-003: `registered` ranks by the time the family applied (0039/BR-002), `age` by the oldest birth date, `score` by the highest score.
   Payment, kinship and internal IDs never rank anyone.
 - BR-004: The consent covers admission only.
 - BR-005: The guardian's phone is stored encrypted.
@@ -225,10 +225,7 @@ first, then its applications by number.
 
 ## Part two: families register themselves
 
-A public page per unit with the open waves, contact confirmation by code, a form a family can come back to, uploads
-to private storage, and the outcome in private. It needs a decision on the message provider, Turnstile, and a privacy
-assessment (EP-18), so it is specified when those exist. The earlier draft of this spec (5 December 2026, in the git
-history) holds the detailed threat analysis to start from.
+Built as [0039](0039-online-admissions.md), with a code on the screen instead of a message provider.
 
 ## Open Questions
 
