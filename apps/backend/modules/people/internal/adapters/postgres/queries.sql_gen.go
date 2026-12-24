@@ -596,7 +596,7 @@ func (q *Queries) Student(ctx context.Context, arg StudentParams) (StudentRow, e
 }
 
 const studentDirectory = `-- name: StudentDirectory :many
-SELECT id, unit_id, foundation_id, full_name, nis, nisn, status, status_since, birth_date
+SELECT id, unit_id, foundation_id, full_name, nis, nisn, status, status_since, birth_date, birth_place
 FROM student WHERE unit_id = $1 AND id = ANY($2::uuid[])
 ORDER BY array_position($2::uuid[], id)
 `
@@ -616,6 +616,7 @@ type StudentDirectoryRow struct {
 	Status       string
 	StatusSince  pgtype.Date
 	BirthDate    pgtype.Date
+	BirthPlace   pgtype.Text
 }
 
 func (q *Queries) StudentDirectory(ctx context.Context, arg StudentDirectoryParams) ([]StudentDirectoryRow, error) {
@@ -637,6 +638,7 @@ func (q *Queries) StudentDirectory(ctx context.Context, arg StudentDirectoryPara
 			&i.Status,
 			&i.StatusSince,
 			&i.BirthDate,
+			&i.BirthPlace,
 		); err != nil {
 			return nil, err
 		}

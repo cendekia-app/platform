@@ -627,6 +627,12 @@ These grants activate only with the requesting release and its feature and scope
 | `affairs.club.update` | Release v0.7.0, for 0042 | Y | — | — | own | own | Y | — | — | Clubs they coach |
 | `affairs.counselling.read` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
 | `affairs.counselling.update` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
+| `administration.letter.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Outgoing and incoming letters |
+| `administration.letter.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Drafts and incoming letters |
+| `administration.letter.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Returns, numbers or voids a letter |
+| `administration.graduation.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Every pupil of the graduating classes |
+| `administration.graduation.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Decisions, marks and diploma numbers |
+| `administration.graduation.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Issues or reopens a graduation |
 
 ## Contract
 

@@ -50,6 +50,25 @@ func (i intake) Receive(ctx context.Context, in Incoming) (int, error) {
 	return i.service.Receive(ctx, in)
 }
 
+// IssuedScore is one subject of an issued report card.
+type IssuedScore = application.IssuedScore
+
+// IssuedScores serves graduation documents (0043). The caller checks who may read them and records the read.
+type IssuedScores interface {
+	// IssuedScores answers the latest revision of every report card, newest semester first and in report order. Subjects
+	// without a score are left out.
+	IssuedScores(ctx context.Context, students []value.ID) (map[value.ID][]IssuedScore, error)
+}
+
+type issued struct{ service *application.Service }
+
+func (i issued) IssuedScores(ctx context.Context, students []value.ID) (map[value.ID][]IssuedScore, error) {
+	if i.service == nil {
+		return nil, domain.ErrUnavailable
+	}
+	return i.service.IssuedScores(ctx, students)
+}
+
 // Taught is one subject of a class with its teacher.
 type Taught struct{ ID, SchoolYear, Class, Subject, Staff value.ID }
 

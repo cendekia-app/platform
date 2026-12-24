@@ -61,7 +61,7 @@ register of a pupil prints from the records the school keeps anyway.
 
 ### Graduation
 
-- FR-006: When an operator or principal opens the graduation of a school year, administration shall list the pupils of the chosen
+- FR-006: The day of the decision sets the school year. When an operator or principal opens its graduation, administration shall list the pupils of the chosen
   classes on the day of the decision, with the subjects and marks entered so far.
 - FR-007: When asked to fill marks from report cards, administration shall set the average of every issued card per subject and pupil,
   and shall leave a subject without marks empty.
@@ -120,6 +120,7 @@ Base `/api/v1/administration`. Changes take `If-Match`; creations take `Idempote
 | `listGraduations`      | GET /graduations                                | `administration.graduation.read`    | 200     | —                                                     | FR-006         |
 | `createGraduation`     | POST /graduations                               | `administration.graduation.update`  | 201     | `administration-year-taken`, `not-found`              | FR-006         |
 | `getGraduation`        | GET /graduations/{graduationId}                 | `administration.graduation.read`    | 200     | `not-found`                                           | FR-006         |
+| `getPupilGraduation`   | GET /pupils/{studentId}/graduation              | `administration.graduation.read`    | 200     | —                                                     | FR-012         |
 | `updateGraduation`     | PUT /graduations/{graduationId}                 | `administration.graduation.update`  | 200     | `administration-state`                                | FR-006         |
 | `averageReportCards`   | GET /graduations/{graduationId}/report-averages | `administration.graduation.update`  | 200     | `not-found`                                           | FR-007         |
 | `submitGraduation`     | POST /graduations/{graduationId}/submission     | `administration.graduation.update`  | 200     | `administration-state`, `administration-incomplete`   | FR-009         |

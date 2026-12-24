@@ -2,6 +2,7 @@ package org
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -40,6 +41,47 @@ type Letterhead struct {
 	LogoKey                        string     // object storage key, empty when no logo
 	LogoType                       string     // "image/png" or "image/jpeg"
 	Officials                      []Official // in effect on the requested date, ordered by position
+}
+
+// SchoolNumber is the NPSN, or the NSM of a school without one.
+func (l Letterhead) SchoolNumber() string {
+	if l.Unit.NPSN == "" {
+		return l.Unit.NSM
+	}
+	return l.Unit.NPSN
+}
+
+// Principal names who signs, with the staff number that prints under the name. Both are empty when none is recorded.
+func (l Letterhead) Principal() (name, number string) {
+	for _, o := range l.Officials {
+		if o.Position == "principal" {
+			return o.Name, StaffNumber(o.IdentifierKind, o.IdentifierValue)
+		}
+	}
+	return "", ""
+}
+
+// Place is the regency or city of the address, without the word that says which it is. Documents print it before the date.
+func (l Letterhead) Place() string {
+	if len(l.AddressLines) == 0 {
+		return ""
+	}
+	// The last line reads "regency, province postal code".
+	name, _, _ := strings.Cut(l.AddressLines[len(l.AddressLines)-1], ",")
+	for _, kind := range [...]string{"Kabupaten ", "Kab. ", "Kota "} {
+		if rest, ok := strings.CutPrefix(name, kind); ok {
+			return rest
+		}
+	}
+	return name
+}
+
+// StaffNumber is a staff number as it prints, "NIP. 197001011995121001". It is empty without one.
+func StaffNumber(kind, number string) string {
+	if kind == "" || number == "" {
+		return ""
+	}
+	return strings.ToUpper(kind) + ". " + number
 }
 
 type FoundationContacts struct {

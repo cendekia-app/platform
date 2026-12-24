@@ -492,4 +492,10 @@ var matrix = []Grant{
 	{Permission: "affairs.club.update", Spec: "0042", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Clubs they coach"},
 	{Permission: "affairs.counselling.read", Spec: "0042", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Staff with the position counselor only"},
 	{Permission: "affairs.counselling.update", Spec: "0042", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Staff with the position counselor only"},
+	{Permission: "administration.letter.read", Spec: "0043", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Outgoing and incoming letters"},
+	{Permission: "administration.letter.update", Spec: "0043", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Drafts and incoming letters"},
+	{Permission: "administration.letter.approve", Spec: "0043", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Returns, numbers or voids a letter"},
+	{Permission: "administration.graduation.read", Spec: "0043", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Every pupil of the graduating classes"},
+	{Permission: "administration.graduation.update", Spec: "0043", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Decisions, marks and diploma numbers"},
+	{Permission: "administration.graduation.approve", Spec: "0043", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Issues or reopens a graduation"},
 }

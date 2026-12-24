@@ -447,6 +447,32 @@ func (s *Service) Cards(ctx context.Context, class, semester value.ID) ([]d.Card
 	return out, s.School.Seen(ctx, "listClassCards", seen)
 }
 
+// IssuedScore is one subject of an issued report card.
+type IssuedScore struct {
+	Subject string
+	Score   int32
+}
+
+// IssuedScores answers what pupils scored on their issued report cards, newest semester first.
+func (s *Service) IssuedScores(ctx context.Context, students []value.ID) (map[value.ID][]IssuedScore, error) {
+	var cards []d.Card
+	if err := s.Store.Within(ctx, false, func(tx Session) (err error) {
+		cards, err = tx.IssuedCards(ctx, students)
+		return err
+	}); err != nil {
+		return nil, err
+	}
+	out := make(map[value.ID][]IssuedScore, len(students))
+	for _, c := range cards {
+		for _, line := range c.Content.Subjects {
+			if line.Score != nil {
+				out[c.Student] = append(out[c.Student], IssuedScore{Subject: line.Name, Score: *line.Score})
+			}
+		}
+	}
+	return out, nil
+}
+
 // PupilCards lists what a pupil was issued, newest semester first.
 func (s *Service) PupilCards(ctx context.Context, student value.ID) ([]d.Card, error) {
 	if _, err := s.School.Caller(ctx); err != nil {

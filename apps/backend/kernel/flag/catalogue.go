@@ -62,6 +62,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "exam.paper_exams", Module: "exam", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Question bank and exams on paper"},
 		{Key: "learning.class_work", Module: "learning", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Lesson plans, materials and assignments"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
+		{Key: "administration.office", Module: "administration", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Letters with numbers and approval, and graduation documents"},
 		{Key: "affairs.student_life", Module: "affairs", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "School rules, conduct reports, achievements and clubs"},
 		{Key: "affairs.counselling", Module: "affairs", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Counselling notes for counsellors, after the DPIA"},
 		{Key: "billing.subscription_invoices", Module: "billing", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Cendekia bills the foundation for the months its units used"},
