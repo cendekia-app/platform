@@ -96,7 +96,7 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => (
 function Heard({ deposit: d }: { deposit: Deposit }) {
   const facts = [
     kindName[d.kind](),
-    ...(d.kind === "earlier" ? [] : [fluencyName[d.fluency]()]),
+    ...(d.kind === "earlier" ? [] : [fluencyName[d.fluency]().toLocaleLowerCase()]),
     shortDay(d.heardOn),
   ];
   return <Line title={passageText(d.first, d.last)} facts={facts} note={d.note} />;

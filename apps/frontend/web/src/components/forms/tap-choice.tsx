@@ -23,7 +23,7 @@ export function TapChoice<T extends string>({
         {label}
         {of && <span className="sr-only"> {of}</span>}
       </legend>
-      <div className="grid grid-cols-3 gap-0.5 rounded-md bg-muted p-0.5 ring-hairline">
+      <div className="grid auto-cols-fr grid-flow-col gap-0.5 rounded-md bg-muted p-0.5 ring-hairline">
         {options.map((option) => {
           const picked = option.value === value;
           return (

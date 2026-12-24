@@ -16,7 +16,7 @@ const surahOptions = surahs.map(({ number, name }) => ({
   hint: formatNumber(number),
 }));
 
-/** From which verse to which verse, or a whole juz in one choice. */
+/** From which verse to which verse. */
 export function PassageFields({
   value,
   onChange,
@@ -25,11 +25,28 @@ export function PassageFields({
 }: {
   value: Passage;
   onChange: (value: Passage) => void;
-  juz: readonly JuzSpan[];
+  /** Offers a whole juz in one choice, where one is commonly recited. */
+  juz?: readonly JuzSpan[];
   errors: Readonly<Record<string, string>>;
 }) {
   return (
     <>
+      {juz && (
+        <Field label={m.thf_whole_juz()}>
+          <Select
+            value={wholeJuz(value, juz)}
+            placeholder={m.thf_whole_juz_pick()}
+            onValueChange={(picked) => {
+              const span = juz.find((one) => String(one.juz) === picked);
+              if (span) onChange({ first: span.first, last: span.last });
+            }}
+            options={juz.map((span) => ({
+              value: String(span.juz),
+              label: m.hafalan_juz_number({ number: formatNumber(span.juz) }),
+            }))}
+          />
+        </Field>
+      )}
       <End
         label={m.thf_from()}
         name="first"
@@ -46,20 +63,6 @@ export function PassageFields({
         onSurah={(surah) => onChange({ ...value, last: { surah, ayah: undefined } })}
         onAyah={(ayah) => onChange({ ...value, last: { ...value.last, ayah } })}
       />
-      <Field label={m.thf_whole_juz()}>
-        <Select
-          value={wholeJuz(value, juz)}
-          placeholder={m.thf_whole_juz_pick()}
-          onValueChange={(picked) => {
-            const span = juz.find((one) => String(one.juz) === picked);
-            if (span) onChange({ first: span.first, last: span.last });
-          }}
-          options={juz.map((span) => ({
-            value: String(span.juz),
-            label: m.hafalan_juz_number({ number: formatNumber(span.juz) }),
-          }))}
-        />
-      </Field>
     </>
   );
 }

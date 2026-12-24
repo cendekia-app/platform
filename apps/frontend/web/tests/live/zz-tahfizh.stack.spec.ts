@@ -121,7 +121,7 @@ for (const { width, group, other, guardian: role } of journeys) {
     await shot(teacher, "06-ujian");
     await gallery(teacher, width, "ujian");
     await sheet.getByRole("button", { name: "Catat ujian juz" }).click();
-    await expect(sheet.getByText(/^Nilai 92/)).toBeVisible();
+    await expect(sheet.getByText(/nilai 92/)).toBeVisible();
     await shot(teacher, "07-hafalan-murid");
     await gallery(teacher, width, "hafalan-murid");
 
@@ -145,7 +145,7 @@ for (const { width, group, other, guardian: role } of journeys) {
     const card = guardian.getByRole("region", { name: "Hafalan" });
     await expect(card).toContainText("Al-Mulk 1–11");
     await expect(card).toContainText("Perbaiki mad pada ayat 3.");
-    await expect(card).toContainText("Lulus, Nilai 92");
+    await expect(card).toContainText("Lulus, nilai 92");
     await expect(card).not.toContainText("Al-Mulk 12");
     await expect(card).not.toContainText("Salah memilih");
     await nobodyElse(guardian, child!.name);

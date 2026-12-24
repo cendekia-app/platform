@@ -61,7 +61,7 @@ export function ExamList({
               {exam.passed ? m.hafalan_passed() : m.hafalan_failed()}
             </Badge>
           }
-          lines={[m.hafalan_mark({ mark: formatNumber(exam.mark) }), shortDay(exam.heldOn)]}
+          lines={[shortDay(exam.heldOn), m.hafalan_mark({ mark: formatNumber(exam.mark) })]}
           record={exam}
           onVoid={onVoid && (() => onVoid({ kind: "exam", id: exam.id }))}
         />

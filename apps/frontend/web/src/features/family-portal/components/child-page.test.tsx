@@ -477,8 +477,8 @@ it("shows how far the child is and what the teacher heard", async () => {
   await screen.findByRole("region", { name: "Hafalan" });
   const card = part("Hafalan");
   expect(card.getByText("Al-Mulk 1–11")).toBeVisible();
-  expect(card.getByText("Hafalan baru, Kurang lancar, Jumat, 8 Jan 2027")).toBeVisible();
+  expect(card.getByText("Hafalan baru, kurang lancar, Jumat, 8 Jan 2027")).toBeVisible();
   expect(card.getByText("Selesai: 30")).toBeVisible();
   expect(card.getByText("2 juz sampai 20 Juni 2027")).toBeVisible();
-  expect(card.getByText(/^Lulus, Nilai 92/)).toBeVisible();
+  expect(card.getByText(/^Lulus, nilai 92/)).toBeVisible();
 });

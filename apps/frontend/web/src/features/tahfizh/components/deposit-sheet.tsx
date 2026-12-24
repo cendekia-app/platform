@@ -111,7 +111,7 @@ export function DepositSheet({
           </div>
           <PassageFields
             value={passage}
-            juz={juz}
+            juz={kind === "new" ? undefined : juz}
             errors={errors}
             onChange={(next) => {
               setPassage(next);
