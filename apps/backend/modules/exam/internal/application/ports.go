@@ -1,0 +1,175 @@
+// Package application takes a question from the bank to a mark in the grade book.
+package application
+
+import (
+	"context"
+	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	d "github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
+)
+
+// Permissions the service checks for reach: a principal reads everything, a teacher their own.
+const (
+	ReadQuestions = "exam.question.read"
+	ReadPapers    = "exam.paper.read"
+	ReadResults   = "exam.result.read"
+)
+
+// Person is the signed-in caller. All means the permission covers the whole unit.
+type Person struct {
+	Account, Staff value.ID
+	All            bool
+	At             time.Time
+}
+
+// Teaching is one subject of a class with its teacher.
+type Teaching struct{ ID, SchoolYear, Class, Subject, Staff value.ID }
+
+type TeachingFilter struct{ ID, Year, Staff value.ID }
+
+// Term is a semester with the names of the classes of its year.
+type Term struct {
+	ID, SchoolYear value.ID
+	First, Last    value.Date
+	Classes        map[value.ID]string
+}
+
+type Pupil struct {
+	ID        value.ID
+	Name, NIS string
+}
+
+// Marks go to the grade book as one assessment, named by the sitting they come from.
+type Marks struct {
+	Source, Teaching, Semester value.ID
+	Title, Topic, Kind         string
+	Weight                     int32
+	Scores                     map[value.ID]int32
+}
+
+// School is what exam asks of the modules that own people, classes, subjects and the grade book.
+type School interface {
+	// Caller is the signed-in person, or ErrOff when the unit does not use exams.
+	Caller(ctx context.Context, permission string) (Person, error)
+	Teaching(ctx context.Context, f TeachingFilter) ([]Teaching, error)
+	Term(ctx context.Context, semester value.ID) (Term, error)
+	// Pupils lists a class by name.
+	Pupils(ctx context.Context, class value.ID, on value.Date) ([]Pupil, error)
+	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
+	// Send returns how many marks the grade book took.
+	Send(ctx context.Context, m Marks) (int, error)
+	// Seen records that the caller read these pupils' answers.
+	Seen(ctx context.Context, operation string, pupils []value.ID) error
+}
+
+// Change is one audited write. It never carries a question, name, answer or mark.
+type Change struct {
+	Action, Target string
+	ID             value.ID
+	Fields         map[string]any
+}
+
+// QuestionFilter selects questions the caller may read; zero values do not filter. Subjects are those the caller
+// teaches: shared questions are read there.
+type QuestionFilter struct {
+	Reader       Person
+	Subjects     []value.ID
+	IDs          []value.ID
+	Subject      value.ID
+	Grade, Kind  string
+	Search       string
+	Mine         bool
+	Archived     bool
+	Before       value.ID
+	Limit        int
+	WithArchived bool // for reading by ID
+}
+
+type PaperFilter struct {
+	Reader   Person
+	Subjects []value.ID
+	ID       value.ID
+	Before   value.ID
+	Limit    int
+	Lock     bool
+}
+
+// Progress counts the pupils of a sitting with anything recorded.
+type Progress struct {
+	d.Sitting
+	Started int32
+}
+
+type Session interface {
+	Questions(ctx context.Context, f QuestionFilter) ([]d.Question, error)
+	// AddQuestions reports false when the key was used before.
+	AddQuestions(ctx context.Context, rows []d.Question, key string) (bool, error)
+	QuestionsByKey(ctx context.Context, author value.ID, key string) ([]d.Question, error)
+	SaveQuestion(ctx context.Context, q d.Question) error
+
+	// Papers come without their items.
+	Papers(ctx context.Context, f PaperFilter) ([]d.Paper, error)
+	AddPaper(ctx context.Context, p d.Paper, key string) (bool, error)
+	PaperByKey(ctx context.Context, author value.ID, key string) (d.Paper, error)
+	Items(ctx context.Context, paper value.ID) ([]d.Item, error)
+	SavePaper(ctx context.Context, p *d.Paper) error
+	// SaveItems replaces the questions of a draft.
+	SaveItems(ctx context.Context, p d.Paper) error
+	// Freeze copies the questions into the paper, or takes the copies away again.
+	Freeze(ctx context.Context, p d.Paper, on bool) error
+	RemovePaper(ctx context.Context, id value.ID) error
+
+	Sittings(ctx context.Context, papers []value.ID) ([]Progress, error)
+	// Sitting locks the row for a write.
+	Sitting(ctx context.Context, id value.ID, lock bool) (d.Sitting, error)
+	AddSitting(ctx context.Context, s d.Sitting) (bool, error)
+	RemoveSitting(ctx context.Context, id value.ID) error
+	SaveSitting(ctx context.Context, s *d.Sitting) error
+	Results(ctx context.Context, sitting value.ID) (map[value.ID]d.Result, error)
+	SaveResults(ctx context.Context, sitting value.ID, changes []PupilAnswers) error
+	Record(ctx context.Context, c Change) error
+}
+
+type Store interface {
+	Within(ctx context.Context, write bool, fn func(Session) error) error
+}
+
+type Service struct {
+	School School
+	Store  Store
+}
+
+// teaches lists the subjects the caller teaches now.
+func (s *Service) teaches(ctx context.Context, me Person) ([]value.ID, error) {
+	if me.Staff == (value.ID{}) {
+		return nil, nil
+	}
+	rows, err := s.School.Teaching(ctx, TeachingFilter{Staff: me.Staff})
+	if err != nil {
+		return nil, err
+	}
+	var out []value.ID
+	for _, r := range rows {
+		out = append(out, r.Subject)
+	}
+	return out, nil
+}
+
+// reader is the caller with the subjects in which they read what colleagues share.
+func (s *Service) reader(ctx context.Context, permission string) (Person, []value.ID, error) {
+	me, err := s.School.Caller(ctx, permission)
+	if err != nil {
+		return me, nil, err
+	}
+	subjects, err := s.teaches(ctx, me)
+	return me, subjects, err
+}
+
+func (s *Service) writer(ctx context.Context, permission string) (Person, []value.ID, error) {
+	me, subjects, err := s.reader(ctx, permission)
+	if err == nil && me.Staff == (value.ID{}) {
+		return me, nil, d.ErrNoStaff
+	}
+	return me, subjects, err
+}

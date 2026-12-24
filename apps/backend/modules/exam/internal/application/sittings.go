@@ -1,0 +1,384 @@
+package application
+
+import (
+	"context"
+	"slices"
+	"strings"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	d "github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
+)
+
+// AnswerRow is one pupil in a sitting.
+type AnswerRow struct {
+	Pupil  Pupil
+	Result d.Result
+	Mark   *int32
+	Done   bool
+}
+
+// AnswerSheet is a class with its paper and every pupil.
+type AnswerSheet struct {
+	SittingLine
+	Paper d.Paper
+	Rows  []AnswerRow
+}
+
+// AnswerChange clears what is recorded for an item when both the answer and the points are absent.
+type AnswerChange struct {
+	Item   int // place on the paper, from 1
+	Answer *string
+	Points *int32
+}
+
+// PupilChange is what a teacher typed for one pupil.
+type PupilChange struct {
+	Student value.ID
+	Absent  bool
+	Answers []AnswerChange
+}
+
+// PupilAnswers is a change that passed the rules of the paper.
+type PupilAnswers struct {
+	Student value.ID
+	Absent  bool
+	Save    []d.Response
+	Clear   []value.ID
+}
+
+// AddSitting gives a final paper to a class. The same class again returns its sitting.
+func (s *Service) AddSitting(ctx context.Context, paper, teaching, semester value.ID, on value.Date) (AnswerSheet, bool, error) {
+	me, subjects, err := s.writer(ctx, ReadPapers)
+	if err != nil {
+		return AnswerSheet{}, false, err
+	}
+	term, err := s.School.Term(ctx, semester)
+	if err != nil {
+		return AnswerSheet{}, false, err
+	}
+	found, err := s.School.Teaching(ctx, TeachingFilter{ID: teaching, Year: term.SchoolYear, Staff: me.Staff})
+	if err != nil {
+		return AnswerSheet{}, false, err
+	}
+	if len(found) != 1 || teaching == (value.ID{}) {
+		return AnswerSheet{}, false, d.ErrClass
+	}
+	if on.Before(term.First) || term.Last.Before(on) {
+		return AnswerSheet{}, false, &d.FieldError{Field: "body.heldOn", Message: "Tanggal ujian di luar semester ini"}
+	}
+	row := d.Sitting{ID: value.NewID(), Paper: paper, Teaching: teaching, Class: found[0].Class, Semester: semester, HeldOn: on, Version: 1}
+	replay := false
+	err = s.Store.Within(ctx, true, func(tx Session) error {
+		p, err := load(ctx, tx, me, subjects, paper, true)
+		if err != nil {
+			return err
+		}
+		if p.Subject != found[0].Subject {
+			return d.ErrClass
+		}
+		if p.Status != d.Final {
+			return d.ErrState
+		}
+		added, err := tx.AddSitting(ctx, row)
+		if err != nil {
+			return err
+		}
+		if added {
+			return tx.Record(ctx, Change{Action: "exam.sitting.create", Target: "exam.sitting", ID: row.ID, Fields: map[string]any{"heldOn": on.String()}})
+		}
+		replay = true
+		rows, err := tx.Sittings(ctx, []value.ID{paper})
+		for _, r := range rows {
+			if r.Teaching == teaching {
+				row = r.Sitting
+			}
+		}
+		return err
+	})
+	if err != nil {
+		return AnswerSheet{}, false, err
+	}
+	out, err := s.Sitting(ctx, row.ID)
+	return out, replay, err
+}
+
+// open finds a sitting the caller may read, with the pupils of the class on the day.
+func (s *Service) open(ctx context.Context, id value.ID, own bool) (Person, AnswerSheet, []Pupil, error) {
+	var sheet AnswerSheet
+	me, err := s.School.Caller(ctx, ReadResults)
+	if err != nil {
+		return me, sheet, nil, err
+	}
+	var row d.Sitting
+	if err := s.Store.Within(ctx, false, func(tx Session) (e error) {
+		row, e = tx.Sitting(ctx, id, false)
+		return e
+	}); err != nil {
+		return me, sheet, nil, err
+	}
+	sheet.Sitting = row
+	if me.Staff != (value.ID{}) {
+		mine, err := s.School.Teaching(ctx, TeachingFilter{ID: row.Teaching, Staff: me.Staff})
+		if err != nil {
+			return me, sheet, nil, err
+		}
+		sheet.Mine = len(mine) == 1
+	}
+	if !sheet.Mine && (own || !me.All) {
+		return me, sheet, nil, d.ErrNotFound
+	}
+	term, err := s.School.Term(ctx, row.Semester)
+	if err != nil {
+		return me, sheet, nil, err
+	}
+	sheet.ClassName = term.Classes[row.Class]
+	pupils, err := s.School.Pupils(ctx, row.Class, row.HeldOn)
+	return me, sheet, pupils, err
+}
+
+func (sheet *AnswerSheet) load(ctx context.Context, tx Session, me Person, pupils []Pupil, lock bool) error {
+	// The sitting itself gave access, also to a paper that is no longer shared.
+	me.All = true
+	paper, err := load(ctx, tx, me, nil, sheet.Sitting.Paper, lock)
+	if err != nil {
+		return err
+	}
+	results, err := tx.Results(ctx, sheet.Sitting.ID)
+	if err != nil {
+		return err
+	}
+	sheet.Paper, sheet.Started = paper, int32(len(results)) //nolint:gosec // At most the pupils of a class.
+	sheet.Rows = make([]AnswerRow, len(pupils))
+	for i, p := range pupils {
+		r := results[p.ID]
+		r.Student = p.ID
+		sheet.Rows[i] = AnswerRow{Pupil: p, Result: r, Mark: paper.Mark(r), Done: paper.Complete(r)}
+	}
+	return nil
+}
+
+func pupilIDs(pupils []Pupil) []value.ID {
+	out := make([]value.ID, len(pupils))
+	for i, p := range pupils {
+		out[i] = p.ID
+	}
+	return out
+}
+
+// Sitting opens the answers of a class.
+func (s *Service) Sitting(ctx context.Context, id value.ID) (AnswerSheet, error) {
+	me, sheet, pupils, err := s.open(ctx, id, false)
+	if err != nil {
+		return sheet, err
+	}
+	if err := s.Store.Within(ctx, false, func(tx Session) error { return sheet.load(ctx, tx, me, pupils, false) }); err != nil {
+		return sheet, err
+	}
+	return sheet, s.School.Seen(ctx, "getExamSitting", pupilIDs(pupils))
+}
+
+// write runs one change on the caller's own sitting at the version they read.
+func (s *Service) write(ctx context.Context, id value.ID, version int32, fn func(tx Session, sheet *AnswerSheet) (Change, error)) (AnswerSheet, error) {
+	me, sheet, pupils, err := s.open(ctx, id, true)
+	if err != nil {
+		return sheet, err
+	}
+	err = s.Store.Within(ctx, true, func(tx Session) error {
+		if sheet.Sitting, err = tx.Sitting(ctx, id, true); err != nil {
+			return err
+		}
+		if sheet.Version != version {
+			return &d.VersionError{Current: sheet.Version}
+		}
+		// A paper cannot be opened again while answers are being saved.
+		if err := sheet.load(ctx, tx, me, pupils, true); err != nil {
+			return err
+		}
+		c, err := fn(tx, &sheet)
+		if err != nil {
+			return err
+		}
+		c.Target, c.ID = "exam.sitting", id
+		return tx.Record(ctx, c)
+	})
+	return sheet, err
+}
+
+// DiscardSitting takes a paper back from a class without answers.
+func (s *Service) DiscardSitting(ctx context.Context, id value.ID, version int32) error {
+	_, err := s.write(ctx, id, version, func(tx Session, sheet *AnswerSheet) (Change, error) {
+		if sheet.Started > 0 {
+			return Change{}, d.ErrHasAnswers
+		}
+		return Change{Action: "exam.sitting.discard"}, tx.RemoveSitting(ctx, id)
+	})
+	return err
+}
+
+// SaveAnswers records what a teacher typed and marks what has a key.
+func (s *Service) SaveAnswers(ctx context.Context, id value.ID, version int32, changes []PupilChange) (AnswerSheet, error) {
+	me, err := s.School.Caller(ctx, ReadResults)
+	if err != nil {
+		return AnswerSheet{}, err
+	}
+	return s.write(ctx, id, version, func(tx Session, sheet *AnswerSheet) (Change, error) {
+		if sheet.Paper.Status != d.Final {
+			return Change{}, d.ErrState
+		}
+		rows := make([]PupilAnswers, 0, len(changes))
+		answers := 0
+		for i, c := range changes {
+			here := slices.ContainsFunc(sheet.Rows, func(r AnswerRow) bool { return r.Pupil.ID == c.Student })
+			if !here || slices.ContainsFunc(changes[:i], func(x PupilChange) bool { return x.Student == c.Student }) {
+				return Change{}, d.ErrNotFound
+			}
+			row, err := accept(sheet.Paper, c)
+			if err != nil {
+				return Change{}, err
+			}
+			answers += len(row.Save) + len(row.Clear)
+			rows = append(rows, row)
+		}
+		if err := tx.SaveResults(ctx, id, rows); err != nil {
+			return Change{}, err
+		}
+		if err := tx.SaveSitting(ctx, &sheet.Sitting); err != nil {
+			return Change{}, err
+		}
+		pupils := make([]Pupil, len(sheet.Rows))
+		for i, r := range sheet.Rows {
+			pupils[i] = r.Pupil
+		}
+		return Change{Action: "exam.sitting.answer", Fields: map[string]any{"pupils": len(rows), "answers": answers}}, sheet.load(ctx, tx, me, pupils, true)
+	})
+}
+
+func accept(p d.Paper, c PupilChange) (PupilAnswers, error) {
+	out := PupilAnswers{Student: c.Student, Absent: c.Absent}
+	seen := map[int]bool{}
+	for _, a := range c.Answers {
+		if a.Item < 1 || a.Item > len(p.Items) || seen[a.Item] {
+			return out, d.ErrNotFound
+		}
+		seen[a.Item] = true
+		item := p.Items[a.Item-1]
+		if a.Answer == nil && a.Points == nil {
+			out.Clear = append(out.Clear, item.ID)
+			continue
+		}
+		r := d.Response{Item: item.ID}
+		if d.HasKey(item.Question.Kind) {
+			if a.Answer == nil || a.Points != nil {
+				return out, &d.FieldError{Field: "body.items", Message: "Isi jawaban, bukan skor, untuk soal yang punya kunci"}
+			}
+			answer, err := item.Question.ReadAnswer(*a.Answer)
+			if err != nil {
+				return out, err
+			}
+			r.Answer, r.Points = answer, item.Earn(answer)
+		} else {
+			if a.Points == nil || a.Answer != nil {
+				return out, &d.FieldError{Field: "body.items", Message: "Isi skor untuk soal isian dan uraian"}
+			}
+			if *a.Points < 0 || *a.Points > item.Most() {
+				return out, &d.FieldError{Field: "body.items", Message: "Skor melebihi skor soal"}
+			}
+			r.Points = *a.Points
+		}
+		out.Save = append(out.Save, r)
+	}
+	return out, nil
+}
+
+// Send puts the marks of a complete class in the grade book. Repeating it updates the same assessment.
+func (s *Service) Send(ctx context.Context, id value.ID, version int32, m Marks) (AnswerSheet, int, error) {
+	m.Title, m.Topic = strings.TrimSpace(m.Title), strings.TrimSpace(m.Topic)
+	_, sheet, _, err := s.open(ctx, id, true)
+	if err != nil {
+		return sheet, 0, err
+	}
+	if sheet, err = s.Sitting(ctx, id); err != nil {
+		return sheet, 0, err
+	}
+	if sheet.Version != version {
+		return sheet, 0, &d.VersionError{Current: sheet.Version}
+	}
+	missing := 0
+	m.Source, m.Teaching, m.Semester, m.Scores = id, sheet.Teaching, sheet.Semester, map[value.ID]int32{}
+	for _, r := range sheet.Rows {
+		if !r.Done {
+			missing++
+		}
+		if r.Mark != nil {
+			m.Scores[r.Pupil.ID] = *r.Mark
+		}
+	}
+	if missing > 0 || len(m.Scores) == 0 {
+		return sheet, 0, &d.IncompleteError{Pupils: missing}
+	}
+	// The grade book writes on its own. If what follows fails, sending again finds the same assessment.
+	taken, err := s.School.Send(ctx, m)
+	if err != nil {
+		return sheet, 0, err
+	}
+	me, err := s.School.Caller(ctx, ReadResults)
+	if err != nil {
+		return sheet, 0, err
+	}
+	sheet, err = s.write(ctx, id, version, func(tx Session, sheet *AnswerSheet) (Change, error) {
+		next := sheet.Version + 1
+		sheet.SentVersion, sheet.SentAt = &next, &me.At
+		return Change{Action: "exam.sitting.send", Fields: map[string]any{"pupils": taken}}, tx.SaveSitting(ctx, &sheet.Sitting)
+	})
+	return sheet, taken, err
+}
+
+// Facts is the analysis of a paper over the classes the caller chose from what they may read.
+type Facts struct {
+	Paper   d.Paper
+	Classes int
+	d.Analysis
+}
+
+// Analyse looks at one sitting, or at every sitting of the paper the caller may read.
+func (s *Service) Analyse(ctx context.Context, paper, sitting value.ID) (Facts, error) {
+	me, subjects, err := s.reader(ctx, ReadResults)
+	if err != nil {
+		return Facts{}, err
+	}
+	var out Facts
+	var seen []value.ID
+	err = s.Store.Within(ctx, false, func(tx Session) error {
+		p, err := load(ctx, tx, me, subjects, paper, false)
+		if err != nil {
+			return err
+		}
+		sheet, err := s.sheet(ctx, tx, me, p)
+		if err != nil {
+			return err
+		}
+		var results []d.Result
+		for _, line := range sheet.Sittings {
+			if sitting != (value.ID{}) && line.ID != sitting {
+				continue
+			}
+			rows, err := tx.Results(ctx, line.ID)
+			if err != nil {
+				return err
+			}
+			out.Classes++
+			for student, r := range rows {
+				results, seen = append(results, r), append(seen, student)
+			}
+		}
+		if sitting != (value.ID{}) && out.Classes == 0 {
+			return d.ErrNotFound
+		}
+		out.Paper, out.Analysis = p, p.Analyse(results)
+		return nil
+	})
+	if err != nil {
+		return out, err
+	}
+	return out, s.School.Seen(ctx, "getExamAnalysis", seen)
+}
