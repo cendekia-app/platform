@@ -19,6 +19,7 @@ export function ReaderRow({
   about,
   subtitle = about,
   isNew = false,
+  badge = isNew && <Badge tone="info">{m.portal_new()}</Badge>,
   onOpen,
   foot,
   children,
@@ -29,6 +30,8 @@ export function ReaderRow({
   subtitle?: string;
   /** The guardian has not opened it yet. */
   isNew?: boolean;
+  /** Where the thing stands, in place of the mark for a new one. */
+  badge?: ReactNode;
   onOpen?: () => void;
   /** What stays in view under the text, such as an answer. */
   foot?: ReactNode;
@@ -42,7 +45,7 @@ export function ReaderRow({
             <span className="block font-medium wrap-anywhere">{title}</span>
             <span className="line-clamp-1 text-sm text-muted-foreground">{about}</span>
           </span>
-          {isNew && <Badge tone="info">{m.portal_new()}</Badge>}
+          {badge}
           <CaretRightIcon aria-hidden className="shrink-0 text-muted-foreground" />
         </SheetTrigger>
         <SheetContent width="lg">

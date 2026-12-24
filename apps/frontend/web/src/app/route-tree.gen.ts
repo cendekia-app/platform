@@ -37,6 +37,10 @@ import { Route as BillingInvoicesRouteImport } from "./routes/billing/invoices";
 import { Route as BillingPaymentsRouteImport } from "./routes/billing/payments";
 import { Route as BillingReceivablesRouteImport } from "./routes/billing/receivables";
 import { Route as BillingReliefRouteImport } from "./routes/billing/relief";
+import { Route as BoardingDormitoriesRouteImport } from "./routes/boarding/dormitories";
+import { Route as BoardingHealthRouteImport } from "./routes/boarding/health";
+import { Route as BoardingHealthKeepersRouteImport } from "./routes/boarding/health-keepers";
+import { Route as BoardingLeaveRouteImport } from "./routes/boarding/leave";
 import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
 import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
 import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
@@ -257,6 +261,26 @@ const BillingReceivablesRoute = BillingReceivablesRouteImport.update({
 const BillingReliefRoute = BillingReliefRouteImport.update({
   id: "/billing/relief",
   path: "/billing/relief",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingDormitoriesRoute = BoardingDormitoriesRouteImport.update({
+  id: "/boarding/dormitories",
+  path: "/boarding/dormitories",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingHealthRoute = BoardingHealthRouteImport.update({
+  id: "/boarding/health",
+  path: "/boarding/health",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingHealthKeepersRoute = BoardingHealthKeepersRouteImport.update({
+  id: "/boarding/health-keepers",
+  path: "/boarding/health-keepers",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingLeaveRoute = BoardingLeaveRouteImport.update({
+  id: "/boarding/leave",
+  path: "/boarding/leave",
   getParentRoute: () => rootRouteImport,
 } as any);
 const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
@@ -695,6 +719,10 @@ export interface FileRoutesByFullPath {
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
+  "/boarding/dormitories": typeof BoardingDormitoriesRoute;
+  "/boarding/health": typeof BoardingHealthRoute;
+  "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
+  "/boarding/leave": typeof BoardingLeaveRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -805,6 +833,10 @@ export interface FileRoutesByTo {
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
+  "/boarding/dormitories": typeof BoardingDormitoriesRoute;
+  "/boarding/health": typeof BoardingHealthRoute;
+  "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
+  "/boarding/leave": typeof BoardingLeaveRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -916,6 +948,10 @@ export interface FileRoutesById {
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
+  "/boarding/dormitories": typeof BoardingDormitoriesRoute;
+  "/boarding/health": typeof BoardingHealthRoute;
+  "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
+  "/boarding/leave": typeof BoardingLeaveRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -1028,6 +1064,10 @@ export interface FileRouteTypes {
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
+    | "/boarding/dormitories"
+    | "/boarding/health"
+    | "/boarding/health-keepers"
+    | "/boarding/leave"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -1138,6 +1178,10 @@ export interface FileRouteTypes {
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
+    | "/boarding/dormitories"
+    | "/boarding/health"
+    | "/boarding/health-keepers"
+    | "/boarding/leave"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -1248,6 +1292,10 @@ export interface FileRouteTypes {
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
+    | "/boarding/dormitories"
+    | "/boarding/health"
+    | "/boarding/health-keepers"
+    | "/boarding/leave"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -1359,6 +1407,10 @@ export interface RootRouteChildren {
   BillingPaymentsRoute: typeof BillingPaymentsRoute;
   BillingReceivablesRoute: typeof BillingReceivablesRoute;
   BillingReliefRoute: typeof BillingReliefRoute;
+  BoardingDormitoriesRoute: typeof BoardingDormitoriesRoute;
+  BoardingHealthRoute: typeof BoardingHealthRoute;
+  BoardingHealthKeepersRoute: typeof BoardingHealthKeepersRoute;
+  BoardingLeaveRoute: typeof BoardingLeaveRoute;
   BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
   BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
   BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
@@ -1637,6 +1689,34 @@ declare module "@tanstack/react-router" {
       path: "/billing/relief";
       fullPath: "/billing/relief";
       preLoaderRoute: typeof BillingReliefRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/dormitories": {
+      id: "/boarding/dormitories";
+      path: "/boarding/dormitories";
+      fullPath: "/boarding/dormitories";
+      preLoaderRoute: typeof BoardingDormitoriesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/health": {
+      id: "/boarding/health";
+      path: "/boarding/health";
+      fullPath: "/boarding/health";
+      preLoaderRoute: typeof BoardingHealthRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/health-keepers": {
+      id: "/boarding/health-keepers";
+      path: "/boarding/health-keepers";
+      fullPath: "/boarding/health-keepers";
+      preLoaderRoute: typeof BoardingHealthKeepersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/leave": {
+      id: "/boarding/leave";
+      path: "/boarding/leave";
+      fullPath: "/boarding/leave";
+      preLoaderRoute: typeof BoardingLeaveRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/bookkeeping/ledger": {
@@ -2231,6 +2311,10 @@ const rootRouteChildren: RootRouteChildren = {
   BillingPaymentsRoute: BillingPaymentsRoute,
   BillingReceivablesRoute: BillingReceivablesRoute,
   BillingReliefRoute: BillingReliefRoute,
+  BoardingDormitoriesRoute: BoardingDormitoriesRoute,
+  BoardingHealthRoute: BoardingHealthRoute,
+  BoardingHealthKeepersRoute: BoardingHealthKeepersRoute,
+  BoardingLeaveRoute: BoardingLeaveRoute,
   BookkeepingLedgerRoute: BookkeepingLedgerRoute,
   BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
   BookkeepingReportsRoute: BookkeepingReportsRoute,

@@ -112,9 +112,9 @@ by the health post and that child's guardian, and by nobody else in the school.
 
 ## User Experience
 
-- UX-001: `Izin keluar` opens on who is late, then who is outside, then what waits for a decision.
+- UX-001: `Izin Keluar` opens on who is late, then who is outside, then what waits for a decision.
 - UX-002: The sheet of a leave says in one line who may take the child along. One press records leaving or returning.
-- UX-003: The page `Pos kesehatan` shows a pupil's allergies above the form, in words and not by colour alone.
+- UX-003: The page `Pos Kesehatan` shows a pupil's allergies above the form, in words and not by colour alone.
 - UX-004: `Reason` asks not to write an illness: the health post keeps that.
 
 ## Contract

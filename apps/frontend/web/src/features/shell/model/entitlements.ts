@@ -10,6 +10,7 @@ type ModuleKey =
   | "admission"
   | "affairs"
   | "attendance"
+  | "boarding"
   | "canteen"
   | "communication"
   | "consolidation"

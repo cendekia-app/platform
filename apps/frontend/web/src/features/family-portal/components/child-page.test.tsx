@@ -6,6 +6,14 @@ import {
   listChildLeaveNotices,
 } from "@cendekia/api-client/attendance";
 import {
+  type askChildLeave,
+  cancelChildLeave,
+  type ChildLeave,
+  getChildBoarding,
+  listChildHealthVisits,
+  listChildLeaves,
+} from "@cendekia/api-client/boarding";
+import {
   listChildAnnouncements,
   listTeacherMessages,
   markTeacherMessagesSeen,
@@ -32,6 +40,13 @@ vi.mock("@cendekia/api-client/attendance", () => ({
   createChildLeaveNotice: vi.fn<typeof createChildLeaveNotice>(),
   getChildAttendance: vi.fn<typeof getChildAttendance>(),
   listChildLeaveNotices: vi.fn<typeof listChildLeaveNotices>(),
+}));
+vi.mock("@cendekia/api-client/boarding", () => ({
+  askChildLeave: vi.fn<typeof askChildLeave>(),
+  cancelChildLeave: vi.fn<typeof cancelChildLeave>(),
+  getChildBoarding: vi.fn<typeof getChildBoarding>(),
+  listChildHealthVisits: vi.fn<typeof listChildHealthVisits>(),
+  listChildLeaves: vi.fn<typeof listChildLeaves>(),
 }));
 vi.mock("@cendekia/api-client/communication", () => ({
   listChildAnnouncements: vi.fn<typeof listChildAnnouncements>(),
@@ -117,6 +132,9 @@ beforeEach(() => {
   vi.mocked(getChildTahfizh).mockRejectedValue(
     new ApiError(403, "Layanan tahfizh belum dibuka untuk sekolah ini"),
   );
+  const noBoarding = new ApiError(403, "Layanan asrama belum dibuka untuk sekolah ini");
+  vi.mocked(getChildBoarding).mockRejectedValue(noBoarding);
+  vi.mocked(listChildHealthVisits).mockRejectedValue(noBoarding);
   vi.mocked(getChildSavings).mockResolvedValue(
     ok({ balance: 20_000, status: "active", items: [move("m2", 10_000, 20_000)], nextCursor: "n" }),
   );
@@ -338,11 +356,11 @@ it("shows a student their own record without money, messages or leave", async ()
   expect(getChildPickup).not.toHaveBeenCalled();
 });
 
-it("leaves preschool and tahfizh out for a child whose school has neither", async () => {
+it("leaves out the packs that the school of a child does not have", async () => {
   open();
   expect(await part("Presensi").findByText("Telat")).toBeVisible();
   await waitFor(() => expect(listChildDiary).toHaveBeenCalled());
-  for (const name of ["Penjemputan", "Catatan harian", "Hafalan"])
+  for (const name of ["Penjemputan", "Catatan harian", "Hafalan", "Asrama", "Pos kesehatan"])
     expect(screen.queryByRole("region", { name })).toBeNull();
 });
 
@@ -481,4 +499,69 @@ it("shows how far the child is and what the teacher heard", async () => {
   expect(card.getByText("Selesai: 30")).toBeVisible();
   expect(card.getByText("2 juz sampai 20 Juni 2027")).toBeVisible();
   expect(card.getByText(/^Lulus, nilai 92/)).toBeVisible();
+});
+
+const stayLeave: ChildLeave = {
+  id: "s1",
+  kind: "home",
+  reason: "Acara keluarga",
+  begins: "2027-01-12",
+  dueAt: "2027-01-13T10:00:00Z",
+  company: "named",
+  companionName: "Paman Contoh",
+  companionRelationship: "relative",
+  state: "asked",
+  late: false,
+  note: "",
+  askedAt: "2027-01-11T01:00:00Z",
+  askedBy: "you",
+};
+
+it("shows a boarder's room, asks for leave and takes it back", async () => {
+  vi.mocked(getChildBoarding).mockResolvedValue(
+    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" } }),
+  );
+  vi.mocked(listChildLeaves).mockResolvedValue(ok({ items: [stayLeave], today: "2027-01-11" }));
+  vi.mocked(cancelChildLeave).mockResolvedValue(done);
+  open();
+  expect(await screen.findByText("Asrama Abu Bakar, Kamar 2")).toBeVisible();
+  fireEvent.click(await part("Asrama").findByRole("button", { name: /Pulang ke rumah/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByText("Pergi bersama Paman Contoh (Kerabat)")).toBeVisible();
+  fireEvent.click(sheet.getByRole("button", { name: "Batalkan izin" }));
+  const ask = within(await screen.findByRole("alertdialog"));
+  fireEvent.click(ask.getByRole("button", { name: "Batalkan izin" }));
+  await waitFor(() => expect(cancelChildLeave).toHaveBeenCalledWith("s1", expect.anything()));
+});
+
+it("shows a student their room and nothing about leave or health", async () => {
+  vi.mocked(getChildBoarding).mockResolvedValue(
+    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" } }),
+  );
+  open({ ...child, self: true });
+  expect(await screen.findByText("Asrama Abu Bakar, Kamar 2")).toBeVisible();
+  expect(listChildLeaves).not.toHaveBeenCalled();
+  expect(listChildHealthVisits).not.toHaveBeenCalled();
+});
+
+it("shows what the health post did", async () => {
+  vi.mocked(listChildHealthVisits).mockResolvedValue(
+    ok({
+      items: [
+        {
+          id: "v1",
+          visitedAt: "2027-01-10T01:00:00Z",
+          complaint: "Pusing",
+          care: "Istirahat di kamar",
+          medicine: "",
+          outcome: "rest" as const,
+          restUntil: "2027-01-12",
+          facility: "",
+        },
+      ],
+    }),
+  );
+  open();
+  expect(await screen.findByText("Pusing")).toBeVisible();
+  expect(part("Pos kesehatan").getByText("Istirahat sampai 12 Jan 2027")).toBeVisible();
 });
