@@ -10,8 +10,8 @@ import type {
 import { http, HttpResponse } from "msw";
 
 import { toMinutes, toTime } from "~/features/timetable/model/hours";
-import { addDays } from "~/features/timetable/model/journal";
 import { elsewhere, slot } from "~/features/timetable/model/schedule";
+import { addDays } from "~/lib/week";
 
 import { demoTeaching } from "./grading";
 

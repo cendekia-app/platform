@@ -16,9 +16,9 @@ import { LeaveGuard } from "~/components/flow/leave-guard";
 import { PickUnit } from "~/components/states/pick-unit";
 import { useUnitParameter } from "~/hooks";
 import { useHeld } from "~/hooks/use-held";
+import { useLessons, type Lessons } from "~/hooks/use-lessons";
 
 import { examApi, keys } from "../hooks/exam-api";
-import { useLessons, type Lessons } from "../hooks/use-lessons";
 import type { ExamAccess } from "../model/paper";
 import { AnswersPage } from "./answers-page";
 import { PaperForm } from "./paper-form";

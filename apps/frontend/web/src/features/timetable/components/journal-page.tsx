@@ -6,30 +6,21 @@ import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { DataList, type DataColumn } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
-import { CaretLeftIcon, CaretRightIcon, NotebookIcon } from "@phosphor-icons/react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CaretLeftIcon, NotebookIcon } from "@phosphor-icons/react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { WeekSwitch } from "~/components/page/week-switch";
 import { PickUnit } from "~/components/states/pick-unit";
+import { YearState } from "~/components/states/year-state";
+import { useJournalWeek } from "~/hooks/use-journal-week";
+import { mondayOf, validDay } from "~/lib/week";
 
-import { keys, timetableApi, useSchoolYear } from "../hooks/timetable-api";
-import {
-  addDays,
-  byDay,
-  canWriteOn,
-  missing,
-  mondayOf,
-  perTeacher,
-  validDay,
-  weekName,
-  type TeacherWeek,
-} from "../model/journal";
+import { byDay, canWriteOn, missing, perTeacher, type TeacherWeek } from "../model/journal";
 import { JournalSheet, outcomeName } from "./journal-sheet";
-import { YearState } from "./year-frame";
 
 const parameters = { minggu: parseAsString, guru: parseAsString };
 const date = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -57,46 +48,18 @@ export function JournalPage({
 }
 
 function Journal({ unit, canWrite, today }: { unit: string; canWrite: boolean; today: string }) {
-  const client = useQueryClient();
   const [asked, ask] = useQueryStates(parameters);
   const [writing, write] = useState<JournalLesson>();
   const current = mondayOf(today);
   const from = validDay(asked.minggu) ? mondayOf(asked.minggu) : current;
-  const to = addDays(from, 6);
-  const found = useSchoolYear(unit, null);
-  // The week decides the year, so last year's journals open too.
-  const covering = found.items.find(({ startsOn, endsOn }) => startsOn <= to && endsOn >= from);
-  const years = { ...found, year: covering ?? found.year };
-  const year = years.year?.id;
-  const query = useQuery({
-    queryKey: keys.journal(unit, year, from),
-    queryFn: () => timetableApi.journal(unit, year ?? "", from, to),
-    enabled: !!year,
-  });
+  const { years, query } = useJournalWeek(unit, from);
   const go = (monday: string) => void ask({ minggu: monday === current ? null : monday });
-  const refresh = () => void client.invalidateQueries({ queryKey: keys.journal(unit, year, from) });
+  const refresh = () => void query.refetch();
   return (
     <Page className="wrap-anywhere">
       <PageHeader
         title={m.nav_teaching_journal()}
-        actions={
-          <div className="flex items-center gap-1.5">
-            <Button size="icon" aria-label={m.jrn_previous()} onClick={() => go(addDays(from, -7))}>
-              <CaretLeftIcon />
-            </Button>
-            <output className="min-w-36 flex-1 text-center text-sm font-medium tabular">
-              {weekName(from, to)}
-            </output>
-            <Button
-              size="icon"
-              aria-label={m.jrn_next()}
-              disabled={from >= current}
-              onClick={() => go(addDays(from, 7))}
-            >
-              <CaretRightIcon />
-            </Button>
-          </div>
-        }
+        actions={<WeekSwitch monday={from} last={current} onGo={go} />}
       />
       <YearState years={years}>
         {() => (

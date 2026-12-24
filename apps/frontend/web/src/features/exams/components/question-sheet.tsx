@@ -1,6 +1,5 @@
 import type { ExamOption, ExamQuestion } from "@cendekia/api-client/exam";
 import { m } from "@cendekia/i18n/messages";
-import { Checkbox } from "@cendekia/ui/components/checkbox";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
@@ -8,14 +7,15 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
 import { FormError } from "~/api/errors";
+import type { Lesson, Place } from "~/api/lessons";
+import { Check } from "~/components/forms/check";
 import { FormSheet } from "~/components/forms/form-sheet";
+import { PlaceFields } from "~/components/forms/place-fields";
 import { formText } from "~/lib/form-text";
 
 import { examApi } from "../hooks/exam-api";
-import type { Lesson, Place } from "../model/place";
 import { contentIssue, kindName, kinds, startLines, type Kind } from "../model/question";
 import { OptionFields } from "./option-fields";
-import { PlaceFields } from "./place-fields";
 import { guideName } from "./question-body";
 
 /** Writes one question, or changes an own one. Inside an exam the subject and level are the exam's. */
@@ -125,22 +125,5 @@ export function QuestionSheet({
         );
       }}
     </FormSheet>
-  );
-}
-
-export function Check({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label className="flex min-h-9 items-center gap-3 text-sm pointer-coarse:min-h-11">
-      <Checkbox checked={checked} onCheckedChange={(value) => onChange(value === true)} />
-      {label}
-    </label>
   );
 }

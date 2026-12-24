@@ -8,7 +8,7 @@ export type Lesson = {
   className: string;
 };
 
-/** Where a question or an exam belongs. */
+/** Where a question, an exam or a lesson plan belongs. */
 export type Place = { subjectId: string; grade: string };
 
 /** The subjects a teacher has, each with its levels. */
@@ -22,7 +22,7 @@ export function placesOf(lessons: readonly Lesson[]) {
   };
 }
 
-/** The subject and level a new question starts with. */
+/** The subject and level a new record starts with. */
 export function firstPlace(lessons: readonly Lesson[]): Place {
   const [first] = lessons;
   return { subjectId: first?.subjectId ?? "", grade: first?.grade ?? "" };

@@ -5,12 +5,11 @@ import { Input } from "@cendekia/ui/components/input";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
+import { firstPlace, type Lesson } from "~/api/lessons";
+import { Check } from "~/components/forms/check";
 import { FormSheet } from "~/components/forms/form-sheet";
+import { PlaceFields } from "~/components/forms/place-fields";
 import { formText } from "~/lib/form-text";
-
-import { firstPlace, type Lesson } from "../model/place";
-import { PlaceFields } from "./place-fields";
-import { Check } from "./question-sheet";
 
 /** The heading of an exam. The subject and level are fixed once it holds questions. */
 export function PaperForm({

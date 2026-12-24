@@ -7,10 +7,9 @@ import {
 import { useQuery } from "@tanstack/react-query";
 
 import { json, ok } from "~/api/desk-requests";
+import type { Lesson } from "~/api/lessons";
 import { readSchoolYears } from "~/api/school-years";
 import { useMyStaffId } from "~/hooks/use-my-staff-id";
-
-import type { Lesson } from "../model/place";
 
 async function readLessons(unit: string): Promise<Lesson[]> {
   const year = (await readSchoolYears(unit)).find(({ status }) => status === "active");
@@ -32,7 +31,7 @@ async function readLessons(unit: string): Promise<Lesson[]> {
 export function useLessons(unit: string) {
   const { staffId } = useMyStaffId(unit);
   const lessons = useQuery({
-    queryKey: ["exam", unit, "lessons"],
+    queryKey: ["academic", unit, "lessons"],
     queryFn: () => readLessons(unit),
     staleTime: 5 * 60_000,
   });
@@ -42,6 +41,7 @@ export function useLessons(unit: string) {
     staleTime: 5 * 60_000,
   });
   return {
+    all: lessons.data ?? [],
     mine: (lessons.data ?? []).filter((lesson) => lesson.staffId === staffId),
     subjects: subjects.data ?? [],
     subjectName: (id: string) => subjects.data?.find((subject) => subject.id === id)?.name ?? "",

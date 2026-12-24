@@ -8,16 +8,16 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useDeferredValue, useMemo, useState } from "react";
 
 import { FormError } from "~/api/errors";
+import type { Lesson, Place } from "~/api/lessons";
+import { Check } from "~/components/forms/check";
 import { FormSheet } from "~/components/forms/form-sheet";
+import { PlaceFields } from "~/components/forms/place-fields";
 import { formText } from "~/lib/form-text";
 
 import { examApi } from "../hooks/exam-api";
 import { readQuestions } from "../model/paste";
-import type { Lesson, Place } from "../model/place";
 import { contentIssue, kindName } from "../model/question";
-import { PlaceFields } from "./place-fields";
 import { QuestionBody } from "./question-body";
-import { Check } from "./question-sheet";
 
 const most = 100;
 

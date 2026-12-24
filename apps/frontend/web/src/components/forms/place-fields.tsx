@@ -2,7 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Field } from "@cendekia/ui/components/field";
 import { Select } from "@cendekia/ui/components/select";
 
-import { placesOf, type Lesson, type Place } from "../model/place";
+import { placesOf, type Lesson, type Place } from "~/api/lessons";
 
 /** The subject and level, from what the teacher teaches. */
 export function PlaceFields({
