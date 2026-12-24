@@ -38,7 +38,7 @@ func requestProblem(err error) error {
 		{application.ErrInvalidCorrection, 422, "correction-no-change", "Nominal koreksi sama dengan setoran"},
 		{application.ErrCorrectionExists, 409, "correction-pending", "Koreksi sebelumnya belum diputuskan"},
 		{application.ErrStudentBalance, 422, "insufficient-balance", "Saldo murid tidak cukup"},
-		{application.ErrSafeBalance, 422, "insufficient-cash", "Kas brankas tidak cukup"},
+		{application.ErrSafeBalance, 422, "insufficient-cash", "Uang di kas tidak cukup"},
 		{domain.ErrPayoutDatePast, 422, "payout-date-past", "Tanggal pembagian sudah lewat"},
 		{domain.ErrPayoutClassAbsent, 422, "payout-class-missing", "Salah satu rombel tidak ditemukan"},
 		{domain.ErrPayoutClassBusy, 409, "payout-class-busy", "Salah satu rombel masih punya pembagian berjalan"},
