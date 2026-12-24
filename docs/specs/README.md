@@ -50,3 +50,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0041   | [Lesson plans, materials and assignments](0041-lesson-plans-and-assignments.md)                | v0.7.0         | EP-46                      | Adopted  |
 | 0050   | [School data copy](0050-school-data-copy.md)                                                   | v0.3.0         | EP-34                      | Adopted  |
 | 0051   | [Subscription invoices](0051-subscription-invoices.md)                                         | v0.3.0         | EP-25                      | Adopted  |
+| 0060   | [Preschool: pickup, daily notes and observation](0060-preschool-daily-care.md)                 | v0.6.0         | EP-42                      | Adopted  |

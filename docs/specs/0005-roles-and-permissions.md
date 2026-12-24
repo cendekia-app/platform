@@ -614,6 +614,16 @@ These grants activate only with the requesting release and its feature and scope
 | `learning.plan.update` | Release v0.7.0, for 0041 | — | — | — | own | own | — | — | — | Own only |
 | `learning.assignment.read` | Release v0.7.0, for 0041 | — | — | — | own | own | Y | — | — | Classes in which they teach the subject |
 | `learning.assignment.update` | Release v0.7.0, for 0041 | — | — | — | own | own | — | — | — | Classes in which they teach the subject |
+| `preschool.gate_record.read` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads |
+| `preschool.gate_record.create` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads |
+| `preschool.gate_record.void` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads; same day |
+| `preschool.collector.read` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads; a guardian reads those of their own child (0060) |
+| `preschool.collector.create` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads, on the word of a verified guardian; a guardian for their own child (0060) |
+| `preschool.collector.withdraw` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads; any verified guardian of the child (0060) |
+| `preschool.diary.read` | Release v0.6.0, for 0060 | — | — | — | own | — | Y | — | — | Class it leads; a guardian reads sent days of their own child (0060) |
+| `preschool.diary.update` | Release v0.6.0, for 0060 | — | — | — | own | — | — | — | — | Class it leads |
+| `preschool.observation.read` | Release v0.6.0, for 0060 | — | — | — | own | — | Y | — | — | Class it leads |
+| `preschool.observation.update` | Release v0.6.0, for 0060 | — | — | — | own | — | — | — | — | Class it leads; changes only their own |
 
 ## Contract
 
