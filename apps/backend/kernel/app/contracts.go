@@ -73,6 +73,17 @@ type Contracts struct {
 	Allow func(huma.Context, string) bool
 }
 
+func (c Contracts) group(scope string) huma.API {
+	switch scope {
+	case "unit":
+		return c.Unit
+	case ChildScope:
+		return c.Child
+	default:
+		return c.Global
+	}
+}
+
 // Stub documents the final success type but never reads or writes data.
 func Stub[I, O any](c Contracts, scope, permission string, op huma.Operation) {
 	Handle(c, scope, permission, op, func(context.Context, *I) (*O, error) {
@@ -87,18 +98,12 @@ func Handle[I, O any](c Contracts, scope, permission string, op huma.Operation, 
 	if scope == "foundation" && (op.Method != http.MethodGet || hasFlag(&op, Public)) {
 		panic(op.OperationID + ": a foundation operation must be a protected GET")
 	}
-	api := c.Global
-	if scope == "unit" {
-		api = c.Unit
-	}
-	if scope == ChildScope {
-		api = c.Child
-	}
+	api := c.group(scope)
 	if api == nil { // a test that serves only the staff side of a module
 		return
 	}
 	public := hasFlag(&op, Public)
-	if public && (scope == "unit" || scope == ChildScope) {
+	if public && api != c.Global {
 		panic(op.OperationID + ": a public operation cannot act on a unit")
 	}
 	if len(op.Tags) == 0 {

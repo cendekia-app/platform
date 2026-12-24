@@ -104,13 +104,13 @@ the installation key and pairing QR with an invitation and the PIN the guardian 
 
 | Operation                   | Method and path                                       | Permission                          | Scope   |
 | --------------------------- | ----------------------------------------------------- | ----------------------------------- | ------- |
-| `listGuardianAccess`        | GET /auth/guardian-access                             | `auth.guardian_account_link.read`   | unit    |
+| `getGuardianAccess`         | GET /auth/guardian-access/{guardianId}                | `auth.guardian_account_link.read`   | unit    |
 | `inviteGuardian`            | POST /auth/guardian-invitations                       | `auth.guardian_pairing.confirm`     | unit    |
 | `revokeGuardianInvitation`  | POST /auth/guardian-invitations/{invitationId}/revoke | `auth.guardian_pairing.confirm`     | unit    |
 | `revokeGuardianAccess`      | POST /auth/guardian-access/{linkId}/revoke            | `auth.guardian_account_link.revoke` | unit    |
 | `inspectGuardianInvitation` | POST /auth/guardian-invitations/inspect               | `auth.invitation.inspect`           | public  |
 | `acceptGuardianInvitation`  | POST /auth/guardian-invitations/accept                | `auth.invitation.accept`            | account |
-| `listMyChildren`            | GET /access/my-children                               | `access.my_child.read`              | account |
+| `listMyChildren`            | GET /access/my-children                               | `access.mobile_child.read`          | account |
 
 Reads of one child take the header `X-Child-ID`. Their paths are `/<module>/family/...` and belong to the module that
 owns the record.

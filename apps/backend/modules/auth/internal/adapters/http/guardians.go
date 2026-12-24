@@ -31,15 +31,15 @@ func (GuardianInvitation) SchemaDescription() string {
 	return "An invitation for a guardian to sign in."
 }
 
-// GuardianLink is a guardian's sign-in in this unit.
-type GuardianLink struct {
+// GuardianAccountLink is a guardian's sign-in in this unit.
+type GuardianAccountLink struct {
 	ID         value.ID  `json:"id"`
 	GuardianID value.ID  `json:"guardianId"`
 	LinkedAt   time.Time `json:"linkedAt"`
 }
 
 // SchemaDescription documents the schema.
-func (GuardianLink) SchemaDescription() string {
+func (GuardianAccountLink) SchemaDescription() string {
 	return "The account a guardian uses to see their children in this unit."
 }
 
@@ -56,11 +56,11 @@ func (GuardianChild) SchemaDescription() string {
 
 // GuardianAccess is what an operator needs to give or end a guardian's access.
 type GuardianAccess struct {
-	GuardianID value.ID            `json:"guardianId"`
-	PINSet     bool                `json:"pinSet" doc:"The guardian set a PIN at the school desk. Without it no invitation can be sent."`
-	Children   []GuardianChild     `json:"children" maxItems:"100" nullable:"false" doc:"Children the guardian may see: authority verified and consent mobile_view given. Empty while the family portal is off."`
-	Link       *GuardianLink       `json:"link,omitempty" nullable:"false" doc:"Present while the guardian can sign in."`
-	Invitation *GuardianInvitation `json:"invitation,omitempty" nullable:"false" doc:"The latest invitation, whatever its state."`
+	GuardianID value.ID             `json:"guardianId"`
+	PINSet     bool                 `json:"pinSet" doc:"The guardian set a PIN at the school desk. Without it no invitation can be sent."`
+	Children   []GuardianChild      `json:"children" maxItems:"100" nullable:"false" doc:"Children the guardian may see: authority verified and consent mobile_view given. Empty while the family portal is off."`
+	Link       *GuardianAccountLink `json:"link,omitempty" nullable:"false" doc:"Present while the guardian can sign in."`
+	Invitation *GuardianInvitation  `json:"invitation,omitempty" nullable:"false" doc:"The latest invitation, whatever its state."`
 }
 
 // SchemaDescription documents the schema.
@@ -218,7 +218,7 @@ func (h guardianHandlers) status(ctx context.Context, in *guardianPath) (*result
 		out.Children = append(out.Children, GuardianChild{ID: c.ID, FullName: c.Name})
 	}
 	if s.Link != nil {
-		out.Link = &GuardianLink{ID: s.Link.ID, GuardianID: s.Link.GuardianID, LinkedAt: s.Link.LinkedAt}
+		out.Link = &GuardianAccountLink{ID: s.Link.ID, GuardianID: s.Link.GuardianID, LinkedAt: s.Link.LinkedAt}
 	}
 	if s.Invitation != nil {
 		i := toGuardianInvitation(*s.Invitation)
@@ -243,12 +243,12 @@ func (h guardianHandlers) revokeInvitation(ctx context.Context, in *InvitationPa
 	return &result[GuardianInvitation]{Body: toGuardianInvitation(i)}, nil
 }
 
-func (h guardianHandlers) revokeLink(ctx context.Context, in *guardianLinkPath) (*result[GuardianLink], error) {
+func (h guardianHandlers) revokeLink(ctx context.Context, in *guardianLinkPath) (*result[GuardianAccountLink], error) {
 	l, err := h.uc.Store.RevokeLink(ctx, in.LinkID)
 	if err != nil {
 		return nil, err
 	}
-	return &result[GuardianLink]{Body: GuardianLink{ID: l.ID, GuardianID: l.GuardianID, LinkedAt: l.LinkedAt}}, nil
+	return &result[GuardianAccountLink]{Body: GuardianAccountLink{ID: l.ID, GuardianID: l.GuardianID, LinkedAt: l.LinkedAt}}, nil
 }
 
 func (h guardianHandlers) inspect(ctx context.Context, in *inspectInvitationInput) (*result[GuardianInvitationPreview], error) {

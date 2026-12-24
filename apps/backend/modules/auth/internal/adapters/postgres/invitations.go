@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -175,15 +176,13 @@ func (r Invitations) Accept(ctx context.Context, key string, digest [32]byte, us
 			return err
 		}
 		unit = i.UnitID
-		if _, err := tx.Exec(ctx, "SELECT set_config('auth.clerk_user',$1,true)", user); err != nil {
-			return fmt.Errorf("scope accepting user: %w", err)
+		existing, err := acceptingAccount(ctx, tx, user)
+		if err != nil {
+			return err
 		}
-		err = tx.QueryRow(ctx, `SELECT id,kind,status,staff_id,foundation_id,created_at,version FROM account WHERE clerk_user_id=auth.current_clerk_user()`).Scan(&a.ID, &a.Kind, &a.Status, &a.StaffID, &a.FoundationID, &a.CreatedAt, &a.Version)
 		var current *value.ID
-		if err == nil {
-			current = &a.ID
-		} else if !errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("read accepting account: %w", err)
+		if existing != nil {
+			a, current = *existing, &existing.ID
 		}
 		now := r.Clock.Now()
 		used, err := i.CheckAcceptance(now, current, email)
@@ -197,9 +196,7 @@ func (r Invitations) Accept(ctx context.Context, key string, digest [32]byte, us
 			replay = key == previous
 			return nil
 		}
-		// A parent who joins the staff keeps their account and their link to their children (0036 FR-003).
-		promote := current != nil && a.Kind == "guardian" && a.Status == "active" && i.Board == nil && i.Purpose == "new_account"
-		if current != nil && !promote {
+		if existing != nil && !joinsStaff(*existing, i) {
 			return domain.ErrAccountExists
 		}
 		foundation, err := r.Effects.Foundation(ctx, unit)
@@ -211,28 +208,81 @@ func (r Invitations) Accept(ctx context.Context, key string, digest [32]byte, us
 			a, err = r.relink(ctx, tx, i, key, user, foundation)
 			return err
 		}
-		if promote {
+		if existing != nil {
 			if a.FoundationID == nil || *a.FoundationID != foundation {
 				return domain.ErrAccountExists
 			}
 			a.Kind, a.StaffID, a.Version = "staff", &i.StaffID, a.Version+1
-			return r.grant(ctx, tx, i, a, key, true)
+			return r.grant(ctx, tx, i, a, key, r.promoteAccount)
 		}
-		a = application.Account{ID: value.NewID(), Kind: "staff", Status: "active", StaffID: &i.StaffID, FoundationID: &foundation, CreatedAt: now, Version: 1}
-		if i.Board != nil {
-			if *i.Board != foundation {
-				return tenancy.ErrForbidden
-			}
-			a.Kind, a.StaffID = "board", nil
+		if a, err = invitedAccount(i, foundation, now); err != nil {
+			return err
 		}
-		return r.grant(ctx, tx, i, a, key, false)
-
+		return r.grant(ctx, tx, i, a, key, insertAccount)
 	})
 	if err != nil {
 		return application.Account{}, value.ID{}, false, fmt.Errorf("accept staff invitation: %w", err)
 	}
 	return a, unit, replay, r.retireIdentity(ctx, a.ID, unit, retire)
 }
+
+// acceptingAccount reads the account of the signed-in identity, nil when it has none yet.
+func acceptingAccount(ctx context.Context, tx pgx.Tx, user string) (*application.Account, error) {
+	if _, err := tx.Exec(ctx, "SELECT set_config('auth.clerk_user',$1,true)", user); err != nil {
+		return nil, fmt.Errorf("scope accepting user: %w", err)
+	}
+	var a application.Account
+	err := tx.QueryRow(ctx, `SELECT id,kind,status,staff_id,foundation_id,created_at,version FROM auth.account WHERE clerk_user_id=auth.current_clerk_user()`).
+		Scan(&a.ID, &a.Kind, &a.Status, &a.StaffID, &a.FoundationID, &a.CreatedAt, &a.Version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read accepting account: %w", err)
+	}
+	return &a, nil
+}
+
+// joinsStaff reports whether a guardian's account may take the staff invitation i. A parent who joins the staff keeps
+// the account and the link to their children (0036 FR-003).
+func joinsStaff(a application.Account, i domain.Invitation) bool {
+	return a.Kind == "guardian" && a.Status == "active" && i.Board == nil && i.Purpose == "new_account"
+}
+
+// invitedAccount is the new account that i creates.
+func invitedAccount(i domain.Invitation, foundation value.ID, now time.Time) (application.Account, error) {
+	a := application.Account{ID: value.NewID(), Kind: "staff", Status: "active", StaffID: &i.StaffID, FoundationID: &foundation, CreatedAt: now, Version: 1}
+	if i.Board != nil {
+		if *i.Board != foundation {
+			return a, tenancy.ErrForbidden
+		}
+		a.Kind, a.StaffID = "board", nil
+	}
+	return a, nil
+}
+
+func insertAccount(ctx context.Context, tx pgx.Tx, a application.Account) error {
+	return savedAccount(tx.Exec(ctx, `INSERT INTO account(id,clerk_user_id,kind,staff_id,foundation_id,created_at)
+ VALUES($1,auth.current_clerk_user(),$2,$3,$4,$5) ON CONFLICT DO NOTHING`, a.ID, a.Kind, a.StaffID, a.FoundationID, a.CreatedAt))
+}
+
+func (r Invitations) promoteAccount(ctx context.Context, tx pgx.Tx, a application.Account) error {
+	if err := accountScope(ctx, tx, []value.ID{a.ID}); err != nil {
+		return err
+	}
+	return savedAccount(tx.Exec(ctx, `UPDATE account SET kind='staff',staff_id=$2,version=$3,updated_at=$4 WHERE id=$1 AND kind='guardian' AND status='active'`, a.ID, a.StaffID, a.Version, r.Clock.Now()))
+}
+
+func savedAccount(tag pgconn.CommandTag, err error) error {
+	if err != nil {
+		return fmt.Errorf("save account: %w", err)
+	}
+	if tag.RowsAffected() != 1 {
+		return domain.ErrAccountExists
+	}
+	return nil
+}
+
 func (r Invitations) retireIdentity(ctx context.Context, account, unit, retire value.ID) error {
 	if retire != (value.ID{}) {
 		scoped := tenancy.With(ctx, tenancy.Scope{Subject: account.String(), Unit: unit, Write: true})
@@ -241,30 +291,16 @@ func (r Invitations) retireIdentity(ctx context.Context, account, unit, retire v
 	return nil
 }
 
-func (r Invitations) grant(ctx context.Context, tx pgx.Tx, i domain.Invitation, a application.Account, key string, promote bool) error {
-	unit, foundation, now := i.UnitID, *a.FoundationID, a.CreatedAt
+func (r Invitations) grant(ctx context.Context, tx pgx.Tx, i domain.Invitation, a application.Account, key string, save func(context.Context, pgx.Tx, application.Account) error) error {
+	unit, foundation := i.UnitID, *a.FoundationID
 	ctx = tenancy.WithSubject(ctx, a.ID.String())
 	subject := ctx
 	ctx = tenancy.With(ctx, tenancy.Scope{Subject: a.ID.String(), Unit: unit, Foundation: foundation, Write: true})
 	if err := db.ScopeTx(ctx, tx); err != nil {
 		return err
 	}
-	var tag pgconn.CommandTag
-	var err error
-	if promote {
-		if err := accountScope(ctx, tx, []value.ID{a.ID}); err != nil {
-			return err
-		}
-		tag, err = tx.Exec(ctx, `UPDATE account SET kind='staff',staff_id=$2,version=$3,updated_at=$4 WHERE id=$1 AND kind='guardian' AND status='active'`, a.ID, a.StaffID, a.Version, r.Clock.Now())
-	} else {
-		tag, err = tx.Exec(ctx, `INSERT INTO account(id,clerk_user_id,kind,staff_id,foundation_id,created_at)
- VALUES($1,auth.current_clerk_user(),$2,$3,$4,$5) ON CONFLICT DO NOTHING`, a.ID, a.Kind, a.StaffID, foundation, now)
-	}
-	if err != nil {
-		return fmt.Errorf("save account: %w", err)
-	}
-	if tag.RowsAffected() != 1 {
-		return domain.ErrAccountExists
+	if err := save(ctx, tx, a); err != nil {
+		return err
 	}
 	if i.Board != nil {
 		if err := r.Roles.GrantBoard(subject, tx, foundation, a.ID); err != nil {

@@ -42,3 +42,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0033   | [Scores and report cards](0033-scores-and-report-cards.md)                                     | v0.6.0         | EP-39, EP-40, EP-41        | Adopted  |
 | 0034   | [Announcements](0034-announcements.md)                                                         | v0.4.0         | EP-29                      | Adopted  |
 | 0035   | [Timetable and teaching journal](0035-timetable-and-teaching-journal.md)                       | v0.6.0         | EP-38, EP-39               | Adopted  |
+| 0036   | [Guardian accounts and the family portal](0036-guardian-accounts-and-family-portal.md)         | v0.4.0         | EP-31                      | Adopted  |

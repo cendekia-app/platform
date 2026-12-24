@@ -145,8 +145,7 @@ func (g GuardianAccess) Preview(ctx context.Context, token string) (GuardianPrev
 	return GuardianPreview{Invitation: inv, UnitName: name}, nil
 }
 
-// Accept links the signed-in identity to the guardian. The address is checked before the PIN, so nobody else can use up
-// the guardian's PIN attempts with a found link.
+// Accept links the signed-in identity to the guardian.
 func (g GuardianAccess) Accept(ctx context.Context, token, pin, user string) (Account, value.ID, bool, error) {
 	fail := func(err error) (Account, value.ID, bool, error) { return Account{}, value.ID{}, false, err }
 	if user == "" {
@@ -156,31 +155,35 @@ func (g GuardianAccess) Accept(ctx context.Context, token, pin, user string) (Ac
 	if err != nil {
 		return fail(err)
 	}
-	if inv.Status != "accepted" { // the same account may repeat an acceptance whose answer it lost
-		if err := inv.Open(g.Clock.Now()); err != nil {
-			return fail(err)
-		}
-		email, err := g.Identity.PrimaryVerifiedEmail(ctx, user)
-		if err != nil && !errors.Is(err, ErrEmailUnverified) {
-			return fail(ErrIdentityUnavailable)
-		}
-		if err != nil || !inv.SentTo(email) {
-			return fail(domain.ErrEmailMismatch)
-		}
-	}
 	foundation, err := g.Records.Foundation(ctx, inv.UnitID)
 	if err != nil {
 		return fail(err)
 	}
-	if inv.Status != "accepted" {
-		scoped := tenancy.With(ctx, tenancy.Scope{Subject: inv.ID.String(), Unit: inv.UnitID, Foundation: foundation, Write: true})
-		if err := g.seesSomeone(scoped, inv.GuardianID); err != nil {
-			return fail(err)
-		}
-		if err := g.Records.CheckPIN(scoped, inv.GuardianID, pin); err != nil {
+	if inv.Status != "accepted" { // the same account may repeat an acceptance whose answer it lost
+		if err := g.checkHolder(ctx, inv, foundation, pin, user); err != nil {
 			return fail(err)
 		}
 	}
 	a, replay, err := g.Store.Accept(ctx, inv.TokenHash, foundation, user)
 	return a, inv.UnitID, replay, err
+}
+
+// checkHolder decides whether user is the guardian the open invitation is for. The address comes before the PIN, so
+// nobody else can use up the guardian's PIN attempts with a found link.
+func (g GuardianAccess) checkHolder(ctx context.Context, inv domain.GuardianInvitation, foundation value.ID, pin, user string) error {
+	if err := inv.Open(g.Clock.Now()); err != nil {
+		return err
+	}
+	email, err := g.Identity.PrimaryVerifiedEmail(ctx, user)
+	if err != nil && !errors.Is(err, ErrEmailUnverified) {
+		return ErrIdentityUnavailable
+	}
+	if err != nil || !inv.SentTo(email) {
+		return domain.ErrEmailMismatch
+	}
+	scoped := tenancy.With(ctx, tenancy.Scope{Subject: inv.ID.String(), Unit: inv.UnitID, Foundation: foundation, Write: true})
+	if err := g.seesSomeone(scoped, inv.GuardianID); err != nil {
+		return err
+	}
+	return g.Records.CheckPIN(scoped, inv.GuardianID, pin)
 }

@@ -152,29 +152,14 @@ func (g Guardians) Accept(ctx context.Context, digest [32]byte, foundation value
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "SELECT set_config('auth.clerk_user',$1,true)", user); err != nil {
-			return fmt.Errorf("scope accepting user: %w", err)
+		existing, err := acceptingAccount(ctx, tx, user)
+		if err != nil {
+			return err
 		}
-		found := true
-		err = tx.QueryRow(ctx, `SELECT id,kind,status,staff_id,foundation_id,created_at,version FROM auth.account WHERE clerk_user_id=auth.current_clerk_user()`).
-			Scan(&a.ID, &a.Kind, &a.Status, &a.StaffID, &a.FoundationID, &a.CreatedAt, &a.Version)
-		if errors.Is(err, pgx.ErrNoRows) {
-			found = false
-			a = application.Account{ID: value.NewID(), Kind: "guardian", Status: "active", FoundationID: &foundation, CreatedAt: g.Clock.Now(), Version: 1}
-		} else if err != nil {
-			return fmt.Errorf("read accepting account: %w", err)
+		if a, err = g.holder(existing, foundation); err != nil {
+			return err
 		}
-		if a.Status != "active" {
-			return domain.ErrAccountInactive
-		}
-		if a.FoundationID == nil || *a.FoundationID != foundation {
-			return domain.ErrOtherFoundation
-		}
-		scoped := tenancy.WithSubject(ctx, a.ID.String())
-		scoped = tenancy.With(scoped, tenancy.Scope{Subject: a.ID.String(), Unit: i.UnitID, Foundation: foundation, Write: true})
-		actor, _ := tenancy.ActorFrom(ctx)
-		actor.Kind, actor.Subject, actor.Role = tenancy.ActorUser, a.ID.String(), guardianRole
-		scoped = tenancy.WithActor(scoped, actor)
+		scoped := asGuardian(ctx, a.ID, i.UnitID, foundation)
 		if err := db.ScopeTx(scoped, tx); err != nil {
 			return err
 		}
@@ -182,14 +167,14 @@ func (g Guardians) Accept(ctx context.Context, digest [32]byte, foundation value
 		if i, err = readGuardianInvitation(tx.QueryRow(ctx, guardianInvitationFields+"WHERE id=$1 FOR UPDATE", i.ID)); err != nil {
 			return err
 		}
-		if i.Status == "accepted" && found && i.AccountID != nil && *i.AccountID == a.ID {
+		if i.Status == "accepted" && i.AccountID != nil && *i.AccountID == a.ID {
 			replay = true
 			return nil
 		}
 		if err := i.Open(g.Clock.Now()); err != nil {
 			return err
 		}
-		if !found {
+		if existing == nil {
 			if _, err := tx.Exec(ctx, `INSERT INTO auth.account(id,clerk_user_id,kind,foundation_id,created_at) VALUES($1,auth.current_clerk_user(),'guardian',$2,$3)`, a.ID, foundation, a.CreatedAt); err != nil {
 				return linkError("create guardian account", err)
 			}
@@ -200,6 +185,28 @@ func (g Guardians) Accept(ctx context.Context, digest [32]byte, foundation value
 		return application.Account{}, false, fmt.Errorf("accept guardian invitation: %w", err)
 	}
 	return a, replay, nil
+}
+
+// holder is the account that takes the link: the identity's own, or a new guardian account when it has none.
+func (g Guardians) holder(existing *application.Account, foundation value.ID) (application.Account, error) {
+	switch {
+	case existing == nil:
+		return application.Account{ID: value.NewID(), Kind: "guardian", Status: "active", FoundationID: &foundation, CreatedAt: g.Clock.Now(), Version: 1}, nil
+	case existing.Status != "active":
+		return application.Account{}, domain.ErrAccountInactive
+	case existing.FoundationID == nil || *existing.FoundationID != foundation:
+		return application.Account{}, domain.ErrOtherFoundation
+	default:
+		return *existing, nil
+	}
+}
+
+// asGuardian scopes ctx to the unit that invited account, acting and audited as the guardian.
+func asGuardian(ctx context.Context, account, unit, foundation value.ID) context.Context {
+	actor, _ := tenancy.ActorFrom(ctx)
+	actor.Kind, actor.Subject, actor.Role = tenancy.ActorUser, account.String(), guardianRole
+	ctx = tenancy.WithActor(tenancy.WithSubject(ctx, account.String()), actor)
+	return tenancy.With(ctx, tenancy.Scope{Subject: account.String(), Unit: unit, Foundation: foundation, Write: true})
 }
 
 func (g Guardians) link(ctx context.Context, tx pgx.Tx, i domain.GuardianInvitation, account value.ID) error {

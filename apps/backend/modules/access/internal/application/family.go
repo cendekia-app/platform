@@ -59,8 +59,10 @@ func (f *Families) links(ctx context.Context, subject string) ([]FamilyLink, err
 	return open, nil
 }
 
+// scope is where the decision about l is made. It is the unit's own scope, not a read-only one, because a guardian's
+// authority is hidden from people who may only read (0007). Only FamilySource sees it, never a handler.
 func (l FamilyLink) scope(ctx context.Context, subject string) context.Context {
-	return tenancy.With(ctx, tenancy.Scope{Subject: subject, Unit: l.Unit, Foundation: l.Foundation})
+	return tenancy.With(ctx, tenancy.Scope{Subject: subject, Unit: l.Unit, Foundation: l.Foundation, Write: true})
 }
 
 // ResolveChild implements tenancy.FamilyResolver.

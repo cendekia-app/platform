@@ -143,11 +143,16 @@ var unbuilt = []string{
 // builtSpecs are the later specs whose operations exist.
 var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035"}
 
+// builtRows are the rows whose operations exist while the rest of their spec does not: a school links a guardian to a
+// sign-in (0036) before the mobile app (0025).
+var builtRows = []string{"auth.guardian_pairing.confirm", "auth.guardian_account_link.read", "auth.guardian_account_link.revoke"}
+
 // granted reports whether the row is in force: every Pilot row, and those of a later spec once its operations are
 // built. Fees (0019), the front office intake (0024), identity cards (0026), the year rollover (0028), savings payouts (0029),
 // report cards (0033), announcements (0034) and timetables (0035) stay off behind their feature flags.
 func (g Grant) granted() bool {
-	return g.Release == "" || slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)
+	return g.Release == "" || slices.Contains(builtRows, g.Permission) ||
+		slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)
 }
 
 // pilot is the Pilot row of each permission, by key.
