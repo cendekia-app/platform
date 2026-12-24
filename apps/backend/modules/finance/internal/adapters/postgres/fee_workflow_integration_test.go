@@ -114,6 +114,11 @@ func TestFeePlanReliefWorkflow(t *testing.T) {
 	f.call(t, f.maker, "proposeFeeRelief", value.ID{}, 0, in, nil, a.FeeConflict)
 	rev := a.FeeReliefRevokeCreate{EffectiveFromOccurrence: "2027-01", Reason: "sibling_left", EvidenceReference: "REF2"}
 	f.call(t, f.maker, "proposeFeeReliefRevocation", r.ID, 2, rev, &r, nil)
+	var waiting a.FeeReliefPage
+	f.call(t, f.checker, "listFeeReliefs", value.ID{}, 0, a.FeeReliefQuery{Limit: 50, Status: "proposed"}, &waiting, nil)
+	if len(waiting.Items) != 1 || waiting.Items[0].ID != r.ID {
+		t.Fatalf("a revocation waiting for a decision is missing from the principal's queue: %+v", waiting)
+	}
 	f.call(t, f.checker, "decideFeeReliefRevocation", r.ID, 3, d, &r, nil)
 	if r.Status != "partially_revoked" {
 		t.Fatal(r.Status)
