@@ -28,33 +28,9 @@ type Progress struct {
 
 // Sum adds up deposits in any order. Voided ones count for nothing.
 func Sum(deposits []Deposit) Progress {
+	counted := slices.DeleteFunc(slices.Clone(deposits), func(d Deposit) bool { return d.Voided })
+	known, revised := memorised(counted), revisions(counted)
 	var p Progress
-	var known []Range
-	var newest *Deposit
-	revised := [Juz]*value.Date{}
-	for i := range deposits {
-		d := &deposits[i]
-		if d.Voided {
-			continue
-		}
-		if d.adds() {
-			known = append(known, d.Range)
-		}
-		if d.Kind != Earlier && later(d, p.Last) {
-			p.Last = d
-		}
-		if d.Kind == New && later(d, newest) {
-			newest = d
-		}
-		if d.Kind == Revision {
-			for j := range revised {
-				if d.overlap(JuzRange(int32(j)+1)) > 0 && (revised[j] == nil || revised[j].Before(d.On)) { //nolint:gosec // 0 to 29
-					revised[j] = &d.On
-				}
-			}
-		}
-	}
-	known = union(known)
 	for _, r := range known {
 		p.Verses += r.size()
 	}
@@ -70,8 +46,47 @@ func Sum(deposits []Deposit) Progress {
 		}
 		p.Juz[i] = state
 	}
-	p.Next = next(newest)
+	p.Last = newest(counted, func(d Deposit) bool { return d.Kind != Earlier })
+	p.Next = next(newest(counted, func(d Deposit) bool { return d.Kind == New }))
 	return p
+}
+
+// memorised is every verse the deposits add, each once.
+func memorised(deposits []Deposit) []Range {
+	var out []Range
+	for _, d := range deposits {
+		if d.adds() {
+			out = append(out, d.Range)
+		}
+	}
+	return union(out)
+}
+
+// revisions is the last day each juz was revised, in whole or in part.
+func revisions(deposits []Deposit) [Juz]*value.Date {
+	var out [Juz]*value.Date
+	for _, d := range deposits {
+		if d.Kind != Revision {
+			continue
+		}
+		for i := range out {
+			if d.overlap(JuzRange(int32(i)+1)) > 0 && (out[i] == nil || out[i].Before(d.On)) { //nolint:gosec // 0 to 29
+				out[i] = &d.On
+			}
+		}
+	}
+	return out
+}
+
+// newest is the latest deposit that fits, or nil.
+func newest(deposits []Deposit, fits func(Deposit) bool) *Deposit {
+	var out *Deposit
+	for i := range deposits {
+		if d := &deposits[i]; fits(*d) && later(d, out) {
+			out = d
+		}
+	}
+	return out
 }
 
 // next repeats the verses that did not go well, and otherwise goes on after the last one.
@@ -85,7 +100,7 @@ func next(d *Deposit) *Verse {
 	case d.Last == AllVerses:
 		return nil
 	}
-	v := VerseAt(d.Range.Last + 1)
+	v := VerseAt(d.Last + 1)
 	return &v
 }
 

@@ -179,12 +179,16 @@ func heardBy(p PupilProgress) []value.ID {
 
 // reads lets in the teacher of the pupil's circle and the teacher who leads their class. The circle is nil without one.
 func (s *Service) reads(ctx context.Context, student value.ID) (Caller, *d.Halaqah, error) {
-	me, h, err := s.circle(ctx, student, ReadProgress)
+	me, circle, err := s.circle(ctx, student, ReadProgress)
+	var h *d.Halaqah
 	switch {
-	case err == nil && me.teaches(h):
-		return me, &h, nil
-	case err != nil && !errors.Is(err, d.ErrNoHalaqah):
+	case err == nil:
+		h = &circle
+	case !errors.Is(err, d.ErrNoHalaqah):
 		return me, nil, err
+	}
+	if h != nil && me.teaches(*h) {
+		return me, h, nil
 	}
 	class, classErr := s.School.ClassOf(ctx, student, me.Today)
 	if classErr != nil {
@@ -193,10 +197,7 @@ func (s *Service) reads(ctx context.Context, student value.ID) (Caller, *d.Halaq
 	if !me.leads(class) {
 		return me, nil, d.ErrNotFound
 	}
-	if err != nil {
-		return me, nil, nil
-	}
-	return me, &h, nil
+	return me, h, nil
 }
 
 func (s *Service) circle(ctx context.Context, student value.ID, permission string) (Caller, d.Halaqah, error) {

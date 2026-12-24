@@ -55,7 +55,7 @@ func (s *Service) Circles(ctx context.Context) (Circles, error) {
 }
 
 func (s *Service) named(ctx context.Context, rows []d.Halaqah) ([]Circle, error) {
-	var staff, students []value.ID
+	staff, students := make([]value.ID, 0, len(rows)), []value.ID{}
 	for _, h := range rows {
 		staff, students = append(staff, h.Staff), append(students, h.Pupils...)
 	}

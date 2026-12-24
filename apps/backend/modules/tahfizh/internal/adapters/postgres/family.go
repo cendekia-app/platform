@@ -16,7 +16,7 @@ func (s Store) Child(ctx context.Context) (rows []d.Deposit, tests []d.Exam, goa
 		if rows, err = db.List(ctx, tx, "read deposits", `SELECT id,heard_on,kind,fluency,first_verse,last_verse,note,recorded_at FROM tahfizh.family_deposits()`, nil,
 			func(row pgx.CollectableRow) (d.Deposit, error) {
 				var r d.Deposit
-				return r, db.Doing("scan deposit", row.Scan(&r.ID, &r.On, &r.Kind, &r.Fluency, &r.First, &r.Range.Last, &r.Note, &r.RecordedAt))
+				return r, db.Doing("scan deposit", row.Scan(&r.ID, &r.On, &r.Kind, &r.Fluency, &r.First, &r.Last, &r.Note, &r.RecordedAt))
 			}); err != nil {
 			return err
 		}

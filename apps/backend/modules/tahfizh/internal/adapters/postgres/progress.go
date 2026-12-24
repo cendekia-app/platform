@@ -21,7 +21,7 @@ const (
 
 func scanDeposit(row pgx.CollectableRow) (d.Deposit, error) {
 	var r d.Deposit
-	err := row.Scan(&r.ID, &r.Student, &r.Halaqah, &r.Staff, &r.On, &r.Kind, &r.Fluency, &r.Note, &r.First, &r.Range.Last, &r.RecordedAt, &r.Voided, &r.VoidReason)
+	err := row.Scan(&r.ID, &r.Student, &r.Halaqah, &r.Staff, &r.On, &r.Kind, &r.Fluency, &r.Note, &r.First, &r.Last, &r.RecordedAt, &r.Voided, &r.VoidReason)
 	return r, db.Doing("scan deposit", err)
 }
 
@@ -40,7 +40,7 @@ func (s session) DepositByKey(ctx context.Context, student value.ID, key string)
 func (s session) AddDeposit(ctx context.Context, r d.Deposit, by value.ID, key string) (bool, error) {
 	n, err := s.tx.Run(ctx, "add deposit", `INSERT INTO tahfizh.deposit(id,student_id,halaqah_id,staff_id,heard_on,kind,fluency,first_verse,last_verse,note,submission_key,recorded_by,recorded_at)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (unit_id,student_id,submission_key) DO NOTHING`,
-		r.ID, r.Student, r.Halaqah, r.Staff, r.On, r.Kind, r.Fluency, r.First, r.Range.Last, r.Note, key, by, r.RecordedAt)
+		r.ID, r.Student, r.Halaqah, r.Staff, r.On, r.Kind, r.Fluency, r.First, r.Last, r.Note, key, by, r.RecordedAt)
 	return n > 0, err
 }
 

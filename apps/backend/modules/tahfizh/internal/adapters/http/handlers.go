@@ -186,7 +186,7 @@ func depositBody(d domain.Deposit, staff map[value.ID]string) Deposit {
 }
 
 func depositText(d domain.Deposit) DepositText {
-	return DepositText{HeardOn: d.On, Kind: d.Kind, Fluency: d.Fluency, First: Verse(domain.VerseAt(d.First)), Last: Verse(domain.VerseAt(d.Range.Last)), Note: d.Note}
+	return DepositText{HeardOn: d.On, Kind: d.Kind, Fluency: d.Fluency, First: Verse(domain.VerseAt(d.First)), Last: Verse(domain.VerseAt(d.Last)), Note: d.Note}
 }
 
 func examBody(e domain.Exam, staff map[value.ID]string) JuzExam {
