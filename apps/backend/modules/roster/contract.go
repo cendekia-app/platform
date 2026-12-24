@@ -1,15 +1,27 @@
 package roster
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
+	"maps"
+	"math"
+	"slices"
+	"strings"
+	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
 
 	"github.com/jackc/pgx/v5"
+	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
@@ -24,6 +36,8 @@ var (
 	ErrNotImplemented    = errors.New("roster: not implemented")
 	ErrNotFound          = errors.New("roster: not found")
 	ErrNoCurrentSemester = errors.New("roster: no current semester")
+	ErrOff               = errors.New("roster: module not switched on for this unit") // Desk
+	ErrUnavailable       = errors.New("roster: source unavailable")                   // Desk
 )
 
 type SemesterInfo struct {
@@ -146,4 +160,156 @@ type Terms interface {
 	YearClasses(ctx context.Context, year SchoolYearID, on value.Date) ([]TermClass, error)
 	// Class returns ErrNotFound for a class outside the unit, archived, or of a closed school year.
 	Class(ctx context.Context, id ClassGroupID, on value.Date) (TermClass, error)
+}
+
+// Desk answers what a module that works with classes asks about the person at work and the pupils: who is calling, whether the
+// unit uses the module, and names. Its sources are optional, so a module's contract builds without them.
+type Desk struct {
+	fx.In
+	Access access.Service   `optional:"true"`
+	People people.Service   `optional:"true"`
+	Roster Service          `optional:"true"`
+	Terms  Terms            `optional:"true"`
+	Spans  ReportPlacements `optional:"true"`
+	Audit  audit.Service    `optional:"true"`
+	Flags  *flag.Store      `optional:"true"`
+	Clock  value.Clock
+}
+
+type (
+	// Caller is the signed-in person. Staff is zero without a staff record; All means the permission covers the whole unit.
+	Caller struct {
+		Staff value.ID
+		All   bool
+		At    time.Time
+	}
+	// Pupil is what a list of pupils shows.
+	Pupil struct {
+		ID        value.ID
+		Name, NIS string
+		Active    bool
+	}
+	// Term is a semester with the names of the classes of its year.
+	Term struct {
+		SchoolYear  value.ID
+		First, Last value.Date
+		Classes     map[value.ID]string
+	}
+)
+
+// Open returns ErrOff unless the unit has every flag on, and ErrUnavailable in a build that lacks a source.
+func (d Desk) Open(ctx context.Context, flags ...string) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || d.Flags == nil {
+		return ErrOff
+	}
+	for _, key := range flags {
+		on, err := d.Flags.Enabled(ctx, key, scope.Unit, false)
+		if err != nil {
+			return fmt.Errorf("read flag %s: %w", key, err)
+		}
+		if !on {
+			return ErrOff
+		}
+	}
+	if d.Access == nil || d.People == nil || d.Roster == nil || d.Terms == nil || d.Spans == nil || d.Audit == nil {
+		return ErrUnavailable
+	}
+	return nil
+}
+
+// Caller finds who signed in and how far a permission reaches.
+func (d Desk) Caller(ctx context.Context, permission string) (Caller, error) {
+	by := Caller{At: d.Clock.Now()}
+	var err error
+	if by.Staff, err = d.Access.CurrentStaff(ctx); err != nil && !errors.Is(err, access.ErrForbidden) {
+		return by, fmt.Errorf("find caller: %w", err)
+	}
+	f, err := d.Access.Filter(ctx, permission, value.Today(d.Clock))
+	if err != nil && !errors.Is(err, access.ErrForbidden) {
+		return by, fmt.Errorf("limit %s: %w", permission, err)
+	}
+	by.All = f.All
+	return by, nil
+}
+
+// Term returns ErrNotFound for a semester outside the unit.
+func (d Desk) Term(ctx context.Context, semester SemesterID) (Term, error) {
+	info, err := d.Terms.Semester(ctx, semester)
+	if err != nil {
+		return Term{}, fmt.Errorf("read semester: %w", err)
+	}
+	classes, err := d.Terms.YearClasses(ctx, info.SchoolYearID, info.EndsOn)
+	if err != nil {
+		return Term{}, fmt.Errorf("read classes: %w", err)
+	}
+	out := Term{SchoolYear: info.SchoolYearID, First: info.StartsOn, Last: info.EndsOn, Classes: make(map[value.ID]string, len(classes))}
+	for _, c := range classes {
+		out.Classes[c.ID] = c.Name
+	}
+	return out, nil
+}
+
+// pupilBatch is how many pupils people answers at once.
+const pupilBatch = 500
+
+// PupilsByID leaves out pupils the unit does not know.
+func (d Desk) PupilsByID(ctx context.Context, ids []people.StudentID) (map[people.StudentID]Pupil, error) {
+	wanted := make(map[value.ID]bool, len(ids))
+	for _, id := range ids {
+		wanted[id] = true
+	}
+	out := make(map[value.ID]Pupil, len(wanted))
+	for some := range slices.Chunk(slices.Collect(maps.Keys(wanted)), pupilBatch) {
+		rows, err := d.People.StudentsByIDs(ctx, some)
+		if err != nil {
+			return nil, fmt.Errorf("read pupils: %w", err)
+		}
+		for _, r := range rows {
+			out[r.ID] = Pupil{ID: r.ID, Name: r.FullName, NIS: r.NIS, Active: r.Status == "active"}
+		}
+	}
+	return out, nil
+}
+
+// ByName orders pupils for a list.
+func ByName(a, b Pupil) int {
+	return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.ID.String(), b.ID.String()))
+}
+
+// Pupils lists a class on a day by name.
+func (d Desk) Pupils(ctx context.Context, class ClassGroupID, on value.Date) ([]Pupil, error) {
+	ids, err := d.Roster.StudentsIn(ctx, class, on)
+	if err != nil {
+		return nil, fmt.Errorf("read class: %w", err)
+	}
+	found, err := d.PupilsByID(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	return slices.SortedFunc(maps.Values(found), ByName), nil
+}
+
+// StaffNames leaves out who has no record in the unit.
+func (d Desk) StaffNames(ctx context.Context, staff []people.StaffID) (map[people.StaffID]string, error) {
+	if len(staff) == 0 {
+		return map[value.ID]string{}, nil
+	}
+	names, err := d.People.StaffNames(ctx, staff)
+	if err != nil {
+		return nil, fmt.Errorf("name staff: %w", err)
+	}
+	return names, nil
+}
+
+// Seen records that the caller read these records.
+func (d Desk) Seen(ctx context.Context, operation, target string, ids []value.ID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	err := d.Audit.RecordRead(ctx, audit.Read{Operation: operation, Purpose: "view", TargetType: target, TargetIDs: ids, TargetCount: int32(min(len(ids), math.MaxInt32))})
+	if err != nil {
+		return fmt.Errorf("record read: %w", err)
+	}
+	return nil
 }

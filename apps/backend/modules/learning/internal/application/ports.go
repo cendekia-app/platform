@@ -3,10 +3,12 @@ package application
 
 import (
 	"context"
-	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/academic"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
 	d "github.com/cendekia-app/platform/apps/backend/modules/learning/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
 
 // Permissions the service checks for reach: a principal reads everything, a teacher their own.
@@ -15,41 +17,21 @@ const (
 	ReadAssignments = "learning.assignment.read"
 )
 
-// Person is the signed-in caller. All means the permission covers the whole unit.
-type Person struct {
-	Staff value.ID
-	All   bool
-	At    time.Time
-}
-
-// Teaching is one subject of a class with its teacher.
-type Teaching struct{ ID, SchoolYear, Class, Subject, Staff value.ID }
-
-type TeachingFilter struct{ ID, Year, Staff value.ID }
-
-// Term is a semester with the names of the classes of its year.
-type Term struct {
-	SchoolYear  value.ID
-	First, Last value.Date
-	Classes     map[value.ID]string
-}
-
-type Pupil struct {
-	ID        value.ID
-	Name, NIS string
-}
-
-// Marks go to the grade book as one assessment, named by the assignment they come from.
-type Marks struct {
-	Source, Teaching, Semester value.ID
-	Title, Topic, Kind         string
-	Weight                     int32
-	Scores                     map[value.ID]int32
-}
+type (
+	// Person is the signed-in caller.
+	Person = roster.Caller
+	// Teaching is one subject of a class with its teacher.
+	Teaching       = grading.Taught
+	TeachingFilter = academic.TeachingFilter
+	Term           = roster.Term
+	Pupil          = roster.Pupil
+	// Marks go to the grade book as one assessment, named by what they come from.
+	Marks = grading.Incoming
+)
 
 // School is what learning asks of the modules that own people, classes, subjects and the grade book.
 type School interface {
-	// Caller is the signed-in person, or ErrOff when the unit does not use lesson plans and assignments.
+	// Caller is the signed-in person, or roster.ErrOff when the unit does not use lesson plans and assignments.
 	Caller(ctx context.Context, permission string) (Person, error)
 	Teaching(ctx context.Context, f TeachingFilter) ([]Teaching, error)
 	Term(ctx context.Context, semester value.ID) (Term, error)
@@ -59,7 +41,7 @@ type School interface {
 	// Send returns how many marks the grade book took.
 	Send(ctx context.Context, m Marks) (int, error)
 	// Seen records that the caller read these pupils' work.
-	Seen(ctx context.Context, operation string, pupils []value.ID) error
+	Seen(ctx context.Context, operation, target string, pupils []value.ID) error
 }
 
 // Change is one audited write. It never carries a text, name or score.

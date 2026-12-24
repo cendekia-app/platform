@@ -7,7 +7,6 @@ import (
 )
 
 var (
-	ErrOff         = errors.New("exam: not switched on for this unit")
 	ErrNoStaff     = errors.New("exam: account has no staff record")
 	ErrNotFound    = errors.New("exam: not found")
 	ErrSubject     = errors.New("exam: caller does not teach this subject")
@@ -17,10 +16,6 @@ var (
 	ErrEmpty       = errors.New("exam: paper has no questions")
 	ErrHasAnswers  = errors.New("exam: answers are recorded")
 	ErrKeyReused   = errors.New("exam: key was used for something else")
-	ErrBookLocked  = errors.New("exam: grade book is handed in")
-	ErrReportDone  = errors.New("exam: report cards are with the principal or published")
-	ErrBookNoScore = errors.New("exam: grade book takes no score")
-	ErrBookFull    = errors.New("exam: grade book holds no more assessments")
 	ErrUnavailable = errors.New("exam: source unavailable")
 )
 
