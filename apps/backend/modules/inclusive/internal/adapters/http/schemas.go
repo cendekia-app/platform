@@ -26,11 +26,6 @@ type PlanGoalText struct {
 	Measure string `json:"measure" maxLength:"300" pattern:"^[^\\x00]*$" doc:"How the school sees that it was reached."`
 }
 
-type PlanGoalForm struct {
-	ID *value.ID `json:"id,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Absent for a new goal."`
-	PlanGoalText
-}
-
 type PlanGoal struct {
 	ID value.ID `json:"id" format:"uuid" maxLength:"36"`
 	PlanGoalText
@@ -54,7 +49,7 @@ type PlanText struct {
 
 type PlanDraftForm struct {
 	PlanText
-	Goals []PlanGoalForm `json:"goals" maxItems:"10" nullable:"false"`
+	Goals []PlanGoalText `json:"goals" maxItems:"10" nullable:"false"`
 }
 
 type GoalProgress struct {

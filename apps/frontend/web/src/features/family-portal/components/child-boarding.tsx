@@ -13,8 +13,8 @@ import { type Fact, Facts } from "~/components/display/fact-list";
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { BoardingLeaveFields } from "~/components/forms/boarding-leave-fields";
 import { FormSheet } from "~/components/forms/form-sheet";
-import { companyLine, leaveKinds, momentText, planOf, standingOf } from "~/lib/boarding-leave";
-import { shortPlainDay } from "~/lib/day-text";
+import { companyLine, leaveKinds, planOf, standingOf } from "~/lib/boarding-leave";
+import { momentText, shortPlainDay } from "~/lib/day-text";
 
 import {
   askStayLeave,

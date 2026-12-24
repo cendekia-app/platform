@@ -19,8 +19,8 @@ import { Check } from "~/components/forms/check";
 import { Failure } from "~/components/forms/form-sheet";
 import { ReasonSheet } from "~/components/forms/reason-sheet";
 import { useCommand } from "~/components/forms/use-command";
-import { companyLine, leaveKinds, momentText, standingOf } from "~/lib/boarding-leave";
-import { longDay, shortPlainDay } from "~/lib/day-text";
+import { companyLine, leaveKinds, standingOf } from "~/lib/boarding-leave";
+import { longDay, momentText, shortPlainDay } from "~/lib/day-text";
 
 import { boardingApi, keys } from "../hooks/boarding-api";
 import { mayGo } from "../model/leaves";

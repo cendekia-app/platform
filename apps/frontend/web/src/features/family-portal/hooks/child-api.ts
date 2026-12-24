@@ -23,6 +23,11 @@ import {
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
 import {
+  answerChildPlan,
+  type ChildPlanAnswer,
+  listChildPlans,
+} from "@cendekia/api-client/inclusive";
+import {
   createChildCollector,
   getChildPickup,
   listChildDiary,
@@ -201,6 +206,20 @@ export const childHealthQuery = (child: string) =>
         return result.data.items.length > 0 ? result.data : { absent: "" };
       }),
   });
+
+export const childLearningPlansQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "learning-plans"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildPlans(about(child));
+        if (result.status !== 200) throw new Error("listChildPlans");
+        return result.data.items.length > 0 ? result.data : { absent: "" };
+      }),
+  });
+
+export const answerLearningPlan = (child: string, plan: string, answer: ChildPlanAnswer) =>
+  answerChildPlan(plan, answer, about(child));
 
 export const childReportCardsQuery = (child: string) =>
   queryOptions({

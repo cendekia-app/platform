@@ -67,6 +67,9 @@ import { Route as FamilySchoolAttendanceRouteImport } from "./routes/family-scho
 import { Route as FamilySchoolReportCardRouteImport } from "./routes/family-school/report-card";
 import { Route as FamilySchoolScheduleRouteImport } from "./routes/family-school/schedule";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
+import { Route as InclusiveAccommodationsRouteImport } from "./routes/inclusive/accommodations";
+import { Route as InclusivePlansRouteImport } from "./routes/inclusive/plans";
+import { Route as InclusiveSupportTeachersRouteImport } from "./routes/inclusive/support-teachers";
 import { Route as InstitutionHoursRouteImport } from "./routes/institution/hours";
 import { Route as InstitutionPeriodsRouteImport } from "./routes/institution/periods";
 import { Route as InstitutionProfileRouteImport } from "./routes/institution/profile";
@@ -416,6 +419,22 @@ const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
   path: "/finance/savings",
   getParentRoute: () => rootRouteImport,
 } as any);
+const InclusiveAccommodationsRoute = InclusiveAccommodationsRouteImport.update({
+  id: "/inclusive/accommodations",
+  path: "/inclusive/accommodations",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const InclusivePlansRoute = InclusivePlansRouteImport.update({
+  id: "/inclusive/plans",
+  path: "/inclusive/plans",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const InclusiveSupportTeachersRoute =
+  InclusiveSupportTeachersRouteImport.update({
+    id: "/inclusive/support-teachers",
+    path: "/inclusive/support-teachers",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 const InstitutionHoursRoute = InstitutionHoursRouteImport.update({
   id: "/institution/hours",
   path: "/institution/hours",
@@ -749,6 +768,9 @@ export interface FileRoutesByFullPath {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
+  "/inclusive/plans": typeof InclusivePlansRoute;
+  "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -863,6 +885,9 @@ export interface FileRoutesByTo {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
+  "/inclusive/plans": typeof InclusivePlansRoute;
+  "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -978,6 +1003,9 @@ export interface FileRoutesById {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
+  "/inclusive/plans": typeof InclusivePlansRoute;
+  "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -1094,6 +1122,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/inclusive/accommodations"
+    | "/inclusive/plans"
+    | "/inclusive/support-teachers"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1208,6 +1239,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/inclusive/accommodations"
+    | "/inclusive/plans"
+    | "/inclusive/support-teachers"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1322,6 +1356,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/inclusive/accommodations"
+    | "/inclusive/plans"
+    | "/inclusive/support-teachers"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1437,6 +1474,9 @@ export interface RootRouteChildren {
   FamilySchoolReportCardRoute: typeof FamilySchoolReportCardRoute;
   FamilySchoolScheduleRoute: typeof FamilySchoolScheduleRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
+  InclusiveAccommodationsRoute: typeof InclusiveAccommodationsRoute;
+  InclusivePlansRoute: typeof InclusivePlansRoute;
+  InclusiveSupportTeachersRoute: typeof InclusiveSupportTeachersRoute;
   InstitutionHoursRoute: typeof InstitutionHoursRoute;
   InstitutionPeriodsRoute: typeof InstitutionPeriodsRoute;
   InstitutionProfileRoute: typeof InstitutionProfileRoute;
@@ -1901,6 +1941,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof FinanceSavingsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/inclusive/accommodations": {
+      id: "/inclusive/accommodations";
+      path: "/inclusive/accommodations";
+      fullPath: "/inclusive/accommodations";
+      preLoaderRoute: typeof InclusiveAccommodationsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/inclusive/plans": {
+      id: "/inclusive/plans";
+      path: "/inclusive/plans";
+      fullPath: "/inclusive/plans";
+      preLoaderRoute: typeof InclusivePlansRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/inclusive/support-teachers": {
+      id: "/inclusive/support-teachers";
+      path: "/inclusive/support-teachers";
+      fullPath: "/inclusive/support-teachers";
+      preLoaderRoute: typeof InclusiveSupportTeachersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/institution/hours": {
       id: "/institution/hours";
       path: "/institution/hours";
@@ -2341,6 +2402,9 @@ const rootRouteChildren: RootRouteChildren = {
   FamilySchoolReportCardRoute: FamilySchoolReportCardRoute,
   FamilySchoolScheduleRoute: FamilySchoolScheduleRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
+  InclusiveAccommodationsRoute: InclusiveAccommodationsRoute,
+  InclusivePlansRoute: InclusivePlansRoute,
+  InclusiveSupportTeachersRoute: InclusiveSupportTeachersRoute,
   InstitutionHoursRoute: InstitutionHoursRoute,
   InstitutionPeriodsRoute: InstitutionPeriodsRoute,
   InstitutionProfileRoute: InstitutionProfileRoute,

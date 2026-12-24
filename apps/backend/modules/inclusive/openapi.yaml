@@ -312,7 +312,7 @@ components:
           type: string
         goals:
           items:
-            $ref: "#/components/schemas/PlanGoalForm"
+            $ref: "#/components/schemas/PlanGoalText"
           maxItems: 10
           type: array
         needs:
@@ -368,7 +368,7 @@ components:
         - steps
         - measure
       type: object
-    PlanGoalForm:
+    PlanGoalText:
       additionalProperties: false
       properties:
         aim:
@@ -376,11 +376,6 @@ components:
           maxLength: 300
           minLength: 1
           pattern: ^[^\x00]*$
-          type: string
-        id:
-          description: Absent for a new goal.
-          format: uuid
-          maxLength: 36
           type: string
         measure:
           description: How the school sees that it was reached.

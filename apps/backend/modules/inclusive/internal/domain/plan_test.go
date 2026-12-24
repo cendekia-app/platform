@@ -60,12 +60,11 @@ func TestContentClean(t *testing.T) {
 	}
 }
 
-func TestCleanSeparatesGoalsWithOneID(t *testing.T) {
+func TestCleanTellsGoalsApart(t *testing.T) {
 	content := whole(t)
-	id := value.NewID()
-	content.Goals = []Goal{{ID: id, Aim: "Satu"}, {ID: id, Aim: "Dua"}}
+	content.Goals = []Goal{{Aim: "Membaca"}, {Aim: "Membaca"}}
 	out, err := content.Clean(day(t, "2027-01-05"))
-	if err != nil || out.Goals[0].ID != id || out.Goals[1].ID == id {
+	if err != nil || out.Goals[0].ID == out.Goals[1].ID {
 		t.Fatalf("got %v %v", out.Goals, err)
 	}
 }

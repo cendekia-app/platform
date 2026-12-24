@@ -22,6 +22,7 @@ import {
 } from "@cendekia/api-client/communication";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
+import { answerChildPlan, listChildPlans } from "@cendekia/api-client/inclusive";
 import {
   createChildCollector,
   getChildPickup,
@@ -60,6 +61,10 @@ vi.mock("@cendekia/api-client/finance", () => ({
 }));
 vi.mock("@cendekia/api-client/grading", () => ({
   listChildReportCards: vi.fn<typeof listChildReportCards>(),
+}));
+vi.mock("@cendekia/api-client/inclusive", () => ({
+  answerChildPlan: vi.fn<typeof answerChildPlan>(),
+  listChildPlans: vi.fn<typeof listChildPlans>(),
 }));
 vi.mock("@cendekia/api-client/preschool", () => ({
   createChildCollector: vi.fn<typeof createChildCollector>(),
@@ -133,6 +138,9 @@ beforeEach(() => {
     new ApiError(403, "Layanan tahfizh belum dibuka untuk sekolah ini"),
   );
   const noBoarding = new ApiError(403, "Layanan asrama belum dibuka untuk sekolah ini");
+  vi.mocked(listChildPlans).mockRejectedValue(
+    new ApiError(403, "Layanan inklusif belum dibuka untuk sekolah ini"),
+  );
   vi.mocked(getChildBoarding).mockRejectedValue(noBoarding);
   vi.mocked(listChildHealthVisits).mockRejectedValue(noBoarding);
   vi.mocked(getChildSavings).mockResolvedValue(
@@ -360,7 +368,14 @@ it("leaves out the packs that the school of a child does not have", async () => 
   open();
   expect(await part("Presensi").findByText("Telat")).toBeVisible();
   await waitFor(() => expect(listChildDiary).toHaveBeenCalled());
-  for (const name of ["Penjemputan", "Catatan harian", "Hafalan", "Asrama", "Pos kesehatan"])
+  for (const name of [
+    "Penjemputan",
+    "Catatan harian",
+    "Hafalan",
+    "Asrama",
+    "Pos kesehatan",
+    "Rencana belajar",
+  ])
     expect(screen.queryByRole("region", { name })).toBeNull();
 });
 
@@ -542,6 +557,7 @@ it("shows a student their room and nothing about leave or health", async () => {
   expect(await screen.findByText("Asrama Abu Bakar, Kamar 2")).toBeVisible();
   expect(listChildLeaves).not.toHaveBeenCalled();
   expect(listChildHealthVisits).not.toHaveBeenCalled();
+  expect(listChildPlans).not.toHaveBeenCalled();
 });
 
 it("shows what the health post did", async () => {
@@ -564,4 +580,46 @@ it("shows what the health post did", async () => {
   open();
   expect(await screen.findByText("Pusing")).toBeVisible();
   expect(part("Pos kesehatan").getByText("Istirahat sampai 12 Jan 2027")).toBeVisible();
+});
+
+it("shows a learning plan and sends it back with what the guardian wants to talk about", async () => {
+  vi.mocked(listChildPlans).mockResolvedValue(
+    ok({
+      today: "2027-01-11",
+      items: [
+        {
+          id: "p1",
+          state: "shared" as const,
+          assessedOn: "2027-01-04",
+          strengths: "Lancar berhitung",
+          barriers: "Huruf kecil sulit terbaca",
+          needs: "Teks besar",
+          begins: "2027-01-11",
+          review: "2027-06-11",
+          goals: [{ id: "g1", aim: "Membaca satu paragraf", steps: "", measure: "" }],
+          accommodations: [{ kind: "time" as const, detail: "Tambah 15 menit" }],
+          endReason: "",
+          reviewDue: false,
+          progress: [],
+        },
+      ],
+    }),
+  );
+  vi.mocked(answerChildPlan).mockResolvedValue(done);
+  open();
+  expect(await screen.findByText("Menunggu Anda")).toBeVisible();
+  fireEvent.click(part("Rencana belajar").getByRole("button", { name: /Membaca satu paragraf/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByText("Tambah 15 menit")).toBeVisible();
+  fireEvent.click(sheet.getByRole("button", { name: "Bicarakan dulu" }));
+  const note = await screen.findByRole("textbox", { name: /Yang ingin dibicarakan/ });
+  fireEvent.change(note, { target: { value: "Boleh pakai kacamata?" } });
+  fireEvent.click(screen.getByRole("button", { name: "Kirim" }));
+  await waitFor(() =>
+    expect(answerChildPlan).toHaveBeenCalledWith(
+      "p1",
+      { agreed: false, note: "Boleh pakai kacamata?" },
+      expect.anything(),
+    ),
+  );
 });

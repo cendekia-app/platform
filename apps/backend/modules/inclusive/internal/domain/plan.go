@@ -106,7 +106,7 @@ func (c Content) Has(goal value.ID) bool {
 	return false
 }
 
-// Clean trims the texts, gives new goals an ID and checks the days. A draft may still lack texts.
+// Clean trims the texts, gives the goals IDs that progress will name later and checks the days. A draft may still lack texts.
 func (c Content) Clean(today value.Date) (Content, error) {
 	c.Strengths, c.Barriers, c.Needs = strings.TrimSpace(c.Strengths), strings.TrimSpace(c.Barriers), strings.TrimSpace(c.Needs)
 	switch {
@@ -118,16 +118,12 @@ func (c Content) Clean(today value.Date) (Content, error) {
 		return c, &FieldError{"body.review", "Tinjau rencana paling lama setahun setelah mulai"}
 	}
 	goals := make([]Goal, len(c.Goals))
-	seen := map[value.ID]bool{}
 	for i, g := range c.Goals {
 		g.Aim, g.Steps, g.Measure = strings.TrimSpace(g.Aim), strings.TrimSpace(g.Steps), strings.TrimSpace(g.Measure)
 		if g.Aim == "" {
 			return c, &FieldError{fmt.Sprintf("body.goals[%d].aim", i), "Isi tujuannya"}
 		}
-		if g.ID == (value.ID{}) || seen[g.ID] {
-			g.ID = value.NewID()
-		}
-		seen[g.ID] = true
+		g.ID = value.NewID()
 		goals[i] = g
 	}
 	helps := make([]Accommodation, len(c.Accommodations))

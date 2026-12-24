@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { PickUnit } from "~/components/states/pick-unit";
-import { momentText } from "~/lib/boarding-leave";
+import { momentText } from "~/lib/day-text";
 import { outcomes } from "~/lib/health-visit";
 
 import { boardingApi, keys } from "../hooks/boarding-api";

@@ -177,9 +177,6 @@ func (f PlanDraftForm) content() domain.Content {
 		Goals: make([]domain.Goal, len(f.Goals)), Accommodations: make([]domain.Accommodation, len(f.Accommodations))}
 	for i, g := range f.Goals {
 		out.Goals[i] = domain.Goal{Aim: g.Aim, Steps: g.Steps, Measure: g.Measure}
-		if g.ID != nil {
-			out.Goals[i].ID = *g.ID
-		}
 	}
 	for i, a := range f.Accommodations {
 		out.Accommodations[i] = domain.Accommodation(a)

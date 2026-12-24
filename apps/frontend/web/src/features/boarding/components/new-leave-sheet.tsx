@@ -1,10 +1,8 @@
-import type { LeaveForm, LeavePlan } from "@cendekia/api-client/boarding";
+import type { LeavePlan } from "@cendekia/api-client/boarding";
 import { m } from "@cendekia/i18n/messages";
-import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { Field } from "@cendekia/ui/components/field";
 import { Notice } from "@cendekia/ui/components/notice";
 import { SearchSelect } from "@cendekia/ui/components/search-select";
-import { Select } from "@cendekia/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -12,13 +10,12 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { BoardingLeaveFields } from "~/components/forms/boarding-leave-fields";
 import { FormSheet } from "~/components/forms/form-sheet";
+import { GuardianWordFields, type WordVia } from "~/components/forms/guardian-word-fields";
 import { planOf } from "~/lib/boarding-leave";
 import { formText } from "~/lib/form-text";
 
 import { boardingApi, keys } from "../hooks/boarding-api";
 import { sleepersOf } from "../model/beds";
-
-type Via = NonNullable<LeaveForm["via"]>;
 
 /** Records a leave on the word of a verified guardian, or a trip to a health facility that begins now. */
 export function NewLeaveSheet({
@@ -34,7 +31,7 @@ export function NewLeaveSheet({
 }) {
   const [student, setStudent] = useState("");
   const [company, setCompany] = useState<LeavePlan["company"]>("guardian");
-  const [via, setVia] = useState<Via>("phone");
+  const [via, setVia] = useState<WordVia>("phone");
   const dormitories = useQuery({
     queryKey: keys.dormitories(unit),
     queryFn: () => boardingApi.dormitories(unit),
@@ -124,8 +121,8 @@ function Agreement({
 }: {
   unit: string;
   student: string;
-  via: Via;
-  onVia: (via: Via) => void;
+  via: WordVia;
+  onVia: (via: WordVia) => void;
   error: string | undefined;
   changed: () => void;
 }) {
@@ -136,44 +133,16 @@ function Agreement({
   });
   return (
     <ListState query={query} explain={errorMessage}>
-      {({ guardians }) => {
-        const verified = guardians.filter((guardian) => guardian.verified);
-        if (verified.length === 0) return <Notice tone="danger" title={m.lvo_nobody()} />;
-        return (
-          <>
-            <Field label={m.lvo_agreed()} error={error}>
-              <Select
-                name="guardianId"
-                required
-                placeholder={m.lvo_agreed_pick()}
-                defaultValue={verified.length === 1 ? verified[0]?.id : undefined}
-                onValueChange={changed}
-                options={verified.map(({ id, name }) => ({ value: id, label: name }))}
-              />
-            </Field>
-            {guardians
-              .filter((guardian) => !guardian.verified)
-              .map(({ id, name }) => (
-                <p key={id} className="text-sm text-muted-foreground">
-                  {m.lvo_unverified({ name })}
-                </p>
-              ))}
-            <Field label={m.lvo_via()}>
-              <ChoiceGroup
-                className="grid grid-cols-2"
-                value={via}
-                onValueChange={(next) => {
-                  onVia(next === "in_person" ? "in_person" : "phone");
-                  changed();
-                }}
-              >
-                <ChoiceItem value="phone">{m.lvo_phone()}</ChoiceItem>
-                <ChoiceItem value="in_person">{m.lvo_in_person()}</ChoiceItem>
-              </ChoiceGroup>
-            </Field>
-          </>
-        );
-      }}
+      {({ guardians }) => (
+        <GuardianWordFields
+          label={m.lvo_agreed()}
+          guardians={guardians}
+          via={via}
+          onVia={onVia}
+          error={error}
+          changed={changed}
+        />
+      )}
     </ListState>
   );
 }
