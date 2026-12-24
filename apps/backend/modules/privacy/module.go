@@ -89,6 +89,7 @@ func (s service) CriticalIncidents(ctx context.Context, f value.ID, from, to val
 
 // Module serves privacy operations and the child-specific consent check.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "audit", "org", "people", "document"}},
+	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations), app.ProvideOutbox(Name),
 	fx.Provide(fx.Private, newConsent),
 	fx.Provide(func(c *application.Consent, d dependencies) Service {

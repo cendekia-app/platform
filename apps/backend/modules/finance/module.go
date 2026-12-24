@@ -88,6 +88,15 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 			},
 			Tenant: true, Register: h.Register, Contracts: h.RegisterContracts}
 	}),
+	fx.Provide(
+		fx.Annotate(postgres.BookDatasets, fx.ResultTags(`group:"export.datasets,flatten"`)),
+		fx.Annotate(postgres.SavingsDatasets, fx.ResultTags(`group:"export.datasets,flatten"`)),
+		fx.Annotate(postgres.WithdrawalDatasets, fx.ResultTags(`group:"export.datasets,flatten"`)),
+		fx.Annotate(postgres.CashDatasets, fx.ResultTags(`group:"export.datasets,flatten"`)),
+		fx.Annotate(postgres.FeeBillDatasets, fx.ResultTags(`group:"export.datasets,flatten"`)),
+		fx.Annotate(postgres.FeePaymentDatasets, fx.ResultTags(`group:"export.datasets,flatten"`)),
+		fx.Annotate(postgres.BooksAgree, fx.ResultTags(`group:"export.checks"`)),
+	),
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideOutbox(Name),
 )
