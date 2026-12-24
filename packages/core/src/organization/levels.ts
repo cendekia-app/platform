@@ -14,6 +14,9 @@ export const LEVELS = [
   "ma",
   "smk",
   "pesantren",
+  "mdt_ula",
+  "mdt_wustha",
+  "mdt_ulya",
 ] as const;
 
 /** A unit level code, as stored by the backend. */
@@ -45,6 +48,9 @@ const INFO: Record<Level, LevelInfo> = {
   ma: { label: "MA", ministry: "kemenag", grades: range(10, 12) },
   smk: { label: "SMK", ministry: "kemendikdasmen", grades: range(10, 13) },
   pesantren: { label: "Pesantren", ministry: "kemenag", grades: [] },
+  mdt_ula: { label: "MDT Ula", ministry: "kemenag", grades: range(1, 4) },
+  mdt_wustha: { label: "MDT Wustha", ministry: "kemenag", grades: range(1, 2) },
+  mdt_ulya: { label: "MDT Ulya", ministry: "kemenag", grades: range(1, 2) },
 };
 
 /** Whether s is a level code the backend accepts. */

@@ -38,6 +38,10 @@ var defaultGrades = map[string][]string{
 	"ma":        gradeRange(10, 12),
 	"smk":       gradeRange(10, 13),
 	"pesantren": nil,
+	// The shorter course of the ministry's guide; a school with the longer one adds a year.
+	"mdt_ula":    gradeRange(1, 4),
+	"mdt_wustha": gradeRange(1, 2),
+	"mdt_ulya":   gradeRange(1, 2),
 }
 
 func gradeRange(from, to int) []string {

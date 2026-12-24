@@ -161,7 +161,7 @@ func (s school) Teaching(ctx context.Context, f application.TeachingFilter) ([]a
 	}
 	out := make([]application.Teaching, len(rows))
 	for i, r := range rows {
-		out[i] = application.Teaching{ID: r.ID, SchoolYear: r.SchoolYear, Class: r.Class, Staff: r.Staff, Subject: r.Subject.Name, Category: r.Subject.Category, Reporting: r.Subject.Reporting}
+		out[i] = application.Teaching{ID: r.ID, SchoolYear: r.SchoolYear, Class: r.Class, Staff: r.Staff, Subject: r.Subject.Name, SubjectArabic: r.Subject.NameArabic, Category: r.Subject.Category, Reporting: r.Subject.Reporting}
 	}
 	return out, nil
 }

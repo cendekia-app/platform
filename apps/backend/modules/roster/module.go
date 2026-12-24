@@ -29,6 +29,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
 // Name is the module's name: its database schema, URL segment and log field.
@@ -38,7 +39,7 @@ const Name = "roster"
 var migrations embed.FS
 
 // Module provides school calendars, grade levels, class groups and enrolments.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "people", "audit", "entitlement"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "people", "audit", "entitlement", "setting"}},
 	fx.Provide(
 		fx.Private,
 		fx.Annotate(postgres.NewSchoolYearStore, fx.ParamTags("", `optional:"true"`), fx.As(new(application.SchoolYearStore))),
@@ -54,6 +55,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)), fx.As(new(DailyClasses)), fx.As(new(FeeRoster)), fx.As(new(IntakeYears)), fx.As(new(Terms)))),
 	fx.Invoke(subscribe),
+	// The calendar shows Hijri dates by the ministry's month starts, or a day beside them (0062).
+	setting.ProvidePolicies(setting.KeyDef{Key: "roster.hijri_calendar", Module: Name, Type: "choice", Default: "hidden", Options: []string{"hidden", "official", "earlier", "later"}}),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Groups) app.Routes {
 		return app.Routes{

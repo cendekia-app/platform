@@ -47,6 +47,7 @@ type Pupil struct {
 type Teaching struct {
 	ID, SchoolYear, Class, Staff value.ID
 	Subject, Category, Reporting string
+	SubjectArabic                string
 }
 
 // Narrative reports a subject in words only.

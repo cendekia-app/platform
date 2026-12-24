@@ -93,14 +93,14 @@ Islamic school can show the Hijri date beside the calendar and on what it prints
 
 No new operation. These shapes grow, each by optional members:
 
-| Schema                  | New members                                          |
-| ----------------------- | ---------------------------------------------------- |
-| `Subject`               | `nameArabic`                                         |
-| `CardSubject`           | `nameArabic`, `letter`, `classAverage`               |
-| `CardContent`           | `conduct`, `diligence`, `cleanliness`                |
-| `ReportEntry`           | `conduct`, `diligence`, `cleanliness`                |
-| `ClassReport`           | `diniyah`                                            |
-| Policy `calendar.hijri` | `choice`: `hidden`, `official`, `earlier` or `later` |
+| Schema                         | New members                                          |
+| ------------------------------ | ---------------------------------------------------- |
+| `Subject`                      | `nameArabic`                                         |
+| `CardSubject`                  | `nameArabic`, `letter`, `classAverage`               |
+| `CardContent`                  | `diniyah`, `conduct`, `diligence`, `cleanliness`     |
+| `ReportEntry`                  | `conduct`, `diligence`, `cleanliness`                |
+| `ClassReport`                  | `diniyah`                                            |
+| Policy `roster.hijri_calendar` | `choice`: `hidden`, `official`, `earlier` or `later` |
 
 The levels appear only when a unit of that level is created by the console. Subjects and report cards stay behind
 `grading.report_cards`, which is off.

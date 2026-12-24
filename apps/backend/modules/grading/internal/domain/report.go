@@ -30,6 +30,7 @@ type Entry struct {
 	Note, Cocurricular       string
 	Activities               []Activity
 	Height, Weight           *int32
+	Manners
 }
 
 // Counted reports whether the days away are filled in.
@@ -65,11 +66,14 @@ type Report struct {
 
 // CardSubject is one line of a report card.
 type CardSubject struct {
-	Name        string `json:"name" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	Category    string `json:"category" enum:"general,religion,elective,local" maxLength:"8"`
-	Reporting   string `json:"reporting" enum:"score,narrative" maxLength:"9"`
-	Score       *int32 `json:"score,omitempty" minimum:"0" maximum:"100" doc:"Absent for a narrative, and when no assessment counts for the pupil."`
-	Description string `json:"description" maxLength:"4000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	Name         string `json:"name" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Category     string `json:"category" enum:"general,religion,elective,local" maxLength:"8"`
+	Reporting    string `json:"reporting" enum:"score,narrative" maxLength:"9"`
+	Score        *int32 `json:"score,omitempty" minimum:"0" maximum:"100" doc:"Absent for a narrative, and when no assessment counts for the pupil."`
+	NameArabic   string `json:"nameArabic,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Letter       string `json:"letter,omitempty" enum:"A,B,C,D" maxLength:"1" doc:"Only in an MDT."`
+	ClassAverage *int32 `json:"classAverage,omitempty" minimum:"0" maximum:"100" doc:"Only in an MDT, and only when at least five pupils have a score."`
+	Description  string `json:"description" maxLength:"4000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
 }
 
 func (CardSubject) SchemaDescription() string {
@@ -98,7 +102,9 @@ type CardContent struct {
 	Height       *float64      `json:"height,omitempty" minimum:"30" maximum:"250" doc:"Centimetres."`
 	Weight       *float64      `json:"weight,omitempty" minimum:"3" maximum:"250" doc:"Kilograms."`
 	Homeroom     string        `json:"homeroom" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Empty when the class has no homeroom teacher."`
-	Principal    string        `json:"principal" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Empty when no principal is recorded."`
+	Diniyah      bool          `json:"diniyah,omitempty" doc:"The card is the report book of a madrasah diniyah takmiliyah."`
+	Manners
+	Principal string `json:"principal" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Empty when no principal is recorded."`
 }
 
 func (CardContent) SchemaDescription() string { return "Everything a report card shows." }
@@ -111,8 +117,12 @@ type Card struct {
 	Content                  CardContent
 }
 
-// Phase is the learning phase of a grade in the national curriculum, empty when the school names its grades otherwise.
+// Phase is the learning phase of a grade in the national curriculum, empty when the school names its grades otherwise
+// or teaches outside that curriculum.
 func Phase(level, grade string) string {
+	if Diniyah(level) {
+		return ""
+	}
 	if level == "tk" || level == "ra" {
 		return "Fondasi"
 	}

@@ -226,7 +226,7 @@ func (h Handler) saveReport(ctx context.Context, in *entriesInput) (*result[Clas
 	entries := make([]domain.Entry, len(in.Body.Items))
 	for i, e := range in.Body.Items {
 		entries[i] = domain.Entry{Student: e.StudentID, Sick: e.Sick, Excused: e.Excused, Unexcused: e.Unexcused, Note: e.Note, Cocurricular: e.Cocurricular,
-			Activities: e.Activities, Height: tenths(e.Height), Weight: tenths(e.Weight)}
+			Activities: e.Activities, Height: tenths(e.Height), Weight: tenths(e.Weight), Manners: e.Manners}
 	}
 	return h.report(ctx, func() (application.ReportSheet, error) {
 		return h.service.SaveReport(ctx, in.Class, in.Semester, version(in.Match), entries)
