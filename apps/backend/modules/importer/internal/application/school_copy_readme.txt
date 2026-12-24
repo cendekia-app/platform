@@ -21,6 +21,7 @@ YANG TIDAK ADA DI ARSIP INI
 - NIK lengkap. Hanya 4 angka terakhir yang disertakan.
 - PIN, kata sandi, dan kode kartu.
 - Dokumen asli yang diunggah, seperti scan kartu keluarga.
+- Soal, naskah ujian, dan rencana pembelajaran yang belum dibagikan atau dipakai gurunya.
 - Akun untuk masuk dan riwayat akses. Riwayat akses diunduh dari menu Log Aktivitas.
 
 SALDO

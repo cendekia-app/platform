@@ -107,7 +107,7 @@ func Main(m *testing.M, out **Server, opts ...testcontainers.ContainerCustomizer
 	// As in production: the migrations grant to the cendekia_app group role, and
 	// the api logs in as a member of it that owns nothing.
 	if _, err := s.admin.Exec(ctx, "CREATE ROLE "+GroupRole+" NOLOGIN; CREATE ROLE "+RelayRole+" NOLOGIN; CREATE ROLE "+ConsoleGroupRole+" NOLOGIN; "+
-		"CREATE ROLE cendekia_wallet NOLOGIN; "+
+		"CREATE ROLE cendekia_wallet NOLOGIN; CREATE ROLE cendekia_family NOLOGIN; GRANT cendekia_family TO "+GroupRole+" WITH INHERIT FALSE, SET TRUE; "+
 		"CREATE ROLE "+ReconcileRole+" NOLOGIN; "+
 		"CREATE ROLE "+ReconcileLogin+" LOGIN PASSWORD '"+reconcilePassword+"' IN ROLE "+ReconcileRole+"; "+
 		"CREATE ROLE "+AppRole+" LOGIN PASSWORD '"+appPassword+"' IN ROLE "+GroupRole+"; "+

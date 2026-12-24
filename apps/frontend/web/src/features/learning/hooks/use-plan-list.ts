@@ -40,5 +40,3 @@ export function usePlanList(unit: string, subject?: string) {
     filtered: list.term !== "" || subjectId !== subject || shelf !== "all",
   };
 }
-
-export type PlanList = ReturnType<typeof usePlanList>;

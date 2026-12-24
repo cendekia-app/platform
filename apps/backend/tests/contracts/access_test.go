@@ -118,6 +118,7 @@ var (
 // accessCalls is one valid request for every operation of spec 0005.
 var accessCalls = []accessCall{
 	{op: "getMyAccess", method: http.MethodGet, path: "me/access", unit: testUnit, permission: "access.me.read"},
+	{op: "listMyChildren", method: http.MethodGet, path: "my-children", permission: "access.mobile_child.read", served: true},
 	{op: "listRoles", method: http.MethodGet, path: "roles", permission: "access.role.read", served: true},
 	{op: "listMemberships", method: http.MethodGet, path: "memberships?role=teller&status=revoked&limit=20", unit: testUnit, permission: "access.membership.read"},
 	{op: "getMembership", method: http.MethodGet, path: "memberships/" + testAccount, unit: testUnit, permission: "access.membership.read"},

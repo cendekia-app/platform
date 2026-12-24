@@ -103,7 +103,7 @@ func TestFeePreviewAtSchoolSize(t *testing.T) {
 	migrate(t, d.OwnerURL)
 	var link slowLink
 	d.AppURL = link.open(t, d.AppURL)
-	api := serveAPI(t, d, idp.keys)
+	api := serveAPI(t, d, idp)
 	out := seed(t, d, api, idp)
 	s := seeder{t, api, idp}
 	unit, treasurer, principal := out.units[0], out.accounts["treasurer"], out.accounts["principal"]

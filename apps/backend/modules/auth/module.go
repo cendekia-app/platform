@@ -57,6 +57,7 @@ type identityIn struct {
 	Directory tenancy.Directory            `optional:"true"`
 	Identity  application.IdentityProvider `optional:"true"`
 	Mailer    InvitationMailer             `optional:"true"`
+	Families  access.Families              `optional:"true"`
 }
 
 // Module is the auth module. It puts session verification in front of every
@@ -90,12 +91,13 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		}
 		return &application.StaffInvitations{Store: store, Lifecycle: lifecycle, Permissions: in, Identity: identity, Units: in, Names: in, Clock: clock, WebOrigin: origin}
 	}),
-	app.ProvideRoutes(func(invitations *application.StaffInvitations, limits *http.InvitationLimits) app.Routes {
+	fx.Provide(newGuardianAccess, func(pool *pgxpool.Pool) FamilyLinks { return postgres.Accounts{Pool: pool} }),
+	app.ProvideRoutes(func(invitations *application.StaffInvitations, guardians *application.GuardianAccess, limits *http.InvitationLimits) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Auth API",
 			Description: "Sign-in, invitations and accounts. Staff get into Cendekia from an emailed invitation; " +
 				"operators invite, deactivate and reset accounts of their unit.",
 			Tags:      []*huma.Tag{{Name: "auth", Description: "Akun, undangan dan masuk"}},
-			Contracts: limits.Contracts(invitations)}
+			Contracts: limits.Contracts(invitations, guardians)}
 	}),
 )
 
@@ -267,4 +269,54 @@ func roleLabel(roles []string) string {
 		names = append(names, labels[role])
 	}
 	return strings.Join(names, ", ")
+}
+
+// guardianLinkPurpose names in the PIN attempts why the PIN was asked.
+const guardianLinkPurpose people.Purpose = "auth.guardian_link"
+
+func newGuardianAccess(pool *pgxpool.Pool, clock value.Clock, cfg config.Config, in identityIn) *application.GuardianAccess {
+	if in.Staff == nil || in.Audit == nil || in.Families == nil {
+		return nil // an application without these modules describes the operations and serves none
+	}
+	var identity application.IdentityProvider = application.UnwiredIdentity{}
+	if in.Identity != nil {
+		identity = in.Identity
+	}
+	store := postgres.Guardians{Pool: pool, Audit: in.Audit, Clock: clock}
+	if in.Mailer != nil {
+		store.Enqueue = func(ctx context.Context, tx pgx.Tx, i domain.GuardianInvitation, email, link string) error {
+			return in.Mailer(ctx, tx, InvitationMail{ID: i.ID, UnitID: i.UnitID, Address: email, RoleLabel: "Wali murid", ExpiresAt: i.ExpiresAt, Link: link})
+		}
+	}
+	return &application.GuardianAccess{Store: store, Records: guardianRecords{in}, Identity: identity, Units: in, Clock: clock, WebOrigin: config.SchoolOrigin(cfg)}
+}
+
+type guardianRecords struct{ identityIn }
+
+func (r guardianRecords) GuardianPIN(ctx context.Context, guardian value.ID) (bool, error) {
+	g, err := r.Staff.Guardian(ctx, guardian)
+	if errors.Is(err, people.ErrNotFound) {
+		return false, application.ErrMissing
+	}
+	return err == nil && g.PINStatus != "not_set", err
+}
+
+func (r guardianRecords) CheckPIN(ctx context.Context, guardian value.ID, pin string) error {
+	return r.Staff.VerifyGuardianPINFor(ctx, guardian, pin, guardianLinkPurpose)
+}
+
+func (r guardianRecords) VisibleChildren(ctx context.Context, guardian value.ID) ([]application.VisibleChild, error) {
+	children, err := r.Families.Visible(ctx, guardian)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]application.VisibleChild, len(children))
+	for i, c := range children {
+		out[i] = application.VisibleChild{ID: c.ID, Name: c.Name}
+	}
+	return out, nil
+}
+
+func (r guardianRecords) Foundation(ctx context.Context, unit value.ID) (value.ID, error) {
+	return postgres.AccessEffects{Directory: r.Directory}.Foundation(ctx, unit)
 }

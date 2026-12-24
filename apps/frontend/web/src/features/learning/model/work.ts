@@ -25,7 +25,7 @@ export type Draft = { state?: State; score: string };
 /** Only pupils whose record differs from what is saved. */
 export type Drafts = Readonly<Record<string, Draft>>;
 
-export const saved = ({ state, score }: AssignmentPupil): Draft => ({
+const saved = ({ state, score }: AssignmentPupil): Draft => ({
   ...(state ? { state } : {}),
   score: score === undefined ? "" : String(score),
 });

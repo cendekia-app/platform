@@ -24,6 +24,13 @@ var (
 // ChildGuardian names one child and one guardian.
 type ChildGuardian struct{ Student, Guardian value.ID }
 
+// GuardedChild is a child with the authority version that lets a guardian act for them.
+type GuardedChild struct {
+	Student   value.ID
+	FullName  string
+	Authority value.ID
+}
+
 type Guardian struct {
 	Replayed                                 bool `json:"-"`
 	ID                                       value.ID

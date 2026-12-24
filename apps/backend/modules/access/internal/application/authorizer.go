@@ -62,6 +62,12 @@ type holding struct {
 // hold decides permission for the caller like Authorize and says how they
 // hold it, so Can and Filter can apply the relations of own cells.
 func (a *Authorizer) hold(ctx context.Context, permission string) (holding, error) {
+	if s, ok := tenancy.From(ctx); ok && s.Family() {
+		if subject, signed := tenancy.SubjectFrom(ctx); !signed || subject != s.Subject || !domain.Family(permission) {
+			return holding{}, fmt.Errorf("%w: %s for a child", authz.ErrForbidden, permission)
+		}
+		return holding{role: string(domain.Guardian), fresh: true}, nil
+	}
 	if domain.Implicit(permission) {
 		return holding{all: true}, nil
 	}

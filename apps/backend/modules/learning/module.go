@@ -39,6 +39,7 @@ const Name = "learning"
 // Module is the learning module. Everything it serves stays behind ClassWorkFlag.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"academic", "access", "audit", "entitlement", "grading", "people", "roster"}},
 	fx.Provide(fx.Private, newService, http.NewHandler),
+	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideRoutes(http.Handler.Routes),
 	app.ProvideMigrations(Name, migrations),
 )

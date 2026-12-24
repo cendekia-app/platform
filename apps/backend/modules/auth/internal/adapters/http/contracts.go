@@ -100,15 +100,16 @@ const (
 
 // RegisterContracts registers auth's operations as contract stubs.
 func RegisterContracts(c app.Contracts) {
-	NewInvitationLimits(value.SystemClock{}, config.Config{}).Contracts(nil)(c)
+	NewInvitationLimits(value.SystemClock{}, config.Config{}).Contracts(nil, nil)(c)
 }
 
 // Contracts registers auth's operations (spec 0003, Contract). The invitation
 // operations of invitations run its use cases; a nil value keeps them stubs.
-func (limits *InvitationLimits) Contracts(invitations *application.StaffInvitations) func(app.Contracts) {
+func (limits *InvitationLimits) Contracts(invitations *application.StaffInvitations, guardians *application.GuardianAccess) func(app.Contracts) {
 	return func(c app.Contracts) {
 		c.Global.UseMiddleware(limits.invitationLimit(c.Global))
 		registerContracts(c, invitationHandlers{uc: invitations})
+		guardianHandlers{uc: guardians}.register(c)
 	}
 }
 

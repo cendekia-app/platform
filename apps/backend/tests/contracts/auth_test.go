@@ -52,6 +52,15 @@ var authCalls = []accessCall{
 		op: "createBoardInvitation", method: http.MethodPost, path: "console/board-invitations", permission: "auth.board_invitation.create",
 		body: `{"foundationId":"` + testFoundation + `","email":"pengurus@example.test"}`, headers: idem,
 	},
+	{op: "getGuardianAccess", method: http.MethodGet, path: "guardian-access/" + testStaff, unit: testUnit, permission: "auth.guardian_account_link.read"},
+	{op: "revokeGuardianAccess", method: http.MethodPost, path: "guardian-access/" + testInvitation + "/revoke", unit: testUnit, permission: "auth.guardian_account_link.revoke"},
+	{
+		op: "inviteGuardian", method: http.MethodPost, path: "guardian-invitations", unit: testUnit, permission: "auth.guardian_pairing.confirm",
+		body: `{"guardianId":"` + testStaff + `","email":"wali@example.test"}`, headers: idem,
+	},
+	{op: "revokeGuardianInvitation", method: http.MethodPost, path: "guardian-invitations/" + testInvitation + "/revoke", unit: testUnit, permission: "auth.guardian_pairing.confirm"},
+	{op: "inspectGuardianInvitation", method: http.MethodPost, path: "guardian-invitations/inspect", headers: tokenHeader(testToken), permission: "auth.invitation.inspect"},
+	{op: "acceptGuardianInvitation", method: http.MethodPost, path: "guardian-invitations/accept", body: `{"token":"` + testToken + `","pin":"739214"}`, permission: "auth.invitation.accept"},
 	{op: "revokeBoardInvitation", method: http.MethodPost, path: "console/board-invitations/" + testInvitation + "/revoke", permission: "auth.board_invitation.revoke"},
 }
 
@@ -107,6 +116,7 @@ func TestAuthContractsDeclareEveryOperation(t *testing.T) {
 	}
 	flags := map[string][2]bool{ // public, allowUnlinked
 		"getMyAccount": {false, true}, "inspectInvitation": {true, false}, "acceptInvitation": {false, true},
+		"inspectGuardianInvitation": {true, true}, "acceptGuardianInvitation": {false, true},
 	}
 	for _, c := range authCalls {
 		op := ops[c.op]
@@ -124,7 +134,7 @@ func TestAuthContractsDeclareEveryOperation(t *testing.T) {
 	}
 }
 
-// TestAuthWithoutSession shows that only inspectInvitation runs without a
+// TestAuthWithoutSession shows that only the two inspections run without a
 // session: the token holder has no Clerk user yet.
 func TestAuthWithoutSession(t *testing.T) {
 	t.Parallel()
@@ -133,10 +143,10 @@ func TestAuthWithoutSession(t *testing.T) {
 		t.Run(c.op, func(t *testing.T) {
 			t.Parallel()
 			w := c.do(t, h, "")
-			if c.op == "inspectInvitation" {
+			if c.op == "inspectInvitation" || c.op == "inspectGuardianInvitation" {
 				// Public: it reaches the use case, which needs a database this test lacks.
 				if w.Code == http.StatusUnauthorized {
-					t.Fatalf("inspectInvitation must not need a session: %s", w.Body.String())
+					t.Fatalf("%s must not need a session: %s", c.op, w.Body.String())
 				}
 				return
 			}
@@ -236,14 +246,14 @@ func TestInspectInvitationDeclaresItsToken(t *testing.T) {
 			if op == nil {
 				continue
 			}
-			if op.OperationID != "inspectInvitation" {
+			if op.OperationID != "inspectInvitation" && op.OperationID != "inspectGuardianInvitation" {
 				if len(op.Security) != 0 {
 					t.Errorf("%s %s declares its own security %v", path, op.OperationID, op.Security)
 				}
 				continue
 			}
 			if len(op.Security) != 1 || op.Security[0]["invitationToken"] == nil {
-				t.Errorf("%s inspectInvitation: security %v, want only invitationToken", path, op.Security)
+				t.Errorf("%s: security %v, want only invitationToken", path, op.Security)
 			}
 		}
 	}

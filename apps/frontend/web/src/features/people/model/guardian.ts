@@ -28,6 +28,11 @@ export type GuardianAccess = {
   end: boolean;
   setPin: boolean;
   resetPin: boolean;
+  /** Sees whether the guardian can sign in to the family portal; false while the unit has no portal. */
+  portal: boolean;
+  invitePortal: boolean;
+  endPortal: boolean;
+  recordConsent: boolean;
 };
 export type IdentityCheck = ResetPINRequest["identityCheck"];
 export type Relationship = GuardianLink["relationship"];
@@ -118,6 +123,9 @@ const refusals: Record<string, () => string> = {
   "guardian-already-linked": m.family_linked,
   "match-token-invalid": m.family_expired,
   "link-ended": m.family_link_ended,
+  "guardian-pin-missing": m.family_pin_missing,
+  "guardian-has-no-visible-child": m.portal_access_no_child,
+  "guardian-has-account": m.portal_access_has_account,
   "rate-limited": m.family_limited,
 };
 export const problemCode = (error: unknown) =>
