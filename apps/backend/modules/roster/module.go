@@ -7,6 +7,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5"
@@ -47,7 +48,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		newGroups,
 		newHTTP,
 	),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)), fx.As(new(DailyClasses)), fx.As(new(FeeRoster)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)), fx.As(new(DailyClasses)), fx.As(new(FeeRoster)), fx.As(new(IntakeYears)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Groups) app.Routes {
@@ -286,6 +287,23 @@ func (s *service) ImportGradeLevels(ctx context.Context) ([]string, error) {
 		names[i] = g.Name
 	}
 	return names, nil
+}
+
+func (s *service) IntakeYear(ctx context.Context, year SchoolYearID, grade GradeLevelID, today value.Date) (IntakeYear, error) {
+	y, err := s.years.Get(ctx, year)
+	if err != nil {
+		return IntakeYear{}, feeRosterError(err)
+	}
+	grades, err := s.grades.GradeLevels(ctx, false)
+	if err != nil {
+		return IntakeYear{}, err
+	}
+	i := slices.IndexFunc(grades, func(g domain.GradeLevel) bool { return g.ID == grade })
+	if i < 0 {
+		return IntakeYear{}, ErrNotFound
+	}
+	first := !slices.ContainsFunc(grades, func(g domain.GradeLevel) bool { return g.Position < grades[i].Position })
+	return IntakeYear{Name: y.Name, Ended: y.Status == domain.Closed || y.Period.End.Before(today), GradeName: grades[i].Name, FirstGrade: first}, nil
 }
 
 func (s *service) FeeYear(ctx context.Context, tx pgx.Tx, year SchoolYearID) (FeeYear, error) {

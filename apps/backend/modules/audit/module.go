@@ -169,6 +169,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	for _, op := range []string{"create", "decide", "submit", "return", "lock"} {
 		fields["roster.rollover."+op] = []string{"sourceYearId", "targetYearId", "status"}
 	}
+	admissionFields(fields)
 	fields["roster.semester.update"] = []string{"startsOn", "endsOn"}
 	for _, op := range []string{"create", "update", "archive"} {
 		fields["roster.grade_level."+op] = []string{"code", "label", "position", "archived"}
@@ -182,6 +183,18 @@ func NewService(pool *pgxpool.Pool) Service {
 		}
 	}
 	return &service{recorder: application.NewRecorder(application.NewPolicy(fields)), pool: pool}
+}
+
+// admissionFields keeps the counts, days and states of an intake; names and reasons stay redacted.
+func admissionFields(fields map[string][]string) {
+	for _, op := range []string{"create", "update", "publish"} {
+		fields["admission.intake."+op] = []string{"status", "seats", "order", "opensOn", "endsOn"}
+	}
+	for _, action := range []string{"admission.application.create", "admission.application.review", "admission.application.convert"} {
+		fields[action] = []string{"number", "status", "from", "documentsSeen", "studentId"}
+	}
+	fields["admission.ranking.preview"] = []string{"status", "rows", "offerUntil", "tieBroken"}
+	fields["admission.ranking.publish"] = []string{"status", "rows", "offerUntil", "tieBroken", "number", "from", "documentsSeen"}
 }
 
 // actor reads who acts from ctx: tenancy.ActorFrom, else the signed-in subject as staff. Console scope is a console

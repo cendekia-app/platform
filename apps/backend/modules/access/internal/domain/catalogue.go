@@ -114,13 +114,18 @@ func Implicit(permission string) bool { return slices.Contains(implicit, permiss
 var unbuilt = []string{
 	"roster.rollover.reconcile", "roster.rollover_export.read",
 	"finance.payout_line.cancel", "finance.payout_confirmation_code.create",
+	"admission.portal.create", "admission.portal.update", "admission.portal.read", "admission.challenge.create",
+	"admission.session.create", "admission.own_application.read", "admission.own_application.create",
+	"admission.own_application.update", "admission.own_application.submit", "admission.own_application.respond",
+	"admission.evidence.create", "admission.evidence.read", "admission.slot.create", "admission.slot.read",
+	"admission.offer.create", "admission.new_student_export.read",
 }
 
 // builtSpecs are the later specs whose operations exist.
-var builtSpecs = []string{"0019", "0028", "0029"}
+var builtSpecs = []string{"0019", "0024", "0028", "0029"}
 
 // granted reports whether the row is in force: every Pilot row, and those of a later spec once its operations are
-// built. Fees (0019), the year rollover (0028) and savings payouts (0029) stay off behind their feature flags.
+// built. Fees (0019), the front office intake (0024), the year rollover (0028) and savings payouts (0029) stay off behind their feature flags.
 func (g Grant) granted() bool {
 	return g.Release == "" || slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)
 }

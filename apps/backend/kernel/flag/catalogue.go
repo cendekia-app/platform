@@ -52,6 +52,7 @@ func ValidateDefinition(d Definition) error {
 func DefaultDefinitions() []Definition {
 	return []Definition{
 		{Key: "finance.fees", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Student fee writes"},
+		{Key: "admission.office", Module: "admission", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Run an intake at the front office"},
 		{Key: "roster.rollover", Module: "roster", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Prepare and open the next school year"},
 		{Key: "org.fee_authority_approval", Module: "org", Default: false, Client: false, RemoveBy: "v0.4.0", Description: "Console staff put a school's signed fee rule in force"},
 		{Key: "finance.guardian_fee_web", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Verified guardian fee access"},
@@ -121,14 +122,7 @@ func DefaultDefinitions() []Definition {
 			Client:      true,
 			RemoveBy:    "v0.3.0",
 		},
-		{
-			Key:         "people.transfer_within_foundation",
-			Module:      "people",
-			Description: "Rollout student transfers between units of a foundation",
-			Default:     false,
-			Client:      false,
-			RemoveBy:    "v0.3.0",
-		},
+		{Key: "people.transfer_within_foundation", Module: "people", Default: false, Client: false, RemoveBy: "v0.3.0", Description: "Rollout student transfers between units of a foundation"},
 	}
 }
 
