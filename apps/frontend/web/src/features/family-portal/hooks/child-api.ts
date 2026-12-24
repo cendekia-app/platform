@@ -1,4 +1,10 @@
-import { getChildAttendance } from "@cendekia/api-client/attendance";
+import {
+  cancelChildLeaveNotice,
+  createChildLeaveNotice,
+  getChildAttendance,
+  listChildLeaveNotices,
+  type NewLeaveNotice,
+} from "@cendekia/api-client/attendance";
 import {
   listChildAnnouncements,
   listTeacherMessages,
@@ -8,7 +14,7 @@ import {
 } from "@cendekia/api-client/communication";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { ok } from "~/api/desk-requests";
 
@@ -64,6 +70,35 @@ export const childAttendanceQuery = (child: string) =>
         return result.data;
       }),
   });
+
+export const childLeaveQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "leave"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildLeaveNotices(about(child));
+        if (result.status !== 200) throw new Error("listChildLeaveNotices");
+        return result.data;
+      }),
+  });
+
+export const sendLeave = (child: string, idempotencyKey: string, notice: NewLeaveNotice) =>
+  ok(
+    createChildLeaveNotice(notice, {
+      headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey },
+    }),
+  );
+
+export const cancelLeave = (child: string, id: string) =>
+  ok(cancelChildLeaveNotice(id, about(child)));
+
+/** A notice also settles which days are still unexplained. */
+export const leaveChanged = (client: QueryClient, child: string) =>
+  Promise.all(
+    [childLeaveQuery(child), childAttendanceQuery(child)].map(({ queryKey }) =>
+      client.invalidateQueries({ queryKey }),
+    ),
+  );
 
 export const childReportCardsQuery = (child: string) =>
   queryOptions({

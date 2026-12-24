@@ -1,4 +1,4 @@
-import type { ChildDay } from "@cendekia/api-client/attendance";
+import type { ChildDay, NewLeaveNotice } from "@cendekia/api-client/attendance";
 import type { ServiceHours } from "@cendekia/api-client/communication";
 import type { ChildMovementKind } from "@cendekia/api-client/finance";
 import { zoneLabel } from "@cendekia/i18n";
@@ -6,6 +6,7 @@ import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
 import { asTimeZone } from "~/lib/pin-lock";
+import { daySpan } from "~/lib/week";
 import { weekdaysText } from "~/lib/weekdays";
 
 export const movementName: Record<ChildMovementKind, () => string> = {
@@ -28,6 +29,11 @@ export function dayMark({ status, late }: ChildDay): { label: string; tone: Badg
   if (status === "alpa") return { label: m.presence_alpa(), tone: "danger" };
   return { label: status === "sakit" ? m.presence_sakit() : m.presence_izin(), tone: "info" };
 }
+
+export const leaveKind = { sakit: m.presence_sakit, izin: m.presence_izin };
+
+export const leaveLine = ({ kind, firstDay, lastDay }: Omit<NewLeaveNotice, "reason">) =>
+  m.leave_line({ kind: leaveKind[kind](), days: daySpan(firstDay, lastDay) });
 
 const clock = (time: string) => time.replace(":", ".");
 

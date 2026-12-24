@@ -21,6 +21,10 @@ export const choiceOf = (mark: Pick<Mark, "status" | "late">): Choice =>
 export const draftOf = (marks: readonly Mark[]): Draft =>
   Object.fromEntries(marks.map((mark) => [mark.studentId, choiceOf(mark)]));
 
+/** What guardians said about the day. It fills the form of a class nobody has sent yet; a teacher's own mark wins. */
+export const proposedBy = (pupils: readonly Pupil[]): Draft =>
+  Object.fromEntries(pupils.flatMap(({ id, leave }) => (leave ? [[id, leave.kind]] : [])));
+
 /** Every pupil of the class with their mark, or null while someone is still open. */
 export function marksOf(pupils: readonly Pupil[], draft: Draft): Mark[] | null {
   const marks: Mark[] = [];

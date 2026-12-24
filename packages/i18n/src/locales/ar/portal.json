@@ -313,5 +313,22 @@
   "msg_older": "عرض الرسائل السابقة",
   "msg_held": "تصل إلى المعلم {time}",
   "msg_hours": "يستلم المعلم الرسائل {days}، {from}–{until} {zone}. الرسالة خارج هذه الأوقات تصل عندما تفتح المدرسة.",
-  "msg_no_teacher": "لا يوجد لهذا الصف مربي صف بعد. تواصل مع المدرسة."
+  "msg_no_teacher": "لا يوجد لهذا الصف مربي صف بعد. تواصل مع المدرسة.",
+  "leave_title": "إشعارات الغياب",
+  "leave_send": "إرسال إشعار غياب",
+  "leave_send_hint": "يقرؤه مربي الصف قبل تسجيل الحضور.",
+  "leave_kind": "النوع",
+  "leave_first": "من",
+  "leave_last": "إلى",
+  "leave_reason": "السبب",
+  "leave_reason_hint": "يقرؤه مربي الصف ومدير المدرسة.",
+  "leave_sent": "تم إرسال إشعار الغياب",
+  "leave_none": "لا توجد إشعارات غياب بعد.",
+  "leave_line": "{kind}، {days}",
+  "leave_cancel": "إلغاء إشعار الغياب",
+  "leave_cancelled": "ملغى",
+  "leave_cancel_hint": "لا يتغير الحضور الذي أرسله المعلم.",
+  "absent_title": "سُجل غياب {name} دون عذر",
+  "absent_days": "في {days}. أخبر المدرسة بالسبب.",
+  "absent_short": "غياب دون عذر"
 }

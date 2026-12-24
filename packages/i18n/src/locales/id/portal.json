@@ -313,5 +313,22 @@
   "msg_older": "Tampilkan pesan sebelumnya",
   "msg_held": "Sampai ke guru {time}",
   "msg_hours": "Guru menerima pesan {days}, {from}–{until} {zone}. Pesan di luar jam itu sampai saat sekolah buka lagi.",
-  "msg_no_teacher": "Kelas ini belum punya wali kelas. Hubungi sekolah untuk bertanya."
+  "msg_no_teacher": "Kelas ini belum punya wali kelas. Hubungi sekolah untuk bertanya.",
+  "leave_title": "Surat izin",
+  "leave_send": "Kirim surat izin",
+  "leave_send_hint": "Wali kelas membacanya sebelum mengisi presensi.",
+  "leave_kind": "Jenis",
+  "leave_first": "Mulai",
+  "leave_last": "Sampai",
+  "leave_reason": "Alasan",
+  "leave_reason_hint": "Dibaca wali kelas dan kepala sekolah.",
+  "leave_sent": "Surat izin terkirim",
+  "leave_none": "Belum ada surat izin.",
+  "leave_line": "{kind}, {days}",
+  "leave_cancel": "Batalkan surat izin",
+  "leave_cancelled": "Dibatalkan",
+  "leave_cancel_hint": "Presensi yang sudah dikirim guru tidak berubah.",
+  "absent_title": "{name} tercatat alpa",
+  "absent_days": "pada {days}. Beri tahu sekolah alasannya.",
+  "absent_short": "Tercatat alpa"
 }

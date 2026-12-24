@@ -1,5 +1,10 @@
 import { ApiError } from "@cendekia/api-client";
-import { getChildAttendance } from "@cendekia/api-client/attendance";
+import {
+  cancelChildLeaveNotice,
+  createChildLeaveNotice,
+  getChildAttendance,
+  listChildLeaveNotices,
+} from "@cendekia/api-client/attendance";
 import {
   listChildAnnouncements,
   listTeacherMessages,
@@ -16,7 +21,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChildPage } from "./child-page";
 
 vi.mock("@cendekia/api-client/attendance", () => ({
+  cancelChildLeaveNotice: vi.fn<typeof cancelChildLeaveNotice>(),
+  createChildLeaveNotice: vi.fn<typeof createChildLeaveNotice>(),
   getChildAttendance: vi.fn<typeof getChildAttendance>(),
+  listChildLeaveNotices: vi.fn<typeof listChildLeaveNotices>(),
 }));
 vi.mock("@cendekia/api-client/communication", () => ({
   listChildAnnouncements: vi.fn<typeof listChildAnnouncements>(),
@@ -66,6 +74,22 @@ const inbox = {
   },
   items: [answer, { ...answer, id: "g1", author: "guardian" as const, body: "Izin bertanya" }],
 };
+const notice = {
+  id: "l1",
+  kind: "izin" as const,
+  firstDay: "2027-01-20",
+  lastDay: "2027-01-21",
+  reason: "Acara keluarga",
+  sentAt: "2027-01-08T03:00:00Z",
+  cancelled: false,
+  canCancel: true,
+};
+const notices = {
+  items: [notice],
+  today: "2027-01-11",
+  earliestDay: "2026-12-28",
+  latestDay: "2027-04-11",
+};
 const day = (date: string, status: "hadir" | "alpa", late = false) => ({ day: date, status, late });
 
 beforeEach(() => {
@@ -79,6 +103,7 @@ beforeEach(() => {
       izin: 0,
       alpa: 1,
       late: 1,
+      unexplained: ["2027-01-04"],
       days: [
         day("2027-01-11", "hadir", true),
         ...[8, 7, 6, 5].map((n) => day(`2027-01-0${n}`, "hadir")),
@@ -86,6 +111,7 @@ beforeEach(() => {
       ],
     }),
   );
+  vi.mocked(listChildLeaveNotices).mockResolvedValue(ok(notices));
   vi.mocked(listChildReportCards).mockResolvedValue(ok({ items: [] }));
   vi.mocked(listChildAnnouncements).mockResolvedValue(
     ok({
@@ -219,4 +245,57 @@ it("keeps the text and its key when sending gets no answer", async () => {
   await waitFor(() => expect(field).toHaveValue(""));
   const [first, second] = vi.mocked(sendTeacherMessage).mock.calls;
   expect(second).toEqual(first);
+});
+
+it("points to an unexplained absence and sends the reason for exactly that day", async () => {
+  vi.mocked(createChildLeaveNotice).mockResolvedValue({ ...ok(notice), status: 201 });
+  open();
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("Murid Contoh tercatat alpa pada 4 Jan 2027.");
+  fireEvent.click(await within(alert).findByRole("button", { name: "Kirim surat izin" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  const send = sheet.getByRole("button", { name: "Kirim surat izin" });
+  expect(send).toBeDisabled();
+  fireEvent.change(sheet.getByLabelText("Alasan"), { target: { value: "Demam" } });
+  fireEvent.click(send);
+  await waitFor(() =>
+    expect(createChildLeaveNotice).toHaveBeenCalledExactlyOnceWith(
+      { kind: "sakit", firstDay: "2027-01-04", lastDay: "2027-01-04", reason: "Demam" },
+      { headers: { "X-Child-ID": "c1", "Idempotency-Key": expect.any(String) } },
+    ),
+  );
+  await waitFor(() => expect(getChildAttendance).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("keeps the reason on the screen when sending fails", async () => {
+  vi.mocked(createChildLeaveNotice).mockRejectedValue(new ApiError(500, "x"));
+  open();
+  fireEvent.click(await part("Surat izin").findByRole("button", { name: "Kirim surat izin" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  fireEvent.change(sheet.getByLabelText("Alasan"), { target: { value: "Demam" } });
+  fireEvent.click(sheet.getByRole("button", { name: "Kirim surat izin" }));
+  expect(await sheet.findByRole("alert")).toBeVisible();
+  expect(sheet.getByLabelText("Alasan")).toHaveValue("Demam");
+});
+
+it("cancels a notice from its own sheet", async () => {
+  vi.mocked(cancelChildLeaveNotice).mockResolvedValue(ok({ ...notice, cancelled: true }));
+  open();
+  fireEvent.click(await part("Surat izin").findByRole("button", { name: /Izin, 20–21 Jan 2027/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByText("Acara keluarga")).toBeVisible();
+  fireEvent.click(sheet.getByRole("button", { name: "Batalkan surat izin" }));
+  await waitFor(() =>
+    expect(cancelChildLeaveNotice).toHaveBeenCalledExactlyOnceWith("l1", expect.anything()),
+  );
+});
+
+it("shows the absence without a button when the school takes no notices", async () => {
+  vi.mocked(listChildLeaveNotices).mockRejectedValue(
+    new ApiError(403, "Surat izin belum dibuka untuk sekolah ini"),
+  );
+  open();
+  expect(await part("Surat izin").findByText(/belum dibuka/)).toBeVisible();
+  expect(within(await screen.findByRole("alert")).queryByRole("button")).toBeNull();
 });

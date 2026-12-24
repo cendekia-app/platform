@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { isClientError } from "~/api/errors";
 
-import { draftOf, isChanged, marksOf, type Draft } from "../model/marks";
+import { draftOf, isChanged, marksOf, proposedBy, type Draft } from "../model/marks";
 import { send, type Command } from "./attendance-api";
 
 export type Problem = "missing" | "reason" | "unchanged";
@@ -57,7 +57,7 @@ export function useRegister(
   }, []);
 
   const editing = data.editable && (!data.accepted || correcting);
-  const shown: Draft = data.accepted ? { ...accepted, ...draft } : draft;
+  const shown: Draft = { ...(data.accepted ? accepted : proposedBy(data.pupils)), ...draft };
 
   function edit(next: Draft) {
     if (locked) return;

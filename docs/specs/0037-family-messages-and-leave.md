@@ -128,7 +128,7 @@ recorded as _Alpa_ (unexcused) shows up in the portal, so the guardian can expla
 - UX-004: When sending fails, the text stays in the field and the same key is used again.
 - UX-005: The portal puts a day recorded as `Alpa` at the top of the child's page and marks the child in the list. The
   button there opens the form with that day filled in.
-- UX-006: The page `Presensi` lists `Surat izin`, the ones to check first, and `Tugas` counts those.
+- UX-006: The page `Izin` lists the notices, the ones to check first, with a link to the register of that day, and `Tugas` counts those.
 
 ## Contract
 

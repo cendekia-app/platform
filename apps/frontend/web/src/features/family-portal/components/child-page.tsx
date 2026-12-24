@@ -2,8 +2,10 @@ import type { MyChild } from "@cendekia/api-client/access";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Tags } from "@cendekia/ui/components/tag";
 
+import { AbsenceAlert } from "./absence-alert";
 import { ChildAnnouncements } from "./child-announcements";
 import { ChildAttendance } from "./child-attendance";
+import { ChildLeave } from "./child-leave";
 import { ChildMessages } from "./child-messages";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildSavings } from "./child-savings";
@@ -19,8 +21,10 @@ export function ChildPage({ child }: { child: MyChild }) {
           <Tags items={[child.className, child.unitName]} />
         </div>
       </div>
+      <AbsenceAlert child={child.id} name={child.fullName} />
       <ChildSavings child={child.id} />
       <ChildAttendance child={child.id} />
+      <ChildLeave child={child.id} />
       <ChildMessages child={child.id} />
       <ChildReportCards child={child.id} />
       <ChildAnnouncements child={child.id} />

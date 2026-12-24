@@ -96,6 +96,7 @@ for (const { width, role, index } of widths) {
       `Saldo tabungan${await balanceAtSchool(browser, unit, child.accountId)}`,
     );
     await writesWithTeacher(browser, guardian, unit, child, width);
+    await explainsAbsence(browser, guardian, unit, child.name, width);
     const students = await guardian.request.get("/api/v1/people/students", {
       headers: { "X-Unit-ID": unit },
     });
@@ -222,6 +223,80 @@ async function writesWithTeacher(
   await shot(teacher, width, "14-percakapan-guru");
   await gallery(teacher, width, "percakapan-guru");
   await teacher.context().close();
+}
+
+/** The teacher records an absence without a reason; the guardian gives one, and the teacher corrects the register. */
+async function explainsAbsence(
+  browser: Browser,
+  guardian: Page,
+  unit: string,
+  child: string,
+  width: number,
+) {
+  const teacher = await asRole(browser, "homeroom_4b", { width });
+  teacher.setDefaultTimeout(15_000);
+  const main = teacher.getByRole("main");
+  const pupil = main.getByRole("listitem").filter({ hasText: child });
+  const correct = async (mark: string, reason: string) => {
+    await main.getByRole("button", { name: "Koreksi" }).click();
+    await pupil.getByText(mark, { exact: true }).click();
+    await main.getByRole("combobox", { name: "Alasan koreksi" }).click();
+    await teacher.getByRole("option", { name: reason }).click();
+    await main.getByRole("button", { name: "Simpan koreksi" }).click();
+    await expect(main.getByText(/^Dikoreksi /)).toBeVisible();
+    await expect(main.getByRole("button", { name: "Koreksi" })).toBeVisible();
+  };
+  await teacher.goto(`/attendance/students?unit=${unit}`);
+  await correct("Alpa", "Salah isi");
+
+  await guardian.goto("/my-children");
+  const alert = guardian.getByRole("alert").filter({ hasText: `${child} tercatat alpa` });
+  await expect(alert).toBeVisible();
+  await shot(guardian, width, "15-tercatat-alpa");
+  await gallery(guardian, width, "tercatat-alpa");
+  await alert.getByRole("button", { name: "Kirim surat izin" }).click();
+  const sheet = guardian.getByRole("dialog");
+  await expect(sheet.getByRole("radio", { name: "Sakit" })).toBeChecked();
+  await sheet.getByLabel("Alasan").fill("Demam sejak semalam.");
+  await shot(guardian, width, "16-surat-izin");
+  await gallery(guardian, width, "surat-izin");
+  await sheet.getByRole("button", { name: "Kirim surat izin" }).click();
+  await expect(alert).toHaveCount(0);
+  const letters = guardian.getByRole("region", { name: "Surat izin" });
+  await expect(letters.getByRole("listitem")).toContainText("Demam sejak semalam.");
+
+  await teacher.goto(`/tasks?unit=${unit}`);
+  await expect(main.getByText("1 surat izin perlu dicek")).toBeVisible();
+  await shot(teacher, width, "17-tugas");
+  await main.getByRole("link", { name: "Buka Izin" }).click();
+  const letter = main.getByRole("button", { name: new RegExp(child) });
+  await expect(letter).toContainText("Perlu dicek");
+  await shot(teacher, width, "18-daftar-izin");
+  await gallery(teacher, width, "daftar-izin");
+  await letter.click();
+  const detail = teacher.getByRole("dialog");
+  await expect(detail.getByText("Demam sejak semalam.")).toBeVisible();
+  await shot(teacher, width, "19-izin");
+  await gallery(teacher, width, "izin");
+  await detail.getByRole("link", { name: /^Buka presensi / }).click();
+  await expect(pupil).toContainText("Kabar wali: Sakit");
+  await shot(teacher, width, "20-kabar-wali");
+  await gallery(teacher, width, "kabar-wali");
+  await correct("Sakit", "Kabar dari wali");
+  await teacher.goto(`/attendance/leave?unit=${unit}`);
+  await expect(letter).not.toContainText("Perlu dicek");
+  await teacher.context().close();
+
+  await guardian.reload();
+  await expect(
+    guardian.getByRole("region", { name: "Presensi" }).getByRole("listitem"),
+  ).toContainText("Sakit");
+  await letters.getByRole("listitem").getByRole("button").click();
+  await sheet.getByRole("button", { name: "Batalkan surat izin" }).click();
+  await expect(sheet.getByRole("button", { name: "Batalkan surat izin" })).toHaveCount(0);
+  await shot(guardian, width, "21-dibatalkan");
+  await sheet.getByRole("button", { name: "Tutup" }).click();
+  await expect(letters.getByRole("listitem")).toContainText("Dibatalkan");
 }
 
 async function childID(guardian: Page) {

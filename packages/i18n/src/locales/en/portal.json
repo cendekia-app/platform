@@ -313,5 +313,22 @@
   "msg_older": "Show earlier messages",
   "msg_held": "Reaches the teacher {time}",
   "msg_hours": "The teacher gets messages {days}, {from}–{until} {zone}. A message outside these hours arrives when the school opens again.",
-  "msg_no_teacher": "This class has no homeroom teacher yet. Contact the school with your question."
+  "msg_no_teacher": "This class has no homeroom teacher yet. Contact the school with your question.",
+  "leave_title": "Leave notices",
+  "leave_send": "Send a leave notice",
+  "leave_send_hint": "The homeroom teacher reads it before taking attendance.",
+  "leave_kind": "Type",
+  "leave_first": "From",
+  "leave_last": "Until",
+  "leave_reason": "Reason",
+  "leave_reason_hint": "Read by the homeroom teacher and the principal.",
+  "leave_sent": "Leave notice sent",
+  "leave_none": "No leave notices yet.",
+  "leave_line": "{kind}, {days}",
+  "leave_cancel": "Cancel leave notice",
+  "leave_cancelled": "Cancelled",
+  "leave_cancel_hint": "Attendance the teacher already sent does not change.",
+  "absent_title": "{name} was marked absent",
+  "absent_days": "on {days}. Tell the school why.",
+  "absent_short": "Marked absent"
 }

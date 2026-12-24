@@ -3,7 +3,7 @@ import { m } from "@cendekia/i18n/messages";
 import type { WaitingTopic } from "~/components/common/waiting-work";
 import { toEnrol, toSelect } from "~/features/admission";
 import type { ApprovalKind } from "~/features/approvals";
-import { openRegisters } from "~/features/attendance";
+import { leavesToCheck, openRegisters } from "~/features/attendance";
 import { newConversations } from "~/features/conversations";
 import { feeTopics } from "~/features/fees";
 import { reportsToHandIn, reportsToPublish, returnedBooks } from "~/features/grading";
@@ -87,6 +87,7 @@ export function useSchoolTopics(): WaitingTopic[] {
   const offersAttendance = useIsOffered(attendance);
   const marksClass = useCanWrite(attendance, "attendance.register.create");
   const leadsClass = useLeadsClass();
+  const absences = "/attendance/leave";
   const inbox = "/messaging/inbox";
   const answers = useCanWrite(inbox, "communication.message.create");
   const handsIn = useCanWrite(cards, "grading.report_card.submit");
@@ -98,6 +99,14 @@ export function useSchoolTopics(): WaitingTopic[] {
       waiting: m.waiting_registers,
       to: attendance,
       load: openRegisters,
+    },
+    {
+      key: ["attendance", "leave"],
+      shown: useIsOffered(absences) && leadsClass,
+      label: m.nav_absence_requests,
+      waiting: m.waiting_leave,
+      to: absences,
+      load: leavesToCheck,
     },
     {
       key: ["conversations", "new"],
