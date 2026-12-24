@@ -1948,5 +1948,7 @@
   "tt_print_one": "Jadwal {name}",
   "tt_print_all": "Semua rombel ({count} lembar)",
   "tt_print_title": "Jadwal Pelajaran {name}",
-  "tt_print_year": "Tahun ajaran {year}"
+  "tt_print_year": "Tahun ajaran {year}",
+  "waiting_elsewhere": "Menunggu di halaman lain",
+  "waiting_elsewhere_failed": "Daftar pekerjaan di halaman lain belum bisa dimuat. Muat ulang halaman ini."
 }

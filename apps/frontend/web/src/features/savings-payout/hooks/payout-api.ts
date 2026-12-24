@@ -122,3 +122,11 @@ export function payoutPort(
     },
   };
 }
+
+/** The plans someone else has to decide; nobody approves their own. */
+export async function payoutsToDecide(unit: string) {
+  const batches = await payoutApi.batches(unit);
+  return {
+    items: batches.filter(({ status, requestedByYou }) => status === "waiting" && !requestedByYou),
+  };
+}

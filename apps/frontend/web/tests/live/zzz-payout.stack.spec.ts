@@ -53,7 +53,10 @@ for (const [index, width] of [360, 1280].entries()) {
     await expect(line(teller, pupil.name)).toHaveCount(0);
 
     const principal = await as(browser, "principal", width);
-    await principal.goto(url);
+    await principal.goto(`/approvals?unit=${unit}`);
+    await expect(principal.getByText("1 menunggu keputusan").first()).toBeVisible();
+    await shot(principal, width, "2-menunggu");
+    await principal.getByRole("link", { name: "Buka Pembagian Tabungan" }).click();
     await principal.getByRole("button", { name: /Menunggu/ }).click();
     await shot(principal, width, "2-persetujuan");
     await principal.getByRole("dialog").getByRole("button", { name: "Setujui" }).click();

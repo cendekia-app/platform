@@ -161,7 +161,7 @@
   "approvals_tab_purposes": "Keperluan",
   "approvals_queue_title": "Antrean",
   "approvals_queue_waiting": "{count} menunggu",
-  "approvals_queue_empty": "Tidak ada keputusan tabungan yang menunggu.",
+  "approvals_queue_empty": "Tidak ada pembayaran atau koreksi yang menunggu.",
   "approvals_status_approved": "Disetujui",
   "approvals_status_rejected": "Ditolak",
   "approvals_fact_amount": "Jumlah",

@@ -91,7 +91,7 @@
   "approvals_tab_purposes": "الأغراض",
   "approvals_queue_title": "قائمة الانتظار",
   "approvals_queue_waiting": "{count} بانتظار القرار",
-  "approvals_queue_empty": "لا توجد قرارات ادخار قيد الانتظار.",
+  "approvals_queue_empty": "لا توجد مدفوعات أو تصحيحات قيد الانتظار.",
   "approvals_status_approved": "تمت الموافقة",
   "approvals_status_rejected": "مرفوض",
   "approvals_fact_amount": "المبلغ",
