@@ -44,7 +44,7 @@ import { readAll } from "~/api/savings-accounts";
 
 import { filters, type Filter } from "../model/intake";
 
-const at = (unit: string, row: { version: number }) => ({
+export const at = (unit: string, row: { version: number }) => ({
   headers: { "X-Unit-ID": unit, "If-Match": `"${row.version}"` },
 });
 const once = (unit: string, key: string) => ({

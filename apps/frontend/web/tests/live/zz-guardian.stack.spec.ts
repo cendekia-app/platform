@@ -296,8 +296,6 @@ async function balanceAtSchool(browser: Browser, unit: string, account: string) 
     .replace(/\s/g, " ");
 }
 
-/** The homeroom teacher sends today's register of 4B once, everybody late. The attendance journey opened the calendar. */
-
 async function openGuardian(page: Page, unit: string, name: string) {
   await page.goto(`/people-data/guardians?unit=${unit}`);
   const search = page.getByRole("textbox", { name: "Cari nama wali" });

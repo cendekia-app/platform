@@ -30,7 +30,8 @@ export type Role =
   | "guardian"
   | "second_guardian"
   | "student"
-  | "second_student";
+  | "second_student"
+  | "visitor";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

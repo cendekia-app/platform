@@ -26,7 +26,8 @@ import { useCommand } from "~/components/forms/use-command";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
-import { applicationForm, relationships, text } from "../model/form";
+import { familyFacts } from "../model/family-facts";
+import { applicationForm, text } from "../model/form";
 import { day, documents, movesOf, pastState, stateOf, type Access } from "../model/intake";
 import { ApplicationFields } from "./application-fields";
 
@@ -131,42 +132,15 @@ function Details({ unit, wave, row }: { unit: string; wave: Intake; row: Applica
   const timeZone = asTimeZone(useQuery(unitZoneQuery(unit)).data);
   const when = (at: string) => formatDateTime(new Date(at), { timeZone });
   const state = stateOf(row);
-  const { child, guardian } = row;
   const items: Fact[] = [
     { label: m.withdrawal_col_status(), value: <Badge tone={state.tone}>{state.text}</Badge> },
     { label: m.adm_number_label(), value: formatNumber(row.number) },
+    ...(row.online ? [{ label: m.online_way(), value: m.online_way_online() }] : []),
     ...(row.offerUntil && ["offered", "expired"].includes(row.status)
       ? [{ label: m.adm_offer_until(), value: day(row.offerUntil), strong: true }]
       : []),
-    ...(child
-      ? [
-          {
-            label: m.staff_gender(),
-            value: child.gender === "male" ? m.staff_male() : m.staff_female(),
-          },
-          {
-            label: m.pupil_birthday(),
-            value: [child.birthPlace, day(child.birthDate)].filter(Boolean).join(", "),
-          },
-          ...(child.previousSchool
-            ? [{ label: m.adm_previous_school(), value: child.previousSchool }]
-            : []),
-          ...(child.nisn ? [{ label: m.pupil_nisn(), value: child.nisn }] : []),
-        ]
-      : []),
+    ...familyFacts(row),
     ...(row.score === undefined ? [] : [{ label: m.adm_score(), value: formatNumber(row.score) }]),
-    ...(guardian
-      ? [
-          {
-            label: m.adm_guardian(),
-            value: m.adm_guardian_as({
-              name: guardian.name,
-              relationship: relationships[guardian.relationship]().toLowerCase(),
-            }),
-          },
-          { label: m.family_phone(), value: guardian.phone },
-        ]
-      : []),
   ];
   const history = [
     { key: "registered", to: "registered" as const, by: row.registered, reason: undefined },
@@ -192,7 +166,9 @@ function Details({ unit, wave, row }: { unit: string; wave: Intake; row: Applica
             <li key={event.key} className="flex flex-col gap-0.5 py-2.5">
               <span className="font-medium">{pastState(event.to)}</span>
               <span className="text-muted-foreground">
-                {[event.by.name, when(event.by.at)].filter(Boolean).join(", ")}
+                {[event.by.family ? m.online_family() : event.by.name, when(event.by.at)]
+                  .filter(Boolean)
+                  .join(", ")}
               </span>
               {event.reason && <span>{event.reason}</span>}
             </li>

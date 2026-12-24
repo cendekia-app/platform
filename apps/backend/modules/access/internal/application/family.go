@@ -14,6 +14,9 @@ import (
 // ErrNoStudent is a student who is not in the scoped unit.
 var ErrNoStudent = errors.New("access: no such student")
 
+// errNoSource means the application was built without the modules that know the families. Nobody was refused.
+var errNoSource = errors.New("access: no module supplies family facts")
+
 // FamilyLink says that an account is a guardian or a student in one unit. Exactly one of Guardian and Student is set.
 type FamilyLink struct{ Unit, Foundation, Guardian, Student value.ID }
 
@@ -120,8 +123,11 @@ func (f *Families) standing(ctx context.Context, student value.ID) (domain.Stude
 // FR-005). It is the operator's view of the same decision every request of the student takes.
 func (f *Families) StudentStanding(ctx context.Context, student value.ID) (domain.StudentStanding, error) {
 	s, ok := tenancy.From(ctx)
-	if !ok || s.Unit == (value.ID{}) || s.Family() || f.Source == nil {
+	if !ok || s.Unit == (value.ID{}) || s.Family() {
 		return "", tenancy.ErrForbidden
+	}
+	if f.Source == nil {
+		return "", errNoSource
 	}
 	standing, err := f.standing(ctx, student)
 	if err != nil {

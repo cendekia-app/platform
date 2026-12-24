@@ -151,9 +151,9 @@ func (f Families) Own(ctx context.Context, code d.Digest, fn func(a.Own, a.OwnWo
 
 func (f Families) readOwn(ctx context.Context, tx pgx.Tx) (a.Own, error) {
 	var out a.Own
-	// The policies leave one row in each table. The row lock makes two tabs of one family take turns.
-	var id value.ID
-	if err := tx.QueryRow(ctx, `SELECT id FROM admission.submission FOR UPDATE`).Scan(&id); err != nil {
+	// The policies leave one row in each table. The row lock makes two tabs of one family take turns. A decided submission
+	// is not locked: the family can still read it, but no policy lets it change.
+	if _, err := tx.Exec(ctx, `SELECT FROM admission.submission FOR UPDATE`); err != nil {
 		return out, failed("hold submission", err)
 	}
 	rows, err := tx.Query(ctx, submissions)
@@ -166,7 +166,7 @@ func (f Families) readOwn(ctx context.Context, tx pgx.Tx) (a.Own, error) {
 	if out.Portal, err = readPortal(ctx, tx); err != nil {
 		return out, err
 	}
-	if out.Submission.Guardian.Phone, err = submissionPhone(inUnit(ctx, out.Portal.Unit), tx, f.Store, id); err != nil {
+	if out.Submission.Guardian.Phone, err = submissionPhone(inUnit(ctx, out.Portal.Unit), tx, f.Store, out.Submission.ID); err != nil {
 		return out, err
 	}
 	rows, err = tx.Query(ctx, ownIntakes)

@@ -126,15 +126,23 @@ func photoBody(data []byte) string {
 	return `{"data":"` + base64.StdEncoding.EncodeToString(data) + `"}`
 }
 
+// AC-001: until the flag is on, no page opens and the office sees no part of it.
+func TestOnlinePageIsOffByDefault(t *testing.T) {
+	t.Parallel()
+	w := newAdmissionWorld(t)
+	w.on()
+	w.exec(`INSERT INTO admission.portal(unit_id,address,unit_name,published) VALUES ($1,$2,'Sekolah',true)`, w.unit, pageAddress)
+	w.refused(w.call(w.operator, "GET", "/admission/portal", ""), 403, "admission-off")
+	w.refused(w.anyone("GET", "/pages/"+pageAddress, ""), 404, "page-not-found")
+}
+
 // AC-001: nobody can tell an unknown page from one that is closed or switched off.
 func TestOnlinePageOpensOnlyWhenPublished(t *testing.T) {
 	t.Parallel()
 	w := newAdmissionWorld(t)
 	w.on()
-	wave := w.open(w.plan(w.first, 2, "registered", "2027-02-01", "2027-02-28", ""))
-	w.refused(w.call(w.operator, "GET", "/admission/portal", ""), 403, "admission-off")
 	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('admission.online',$1,true)`, w.unit)
-	w.clock.now = w.clock.now.Add(2 * 60e9) // the switch is remembered for a minute
+	wave := w.open(w.plan(w.first, 2, "registered", "2027-02-01", "2027-02-28", ""))
 
 	missing := w.anyone("GET", "/pages/tidak-ada", "")
 	w.refused(missing, 404, "page-not-found")
