@@ -20,7 +20,7 @@ import {
   PencilSimpleIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { ListState } from "~/components/directory/directory-card";
@@ -50,6 +50,8 @@ type Props = {
   id: string;
   can: Access;
   guardians: GuardianAccess;
+  /** What another module knows about the student, shown below their guardians. */
+  more?: (student: string) => ReactNode;
   back: () => void;
 };
 
@@ -57,7 +59,7 @@ type ClassRows = Awaited<ReturnType<typeof classHistory>>;
 type StatusRows = Awaited<ReturnType<typeof statusHistory>>;
 
 /** One student: identity, guardians, class history and status history. Opening it is an audited read. */
-export function StudentDetail({ unit, id, can, guardians, back }: Props) {
+export function StudentDetail({ unit, id, can, guardians, more, back }: Props) {
   const [guardian, viewGuardian] = useState<string>();
   const [lastGuardian, setLastGuardian] = useState<string>();
   const [open, setOpen] = useState<ChangeKind | "edit">();
@@ -144,6 +146,7 @@ export function StudentDetail({ unit, id, can, guardians, back }: Props) {
                 open={viewGuardian}
               />
             )}
+            {more?.(student.id)}
           </div>
           <div className="flex min-w-0 flex-col gap-3">
             {can.classes && (

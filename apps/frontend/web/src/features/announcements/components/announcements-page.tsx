@@ -26,9 +26,9 @@ import { WriteSheet } from "./write-sheet";
 
 const columns: DataColumn[] = [
   { label: m.ann_title(), main: true },
-  { label: m.ann_for(), width: "w-36" },
+  { label: m.ann_for(), width: "w-36", hide: "@md" },
   { label: m.ann_author(), width: "w-44", hide: "@2xl" },
-  { label: m.ann_date(), width: "w-32" },
+  { label: m.ann_date(), width: "w-32", hide: "@md" },
 ];
 
 const empties: Record<ListAnnouncementsStatus, () => string> = {
@@ -124,7 +124,7 @@ function AnnouncementList({ unit, school, can }: { unit: string; school: string;
                       <span className="line-clamp-1 text-sm font-normal text-muted-foreground">
                         {row.body}
                       </span>
-                      <span className="text-sm font-normal text-muted-foreground @sm:hidden">
+                      <span className="text-sm font-normal text-muted-foreground @md:hidden">
                         {`${audienceName(row)} · ${formatDate(new Date(row.publishedAt ?? row.createdAt), { month: "short", timeZone: zone })}`}
                       </span>
                     </span>,

@@ -28,6 +28,15 @@ for (const width of [360, 1280]) {
     await expect(classes.nth(1)).toContainText("30 Juni 2026");
     expect(page.url()).not.toContain("0001");
 
+    await button("Buka rapor").click();
+    await expect(dialog.getByRole("article")).toContainText("2026/2027");
+    await pick(dialog, "Semester", "Semester 2, 2025/2026");
+    await expect(dialog.getByRole("article")).toContainText("3A");
+    if (process.env.SHOTS)
+      await page.screenshot({ path: `${process.env.SHOTS}/rapor-murid-${width}.png` });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
     await change("Pindahkan sekolah");
     await pick(dialog, "Sekolah tujuan", "Sekolah lain di luar yayasan");
     await expect(dialog.getByLabel("Nama sekolah tujuan")).toBeVisible();

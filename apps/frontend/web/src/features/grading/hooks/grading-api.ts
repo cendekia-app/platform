@@ -2,6 +2,7 @@ import {
   getClassReport,
   getGradebook,
   listClassCards,
+  listPupilCards,
   listClassReports,
   listGradebooks,
   publishClassReport,
@@ -110,4 +111,7 @@ export const gradingApi = {
     ),
   cards: async (unit: string, semester: string, classGroup: string) =>
     (await ok<ReportCards>(listClassCards(classGroup, semester, json(unit)))).items,
+  /** Every card a pupil was issued, newest semester first. */
+  pupilCards: async (unit: string, studentId: string) =>
+    (await ok<ReportCards>(listPupilCards({ studentId }, json(unit)))).items,
 };

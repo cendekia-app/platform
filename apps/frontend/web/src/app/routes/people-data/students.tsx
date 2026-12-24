@@ -1,7 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { PupilCards } from "~/features/grading";
 import { StudentsPage } from "~/features/people";
-import { useCanAct, useGuardianAccess, useReadPermission, useScopeUnit } from "~/features/shell";
+import {
+  useCanAct,
+  useGuardianAccess,
+  useIsOffered,
+  useReadPermission,
+  useScopeUnit,
+} from "~/features/shell";
 
 const path = "/people-data/students";
 function StudentsRoute() {
@@ -18,6 +25,8 @@ function StudentsRoute() {
     withdraw: useCanAct(path, "people.student.withdraw"),
     reinstate: useCanAct(path, "people.student.reinstate"),
   };
+  const offered = useIsOffered("/assessment/report-cards");
+  const cards = useReadPermission("grading.report_card.read") && offered;
   const guardians = useGuardianAccess(path);
   return (
     <StudentsPage
@@ -25,6 +34,7 @@ function StudentsRoute() {
       unit={unit}
       can={can}
       guardians={guardians}
+      more={unit && cards ? (student) => <PupilCards unit={unit} student={student} /> : undefined}
     />
   );
 }
