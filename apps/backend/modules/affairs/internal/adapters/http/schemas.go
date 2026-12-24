@@ -11,6 +11,7 @@ import (
 type AffairsClass struct {
 	ID   value.ID `json:"id" format:"uuid" maxLength:"36"`
 	Name string   `json:"name" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
+	Open bool     `json:"open" doc:"The caller may open the records of its pupils."`
 }
 
 type AffairsPupil struct {
@@ -80,6 +81,7 @@ type ConductReport struct {
 	ConcludedByName *string      `json:"concludedByName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	CanEdit         bool         `json:"canEdit" doc:"The caller wrote it and nobody has concluded it."`
 	CanConclude     bool         `json:"canConclude"`
+	CanRefer        bool         `json:"canRefer"`
 	Version         int32        `json:"version" minimum:"1" maximum:"2147483647"`
 }
 
@@ -270,7 +272,9 @@ func pupilBody(id value.ID, p application.Pupil) AffairsPupil {
 func activeBody(p application.Pupil) AffairsPupil { return pupilBody(p.ID, p) }
 
 func directoryBody(d application.Directory) AffairsPupils {
-	return AffairsPupils{Classes: each(d.Classes, func(c application.Class) AffairsClass { return AffairsClass(c) }), Pupils: each(d.Pupils, activeBody)}
+	return AffairsPupils{Classes: each(d.Classes, func(c application.Class) AffairsClass {
+		return AffairsClass{ID: c.ID, Name: c.Name, Open: d.OpensRecords(c.ID)}
+	}), Pupils: each(d.Pupils, activeBody)}
 }
 
 func ruleBody(r domain.Rule) ConductRule { return ConductRule(r) }
@@ -300,7 +304,7 @@ func incident(f ConductReportForm) application.IncidentForm {
 func incidentBody(r application.Report, by names) ConductReport {
 	out := ConductReport{
 		ID: r.ID, Pupil: pupilBody(r.Student, r.Pupil), ClassID: r.Class, ClassName: r.ClassName, HappenedOn: r.HappenedOn, Rule: ruleBody(r.Rule), Note: r.Note,
-		RecordedAt: r.CreatedAt, RecordedByName: by.of(r.RecordedBy), Guidance: r.Guidance, ConcludedAt: r.ConcludedAt, CanEdit: r.CanEdit, CanConclude: r.CanConclude, Version: r.Version,
+		RecordedAt: r.CreatedAt, RecordedByName: by.of(r.RecordedBy), Guidance: r.Guidance, ConcludedAt: r.ConcludedAt, CanEdit: r.CanEdit, CanConclude: r.CanConclude, CanRefer: r.CanRefer, Version: r.Version,
 	}
 	if !r.Open() {
 		out.Outcome = &r.Outcome

@@ -53,6 +53,7 @@ type Report struct {
 	Pupil       Pupil
 	CanEdit     bool // the author, while nobody has concluded it
 	CanConclude bool
+	CanRefer    bool // to the local working group
 }
 
 type ReportPage struct {
@@ -84,7 +85,7 @@ func (s *Service) reports(ctx context.Context, rows []d.Incident) ([]Report, err
 	}
 	out := make([]Report, len(rows))
 	for i, r := range rows {
-		out[i] = Report{Incident: r, Pupil: pupils[r.Student], CanEdit: r.Open() && r.RecordedBy == me.Staff, CanConclude: mayConclude(me, r)}
+		out[i] = Report{Incident: r, Pupil: pupils[r.Student], CanEdit: r.Open() && r.RecordedBy == me.Staff, CanConclude: mayConclude(me, r), CanRefer: me.All && mayConclude(me, r)}
 	}
 	return out, s.School.Seen(ctx, "listConductReports", "people.student", ids)
 }
@@ -296,7 +297,7 @@ func (s *Service) PupilRecord(ctx context.Context, student value.ID) (Record, er
 		return Record{}, err
 	}
 	out := Record{Class: placed[student]}
-	if !me.All && !me.Counsellor && !me.leads(out.Class.ID) {
+	if !me.opens(out.Class.ID) {
 		return out, d.ErrNotFound
 	}
 	pupils, err := s.School.PupilsByID(ctx, []value.ID{student})

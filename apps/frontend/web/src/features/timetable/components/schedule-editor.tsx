@@ -9,9 +9,9 @@ import { useState } from "react";
 
 import { LeaveGuard } from "~/components/flow/leave-guard";
 import { useCommand } from "~/components/forms/use-command";
+import { dayName } from "~/lib/week";
 
 import { timetableApi } from "../hooks/timetable-api";
-import { dayName } from "../model/hours";
 import {
   cellsOf,
   elsewhere,

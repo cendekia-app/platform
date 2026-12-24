@@ -100,6 +100,17 @@ func TestConduct(t *testing.T) {
 	if len(rows(found, "classes")) != 2 || len(rows(found, "pupils")) != 1 {
 		t.Errorf("directory = %v", found)
 	}
+	opens := func(who string) (n int) {
+		for _, c := range rows(w.must(w.call(who, "GET", "/affairs/pupils", ""), 200), "classes") {
+			if c["open"] == true {
+				n++
+			}
+		}
+		return n
+	}
+	if a, b, c, d := opens(w.maths), opens(w.home), opens(w.head), opens(w.operator); a != 0 || b != 1 || c != 2 || d != 0 {
+		t.Errorf("classes whose records open: teacher %d, homeroom %d, principal %d, office %d", a, b, c, d)
+	}
 	w.tellsNothing("Rahasia kejadian|Janji|Merokok")
 }
 

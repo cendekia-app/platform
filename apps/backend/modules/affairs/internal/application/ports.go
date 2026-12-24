@@ -3,6 +3,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -188,7 +189,14 @@ func (s *Service) writer(ctx context.Context, permission string) (Person, error)
 type Directory struct {
 	Classes []Class
 	Pupils  []Pupil
+	reader  Person // of conduct
 }
+
+// OpensRecords tells whether the caller may open the records of a class's pupils.
+func (d Directory) OpensRecords(class value.ID) bool { return d.reader.opens(class) }
+
+// opens is for a principal, a counsellor and the homeroom teacher.
+func (p Person) opens(class value.ID) bool { return p.All || p.Counsellor || p.leads(class) }
 
 // Pupils lists the classes, and the pupils of one class by name.
 func (s *Service) Pupils(ctx context.Context, class value.ID) (Directory, error) {
@@ -201,6 +209,10 @@ func (s *Service) Pupils(ctx context.Context, class value.ID) (Directory, error)
 		return Directory{}, err
 	}
 	out := Directory{}
+	// A unit that uses only counselling has no records.
+	if out.reader, err = s.School.Caller(ctx, readIncidents); err != nil && !errors.Is(err, roster.ErrOff) {
+		return Directory{}, err
+	}
 	if out.Classes, err = s.School.Classes(ctx, term.SchoolYear, me.Today); err != nil || class == (value.ID{}) {
 		return out, err
 	}

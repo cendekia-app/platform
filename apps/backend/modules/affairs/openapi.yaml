@@ -149,9 +149,13 @@ components:
           maxLength: 50
           pattern: ^[^\x00-\x1f]*$
           type: string
+        open:
+          description: The caller may open the records of its pupils.
+          type: boolean
       required:
         - id
         - name
+        - open
       type: object
     AffairsPupil:
       additionalProperties: false
@@ -644,6 +648,8 @@ components:
         canEdit:
           description: The caller wrote it and nobody has concluded it.
           type: boolean
+        canRefer:
+          type: boolean
         classId:
           format: uuid
           maxLength: 36
@@ -715,6 +721,7 @@ components:
         - guidance
         - canEdit
         - canConclude
+        - canRefer
         - version
       type: object
     ConductReportForm:
