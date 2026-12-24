@@ -10,6 +10,9 @@ import (
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 )
 
+// perChunk is how many pupils one request bills.
+const perChunk = 50
+
 func (f *feeFixture) previewRun(t *testing.T, students []value.ID) (a.FeeBillPreview, a.FeeBillIssue) {
 	t.Helper()
 	var p a.FeeBillPreview
@@ -41,12 +44,12 @@ func TestFeeBillRunIssuesAWholeSchoolInChunks(t *testing.T) {
 	students := pupilsOf(985)
 	started := time.Now()
 	p, issue := f.previewRun(t, students)
-	if p.ChunkCount != 5 || p.TotalEligibleCount != 985 || len(p.Rows) != 985 || p.OpenRun != nil {
+	if p.ChunkCount != 20 || p.TotalEligibleCount != 985 || len(p.Rows) != 985 || p.OpenRun != nil {
 		t.Fatalf("preview: %d chunks, %d pupils", p.ChunkCount, p.TotalEligibleCount)
 	}
 	var run a.FeeBillRun
 	f.call(t, f.maker, "issueFeeBillRun", value.ID{}, 0, issue, &run, nil)
-	if run.Status != "paused" || run.IssuedCount != 200 || run.CompletedChunks != 1 || run.TotalChunks != 5 {
+	if run.Status != "paused" || run.IssuedCount != perChunk || run.CompletedChunks != 1 || run.TotalChunks != 20 {
 		t.Fatalf("first chunk: %+v", run.Status)
 	}
 	f.call(t, f.maker, "issueFeeBillRun", value.ID{}, 0, issue, nil, a.FeeError("bill-run-active"))
@@ -64,7 +67,7 @@ func TestFeeBillRunIssuesAWholeSchoolInChunks(t *testing.T) {
 	}
 	t.Logf("985 pupils previewed and billed in %s", time.Since(started).Round(time.Millisecond))
 	bills, pupils, receivable := f.billed(t)
-	if run.Status != "completed" || run.IssuedCount != 985 || run.CompletedChunks != 5 || len(run.InvoiceIDs) != 985 || bills != 985 || pupils != 985 {
+	if run.Status != "completed" || run.IssuedCount != 985 || run.CompletedChunks != 20 || len(run.InvoiceIDs) != 985 || bills != 985 || pupils != 985 {
 		t.Fatalf("run %s issued %d in %d chunks; %d bills for %d pupils", run.Status, run.IssuedCount, run.CompletedChunks, bills, pupils)
 	}
 	if want := int64(985 * 150003); receivable != want || int64(run.BilledAmount) != want {
@@ -76,7 +79,7 @@ func TestFeeBillRunIssuesAWholeSchoolInChunks(t *testing.T) {
 func TestFeeBillRunAsksForAFreshPreviewWhenThingsChanged(t *testing.T) {
 	f := newFees(t)
 	f.publish(t)
-	students := pupilsOf(401)
+	students := pupilsOf(2*perChunk + 1)
 	_, issue := f.previewRun(t, students)
 	var run a.FeeBillRun
 	f.call(t, f.maker, "issueFeeBillRun", value.ID{}, 0, issue, &run, nil)
@@ -93,12 +96,12 @@ func TestFeeBillRunAsksForAFreshPreviewWhenThingsChanged(t *testing.T) {
 	f.call(t, f.maker, "resumeFeeBillRun", run.ID, run.Version, a.FeeBillRunResume{}, nil, stale)
 	// Another treasurer reviewed nothing, so the first one's preview does not count for them.
 	f.call(t, f.checker, "resumeFeeBillRun", run.ID, run.Version, a.FeeBillRunResume{}, nil, stale)
-	if bills, _, _ := f.billed(t); bills != 200 {
-		t.Fatalf("a refused chunk left %d bills, want 200", bills)
+	if bills, _, _ := f.billed(t); bills != perChunk {
+		t.Fatalf("a refused chunk left %d bills, want %d", bills, perChunk)
 	}
 
 	p, fresh := f.previewRun(t, students)
-	if p.OpenRun == nil || p.OpenRun.ID != run.ID || p.OpenRun.Version != run.Version || p.AlreadyBilledCount != 200 || p.TotalEligibleCount != 201 || p.ChunkCount != 2 {
+	if p.OpenRun == nil || p.OpenRun.ID != run.ID || p.OpenRun.Version != run.Version || p.AlreadyBilledCount != perChunk || p.TotalEligibleCount != perChunk+1 || p.ChunkCount != 2 {
 		t.Fatalf("fresh preview does not lead back to the run: %d billed, %d left", p.AlreadyBilledCount, p.TotalEligibleCount)
 	}
 	resume := a.FeeBillRunResume{PreviewID: &fresh.PreviewID}
@@ -107,8 +110,8 @@ func TestFeeBillRunAsksForAFreshPreviewWhenThingsChanged(t *testing.T) {
 	f.call(t, f.maker, "resumeFeeBillRun", run.ID, run.Version, resume, &run, nil)
 	f.call(t, f.maker, "resumeFeeBillRun", run.ID, run.Version, a.FeeBillRunResume{}, &run, nil)
 	bills, pupils, receivable := f.billed(t)
-	want := int64(401*150003) - int64(p.TotalEligibleCount)*150003 + int64(p.TotalNetAmount)
-	if run.Status != "completed" || run.IssuedCount != 401 || run.TotalEligibleCount != 401 || run.SkippedCount != 0 || run.CompletedChunks != 3 || bills != 401 || pupils != 401 || receivable != want || int64(run.BilledAmount) != want {
+	want := int64((2*perChunk+1)*150003) - int64(p.TotalEligibleCount)*150003 + int64(p.TotalNetAmount)
+	if run.Status != "completed" || run.IssuedCount != 2*perChunk+1 || run.TotalEligibleCount != 2*perChunk+1 || run.SkippedCount != 0 || run.CompletedChunks != 3 || bills != 2*perChunk+1 || pupils != 2*perChunk+1 || receivable != want || int64(run.BilledAmount) != want {
 		t.Fatalf("run %s: %d issued, %d skipped, %d chunks, billed %d; %d bills, %d pupils, posted %d, want %d", run.Status, run.IssuedCount, run.SkippedCount, run.CompletedChunks, run.BilledAmount, bills, pupils, receivable, want)
 	}
 }
@@ -117,7 +120,7 @@ func TestFeeBillRunAsksForAFreshPreviewWhenThingsChanged(t *testing.T) {
 func TestFeeBillRunClosesWhenNobodyIsLeft(t *testing.T) {
 	f := newFees(t)
 	f.publish(t)
-	students := pupilsOf(201)
+	students := pupilsOf(perChunk + 1)
 	_, issue := f.previewRun(t, students)
 	var run a.FeeBillRun
 	f.call(t, f.maker, "issueFeeBillRun", value.ID{}, 0, issue, &run, nil)
@@ -130,7 +133,7 @@ func TestFeeBillRunClosesWhenNobodyIsLeft(t *testing.T) {
 		t.Fatal("pupils billed already are offered again")
 	}
 	f.call(t, f.maker, "resumeFeeBillRun", run.ID, run.Version, a.FeeBillRunResume{PreviewID: &fresh.PreviewID, PreviewDigest: &fresh.PreviewDigest}, &run, nil)
-	if run.Status != "completed" || run.IssuedCount != 200 || run.TotalChunks != 1 {
+	if run.Status != "completed" || run.IssuedCount != perChunk || run.TotalChunks != 1 {
 		t.Fatalf("run %s after %d bills in %d chunks", run.Status, run.IssuedCount, run.TotalChunks)
 	}
 }

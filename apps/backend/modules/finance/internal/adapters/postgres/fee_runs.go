@@ -16,8 +16,10 @@ import (
 const (
 	stalePreview a.FeeError = "preview-stale"
 	activeRun    a.FeeError = "bill-run-active"
-	chunkPupils             = 200
-	maxRunPupils            = 2000
+	// chunkPupils is how many pupils one request bills. Each bill costs about twenty database trips, so 50 keep a
+	// request within five seconds (spec 0019, NFR-001) at two milliseconds a trip; 200 took twelve.
+	chunkPupils  = 50
+	maxRunPupils = 2000
 )
 
 type runChunk struct {

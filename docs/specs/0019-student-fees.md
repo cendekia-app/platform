@@ -131,7 +131,7 @@ payment receipts.
 
 ## Quality Requirements
 
-- NFR-001: On the v0.3.0 staging baseline with 1,000 billed pupils and 12 monthly periods, each <= 200-row bill-run chunk transaction and preview shall complete in at most 5 seconds at p95 (with a 1,000-pupil 5-chunk run finishing within 30 seconds at p95), single-pupil counter recording (up to 12 allocations) and multi-pupil session recording (up to 6 pupils / 24 allocations) shall complete in at most 2 seconds at p95, and month-end summary reads in at most 2 seconds at p95, with 10 concurrent desk sessions (draft budget set by this spec).
+- NFR-001: On the v0.3.0 staging baseline with 1,000 billed pupils and 12 monthly periods, each <= 200-row bill-run chunk transaction and preview shall complete in at most 5 seconds at p95 (with a 1,000-pupil run finishing within 30 seconds at p95), single-pupil counter recording (up to 12 allocations) and multi-pupil session recording (up to 6 pupils / 24 allocations) shall complete in at most 2 seconds at p95, and month-end summary reads in at most 2 seconds at p95, with 10 concurrent desk sessions (draft budget set by this spec).
 - NFR-002: A receipt PDF read shall render in under 2 seconds at p95 for a receipt with 12 allocations on the staging baseline. Web critical paths shall meet WCAG 2.2 AA at 360 CSS pixels and at 200% zoom (roadmap cross-cutting track).
 - NFR-003: Every money command and every bill-run chunk either commits journal, domain evidence and audit together or commits none. Across 1,000 synthetic replay and interleaving trials (including sibling sessions and chunk resumes), duplicate money or negative outstanding totals shall be zero (draft budget set by this spec).
 
@@ -2298,7 +2298,7 @@ Given a private unit onboarding in January 2027 with valid SPP fee authority and
 
 Covers: FR-007, FR-008, FR-009, BR-001, NFR-001, NFR-003, UX-005
 
-Given 1,000 active pupils (including 10 already billed and 5 ineligible), When the treasurer previews `scopeMode: plan_eligible` and issues the run, Then skipped rows do not block issuance, one logical `fee_bill_run` executes five `<= 200`-pupil atomic chunks and reports progress through completion with 985 invoices and zero duplicates. When a transient error interrupts chunk 3, Then chunks 1–2 remain committed, the run pauses, a second concurrent run for the same plan and month is refused with `bill-run-active`, and `resumeFeeBillRun` commits chunks 3–5 cleanly with exact final totals.
+Given 1,000 active pupils (including 10 already billed and 5 ineligible), When the treasurer previews `scopeMode: plan_eligible` and issues the run, Then skipped rows do not block issuance, one logical `fee_bill_run` executes `<= 200`-pupil atomic chunks and reports progress through completion with 985 invoices and zero duplicates. When a transient error interrupts chunk 3, Then chunks 1–2 remain committed, the run pauses, a second concurrent run for the same plan and month is refused with `bill-run-active`, and `resumeFeeBillRun` commits chunks 3–5 cleanly with exact final totals.
 
 ### AC-032: C6 money and C2 validation: single-pupil early issuance and pupil exit
 
@@ -2396,3 +2396,5 @@ new approvals without erasing posted or pending verified refund evidence.
 - 2026-12-24: The treasurer's reminder goes through an event instead of a direct call to notify (reason: finance does not depend on notify, and the outbox already retries).
 - 2026-12-24: The billing screen drives a bill run chunk by chunk through `resumeFeeBillRun`, and a preview names the unfinished run in `openRun` (reason: no background worker is needed, a stopped run is found again from the same screen, and a retry with the same key never bills twice).
 - 2026-12-24: Opening arrears can be previewed, proposed, listed and decided once a unit's authority record approves opening books; without it they stay refused with `custody-unavailable`. `schoolYearId` names a school year the pupil is placed in at Cendekia, usually the current one, because older years are not in the system. A batch lists its debts, so the principal sees each pupil and amount before deciding.
+- 2026-12-24: A chunk now holds 50 pupils, within the `<= 200` limit. At two milliseconds a database trip, 200 pupils took 12
+  seconds and 50 take under 5 (NFR-001). The chunk count is no longer fixed in NFR-001 and AC-031. Awaiting Fariz's review.
