@@ -123,6 +123,15 @@ type Service interface {
 	CompletenessCounts(ctx context.Context) (Completeness, error)
 }
 
+// DayRange is a run of days, both ends included.
+type DayRange = application.DayRange
+
+// Enrolment counts students without naming them.
+type Enrolment interface {
+	// StudentDays adds up, for each range, the days on which each student of the scoped unit was active.
+	StudentDays(ctx context.Context, ranges []DayRange) ([]int64, error)
+}
+
 // CardOwner is the student a scanned identity card belongs to. Blocked cards still name their owner, so that a desk can
 // say why it refuses the card.
 type CardOwner struct {

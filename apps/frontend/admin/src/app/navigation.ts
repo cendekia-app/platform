@@ -10,6 +10,7 @@ import {
   HomeIcon,
   LifebuoyIcon,
   MapPinIcon,
+  ReceiptPercentIcon,
   RectangleStackIcon,
   ShieldExclamationIcon,
 } from "@heroicons/react/24/outline";
@@ -31,6 +32,7 @@ export const navigation = [
   {
     label: m.console_group_revenue,
     items: [
+      { path: "/invoices", label: m.sub_inv_console, icon: ReceiptPercentIcon },
       { path: "/plans", label: m.prepaid_plans, icon: RectangleStackIcon },
       { path: "/credits", label: m.prepaid_credits, icon: BanknotesIcon },
     ],

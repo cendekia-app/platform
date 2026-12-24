@@ -7,7 +7,10 @@ Release: v0.3.0
 Epics: EP-25
 Modules: billing, entitlement, people, org, access, auth, document, audit, notify, apps/backend/adapters, apps/frontend/web, apps/frontend/admin
 Depends on: 0003 (identity), 0004 (organisation and files), 0005 (access), 0006 (entitlements and cap), 0007 (student status), 0009 (audit), 0010 (numbering pattern), 0015 (notices), 0016 (usage report reference), 0017 (sign-up handoff), 0020 (provider adapter)
-Updated: 2026-12-05
+Updated: 2026-12-24
+
+[0051](0051-subscription-invoices.md) builds the first part: the meter, invoices and payments by bank transfer. Where the two
+differ, 0051 applies.
 
 ## Objective
 

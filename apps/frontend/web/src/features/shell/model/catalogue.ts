@@ -2545,10 +2545,11 @@ export const sections: readonly Section[] = [
       },
       {
         key: "invoices",
-        label: m.nav_bills,
+        label: m.sub_inv,
         icon: FileIcon,
         route: "/subscription/invoices",
         permission: "billing.subscription_invoice",
+        flag: "billing.subscription_invoices",
         lenses: ["kelola", "pantau"],
       },
       {

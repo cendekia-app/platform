@@ -2,7 +2,6 @@ package org
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -47,7 +46,7 @@ type FoundationContacts struct {
 	ContactEmail string
 }
 
-var ErrNotFound = errors.New("org: not found") // unknown, or not readable in the caller's scope
+var ErrNotFound = domain.ErrNotFound // unknown, or not readable in the caller's scope
 
 type Service interface {
 	Unit(ctx context.Context, id UnitID) (UnitInfo, error)
@@ -101,6 +100,14 @@ type Unit struct {
 // ConsoleOwnership resolves a unit without exposing names or identifiers of people.
 type ConsoleOwnership interface {
 	FoundationOf(ctx context.Context, unit UnitID) (FoundationID, error)
+}
+
+// FoundationNames are the names of a foundation and of every unit in it.
+type FoundationNames = domain.FoundationNames
+
+// ConsoleNames names a foundation and its units for console work.
+type ConsoleNames interface {
+	Names(ctx context.Context, foundation FoundationID) (FoundationNames, error) // ErrNotFound when it does not exist
 }
 
 // Jurisdiction reads the current kabupaten or kota. An empty region means unknown.

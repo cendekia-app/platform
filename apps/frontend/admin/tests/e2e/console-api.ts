@@ -107,6 +107,35 @@ const topUps = [2_000_000, 500_000].map((amount, n) => ({
   requestedAt: at(-n - 1),
   version: 1,
 }));
+const invoiceLines = ["2026-10-01", "2026-11-01"].flatMap((month, n) => [
+  {
+    kind: "usage",
+    unitId: units[0]?.id,
+    unitName: units[0]?.name,
+    month,
+    days: n ? 30 : 31,
+    studentDays: n ? 3210 : 3100,
+    rate: 3000,
+    multiplierBp: 10_000,
+    amount: n ? 321_000 : 300_000,
+  },
+]);
+const invoices = ["overdue", "partial", "paid", "cancelled"].map((state, n) => ({
+  id: id(18, n),
+  number: `CDK-2026-000${4 - n}`,
+  foundationId: id(1, n),
+  foundationName: foundations[n]?.name,
+  agreementId: id(4, n),
+  reference: agreements[n]?.reference,
+  planName: "Dasar",
+  fromMonth: "2026-10-01",
+  toMonth: "2026-11-01",
+  issuedOn: on(-20),
+  dueOn: on(n ? 5 : -5),
+  total: 621_000,
+  paid: { overdue: 0, partial: 200_000, paid: 621_000, cancelled: 0 }[state] ?? 0,
+  state,
+}));
 const runs = units.slice(0, 5).map((unit, n) => ({
   id: id(10, n),
   unitId: unit.id,
@@ -214,6 +243,31 @@ const byStatus = <T extends { status: string }>(items: T[], url: URL) => {
 function answer(path: string, url: URL): unknown {
   const foundation = foundations.find((item) => path === `/foundations/${item.id}`);
   if (foundation) return foundation;
+  if (path.endsWith("/invoice-preview"))
+    return {
+      foundationName: foundations[0]?.name,
+      reference: "PKS/2026/011",
+      planName: "Dasar",
+      total: 621_000,
+      lines: invoiceLines,
+    };
+  const invoice = invoices.find((item) => path === `/invoices/${item.id}`);
+  if (invoice)
+    return {
+      ...invoice,
+      lines: invoiceLines,
+      payments: invoice.paid
+        ? [
+            {
+              id: id(19, 0),
+              amount: invoice.paid,
+              receivedOn: on(-3),
+              bankReference: "BCA-101",
+              recordedAt: at(-3),
+            },
+          ]
+        : [],
+    };
   if (path.endsWith("/credits"))
     return {
       balance: 1_250_000,
@@ -261,6 +315,10 @@ function answer(path: string, url: URL): unknown {
     "/support-tickets": () => byStatus(byFoundation(tickets, url), url),
     "/incidents": () => byStatus(incidents, url),
     "/top-up-requests": () => topUps,
+    "/invoices": () => {
+      const wanted = url.searchParams.get("state");
+      return invoices.filter(({ state }) => !wanted || state === wanted);
+    },
     "/ledger/reconciliation-runs": () => byStatus(runs, url),
     "/flags": () => flags,
     "/entries": () => audit,

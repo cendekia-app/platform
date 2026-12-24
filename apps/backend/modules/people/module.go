@@ -57,7 +57,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newCards, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -404,6 +404,10 @@ func (s *service) ActiveStudentsInFoundation(ctx context.Context, foundation val
 		return 0, tenancy.ErrForbidden
 	}
 	return s.store.ActiveTotal(ctx, foundation)
+}
+
+func (s *service) StudentDays(ctx context.Context, ranges []DayRange) ([]int64, error) {
+	return s.store.StudentDays(ctx, ranges)
 }
 
 func (s *service) ImportStaff(ctx context.Context, tx pgx.Tx, rows []StaffRow) ([]RowOutcome, error) {

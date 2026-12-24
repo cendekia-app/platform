@@ -26,6 +26,19 @@ test("an agreement counts through its last day and warns 60 days before it", asy
   assert.equal(currentAgreement([], "2027-01-01"), undefined);
 });
 
+test("only months of the agreement that have ended can be billed", async (t) => {
+  const { billableMonths } = await load(t, "/src/lib/billable-months.ts");
+  const agreement = { startsOn: "2026-10-15", endsOn: "2027-01-10" };
+  assert.deepEqual(billableMonths(agreement, "2026-10-31"), []);
+  assert.deepEqual(billableMonths(agreement, "2026-12-01"), ["2026-10-01", "2026-11-01"]);
+  assert.deepEqual(billableMonths(agreement, "2027-06-01"), [
+    "2026-10-01",
+    "2026-11-01",
+    "2026-12-01",
+    "2027-01-01",
+  ]);
+});
+
 test("the worklist drops what is settled and keeps the most serious first", async (t) => {
   const { worklist } = await load(t, "/src/features/overview/model/worklist.ts");
   const run = (id, unitId, startedAt, status) => ({ id, unitId, startedAt, status });

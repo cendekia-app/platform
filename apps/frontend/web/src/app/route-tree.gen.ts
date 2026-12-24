@@ -97,6 +97,7 @@ import { Route as StudentLearningScheduleRouteImport } from "./routes/student-le
 import { Route as StudentLearningTasksRouteImport } from "./routes/student-learning/tasks";
 import { Route as StudentSavingsCardRouteImport } from "./routes/student-savings/card";
 import { Route as StudentSavingsHistoryRouteImport } from "./routes/student-savings/history";
+import { Route as SubscriptionInvoicesRouteImport } from "./routes/subscription/invoices";
 import { Route as TellerDeskDepositRouteImport } from "./routes/teller-desk/deposit";
 import { Route as TellerDeskHandoverRouteImport } from "./routes/teller-desk/handover";
 import { Route as TellerDeskMineRouteImport } from "./routes/teller-desk/mine";
@@ -545,6 +546,11 @@ const StudentSavingsHistoryRoute = StudentSavingsHistoryRouteImport.update({
   path: "/student-savings/history",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SubscriptionInvoicesRoute = SubscriptionInvoicesRouteImport.update({
+  id: "/subscription/invoices",
+  path: "/subscription/invoices",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const TellerDeskDepositRoute = TellerDeskDepositRouteImport.update({
   id: "/teller-desk/deposit",
   path: "/teller-desk/deposit",
@@ -650,6 +656,7 @@ export interface FileRoutesByFullPath {
   "/student-learning/tasks": typeof StudentLearningTasksRoute;
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
+  "/subscription/invoices": typeof SubscriptionInvoicesRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -743,6 +750,7 @@ export interface FileRoutesByTo {
   "/student-learning/tasks": typeof StudentLearningTasksRoute;
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
+  "/subscription/invoices": typeof SubscriptionInvoicesRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -837,6 +845,7 @@ export interface FileRoutesById {
   "/student-learning/tasks": typeof StudentLearningTasksRoute;
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
+  "/subscription/invoices": typeof SubscriptionInvoicesRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -932,6 +941,7 @@ export interface FileRouteTypes {
     | "/student-learning/tasks"
     | "/student-savings/card"
     | "/student-savings/history"
+    | "/subscription/invoices"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1025,6 +1035,7 @@ export interface FileRouteTypes {
     | "/student-learning/tasks"
     | "/student-savings/card"
     | "/student-savings/history"
+    | "/subscription/invoices"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1118,6 +1129,7 @@ export interface FileRouteTypes {
     | "/student-learning/tasks"
     | "/student-savings/card"
     | "/student-savings/history"
+    | "/subscription/invoices"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1212,6 +1224,7 @@ export interface RootRouteChildren {
   StudentLearningTasksRoute: typeof StudentLearningTasksRoute;
   StudentSavingsCardRoute: typeof StudentSavingsCardRoute;
   StudentSavingsHistoryRoute: typeof StudentSavingsHistoryRoute;
+  SubscriptionInvoicesRoute: typeof SubscriptionInvoicesRoute;
   TellerDeskDepositRoute: typeof TellerDeskDepositRoute;
   TellerDeskHandoverRoute: typeof TellerDeskHandoverRoute;
   TellerDeskMineRoute: typeof TellerDeskMineRoute;
@@ -1835,6 +1848,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof StudentSavingsHistoryRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/subscription/invoices": {
+      id: "/subscription/invoices";
+      path: "/subscription/invoices";
+      fullPath: "/subscription/invoices";
+      preLoaderRoute: typeof SubscriptionInvoicesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/teller-desk/deposit": {
       id: "/teller-desk/deposit";
       path: "/teller-desk/deposit";
@@ -1948,6 +1968,7 @@ const rootRouteChildren: RootRouteChildren = {
   StudentLearningTasksRoute: StudentLearningTasksRoute,
   StudentSavingsCardRoute: StudentSavingsCardRoute,
   StudentSavingsHistoryRoute: StudentSavingsHistoryRoute,
+  SubscriptionInvoicesRoute: SubscriptionInvoicesRoute,
   TellerDeskDepositRoute: TellerDeskDepositRoute,
   TellerDeskHandoverRoute: TellerDeskHandoverRoute,
   TellerDeskMineRoute: TellerDeskMineRoute,

@@ -21,6 +21,9 @@ const (
 	PermTopUpVerify  = "billing.topup.verify"
 )
 
+// InvoicesFlag lets Cendekia bill the foundation of a unit (spec 0051). It is read per unit.
+const InvoicesFlag = "billing.subscription_invoices"
+
 // Errors returned through Plans and Credits.
 var (
 	ErrPlanNotFound        = domain.ErrPlanNotFound

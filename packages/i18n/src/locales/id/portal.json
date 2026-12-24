@@ -267,7 +267,7 @@
   "portal_access_pin_ready": "Sudah dibuat",
   "portal_access_pin_missing": "Belum dibuat",
   "portal_access_visible": "Bisa dilihat",
-  "portal_access_unverified": "Kewenangan belum diperiksa",
+  "portal_access_unverified": "Periksa kewenangan dulu",
   "portal_access_unasked": "Persetujuan belum dicatat",
   "portal_access_record": "Catat persetujuan",
   "portal_access_invite": "Undang wali",
