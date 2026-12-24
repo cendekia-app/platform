@@ -18,6 +18,7 @@ type Words = {
   points: (n: { number: string }) => string;
   remove: (n: { number: string }) => string;
   add: string;
+  unit: string;
   example: string;
   /** Which numbers count, and what to say about others. */
   pattern: string;
@@ -57,6 +58,10 @@ function Lines<T extends Line>({
               value={text}
               onChange={(event) => change(key, { text: event.target.value })}
             />
+            {/* Below its text the number needs a name of its own. */}
+            <span aria-hidden className="text-sm text-muted-foreground sm:hidden">
+              {words.unit}
+            </span>
             <Input
               aria-label={words.points({ number })}
               className="w-16 text-center tabular"
@@ -125,6 +130,7 @@ export function RulesSheet({
               points: m.aff_rule_points,
               remove: m.aff_rule_remove,
               add: m.aff_rule_add(),
+              unit: m.aff_points_label(),
               example: m.aff_rule_example(),
               pattern: "[0-9]{1,2}|100",
               invalid: m.aff_points_invalid(),
@@ -143,6 +149,7 @@ export function RulesSheet({
               points: m.aff_step_points,
               remove: m.aff_step_remove,
               add: m.aff_step_add(),
+              unit: m.aff_step_points_label(),
               example: m.aff_step_example(),
               pattern: "[1-9][0-9]{0,3}|10000",
               invalid: m.aff_step_points_invalid(),

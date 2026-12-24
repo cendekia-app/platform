@@ -152,8 +152,7 @@ function OpenClub({ unit, club, canWrite, onBack }: Props & { club: Club }) {
         </Card>
         <div className="flex min-w-0 flex-col gap-3">
           <Card>
-            <CardHeader title={m.aff_club_schedule()} />
-            <div className="px-5 pb-3">
+            <div className="px-5 py-3">
               <Facts
                 items={[
                   { label: m.aff_club_schedule(), value: clubTime(club) },

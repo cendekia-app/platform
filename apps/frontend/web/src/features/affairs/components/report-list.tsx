@@ -31,6 +31,9 @@ export function ReportList({
         cells: [
           <span key="pupil" className="flex min-w-0 flex-col items-start gap-1">
             {report.pupil.name || m.aff_gone()}
+            <span className="font-normal text-muted-foreground @xl:hidden">
+              {report.rule.title}
+            </span>
             <Tag className="@sm:hidden">{report.className}</Tag>
           </span>,
           report.className,

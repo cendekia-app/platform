@@ -119,7 +119,7 @@ for (const { width, group, homeroom } of [
     await expect(own.sheet.getByRole("radio", { name: /Dirujuk/ })).toHaveCount(0);
     await own.sheet.getByRole("radio", { name: /^Terbukti/ }).click();
     await own.sheet.getByRole("button", { name: "Simpan hasil" }).click();
-    await expect(own.sheet.getByText("Isi pembinaan yang disepakati")).toBeVisible();
+    await expect(own.sheet.getByText("Wajib diisi")).toBeVisible();
     await own.field("Pembinaan").fill("Mengganti penggaris dan meminta maaf.");
     await own.shot("08-tindak-lanjut");
     await own.send("Simpan hasil");

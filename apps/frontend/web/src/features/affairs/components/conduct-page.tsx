@@ -106,6 +106,7 @@ function Conduct({
         }
       />
       <Segmented<View>
+        className="self-start"
         label={m.aff_conduct_view()}
         value={view}
         onChange={(next) => {

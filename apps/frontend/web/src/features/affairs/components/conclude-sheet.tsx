@@ -73,7 +73,6 @@ export function ConcludeSheet({
             <Textarea
               name="guidance"
               required={outcome === "confirmed"}
-              title={m.aff_guidance_missing()}
               maxLength={2000}
               defaultValue={report.guidance}
             />
