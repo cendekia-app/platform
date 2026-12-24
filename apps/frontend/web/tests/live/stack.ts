@@ -20,6 +20,8 @@ export interface School {
   diniyah: string;
   /** A pesantren of its own foundation, with the classes Wustha 1 and Wustha 2 and no dormitory. */
   pesantren: string;
+  /** A primary school of its own foundation, with the classes 3 Anggrek and 3 Dahlia and no learning plan. */
+  inclusive: string;
   guardianPin: string;
 }
 
@@ -61,7 +63,13 @@ export type Role =
   | "psn_keeper"
   | "psn_principal"
   | "psn_guardian"
-  | "psn_second_guardian";
+  | "psn_second_guardian"
+  | "ink_operator"
+  | "ink_teacher"
+  | "ink_support"
+  | "ink_principal"
+  | "ink_guardian"
+  | "ink_second_guardian";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

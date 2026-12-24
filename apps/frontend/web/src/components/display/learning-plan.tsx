@@ -1,6 +1,7 @@
 import type { GoalProgress, PlanAccommodation, PlanGoal } from "@cendekia/api-client/inclusive";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
+import { cn } from "@cendekia/ui/lib/utils";
 import type { ReactNode } from "react";
 
 import { momentText, plainDay } from "~/lib/day-text";
@@ -14,11 +15,14 @@ export function LearningPlan<P extends GoalProgress>({
   progress,
   goalAction,
   noteFoot,
+  isVoid,
 }: {
   plan: PlanContent;
   progress: readonly P[];
   goalAction?: (goal: PlanGoal) => ReactNode;
   noteFoot?: (note: P) => ReactNode;
+  /** Only the school sees notes that were taken back. */
+  isVoid?: (note: P) => boolean;
 }) {
   return (
     <div className="flex flex-col gap-5 text-sm wrap-anywhere text-foreground">
@@ -33,11 +37,12 @@ export function LearningPlan<P extends GoalProgress>({
                 <span className="font-medium">{goal.aim}</span>
                 <Detail label={m.lpl_steps()} text={goal.steps} />
                 <Detail label={m.lpl_measure()} text={goal.measure} />
+                {goalAction?.(goal)}
                 <Notes
                   items={progress.filter(({ goalId }) => goalId === goal.id)}
                   foot={noteFoot}
+                  isVoid={isVoid}
                 />
-                {goalAction?.(goal)}
               </li>
             ))}
           </ul>
@@ -75,20 +80,30 @@ export function HelpList({ items }: { items: readonly PlanAccommodation[] }) {
 function Notes<P extends GoalProgress>({
   items,
   foot,
+  isVoid = () => false,
 }: {
   items: readonly P[];
   foot?: ((note: P) => ReactNode) | undefined;
+  isVoid?: ((note: P) => boolean) | undefined;
 }) {
   if (items.length === 0) return null;
   return (
-    <ul className="mt-1 flex flex-col gap-3 border-l-2 pl-3">
+    <ul className="mt-2 flex flex-col gap-3 border-l-2 pl-3">
       {items.map((note) => (
         <li key={note.id} className="flex flex-col gap-1">
           <span className="flex flex-wrap items-center gap-2">
-            <Badge tone={goalLevels[note.level].tone}>{goalLevels[note.level].name()}</Badge>
+            {isVoid(note) ? (
+              <Badge>{m.brd_state_cancelled()}</Badge>
+            ) : (
+              <Badge tone={goalLevels[note.level].tone}>{goalLevels[note.level].name()}</Badge>
+            )}
             <span className="text-muted-foreground tabular">{momentText(note.recordedAt)}</span>
           </span>
-          {note.note && <span>{note.note}</span>}
+          {note.note && (
+            <span className={cn(isVoid(note) && "text-muted-foreground line-through")}>
+              {note.note}
+            </span>
+          )}
           {foot?.(note)}
         </li>
       ))}
@@ -98,7 +113,7 @@ function Notes<P extends GoalProgress>({
 
 const Part = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="flex flex-col gap-1.5">
-    <h4 className="font-medium">{title}</h4>
+    <h4 className="text-muted-foreground">{title}</h4>
     {children}
   </section>
 );

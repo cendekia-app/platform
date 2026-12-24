@@ -108,7 +108,14 @@ function Plans({ pupil, ask }: { pupil: StudentPlans; ask: Ask }) {
                 to: shortPlainDay(plan.review),
               }),
               meta: plan.endReason,
-              content: <LearningPlan plan={plan} progress={plan.progress} noteFoot={writerOf} />,
+              content: (
+                <LearningPlan
+                  plan={plan}
+                  progress={plan.progress}
+                  noteFoot={writerOf}
+                  isVoid={voided}
+                />
+              ),
             }))}
           />
         </section>
@@ -120,6 +127,8 @@ function Plans({ pupil, ask }: { pupil: StudentPlans; ask: Ask }) {
 /** A plan that is written, or waits for a guardian. */
 function Making({ plan, ask }: { plan: StudentPlan; ask: Ask }) {
   const isDraft = plan.state === "draft";
+  const share = () => ask({ step: "share", plan });
+  const change = () => ask({ step: "write" });
   return (
     <PlanPart title={isDraft ? m.inc_making() : m.inc_waiting()} plan={plan}>
       {isDraft && plan.answerNote && (
@@ -127,11 +136,20 @@ function Making({ plan, ask }: { plan: StudentPlan; ask: Ask }) {
           <span className="block">{plan.answerNote}</span>
         </Notice>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="mb-2 flex flex-wrap gap-2">
         {isDraft ? (
           <>
-            <Next onClick={() => ask({ step: "share", plan })}>{m.inc_share()}</Next>
-            <Later onClick={() => ask({ step: "write" })}>{m.inc_change()}</Later>
+            {plan.answerNote ? (
+              <>
+                <Next onClick={change}>{m.inc_change()}</Next>
+                <Later onClick={share}>{m.inc_share()}</Later>
+              </>
+            ) : (
+              <>
+                <Next onClick={share}>{m.inc_share()}</Next>
+                <Later onClick={change}>{m.inc_change()}</Later>
+              </>
+            )}
           </>
         ) : (
           <Next onClick={() => ask({ step: "answer", plan })}>{m.inc_answer()}</Next>
@@ -165,7 +183,7 @@ function Used({
             : m.inc_agreed({ moment: momentText(plan.agreedAt) })}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="mb-2 flex flex-wrap gap-2">
         {renewable && <Later onClick={() => ask({ step: "write" })}>{m.inc_renew()}</Later>}
         <Later onClick={() => ask({ step: "end", plan })}>{m.inc_end()}</Later>
       </div>
@@ -181,6 +199,7 @@ function Used({
             {m.inc_note()}
           </Button>
         )}
+        isVoid={voided}
         noteFoot={(note) => (
           <>
             {writerOf(note)}
@@ -200,6 +219,8 @@ function Used({
     </PlanPart>
   );
 }
+
+const voided = ({ voidReason }: KeptProgress) => !!voidReason;
 
 const writerOf = ({ staffName, voidReason }: KeptProgress) => (
   <>
