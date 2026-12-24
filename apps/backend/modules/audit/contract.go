@@ -7,15 +7,14 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/application"
-
-	"github.com/jackc/pgx/v5"
-
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
@@ -101,4 +100,13 @@ func RunNightly(ctx context.Context, pool *pgxpool.Pool, clock value.Clock, log 
 type TrailFiles interface {
 	PutTrail(context.Context, string, io.Reader, int64) error
 	DownloadURL(context.Context, string) (string, error)
+}
+
+// RecordChildRead logs that a guardian read about the child of the request (0036 FR-014).
+func RecordChildRead(ctx context.Context, s Service, operation string) error {
+	scope, ok := tenancy.From(ctx)
+	if s == nil || !ok || !scope.Family() {
+		return ErrNoActor
+	}
+	return s.RecordRead(ctx, Read{Operation: operation, Purpose: "view", TargetType: "people.student", TargetIDs: []value.ID{scope.Child}, TargetCount: 1})
 }

@@ -36,7 +36,7 @@ const announcementsFlag = "communication.announcements"
 
 // Module is the communication module.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "people", "roster", "audit"}},
-	fx.Provide(fx.Private, newService, http.NewHandler),
+	fx.Provide(fx.Private, newService, newFamily, http.NewHandler),
 	app.ProvideRoutes(http.Handler.Routes),
 	app.ProvideMigrations(Name, migrations),
 )
@@ -127,4 +127,30 @@ func (s desk) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]st
 		return nil, fmt.Errorf("name staff: %w", err)
 	}
 	return names, nil
+}
+
+// newFamily returns nil without a database, like newService.
+func newFamily(in storage, owners sources) *application.Family {
+	if in.Pool == nil {
+		return nil
+	}
+	return &application.Family{Store: postgres.Store{Pool: in.Pool}, School: familySchool{owners.Flags}}
+}
+
+// familySchool implements application.FamilySchool.
+type familySchool struct{ flags *flag.Store }
+
+func (f familySchool) Open(ctx context.Context) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || !scope.Family() || f.flags == nil {
+		return domain.ErrOff
+	}
+	on, err := f.flags.Enabled(ctx, announcementsFlag, scope.Unit, false)
+	if err != nil {
+		return fmt.Errorf("read announcement flag: %w", err)
+	}
+	if !on {
+		return domain.ErrOff
+	}
+	return nil
 }

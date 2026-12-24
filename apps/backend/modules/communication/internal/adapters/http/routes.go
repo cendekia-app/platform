@@ -19,10 +19,15 @@ import (
 )
 
 // Handler serves announcements. It has no service until the module has a database.
-type Handler struct{ service *application.Service }
+type Handler struct {
+	service *application.Service
+	family  *application.Family
+}
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service) Handler { return Handler{service: s} }
+func NewHandler(s *application.Service, f *application.Family) Handler {
+	return Handler{service: s, family: f}
+}
 
 // AnnouncementKey makes a retry of a new draft return the first one.
 type AnnouncementKey struct {
@@ -125,6 +130,7 @@ const always = " Problems: announcements-off, communication-unavailable"
 func body(what string) *huma.RequestBody { return &huma.RequestBody{Description: what} }
 
 func (h Handler) contracts(c app.Contracts) {
+	h.familyContracts(c)
 	const one = "/announcements/{announcementId}"
 	app.Handle[listInput, result[AnnouncementPage]](c, "unit", "communication.announcement.read", huma.Operation{
 		OperationID: "listAnnouncements", Method: "GET", Path: "/announcements", Summary: "List the announcements the caller reads",

@@ -61,6 +61,14 @@ func (f families) MaySee(ctx context.Context, child, guardian value.ID) (bool, e
 	return f.in.Consent.HasConsent(ctx, child, guardian, mobileView)
 }
 
+func (f families) ClassOf(ctx context.Context, child value.ID) (value.ID, error) {
+	class, err := f.in.Classes.ClassGroupOf(ctx, child, value.Today(f.in.Clock))
+	if errors.Is(err, roster.ErrNotFound) {
+		return value.ID{}, nil
+	}
+	return class, err
+}
+
 func (f families) Children(ctx context.Context, guardian value.ID) ([]access.FamilyChild, error) {
 	scope, ok := tenancy.From(ctx)
 	if !ok {
@@ -85,11 +93,11 @@ func (f families) Children(ctx context.Context, guardian value.ID) ([]access.Fam
 			continue
 		}
 		child := access.FamilyChild{ID: g.Student, Name: g.FullName, UnitID: scope.Unit, UnitName: unit.Name}
-		class, err := f.in.Classes.ClassGroupOf(ctx, g.Student, today)
-		if err != nil && !errors.Is(err, roster.ErrNotFound) {
+		class, err := f.ClassOf(ctx, g.Student)
+		if err != nil {
 			return nil, err
 		}
-		if err == nil {
+		if class != (value.ID{}) {
 			if child.ClassName, err = f.in.Names.ClassName(ctx, class); err != nil {
 				return nil, err
 			}

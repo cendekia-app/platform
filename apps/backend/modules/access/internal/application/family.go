@@ -30,6 +30,8 @@ type FamilySource interface {
 	PortalOn(ctx context.Context, unit value.ID) (bool, error)
 	// MaySee reports whether guardian holds verified authority over child today and agreed to see the child's data here.
 	MaySee(ctx context.Context, child, guardian value.ID) (bool, error)
+	// ClassOf returns the class of child today, zero while there is none.
+	ClassOf(ctx context.Context, child value.ID) (value.ID, error)
 	// Children lists the children guardian may see.
 	Children(ctx context.Context, guardian value.ID) ([]FamilyChild, error)
 }
@@ -72,13 +74,19 @@ func (f *Families) ResolveChild(ctx context.Context, subject string, child value
 		return tenancy.Scope{}, err
 	}
 	for _, l := range links {
-		ok, err := f.Source.MaySee(l.scope(ctx, subject), child, l.Guardian)
+		inUnit := l.scope(ctx, subject)
+		ok, err := f.Source.MaySee(inUnit, child, l.Guardian)
 		if err != nil {
 			return tenancy.Scope{}, fmt.Errorf("check child access: %w", err)
 		}
-		if ok {
-			return tenancy.Scope{Subject: subject, Unit: l.Unit, Foundation: l.Foundation, Child: child, Guardian: l.Guardian, Write: true}, nil
+		if !ok {
+			continue
 		}
+		class, err := f.Source.ClassOf(inUnit, child)
+		if err != nil {
+			return tenancy.Scope{}, fmt.Errorf("find the child's class: %w", err)
+		}
+		return tenancy.Scope{Subject: subject, Unit: l.Unit, Foundation: l.Foundation, Child: child, ChildClass: class, Guardian: l.Guardian, Write: true}, nil
 	}
 	return tenancy.Scope{}, tenancy.ErrForbidden
 }

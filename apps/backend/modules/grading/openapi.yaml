@@ -2021,6 +2021,96 @@ paths:
         - grading
       x-permission: grading.report_card.submit
       x-scope: unit
+  /family/report-cards:
+    get:
+      description: "The latest issued revision of each semester, newest first; never a draft. The read is audited. Problems: child-not-found Problems: grading-off, grading-no-staff-record, grading-unavailable."
+      operationId: listChildReportCards
+      parameters:
+        - description: The child the guardian asks about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportCards"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Pupils' results cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the report cards of one's own child
+      tags:
+        - grading
+      x-permission: grading.report_card.read
+      x-scope: child
   /gradebooks:
     get:
       description: "The caller's own subjects, or those of one class. Problems: grading-off, grading-no-staff-record, grading-unavailable."

@@ -43,6 +43,8 @@ type Scope struct {
 	// Child and Guardian are set on a family request only (ADR 0021): the caller is Guardian and sees this one child
 	// of Unit. The database then runs as cendekia_family, which reads only what a migration grants it.
 	Child, Guardian value.ID
+	// ChildClass is the class Child is in today, zero while there is none.
+	ChildClass value.ID
 }
 
 // Family reports whether the scope belongs to a guardian and covers one child.

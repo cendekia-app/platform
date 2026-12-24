@@ -6,6 +6,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -33,10 +34,13 @@ var migrations embed.FS
 // Name is the module's name: its database schema, URL segment and log field.
 const Name = "attendance"
 
+// dailyRegister switches the daily register on for a unit (0022).
+const dailyRegister = "attendance.daily_register"
+
 // Module is the attendance module. pnpm new:resource adds its layers and routes,
 // pnpm new:migration its tables.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "people", "roster", "setting", "audit", "entitlement"}},
-	fx.Provide(fx.Private, newService, http.NewHandler),
+	fx.Provide(fx.Private, newService, newFamily, http.NewHandler),
 	fx.Provide(fx.Annotate(func(s *application.Service, in sources) absences { return absences{s, in.Flags} }, fx.As(new(Absences)))),
 	fx.Provide(fx.Annotate(func(in sources) schoolDays { return schoolDays{in} }, fx.As(new(SchoolDays)))),
 	// A changed school day changes who counts as absent, so a second person approves each of these.
@@ -85,7 +89,7 @@ func (s sources) Viewer(ctx context.Context) (application.Actor, error) {
 	if s.Flags == nil {
 		return actor, domain.ErrOff
 	}
-	on, err := s.Flags.Enabled(ctx, "attendance.daily_register", scope.Unit, false)
+	on, err := s.Flags.Enabled(ctx, dailyRegister, scope.Unit, false)
 	if err != nil {
 		return actor, err
 	}
@@ -196,4 +200,40 @@ func (s sources) Calendar(ctx context.Context, day value.Date) (domain.Calendar,
 		}
 	}
 	return c, nil
+}
+
+// newFamily returns nil without a database, like newService.
+func newFamily(in storage, owners sources) *application.Family {
+	if in.Pool == nil {
+		return nil
+	}
+	return &application.Family{School: familySchool{flags: owners.Flags, audit: in.Audit}, Store: postgres.Store{Pool: in.Pool}}
+}
+
+// familySchool implements application.FamilySchool.
+type familySchool struct {
+	flags *flag.Store
+	audit audit.Service
+}
+
+func (f familySchool) Open(ctx context.Context) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || !scope.Family() || f.flags == nil {
+		return domain.ErrOff
+	}
+	on, err := f.flags.Enabled(ctx, dailyRegister, scope.Unit, false)
+	if err != nil {
+		return fmt.Errorf("read register flag: %w", err)
+	}
+	if !on {
+		return domain.ErrOff
+	}
+	return nil
+}
+
+func (f familySchool) Seen(ctx context.Context, operation string) error {
+	if err := audit.RecordChildRead(ctx, f.audit, operation); err != nil {
+		return fmt.Errorf("record attendance read: %w", err)
+	}
+	return nil
 }
