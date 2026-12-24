@@ -201,7 +201,7 @@ func (f *feeTx) proposeOpening(ctx context.Context, in a.FeeOpeningBatchCreate) 
 	if _, e = f.tx.Exec(ctx, `UPDATE fee_preview SET consumed_at=$2 WHERE id=$1`, in.PreviewID, f.clock.Now()); e != nil {
 		return nil, feeStorageError("propose opening", e)
 	}
-	return scanOpening(f.tx.QueryRow(ctx, openingSelect+" WHERE b.id=$1", id))
+	return f.openingBatch(ctx, id)
 }
 
 const openingSelect = `SELECT b.id,b.cutoff_on::text,b.evidence_reference,(SELECT count(*) FROM fee_opening_arrear_line l WHERE l.batch_id=b.id)::int,b.total_amount,b.status,b.decision_reason,
@@ -234,7 +234,61 @@ func (f *feeTx) listOpenings(ctx context.Context, q a.FeeOpeningBatchQuery) (any
 		}
 		page.Items = append(page.Items, b)
 	}
-	return page, feeStorageError("list openings", rows.Err())
+	rows.Close()
+	if e = rows.Err(); e != nil {
+		return nil, feeStorageError("list openings", e)
+	}
+	return page, f.fillOpenings(ctx, page.Items)
+}
+
+func (f *feeTx) openingBatch(ctx context.Context, id value.ID) (any, error) {
+	b, e := scanOpening(f.tx.QueryRow(ctx, openingSelect+" WHERE b.id=$1", id))
+	if e != nil {
+		return nil, e
+	}
+	out := []a.FeeOpeningBatch{b}
+	e = f.fillOpenings(ctx, out)
+	return out[0], e
+}
+
+// fillOpenings adds each batch's debts, naming only the pupils whose data may be used.
+func (f *feeTx) fillOpenings(ctx context.Context, batches []a.FeeOpeningBatch) error {
+	at := map[value.ID]int{}
+	ids := make([]value.ID, len(batches))
+	for i, b := range batches {
+		at[b.ID], ids[i] = i, b.ID
+		batches[i].Rows = []a.FeeOpeningBatchRow{}
+	}
+	rows, e := f.tx.Query(ctx, `SELECT batch_id,student_id,underlying_kind,label,legacy_reference,original_due_on::text,amount FROM fee_opening_arrear_line WHERE batch_id=ANY($1) ORDER BY id`, ids)
+	if e != nil {
+		return feeStorageError("fill openings", e)
+	}
+	defer rows.Close()
+	var students []value.ID
+	type place struct{ batch, row int }
+	var places []place
+	for rows.Next() {
+		var batch, student value.ID
+		var r a.FeeOpeningBatchRow
+		if e = rows.Scan(&batch, &student, &r.UnderlyingKind, &r.Label, &r.LegacyReference, &r.OriginalDueOn, &r.Amount); e != nil {
+			return feeStorageError("fill openings", e)
+		}
+		b := &batches[at[batch]]
+		places = append(places, place{at[batch], len(b.Rows)})
+		students = append(students, student)
+		b.Rows = append(b.Rows, r)
+	}
+	rows.Close()
+	if e = rows.Err(); e != nil {
+		return feeStorageError("fill openings", e)
+	}
+	names, e := f.pupilNames(ctx, students)
+	for i, p := range places {
+		if name := names[students[i]]; name != "" {
+			batches[p.batch].Rows[p.row].StudentDisplay = &name
+		}
+	}
+	return e
 }
 
 func (f *feeTx) decideOpening(ctx context.Context, d a.FeeDecision) (any, error) {
@@ -261,7 +315,7 @@ func (f *feeTx) decideOpening(ctx context.Context, d a.FeeDecision) (any, error)
 	if _, e := f.tx.Exec(ctx, `UPDATE fee_opening_arrear_batch SET status=$2,decision_reason=$3,checker_subject=$4,checker_staff=$5,version=version+1 WHERE id=$1`, f.c.Target, decisionStatus(d), d.DecisionReason, f.c.Subject, f.c.Staff); e != nil {
 		return nil, feeStorageError("decide opening", e)
 	}
-	return scanOpening(f.tx.QueryRow(ctx, openingSelect+" WHERE b.id=$1", f.c.Target))
+	return f.openingBatch(ctx, f.c.Target)
 }
 
 type openingLine struct {

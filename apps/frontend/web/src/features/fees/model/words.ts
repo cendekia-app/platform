@@ -5,6 +5,7 @@ import type {
   FeeHandover,
   FeeInvoice,
   FeePlan,
+  FeeOpeningPreviewRow,
   FeeReceipt,
   FeeRelief,
 } from "@cendekia/api-client/finance";
@@ -83,6 +84,16 @@ export const decisionReasons: Words<FeeDecision["decisionReason"]> = {
   evidence_insufficient: m.fee_decision_evidence_insufficient,
   duplicate: m.fee_decision_duplicate,
   policy_mismatch: m.fee_decision_policy_mismatch,
+};
+export const arrearProblems: Record<
+  Exclude<FeeOpeningPreviewRow["rowStatus"], "valid">,
+  () => string
+> = {
+  not_found: m.fee_arrear_not_found,
+  duplicate_reference: m.fee_arrear_duplicate,
+  kind_not_authorised: m.fee_arrear_kind,
+  processing_refused: m.fee_run_refused,
+  invalid_date: m.fee_arrear_date,
 };
 export const reliefStates: Record<FeeRelief["status"], State> = {
   ...proposalStates,

@@ -301,17 +301,27 @@ type FeeOpeningBatchCreate struct {
 	Rows              []FeeOpeningArrearRowInput `json:"rows" minItems:"1" maxItems:"200"`
 }
 
+type FeeOpeningBatchRow struct {
+	StudentDisplay  *string      `json:"studentDisplay,omitempty" nullable:"false" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F]+$" doc:"Left out when the pupil's data may not be used."`
+	UnderlyingKind  string       `json:"underlyingKind" maxLength:"12" enum:"spp,admission,reenrolment,activity"`
+	Label           string       `json:"label" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F]+$"`
+	LegacyReference string       `json:"legacyReference" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$"`
+	OriginalDueOn   string       `json:"originalDueOn" maxLength:"10" format:"date"`
+	Amount          value.Rupiah `json:"amount" minimum:"1" maximum:"100000000" format:"int64"`
+}
+
 type FeeOpeningBatch struct {
-	ID                value.ID     `json:"id" maxLength:"36" format:"uuid"`
-	CutoffOn          string       `json:"cutoffOn" maxLength:"10" format:"date"`
-	EvidenceReference string       `json:"evidenceReference" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$"`
-	RowCount          int32        `json:"rowCount" minimum:"0" maximum:"2147483647"`
-	TotalAmount       value.Rupiah `json:"totalAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
-	Status            string       `json:"status" maxLength:"8" enum:"proposed,approved,rejected"`
-	DecisionReason    *string      `json:"decisionReason,omitempty" nullable:"false" maxLength:"21" enum:"evidence_confirmed,evidence_insufficient,duplicate,policy_mismatch"`
-	PostedOn          *string      `json:"postedOn,omitempty" nullable:"false" maxLength:"10" format:"date"`
-	Version           int32        `json:"version" minimum:"1" maximum:"2147483647"`
-	CreatedAt         time.Time    `json:"createdAt" maxLength:"35"`
+	Rows              []FeeOpeningBatchRow `json:"rows" minItems:"0" maxItems:"200" doc:"Each debt, so the principal knows what an approval posts."`
+	ID                value.ID             `json:"id" maxLength:"36" format:"uuid"`
+	CutoffOn          string               `json:"cutoffOn" maxLength:"10" format:"date"`
+	EvidenceReference string               `json:"evidenceReference" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$"`
+	RowCount          int32                `json:"rowCount" minimum:"0" maximum:"2147483647"`
+	TotalAmount       value.Rupiah         `json:"totalAmount" minimum:"0" maximum:"9007199254740991" format:"int64"`
+	Status            string               `json:"status" maxLength:"8" enum:"proposed,approved,rejected"`
+	DecisionReason    *string              `json:"decisionReason,omitempty" nullable:"false" maxLength:"21" enum:"evidence_confirmed,evidence_insufficient,duplicate,policy_mismatch"`
+	PostedOn          *string              `json:"postedOn,omitempty" nullable:"false" maxLength:"10" format:"date"`
+	Version           int32                `json:"version" minimum:"1" maximum:"2147483647"`
+	CreatedAt         time.Time            `json:"createdAt" maxLength:"35"`
 }
 
 type FeeInvoice struct {

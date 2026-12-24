@@ -35,7 +35,7 @@ func (s seeder) feeRule(out school) {
 	unit := out.units[0]
 	year := s.get(out.accounts["treasurer"], unit, "/roster/school-years?limit=5")["items"].([]any)[0].(map[string]any)
 	rules := "/org/console/units/" + unit.String() + "/fee-authorities"
-	rule := s.post(out.accounts["console"], value.ID{}, rules, fmt.Sprintf(`{"ownership":"private","educationStream":"sekolah","allowedFeeKinds":["spp","activity"],"acceptVoluntary":true,"reliefApproved":true,"custodyApproved":true,"openingApproved":false,
+	rule := s.post(out.accounts["console"], value.ID{}, rules, fmt.Sprintf(`{"ownership":"private","educationStream":"sekolah","allowedFeeKinds":["spp","activity"],"acceptVoluntary":true,"reliefApproved":true,"custodyApproved":true,"openingApproved":true,
  "validFrom":%q,"validThrough":%q,"issuer":"Pengurus yayasan","decreeNumber":"012/SK/2026","decreedOn":%q,"jurisdiction":"Dinas Pendidikan Contoh"}`, year["startsOn"], year["endsOn"], year["startsOn"]))
 	s.post(out.accounts["console_checker"], value.ID{}, fmt.Sprintf("%s/%v/decide", rules, rule["id"]), `{"decision":"approve","note":"SK sudah dicocokkan."}`, "If-Match", fmt.Sprintf(`"%v"`, rule["version"]))
 }

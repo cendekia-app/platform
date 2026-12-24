@@ -19,6 +19,7 @@ export function PersonPicker({
   picked,
   onPick,
   error,
+  required = true,
 }: {
   /** Tells one list of people from another in the cache. */
   source: readonly string[];
@@ -28,6 +29,8 @@ export function PersonPicker({
   picked?: Found;
   onPick: (person: Found | undefined) => void;
   error?: string;
+  /** False where people are added to a list one by one, so an empty search never blocks the form. */
+  required?: boolean;
 }) {
   const list = usePrivateList();
   const found = useQuery({
@@ -52,10 +55,10 @@ export function PersonPicker({
     <div className="flex flex-col gap-2">
       <Field label={label} error={error}>
         <Input
-          ref={mustPick}
+          ref={required ? mustPick : undefined}
           name="subject"
           type="search"
-          required
+          required={required}
           autoComplete="off"
           placeholder={placeholder}
           title={m.privacy_pick_result()}

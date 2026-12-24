@@ -2,6 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 
 import type { Access } from "../model/access";
 import { AgingPanel } from "./aging-panel";
+import { ArrearsPanel } from "./arrears-panel";
 import { CashPanel } from "./cash-panel";
 import { ContributionsPanel } from "./contributions-panel";
 import { CorrectionsPanel } from "./corrections-panel";
@@ -86,6 +87,12 @@ export const ReceivablesPage = ({ unit, can }: Props) => (
         label: m.fee_summary(),
         shown: can.aging,
         panel: (id) => <SummaryPanel unit={id} />,
+      },
+      {
+        value: "opening",
+        label: m.fee_kind_opening_arrear(),
+        shown: can.arrears,
+        panel: (id) => <ArrearsPanel unit={id} can={can} />,
       },
     ]}
   />

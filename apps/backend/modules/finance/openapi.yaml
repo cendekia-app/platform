@@ -3275,6 +3275,13 @@ components:
           maximum: 2147483647
           minimum: 0
           type: integer
+        rows:
+          description: Each debt, so the principal knows what an approval posts.
+          items:
+            $ref: "#/components/schemas/FeeOpeningBatchRow"
+          maxItems: 200
+          minItems: 0
+          type: array
         status:
           enum:
             - proposed
@@ -3293,6 +3300,7 @@ components:
           minimum: 1
           type: integer
       required:
+        - rows
         - id
         - cutoffOn
         - evidenceReference
@@ -3352,6 +3360,49 @@ components:
           type: string
       required:
         - items
+      type: object
+    FeeOpeningBatchRow:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        label:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1F\x7F]+$
+          type: string
+        legacyReference:
+          maxLength: 64
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+        originalDueOn:
+          format: date
+          maxLength: 10
+          type: string
+        studentDisplay:
+          description: Left out when the pupil's data may not be used.
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1F\x7F]+$
+          type: string
+        underlyingKind:
+          enum:
+            - spp
+            - admission
+            - reenrolment
+            - activity
+          maxLength: 12
+          type: string
+      required:
+        - underlyingKind
+        - label
+        - legacyReference
+        - originalDueOn
+        - amount
       type: object
     FeeOpeningPreview:
       additionalProperties: false

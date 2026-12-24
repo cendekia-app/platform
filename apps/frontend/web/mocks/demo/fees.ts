@@ -14,6 +14,8 @@ import type {
   FeePlan,
   FeePlanCreate,
   FeeReceipt,
+  FeeOpeningBatch,
+  FeeOpeningBatchCreate,
   FeeRelief,
   FeeReliefCreate,
   FeeReliefRevokeCreate,
@@ -147,6 +149,7 @@ type Store = {
   payments: FeePayment[];
   receipts: FeeReceipt[];
   reliefs: FeeRelief[];
+  arrears: FeeOpeningBatch[];
   corrections: FeeCorrection[];
   handovers: FeeHandover[];
   /** What the desk really recorded; the screen learns it only after a count. */
@@ -188,6 +191,7 @@ function seed(): Store {
     invoices,
     payments,
     receipts,
+    arrears: [],
     reliefs: [
       {
         id: "demo-relief-1",
@@ -692,6 +696,52 @@ const proposalHandlers = [
       if (!billed.balance) Object.assign(billed, { status: "waived", overdueDays: 0 });
     }
     return HttpResponse.json(row);
+  }),
+  http.get(`${base}/fee-opening-arrears`, ({ request }) => {
+    const status = query(request).get("status");
+    return page(storeOf(request).arrears.filter((row) => !status || row.status === status));
+  }),
+  http.post(`${base}/fee-opening-arrears/preview`, async ({ request }) => {
+    const { cutoffOn, rows } = await body<FeeOpeningBatchCreate>(request);
+    return HttpResponse.json({
+      previewId: crypto.randomUUID(),
+      previewDigest: "demo",
+      expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      cutoffOn,
+      ready: true,
+      totalAmount: rows.reduce((all, row) => all + row.amount, 0),
+      rows: rows.map(({ studentId, legacyReference, amount }) => ({
+        studentId,
+        legacyReference,
+        amount,
+        rowStatus: "valid",
+      })),
+    });
+  }),
+  http.post(`${base}/fee-opening-arrears`, async ({ request }) => {
+    const { cutoffOn, evidenceReference, rows } = await body<FeeOpeningBatchCreate>(request);
+    const row: FeeOpeningBatch = {
+      id: crypto.randomUUID(),
+      cutoffOn,
+      evidenceReference,
+      rows: rows.map(
+        ({ studentId, underlyingKind, label, legacyReference, originalDueOn, amount }) => ({
+          studentDisplay: nameOf(studentId),
+          underlyingKind,
+          label,
+          legacyReference,
+          originalDueOn,
+          amount,
+        }),
+      ),
+      rowCount: rows.length,
+      totalAmount: rows.reduce((all, { amount }) => all + amount, 0),
+      status: "proposed",
+      createdAt: stamp(0),
+      version: 1,
+    };
+    storeOf(request).arrears.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
   }),
   http.get(`${base}/fee-reliefs`, ({ request }) => {
     const status = query(request).get("status");

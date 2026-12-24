@@ -865,11 +865,31 @@ components:
             maxItems: 200,
             items: { $ref: "#/components/schemas/FeeOpeningArrearRowInput" },
           }
+    FeeOpeningBatchRow:
+      type: object
+      additionalProperties: false
+      required: [underlyingKind, label, legacyReference, originalDueOn, amount]
+      properties:
+        studentDisplay: { type: string, minLength: 1, maxLength: 200 }
+        underlyingKind:
+          { type: string, maxLength: 12, enum: [spp, admission, reenrolment, activity] }
+        label: { type: string, minLength: 1, maxLength: 200 }
+        legacyReference: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$" }
+        originalDueOn: { $ref: "#/components/schemas/FeeDate" }
+        amount: { type: integer, format: int64, minimum: 1, maximum: 100000000 }
     FeeOpeningBatch:
       type: object
       additionalProperties: false
-      required: [id, cutoffOn, evidenceReference, rowCount, totalAmount, status, version, createdAt]
+      required:
+        [id, cutoffOn, evidenceReference, rows, rowCount, totalAmount, status, version, createdAt]
       properties:
+        rows:
+          {
+            type: array,
+            minItems: 0,
+            maxItems: 200,
+            items: { $ref: "#/components/schemas/FeeOpeningBatchRow" },
+          }
         id: { $ref: "#/components/schemas/FeeID" }
         cutoffOn: { $ref: "#/components/schemas/FeeDate" }
         evidenceReference: { $ref: "#/components/schemas/FeeReference" }
@@ -2375,4 +2395,4 @@ new approvals without erasing posted or pending verified refund evidence.
 - 2026-12-24: The arrears report names the last matched day, and an unresolved mismatch carries over to later days (reason: a report for today could never be matched, so it always warned, and yesterday's mismatch disappeared behind that warning).
 - 2026-12-24: The treasurer's reminder goes through an event instead of a direct call to notify (reason: finance does not depend on notify, and the outbox already retries).
 - 2026-12-24: The billing screen drives a bill run chunk by chunk through `resumeFeeBillRun`, and a preview names the unfinished run in `openRun` (reason: no background worker is needed, a stopped run is found again from the same screen, and a retry with the same key never bills twice).
-- 2026-12-24: Opening arrears can be previewed, proposed, listed and decided once a unit's authority record approves opening books; without it they stay refused with `custody-unavailable`. `schoolYearId` names a school year the pupil is placed in at Cendekia, usually the current one, because older years are not in the system.
+- 2026-12-24: Opening arrears can be previewed, proposed, listed and decided once a unit's authority record approves opening books; without it they stay refused with `custody-unavailable`. `schoolYearId` names a school year the pupil is placed in at Cendekia, usually the current one, because older years are not in the system. A batch lists its debts, so the principal sees each pupil and amount before deciding.

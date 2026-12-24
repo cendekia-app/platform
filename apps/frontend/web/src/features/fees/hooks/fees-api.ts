@@ -5,6 +5,10 @@ import {
   decideFeeCorrection,
   decideFeeRelief,
   decideFeeReliefRevocation,
+  decideOpeningArrears,
+  listOpeningArrearBatches,
+  previewOpeningArrears,
+  proposeOpeningArrears,
   getFeeAging,
   getFeeInvoice,
   getFeeMonthlySummary,
@@ -53,6 +57,8 @@ import {
   type FeePlan,
   type FeePlanCreate,
   type FeePlanPatch,
+  type FeeOpeningArrearRowInput,
+  type FeeOpeningBatch,
   type FeeReceipt,
   type FeeRelief,
   type FeeReliefCreate,
@@ -254,6 +260,34 @@ export const decideRelief = (unit: string, key: string, row: FeeRelief, body: Fe
     body,
     keyed(unit, key, row.version),
   );
+
+export async function arrearBatches(
+  unit: string,
+  status: FeeOpeningBatch["status"],
+  cursor?: string,
+) {
+  const result = await listOpeningArrearBatches({ status, cursor, limit: 20 }, scope(unit));
+  if (result.status !== 200) throw new Error("listOpeningArrearBatches");
+  return result.data;
+}
+/** Checks every debt, then proposes them together. Returns the state of each row when one of them cannot be carried over. */
+export async function proposeArrears(
+  unit: string,
+  key: string,
+  { evidence, ...body }: { cutoffOn: string; evidence: string; rows: FeeOpeningArrearRowInput[] },
+) {
+  const checked = await previewOpeningArrears(body, keyed(unit, `${key}-check`));
+  if (checked.status !== 200) throw new Error("previewOpeningArrears");
+  if (!checked.data.ready) return checked.data.rows.map(({ rowStatus }) => rowStatus);
+  const { previewId, previewDigest } = checked.data;
+  await proposeOpeningArrears(
+    { ...body, evidenceReference: evidence, previewId, previewDigest },
+    keyed(unit, key),
+  );
+  return undefined;
+}
+export const decideArrears = (unit: string, key: string, row: FeeOpeningBatch, body: FeeDecision) =>
+  decideOpeningArrears(row.id, body, keyed(unit, key, row.version));
 
 export async function aging(unit: string) {
   const result = await getFeeAging(undefined, scope(unit));

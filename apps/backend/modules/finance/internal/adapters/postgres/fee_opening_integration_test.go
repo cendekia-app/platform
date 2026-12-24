@@ -77,7 +77,7 @@ func TestFeeOpeningArrears(t *testing.T) {
 	}
 	var page a.FeeOpeningBatchPage
 	f.call(t, f.maker, "listOpeningArrearBatches", value.ID{}, 0, a.FeeOpeningBatchQuery{Limit: 50, Status: "approved"}, &page, nil)
-	if len(page.Items) != 1 || page.Items[0].ID != b.ID {
+	if len(page.Items) != 1 || page.Items[0].ID != b.ID || len(page.Items[0].Rows) != 3 || page.Items[0].Rows[0].Amount != 300_000 || page.Items[0].Rows[0].LegacyReference != "L-1" {
 		t.Fatalf("list: %+v", page)
 	}
 }
