@@ -31,6 +31,8 @@ export type Role =
   | "second_guardian"
   | "student"
   | "second_student"
+  | "applicant"
+  | "second_applicant"
   | "visitor";
 
 function fromStack(name: string): unknown {

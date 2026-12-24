@@ -1,4 +1,4 @@
-import { listInstitutions, type Institution, type UnitSummary } from "@cendekia/api-client/org";
+import type { Institution, UnitSummary } from "@cendekia/api-client/org";
 import { m } from "@cendekia/i18n/messages";
 import { OrgAvatar } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
@@ -6,13 +6,13 @@ import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ListError, ListLoading } from "@cendekia/ui/components/list-state";
 import { Block } from "@cendekia/ui/components/page";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { RecordList } from "~/components/record-list";
-import { consoleError, everyPage, ok, readOptions } from "~/lib/console-api";
+import { consoleError } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
 import { levels } from "~/lib/levels";
+import { useInstitutions } from "~/lib/use-institutions";
 
 import { InstitutionForm } from "./name-form";
 import { UnitForm } from "./unit-form";
@@ -27,13 +27,7 @@ export function Schools({ foundation }: { foundation: string }) {
   const { query, units } = useDirectory();
   const [step, setStep] = useState<Step>();
   const [open, setOpen] = useState<string>();
-  const institutions = useQuery({
-    queryKey: ["institutions", foundation],
-    queryFn: () =>
-      everyPage<Institution>((cursor) =>
-        ok(listInstitutions({ foundationId: foundation, cursor, limit: 200 }, readOptions)),
-      ),
-  });
+  const institutions = useInstitutions(foundation);
   const error = institutions.error ?? query.error;
   if (error)
     return (

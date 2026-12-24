@@ -7,7 +7,10 @@ Release: v0.3.0
 Epics: EP-24
 Modules: billing, auth, access, org, document, entitlement, people, roster, audit, privacy, notify, apps/backend/adapters, apps/frontend/web, apps/frontend/admin
 Depends on: 0002 (deployment clearance), 0003 (identity), 0004 (organisation and uploads), 0005 (membership and console access), 0006 (entitlement and quota), 0007 (staff and roster), 0009 (audit and privacy), 0015 (notice delivery), 0016 (assisted evidence pattern), 0018 (pricing and paid handoff)
-Updated: 2026-12-05
+Updated: 2026-12-25
+
+[0052](0052-school-sign-up.md) builds the first part: prices, the request and its review by a person. Where the two differ,
+0052 applies.
 
 ## Objective
 

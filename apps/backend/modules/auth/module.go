@@ -92,7 +92,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		}
 		return &application.StaffInvitations{Store: store, Lifecycle: lifecycle, Permissions: in, Identity: identity, Units: in, Names: in, Clock: clock, WebOrigin: origin}
 	}),
-	fx.Provide(newGuardianAccess, newStudentAccess, func(pool *pgxpool.Pool) FamilyLinks { return postgres.Accounts{Pool: pool} }),
+	fx.Provide(newCaller, newGuardianAccess, newStudentAccess, func(pool *pgxpool.Pool) FamilyLinks { return postgres.Accounts{Pool: pool} }),
 	app.ProvideRoutes(func(invitations *application.StaffInvitations, guardians *application.GuardianAccess, students *application.StudentAccess, limits *http.InvitationLimits) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Auth API",
 			Description: "Sign-in, invitations and accounts. Staff get into Cendekia from an emailed invitation; " +

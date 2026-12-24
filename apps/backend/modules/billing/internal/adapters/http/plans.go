@@ -22,6 +22,7 @@ const problemPrefix = "https://cendekia.app/problems/"
 // Console serves billing's tenant and console HTTP operations.
 type Console struct {
 	Invoices    *application.Invoices
+	Signups     *application.Signups
 	Tickets     application.TicketStore
 	activations *application.Activations
 	plans       *application.Plans
@@ -44,6 +45,8 @@ func (h *Console) RegisterContracts(c app.Contracts) {
 	h.registerConsoleTopUps(c)
 	h.registerInvoices(c)
 	h.registerInvoiceWork(c)
+	h.registerSignup(c)
+	h.registerSignupReview(c)
 }
 
 func (h *Console) registerPlansAndTariffs(c app.Contracts) {
@@ -110,6 +113,7 @@ func (h *Console) createPlan(ctx context.Context, in *createPlanInput) (*result[
 		UnitFloorMonth:      value.Rupiah(in.Body.UnitFloorMonth),
 		OnboardingFee:       value.Rupiah(in.Body.OnboardingFee),
 		Active:              active,
+		Published:           in.Body.Published,
 	})
 	if err != nil {
 		return nil, mapPlanError(err)
@@ -125,6 +129,7 @@ func (h *Console) updatePlan(ctx context.Context, in *updatePlanInput) (*result[
 	patch := domain.PlanPatch{
 		Name:             in.Body.Name,
 		Active:           in.Body.Active,
+		Published:        in.Body.Published,
 		Term:             in.Body.Term,
 		TermMultiplierBP: in.Body.TermMultiplierBP,
 	}
@@ -211,6 +216,7 @@ func toHTTPPlan(p domain.Plan) Plan {
 		UnitFloorMonth:      int64(p.UnitFloorMonth),
 		OnboardingFee:       int64(p.OnboardingFee),
 		Active:              p.Active,
+		Published:           p.Published,
 		Version:             p.Version,
 	}
 }

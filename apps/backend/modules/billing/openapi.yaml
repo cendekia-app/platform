@@ -1,6 +1,17 @@
 # Generated from the Go code by `api openapi`. Do not edit.
 components:
   schemas:
+    AcceptSignup:
+      additionalProperties: false
+      description: The foundation the request belongs to.
+      properties:
+        foundationId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - foundationId
+      type: object
     ActivationRecord:
       additionalProperties: false
       properties:
@@ -401,6 +412,9 @@ components:
           maximum: 1000000000
           minimum: 0
           type: integer
+        published:
+          description: Shown on the public price page while active.
+          type: boolean
         ratePerStudentMonth:
           format: int64
           maximum: 100000000
@@ -704,6 +718,19 @@ components:
       required:
         - month
         - services
+      type: object
+    DeclineSignup:
+      additionalProperties: false
+      description: Why the request is declined.
+      properties:
+        reason:
+          description: The sender reads it.
+          maxLength: 500
+          minLength: 10
+          pattern: ^[^\x00-\x09\x0b-\x1f]*$
+          type: string
+      required:
+        - reason
       type: object
     Invoice:
       additionalProperties: false
@@ -1127,6 +1154,9 @@ components:
           maximum: 1000000000
           minimum: 0
           type: integer
+        published:
+          description: Shown on the public price page while active.
+          type: boolean
         ratePerStudentMonth:
           description: Rupiah per student per month, per module.
           format: int64
@@ -1167,6 +1197,7 @@ components:
         - unitFloorMonth
         - onboardingFee
         - active
+        - published
         - version
       type: object
     PlanPage:
@@ -1244,6 +1275,71 @@ components:
         - type
         - title
         - status
+      type: object
+    PublishedPlan:
+      additionalProperties: false
+      description: A plan with a public price.
+      properties:
+        code:
+          maxLength: 40
+          pattern: ^[a-z0-9_]{2,40}$
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        onboardingFee:
+          description: Rupiah, once.
+          format: int64
+          maximum: 1000000000
+          minimum: 0
+          type: integer
+        ratePerStudentMonth:
+          description: Rupiah per active student and month.
+          format: int64
+          maximum: 100000000
+          minimum: 0
+          type: integer
+        term:
+          enum:
+            - pilot
+            - semester
+            - one_year
+            - two_years
+          type: string
+        termMultiplierBp:
+          description: Basis points; 9000 is x0.9.
+          format: int32
+          maximum: 100000
+          minimum: 1
+          type: integer
+        unitFloorMonth:
+          description: Rupiah per unit and month at least.
+          format: int64
+          maximum: 1000000000
+          minimum: 0
+          type: integer
+      required:
+        - code
+        - name
+        - term
+        - ratePerStudentMonth
+        - termMultiplierBp
+        - unitFloorMonth
+        - onboardingFee
+      type: object
+    PublishedPlans:
+      additionalProperties: false
+      description: Plans with a public price, cheapest first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/PublishedPlan"
+          maxItems: 50
+          type: array
+      required:
+        - items
       type: object
     RecordInvoicePayment:
       additionalProperties: false
@@ -1365,6 +1461,261 @@ components:
         - quantity
         - amount
         - units
+      type: object
+    Signup:
+      additionalProperties: false
+      description: A request to join and what became of it.
+      properties:
+        contact:
+          $ref: "#/components/schemas/SignupContact"
+          description: Gone once the request was declined or cancelled.
+        decidedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        declineReason:
+          maxLength: 500
+          pattern: ^[^\x00-\x09\x0b-\x1f]*$
+          type: string
+        foundationId:
+          description: The foundation it was accepted for.
+          format: uuid
+          maxLength: 36
+          type: string
+        foundationName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        modules:
+          items:
+            enum:
+              - academic
+              - attendance
+              - grading
+              - learning
+              - exam
+              - finance
+              - communication
+              - affairs
+              - administration
+              - library
+              - admission
+              - quality
+            type: string
+          maxItems: 12
+          type: array
+        note:
+          maxLength: 500
+          pattern: ^[^\x00-\x09\x0b-\x1f]*$
+          type: string
+        planCode:
+          maxLength: 40
+          pattern: ^[a-z0-9_]{2,40}$
+          type: string
+        state:
+          enum:
+            - submitted
+            - accepted
+            - declined
+            - cancelled
+          type: string
+        submittedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        units:
+          items:
+            $ref: "#/components/schemas/SignupUnit"
+          maxItems: 10
+          type: array
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - state
+        - foundationName
+        - planCode
+        - modules
+        - units
+        - submittedAt
+        - version
+      type: object
+    SignupContact:
+      additionalProperties: false
+      description: Who sent the request.
+      properties:
+        email:
+          format: email
+          maxLength: 254
+          type: string
+        name:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        phone:
+          maxLength: 15
+          pattern: ^\+62[1-9][0-9]{7,11}$
+          type: string
+        role:
+          description: The sender's position at the school.
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - email
+        - name
+        - role
+        - phone
+      type: object
+    SignupContactInput:
+      additionalProperties: false
+      description: Who sends the request. The email address comes from the sign-in.
+      properties:
+        name:
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        phone:
+          maxLength: 15
+          pattern: ^\+62[1-9][0-9]{7,11}$
+          type: string
+        role:
+          description: The sender's position at the school.
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - name
+        - role
+        - phone
+      type: object
+    SignupPage:
+      additionalProperties: false
+      description: "Requests to join: those that wait for an answer oldest first, any other list newest first."
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Signup"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]+$
+          type: string
+      required:
+        - items
+      type: object
+    SignupRequest:
+      additionalProperties: false
+      description: A school or foundation that wants to join.
+      properties:
+        contact:
+          $ref: "#/components/schemas/SignupContactInput"
+        foundationName:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        modules:
+          items:
+            enum:
+              - academic
+              - attendance
+              - grading
+              - learning
+              - exam
+              - finance
+              - communication
+              - affairs
+              - administration
+              - library
+              - admission
+              - quality
+            type: string
+          maxItems: 12
+          minItems: 1
+          type: array
+          uniqueItems: true
+        note:
+          maxLength: 500
+          pattern: ^[^\x00-\x09\x0b-\x1f]*$
+          type: string
+        planCode:
+          maxLength: 40
+          pattern: ^[a-z0-9_]{2,40}$
+          type: string
+        units:
+          items:
+            $ref: "#/components/schemas/SignupUnit"
+          maxItems: 10
+          minItems: 1
+          type: array
+        version:
+          description: The version being changed; leave out for a new request.
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+      required:
+        - foundationName
+        - planCode
+        - modules
+        - contact
+        - units
+      type: object
+    SignupUnit:
+      additionalProperties: false
+      description: A school in a request, as its sender describes it.
+      properties:
+        level:
+          enum:
+            - tk
+            - ra
+            - sd
+            - mi
+            - smp
+            - mts
+            - sma
+            - ma
+            - smk
+            - pesantren
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        npsn:
+          description: NPSN or NSM is required.
+          maxLength: 8
+          pattern: ^([0-9A-Z]{8})?$
+          type: string
+        nsm:
+          description: NPSN or NSM is required.
+          maxLength: 12
+          pattern: ^([0-9]{12})?$
+          type: string
+        students:
+          description: About how many students.
+          format: int32
+          maximum: 100000
+          minimum: 1
+          type: integer
+      required:
+        - name
+        - level
+        - students
       type: object
     SupportTicket:
       additionalProperties: false
@@ -1607,6 +1958,8 @@ components:
           maximum: 1000000000
           minimum: 0
           type: integer
+        published:
+          type: boolean
         ratePerStudentMonth:
           format: int64
           maximum: 100000000
@@ -3508,6 +3861,425 @@ paths:
       tags:
         - billing
       x-permission: billing.plan.update
+      x-scope: console
+  /console/signups:
+    get:
+      description: Newest first.
+      operationId: listSignups
+      parameters:
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Only requests in this state.
+          explode: false
+          in: query
+          name: state
+          schema:
+            description: Only requests in this state.
+            enum:
+              - submitted
+              - accepted
+              - declined
+              - cancelled
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignupPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List requests to join
+      tags:
+        - billing
+      x-permission: billing.signup_review.read
+      x-scope: console
+  /console/signups/{signupId}:
+    get:
+      description: With its schools and sender.
+      operationId: getSignup
+      parameters:
+        - description: Request ID.
+          in: path
+          name: signupId
+          required: true
+          schema:
+            description: Request ID.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signup"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read a request to join
+      tags:
+        - billing
+      x-permission: billing.signup_review.read
+      x-scope: console
+  /console/signups/{signupId}/accept:
+    post:
+      description: "Ties it to a foundation that exists and opens no access. Problems: signup-decided, foundation-not-found."
+      operationId: acceptSignup
+      parameters:
+        - description: Request ID.
+          in: path
+          name: signupId
+          required: true
+          schema:
+            description: Request ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptSignup"
+        description: The foundation.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signup"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Accept a request to join
+      tags:
+        - billing
+      x-permission: billing.signup_review.decide
+      x-scope: console
+  /console/signups/{signupId}/decline:
+    post:
+      description: "Erases the sender's contact details. Problems: signup-decided."
+      operationId: declineSignup
+      parameters:
+        - description: Request ID.
+          in: path
+          name: signupId
+          required: true
+          schema:
+            description: Request ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeclineSignup"
+        description: The reason.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signup"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Decline a request to join
+      tags:
+        - billing
+      x-permission: billing.signup_review.decide
       x-scope: console
   /console/support-tickets:
     get:
@@ -5892,6 +6664,316 @@ paths:
         - billing
       x-permission: billing.plan.read
       x-scope: unit
+  /signup:
+    get:
+      description: The newest one. Needs a session but no account.
+      operationId: getMySignup
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signup"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the caller's request to join
+      tags:
+        - billing
+      x-allow-unlinked: true
+      x-permission: billing.signup_application.read
+      x-scope: global
+    put:
+      description: "Files the caller's request or replaces the open one, so repeating it is safe. Problems: signup-closed, signup-accepted, signup-decided, signup-limit, email-unverified, plan-not-found."
+      operationId: sendSignup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupRequest"
+        description: The whole form.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signup"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ask to join
+      tags:
+        - billing
+      x-allow-unlinked: true
+      x-permission: billing.signup_application.submit
+      x-scope: global
+  /signup/cancel:
+    post:
+      description: "Erases the sender's contact details. Problems: signup-decided."
+      operationId: cancelMySignup
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Signup"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Withdraw the caller's request
+      tags:
+        - billing
+      x-allow-unlinked: true
+      x-permission: billing.signup_application.cancel
+      x-scope: global
+  /signup/plans:
+    get:
+      description: "Needs no sign-in. Problems: signup-closed."
+      operationId: listPublishedPlans
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublishedPlans"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security: []
+      summary: List public prices
+      tags:
+        - billing
+      x-allow-unlinked: true
+      x-permission: billing.signup_catalogue.read
+      x-public: true
+      x-scope: global
 servers:
   - url: /api/v1/billing
 tags:

@@ -80,6 +80,7 @@ export function demoBilling(): BillingRepository {
           unitFloorMonth: 0,
           onboardingFee: 0,
           active: true,
+          published: false,
           version: 1,
         },
         quota: {

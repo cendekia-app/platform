@@ -57,6 +57,7 @@ const plans = [
   id: id(5, n),
   term: "one_year",
   active: true,
+  published: n === 0,
   onboardingFee: 1_500_000,
   unitFloorMonth: 250_000,
   termMultiplierBp: 10_000,
@@ -229,6 +230,61 @@ const feeRules: Record<string, object[]> = {
   ],
 };
 
+const signUp = (n: number, state: string, patch: object) => ({
+  id: id(20, n),
+  state,
+  foundationName: [
+    "Yayasan Tunas Harapan",
+    "Yayasan Harapan Bangsa",
+    "Yayasan Mentari",
+    "Yayasan Bina Insani",
+  ][n],
+  planCode: "dasar",
+  modules: ["finance", "attendance"],
+  submittedAt: at(-3 + n),
+  version: 1,
+  units: [
+    { name: "SD Tunas Harapan", level: "sd", npsn: "20109001", students: 180 },
+    { name: "SMP Tunas Harapan", level: "smp", npsn: "20109002", students: 95 },
+  ],
+  contact: {
+    name: "Rahmat Hidayat",
+    role: "Kepala sekolah",
+    phone: "+6281200000001",
+    email: "rahmat@example.test",
+  },
+  ...patch,
+});
+/** One request waits and names a number another school uses; two are being prepared; one was declined. */
+const signUps = [
+  signUp(0, "submitted", {
+    note: "Kami ingin mulai bulan Januari.",
+    units: [
+      { name: "SD Tunas Harapan", level: "sd", npsn: "20109001", students: 180 },
+      { name: "RA Al-Hikmah", level: "ra", npsn: "20101001", students: 40 },
+    ],
+  }),
+  signUp(1, "accepted", {
+    decidedAt: at(-1),
+    foundationId: id(1, 4),
+    units: [{ name: "SMK Harapan Bangsa", level: "smk", npsn: "20101008", students: 310 }],
+  }),
+  signUp(3, "accepted", {
+    decidedAt: at(-1),
+    foundationId: id(1, 1),
+    units: [
+      { name: "SD Bina Insani", level: "sd", npsn: "20101002", students: 310 },
+      { name: "MI Bina Insani", level: "mi", npsn: "20101003", students: 120 },
+      { name: "SMP Bina Insani", level: "smp", npsn: "20101091", students: 90 },
+    ],
+  }),
+  signUp(2, "declined", {
+    contact: undefined,
+    decidedAt: at(-1),
+    declineReason: "NPSN sekolah tidak ditemukan.",
+  }),
+];
+
 const list = (items: unknown[]) => ({ items });
 const byFoundation = <T extends { foundationId: string }>(items: T[], url: URL) => {
   const wanted = url.searchParams.get("foundationId");
@@ -268,6 +324,23 @@ function answer(path: string, url: URL): unknown {
           ]
         : [],
     };
+  const request = signUps.find((item) => path === `/signups/${item.id}`);
+  if (request) return request;
+  if (path.endsWith("/onboarding")) return { state: "none" };
+  // Of the foundation being prepared, one school has its basic data on.
+  if (path === `/agreements/${id(4, 1)}/activations`)
+    return list([
+      {
+        id: id(23, 0),
+        agreementId: id(4, 1),
+        unitId: id(3, 2),
+        module: "core",
+        startsOn: on(-200),
+        endsOn: on(20),
+        state: "active",
+        version: 1,
+      },
+    ]);
   if (path.endsWith("/credits"))
     return {
       balance: 1_250_000,
@@ -319,8 +392,16 @@ function answer(path: string, url: URL): unknown {
       const wanted = url.searchParams.get("state");
       return invoices.filter(({ state }) => !wanted || state === wanted);
     },
+    "/signups": () => {
+      const wanted = url.searchParams.get("state");
+      return signUps.filter(({ state }) => !wanted || state === wanted);
+    },
     "/ledger/reconciliation-runs": () => byStatus(runs, url),
     "/flags": () => flags,
+    "/modules": () => [
+      { key: "finance", kind: "optional", title: "Keuangan" },
+      { key: "attendance", kind: "optional", title: "Kehadiran" },
+    ],
     "/entries": () => audit,
   };
   return list(lists[path]?.() ?? []);

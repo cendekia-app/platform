@@ -351,6 +351,9 @@ importers:
       '@cendekia/contracts':
         specifier: workspace:*
         version: link:../../../packages/contracts
+      '@cendekia/core':
+        specifier: workspace:*
+        version: link:../../../packages/core
       '@cendekia/i18n':
         specifier: workspace:*
         version: link:../../../packages/i18n
