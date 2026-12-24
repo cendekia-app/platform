@@ -157,16 +157,19 @@ function Outgoing({
                 { label: m.ofc_to(), width: "w-52", hide: "@xl" },
                 { label: m.ofc_number(), width: "w-32", hide: "@2xl" },
                 { label: m.ofc_issued_on(), width: "w-36", hide: "@3xl" },
-                { label: m.ofc_state(), width: "w-48" },
+                { label: m.ofc_state(), width: "w-48", hide: "@xl" },
               ]}
               rows={items.map((one) => ({
                 key: one.id,
                 onClick: () => onOpen(one.id),
                 cells: [
-                  <span key="subject" className="flex min-w-0 flex-col">
+                  <span key="subject" className="flex min-w-0 flex-col items-start">
                     {one.subject}
                     <span className="font-normal text-muted-foreground @xl:hidden">
                       {toWhom(one)}
+                    </span>
+                    <span className="mt-1.5 @xl:hidden">
+                      <StateBadge state={one.state} />
                     </span>
                   </span>,
                   toWhom(one),

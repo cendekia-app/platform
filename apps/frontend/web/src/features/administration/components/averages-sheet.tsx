@@ -43,6 +43,7 @@ export function AveragesSheet({
   };
   return (
     <FormSheet
+      wide
       title={m.ofc_fill()}
       description={m.ofc_fill_about()}
       submit={m.ofc_fill_do()}

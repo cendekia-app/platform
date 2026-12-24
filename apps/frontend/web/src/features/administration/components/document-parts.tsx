@@ -53,11 +53,15 @@ export const pupilRows = (pupil: DocumentPupil): Row[] => [
   [m.ofc_doc_numbers(), [pupil.nis, pupil.nisn].map((number) => number || "–").join(" / ")],
 ];
 
-/** The principal's name under the room for their signature and the stamp. */
-export function PrincipalSign({ head, date }: { head: DocumentHead; date?: string }) {
+/** Place and day, with room for the day while there is none. */
+export const placeAndDay = (head: DocumentHead, date: string | undefined) =>
+  [head.place, date ? day(date) : blank].filter(Boolean).join(", ");
+
+/** The principal's name under the room for their signature and the stamp. `on` is the line with place and day. */
+export function PrincipalSign({ head, on }: { head: DocumentHead; on?: string }) {
   return (
     <div className="mt-8 ml-auto w-1/2 break-inside-avoid">
-      <p>{[head.place, date ? day(date) : blank].filter(Boolean).join(", ")}</p>
+      {on && <p>{on}</p>}
       <p>{m.ofc_doc_principal({ school: head.school })}</p>
       <div className="doc-sign-space" />
       <p className="font-bold underline">{head.principal || blank}</p>

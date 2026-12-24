@@ -1,12 +1,12 @@
 import type { Letter } from "@cendekia/api-client/administration";
 import { m } from "@cendekia/i18n/messages";
 
-import { day } from "../model/letter";
 import {
   blank,
   DocumentTitle,
   OfficePaper,
   Paragraphs,
+  placeAndDay,
   PrincipalSign,
   pupilRows,
   Rows,
@@ -33,15 +33,13 @@ function Plain({
           <dt>{m.ofc_subject()}</dt>
           <dd>: {subject}</dd>
         </dl>
-        <p className="shrink-0">
-          {[head.place, issuedOn ? day(issuedOn) : blank].filter(Boolean).join(", ")}
-        </p>
+        <p className="shrink-0">{placeAndDay(head, issuedOn)}</p>
       </div>
       <p className="mt-6 whitespace-pre-line">{m.ofc_doc_to({ addressee })}</p>
       <div className="mt-3">
         <Paragraphs text={body} />
       </div>
-      <PrincipalSign head={head} date={issuedOn} />
+      <PrincipalSign head={head} />
     </>
   );
 }
@@ -55,7 +53,7 @@ function Certificate({ letter: { head, number, issuedOn, subject, pupil, body } 
       <p className="text-justify">{m.ofc_doc_states({ school: head.school })}</p>
       {pupil && <Rows rows={[...pupilRows(pupil), [m.ofc_doc_class(), pupil.className]]} />}
       <Paragraphs text={body} />
-      <PrincipalSign head={head} date={issuedOn} />
+      <PrincipalSign head={head} on={placeAndDay(head, issuedOn)} />
     </>
   );
 }

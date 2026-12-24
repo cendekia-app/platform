@@ -9,6 +9,7 @@ import {
   blank,
   DocumentTitle,
   OfficePaper,
+  placeAndDay,
   PrincipalSign,
   pupilRows,
   Rows,
@@ -50,7 +51,7 @@ export function DecisionPaper({ g }: { g: Graduation }) {
             [m.ofc_sk_third(), [m.ofc_sk_third_text()]],
           ]}
         />
-        <PrincipalSign head={head} date={decidedOn} />
+        <PrincipalSign head={head} on={placeAndDay(head, decidedOn)} />
       </OfficePaper>
       <OfficePaper head={head}>
         <p className="mt-5 font-bold">{m.ofc_sk_attachment({ school })}</p>
@@ -82,7 +83,7 @@ export function DecisionPaper({ g }: { g: Graduation }) {
             ))}
           </tbody>
         </table>
-        <PrincipalSign head={head} date={decidedOn} />
+        <PrincipalSign head={head} on={placeAndDay(head, decidedOn)} />
       </OfficePaper>
     </>
   );
@@ -134,7 +135,7 @@ export function GraduateLetterPaper({ g, one }: Of) {
         })}
       </p>
       <p className="mt-3 text-justify">{m.ofc_skl_until()}</p>
-      <PrincipalSign head={head} date={decidedOn} />
+      <PrincipalSign head={head} on={placeAndDay(head, decidedOn)} />
     </OfficePaper>
   );
 }
@@ -181,7 +182,7 @@ export function TranscriptPaper({ g, one }: Of) {
           </tr>
         </tbody>
       </table>
-      <PrincipalSign head={head} date={issuedOn} />
+      <PrincipalSign head={head} on={placeAndDay(head, issuedOn)} />
     </OfficePaper>
   );
 }
