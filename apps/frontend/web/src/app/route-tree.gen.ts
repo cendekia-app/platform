@@ -20,6 +20,7 @@ import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as AccessAuditRouteImport } from "./routes/access/audit";
 import { Route as AccessSupportRouteImport } from "./routes/access/support";
 import { Route as AccessUsersRouteImport } from "./routes/access/users";
+import { Route as AdmissionsWavesRouteImport } from "./routes/admissions/waves";
 import { Route as AttendanceStudentsRouteImport } from "./routes/attendance/students";
 import { Route as BillingCashRouteImport } from "./routes/billing/cash";
 import { Route as BillingContributionsRouteImport } from "./routes/billing/contributions";
@@ -136,6 +137,11 @@ const AccessSupportRoute = AccessSupportRouteImport.update({
 const AccessUsersRoute = AccessUsersRouteImport.update({
   id: "/access/users",
   path: "/access/users",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AdmissionsWavesRoute = AdmissionsWavesRouteImport.update({
+  id: "/admissions/waves",
+  path: "/admissions/waves",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AttendanceStudentsRoute = AttendanceStudentsRouteImport.update({
@@ -464,6 +470,7 @@ export interface FileRoutesByFullPath {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/admissions/waves": typeof AdmissionsWavesRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -539,6 +546,7 @@ export interface FileRoutesByTo {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/admissions/waves": typeof AdmissionsWavesRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -615,6 +623,7 @@ export interface FileRoutesById {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/admissions/waves": typeof AdmissionsWavesRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -692,6 +701,7 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/admissions/waves"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -767,6 +777,7 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/admissions/waves"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -842,6 +853,7 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/admissions/waves"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -918,6 +930,7 @@ export interface RootRouteChildren {
   AccessAuditRoute: typeof AccessAuditRoute;
   AccessSupportRoute: typeof AccessSupportRoute;
   AccessUsersRoute: typeof AccessUsersRoute;
+  AdmissionsWavesRoute: typeof AdmissionsWavesRoute;
   AttendanceStudentsRoute: typeof AttendanceStudentsRoute;
   BillingCashRoute: typeof BillingCashRoute;
   BillingContributionsRoute: typeof BillingContributionsRoute;
@@ -1059,6 +1072,13 @@ declare module "@tanstack/react-router" {
       path: "/access/users";
       fullPath: "/access/users";
       preLoaderRoute: typeof AccessUsersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/admissions/waves": {
+      id: "/admissions/waves";
+      path: "/admissions/waves";
+      fullPath: "/admissions/waves";
+      preLoaderRoute: typeof AdmissionsWavesRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/attendance/students": {
@@ -1510,6 +1530,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccessAuditRoute: AccessAuditRoute,
   AccessSupportRoute: AccessSupportRoute,
   AccessUsersRoute: AccessUsersRoute,
+  AdmissionsWavesRoute: AdmissionsWavesRoute,
   AttendanceStudentsRoute: AttendanceStudentsRoute,
   BillingCashRoute: BillingCashRoute,
   BillingContributionsRoute: BillingContributionsRoute,

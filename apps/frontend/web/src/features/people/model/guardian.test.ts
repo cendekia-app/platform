@@ -3,6 +3,7 @@ import type { Guardian } from "@cendekia/api-client/people";
 import { m } from "@cendekia/i18n/messages";
 import { describe, expect, it } from "vitest";
 
+import { phoneNumber } from "~/lib/phone";
 import { pinLockedText } from "~/lib/pin-lock";
 
 import {
@@ -13,7 +14,6 @@ import {
   guardianProblem,
   identifierProblem,
   newGuardian,
-  phoneNumber,
 } from "./guardian";
 
 const saved: Guardian = {

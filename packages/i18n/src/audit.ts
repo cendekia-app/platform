@@ -41,6 +41,8 @@ const things: Words = {
   "finance.fee_deposit": m.audit_thing_finance_fee_deposit,
   "finance.handover": m.audit_thing_finance_handover,
   "finance.passbook": m.audit_thing_finance_passbook,
+  "admission.application": m.audit_thing_admission_application,
+  "admission.intake": m.audit_thing_admission_intake,
   "finance.payout": m.audit_thing_finance_payout,
   "finance.payout_batch": m.audit_thing_finance_payout_batch,
   "finance.purpose": m.audit_thing_finance_purpose,
@@ -136,6 +138,14 @@ const verbs: Words = {
   verify: m.audit_verb_verify,
   withdraw: m.audit_verb_withdraw,
 };
+/** Actions whose stored name says something else than what happened. */
+const sentences: Words = {
+  "admission.application.convert": m.audit_action_admission_convert,
+  "admission.application.review": m.audit_action_admission_review,
+  "admission.intake.publish": m.audit_action_admission_intake_publish,
+  "admission.ranking.preview": m.audit_action_admission_preview,
+  "admission.ranking.publish": m.audit_action_admission_publish,
+};
 const fields: Words = {
   name: m.audit_field_name,
   npsn: m.audit_field_npsn,
@@ -222,6 +232,16 @@ const fields: Words = {
   excluded: m.audit_field_excluded,
   warning: m.audit_field_warnings,
   error: m.audit_field_errors,
+  seats: m.audit_field_seats,
+  order: m.audit_field_order,
+  opensOn: m.audit_field_opens_on,
+  documentsSeen: m.audit_field_documents_seen,
+  number: m.audit_field_registration_number,
+  from: m.audit_field_from,
+  offerUntil: m.audit_field_offer_until,
+  tieBroken: m.audit_field_tie_broken,
+  rows: m.audit_field_rows,
+  studentId: m.audit_field_students,
 };
 const states: Words = {
   active: m.audit_state_active,
@@ -248,6 +268,12 @@ const states: Words = {
   waiting: m.audit_state_pending,
   transferred_out: m.audit_state_transferred_out,
   withdrawn: m.audit_state_withdrawn,
+  registered: m.audit_state_registered,
+  offered: m.audit_state_offered,
+  reserve: m.audit_state_reserve,
+  accepted: m.audit_state_accepted,
+  enrolled: m.audit_state_enrolled,
+  declined: m.audit_state_declined,
 };
 
 // People, classes and schools are added, not made.
@@ -255,6 +281,8 @@ const added = /^(access|org|people|roster)\./;
 
 /** An audited action such as "org.unit.move" in words; one without words yet keeps its code. */
 export function actionName(action: string) {
+  const sentence = sentences[action];
+  if (sentence) return sentence();
   const dot = action.lastIndexOf(".");
   const thing = things[action.slice(0, dot)];
   const name = action.slice(dot + 1);
@@ -286,5 +314,5 @@ export function valueText(field: string, value: unknown): string {
   if (moment.test(value)) return formatDateTime(new Date(value));
   // An internal ID says nothing to a reader, only that the record points at another one now.
   if (id.test(value)) return m.audit_value_reference();
-  return (field === "status" && states[value]?.()) || value;
+  return ((field === "status" || field === "from") && states[value]?.()) || value;
 }
