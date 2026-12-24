@@ -50,5 +50,7 @@ var ErrChildProcessingRefused = application.Refused
 // "fee_administration". At least one guardian with verified authority has agreed and none has refused or withdrawn. Any other
 // error means the check could not run.
 type ChildProcessing interface {
+	// CheckChildrenProcessing returns the children whose data may be used, by the same rule as CheckChildProcessing.
+	CheckChildrenProcessing(ctx context.Context, tx pgx.Tx, students []value.ID, purpose string) (map[value.ID]bool, error)
 	CheckChildProcessing(ctx context.Context, tx pgx.Tx, student value.ID, purpose string) error
 }

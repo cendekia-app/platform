@@ -131,11 +131,15 @@ func (f *feeTx) candidates(ctx context.Context, p planRecord, in a.FeeBillSelect
 }
 func (f *feeTx) evaluate(ctx context.Context, p planRecord, snap billSnapshot, out a.FeeBillPreview, ids []value.ID, eligible value.Date) (billSnapshot, a.FeeBillPreview, error) {
 	t := snap.Term
+	facts, e := f.billingFacts(ctx, p, ids, t, eligible)
+	if e != nil {
+		return snap, out, e
+	}
 	for i, id := range ids {
 		if id == (value.ID{}) || i > 0 && id == ids[i-1] {
 			return snap, out, a.FeeInvalid
 		}
-		line, status, err := f.billable(ctx, p, id, t, eligible)
+		line, status, err := f.billable(facts, p, id, t, eligible)
 		if err != nil {
 			return snap, out, err
 		}
@@ -210,16 +214,83 @@ func (p FeePupil) owes(kind string) bool {
 	}
 	return true
 }
-func (f *feeTx) billable(ctx context.Context, p planRecord, id value.ID, t a.FeeInstallmentTerm, eligible value.Date) (billLine, string, error) {
-	l := billLine{Student: id}
-	var e error
-	l.Placement, e = f.Basis.Child(ctx, f.tx, id, p.SchoolYearID, eligible)
-	if e != nil {
-		return l, "", e
+
+// billingFacts holds what decides every pupil's bill, read in a fixed number of trips whatever the size of the school.
+type billingFacts struct {
+	placed, current map[value.ID]FeePupil
+	billed          map[value.ID]bool
+	reliefs         map[value.ID]activeRelief
+}
+type activeRelief struct {
+	ID      value.ID
+	Version int32
+	Terms   a.FeeReliefTerms
+}
+
+// childrenReader reads many pupils at once, by the same rule as FeeBasis.Child.
+type childrenReader interface {
+	Children(context.Context, pgx.Tx, []value.ID, value.ID, value.Date) (map[value.ID]FeePupil, error)
+}
+
+func (f *feeTx) children(ctx context.Context, ids []value.ID, year value.ID, on value.Date) (map[value.ID]FeePupil, error) {
+	if source, ok := f.Basis.(childrenReader); ok {
+		return source.Children(ctx, f.tx, ids, year, on)
 	}
-	l.Current, e = f.Basis.Child(ctx, f.tx, id, p.SchoolYearID, f.today)
+	out := make(map[value.ID]FeePupil, len(ids))
+	for _, id := range ids {
+		child, e := f.Basis.Child(ctx, f.tx, id, year, on)
+		if errors.Is(e, a.FeeNotFound) {
+			continue
+		}
+		if e != nil {
+			return nil, e
+		}
+		out[id] = child
+	}
+	return out, nil
+}
+
+func (f *feeTx) billingFacts(ctx context.Context, p planRecord, ids []value.ID, t a.FeeInstallmentTerm, eligible value.Date) (billingFacts, error) {
+	facts := billingFacts{billed: map[value.ID]bool{}, reliefs: map[value.ID]activeRelief{}}
+	var e error
+	if facts.placed, e = f.children(ctx, ids, p.SchoolYearID, eligible); e != nil {
+		return facts, e
+	}
+	if facts.current, e = f.children(ctx, ids, p.SchoolYearID, f.today); e != nil {
+		return facts, e
+	}
+	rows, e := f.tx.Query(ctx, `SELECT DISTINCT i.student_id FROM fee_invoice i JOIN fee_plan p ON i.plan_id=p.id
+ WHERE i.student_id=ANY($1) AND i.school_year_id=$2 AND i.fee_code=$3 AND (i.occurrence=$4 OR (i.kind IN ('admission','reenrolment') AND p.schedule<>$5::jsonb))`, ids, p.SchoolYearID, p.FeeCode, t.Code, p.Schedule)
 	if e != nil {
-		return l, "", e
+		return facts, feeStorageError("billed pupils", e)
+	}
+	var id value.ID
+	if _, e = pgx.ForEachRow(rows, []any{&id}, func() error { facts.billed[id] = true; return nil }); e != nil {
+		return facts, feeStorageError("billed pupils", e)
+	}
+	rows, e = f.tx.Query(ctx, `SELECT o.student_id,r.id,r.version,r.terms FROM fee_relief_occurrence o JOIN fee_relief r ON r.id=o.relief_id
+ WHERE o.student_id=ANY($1) AND o.school_year_id=$2 AND o.fee_code=$3 AND o.occurrence=$4 AND o.status='active'`, ids, p.SchoolYearID, p.FeeCode, t.Code)
+	if e != nil {
+		return facts, feeStorageError("active reliefs", e)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r activeRelief
+		if e = rows.Scan(&id, &r.ID, &r.Version, &r.Terms); e != nil {
+			return facts, feeStorageError("active reliefs", e)
+		}
+		facts.reliefs[id] = r
+	}
+	return facts, feeStorageError("active reliefs", rows.Err())
+}
+
+func (f *feeTx) billable(facts billingFacts, p planRecord, id value.ID, t a.FeeInstallmentTerm, eligible value.Date) (billLine, string, error) {
+	l := billLine{Student: id}
+	var placed, current bool
+	l.Placement, placed = facts.placed[id]
+	l.Current, current = facts.current[id]
+	if !placed || !current {
+		return l, "", a.FeeNotFound
 	}
 	if !l.Current.Permitted {
 		return l, "processing_refused", nil
@@ -227,25 +298,16 @@ func (f *feeTx) billable(ctx context.Context, p planRecord, id value.ID, t a.Fee
 	if !f.eligiblePupil(l, p, eligible, t) {
 		return l, "not_eligible", nil
 	}
-	var duplicate bool
-	e = f.tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fee_invoice i JOIN fee_plan p ON i.plan_id=p.id
- WHERE i.student_id=$1 AND i.school_year_id=$2 AND i.fee_code=$3 AND (i.occurrence=$4 OR (i.kind IN ('admission','reenrolment') AND p.schedule<>$5::jsonb)))`, id, p.SchoolYearID, p.FeeCode, t.Code, p.Schedule).Scan(&duplicate)
-	if e != nil {
-		return l, "", feeStorageError("billable", e)
-	}
-	if duplicate {
+	if facts.billed[id] {
 		return l, "already_billed", nil
 	}
-	var terms a.FeeReliefTerms
-	e = f.tx.QueryRow(ctx, `SELECT r.id,r.version,r.terms FROM fee_relief_occurrence o JOIN fee_relief r ON r.id=o.relief_id
- WHERE o.student_id=$1 AND o.school_year_id=$2 AND o.fee_code=$3 AND o.occurrence=$4 AND o.status='active'`, id, p.SchoolYearID, p.FeeCode, t.Code).Scan(&l.Relief, &l.ReliefVersion, &terms)
-	if errors.Is(e, pgx.ErrNoRows) {
+	relief, ok := facts.reliefs[id]
+	if !ok {
 		return l, "eligible", nil
 	}
-	if e != nil {
-		return l, "", feeStorageError("billable", e)
-	}
-	l.Reduction, e = terms.Reduction(t.Amount)
+	l.Relief, l.ReliefVersion = relief.ID, relief.Version
+	var e error
+	l.Reduction, e = relief.Terms.Reduction(t.Amount)
 	return l, "eligible", e
 }
 func billDigest(s billSnapshot) ([]byte, error) {

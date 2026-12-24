@@ -318,6 +318,10 @@ func (s *service) FeePlacement(ctx context.Context, tx pgx.Tx, year SchoolYearID
 	return out, feeRosterError(err)
 }
 
+func (s *service) FeePlacements(ctx context.Context, tx pgx.Tx, year SchoolYearID, students []people.StudentID, on value.Date) (map[people.StudentID]FeePlacement, error) {
+	return postgres.FeePlacements(ctx, tx, year, students, on)
+}
+
 func (s *service) FeeCandidates(ctx context.Context, tx pgx.Tx, year SchoolYearID, classes []ClassGroupID, limit int32) ([]people.StudentID, error) {
 	return postgres.FeeCandidates(ctx, tx, year, classes, limit)
 }

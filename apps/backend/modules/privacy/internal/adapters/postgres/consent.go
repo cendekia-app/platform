@@ -57,46 +57,70 @@ type ChildProcessing struct {
 
 // CheckChildProcessing returns application.Refused without consent, and any other error when the check could not run.
 func (c ChildProcessing) CheckChildProcessing(ctx context.Context, tx pgx.Tx, student value.ID, purpose string) error {
-	if !c.Enabled {
-		return application.Refused
-	}
-	if c.People == nil {
-		return application.Unavailable
-	}
-	standing, err := c.Consent.standing(ctx, tx, student, purpose)
+	permitted, err := c.CheckChildrenProcessing(ctx, tx, []value.ID{student}, purpose)
 	if err != nil {
 		return err
 	}
-	current := map[value.ID]value.ID{}
-	for _, s := range standing {
-		id, _, _, err := c.People.GuardianAuthority(ctx, student, s.Guardian, value.Today(c.Clock))
-		if errors.Is(err, people.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return fmt.Errorf("check guardian authority: %w", err)
-		}
-		current[s.Guardian] = id
-	}
-	if !application.MayProcess(standing, current) {
+	if !permitted[student] {
 		return application.Refused
 	}
 	return nil
 }
 
+// CheckChildrenProcessing returns the children whose data may be used. While the check is switched off that is nobody.
+func (c ChildProcessing) CheckChildrenProcessing(ctx context.Context, tx pgx.Tx, students []value.ID, purpose string) (map[value.ID]bool, error) {
+	if !c.Enabled {
+		return nil, nil
+	}
+	if c.People == nil {
+		return nil, application.Unavailable
+	}
+	standing, err := c.Consent.standing(ctx, tx, students, purpose)
+	if err != nil {
+		return nil, err
+	}
+	var pairs []people.ChildGuardian
+	for student, decisions := range standing {
+		for _, s := range decisions {
+			pairs = append(pairs, people.ChildGuardian{Student: student, Guardian: s.Guardian})
+		}
+	}
+	authorities, err := c.People.GuardianAuthorities(ctx, pairs, value.Today(c.Clock))
+	if err != nil {
+		return nil, fmt.Errorf("check guardian authority: %w", err)
+	}
+	permitted := make(map[value.ID]bool, len(students))
+	for _, student := range students {
+		current := map[value.ID]value.ID{}
+		for _, s := range standing[student] {
+			if id, ok := authorities[people.ChildGuardian{Student: student, Guardian: s.Guardian}]; ok {
+				current[s.Guardian] = id
+			}
+		}
+		permitted[student] = application.MayProcess(standing[student], current)
+	}
+	return permitted, nil
+}
+
 // standing reads each guardian's latest decision in tx and holds the purpose, so a withdrawal waits for tx to end.
-func (c Consent) standing(ctx context.Context, tx pgx.Tx, student value.ID, purpose string) ([]application.Standing, error) {
+func (c Consent) standing(ctx context.Context, tx pgx.Tx, students []value.ID, purpose string) (map[value.ID][]application.Standing, error) {
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock_shared(hashtextextended(id::text,0)) FROM privacy.consent_purpose WHERE code=$1 AND active`, purpose); err != nil {
 		return nil, fmt.Errorf("hold consent purpose: %w", err)
 	}
-	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (d.guardian_id) d.guardian_id,d.authority_id,d.decision
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (d.student_id,d.guardian_id) d.student_id,d.guardian_id,d.authority_id,d.decision
  FROM privacy.consent_decision d JOIN privacy.consent_purpose p ON p.id=d.purpose_id
- WHERE d.unit_id=tenancy.current_unit() AND d.student_id=$1 AND p.code=$2 AND p.active
- ORDER BY d.guardian_id,d.decided_on DESC,d.recorded_at DESC,d.id DESC`, student, purpose)
+ WHERE d.unit_id=tenancy.current_unit() AND d.student_id=ANY($1) AND p.code=$2 AND p.active
+ ORDER BY d.student_id,d.guardian_id,d.decided_on DESC,d.recorded_at DESC,d.id DESC`, students, purpose)
 	if err != nil {
 		return nil, fmt.Errorf("read child consent: %w", err)
 	}
-	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[application.Standing])
+	out := map[value.ID][]application.Standing{}
+	var student value.ID
+	var one application.Standing
+	_, err = pgx.ForEachRow(rows, []any{&student, &one.Guardian, &one.Authority, &one.Decision}, func() error {
+		out[student] = append(out[student], one)
+		return nil
+	})
 	if err != nil {
 		return nil, fmt.Errorf("read child consent: %w", err)
 	}
