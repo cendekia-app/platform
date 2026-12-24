@@ -30,7 +30,7 @@ lessons still have no journal without collecting books.
 ## Non-Goals
 
 - Making a timetable automatically, rooms, substitutes, swapped lessons and teaching load reports.
-- Lessons per pupil group, attendance per lesson, lesson plans, and printing or exporting the timetable.
+- Lessons per pupil group, attendance per lesson, lesson plans, and exporting the timetable to a file.
 - Showing the timetable to pupils and guardians, which follows with the family portal (0025).
 - Clashes with another school of the same foundation: a unit cannot read another unit's timetable.
 
@@ -49,6 +49,8 @@ lessons still have no journal without collecting books.
   material and an optional note, from the day itself until 14 days later. A repeated request changes nothing.
 - FR-007: A lesson counts as missing a journal when it is planned, its day has come and the school was open. Days before
   the class's timetable last changed are not judged. Without a confirmed calendar every weekday in the timetable counts.
+- FR-008: When somebody who reads the timetable prints it, the web shall print the class or teacher shown, or every class,
+  one landscape A4 sheet each.
 - BR-001: A journal keeps its author. A later change of teacher or timetable never moves or removes it.
 
 ## UX

@@ -5,6 +5,7 @@ import type {
   TaughtSubject,
   Timetable,
 } from "@cendekia/api-client/academic";
+import { m } from "@cendekia/i18n/messages";
 
 /** Teaching IDs by lesson hour of the week. */
 export type Cells = Readonly<Record<string, string>>;
@@ -103,4 +104,41 @@ export type Tone = (typeof tones)[number];
 export function toneBySubject(timetable: Timetable) {
   const ids = [...new Set(timetable.teaching.map(({ subjectId }) => subjectId))].toSorted();
   return new Map(ids.map((id, i) => [id, tones[i % tones.length] ?? "blue"]));
+}
+
+export type Tile = { title: string; sub: string; tone: Tone };
+export type WeekSheet = { key: string; name: string; tiles: ReadonlyMap<string, Tile> };
+
+/** What a class has in each hour. */
+export function classSheet(timetable: Timetable, row: ClassTimetable): WeekSheet {
+  const subjects = taught(timetable);
+  const colours = toneBySubject(timetable);
+  const tiles = new Map<string, Tile>();
+  for (const { weekday, hour, teachingId } of row.lessons) {
+    const subject = subjects.get(teachingId);
+    if (subject)
+      tiles.set(slot(weekday, hour), {
+        title: subject.subjectName,
+        sub: subject.staffName ?? m.tch_gone(),
+        tone: colours.get(subject.subjectId) ?? "blue",
+      });
+  }
+  return { key: row.classGroupId, name: row.classGroupName, tiles };
+}
+
+/** Which class a teacher has in each hour. */
+export function teacherSheet(
+  timetable: Timetable,
+  teacher: { id: string; name?: string | undefined },
+): WeekSheet {
+  const colours = toneBySubject(timetable);
+  const tiles = new Map<string, Tile>();
+  for (const [key, [first]] of elsewhere(timetable, teacher.id))
+    if (first)
+      tiles.set(key, {
+        title: first.row.classGroupName,
+        sub: first.subject.subjectName,
+        tone: colours.get(first.subject.subjectId) ?? "blue",
+      });
+  return { key: teacher.id, name: teacher.name ?? m.tch_gone(), tiles };
 }

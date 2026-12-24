@@ -1,14 +1,15 @@
-import type { ClassTimetable, Timetable } from "@cendekia/api-client/academic";
+import type { Timetable } from "@cendekia/api-client/academic";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@cendekia/ui/components/menu";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Select } from "@cendekia/ui/components/select";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
-import { CalendarIcon, PencilSimpleIcon } from "@phosphor-icons/react";
+import { CalendarIcon, PencilSimpleIcon, PrinterIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { parseAsString, parseAsStringLiteral, useQueryStates } from "nuqs";
 import { useState, type ReactNode } from "react";
@@ -18,9 +19,10 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 
 import { keys, useSchoolYear, useTimetable } from "../hooks/timetable-api";
-import { elsewhere, slot, teachersOf, toneBySubject } from "../model/schedule";
+import { classSheet, teacherSheet, teachersOf, type WeekSheet } from "../model/schedule";
 import { ScheduleEditor } from "./schedule-editor";
-import { WeekTable, type Tile } from "./week-table";
+import { SchedulePrint } from "./schedule-print";
+import { WeekTable } from "./week-table";
 import { PickUnit, YearSelect, YearState } from "./year-frame";
 
 const views = ["guru", "rombel"] as const;
@@ -35,15 +37,18 @@ const parameters = {
 export function SchedulePage({
   unit,
   canSave,
+  school,
   hoursLink,
 }: {
   unit: string | null;
   canSave: boolean;
+  /** The school's name, for the printed sheet. */
+  school: string;
   /** Where to set the lesson hours, for who may. */
   hoursLink?: ReactNode;
 }) {
   return unit ? (
-    <Schedule unit={unit} canSave={canSave} hoursLink={hoursLink} />
+    <Schedule unit={unit} canSave={canSave} school={school} hoursLink={hoursLink} />
   ) : (
     <PickUnit title={m.nav_schedule()} />
   );
@@ -52,15 +57,19 @@ export function SchedulePage({
 function Schedule({
   unit,
   canSave,
+  school,
   hoursLink,
 }: {
   unit: string;
   canSave: boolean;
+  /** The school's name, for the printed sheet. */
+  school: string;
   hoursLink: ReactNode;
 }) {
   const client = useQueryClient();
   const [asked, ask] = useQueryStates(parameters);
   const [editing, edit] = useState(false);
+  const [printing, print] = useState<readonly WeekSheet[]>();
   const years = useSchoolYear(unit, asked.tahun);
   const { items, year } = years;
   const query = useTimetable(unit, year?.id);
@@ -72,6 +81,12 @@ function Schedule({
     timetable?.classes.find(({ classGroupId }) => classGroupId === asked.rombel) ??
     timetable?.classes[0];
   const teacher = teachers.find(({ id }) => id === asked.guru) ?? me ?? teachers[0];
+  const sheet =
+    timetable &&
+    (view === "guru"
+      ? teacher && teacherSheet(timetable, teacher)
+      : row && classSheet(timetable, row));
+  const every = (timetable?.classes ?? []).filter(({ lessons }) => lessons.length > 0);
   const refresh = () => client.invalidateQueries({ queryKey: keys.timetable(unit, year?.id) });
   return (
     <Page className="wrap-anywhere">
@@ -86,6 +101,27 @@ function Schedule({
                 disabled={editing}
                 onChange={(tahun) => void ask({ tahun, rombel: null })}
               />
+              {!editing && timetable && !!sheet?.tiles.size && (
+                <Menu>
+                  <MenuTrigger asChild>
+                    <Button>
+                      <PrinterIcon />
+                      {m.tt_print()}
+                    </Button>
+                  </MenuTrigger>
+                  <MenuContent align="end">
+                    <MenuItem onSelect={() => print([sheet])}>
+                      {m.tt_print_one({ name: sheet.name })}
+                    </MenuItem>
+                    <MenuItem
+                      disabled={!every.length}
+                      onSelect={() => print(every.map((c) => classSheet(timetable, c)))}
+                    >
+                      {m.tt_print_all({ count: formatNumber(every.length) })}
+                    </MenuItem>
+                  </MenuContent>
+                </Menu>
+              )}
               {canSave &&
                 view === "rombel" &&
                 !editing &&
@@ -169,11 +205,15 @@ function Schedule({
                         </>
                       }
                     />
-                    {view === "guru" ? (
-                      <TeacherWeek timetable={shown} staffId={teacher?.id} />
-                    ) : (
-                      row && <ClassWeek timetable={shown} row={row} />
-                    )}
+                    <Week
+                      timetable={shown}
+                      sheet={sheet}
+                      empty={
+                        view === "rombel" && row
+                          ? m.tt_class_empty({ name: row.classGroupName })
+                          : m.tt_no_schedule()
+                      }
+                    />
                   </Card>
                 )
               }
@@ -181,6 +221,15 @@ function Schedule({
           </Block>
         )}
       </YearState>
+      {printing && timetable && year && (
+        <SchedulePrint
+          school={school}
+          year={year.name}
+          timetable={timetable}
+          sheets={printing}
+          onDone={() => print(undefined)}
+        />
+      )}
     </Page>
   );
 }
@@ -205,56 +254,19 @@ function nothing(timetable: Timetable, canSave: boolean, hoursLink: ReactNode) {
   );
 }
 
-function ClassWeek({ timetable, row }: { timetable: Timetable; row: ClassTimetable }) {
-  const subjects = new Map(timetable.teaching.map((t) => [t.id, t]));
-  const tones = toneBySubject(timetable);
-  if (!row.lessons.length)
-    return (
-      <EmptyState
-        icon={<CalendarIcon />}
-        title={m.tt_class_empty({ name: row.classGroupName })}
-        description={m.tt_class_empty_hint()}
-      />
-    );
-  const tiles = new Map<string, Tile>();
-  for (const { weekday, hour, teachingId } of row.lessons) {
-    const subject = subjects.get(teachingId);
-    if (subject)
-      tiles.set(slot(weekday, hour), {
-        title: subject.subjectName,
-        sub: subject.staffName ?? m.tch_gone(),
-        tone: tones.get(subject.subjectId) ?? "blue",
-      });
-  }
-  return <WeekTable timetable={timetable} tiles={tiles} />;
-}
-
-function TeacherWeek({
+/** One week on screen, or why there is nothing to show. */
+function Week({
   timetable,
-  staffId,
+  sheet,
+  empty,
 }: {
   timetable: Timetable;
-  staffId: string | undefined;
+  sheet: WeekSheet | undefined;
+  empty: string;
 }) {
-  const tones = toneBySubject(timetable);
-  const lessons = staffId ? elsewhere(timetable, staffId) : new Map<string, never>();
-  if (!lessons.size)
+  if (!sheet?.tiles.size)
     return (
-      <EmptyState
-        icon={<CalendarIcon />}
-        title={m.tt_no_schedule()}
-        description={m.tt_class_empty_hint()}
-      />
+      <EmptyState icon={<CalendarIcon />} title={empty} description={m.tt_class_empty_hint()} />
     );
-  const tiles = new Map<string, Tile>();
-  for (const [key, found] of lessons) {
-    const first = found[0];
-    if (first)
-      tiles.set(key, {
-        title: first.row.classGroupName,
-        sub: first.subject.subjectName,
-        tone: tones.get(first.subject.subjectId) ?? "blue",
-      });
-  }
-  return <WeekTable timetable={timetable} tiles={tiles} />;
+  return <WeekTable timetable={timetable} tiles={sheet.tiles} />;
 }

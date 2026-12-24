@@ -20,8 +20,9 @@ import {
   placed,
   sameCells,
   toneBySubject,
+  type Tile,
 } from "../model/schedule";
-import { TileText, tileClass, WeekTable, type Cell, type Tile } from "./week-table";
+import { TileText, tileClass, WeekTable, type Cell } from "./week-table";
 
 /**
  * Fills a class's week: pick a subject, then press the hours it takes. Hours where its teacher is already in another

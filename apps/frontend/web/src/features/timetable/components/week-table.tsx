@@ -8,9 +8,15 @@ import { useState, type ReactNode } from "react";
 import { useMediaQuery } from "~/hooks/use-media-query";
 
 import { dayName, shown } from "../model/hours";
-import { gridRows, lessonsIn, ownTime, slot, type Lesson, type Tone } from "../model/schedule";
-
-export type Tile = { title: string; sub: string; tone: Tone };
+import {
+  gridRows,
+  lessonsIn,
+  ownTime,
+  slot,
+  type Lesson,
+  type Tile,
+  type Tone,
+} from "../model/schedule";
 
 const colours: Record<Tone, string> = {
   blue: "bg-tone-blue-soft text-tone-blue-ink",

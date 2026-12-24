@@ -1943,5 +1943,10 @@
   "jrn_reason": "Alasan",
   "jrn_topic": "Materi",
   "jrn_note": "Catatan",
-  "jrn_note_hint": "Untuk pertemuan berikutnya. Jangan tulis nama murid."
+  "jrn_note_hint": "Untuk pertemuan berikutnya. Jangan tulis nama murid.",
+  "tt_print": "Cetak",
+  "tt_print_one": "Jadwal {name}",
+  "tt_print_all": "Semua rombel ({count} lembar)",
+  "tt_print_title": "Jadwal Pelajaran {name}",
+  "tt_print_year": "Tahun ajaran {year}"
 }

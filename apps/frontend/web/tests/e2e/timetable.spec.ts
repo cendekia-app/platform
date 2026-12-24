@@ -36,6 +36,20 @@ for (const width of [360, 1280]) {
     );
     if (width < 1024) await main.getByRole("tab", { name: "Senin" }).click();
     await shot("jadwal");
+    // Every class on its own sheet for the wall.
+    await page.evaluate(() => {
+      window.print = () => undefined;
+    });
+    await main.getByRole("button", { name: "Cetak" }).click();
+    await page.getByRole("menuitem", { name: "Semua rombel (2 lembar)" }).click();
+    const sheets = page.locator(".doc-print article");
+    await expect(sheets).toHaveCount(2);
+    await expect(sheets.first()).toContainText("Jadwal Pelajaran 4A");
+    await expect(sheets.first()).toContainText("Tahun ajaran 2026/2027");
+    if (shots && width > 1000)
+      await page.pdf({ path: `${shots}/jadwal.pdf`, preferCSSPageSize: true });
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")) && undefined);
+    await expect(sheets).toHaveCount(0);
     await main.getByRole("button", { name: "Ubah jadwal" }).click();
     if (width < 1024) await main.getByRole("tab", { name: "Senin" }).click();
     await expect(main.getByRole("button", { name: /Mengajar di 4B/ }).first()).toBeDisabled();
