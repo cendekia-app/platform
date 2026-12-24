@@ -116,6 +116,9 @@ by the health post and that child's guardian, and by nobody else in the school.
 - UX-002: The sheet of a leave says in one line who may take the child along. One press records leaving or returning.
 - UX-003: The page `Pos Kesehatan` shows a pupil's allergies above the form, in words and not by colour alone.
 - UX-004: `Reason` asks not to write an illness: the health post keeps that.
+- UX-005: The menu group `Asrama` holds `Kamar`, `Izin Keluar`, `Pos Kesehatan` and, for the principal, `Petugas Kesehatan`.
+  The office and the principal add residents from a class. A caretaker, who cannot list every class, moves a resident or
+  frees the bed.
 
 ## Contract
 

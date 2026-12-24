@@ -660,6 +660,12 @@ These grants activate only with the requesting release and its feature and scope
 | `boarding.health_keeper.update` | Release v0.6.0, for 0063 | — | — | — | — | — | Y | — | — | |
 | `boarding.health_record.read` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only; a guardian for their own child (0063) |
 | `boarding.health_record.update` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only |
+| `inclusive.support_teacher.read` | Release v0.6.0, for 0064 | — | — | — | — | — | Y | — | — | |
+| `inclusive.support_teacher.update` | Release v0.6.0, for 0064 | — | — | — | — | — | Y | — | — | |
+| `inclusive.accommodation.read` | Release v0.6.0, for 0064 | — | — | — | own | own | Y | — | — | Pupils of the classes they lead or teach today |
+| `inclusive.plan.read` | Release v0.6.0, for 0064 | — | — | — | own | own | — | — | — | Special support teachers only; a guardian for their own child (0064) |
+| `inclusive.plan.update` | Release v0.6.0, for 0064 | — | — | — | own | own | — | — | — | Special support teachers only |
+| `inclusive.plan.approve` | Release v0.6.0, for 0064 | — | — | — | — | — | — | — | — | Guardian role only: own child (0064) |
 
 ## Contract
 
