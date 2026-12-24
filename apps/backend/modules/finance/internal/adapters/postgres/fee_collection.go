@@ -286,7 +286,7 @@ func (f *feeTx) number(ctx context.Context, r a.FeeReceipt, payment, contributio
 	if e != nil {
 		return r, e
 	}
-	r.ID = value.NewID()
+	r.ID, r.PaymentID, r.ContributionID = value.NewID(), payment, contribution
 	r.IssuedOn = f.today.String()
 	r.AmountInWords = a.RupiahWords(r.Amount)
 	r.StampReviewRequired = r.Amount > 5000000

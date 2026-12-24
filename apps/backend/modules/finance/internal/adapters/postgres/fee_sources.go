@@ -124,6 +124,26 @@ func (s FeeSources) Names(ctx context.Context, ids []value.ID) (map[value.ID]str
 	return out, nil
 }
 
+// BillingNames maps pupils to their names while a guardian's consent to billing stands.
+func (s FeeSources) BillingNames(ctx context.Context, tx pgx.Tx, ids []value.ID) (map[value.ID]string, error) {
+	if s.Consent == nil {
+		return nil, a.FeeDependency
+	}
+	names, err := s.Names(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for id := range names {
+		err = s.Consent.CheckChildProcessing(ctx, tx, id, feePurpose)
+		if errors.Is(err, privacy.ErrChildProcessingRefused) {
+			delete(names, id)
+		} else if err != nil {
+			return nil, err
+		}
+	}
+	return names, nil
+}
+
 // MaySeeFeeBalances allows every permitted reader: fee cash is not part of the handovers that are counted blind.
 func (FeeSources) MaySeeFeeBalances(context.Context, pgx.Tx, value.ID, value.ID) (bool, error) {
 	return true, nil
@@ -146,6 +166,19 @@ func (s FeeSources) holds(ctx context.Context, role string, staff value.ID) (boo
 	}
 	members, err := s.Access.MembersWithRole(ctx, role)
 	return slices.Contains(members, staff), err
+}
+
+// StaffNames maps staff to the names shown on a handover.
+func (s FeeSources) StaffNames(ctx context.Context, ids []value.ID) (map[value.ID]string, error) {
+	if s.People == nil {
+		return nil, a.FeeDependency
+	}
+	return s.People.StaffNames(ctx, ids)
+}
+
+// DecidesDifferences reports whether staff is the principal, who rules on a count that did not match.
+func (s FeeSources) DecidesDifferences(ctx context.Context, staff value.ID) (bool, error) {
+	return s.holds(ctx, "principal", staff)
 }
 
 // Pocket names where money goes: the receiver's own cash, or a school bank account that only a treasurer may credit.

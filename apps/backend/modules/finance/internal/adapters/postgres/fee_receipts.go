@@ -23,7 +23,7 @@ func (f *feeTx) collections(ctx context.Context) (any, error) {
 		return f.paymentPage(ctx, q, actor)
 	}
 	q, _ := f.c.Input.(a.FeeReceiptQuery)
-	after, err := feeCursor(q.Cursor)
+	before, err := feeCursor(q.Cursor)
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +31,7 @@ func (f *feeTx) collections(ctx context.Context) (any, error) {
  (SELECT x.id FROM fee_receipt x WHERE x.original_receipt_id=r.id AND x.applied_refund_id IS NOT NULL)
  FROM fee_receipt r LEFT JOIN fee_payment p ON p.id=r.payment_id LEFT JOIN fee_contribution c ON c.id=r.contribution_id
  WHERE ($1::uuid IS NULL OR coalesce(p.recorder_staff,c.recorder_staff)=$1 AND coalesce(p.recorder_subject,c.recorder_subject)=$2)
- AND ($3::uuid IS NULL OR r.student_id=$3) AND ($4::text='' OR r.kind=$4) AND ($5::uuid IS NULL OR r.id=$5) AND r.id>$6 ORDER BY r.id LIMIT $7`, actor, f.c.Subject, optionalFeeID(q.StudentID), q.Kind, optionalFeeID(f.c.Target), after, q.Limit+1)
+ AND ($3::uuid IS NULL OR r.student_id=$3) AND ($4::text='' OR r.kind=$4) AND ($5::uuid IS NULL OR r.id=$5) AND ($6::uuid IS NULL OR r.id<$6) ORDER BY r.id DESC LIMIT $7`, actor, f.c.Subject, optionalFeeID(q.StudentID), q.Kind, optionalFeeID(f.c.Target), optionalFeeID(before), q.Limit+1)
 	if err != nil {
 		return nil, feeStorageError("collections", err)
 	}
@@ -59,7 +59,7 @@ func (f *feeTx) collections(ctx context.Context) (any, error) {
 	return page, nil
 }
 func (f *feeTx) paymentPage(ctx context.Context, q a.FeePaymentQuery, actor *value.ID) (any, error) {
-	after, err := feeCursor(q.Cursor)
+	before, err := feeCursor(q.Cursor)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func (f *feeTx) paymentPage(ctx context.Context, q a.FeePaymentQuery, actor *val
  FROM fee_payment p JOIN fee_receipt r ON r.payment_id=p.id
  WHERE ($1::uuid IS NULL OR p.recorder_staff=$1 AND p.recorder_subject=$2) AND ($3::uuid IS NULL OR p.student_id=$3)
  AND ($4::uuid IS NULL OR p.session_id=$4) AND ($5::uuid IS NULL OR EXISTS(SELECT 1 FROM fee_payment_allocation l WHERE l.payment_id=p.id AND l.invoice_id=$5))
- AND p.id>$6 ORDER BY p.id LIMIT $7`, actor, f.c.Subject, optionalFeeID(q.StudentID), optionalFeeID(q.SessionID), optionalFeeID(q.FeeInvoiceID), after, q.Limit+1)
+ AND ($6::uuid IS NULL OR p.id<$6) ORDER BY p.id DESC LIMIT $7`, actor, f.c.Subject, optionalFeeID(q.StudentID), optionalFeeID(q.SessionID), optionalFeeID(q.FeeInvoiceID), optionalFeeID(before), q.Limit+1)
 	if err != nil {
 		return nil, feeStorageError("payment page", err)
 	}

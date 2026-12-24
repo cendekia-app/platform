@@ -18,6 +18,10 @@ func allowsFeeAccount(src Source, k Kind) bool {
 		return slices.Contains([]Kind{KindFeeReceivable, KindFeeCash, KindFeeBank}, k)
 	case SourceFeeContribution:
 		return slices.Contains([]Kind{KindContributionIncome, KindContributionBank, KindContributionCash}, k)
+	case SourceFeeHandover:
+		return slices.Contains([]Kind{KindFeeCash, KindContributionCash}, k)
+	case SourceFeeDeposit:
+		return slices.Contains([]Kind{KindFeeCash, KindFeeBank, KindContributionCash, KindContributionBank}, k)
 	case SourceFeeRefund:
 		return false
 	case SourceReversal:
@@ -41,5 +45,15 @@ func allowedAccounts(src Source, states map[AccountID]accountState) bool {
 			return false
 		}
 	}
-	return true
+	return oneStream(states)
+}
+
+// oneStream keeps fee money and voluntary money apart in every journal.
+func oneStream(states map[AccountID]accountState) bool {
+	var fees, contributions bool
+	for _, account := range states {
+		fees = fees || slices.Contains([]Kind{KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank}, account.Kind)
+		contributions = contributions || slices.Contains([]Kind{KindContributionIncome, KindContributionCash, KindContributionBank}, account.Kind)
+	}
+	return !fees || !contributions
 }

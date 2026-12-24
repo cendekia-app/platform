@@ -81,6 +81,20 @@ func TestFeeJourney(t *testing.T) {
 		t.Fatalf("bill: %v", bill)
 	}
 	refuse(teller, "/finance/fee-payments", fmt.Sprintf(`{"amount":150001,"channel":"cash","receivedOn":%q,"allocations":[{"feeInvoiceId":%q,"amount":150001}]}`, on, invoice), "allocation-invalid", 422)
+	// The teller's cash reaches the safe after somebody else counts it.
+	handover := s.post(teller, unit, "/finance/fee-handovers", `{"stream":"fees"}`)
+	if handover["expectedAmount"] != 200000.0 || handover["holderName"] != "Tono Teller" {
+		t.Fatalf("handover: %v", handover)
+	}
+	waiting := s.get(treasurer, unit, "/finance/fee-handovers?status=open")["items"].([]any)[0].(map[string]any)
+	if _, shown := waiting["expectedAmount"]; shown {
+		t.Fatalf("the treasurer saw the amount before counting: %v", waiting)
+	}
+	settled := s.post(treasurer, unit, fmt.Sprintf("/finance/fee-handovers/%v/count", handover["id"]), `{"countedAmount":200000}`, version(handover)...)
+	if settled["status"] != "settled" {
+		t.Fatalf("count: %v", settled)
+	}
+	t.Logf("cash %v", s.get(treasurer, unit, "/finance/fee-cash"))
 	aging := s.get(principal, unit, "/finance/fee-aging")
 	summary := s.get(treasurer, unit, "/finance/fee-monthly-summary?month="+month)
 	t.Logf("aging %v\nsummary %v", aging, summary)

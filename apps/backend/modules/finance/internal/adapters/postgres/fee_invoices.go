@@ -86,11 +86,11 @@ func (f *feeTx) invoices(ctx context.Context) (any, error) {
 	if q.Limit == 0 {
 		q.Limit = 50
 	}
-	after, e := feeCursor(q.Cursor)
+	before, e := feeCursor(q.Cursor)
 	if e != nil {
 		return nil, e
 	}
-	rows, e := f.tx.Query(ctx, query+` WHERE ($9::date IS NULL OR i.posted_on<=$9) AND ($1::uuid IS NULL OR i.id=$1) AND ($2::uuid IS NULL OR i.student_id=$2) AND ($3::uuid IS NULL OR i.school_year_id=$3) AND ($4::uuid IS NULL OR i.run_id=$4) AND ($5::text='' OR i.kind=$5) AND ($6::text='' OR CASE WHEN b.balance=0 AND b.paid_amount=0 THEN 'waived' WHEN b.balance=0 THEN 'paid' WHEN b.paid_amount>0 THEN 'partial' ELSE 'open' END=$6) AND i.id>$7 ORDER BY i.id LIMIT $8`, optionalFeeID(f.c.Target), optionalFeeID(q.StudentID), optionalFeeID(q.SchoolYearID), optionalFeeID(q.BillRunID), q.Kind, q.Status, after, q.Limit+1, at)
+	rows, e := f.tx.Query(ctx, query+` WHERE ($9::date IS NULL OR i.posted_on<=$9) AND ($1::uuid IS NULL OR i.id=$1) AND ($2::uuid IS NULL OR i.student_id=$2) AND ($3::uuid IS NULL OR i.school_year_id=$3) AND ($4::uuid IS NULL OR i.run_id=$4) AND ($5::text='' OR i.kind=$5) AND ($6::text='' OR CASE WHEN b.balance=0 AND b.paid_amount=0 THEN 'waived' WHEN b.balance=0 THEN 'paid' WHEN b.paid_amount>0 THEN 'partial' ELSE 'open' END=$6) AND ($7::uuid IS NULL OR i.id<$7) AND ($10::text='' OR b.balance>0 AND ($10='any' OR i.due_on<$11)) ORDER BY i.id DESC LIMIT $8`, optionalFeeID(f.c.Target), optionalFeeID(q.StudentID), optionalFeeID(q.SchoolYearID), optionalFeeID(q.BillRunID), q.Kind, q.Status, optionalFeeID(before), q.Limit+1, at, q.Owing, on)
 	if e != nil {
 		return nil, feeStorageError("invoices", e)
 	}
@@ -116,30 +116,19 @@ func (f *feeTx) invoices(ctx context.Context) (any, error) {
 // invoiceDisplay names each pupil. A bill is the school's own financial record, so it stays listed when consent for the child's
 // data has ended; only the name is withheld.
 func (f *feeTx) invoiceDisplay(ctx context.Context, page a.FeeInvoicePage) (any, error) {
-	names := map[value.ID]string{}
-	if source, ok := f.Basis.(feeNames); ok {
-		ids := make([]value.ID, len(page.Items))
-		for n, i := range page.Items {
-			ids[n] = i.StudentID
-		}
-		var err error
-		if names, err = source.Names(ctx, ids); err != nil {
-			return nil, err
-		}
+	ids := make([]value.ID, len(page.Items))
+	for n, i := range page.Items {
+		ids[n] = i.StudentID
+	}
+	names, err := f.pupilNames(ctx, ids)
+	if err != nil {
+		return nil, err
 	}
 	for n, i := range page.Items {
-		pupil, err := f.Basis.Child(ctx, f.tx, i.StudentID, i.SchoolYearID, f.today)
-		if err != nil {
-			return nil, err
+		page.Items[n].StudentDisplay = "Nama murid dibatasi"
+		if name := names[i.StudentID]; name != "" {
+			page.Items[n].StudentDisplay = name
 		}
-		name := names[i.StudentID]
-		if name == "" {
-			name = pupil.Display
-		}
-		if !pupil.Permitted || name == "" {
-			name = "Nama murid dibatasi"
-		}
-		page.Items[n].StudentDisplay = name
 	}
 	if f.c.Operation == "getFeeInvoice" {
 		if len(page.Items) != 1 {

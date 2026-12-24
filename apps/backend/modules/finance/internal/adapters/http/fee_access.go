@@ -76,11 +76,41 @@ var feeProblems = map[application.FeeError]struct {
 	application.FeeReadOnly:           {403, "Tagihan hanya dapat dilihat saat ini"},
 	application.FeeForbidden:          {403, "Anda tidak punya akses"},
 	application.FeeUnauthorised:       {422, "Unit ini belum diizinkan memungut biaya tersebut"},
+	application.FeeHandoverOpen:       {409, "Setoran sebelumnya belum selesai dihitung"},
+	application.FeeCashEmpty:          {422, "Belum ada uang tunai untuk disetor"},
 	application.FeeCustodyUnavailable: {409, "Kas atau rekening tujuan tidak tersedia"},
 }
 
 func bindFee(cmd *application.FeeCommand, input any) bool {
-	return bindPlan(cmd, input) || bindBill(cmd, input) || bindCollection(cmd, input) || bindReceipt(cmd, input)
+	return bindPlan(cmd, input) || bindBill(cmd, input) || bindCollection(cmd, input) || bindReceipt(cmd, input) || bindCash(cmd, input)
+}
+func bindCash(cmd *application.FeeCommand, input any) bool {
+	switch v := input.(type) {
+	case *listFeeCashInput:
+	case *listFeeHandoversInput:
+		cmd.Input = v.FeeHandoverQuery
+	case *listFeeDepositsInput:
+		cmd.Input = v.FeeDepositQuery
+	case *submitFeeHandoverInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *countFeeHandoverInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.FeeHandoverID
+		cmd.Input = v.Body
+	case *resolveFeeHandoverInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.FeeHandoverID
+		cmd.Input = v.Body
+	case *recordFeeDepositInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	default:
+		return false
+	}
+	return true
 }
 func bindPlan(cmd *application.FeeCommand, input any) bool {
 	switch v := input.(type) {

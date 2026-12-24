@@ -35,6 +35,11 @@ type FeePupil struct {
 	Revision                          int64
 }
 
+// billingNames maps pupils to their names and leaves out a pupil whose data may not be used for billing.
+type billingNames interface {
+	BillingNames(context.Context, pgx.Tx, []value.ID) (map[value.ID]string, error)
+}
+
 // feeNames maps pupils to their names; a pupil the unit may not see is left out.
 type feeNames interface {
 	Names(context.Context, []value.ID) (map[value.ID]string, error)
@@ -174,6 +179,8 @@ func (f *feeTx) dispatch(ctx context.Context) (any, error) {
 		return f.contribution(ctx, f.c.Input.(a.FeeContributionCreate))
 	case "recordFeePayment", "recordFeePaymentSession":
 		return f.collect(ctx)
+	case "listFeeCash", "listFeeHandovers", "submitFeeHandover", "countFeeHandover", "resolveFeeHandover", "listFeeDeposits", "recordFeeDeposit":
+		return f.cash(ctx)
 	case "getFeeInvoice", "listFeeInvoices":
 		return f.invoices(ctx)
 	}

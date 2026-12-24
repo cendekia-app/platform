@@ -611,6 +611,24 @@ var classifiedFinanceReads = []blindReadCase{
 		}, allowedStatuses: []int{403},
 	},
 	{
+		opID: "listFeeCash", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-cash", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "listFeeHandovers", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-handovers", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "listFeeDeposits", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-deposits", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
 		opID: "listFeeCorrections", counterRole: "homeroom_a",
 		request: func(*blindCountFixture) (string, string, string, []string) {
 			return "GET", "/finance/fee-corrections", "", nil

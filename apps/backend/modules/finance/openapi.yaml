@@ -2083,6 +2083,64 @@ components:
         - occurrence
         - scopeMode
       type: object
+    FeeCashList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeeCashPocket"
+          maxItems: 500
+          minItems: 0
+          type: array
+      required:
+        - items
+      type: object
+    FeeCashPocket:
+      additionalProperties: false
+      properties:
+        balance:
+          description: Left out while the reader still has to count this cash.
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        bankAccountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        holderStaffId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          enum:
+            - staff
+            - safe
+            - bank
+          maxLength: 5
+          type: string
+        label:
+          description: The staff member, the safe or the bank account.
+          maxLength: 150
+          minLength: 1
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        stream:
+          enum:
+            - fees
+            - contributions
+          maxLength: 13
+          type: string
+      required:
+        - id
+        - stream
+        - kind
+        - label
+      type: object
     FeeChannelTotal:
       additionalProperties: false
       properties:
@@ -2213,9 +2271,21 @@ components:
             - rejected
           maxLength: 8
           type: string
+        studentDisplay:
+          description: Left out when the pupil's data may not be used.
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1F\x7F]+$
+          type: string
         targetId:
           format: uuid
           maxLength: 36
+          type: string
+        targetLabel:
+          description: The bill's title or the receipt's number.
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1F\x7F]+$
           type: string
         version:
           format: int32
@@ -2311,6 +2381,95 @@ components:
         - decision
         - decisionReason
       type: object
+    FeeDeposit:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        bankAccountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        businessDate:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        recordedAt:
+          format: date-time
+          type: string
+        reference:
+          maxLength: 40
+          pattern: ^[A-Za-z0-9_./-]+$
+          type: string
+        stream:
+          enum:
+            - fees
+            - contributions
+          maxLength: 13
+          type: string
+      required:
+        - id
+        - stream
+        - bankAccountId
+        - amount
+        - reference
+        - businessDate
+        - recordedAt
+      type: object
+    FeeDepositCreate:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        bankAccountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        reference:
+          description: The number on the bank's deposit slip.
+          maxLength: 40
+          minLength: 1
+          pattern: ^[A-Za-z0-9_./-]+$
+          type: string
+        stream:
+          enum:
+            - fees
+            - contributions
+          maxLength: 13
+          type: string
+      required:
+        - stream
+        - bankAccountId
+        - amount
+        - reference
+      type: object
+    FeeDepositPage:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeeDeposit"
+          maxItems: 200
+          minItems: 0
+          type: array
+        nextCursor:
+          maxLength: 512
+          minLength: 16
+          pattern: ^[A-Za-z0-9_.-]+$
+          type: string
+      required:
+        - items
+      type: object
     FeeEarlyIssueCreate:
       additionalProperties: false
       properties:
@@ -2377,6 +2536,138 @@ components:
       type: object
     FeeEmpty:
       additionalProperties: false
+      type: object
+    FeeHandover:
+      additionalProperties: false
+      properties:
+        businessDate:
+          format: date
+          maxLength: 10
+          type: string
+        closedAt:
+          format: date-time
+          type: string
+        countedAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        countedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        expectedAmount:
+          description: Left out while the reader still has to count this cash.
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        holderName:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        holderStaffId:
+          format: uuid
+          maxLength: 36
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        note:
+          maxLength: 500
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        status:
+          enum:
+            - open
+            - disputed
+            - settled
+            - settled_short
+            - returned
+          maxLength: 13
+          type: string
+        stream:
+          enum:
+            - fees
+            - contributions
+          maxLength: 13
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - stream
+        - holderStaffId
+        - holderName
+        - businessDate
+        - status
+        - createdAt
+        - version
+      type: object
+    FeeHandoverCount:
+      additionalProperties: false
+      properties:
+        countedAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+      required:
+        - countedAmount
+      type: object
+    FeeHandoverCreate:
+      additionalProperties: false
+      properties:
+        stream:
+          enum:
+            - fees
+            - contributions
+          maxLength: 13
+          type: string
+      required:
+        - stream
+      type: object
+    FeeHandoverPage:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeeHandover"
+          maxItems: 200
+          minItems: 0
+          type: array
+        nextCursor:
+          maxLength: 512
+          minLength: 16
+          pattern: ^[A-Za-z0-9_.-]+$
+          type: string
+      required:
+        - items
+      type: object
+    FeeHandoverResolve:
+      additionalProperties: false
+      properties:
+        note:
+          maxLength: 500
+          minLength: 10
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        outcome:
+          enum:
+            - accept_counted
+            - return_to_holder
+          maxLength: 16
+          type: string
+      required:
+        - outcome
+        - note
       type: object
     FeeInstallmentTerm:
       additionalProperties: false
@@ -3402,6 +3693,10 @@ components:
           minLength: 1
           pattern: ^[^\x00-\x1F\x7F]+$
           type: string
+        contributionId:
+          format: uuid
+          maxLength: 36
+          type: string
         id:
           format: uuid
           maxLength: 36
@@ -3437,6 +3732,10 @@ components:
           pattern: ^[^\x00-\x1F\x7F]+$
           type: string
         originalReceiptId:
+          format: uuid
+          maxLength: 36
+          type: string
+        paymentId:
           format: uuid
           maxLength: 36
           type: string
@@ -3620,6 +3919,12 @@ components:
             - partially_revoked
             - revoked
           maxLength: 17
+          type: string
+        studentDisplay:
+          description: Left out when the pupil's data may not be used.
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1F\x7F]+$
           type: string
         studentId:
           format: uuid
@@ -7060,6 +7365,106 @@ paths:
         - finance
       x-permission: finance.fee_bill_run.issue
       x-scope: unit
+  /fee-cash:
+    get:
+      description: "Where fee and contribution money is held. A teller sees only their own cash. Problems: custody-unavailable, audit-unavailable."
+      operationId: listFeeCash
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeCashList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "406":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Acceptable
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat kas iuran
+      tags:
+        - finance
+      x-permission: finance.fee_cash.read
+      x-scope: unit
   /fee-contributions:
     post:
       description: "Record received voluntary money in its own stream. Problems: fee-not-authorised, bank-credit-duplicate, bank-credit-unverified, custody-unavailable, dependency-unavailable."
@@ -7550,6 +7955,746 @@ paths:
         - finance
       x-permission: finance.fee_correction.decide
       x-scope: unit
+  /fee-deposits:
+    get:
+      description: "Safe cash paid into the bank, newest first. Problems: custody-unavailable, audit-unavailable."
+      operationId: listFeeDeposits
+      parameters:
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - explode: false
+          in: query
+          name: cursor
+          schema:
+            maxLength: 512
+            minLength: 16
+            pattern: ^[A-Za-z0-9_.-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeDepositPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "406":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Acceptable
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat setoran ke bank
+      tags:
+        - finance
+      x-permission: finance.fee_deposit.read
+      x-scope: unit
+    post:
+      description: "Move safe cash of one stream to a school bank account. Problems: custody-unavailable, bank-credit-duplicate."
+      operationId: recordFeeDeposit
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeDepositCreate"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeDeposit"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "406":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Acceptable
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Setor kas iuran ke bank
+      tags:
+        - finance
+      x-permission: finance.fee_deposit.record
+      x-scope: unit
+  /fee-handovers:
+    get:
+      description: "Newest first. A teller sees only their own. The recorded amount is left out while the reader may still count it. Problems: custody-unavailable, audit-unavailable."
+      operationId: listFeeHandovers
+      parameters:
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - explode: false
+          in: query
+          name: cursor
+          schema:
+            maxLength: 512
+            minLength: 16
+            pattern: ^[A-Za-z0-9_.-]+$
+            type: string
+        - explode: false
+          in: query
+          name: status
+          schema:
+            enum:
+              - open
+              - disputed
+              - settled
+              - settled_short
+              - returned
+            maxLength: 13
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeHandoverPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "406":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Acceptable
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat setoran kas iuran
+      tags:
+        - finance
+      x-permission: finance.fee_cash.read
+      x-scope: unit
+    post:
+      description: "Offer all of the caller's cash in one stream for counting. Problems: fee-cash-empty, fee-handover-open, custody-unavailable."
+      operationId: submitFeeHandover
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeHandoverCreate"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeHandover"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "406":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Acceptable
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Setor kas iuran
+      tags:
+        - finance
+      x-permission: finance.fee_handover.submit
+      x-scope: unit
+  /fee-handovers/{feeHandoverId}/count:
+    post:
+      description: "Record a blind count by someone other than the holder. A match moves the cash to the safe; a difference moves nothing. Problems: same-person-refused, fee-state-conflict, version-conflict, custody-unavailable."
+      operationId: countFeeHandover
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - in: path
+          name: feeHandoverId
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeHandoverCount"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeHandover"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "406":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Acceptable
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Hitung setoran kas iuran
+      tags:
+        - finance
+      x-permission: finance.fee_handover.count
+      x-scope: unit
+  /fee-handovers/{feeHandoverId}/resolve:
+    post:
+      description: "Accept a short count, leaving the rest on the holder, or return the cash to the holder. Problems: same-person-refused, fee-state-conflict, version-conflict, custody-unavailable."
+      operationId: resolveFeeHandover
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - in: path
+          name: feeHandoverId
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeHandoverResolve"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeHandover"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "406":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Acceptable
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Putuskan selisih setoran
+      tags:
+        - finance
+      x-permission: finance.fee_handover.resolve
+      x-scope: unit
   /fee-invoices:
     get:
       description: "List scoped invoices at current or posted balances, filterable by kind and run. Problems: audit-unavailable."
@@ -7621,6 +8766,17 @@ paths:
               - partial
               - paid
               - waived
+            maxLength: 7
+            type: string
+        - description: Only bills with a balance, or only those past their due date.
+          explode: false
+          in: query
+          name: owing
+          schema:
+            description: Only bills with a balance, or only those past their due date.
+            enum:
+              - any
+              - overdue
             maxLength: 7
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.

@@ -148,7 +148,7 @@ func (f *feeTx) listPlans(ctx context.Context) (any, error) {
 		if e != nil {
 			return nil, e
 		}
-		rows, e := f.tx.Query(ctx, feePlanSelect+` WHERE ($1::uuid IS NULL OR school_year_id=$1) AND ($2::text='' OR status=$2) AND id>$3 ORDER BY id LIMIT $4`, optionalFeeID(q.SchoolYearID), q.Status, cursor, q.Limit+1)
+		rows, e := f.tx.Query(ctx, feePlanSelect+` WHERE ($1::uuid IS NULL OR school_year_id=$1) AND ($2::text='' OR status=$2) AND ($3::uuid IS NULL OR id<$3) ORDER BY id DESC LIMIT $4`, optionalFeeID(q.SchoolYearID), q.Status, optionalFeeID(cursor), q.Limit+1)
 		if e != nil {
 			return nil, feeStorageError("list plans", e)
 		}
@@ -170,7 +170,7 @@ func (f *feeTx) listPlans(ctx context.Context) (any, error) {
 		if e != nil {
 			return nil, e
 		}
-		rows, e := f.tx.Query(ctx, reliefSelect+` WHERE ($1::uuid IS NULL OR plan_id=$1) AND ($2::text='' OR status=$2) AND id>$3 AND ($4::uuid IS NULL OR student_id=$4) ORDER BY id LIMIT $5`, optionalFeeID(q.FeePlanID), q.Status, cursor, optionalFeeID(q.StudentID), q.Limit+1)
+		rows, e := f.tx.Query(ctx, reliefSelect+` WHERE ($1::uuid IS NULL OR plan_id=$1) AND ($2::text='' OR status=$2) AND ($3::uuid IS NULL OR id<$3) AND ($4::uuid IS NULL OR student_id=$4) ORDER BY id DESC LIMIT $5`, optionalFeeID(q.FeePlanID), q.Status, optionalFeeID(cursor), optionalFeeID(q.StudentID), q.Limit+1)
 		if e != nil {
 			return nil, feeStorageError("list plans", e)
 		}
@@ -186,7 +186,11 @@ func (f *feeTx) listPlans(ctx context.Context) (any, error) {
 			}
 			page.Items = append(page.Items, r.FeeRelief)
 		}
-		return page, feeStorageError("list plans", rows.Err())
+		rows.Close()
+		if e = rows.Err(); e != nil {
+			return nil, feeStorageError("list plans", e)
+		}
+		return page, f.nameReliefs(ctx, page.Items)
 	}
 	return nil, a.FeeInvalid
 }

@@ -172,6 +172,8 @@ const (
 	SourceFeeContribution    Source = "finance.fee_contribution"
 	SourceInvoiceReduction   Source = "finance.fee_credit"
 	SourceFeeRefund          Source = "finance.fee_refund"
+	SourceFeeHandover        Source = "finance.fee_handover"       // 0019: desk to safe, one stream
+	SourceFeeDeposit         Source = "finance.fee_deposit"        // 0019: safe to bank, one stream
 	SourceCollectiveDeposit  Source = "finance.collective_deposit" // 0001
 	SourceTellerDeposit      Source = "finance.teller_deposit"     // 0001
 	SourceDepositCorrection  Source = "finance.deposit_correction" // 0001 replacement after a reversal

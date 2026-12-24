@@ -329,6 +329,48 @@ type FeeCorrection struct {
 	Version           int32
 }
 
+type FeeDeposit struct {
+	UnitID        uuid.UUID
+	ID            uuid.UUID
+	Stream        string
+	FromAccountID uuid.UUID
+	ToAccountID   uuid.UUID
+	BankAccountID uuid.UUID
+	Amount        int64
+	Reference     string
+	BusinessDate  pgtype.Date
+	JournalID     uuid.UUID
+	RecordedBy    uuid.UUID
+	RecordedAt    pgtype.Timestamptz
+}
+
+type FeeHandover struct {
+	UnitID           uuid.UUID
+	ID               uuid.UUID
+	Stream           string
+	CustodyAccountID uuid.UUID
+	HolderStaffID    uuid.UUID
+	BusinessDate     pgtype.Date
+	ExpectedAmount   int64
+	Status           string
+	Version          int32
+	Note             pgtype.Text
+	CreatedAt        pgtype.Timestamptz
+	ClosedBy         pgtype.UUID
+	ClosedAt         pgtype.Timestamptz
+	JournalID        pgtype.UUID
+}
+
+type FeeHandoverCount struct {
+	UnitID        uuid.UUID
+	ID            uuid.UUID
+	HandoverID    uuid.UUID
+	Version       int32
+	CountedAmount int64
+	CountedBy     uuid.UUID
+	CountedAt     pgtype.Timestamptz
+}
+
 type FeeInvoice struct {
 	ID                uuid.UUID
 	UnitID            uuid.UUID

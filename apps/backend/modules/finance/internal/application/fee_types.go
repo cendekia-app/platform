@@ -39,6 +39,7 @@ type FeeInvoiceQuery struct {
 	Kind         string   `query:"kind" maxLength:"14" enum:"spp,admission,reenrolment,activity,opening_arrear"`
 	AsOf         string   `query:"asOf" maxLength:"10" format:"date"`
 	Status       string   `query:"status" maxLength:"7" enum:"open,partial,paid,waived"`
+	Owing        string   `query:"owing" maxLength:"7" enum:"any,overdue" doc:"Only bills with a balance, or only those past their due date."`
 }
 
 type FeePaymentQuery struct {
@@ -156,6 +157,7 @@ type FeeReliefRevokeCreate struct {
 }
 
 type FeeRelief struct {
+	StudentDisplay              *string        `json:"studentDisplay,omitempty" nullable:"false" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F]+$" doc:"Left out when the pupil's data may not be used."`
 	ID                          value.ID       `json:"id" maxLength:"36" format:"uuid"`
 	FeePlanID                   value.ID       `json:"feePlanId" maxLength:"36" format:"uuid"`
 	StudentID                   value.ID       `json:"studentId" maxLength:"36" format:"uuid"`
@@ -438,6 +440,8 @@ type FeeCorrectionCreate struct {
 }
 
 type FeeCorrection struct {
+	TargetLabel       *string       `json:"targetLabel,omitempty" nullable:"false" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F]+$" doc:"The bill's title or the receipt's number."`
+	StudentDisplay    *string       `json:"studentDisplay,omitempty" nullable:"false" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F]+$" doc:"Left out when the pupil's data may not be used."`
 	ID                value.ID      `json:"id" maxLength:"36" format:"uuid"`
 	Kind              string        `json:"kind" maxLength:"24" enum:"invoice_credit,payment_reversal,payment_session_reversal,contribution_reversal"`
 	TargetID          value.ID      `json:"targetId" maxLength:"36" format:"uuid"`
@@ -467,6 +471,8 @@ type FeeReceipt struct {
 	IssuedBy            string           `json:"issuedBy" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F]+$"`
 	UnitName            string           `json:"unitName" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F]+$"`
 	UnitAddress         *string          `json:"unitAddress,omitempty" nullable:"false" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F]+$"`
+	PaymentID           *value.ID        `json:"paymentId,omitempty" nullable:"false" maxLength:"36" format:"uuid"`
+	ContributionID      *value.ID        `json:"contributionId,omitempty" nullable:"false" maxLength:"36" format:"uuid"`
 	StudentID           *value.ID        `json:"studentId,omitempty" nullable:"false" maxLength:"36" format:"uuid"`
 	StudentDisplay      *string          `json:"studentDisplay,omitempty" nullable:"false" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F]+$"`
 	SchoolYearLabel     *string          `json:"schoolYearLabel,omitempty" nullable:"false" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F]+$"`

@@ -294,7 +294,7 @@ func (x *cashTx) safeMovements(ctx context.Context, on value.Date) (opening, exp
 
 func (x *cashTx) refuseOpenHandovers(ctx context.Context, on value.Date) error {
 	var pending bool
-	if err := x.QueryRow(ctx, `SELECT EXISTS (SELECT FROM handover WHERE business_date=$1 AND status IN ('open','disputed'))`, on).Scan(&pending); err != nil {
+	if err := x.QueryRow(ctx, `SELECT EXISTS (SELECT FROM handover WHERE business_date=$1 AND status IN ('open','disputed')) OR EXISTS (SELECT FROM fee_handover WHERE business_date=$1 AND status IN ('open','disputed'))`, on).Scan(&pending); err != nil {
 		return fmt.Errorf("find pending handovers: %w", err)
 	}
 	if pending {
