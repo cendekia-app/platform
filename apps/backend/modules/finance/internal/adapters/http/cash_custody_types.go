@@ -12,6 +12,7 @@ type BusinessDay struct {
 	PostingDate        value.Date  `json:"postingDate" format:"date" maxLength:"10"`
 	TodayLocked        bool        `json:"todayLocked"`
 	OldestUnlockedDate *value.Date `json:"oldestUnlockedDate,omitempty" format:"date" maxLength:"10" doc:"Earliest date with postings and no locked close; absent when none." nullable:"false"`
+	SafeStreams        []string    `json:"safeStreams" enum:"fees,contributions" maxItems:"2" doc:"Money besides savings that the safe has held. A day close counts each one." nullable:"false"`
 }
 
 // SchemaDescription describes BusinessDay in the OpenAPI document.
@@ -218,8 +219,9 @@ func (DenominationCount) SchemaDescription() string { return "Denomination count
 
 // CreateDayCloseRequest describes create day close request.
 type CreateDayCloseRequest struct {
-	BusinessDate  value.Date          `json:"businessDate" format:"date" maxLength:"10"`
-	Denominations []DenominationCount `json:"denominations" minItems:"1" maxItems:"30" nullable:"false"`
+	BusinessDate  value.Date            `json:"businessDate" format:"date" maxLength:"10"`
+	Denominations []DenominationCount   `json:"denominations" minItems:"1" maxItems:"30" nullable:"false"`
+	Streams       []DayCloseStreamCount `json:"streams,omitempty" maxItems:"2" doc:"One count for each of the business day's safeStreams." nullable:"false"`
 }
 
 // SchemaDescription describes CreateDayCloseRequest in the OpenAPI document.
@@ -227,7 +229,8 @@ func (CreateDayCloseRequest) SchemaDescription() string { return "Create day clo
 
 // RecountDayCloseRequest describes recount day close request.
 type RecountDayCloseRequest struct {
-	Denominations []DenominationCount `json:"denominations" minItems:"1" maxItems:"30" nullable:"false"`
+	Denominations []DenominationCount   `json:"denominations" minItems:"1" maxItems:"30" nullable:"false"`
+	Streams       []DayCloseStreamCount `json:"streams,omitempty" maxItems:"2" doc:"One count for each of the business day's safeStreams." nullable:"false"`
 }
 
 // SchemaDescription describes RecountDayCloseRequest in the OpenAPI document.
@@ -240,6 +243,31 @@ type LockDayCloseRequest struct {
 
 // SchemaDescription describes LockDayCloseRequest in the OpenAPI document.
 func (LockDayCloseRequest) SchemaDescription() string { return "Lock day close request." }
+
+// DayCloseStreamCount is the counted money of one stream in the safe.
+type DayCloseStreamCount struct {
+	Stream        string       `json:"stream" enum:"fees,contributions"`
+	CountedAmount value.Rupiah `json:"countedAmount" format:"int64" minimum:"0" maximum:"1000000000000"`
+}
+
+// SchemaDescription describes DayCloseStreamCount in the OpenAPI document.
+func (DayCloseStreamCount) SchemaDescription() string {
+	return "Counted school fees or contributions in the safe."
+}
+
+// DayCloseStream compares one stream's count with the ledger.
+type DayCloseStream struct {
+	Stream           string       `json:"stream" enum:"fees,contributions"`
+	OpeningAmount    value.Rupiah `json:"openingAmount" format:"int64" minimum:"0" maximum:"1000000000000"`
+	ExpectedAmount   value.Rupiah `json:"expectedAmount" format:"int64" minimum:"0" maximum:"1000000000000"`
+	CountedAmount    value.Rupiah `json:"countedAmount" format:"int64" minimum:"0" maximum:"1000000000000"`
+	DifferenceAmount value.Rupiah `json:"differenceAmount" format:"int64" minimum:"-1000000000000" maximum:"1000000000000" doc:"Recorded on the report only; no journal is posted for it."`
+}
+
+// SchemaDescription describes DayCloseStream in the OpenAPI document.
+func (DayCloseStream) SchemaDescription() string {
+	return "School fees or contributions in the safe at the latest count."
+}
 
 // DayCloseLine describes day close line.
 type DayCloseLine struct {
@@ -272,6 +300,7 @@ type DayClose struct {
 	CountedAmount      *value.Rupiah        `json:"countedAmount,omitempty" nullable:"false" format:"int64" minimum:"0" maximum:"1000000000000"`
 	DifferenceAmount   *value.Rupiah        `json:"differenceAmount,omitempty" nullable:"false" format:"int64" minimum:"-1000000000000" maximum:"1000000000000"`
 	Denominations      []DenominationCount  `json:"denominations,omitempty" minItems:"1" maxItems:"30" doc:"The latest count." nullable:"false"`
+	Streams            []DayCloseStream     `json:"streams,omitempty" maxItems:"2" doc:"School fees and contributions in the same safe at the latest count." nullable:"false"`
 	CountAttempts      int32                `json:"countAttempts" format:"int32" minimum:"1" maximum:"2147483647"`
 	Note               *string              `json:"note,omitempty" maxLength:"500" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
 	ReportNumber       *string              `json:"reportNumber,omitempty" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$" doc:"Present when locked." nullable:"false"`

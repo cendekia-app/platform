@@ -104,13 +104,18 @@ for (const [index, width] of [360, 1280].entries()) {
     await expect(treasurer.getByText("Wati Wali Kelas").last()).toBeVisible();
     await shot(treasurer, "cash-06-custody");
 
+    // Contributions share the safe with savings, so the close below counts them too.
+    if (index === 0) await contribute(teller, treasurer, unit, 50_000);
+
     // 5. Day close blind count -> recount -> (lock on final 1280 px pass so 360 px does not lock today early).
     await treasurer.goto("/savings/closing?unit=" + unit);
     await expect(treasurer.getByRole("heading", { name: msg("nav_day_close") })).toBeVisible();
     if (index === 0) {
-      await shot(treasurer, "cash-07-closing-blind");
       const tenThousand = treasurer.getByRole("spinbutton", { name: /Rp\s*10\.000/ }).first();
       await tenThousand.fill("10");
+      const contributions = treasurer.getByRole("textbox", { name: "Sumbangan" });
+      await contributions.fill("40000");
+      await shot(treasurer, "cash-07-closing-blind");
       await treasurer.getByRole("button", { name: msg("closing_count_save") }).click();
       // First blind count withholds expected figures until recount (never Rp 0).
       await expect(treasurer.getByText(msg("closing_recon_withheld"))).toBeVisible();
@@ -121,19 +126,23 @@ for (const [index, width] of [360, 1280].entries()) {
         .getByRole("spinbutton", { name: /Rp\s*10\.000/ })
         .first()
         .fill("10");
+      await contributions.fill("40000");
       await treasurer.getByRole("button", { name: msg("closing_count_recount") }).click();
-      await expect(treasurer.getByText(msg("closing_recon_expected"))).toBeVisible();
+      const stream = treasurer.getByRole("region", { name: "Sumbangan" });
+      await expect(stream).toContainText(/Rp\s*50\.000/);
+      await expect(stream).toContainText(msg("closing_stream_unposted"));
       await shot(treasurer, "cash-08-closing-recon");
     } else {
-      await expect(treasurer.getByText(msg("closing_recon_expected"))).toBeVisible();
+      await expect(treasurer.getByText(msg("closing_recon_expected")).first()).toBeVisible();
       // A new handover arrived after the 360 px count, so recount before locking.
       await treasurer.getByRole("button", { name: msg("closing_count_recount") }).click();
       await treasurer
         .getByRole("spinbutton", { name: /Rp\s*10\.000/ })
         .first()
         .fill("37");
+      await treasurer.getByRole("textbox", { name: "Sumbangan" }).fill("50000");
       await treasurer.getByRole("button", { name: msg("closing_count_recount") }).click();
-      await expect(treasurer.getByText(msg("closing_recon_expected"))).toBeVisible();
+      await expect(treasurer.getByText(msg("closing_recon_expected")).first()).toBeVisible();
       await shot(treasurer, "cash-08-closing-recon");
       const note = treasurer.getByRole("textbox", { name: msg("closing_review_note") });
       await note.fill("Catatan tutup kas uji coba harian");
@@ -160,4 +169,29 @@ for (const [index, width] of [360, 1280].entries()) {
       principal.context().close(),
     ]);
   });
+}
+
+/** The teller takes a contribution and the treasurer counts it into the safe. */
+async function contribute(teller: Page, treasurer: Page, unit: string, amount: number) {
+  const send = async (page: Page, path: string, data: object, version?: number) => {
+    const res = await page.request.post("/api/v1/finance" + path, {
+      headers: {
+        "X-Unit-ID": unit,
+        "Idempotency-Key": crypto.randomUUID(),
+        ...(version ? { "If-Match": `"${version}"` } : {}),
+      },
+      data,
+    });
+    expect(res.ok(), `${path}: ${await res.text()}`).toBe(true);
+    return (await res.json()) as { id: string; version: number };
+  };
+  const receivedOn = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+  await send(teller, "/fee-contributions", { amount, channel: "cash", receivedOn });
+  const handover = await send(teller, "/fee-handovers", { stream: "contributions" });
+  await send(
+    treasurer,
+    `/fee-handovers/${handover.id}/count`,
+    { countedAmount: amount },
+    handover.version,
+  );
 }

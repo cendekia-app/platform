@@ -48,7 +48,13 @@ func renderClose(head org.Letterhead, d domain.DayClose) []byte {
 		}
 		rows = append(rows, fmt.Sprintf("%-22s %-12s %6d %19s", c.Value.String(), form, c.Quantity, (c.Value*value.Rupiah(c.Quantity)).String()))
 	}
-	rows = append(rows, "Uang terhitung    "+d.Counted.String(), "Selisih    "+d.Difference().String(), "Catatan    "+d.Note, "", "Kas pada petugas saat penutupan")
+	rows = append(rows, "Uang terhitung    "+d.Counted.String(), "Selisih    "+d.Difference().String(), "Catatan    "+d.Note)
+	for _, s := range d.Streams {
+		name := map[string]string{"fees": "Biaya sekolah di brankas", "contributions": "Sumbangan di brankas"}[s.Stream]
+		rows = append(rows, "", name, "Saldo awal    "+s.Opening.String(), "Saldo seharusnya    "+s.Expected.String(),
+			"Uang terhitung    "+s.Counted.String(), "Selisih    "+s.Difference().String())
+	}
+	rows = append(rows, "", "Kas pada petugas saat penutupan")
 	for _, c := range d.Custody {
 		amount := "Disembunyikan"
 		if c.Amount != 0 {

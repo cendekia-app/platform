@@ -42,10 +42,10 @@ vi.mock("@cendekia/api-client/setting", () => ({
 }));
 
 const date = "2026-07-20";
-function renderDay(locked = false) {
+function renderDay(locked = false, safeStreams: string[] = []) {
   api.getBusinessDay.mockResolvedValue({
     status: 200,
-    data: { today: date, todayLocked: locked, postingDate: "2026-07-21" },
+    data: { today: date, todayLocked: locked, postingDate: "2026-07-21", safeStreams },
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRootRoute({
@@ -117,6 +117,45 @@ it("keeps the ledger blind until save and requires a note for a short lock", asy
       { headers: expect.objectContaining({ "If-Match": '"2"', "X-Unit-ID": "school" }) },
     ),
   );
+});
+it("counts fee money apart and needs a note when only that differs", async () => {
+  const row = {
+    businessDate: date,
+    id: "close",
+    version: 2,
+    status: "counted",
+    openingAmount: 0,
+    expectedAmount: 10000,
+    countedAmount: 10000,
+    differenceAmount: 0,
+    streams: [
+      {
+        stream: "fees",
+        openingAmount: 0,
+        expectedAmount: 250000,
+        countedAmount: 240000,
+        differenceAmount: -10000,
+      },
+    ],
+  };
+  api.createDayClose.mockReset();
+  api.listDayCloses
+    .mockReset()
+    .mockResolvedValueOnce({ status: 200, data: { items: [] } })
+    .mockResolvedValue({ status: 200, data: { items: [row] } });
+  api.createDayClose.mockResolvedValue({ status: 201, data: row });
+  renderDay(false, ["fees"]);
+  const fees = await screen.findByLabelText(m.fee_stream_fees());
+  const save = screen.getByRole("button", { name: m.closing_count_save() });
+  fireEvent.change(fees, { target: { value: "240000" } });
+  fireEvent.click(save);
+  expect(await screen.findByText(m.closing_stream_unposted())).toBeVisible();
+  expect(api.createDayClose).toHaveBeenCalledWith(
+    expect.objectContaining({ streams: [{ stream: "fees", countedAmount: 240000 }] }),
+    expect.anything(),
+  );
+  expect(screen.getByRole("button", { name: m.closing_finish_lock() })).toBeDisabled();
+  expect(screen.getByLabelText(m.closing_review_note())).toBeRequired();
 });
 it("announces the server posting date on a locked day", async () => {
   renderDay(true);

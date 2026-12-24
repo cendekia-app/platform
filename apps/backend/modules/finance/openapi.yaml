@@ -85,6 +85,15 @@ components:
           format: date
           maxLength: 10
           type: string
+        safeStreams:
+          description: Money besides savings that the safe has held. A day close counts each one.
+          items:
+            enum:
+              - fees
+              - contributions
+            type: string
+          maxItems: 2
+          type: array
         today:
           format: date
           maxLength: 10
@@ -95,6 +104,7 @@ components:
         - today
         - postingDate
         - todayLocked
+        - safeStreams
       type: object
     CancelRequest:
       additionalProperties: false
@@ -534,6 +544,12 @@ components:
           maxItems: 30
           minItems: 1
           type: array
+        streams:
+          description: One count for each of the business day's safeStreams.
+          items:
+            $ref: "#/components/schemas/DayCloseStreamCount"
+          maxItems: 2
+          type: array
       required:
         - businessDate
         - denominations
@@ -972,6 +988,12 @@ components:
             - counted
             - locked
           type: string
+        streams:
+          description: School fees and contributions in the same safe at the latest count.
+          items:
+            $ref: "#/components/schemas/DayCloseStream"
+          maxItems: 2
+          type: array
         version:
           format: int32
           maximum: 2147483647
@@ -1030,6 +1052,61 @@ components:
           type: string
       required:
         - items
+      type: object
+    DayCloseStream:
+      additionalProperties: false
+      description: School fees or contributions in the safe at the latest count.
+      properties:
+        countedAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        differenceAmount:
+          description: Recorded on the report only; no journal is posted for it.
+          format: int64
+          maximum: 1000000000000
+          minimum: -1000000000000
+          type: integer
+        expectedAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        openingAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        stream:
+          enum:
+            - fees
+            - contributions
+          type: string
+      required:
+        - stream
+        - openingAmount
+        - expectedAmount
+        - countedAmount
+        - differenceAmount
+      type: object
+    DayCloseStreamCount:
+      additionalProperties: false
+      description: Counted school fees or contributions in the safe.
+      properties:
+        countedAmount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        stream:
+          enum:
+            - fees
+            - contributions
+          type: string
+      required:
+        - stream
+        - countedAmount
       type: object
     DecisionRequest:
       additionalProperties: false
@@ -5627,6 +5704,12 @@ components:
             $ref: "#/components/schemas/DenominationCount"
           maxItems: 30
           minItems: 1
+          type: array
+        streams:
+          description: One count for each of the business day's safeStreams.
+          items:
+            $ref: "#/components/schemas/DayCloseStreamCount"
+          maxItems: 2
           type: array
       required:
         - denominations
@@ -15851,7 +15934,7 @@ paths:
       x-permission: finance.day_close.read
       x-scope: unit
     post:
-      description: "Create day close. Problems: day-close-in-future, day-already-closed, day-close-out-of-order, handovers-pending, denomination-unknown."
+      description: "Create day close. Problems: day-close-in-future, day-already-closed, day-close-out-of-order, handovers-pending, denomination-unknown, stream-count-required."
       operationId: createDayClose
       parameters:
         - description: Reuse this key only for retries of the same submission.
@@ -16205,7 +16288,7 @@ paths:
       x-scope: unit
   /savings/day-closes/{dayCloseId}/recount:
     post:
-      description: "Recount day close. Problems: day-already-closed, denomination-unknown."
+      description: "Recount day close. Problems: day-already-closed, denomination-unknown, stream-count-required."
       operationId: recountDayClose
       parameters:
         - description: Reuse this key only for retries of the same submission.

@@ -4,6 +4,7 @@ import {
   lockDayClose,
   recountDayClose,
   type DayClose,
+  type DayCloseStreamCount,
   type DenominationCount,
 } from "@cendekia/api-client/finance";
 import { listPolicies } from "@cendekia/api-client/setting";
@@ -53,11 +54,11 @@ export function useCloseChange(
   const write = useCashWrite<DayClose>(unit, undefined, onHold);
   return {
     ...write,
-    count: (denominations: DenominationCount[]) =>
+    count: (denominations: DenominationCount[], streams?: DayCloseStreamCount[]) =>
       write.send(async (headers) => {
         const result = row
-          ? await recountDayClose(row.id, { denominations }, { headers })
-          : await createDayClose({ businessDate: date, denominations }, { headers });
+          ? await recountDayClose(row.id, { denominations, streams }, { headers })
+          : await createDayClose({ businessDate: date, denominations, streams }, { headers });
         if (result.status !== 200 && result.status !== 201)
           throw new Error(`Unexpected status: ${result.status}`);
         return result.data;

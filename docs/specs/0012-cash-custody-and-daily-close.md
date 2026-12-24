@@ -800,6 +800,9 @@ migration 0003). Append-only tables get `SELECT, INSERT` only and the `refuse_en
 - `cash_transfer` (SELECT, INSERT): `id uuid PK`; `unit_id`; `kind text CHECK (kind IN ('safe_to_bank','bank_to_safe'))`; `from_account_id uuid NOT NULL`, `to_account_id uuid NOT NULL` FKs with unit; `amount bigint NOT NULL CHECK (amount > 0)`; `reference text NOT NULL CHECK (length(reference) BETWEEN 1 AND 40)`; `business_date date NOT NULL`; `journal_id uuid NOT NULL`; `created_by uuid NOT NULL`; `created_at timestamptz NOT NULL DEFAULT now()`.
 - `day_close` (SELECT, INSERT, UPDATE): `id uuid PK`; `unit_id`; `business_date date NOT NULL`; `status text NOT NULL CHECK (status IN ('counted','locked'))`; `opening_amount bigint NOT NULL CHECK (opening_amount >= 0)`; `expected_amount bigint NOT NULL CHECK (expected_amount >= 0)`; `note text CHECK (length(note) <= 500)`; `report_number text CHECK (length(report_number) <= 40)`; `journal_id uuid`; `created_by uuid NOT NULL`; `created_at timestamptz NOT NULL DEFAULT now()`; `locked_by uuid`; `locked_at timestamptz`; `version int NOT NULL DEFAULT 1`; `UNIQUE (unit_id, business_date)`; `UNIQUE (unit_id, report_number)`; `UNIQUE (unit_id, id)`; `CHECK ((status = 'locked') = (report_number IS NOT NULL))`.
 - `day_close_count` (SELECT, INSERT): `id uuid PK`; `unit_id`; `day_close_id uuid NOT NULL` FK with unit; `attempt int NOT NULL CHECK (attempt >= 1)`; `counted_amount bigint NOT NULL CHECK (counted_amount >= 0)`; `counted_by uuid NOT NULL`; `counted_at timestamptz NOT NULL DEFAULT now()`; `UNIQUE (unit_id, day_close_id, attempt)` and `UNIQUE (unit_id, id)` for the denomination FK.
+- `day_close_stream` (SELECT, INSERT): `id uuid PK`; `unit_id`; `day_close_id uuid NOT NULL` FK with unit; `attempt`;
+  `stream text` (`fees` or `contributions`); `opening_amount`, `expected_amount`, `counted_amount bigint`. Unique
+  `(unit_id, day_close_id, attempt, stream)`; rows never change.
 - `day_close_denomination` (SELECT, INSERT): `unit_id`; `count_id uuid NOT NULL` FK with unit; `value bigint NOT NULL CHECK (value > 0)`; `form text NOT NULL CHECK (form IN ('note','coin'))`; `quantity int NOT NULL CHECK (quantity BETWEEN 0 AND 100000)`; `PRIMARY KEY (unit_id, count_id, value, form)`.
 - `day_close_custody` (SELECT, INSERT): `unit_id`; `day_close_id uuid NOT NULL` FK with unit; `custody_account_id uuid NOT NULL` FK with unit; `holder_staff_id uuid NOT NULL`; `amount bigint NOT NULL CHECK (amount > 0)`; `PRIMARY KEY (unit_id, day_close_id, custody_account_id)`.
 
@@ -1337,5 +1340,10 @@ recorded in the release notes for the threshold decision (no pass or fail until 
 - 15 December 2026: a handover carries the holder's pending deposit lines and its close credits them (0001 F5,
   FR-025); corrections go against `deposit_clearing`; BR-003 allows that credit.
 
-- 24 December 2026: fee and contribution cash follows its own handover and deposit path (0019). The day close here still
-  covers the savings safe only; counting the fee safe at close is open.
+- 24 December 2026: fee and contribution cash follows its own handover and deposit path (0019). The day close here
+  covered the savings safe only.
+- 24 December 2026: the day close counts school fees and contributions in the same safe apart from savings.
+  `BusinessDay.safeStreams` names the streams, the count requests take `streams` with one amount each, and a missing one is
+  refused with `stream-count-required` (422). A difference in either needs a note, stays hidden from a treasurer who has not
+  recounted, and is printed on the closing report. It posts no journal: which account carries it waits for the first
+  BLOCKING question of 0019 (reason: fee money sat in the safe with nobody counting it at the end of the day)

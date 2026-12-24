@@ -285,7 +285,7 @@ the bank against a slip. The two streams never share an account with savings or 
   accepted once per bank account.
 
 Limit of the blind count: a treasurer may read payments, so they can still add up a teller's receipts. The count screen
-hides the amount; it does not make it unknowable. The fee safe is not yet part of the day close in 0012.
+hides the amount; it does not make it unknowable. The day close in 0012 counts the fee and contribution money in the safe apart from savings.
 
 ### Schemas
 

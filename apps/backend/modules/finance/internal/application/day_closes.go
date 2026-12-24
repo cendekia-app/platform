@@ -18,6 +18,8 @@ type DayCloseCommand struct {
 	Version           int32
 	Counts            []domain.DenominationCount
 	Counted           value.Rupiah
+	// Streams stays out of the request hash of a unit without fee cash.
+	Streams []domain.StreamCount `json:",omitempty"`
 }
 
 // DayCloseFilter selects day closes, newest business date first.
