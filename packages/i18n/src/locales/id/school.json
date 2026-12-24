@@ -77,7 +77,7 @@
   "exm_indicator": "Indikator soal",
   "exm_indicator_hint": "Dicetak di kisi-kisi.",
   "exm_instructions": "Petunjuk",
-  "exm_instructions_usual": "Tulis nama dan kelas Anda di lembar jawaban.\\\nBaca setiap soal dengan teliti sebelum menjawab.\\\nPeriksa kembali jawaban Anda sebelum dikumpulkan.",
+  "exm_instructions_usual": "Tulis nama dan kelas Anda di lembar jawaban.\nBaca setiap soal dengan teliti sebelum menjawab.\nPeriksa kembali jawaban Anda sebelum dikumpulkan.",
   "exm_issue_blank": "Isi setiap baris jawaban",
   "exm_issue_few": "Isi paling sedikit {count} baris",
   "exm_issue_key": "Tandai jawaban yang benar",
@@ -118,7 +118,6 @@
   "exm_mark_formula": "Nilai = skor yang diperoleh : {points} x 100",
   "exm_mark_of": "Nilai {mark}",
   "exm_mark_right": "{name} jawaban benar",
-  "exm_marked": "Murid dinilai",
   "exm_mine": "Anda",
   "exm_mine_shared": "Anda, dibagikan",
   "exm_minutes": "Waktu",
@@ -255,5 +254,6 @@
   "audit_action_exam_sitting_answer": "Mengisi jawaban ujian",
   "audit_action_exam_sitting_send": "Mengirim nilai ujian ke buku nilai",
   "audit_action_exam_sitting_discard": "Membatalkan ujian untuk rombel",
-  "audit_action_grading_receive": "Menerima nilai dari ujian"
+  "audit_action_grading_receive": "Menerima nilai dari ujian",
+  "exm_average_of": "dari {count} murid"
 }

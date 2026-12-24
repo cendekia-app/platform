@@ -904,6 +904,7 @@ export const sections: readonly Section[] = [
         route: "/cbt/bank",
         permission: "exam.question",
         flag: "exam.paper_exams",
+        classScoped: false,
         lenses: ["kelola", "pantau", "kelas"],
       },
       {
@@ -913,6 +914,7 @@ export const sections: readonly Section[] = [
         route: "/cbt/packages",
         permission: "exam.paper",
         flag: "exam.paper_exams",
+        classScoped: false,
         lenses: ["kelola", "pantau", "kelas"],
       },
       {

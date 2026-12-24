@@ -90,7 +90,6 @@ export function AnalysisView({ unit, paper }: { unit: string; paper: ExamPaper }
           {({ items }) => (
             <DataList
               columns={[
-                { label: m.exm_number(), width: "w-10" },
                 { label: m.exm_question(), main: true },
                 { label: m.exm_earned(), width: "w-24", align: "right", strong: true },
                 { label: m.exm_level(), width: "w-24", hide: "@lg" },
@@ -101,9 +100,8 @@ export function AnalysisView({ unit, paper }: { unit: string; paper: ExamPaper }
                 key: String(item.number),
                 onClick: () => setOpen(item),
                 cells: [
-                  item.number,
                   <span key="text" className="line-clamp-2">
-                    {paper.items[item.number - 1]?.question.text}
+                    {item.number}. {paper.items[item.number - 1]?.question.text}
                   </span>,
                   percent(item.earned),
                   levelName(item.level),
@@ -140,10 +138,13 @@ function Figures({ found }: { found: ExamAnalysis }) {
   return (
     <FigureStrip
       items={[
-        { label: m.exm_average(), value: formatNumber(found.average) },
+        {
+          label: m.exm_average(),
+          value: formatNumber(found.average),
+          of: m.exm_average_of({ count: formatNumber(found.pupils) }),
+        },
         { label: m.exm_highest(), value: formatNumber(found.highest) },
         { label: m.exm_lowest(), value: formatNumber(found.lowest) },
-        { label: m.exm_marked(), value: formatNumber(found.pupils) },
       ]}
     />
   );

@@ -9,6 +9,7 @@ import { demoAuditHandlers } from "./demo/audit";
 import { demoCardHandlers } from "./demo/cards";
 import { demoRosterHandlers } from "./demo/class-groups";
 import { demoEnrolments } from "./demo/enrolments";
+import { demoExamHandlers } from "./demo/exams";
 import { demoFeeHandlers } from "./demo/fees";
 import { demoGradingHandlers } from "./demo/grading";
 import { demoGuardianHandlers } from "./demo/guardians";
@@ -32,6 +33,7 @@ export const handlers = [
   ...demoPrivacyHandlers,
   ...demoGradingHandlers,
   ...demoTimetableHandlers,
+  ...demoExamHandlers,
   ...demoGuardianHandlers,
   ...demoStudentHandlers,
   ...demoProfileHandlers,

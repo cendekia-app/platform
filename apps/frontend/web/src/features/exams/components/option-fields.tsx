@@ -50,7 +50,7 @@ export function OptionFields({
             />
             {kind === "match" && (
               <Input
-                className="min-w-28 flex-1"
+                className="order-1 min-w-28 max-sm:ms-7 max-sm:basis-2/3 sm:order-none sm:flex-1"
                 aria-label={m.exm_line_match({ name })}
                 placeholder={m.exm_line_match_hint()}
                 maxLength={200}
@@ -60,6 +60,7 @@ export function OptionFields({
             )}
             {kind === "statement" && (
               <Segmented
+                className="order-1 max-sm:ms-7 sm:order-none"
                 label={m.exm_line_truth({ name })}
                 value={option.correct ? "true" : "false"}
                 onChange={(value) => mark(index, value === "true")}

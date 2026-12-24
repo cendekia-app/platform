@@ -153,7 +153,7 @@ const Ruled = ({ head, children }: { head: string[]; children: ReactNode }) => (
     <thead>
       <tr>
         {head.map((name) => (
-          <th key={name} className={cell}>
+          <th key={name} className={`${cell} whitespace-nowrap`}>
             {name}
           </th>
         ))}

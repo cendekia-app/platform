@@ -344,7 +344,7 @@ func entitle(t *testing.T, d *testpg.Database, foundation value.ID, units []valu
 		}
 		// The seeder activates what the first schools buy; the modules of the later specs are on trial.
 		trial := &pgx.Batch{}
-		for _, module := range []string{"attendance", "admission", "academic", "grading", "communication"} {
+		for _, module := range []string{"attendance", "admission", "academic", "grading", "communication", "exam"} {
 			trial.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
  SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit, module)
 		}

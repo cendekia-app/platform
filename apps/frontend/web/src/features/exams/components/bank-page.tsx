@@ -85,10 +85,10 @@ function Bank({ unit, canWrite }: Props & { unit: string }) {
               columns={[
                 { label: m.exm_question(), main: true },
                 { label: m.exm_topic(), width: "w-40", hide: "@2xl" },
-                { label: m.exm_kind(), width: "w-36" },
                 { label: m.exm_subject(), width: "w-36", hide: "@xl" },
                 { label: m.exm_grade(), width: "w-20", hide: "@xl" },
                 { label: m.exm_author(), width: "w-36", hide: "@3xl" },
+                { label: m.exm_kind(), width: "w-36" },
               ]}
               rows={items.map((question) => ({
                 key: question.id,
@@ -100,7 +100,6 @@ function Bank({ unit, canWrite }: Props & { unit: string }) {
                   <span key="topic" className="line-clamp-2">
                     {question.topic}
                   </span>,
-                  kindName(question.kind),
                   lessons.subjectName(question.subjectId),
                   question.grade,
                   question.mine
@@ -108,6 +107,7 @@ function Bank({ unit, canWrite }: Props & { unit: string }) {
                       ? m.exm_mine_shared()
                       : m.exm_mine()
                     : (question.authorName ?? ""),
+                  kindName(question.kind),
                 ],
               }))}
             />

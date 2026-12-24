@@ -7,6 +7,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { useState } from "react";
 
 import { FormError } from "~/api/errors";
+import { dayWithin } from "~/api/semesters";
 import { FormSheet } from "~/components/forms/form-sheet";
 import { useSemester } from "~/hooks/use-semester";
 
@@ -27,14 +28,16 @@ export function SittingForm({
   onSaved: (sitting: ExamSitting) => void;
   onClose: () => void;
 }) {
-  const semesters = useSemester(unit, null);
+  const { items: semesters, semester: current } = useSemester(unit, null);
   const classes = lessons.filter(({ subjectId }) => subjectId === paper.subjectId);
   const [teachingId, choose] = useState(
     (classes.find(({ grade }) => grade === paper.grade) ?? classes[0])?.id ?? "",
   );
-  const [heldOn, setHeldOn] = useState(() => formatIsoDate(new Date()));
+  const [day, setDay] = useState<string>();
+  const [today] = useState(() => formatIsoDate(new Date()));
+  const heldOn = day ?? dayWithin(current, today);
   async function give(key: string) {
-    const semester = semesters.items.find(
+    const semester = semesters.find(
       ({ startsOn, endsOn }) => startsOn <= heldOn && heldOn <= endsOn,
     );
     if (!semester) throw new FormError(m.exm_give_no_semester());
@@ -70,7 +73,7 @@ export function SittingForm({
               value={heldOn}
               onChange={(value) => {
                 changed();
-                setHeldOn(value);
+                setDay(value);
               }}
             />
           </Field>
