@@ -9,6 +9,29 @@ const shot = async (page: Page, width: number, name: string) => {
   await page.screenshot({ path: `${dir}/${width}-wali-${name}.png`, animations: "disabled" });
 };
 
+/** The same screen at every width of the UI guide, in light and dark. Runs once, from the wide journey. */
+const gallery = async (page: Page, width: number, name: string) => {
+  const dir = process.env.CDK_LIVE_SHOTS;
+  const before = page.viewportSize();
+  if (!dir || !before || width !== 1280) return;
+  for (const dark of [false, true]) {
+    await page.evaluate((on) => document.documentElement.classList.toggle("dark", on), dark);
+    for (const size of [1440, 1024, 768, 390, 320]) {
+      await page.setViewportSize({ width: size, height: 800 });
+      await page.waitForTimeout(250);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBeLessThanOrEqual(0);
+      await page.screenshot({
+        path: `${dir}/${name}-${size}-${dark ? "dark" : "light"}.png`,
+        animations: "disabled",
+      });
+    }
+  }
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
+  await page.setViewportSize(before);
+};
+
 const widths = [
   { width: 360, role: "guardian", index: 2 },
   { width: 1280, role: "second_guardian", index: 3 },
@@ -33,6 +56,7 @@ for (const { width, role, index } of widths) {
     await expect(card.getByRole("button", { name: "Undang wali" })).toHaveCount(0);
     await card.scrollIntoViewIfNeeded();
     await shot(office, width, "1-belum-lengkap");
+    await gallery(office, width, "kartu-akses");
     await card.getByRole("link", { name: "Catat persetujuan" }).click();
     await recordConsent(office, child.name);
     await openGuardian(office, unit, child.guardian);
@@ -56,12 +80,14 @@ for (const { width, role, index } of widths) {
     await expect(guardian.getByRole("alert")).toContainText("PIN salah. Sisa 4 percobaan.");
     await expect(guardian.getByText("PIN salah. Sisa 4 percobaan.")).toHaveCount(1);
     await shot(guardian, width, "4-pin-salah");
+    await gallery(guardian, width, "undangan");
     await guardian.getByLabel("PIN 6 angka dari loket sekolah").fill(school().guardianPin);
     await guardian.getByRole("button", { name: "Buka data anak" }).click();
     await expect(guardian).toHaveURL(/\/my-children$/);
     await expect(guardian.getByRole("heading", { name: child.name })).toBeVisible();
     await expect(guardian.getByRole("listitem")).toHaveCount(1);
     await shot(guardian, width, "5-anak");
+    await gallery(guardian, width, "anak");
     const students = await guardian.request.get("/api/v1/people/students", {
       headers: { "X-Unit-ID": unit },
     });
