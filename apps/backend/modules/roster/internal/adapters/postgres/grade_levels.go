@@ -1,15 +1,10 @@
 package postgres
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -126,20 +121,10 @@ type gradeJSON struct {
 }
 
 func (w *gradeWriter) Replay(ctx context.Context, key string, request []byte) ([]domain.GradeLevel, bool, error) {
-	row, err := w.q.FindKey(ctx, key)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, false, nil
-	}
-	if err != nil {
-		return nil, false, fmt.Errorf("find idempotency key: %w", err)
-	}
-	hash := sha256.Sum256(request)
-	if !bytes.Equal(row.RequestHash, hash[:]) {
-		return nil, false, domain.ErrIdempotencyKeyReused
-	}
 	var stored []gradeJSON
-	if err := json.Unmarshal(row.Response, &stored); err != nil {
-		return nil, false, fmt.Errorf("read idempotency response: %w", err)
+	found, err := savedResponse(ctx, w.q, key, request, &stored)
+	if err != nil || !found {
+		return nil, false, err
 	}
 	grades := make([]domain.GradeLevel, len(stored))
 	for i, g := range stored {
@@ -157,21 +142,7 @@ func (w *gradeWriter) Remember(ctx context.Context, key string, request []byte, 
 			ID: g.ID, Code: g.Code, Name: g.Name, Position: g.Position, Archived: g.Archived, Version: g.Version,
 		}
 	}
-	response, err := json.Marshal(stored)
-	if err != nil {
-		return fmt.Errorf("idempotency response: %w", err)
-	}
-	hash := sha256.Sum256(request)
-	n, err := w.q.SaveKey(ctx, SaveKeyParams{Key: key, RequestHash: hash[:], StatusCode: 201, Response: response})
-	if err != nil {
-		return fmt.Errorf("save idempotency key: %w", err)
-	}
-	if n == 0 {
-		// Replay found no live row under the same lock, so a live one here
-		// means another writer got past the lock.
-		return errors.New("save idempotency key: key is still live")
-	}
-	return nil
+	return saveResponse(ctx, w.q, key, request, stored)
 }
 
 // readGrades reads the unit's grade levels by position, then id.

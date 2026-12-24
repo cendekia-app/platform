@@ -153,6 +153,20 @@ type RolloverPlan struct {
 	CreatedAt        pgtype.Timestamptz
 }
 
+type SchoolEvent struct {
+	ID        uuid.UUID
+	UnitID    uuid.UUID
+	Title     string
+	Kind      string
+	StartsOn  pgtype.Date
+	EndsOn    pgtype.Date
+	Note      string
+	RemovedAt pgtype.Timestamptz
+	Version   int32
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
 type SchoolYear struct {
 	ID        uuid.UUID
 	UnitID    uuid.UUID
