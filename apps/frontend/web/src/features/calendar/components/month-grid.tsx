@@ -119,7 +119,7 @@ function Day({
     >
       <span
         className={cn(
-          "max-@lg:flex-col max-@lg:gap-0 flex items-center justify-between gap-1",
+          "flex items-center justify-between gap-1 @max-lg:flex-col @max-lg:gap-0",
           faded && "opacity-45",
         )}
       >
@@ -164,5 +164,5 @@ function Day({
 
 /** The day of the Hijri month, small beside the day people plan by. */
 const HijriDay = ({ day }: { day: number }) => (
-  <span className="text-2xs leading-none text-muted-foreground tabular">{day}</span>
+  <span className="text-xs leading-none text-muted-foreground tabular">{day}</span>
 );

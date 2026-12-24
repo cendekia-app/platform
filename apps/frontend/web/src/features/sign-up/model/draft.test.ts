@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { hasNsm, newUnit, requestOf, studentCount } from "./draft";
+import { hasNsm, levelOptions, newUnit, requestOf, studentCount } from "./draft";
 
 describe("studentCount", () => {
   it.each([
@@ -36,4 +36,10 @@ it("sends numbers the server knows, and an NSM only for a madrasah", () => {
   expect(hasNsm("mi")).toBe(true);
   const madrasah = requestOf({ ...draft, units: [{ ...unit, level: "mi" }] }, contact);
   expect(madrasah.units[0]?.nsm).toBe("111122223333");
+});
+
+it("offers only the levels a request may hold", () => {
+  const offered = levelOptions.map(({ value }) => value);
+  expect(offered).toContain("mts");
+  expect(offered.some((level) => level.startsWith("mdt"))).toBe(false);
 });

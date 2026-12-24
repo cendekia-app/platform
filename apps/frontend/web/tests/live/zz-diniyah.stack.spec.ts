@@ -57,6 +57,11 @@ for (const { width, group, guardian: role } of journeys) {
     await office.goto(`/calendar?unit=${unit}`);
     const today = main(office).locator('[aria-current="date"]');
     await expect(today).toHaveAccessibleName(hijri);
+    const spills = await main(office)
+      .locator("[data-day]")
+      .evaluateAll((days) => days.filter((d) => d.scrollWidth > d.clientWidth).length);
+    expect(spills, "days whose two dates do not fit").toBe(0);
+    await expect(office.getByText("MDT_ULA")).toHaveCount(0);
     await today.click();
     await shot(office, "04-kalender", true);
     await gallery(office, width, "kalender-hijriah", true);

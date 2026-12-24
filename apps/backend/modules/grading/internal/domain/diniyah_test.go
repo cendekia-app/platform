@@ -20,7 +20,7 @@ func TestLetterFollowsTheGuide(t *testing.T) {
 // AC-005
 func TestClassAverageNeedsFiveScores(t *testing.T) {
 	finals := func(scores ...int32) []*int32 {
-		out := []*int32{nil}
+		out := make([]*int32, 1, 1+len(scores)) // the first pupil has no score
 		for _, s := range scores {
 			out = append(out, &s)
 		}
