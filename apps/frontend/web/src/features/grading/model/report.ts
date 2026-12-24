@@ -68,6 +68,26 @@ export const cardTable = (cards: readonly ReportCard[]): ExportTable => ({
   ),
 });
 
+type Subject = ReportCard["content"]["subjects"][number];
+
+const printed: { name: () => string; holds: readonly Subject["category"][] }[] = [
+  { name: m.rcd_group_general, holds: ["general", "religion"] },
+  { name: m.rcd_group_elective, holds: ["elective"] },
+  { name: m.rcd_group_local, holds: ["local"] },
+];
+
+/**
+ * The subjects as the report card groups them, each group in the school's own order. Religion belongs to the general
+ * group, as on the card that the ministry's e-Rapor SD 2025.1 prints.
+ */
+export const subjectGroups = (subjects: readonly Subject[]) =>
+  printed
+    .map(({ name, holds }) => ({
+      name: name(),
+      subjects: subjects.filter(({ category }) => holds.includes(category)),
+    }))
+    .filter((group) => group.subjects.length > 0);
+
 /** Early childhood reports in words only, so its paper has no score column. */
 export const isNarrative = ({ content }: Pick<ReportCard, "content">) =>
   content.subjects.length > 0 && content.subjects.every((s) => s.reporting === "narrative");

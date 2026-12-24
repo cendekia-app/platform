@@ -94,9 +94,9 @@ func (s session) Books(ctx context.Context, semester value.ID, teaching []value.
 	}
 	var x d.Assessment
 	var book value.ID
-	err = s.each(ctx, "read assessments", `SELECT gradebook_id,id,title,topic,kind,weight FROM grading.assessment
+	err = s.each(ctx, "read assessments", `SELECT gradebook_id,id,title,topic,kind,weight,source_id FROM grading.assessment
  WHERE unit_id=`+readable+` AND gradebook_id=ANY($1::uuid[]) ORDER BY gradebook_id,position,id`, []any{slices.Collect(maps.Keys(at))},
-		[]any{&book, &x.ID, &x.Title, &x.Topic, &x.Kind, &x.Weight}, func() error {
+		[]any{&book, &x.ID, &x.Title, &x.Topic, &x.Kind, &x.Weight, &x.Source}, func() error {
 			b := out[at[book]]
 			b.Plan.Assessments = append(b.Plan.Assessments, x)
 			out[at[book]] = b
@@ -122,17 +122,17 @@ func (s session) SaveBook(ctx context.Context, b *d.Book, by d.Person) error {
 
 func (s session) SavePlan(ctx context.Context, b d.Book) error {
 	n := len(b.Plan.Assessments)
-	ids, titles, topics, kinds, weights := make([]value.ID, n), make([]string, n), make([]string, n), make([]string, n), make([]int32, n)
+	ids, titles, topics, kinds, weights, sources := make([]value.ID, n), make([]string, n), make([]string, n), make([]string, n), make([]int32, n), make([]*value.ID, n)
 	for i, x := range b.Plan.Assessments {
-		ids[i], titles[i], topics[i], kinds[i], weights[i] = x.ID, x.Title, x.Topic, x.Kind, x.Weight
+		ids[i], titles[i], topics[i], kinds[i], weights[i], sources[i] = x.ID, x.Title, x.Topic, x.Kind, x.Weight, x.Source
 	}
 	if err := s.exec(ctx, "remove assessments", `DELETE FROM grading.assessment WHERE unit_id=tenancy.current_unit() AND gradebook_id=$1 AND id<>ALL($2::uuid[])`, b.ID, ids); err != nil {
 		return err
 	}
-	return s.exec(ctx, "save assessments", `INSERT INTO grading.assessment(id,gradebook_id,title,topic,kind,weight,position)
- SELECT i,$1,t,o,k,w,n FROM unnest($2::uuid[],$3::text[],$4::text[],$5::text[],$6::int[]) WITH ORDINALITY AS x(i,t,o,k,w,n)
+	return s.exec(ctx, "save assessments", `INSERT INTO grading.assessment(id,gradebook_id,title,topic,kind,weight,source_id,position)
+ SELECT i,$1,t,o,k,w,s,n FROM unnest($2::uuid[],$3::text[],$4::text[],$5::text[],$6::int[],$7::uuid[]) WITH ORDINALITY AS x(i,t,o,k,w,s,n)
  ON CONFLICT (id) DO UPDATE SET title=excluded.title,topic=excluded.topic,kind=excluded.kind,weight=excluded.weight,position=excluded.position`,
-		b.ID, ids, titles, topics, kinds, weights)
+		b.ID, ids, titles, topics, kinds, weights, sources)
 }
 
 func (s session) Results(ctx context.Context, book value.ID) (a.Results, error) {

@@ -1,7 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { Select } from "@cendekia/ui/components/select";
 
-import type { Semester } from "../model/semester";
+import type { Semester } from "~/api/semesters";
 
 export function SemesterSelect({
   items,

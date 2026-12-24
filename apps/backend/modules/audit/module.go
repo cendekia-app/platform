@@ -165,6 +165,8 @@ func NewService(pool *pgxpool.Pool) Service {
 	fields["importer.import.commit"] = commit
 	admissionFields(fields)
 	gradingFields(fields)
+	examFields(fields)
+	learningFields(fields)
 	communicationFields(fields)
 	peopleFields(fields)
 	rosterFields(fields)
@@ -233,12 +235,37 @@ func gradingFields(fields map[string][]string) {
 	fields["academic.journal.update"] = []string{"outcome"}
 	fields["grading.gradebook.plan"] = []string{"assessments", "removed", "method", "passing"}
 	fields["grading.gradebook.score"] = []string{"scores", "descriptions"}
+	fields["grading.gradebook.receive"] = []string{"scores", "assessments"}
 	fields["grading.gradebook.submit"] = []string{"status", "pupils"}
 	fields["grading.gradebook.return"] = []string{"status"}
 	fields["grading.report_card.update"] = []string{"pupils"}
 	fields["grading.report_card.submit"] = []string{"status", "pupils"}
 	fields["grading.report_card.publish"] = []string{"status", "pupils", "issued"}
 	fields["grading.report_card.return"] = []string{"status", "from"}
+}
+
+// examFields keeps counts and states; questions, answers and marks stay out of the trail.
+func examFields(fields map[string][]string) {
+	fields["exam.question.create"] = []string{"questions"}
+	fields["exam.question.update"] = []string{"shared", "archived"}
+	fields["exam.paper.create"] = []string{"minutes"}
+	fields["exam.paper.update"] = []string{"questions", "minutes", "shared"}
+	fields["exam.paper.finalize"] = []string{"status", "questions"}
+	fields["exam.paper.reopen"] = []string{"status"}
+	fields["exam.sitting.create"] = []string{"heldOn"}
+	fields["exam.sitting.answer"] = []string{"pupils", "answers"}
+	fields["exam.sitting.send"] = []string{"pupils"}
+}
+
+// learningFields keeps counts, days and states; texts and scores stay out of the trail.
+func learningFields(fields map[string][]string) {
+	fields["learning.plan.create"] = []string{"shared"}
+	fields["learning.plan.update"] = []string{"shared", "archived"}
+	fields["learning.schedule.update"] = []string{"meetings", "planned"}
+	fields["learning.assignment.create"] = []string{"classes", "dueOn"}
+	fields["learning.assignment.update"] = []string{"dueOn", "scored"}
+	fields["learning.assignment.record"] = []string{"pupils"}
+	fields["learning.assignment.send"] = []string{"pupils"}
 }
 
 // actor reads who acts from ctx: tenancy.ActorFrom, else the signed-in subject as staff. Console scope is a console

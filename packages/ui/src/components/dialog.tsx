@@ -146,12 +146,15 @@ export function DialogDescription({
   );
 }
 
-/** The padded content of a Dialog or Sheet; scrolls when it is taller than the window. */
+/**
+ * The padded content of a Dialog or Sheet; scrolls when it is taller than the window. `relative` keeps the hidden inputs
+ * of checkboxes inside it: they would otherwise make the panel itself scroll and lift its footer.
+ */
 export function DialogBody({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="dialog-body"
-      className={cn("min-h-0 flex-1 overflow-y-auto p-6", className)}
+      className={cn("relative min-h-0 flex-1 overflow-y-auto p-6", className)}
       {...props}
     />
   );

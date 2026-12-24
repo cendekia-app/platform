@@ -1,8 +1,10 @@
 import type { JournalLesson, JournalWeek, Timetable } from "@cendekia/api-client/academic";
 import { describe, expect, it } from "vitest";
 
+import { mondayOf, weekName } from "~/lib/week";
+
 import { dayGroups, daysName, part, planFits, planOf, timed, withPlan } from "./hours";
-import { byDay, canWriteOn, missing, mondayOf, perTeacher, weekName } from "./journal";
+import { byDay, canWriteOn, missing, perTeacher } from "./journal";
 import { cellsOf, elsewhere, gridRows, lessonsOf, placed, sameCells } from "./schedule";
 
 const monday = {

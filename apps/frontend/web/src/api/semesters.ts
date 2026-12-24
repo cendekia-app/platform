@@ -21,3 +21,10 @@ export function semestersOf(years: readonly SchoolYear[], today: string) {
     items.at(-1);
   return { items, current: current?.id };
 }
+
+/** The day itself inside the semester, else its nearest end: during a holiday that is the last school day. */
+export function dayWithin(semester: Semester | undefined, day: string) {
+  if (!semester) return day;
+  if (day < semester.startsOn) return semester.startsOn;
+  return day > semester.endsOn ? semester.endsOn : day;
+}
