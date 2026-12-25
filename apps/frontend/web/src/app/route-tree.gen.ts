@@ -73,7 +73,10 @@ import { Route as FamilySchoolScheduleRouteImport } from "./routes/family-school
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as FoundationFinanceFinanceRouteImport } from "./routes/foundation-finance/finance";
 import { Route as FoundationFinanceSavingsRouteImport } from "./routes/foundation-finance/savings";
+import { Route as FoundationOrgAuditRouteImport } from "./routes/foundation-org/audit";
 import { Route as FoundationOrgInstitutionsRouteImport } from "./routes/foundation-org/institutions";
+import { Route as FoundationOrgPoliciesRouteImport } from "./routes/foundation-org/policies";
+import { Route as FoundationOrgProfileRouteImport } from "./routes/foundation-org/profile";
 import { Route as InstitutionHoursRouteImport } from "./routes/institution/hours";
 import { Route as InstitutionPeriodsRouteImport } from "./routes/institution/periods";
 import { Route as InstitutionProfileRouteImport } from "./routes/institution/profile";
@@ -455,12 +458,27 @@ const FoundationFinanceSavingsRoute =
     path: "/foundation-finance/savings",
     getParentRoute: () => rootRouteImport,
   } as any);
+const FoundationOrgAuditRoute = FoundationOrgAuditRouteImport.update({
+  id: "/foundation-org/audit",
+  path: "/foundation-org/audit",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const FoundationOrgInstitutionsRoute =
   FoundationOrgInstitutionsRouteImport.update({
     id: "/foundation-org/institutions",
     path: "/foundation-org/institutions",
     getParentRoute: () => rootRouteImport,
   } as any);
+const FoundationOrgPoliciesRoute = FoundationOrgPoliciesRouteImport.update({
+  id: "/foundation-org/policies",
+  path: "/foundation-org/policies",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const FoundationOrgProfileRoute = FoundationOrgProfileRouteImport.update({
+  id: "/foundation-org/profile",
+  path: "/foundation-org/profile",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const InstitutionHoursRoute = InstitutionHoursRouteImport.update({
   id: "/institution/hours",
   path: "/institution/hours",
@@ -800,7 +818,10 @@ export interface FileRoutesByFullPath {
   "/finance/savings": typeof FinanceSavingsRoute;
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/audit": typeof FoundationOrgAuditRoute;
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
+  "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
+  "/foundation-org/profile": typeof FoundationOrgProfileRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -921,7 +942,10 @@ export interface FileRoutesByTo {
   "/finance/savings": typeof FinanceSavingsRoute;
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/audit": typeof FoundationOrgAuditRoute;
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
+  "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
+  "/foundation-org/profile": typeof FoundationOrgProfileRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -1043,7 +1067,10 @@ export interface FileRoutesById {
   "/finance/savings": typeof FinanceSavingsRoute;
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/audit": typeof FoundationOrgAuditRoute;
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
+  "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
+  "/foundation-org/profile": typeof FoundationOrgProfileRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -1166,7 +1193,10 @@ export interface FileRouteTypes {
     | "/finance/savings"
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
+    | "/foundation-org/audit"
     | "/foundation-org/institutions"
+    | "/foundation-org/policies"
+    | "/foundation-org/profile"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1287,7 +1317,10 @@ export interface FileRouteTypes {
     | "/finance/savings"
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
+    | "/foundation-org/audit"
     | "/foundation-org/institutions"
+    | "/foundation-org/policies"
+    | "/foundation-org/profile"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1408,7 +1441,10 @@ export interface FileRouteTypes {
     | "/finance/savings"
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
+    | "/foundation-org/audit"
     | "/foundation-org/institutions"
+    | "/foundation-org/policies"
+    | "/foundation-org/profile"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1530,7 +1566,10 @@ export interface RootRouteChildren {
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
   FoundationFinanceFinanceRoute: typeof FoundationFinanceFinanceRoute;
   FoundationFinanceSavingsRoute: typeof FoundationFinanceSavingsRoute;
+  FoundationOrgAuditRoute: typeof FoundationOrgAuditRoute;
   FoundationOrgInstitutionsRoute: typeof FoundationOrgInstitutionsRoute;
+  FoundationOrgPoliciesRoute: typeof FoundationOrgPoliciesRoute;
+  FoundationOrgProfileRoute: typeof FoundationOrgProfileRoute;
   InstitutionHoursRoute: typeof InstitutionHoursRoute;
   InstitutionPeriodsRoute: typeof InstitutionPeriodsRoute;
   InstitutionProfileRoute: typeof InstitutionProfileRoute;
@@ -2037,11 +2076,32 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof FoundationFinanceSavingsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/foundation-org/audit": {
+      id: "/foundation-org/audit";
+      path: "/foundation-org/audit";
+      fullPath: "/foundation-org/audit";
+      preLoaderRoute: typeof FoundationOrgAuditRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/foundation-org/institutions": {
       id: "/foundation-org/institutions";
       path: "/foundation-org/institutions";
       fullPath: "/foundation-org/institutions";
       preLoaderRoute: typeof FoundationOrgInstitutionsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-org/policies": {
+      id: "/foundation-org/policies";
+      path: "/foundation-org/policies";
+      fullPath: "/foundation-org/policies";
+      preLoaderRoute: typeof FoundationOrgPoliciesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-org/profile": {
+      id: "/foundation-org/profile";
+      path: "/foundation-org/profile";
+      fullPath: "/foundation-org/profile";
+      preLoaderRoute: typeof FoundationOrgProfileRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/institution/hours": {
@@ -2490,7 +2550,10 @@ const rootRouteChildren: RootRouteChildren = {
   FinanceSavingsRoute: FinanceSavingsRoute,
   FoundationFinanceFinanceRoute: FoundationFinanceFinanceRoute,
   FoundationFinanceSavingsRoute: FoundationFinanceSavingsRoute,
+  FoundationOrgAuditRoute: FoundationOrgAuditRoute,
   FoundationOrgInstitutionsRoute: FoundationOrgInstitutionsRoute,
+  FoundationOrgPoliciesRoute: FoundationOrgPoliciesRoute,
+  FoundationOrgProfileRoute: FoundationOrgProfileRoute,
   InstitutionHoursRoute: InstitutionHoursRoute,
   InstitutionPeriodsRoute: InstitutionPeriodsRoute,
   InstitutionProfileRoute: InstitutionProfileRoute,

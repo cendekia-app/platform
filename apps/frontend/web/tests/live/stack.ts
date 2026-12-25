@@ -66,7 +66,10 @@ export type Role =
   | "psn_guardian"
   | "psn_second_guardian"
   | "office_treasurer"
-  | "csr_treasurer";
+  | "csr_treasurer"
+  | "office_principal"
+  | "csr_principal"
+  | "csr_board";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];
