@@ -16,13 +16,15 @@ import (
 func (s session) Seats(ctx context.Context, sitting value.ID, answers bool) (map[value.ID]d.Seat, error) {
 	rows, err := db.List(ctx, s.tx, "read seats", `SELECT t.student_id,t.started_at,t.ends_at,t.finished_at,NOT exam.seat_open(t.ends_at,t.finished_at),
  greatest(0,ceil(extract(epoch FROM t.ends_at-now())))::int,t.away,
+ (SELECT count(*)::int FROM exam.seat_event v WHERE (v.unit_id,v.sitting_id,v.student_id)=(t.unit_id,t.sitting_id,t.student_id) AND v.kind NOT IN ('left','windowed','held','released')),
+ coalesce(t.seen_at>now()-interval '1 minute',false),t.held_at,
  (count(*) FILTER (WHERE w.answer NOT IN ('','-')))::int,
  CASE WHEN $2 THEN coalesce(jsonb_object_agg(w.item_id,w.answer) FILTER (WHERE w.item_id IS NOT NULL),'{}') ELSE '{}' END
  FROM exam.seat t LEFT JOIN exam.screen_answer w ON (w.unit_id,w.sitting_id,w.student_id)=(t.unit_id,t.sitting_id,t.student_id)
  WHERE t.unit_id=`+db.ReadableUnit+` AND t.sitting_id=$1 GROUP BY t.unit_id,t.sitting_id,t.student_id`, []any{sitting, answers},
 		func(row pgx.CollectableRow) (d.Seat, error) {
 			var x d.Seat
-			return x, db.Doing("scan seat", row.Scan(&x.Student, &x.StartedAt, &x.EndsAt, &x.FinishedAt, &x.Over, &x.SecondsLeft, &x.Away, &x.Answered, &x.Answers))
+			return x, db.Doing("scan seat", row.Scan(&x.Student, &x.StartedAt, &x.EndsAt, &x.FinishedAt, &x.Over, &x.SecondsLeft, &x.Away, &x.Signals, &x.Connected, &x.HeldAt, &x.Answered, &x.Answers))
 		})
 	out := make(map[value.ID]d.Seat, len(rows))
 	for _, x := range rows {
@@ -36,6 +38,24 @@ func (s session) Extend(ctx context.Context, sitting, student value.ID, minutes 
  VALUES($1,$2,now(),now()+make_interval(mins=>$3),floor(random()*2147483647)::int)
  ON CONFLICT (unit_id,sitting_id,student_id) DO UPDATE SET ends_at=greatest(seat.ends_at,now())+make_interval(mins=>$3),finished_at=NULL`, sitting, student, minutes)
 	return err
+}
+
+// Release lets a pupil go on after the exam was locked.
+func (s session) Release(ctx context.Context, sitting, student value.ID) (bool, error) {
+	n, err := s.tx.Run(ctx, "release exam", `UPDATE exam.seat SET held_at=NULL WHERE unit_id=tenancy.current_unit() AND sitting_id=$1 AND student_id=$2 AND held_at IS NOT NULL`, sitting, student)
+	if err != nil || n == 0 {
+		return false, err
+	}
+	_, err = s.tx.Run(ctx, "note release", `INSERT INTO exam.seat_event(id,sitting_id,student_id,kind,happened_at) VALUES($1,$2,$3,'released',now())`, value.NewID(), sitting, student)
+	return true, err
+}
+
+func (s session) Events(ctx context.Context, sitting, student value.ID) ([]d.SeatEvent, error) {
+	return db.List(ctx, s.tx, "read events of a seat", `SELECT id,kind,seconds,happened_at FROM exam.seat_event
+ WHERE unit_id=`+db.ReadableUnit+` AND sitting_id=$1 AND student_id=$2 ORDER BY happened_at DESC,id LIMIT 600`, []any{sitting, student}, func(row pgx.CollectableRow) (d.SeatEvent, error) {
+		var x d.SeatEvent
+		return x, db.Doing("scan event of a seat", row.Scan(&x.ID, &x.Kind, &x.Seconds, &x.HappenedAt))
+	})
 }
 
 func (s session) SaveMarks(ctx context.Context, sitting value.ID, marks map[value.ID]int32) error {
@@ -59,25 +79,25 @@ func (s Store) WithinFamily(ctx context.Context, fn func(a.PupilSession) error) 
 type pupilSession struct{ session }
 
 func (s pupilSession) Exams(ctx context.Context) ([]a.PupilExam, error) {
-	return db.List(ctx, s.tx, "read exams of a pupil", `SELECT sitting_id,teaching_id,title,minutes,instructions,questions,opens_at,closes_at,shuffled,seed,state,coalesce(seconds_left,0),ends_at,finished_at,mark
+	return db.List(ctx, s.tx, "read exams of a pupil", `SELECT sitting_id,teaching_id,title,minutes,instructions,questions,opens_at,closes_at,shuffled,seed,state,coalesce(seconds_left,0),ends_at,finished_at,mark,guard,held
  FROM exam.family_exams()`, nil, func(row pgx.CollectableRow) (a.PupilExam, error) {
 		var x a.PupilExam
-		return x, db.Doing("scan exam of a pupil", row.Scan(&x.ID, &x.Teaching, &x.Title, &x.Minutes, &x.Instructions, &x.Questions, &x.Opens, &x.Closes, &x.Shuffled, &x.Seed, &x.State, &x.SecondsLeft, &x.EndsAt, &x.FinishedAt, &x.Mark))
+		return x, db.Doing("scan exam of a pupil", row.Scan(&x.ID, &x.Teaching, &x.Title, &x.Minutes, &x.Instructions, &x.Questions, &x.Opens, &x.Closes, &x.Shuffled, &x.Seed, &x.State, &x.SecondsLeft, &x.EndsAt, &x.FinishedAt, &x.Mark, &x.Guard, &x.Held))
 	})
 }
 
-func (s pupilSession) Start(ctx context.Context, sitting value.ID, code string) (string, error) {
+func (s pupilSession) Start(ctx context.Context, sitting, device value.ID, code string) (string, error) {
 	var how string
-	err := s.tx.QueryRow(ctx, `SELECT exam.family_start($1,$2)`, sitting, code).Scan(&how)
+	err := s.tx.QueryRow(ctx, `SELECT exam.family_start($1,$2,$3)`, sitting, code, device).Scan(&how)
 	return how, db.Doing("start exam", err)
 }
 
-func (s pupilSession) Questions(ctx context.Context, sitting, item value.ID) ([]a.Asked, error) {
+func (s pupilSession) Questions(ctx context.Context, sitting, device, item value.ID) ([]a.Asked, error) {
 	var only *value.ID
 	if item != (value.ID{}) {
 		only = &item
 	}
-	return db.List(ctx, s.tx, "read questions of a pupil", `SELECT item_id,points,kind,passage,body,options,matches,answer FROM exam.family_questions($1,$2)`, []any{sitting, only},
+	return db.List(ctx, s.tx, "read questions of a pupil", `SELECT item_id,points,kind,passage,body,options,matches,answer FROM exam.family_questions($1,$2,$3)`, []any{sitting, only, device},
 		func(row pgx.CollectableRow) (a.Asked, error) {
 			var q a.Asked
 			return q, db.Doing("scan question of a pupil", row.Scan(&q.Item, &q.Points, &q.Kind, &q.Passage, &q.Text, &q.Options, &q.Matches, &q.Answer))
@@ -98,12 +118,16 @@ func (s pupilSession) Answer(ctx context.Context, sitting, item value.ID, answer
 
 const ownSeat = ` WHERE unit_id=tenancy.family_unit() AND sitting_id=$1 AND student_id=tenancy.family_pupil() AND exam.seat_open(ends_at,finished_at)`
 
-func (s pupilSession) Away(ctx context.Context, sitting value.ID) (bool, error) {
-	n, err := s.tx.Run(ctx, "count leaving the exam", `UPDATE exam.seat SET away=least(away+1,999)`+ownSeat, sitting)
-	return n > 0, err
+func (s pupilSession) Presence(ctx context.Context, sitting, device value.ID, events []a.Happened) (a.Presence, error) {
+	if events == nil {
+		events = []a.Happened{}
+	}
+	var out a.Presence
+	err := s.tx.QueryRow(ctx, `SELECT standing,leaves FROM exam.family_presence($1,$2,$3)`, sitting, device, events).Scan(&out.Standing, &out.Leaves)
+	return out, db.Doing("note presence", err)
 }
 
-func (s pupilSession) Finish(ctx context.Context, sitting value.ID) (bool, error) {
-	n, err := s.tx.Run(ctx, "finish exam", `UPDATE exam.seat SET finished_at=now()`+ownSeat, sitting)
+func (s pupilSession) Finish(ctx context.Context, sitting, device value.ID) (bool, error) {
+	n, err := s.tx.Run(ctx, "finish exam", `UPDATE exam.seat SET finished_at=now()`+ownSeat+` AND device=$2`, sitting, device)
 	return n > 0, err
 }

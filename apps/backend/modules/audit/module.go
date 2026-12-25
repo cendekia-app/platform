@@ -263,8 +263,9 @@ func examFields(fields map[string][]string) {
 	fields["exam.paper.update"] = []string{"questions", "minutes", "shared"}
 	fields["exam.paper.finalize"] = []string{"status", "questions"}
 	fields["exam.paper.reopen"] = []string{"status"}
-	fields["exam.sitting.create"] = []string{"heldOn", "onScreen"}
-	fields["exam.sitting.update"] = []string{"heldOn", "onScreen"}
+	fields["exam.sitting.create"] = []string{"heldOn", "onScreen", "guard"}
+	fields["exam.sitting.update"] = []string{"heldOn", "onScreen", "guard"}
+	fields["exam.sitting.release"] = nil
 	fields["exam.sitting.extend"] = []string{"minutes"}
 	fields["exam.sitting.answer"] = []string{"pupils", "answers"}
 	fields["exam.sitting.send"] = []string{"pupils"}

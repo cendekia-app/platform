@@ -74,11 +74,12 @@ type ExamScreenForm struct {
 	OpensAt  time.Time `json:"opensAt" format:"date-time" maxLength:"35" doc:"Its day is the day of the exam."`
 	ClosesAt time.Time `json:"closesAt" format:"date-time" maxLength:"35" doc:"At least the minutes of the exam later, and at most 14 days."`
 	Shuffled bool      `json:"shuffled" doc:"Each pupil gets the questions and options in another order."`
+	Guard    string    `json:"guard,omitempty" enum:"none,focus" default:"none" maxLength:"6" doc:"focus: full screen, a code that changes, and an exam that locks when a pupil keeps leaving it."`
 }
 
 type ExamScreen struct {
 	ExamScreenForm
-	Code string `json:"code" maxLength:"6" pattern:"^[A-HJKMNP-Z2-9]{6}$" doc:"Announced in the room. Pupils type it to begin."`
+	Code string `json:"code" maxLength:"6" pattern:"^[A-HJKMNP-Z2-9]{6}$" doc:"Announced in the room. Pupils type it to begin. In a guarded exam it changes every five minutes."`
 }
 
 type ExamSittingLine struct {
@@ -145,7 +146,25 @@ type ExamSeat struct {
 	EndsAt     time.Time  `json:"endsAt" format:"date-time" maxLength:"35"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty" format:"date-time" maxLength:"35" doc:"Absent while working, and when the time ran out."`
 	Over       bool       `json:"over"`
-	Away       int32      `json:"away" minimum:"0" maximum:"999" doc:"How often the pupil left the page."`
+	Away       int32      `json:"away" minimum:"0" maximum:"999" doc:"How often the pupil left the exam."`
+	Signals    int32      `json:"signals" minimum:"0" maximum:"999" doc:"What else happened, such as pasted text or another device."`
+	Connected  bool       `json:"connected" doc:"The device was heard from within the last minute."`
+	HeldAt     *time.Time `json:"heldAt,omitempty" format:"date-time" maxLength:"35" doc:"Locked since then, until a teacher lets the pupil go on."`
+}
+
+type ExamSeatRelease struct {
+	StudentID value.ID `json:"studentId" format:"uuid" maxLength:"36"`
+}
+
+type ExamSeatEvent struct {
+	ID         value.ID  `json:"id" format:"uuid" maxLength:"36"`
+	Kind       string    `json:"kind" enum:"left,windowed,copied,pasted,inserted,screens,moved,held,released" maxLength:"8"`
+	Seconds    *int32    `json:"seconds,omitempty" minimum:"0" maximum:"36000" doc:"How long it lasted, once that is known."`
+	HappenedAt time.Time `json:"happenedAt" format:"date-time" maxLength:"35"`
+}
+
+type ExamSeatEvents struct {
+	Items []ExamSeatEvent `json:"items" maxItems:"600" doc:"The newest first. They prove nothing by themselves."`
 }
 
 type ExamSeatProgress struct {
@@ -288,7 +307,7 @@ func sittingLine(l application.SittingLine) ExamSittingLine {
 	out := ExamSittingLine{ID: l.ID, ClassGroupID: l.Class, ClassGroupName: l.ClassName, SemesterID: l.Semester, HeldOn: l.HeldOn, Started: l.Started, Mine: l.Mine,
 		SentAt: l.SentAt, SentCurrent: l.SentVersion != nil && *l.SentVersion == l.Version, Version: l.Version}
 	if x := l.Screen; x != nil {
-		out.Screen = &ExamScreen{ExamScreenForm: ExamScreenForm{OpensAt: x.Opens, ClosesAt: x.Closes, Shuffled: x.Shuffled}, Code: x.Code}
+		out.Screen = &ExamScreen{ExamScreenForm: ExamScreenForm{OpensAt: x.Opens, ClosesAt: x.Closes, Shuffled: x.Shuffled, Guard: x.Guard}, Code: x.Code}
 	}
 	return out
 }
@@ -297,14 +316,14 @@ func (f ExamArrangement) onScreen() *domain.Screen {
 	if f.Screen == nil {
 		return nil
 	}
-	return &domain.Screen{Opens: f.Screen.OpensAt, Closes: f.Screen.ClosesAt, Shuffled: f.Screen.Shuffled}
+	return &domain.Screen{Opens: f.Screen.OpensAt, Closes: f.Screen.ClosesAt, Shuffled: f.Screen.Shuffled, Guard: f.Screen.Guard}
 }
 
 func seatBody(s *domain.Seat) *ExamSeat {
 	if s == nil {
 		return nil
 	}
-	return &ExamSeat{StartedAt: s.StartedAt, EndsAt: s.EndsAt, FinishedAt: s.FinishedAt, Over: s.Over, Away: s.Away}
+	return &ExamSeat{StartedAt: s.StartedAt, EndsAt: s.EndsAt, FinishedAt: s.FinishedAt, Over: s.Over, Away: s.Away, Signals: s.Signals, Connected: s.Connected, HeldAt: s.HeldAt}
 }
 
 func progressBody(s application.AnswerSheet) ExamProgress {

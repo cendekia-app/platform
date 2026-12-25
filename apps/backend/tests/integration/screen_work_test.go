@@ -108,6 +108,17 @@ func (w screenWorld) screenExam() (at, code string) {
 	return "/exam/sittings/" + w.id(given).String(), given["screen"].(map[string]any)["code"].(string)
 }
 
+// Two screens. The first one is what the pupils of these tests sit at.
+const (
+	firstDevice  = "0198f000-0000-7000-8000-000000000001"
+	secondDevice = "0198f000-0000-7000-8000-000000000002"
+	atFirst      = `{"device":"` + firstDevice + `"}`
+)
+
+func startAt(device, code string) string {
+	return fmt.Sprintf(`{"device":"%s","code":"%s"}`, device, code)
+}
+
 func ownExam(sitting string) string {
 	return strings.Replace(sitting, "/exam/sittings", studentExams, 1)
 }
@@ -127,8 +138,8 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 		t.Errorf("before the start: %s", list.Body)
 	}
 	wantProblem(t, w.child("ibu", "a1", "GET", studentExams, ""), 403, "forbidden")
-	wantProblem(t, w.child("ibu", "a1", "POST", mine+"/start", fmt.Sprintf(`{"code":"%s"}`, code)), 403, "forbidden")
-	wantProblem(t, w.child("murid", "a1", "POST", mine+"/start", `{"code":"SALAH2"}`), 422, "exam-code")
+	wantProblem(t, w.child("ibu", "a1", "POST", mine+"/start", startAt(firstDevice, code)), 403, "forbidden")
+	wantProblem(t, w.child("murid", "a1", "POST", mine+"/start", startAt(firstDevice, "SALAH2")), 422, "exam-code")
 	if n := w.count(`SELECT count(*) FROM exam.seat`); n != 0 {
 		t.Fatalf("%d pupils started without the code", n)
 	}
@@ -141,7 +152,7 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 		return n
 	}
 	id := strings.TrimPrefix(at, "/exam/sittings/")
-	if n := hidden(true, `SELECT count(*)::int FROM exam.family_questions($1,NULL)`, id); n != 0 {
+	if n := hidden(true, `SELECT count(*)::int FROM exam.family_questions($1,NULL,$2)`, id, firstDevice); n != 0 {
 		t.Errorf("the database hands out %d questions before the start", n)
 	}
 	for _, table := range []string{"question", "paper", "paper_item", "sitting", "response"} {
@@ -153,7 +164,7 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 	// The start hands out the questions without a key, and a second one goes on at the same place.
 	start := func(user, name, typed string) map[string]any {
 		t.Helper()
-		rec := w.child(user, name, "POST", mine+"/start", fmt.Sprintf(`{"code":"%s"}`, typed))
+		rec := w.child(user, name, "POST", mine+"/start", startAt(firstDevice, typed))
 		out := must(rec, 200)
 		for _, secret := range []string{"correct", "RAHASIA", "guide", "indicator", code, `"key"`} {
 			if strings.Contains(rec.Body.String(), secret) {
@@ -180,7 +191,7 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 		}
 	}
 	answer := func(user, name, kind, text string) *httptest.ResponseRecorder {
-		return w.child(user, name, "PUT", mine+"/answers/"+item[kind], fmt.Sprintf(`{"answer":"%s"}`, text))
+		return w.child(user, name, "PUT", mine+"/answers/"+item[kind], fmt.Sprintf(`{"device":"%s","answer":"%s"}`, firstDevice, text))
 	}
 	wantProblem(t, answer("teman", "a2", "choice", "A"), 409, "exam-closed") // has not started
 	must(answer("murid", "a1", "choice", "B"), 204)
@@ -189,8 +200,8 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 	must(answer("murid", "a1", "match", "AB"), 204)
 	must(answer("murid", "a1", "essay", "Karena dua bagian sama besar"), 204)
 	wantProblem(t, answer("murid", "a1", "choice", "D"), 422, "validation-failed")
-	wantProblem(t, w.child("murid", "a1", "PUT", mine+"/answers/"+value.NewID().String(), `{"answer":"A"}`), 404, "not-found")
-	must(w.child("murid", "a1", "POST", mine+"/away", ""), 204)
+	wantProblem(t, w.child("murid", "a1", "PUT", mine+"/answers/"+value.NewID().String(), `{"device":"`+firstDevice+`","answer":"A"}`), 404, "not-found")
+	must(w.child("murid", "a1", "POST", mine+"/presence", fmt.Sprintf(`{"device":"%s","events":[{"id":"%s","kind":"left","ago":3}]}`, firstDevice, value.NewID())), 200)
 	again := start("murid", "a1", "")
 	var second []string
 	for _, q := range rows(again, "questions") {
@@ -218,12 +229,12 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 	wantProblem(t, w.sends("PUT", at, `{"heldOn":"2027-02-12"}`, 1), 409, "exam-has-answers")
 	wantProblem(t, w.sends("POST", at+"/discard", "", 1), 409, "exam-has-answers")
 
-	if done := must(w.child("murid", "a1", "POST", mine+"/finish", ""), 200); done["state"] != "finished" || done["mark"] != nil {
+	if done := must(w.child("murid", "a1", "POST", mine+"/finish", atFirst), 200); done["state"] != "finished" || done["mark"] != nil {
 		t.Errorf("after handing in %v", done)
 	}
-	must(w.child("murid", "a1", "POST", mine+"/finish", ""), 200)
+	must(w.child("murid", "a1", "POST", mine+"/finish", atFirst), 200)
 	wantProblem(t, answer("murid", "a1", "choice", "B"), 409, "exam-closed")
-	wantProblem(t, w.child("murid", "a1", "POST", mine+"/start", fmt.Sprintf(`{"code":"%s"}`, code)), 409, "exam-closed")
+	wantProblem(t, w.child("murid", "a1", "POST", mine+"/start", startAt(firstDevice, code)), 409, "exam-closed")
 
 	// Marked as on paper: 4 for the choice, 1 of 2 statements, 2 pairs; the essay is the teacher's.
 	pupil := func(out map[string]any, name string) map[string]any {
@@ -247,7 +258,7 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 	wantProblem(t, w.sends("POST", at+"/extra-time", fmt.Sprintf(`{"studentId":"%s","minutes":10}`, w.students["a2"]), 2), 412, "version-conflict")
 	start("teman", "a2", "")
 	must(answer("teman", "a2", "choice", "A"), 204)
-	must(w.child("teman", "a2", "POST", mine+"/finish", ""), 200)
+	must(w.child("teman", "a2", "POST", mine+"/finish", atFirst), 200)
 	marks := must(w.sends("GET", at, "", 0), 200)
 	if a, b := pupil(marks, "a1")["mark"], pupil(marks, "a2")["mark"]; a != float64(80) || b != float64(40) {
 		t.Errorf("marks %v and %v, want 80 (4+1+2+1 of 10) and 40", a, b)
@@ -278,7 +289,7 @@ func TestExamTimeIsKeptByTheDatabase(t *testing.T) {
 	must := w.must
 	at, code := w.screenExam()
 	mine, id := ownExam(at), strings.TrimPrefix(at, "/exam/sittings/")
-	typed := fmt.Sprintf(`{"code":"%s"}`, code)
+	typed := startAt(firstDevice, code)
 
 	w.exec(`UPDATE exam.sitting SET opens_at=now()+interval '1 hour',closes_at=now()+interval '2 hours'`)
 	wantProblem(t, w.child("murid", "a1", "POST", mine+"/start", typed), 409, "exam-closed")
@@ -311,10 +322,12 @@ func TestExamTimeIsKeptByTheDatabase(t *testing.T) {
 		t.Error("the database took an answer after the end")
 	}
 	save := func(user, name string) *httptest.ResponseRecorder {
-		return w.child(user, name, "PUT", mine+"/answers/"+first, `{"answer":""}`)
+		return w.child(user, name, "PUT", mine+"/answers/"+first, `{"device":"`+firstDevice+`","answer":""}`)
 	}
 	wantProblem(t, save("murid", "a1"), 409, "exam-closed")
-	wantProblem(t, w.child("murid", "a1", "POST", mine+"/away", ""), 409, "exam-closed")
+	if now := must(w.child("murid", "a1", "POST", mine+"/presence", `{"device":"`+firstDevice+`","events":[]}`), 200); now["standing"] != "over" {
+		t.Errorf("after the end the device hears %v", now)
+	}
 
 	must(w.sends("POST", at+"/extra-time", fmt.Sprintf(`{"studentId":"%s","minutes":5}`, w.students["a1"]), 1), 200)
 	must(save("murid", "a1"), 204)
@@ -330,6 +343,120 @@ func TestExamTimeIsKeptByTheDatabase(t *testing.T) {
 	w.exec(`UPDATE flag.feature_flags SET enabled=false WHERE key='exam.screen_exams'`)
 	w.openDoor()
 	wantProblem(t, w.child("murid", "a1", "GET", studentExams, ""), 403, "exam-off")
+}
+
+// Spec 0048: one device, a code that changes, and an exam that locks until the teacher lets the pupil go on.
+func TestGuardedExamLocks(t *testing.T) {
+	t.Parallel()
+	w := newScreenWorld(t)
+	must := w.must
+	at, plain := w.screenExam()
+	mine := ownExam(at)
+	w.exec(`UPDATE exam.sitting SET guard='focus'`)
+	screen := func() map[string]any {
+		return must(w.sends("GET", at+"/progress", "", 0), 200)["screen"].(map[string]any)
+	}
+	code := screen()["code"].(string)
+	if screen()["guard"] != "focus" || code == plain {
+		t.Fatalf("a guarded exam shows %v", screen())
+	}
+	begin := func(device, typed string) *httptest.ResponseRecorder {
+		return w.child("murid", "a1", "POST", mine+"/start", startAt(device, typed))
+	}
+	wantProblem(t, begin(firstDevice, plain), 422, "exam-code")
+	old := func(minutes int) (out string) {
+		if err := w.db.Owner.QueryRow(t.Context(), `SELECT exam.code_at(code,id,guard,now()-make_interval(mins=>$1)) FROM exam.sitting`, minutes).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	wantProblem(t, begin(firstDevice, old(15)), 422, "exam-code")
+	room := must(begin(firstDevice, old(5)), 200)
+	if e := room["exam"].(map[string]any); e["guard"] != "focus" || e["held"] != false {
+		t.Errorf("the pupil hears %v", e)
+	}
+	first := rows(room, "questions")[0]["id"].(string)
+	save := func(device string) *httptest.ResponseRecorder {
+		return w.child("murid", "a1", "PUT", mine+"/answers/"+first, fmt.Sprintf(`{"device":"%s","answer":""}`, device))
+	}
+	report := func(device, id, kind, seconds string) map[string]any {
+		t.Helper()
+		return must(w.child("murid", "a1", "POST", mine+"/presence", fmt.Sprintf(`{"device":"%s","events":[{"id":"%s","kind":"%s"%s,"ago":0}]}`, device, id, kind, seconds)), 200)
+	}
+	release := func() *httptest.ResponseRecorder {
+		return w.sends("POST", at+"/release", fmt.Sprintf(`{"studentId":"%s"}`, w.students["a1"]), 0)
+	}
+	wantProblem(t, release(), 409, "exam-state")
+	wantProblem(t, save(secondDevice), 409, "exam-moved")
+
+	// The same departure sent twice counts once; copying is noted and locks nothing; the third departure locks.
+	one := value.NewID().String()
+	report(firstDevice, one, "left", "")
+	if now := report(firstDevice, one, "left", `,"seconds":7`); now["leaves"] != float64(1) || now["standing"] != "working" {
+		t.Errorf("after one departure %v", now)
+	}
+	report(firstDevice, value.NewID().String(), "copied", "")
+	report(firstDevice, value.NewID().String(), "windowed", "")
+	must(save(firstDevice), 204)
+	if now := report(firstDevice, value.NewID().String(), "left", ""); now["standing"] != "held" || now["leaves"] != float64(3) {
+		t.Errorf("after the third departure %v", now)
+	}
+	wantProblem(t, save(firstDevice), 409, "exam-held")
+	wantProblem(t, begin(firstDevice, ""), 409, "exam-held")
+	if err := w.inFamily("a1", true, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE exam.seat SET held_at=NULL`)
+		return err
+	}); err == nil {
+		t.Error("the database let the pupil unlock their own exam")
+	}
+	if err := w.inFamily("a1", true, func(tx pgx.Tx) error { _, err := tx.Exec(t.Context(), `SELECT * FROM exam.seat_event`); return err }); err == nil {
+		t.Error("a family reads the events")
+	}
+
+	// The teacher sees why, lets the pupil go on, and the count begins again.
+	seat := func(progress map[string]any) map[string]any {
+		for _, p := range rows(progress, "items") {
+			if p["studentId"] == w.students["a1"].String() {
+				return p["seat"].(map[string]any)
+			}
+		}
+		return nil
+	}
+	if s := seat(must(w.sends("GET", at+"/progress", "", 0), 200)); s["heldAt"] == nil || s["away"] != float64(3) || s["signals"] != float64(1) || s["connected"] != true {
+		t.Errorf("the teacher sees %v", s)
+	}
+	if s := seat(must(release(), 200)); s["heldAt"] != nil {
+		t.Errorf("still locked: %v", s)
+	}
+	must(save(firstDevice), 204)
+	if now := report(firstDevice, value.NewID().String(), "left", ""); now["leaves"] != float64(1) || now["standing"] != "working" {
+		t.Errorf("after the release %v", now)
+	}
+
+	// Another device takes over only with the teacher, and the first one is out.
+	wantProblem(t, begin(secondDevice, ""), 409, "exam-held")
+	if now := report(firstDevice, value.NewID().String(), "left", ""); now["standing"] != "moved" {
+		t.Errorf("the first device hears %v", now)
+	}
+	wantProblem(t, w.child("murid", "a1", "POST", mine+"/finish", atFirst), 409, "exam-moved")
+	must(release(), 200)
+	must(begin(secondDevice, ""), 200)
+	must(save(secondDevice), 204)
+
+	events := at + "/seats/" + w.students["a1"].String() + "/events"
+	kinds := []string{}
+	for _, e := range rows(must(w.sends("GET", events, "", 0), 200), "items") {
+		kinds = append(kinds, e["kind"].(string))
+	}
+	if want := []string{"released", "moved", "left", "released", "held", "left", "windowed", "copied", "left"}; !slices.Equal(kinds, want) {
+		t.Errorf("events %v, want %v", kinds, want)
+	}
+	if res := w.child("murid", "a1", "GET", events, ""); res.Code != 400 && res.Code != 403 {
+		t.Errorf("a pupil asks for the events: %d", res.Code)
+	}
+	if n := w.count(`SELECT count(*) FROM audit.entry WHERE action='exam.sitting.release'`); n != 2 {
+		t.Errorf("%d releases audited, want 2", n)
+	}
 }
 
 // AC-001, AC-002 and AC-008: work handed in on screen.

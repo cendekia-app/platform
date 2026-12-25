@@ -16,8 +16,15 @@ const longestOpen = 14 * 24 * time.Hour
 type Screen struct {
 	Opens, Closes time.Time
 	Shuffled      bool
+	Guard         string
 	Code          string
 }
+
+// How an exam on screen is guarded (0048). A guarded exam locks when a pupil keeps leaving it or goes on elsewhere.
+const (
+	Unguarded = "none"
+	Focus     = "focus"
+)
 
 // Check refuses hours in which a pupil cannot finish.
 func (x Screen) Check(minutes int32) error {
@@ -54,7 +61,18 @@ type Seat struct {
 	Over              bool // handed in or out of time, by the clock of the database
 	SecondsLeft       int32
 	Away, Answered    int32
+	Signals           int32 // what else happened that a teacher may want to look at
+	Connected         bool  // heard from within the last minute
+	HeldAt            *time.Time
 	Answers           map[value.ID]string
+}
+
+// SeatEvent is something that happened around the exam. Seconds are known once it is over.
+type SeatEvent struct {
+	ID         value.ID
+	Kind       string
+	Seconds    *int32
+	HappenedAt time.Time
 }
 
 // Collect turns what a pupil answered on screen into the result a teacher would have typed. What has a key is marked;

@@ -31,6 +31,8 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrHasAnswers:    app.Refusal(409, "exam-has-answers", "Jawaban murid sudah dicatat"),
 	domain.ErrCode:          app.Refusal(422, "exam-code", "Kode ujian tidak cocok"),
 	domain.ErrClosed:        app.Refusal(409, "exam-closed", "Ujian ini sedang tidak dibuka"),
+	domain.ErrHeld:          app.Refusal(409, "exam-held", "Ujian dikunci. Panggil guru untuk melanjutkan"),
+	domain.ErrMoved:         app.Refusal(409, "exam-moved", "Ujian ini dilanjutkan di perangkat lain"),
 	domain.ErrKeyReused:     app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
 	grading.ErrLocked:       app.Refusal(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
 	grading.ErrReportLocked: app.Refusal(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
@@ -292,6 +294,32 @@ func (h Handler) extend(ctx context.Context, in *extendInput) (*app.PrivateBody[
 		return nil, problem(err)
 	}
 	return app.Private(progressBody(s)), nil
+}
+
+func (h Handler) release(ctx context.Context, in *releaseInput) (*app.PrivateBody[ExamProgress], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	s, err := h.service.Release(ctx, in.ID, in.Body.StudentID)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Private(progressBody(s)), nil
+}
+
+func (h Handler) events(ctx context.Context, in *seatInput) (*app.PrivateBody[ExamSeatEvents], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	found, err := h.service.Events(ctx, in.ID, in.Student)
+	if err != nil {
+		return nil, problem(err)
+	}
+	out := ExamSeatEvents{Items: make([]ExamSeatEvent, len(found))}
+	for i, e := range found {
+		out.Items[i] = ExamSeatEvent{ID: e.ID, Kind: e.Kind, Seconds: e.Seconds, HappenedAt: e.HappenedAt}
+	}
+	return app.Private(out), nil
 }
 
 func (h Handler) discardSitting(ctx context.Context, in *moveSittingInput) (*noContent, error) {

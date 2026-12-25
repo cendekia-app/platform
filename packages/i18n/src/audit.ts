@@ -170,6 +170,7 @@ const sentences: Words = {
   "exam.sitting.discard": m.audit_action_exam_sitting_discard,
   "exam.sitting.update": m.audit_action_exam_sitting_update,
   "exam.sitting.extend": m.audit_action_exam_sitting_extend,
+  "exam.sitting.release": m.audit_action_exam_sitting_release,
   "exam.seat.start": m.audit_action_exam_seat_start,
   "exam.seat.finish": m.audit_action_exam_seat_finish,
   "affairs.policy.update": m.audit_action_affairs_policy_update,

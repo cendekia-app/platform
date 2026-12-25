@@ -34,6 +34,30 @@ type PupilExam struct {
 	EndsAt, FinishedAt *time.Time
 	Mark               *int32
 	Subject            string
+	Guard              string
+	Held               bool
+}
+
+// Happened is what a device noticed, Ago seconds before it could tell. Sent again, it adds how long it lasted.
+type Happened struct {
+	ID      value.ID `json:"id"`
+	Kind    string   `json:"kind"`
+	Seconds *int32   `json:"seconds"`
+	Ago     int32    `json:"ago"`
+}
+
+// How a pupil stands with an exam at one device.
+const (
+	Working = "working"
+	Held    = "held"
+	Moved   = "moved"
+	Over    = "over"
+)
+
+type Presence struct {
+	Standing    string
+	Leaves      int32 // since a teacher last let the pupil go on
+	SecondsLeft int32
 }
 
 // Asked is a question without its key. Letters are those of the final paper, in the order this pupil sees the options.
@@ -67,13 +91,13 @@ type PupilSchool interface {
 type PupilSession interface {
 	Exams(ctx context.Context) ([]PupilExam, error)
 	// Start returns "started", "running" when the pupil already sat down, or why not.
-	Start(ctx context.Context, sitting value.ID, code string) (string, error)
+	Start(ctx context.Context, sitting, device value.ID, code string) (string, error)
 	// Questions are empty unless the pupil is working on the exam. A zero item means all of them.
-	Questions(ctx context.Context, sitting, item value.ID) ([]Asked, error)
+	Questions(ctx context.Context, sitting, device, item value.ID) ([]Asked, error)
 	Answer(ctx context.Context, sitting, item value.ID, answer string) error
-	// Away and Finish report false when the exam is over.
-	Away(ctx context.Context, sitting value.ID) (bool, error)
-	Finish(ctx context.Context, sitting value.ID) (bool, error)
+	Presence(ctx context.Context, sitting, device value.ID, events []Happened) (Presence, error)
+	// Finish reports false when the exam is over or goes on elsewhere.
+	Finish(ctx context.Context, sitting, device value.ID) (bool, error)
 	Record(ctx context.Context, c Change) error
 }
 
@@ -134,16 +158,20 @@ func find(ctx context.Context, tx PupilSession, sitting value.ID) (PupilExam, er
 var refused = map[string]error{"missing": d.ErrNotFound, "code": d.ErrCode, "closed": d.ErrClosed}
 
 // Start begins the time of the pupil and hands out the questions. Asking again goes on where the pupil was.
-func (r *Room) Start(ctx context.Context, sitting value.ID, code string) (PupilExam, []Asked, error) {
+func (r *Room) Start(ctx context.Context, sitting, device value.ID, code string) (PupilExam, []Asked, error) {
 	var exam PupilExam
 	var asked []Asked
 	if err := r.School.Open(ctx); err != nil {
 		return exam, nil, err
 	}
+	held := false
 	err := r.Store.WithinFamily(ctx, func(tx PupilSession) error {
-		how, err := tx.Start(ctx, sitting, code)
+		how, err := tx.Start(ctx, sitting, device, code)
 		if err != nil {
 			return err
+		}
+		if held = how == Held; held {
+			return nil // what the database noted about the device stays
 		}
 		if why := refused[how]; why != nil {
 			return why
@@ -151,7 +179,7 @@ func (r *Room) Start(ctx context.Context, sitting value.ID, code string) (PupilE
 		if exam, err = find(ctx, tx, sitting); err != nil {
 			return err
 		}
-		if asked, err = tx.Questions(ctx, sitting, value.ID{}); err != nil {
+		if asked, err = tx.Questions(ctx, sitting, device, value.ID{}); err != nil {
 			return err
 		}
 		if len(asked) == 0 {
@@ -162,6 +190,9 @@ func (r *Room) Start(ctx context.Context, sitting value.ID, code string) (PupilE
 		}
 		return nil
 	})
+	if err == nil && held {
+		err = d.ErrHeld
+	}
 	if err != nil {
 		return exam, nil, err
 	}
@@ -203,17 +234,17 @@ func arrangeFor(exam PupilExam, asked []Asked) []Asked {
 }
 
 // Answer keeps the last answer to one question.
-func (r *Room) Answer(ctx context.Context, sitting, item value.ID, typed string) error {
+func (r *Room) Answer(ctx context.Context, sitting, device, item value.ID, typed string) error {
 	if err := r.School.Open(ctx); err != nil {
 		return err
 	}
 	return r.Store.WithinFamily(ctx, func(tx PupilSession) error {
-		found, err := tx.Questions(ctx, sitting, item)
+		found, err := tx.Questions(ctx, sitting, device, item)
 		if err != nil {
 			return err
 		}
 		if len(found) == 0 {
-			return over(ctx, tx, sitting)
+			return over(ctx, tx, sitting, device)
 		}
 		q := found[0]
 		answer := strings.TrimSpace(strings.ReplaceAll(typed, "\r\n", "\n"))
@@ -233,40 +264,56 @@ func orBlank(answer string) string {
 	return answer
 }
 
-// over tells why nothing can be written: the exam is finished, or it is not the pupil's.
-func over(ctx context.Context, tx PupilSession, sitting value.ID) error {
-	exam, err := find(ctx, tx, sitting)
-	if err != nil {
+// over tells why nothing can be written: the exam is finished, locked or elsewhere, or it is not the pupil's.
+func over(ctx context.Context, tx PupilSession, sitting, device value.ID) error {
+	if _, err := find(ctx, tx, sitting); err != nil {
 		return err
 	}
-	if exam.State == Running {
+	now, err := tx.Presence(ctx, sitting, device, nil)
+	switch {
+	case err != nil:
+		return err
+	case now.Standing == Held:
+		return d.ErrHeld
+	case now.Standing == Moved:
+		return d.ErrMoved
+	case now.Standing == Working:
 		return d.ErrNotFound // the question is not in this exam
 	}
 	return d.ErrClosed
 }
 
-// Away counts one time that the pupil left the page.
-func (r *Room) Away(ctx context.Context, sitting value.ID) error {
+// Presence notes that the pupil is there and what happened, and tells the device where the exam stands.
+func (r *Room) Presence(ctx context.Context, sitting, device value.ID, events []Happened) (Presence, error) {
+	var out Presence
 	if err := r.School.Open(ctx); err != nil {
-		return err
+		return out, err
 	}
-	return r.Store.WithinFamily(ctx, func(tx PupilSession) error {
-		ok, err := tx.Away(ctx, sitting)
-		if err != nil || ok {
+	err := r.Store.WithinFamily(ctx, func(tx PupilSession) error {
+		exam, err := find(ctx, tx, sitting)
+		if err != nil {
 			return err
 		}
-		return over(ctx, tx, sitting)
+		if out, err = tx.Presence(ctx, sitting, device, events); err != nil {
+			return err
+		}
+		if out.Standing == "missing" {
+			return d.ErrClosed // never started
+		}
+		out.SecondsLeft = exam.SecondsLeft
+		return nil
 	})
+	return out, err
 }
 
 // Finish hands the exam in. An exam that is over already stays as it is.
-func (r *Room) Finish(ctx context.Context, sitting value.ID) (PupilExam, error) {
+func (r *Room) Finish(ctx context.Context, sitting, device value.ID) (PupilExam, error) {
 	var exam PupilExam
 	if err := r.School.Open(ctx); err != nil {
 		return exam, err
 	}
 	err := r.Store.WithinFamily(ctx, func(tx PupilSession) error {
-		done, err := tx.Finish(ctx, sitting)
+		done, err := tx.Finish(ctx, sitting, device)
 		if err != nil {
 			return err
 		}
@@ -275,11 +322,13 @@ func (r *Room) Finish(ctx context.Context, sitting value.ID) (PupilExam, error) 
 				return err
 			}
 		}
-		exam, err = find(ctx, tx, sitting)
-		if err == nil && exam.State != Finished {
-			return d.ErrNotFound // never started
+		if exam, err = find(ctx, tx, sitting); err != nil || exam.State == Finished {
+			return err
 		}
-		return err
+		if exam.State == Running {
+			return d.ErrMoved
+		}
+		return d.ErrNotFound // never started
 	})
 	if err != nil {
 		return exam, err

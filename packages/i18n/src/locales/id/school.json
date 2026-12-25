@@ -247,6 +247,7 @@
   "audit_action_exam_sitting_discard": "Membatalkan ujian untuk rombel",
   "audit_action_exam_sitting_extend": "Menambah waktu ujian murid",
   "audit_action_exam_sitting_send": "Mengirim nilai ujian ke buku nilai",
+  "audit_action_exam_sitting_release": "Membuka kunci ujian murid",
   "audit_action_exam_sitting_update": "Mengubah jadwal ujian",
   "audit_action_grading_receive": "Menerima nilai dari ujian",
   "audit_action_hr_contract_create": "Mencatat kontrak atau SK",

@@ -30,7 +30,14 @@ func (s *Service) arrange(ctx context.Context, row *d.Sitting, code string) erro
 
 // arranged is what the trail keeps of a sitting: never the code.
 func arranged(row d.Sitting) map[string]any {
-	return map[string]any{"heldOn": row.HeldOn.String(), "onScreen": row.Screen != nil}
+	return map[string]any{"heldOn": row.HeldOn.String(), "onScreen": row.Screen != nil, "guard": guardOf(row)}
+}
+
+func guardOf(row d.Sitting) string {
+	if row.Screen == nil {
+		return d.Unguarded
+	}
+	return row.Screen.Guard
 }
 
 // Arrange changes the day of a sitting and whether and when it is on screen, until somebody started or was recorded.
@@ -118,4 +125,44 @@ func (s *Service) Extend(ctx context.Context, id value.ID, version int32, studen
 		return AnswerSheet{}, err
 	}
 	return s.Progress(ctx, id)
+}
+
+// Release lets a pupil go on whose exam was locked. It needs no version: the class works while the teacher does this.
+func (s *Service) Release(ctx context.Context, id, student value.ID) (AnswerSheet, error) {
+	if _, _, _, err := s.open(ctx, id, true); err != nil {
+		return AnswerSheet{}, err
+	}
+	err := s.Store.Within(ctx, true, func(tx Session) error {
+		done, err := tx.Release(ctx, id, student)
+		if err != nil {
+			return err
+		}
+		if !done {
+			return d.ErrState
+		}
+		return tx.Record(ctx, Change{Action: "exam.sitting.release", Target: "exam.sitting", ID: id})
+	})
+	if err != nil {
+		return AnswerSheet{}, err
+	}
+	return s.Progress(ctx, id)
+}
+
+// Events tells what happened around the exam of one pupil. The read is audited: it is about a child.
+func (s *Service) Events(ctx context.Context, id, student value.ID) ([]d.SeatEvent, error) {
+	_, _, pupils, err := s.open(ctx, id, false)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(pupils, func(p Pupil) bool { return p.ID == student }) {
+		return nil, d.ErrNotFound
+	}
+	var out []d.SeatEvent
+	if err := s.Store.Within(ctx, false, func(tx Session) (e error) {
+		out, e = tx.Events(ctx, id, student)
+		return e
+	}); err != nil {
+		return nil, err
+	}
+	return out, s.School.Seen(ctx, "listExamSeatEvents", "people.student", []value.ID{student})
 }

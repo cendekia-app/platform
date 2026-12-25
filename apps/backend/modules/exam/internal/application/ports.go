@@ -116,6 +116,10 @@ type Session interface {
 	Seats(ctx context.Context, sitting value.ID, answers bool) (map[value.ID]d.Seat, error)
 	// Extend moves the end of a pupil by minutes from the later of now and their end, and opens what was handed in.
 	Extend(ctx context.Context, sitting, student value.ID, minutes int32) error
+	// Release reports false when the exam of the pupil is not locked.
+	Release(ctx context.Context, sitting, student value.ID) (bool, error)
+	// Events of one pupil, the newest first.
+	Events(ctx context.Context, sitting, student value.ID) ([]d.SeatEvent, error)
 	SaveMarks(ctx context.Context, sitting value.ID, marks map[value.ID]int32) error
 	Record(ctx context.Context, c Change) error
 }
