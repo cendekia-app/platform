@@ -301,6 +301,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
       const persona = activeDemoPersona();
       return {
         foundation: data.foundation,
+        foundationId: "demo-foundation",
         units: data.units.map((u) => ({
           id: u.id,
           name: u.name,
@@ -344,6 +345,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "affairs.counselling", enabled: true },
           { key: "administration.office", enabled: true },
           { key: "accounting.books", enabled: true },
+          { key: "consolidation.foundation", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };

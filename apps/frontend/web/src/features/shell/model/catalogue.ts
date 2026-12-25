@@ -2257,7 +2257,8 @@ export const sections: readonly Section[] = [
         label: m.nav_institutions,
         icon: BuildingsIcon,
         route: "/foundation-org/institutions",
-        permission: "org.foundation_unit",
+        permission: "consolidation.overview",
+        flag: "consolidation.foundation",
         lenses: ["kelola", "pantau"],
       },
       {
@@ -2297,7 +2298,17 @@ export const sections: readonly Section[] = [
         label: m.nav_finance,
         icon: ChartPieIcon,
         route: "/foundation-finance/finance",
+        permission: "accounting.foundation_report",
+        flag: "consolidation.foundation",
+        lenses: ["kelola", "pantau"],
+      },
+      {
+        key: "savings",
+        label: m.nav_foundation_savings,
+        icon: HandCoinsIcon,
+        route: "/foundation-finance/savings",
         permission: "finance.foundation_report",
+        flag: "consolidation.foundation",
         lenses: ["kelola", "pantau"],
       },
       {

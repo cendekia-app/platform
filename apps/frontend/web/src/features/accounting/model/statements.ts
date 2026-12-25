@@ -90,10 +90,12 @@ function group(title: string, lines: { label: string; read: Read }[], sumLabel: 
 const positions = (...names: BookAccountLine[]) =>
   names.map((name) => ({ label: lineLabel[name](), read: position(name) }));
 const earned = (column: "free" | "restricted") =>
-  (["donation", "service", "investment_income", "other_income"] as const).map((name) => ({
-    label: lineLabel[name](),
-    read: activity(name, column),
-  }));
+  (["donation", "service", "investment_income", "other_income", "from_units"] as const).map(
+    (name) => ({
+      label: lineLabel[name](),
+      read: activity(name, column),
+    }),
+  );
 const spent = () =>
   (
     [
@@ -103,6 +105,7 @@ const spent = () =>
       "depreciation",
       "interest",
       "other_expense",
+      "to_units",
     ] as const
   ).map((name) => ({ label: lineLabel[name](), read: minus(activity(name, "free")) }));
 const flows = (...names: CashFlowLineFlow[]) =>
@@ -195,7 +198,17 @@ function netAssetLines(): Line[] {
 function cashFlowLines(): Line[] {
   const running = group(
     m.acc_running(),
-    flows("donors", "pupils", "returns", "other", "staff", "suppliers", "interest", "savings"),
+    flows(
+      "donors",
+      "pupils",
+      "returns",
+      "other",
+      "staff",
+      "suppliers",
+      "interest",
+      "savings",
+      "units",
+    ),
     m.acc_running_total(),
   );
   const investing = group(
@@ -223,19 +236,29 @@ const layouts: Record<ReportKind, () => Line[]> = {
 
 /**
  * The rows of one statement, for the screen, the paper and the export alike. The captions follow ISAK 335 for entities
- * on the private entity standard; a line that is empty in both periods is left out.
+ * on the private entity standard; a line that is empty in every column is left out.
  */
-export function reportRows(
+export function reportColumns(
   kind: ReportKind,
-  { current, previous }: FinancialStatements,
-): ReportRow[] {
+  statements: readonly (FinancialStatement | undefined)[],
+): (Pick<ReportRow, "key" | "label" | "level"> & { values: (number | undefined)[] })[] {
   return layouts[kind]().flatMap(({ label, level, read, always }, index) => {
-    const now = read?.(current);
-    const before = previous && read?.(previous);
-    if (read && !always && !now && !before) return [];
-    return [{ key: `${index}`, label, level, now, before }];
+    const values = statements.map((statement) => statement && read?.(statement));
+    if (read && !always && !values.some(Boolean)) return [];
+    return [{ key: `${index}`, label, level, values }];
   });
 }
+
+/** The rows of one school: this period and the year before. */
+export const reportRows = (
+  kind: ReportKind,
+  { current, previous }: FinancialStatements,
+): ReportRow[] =>
+  reportColumns(kind, [current, previous]).map(({ values: [now, before], ...row }) => ({
+    ...row,
+    now,
+    before,
+  }));
 
 /** From the first day of a month to the last of another, or to today while that month still runs. */
 export const reportPeriod = (first: string, last: string, today: string): Period => {

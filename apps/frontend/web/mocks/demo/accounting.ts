@@ -133,7 +133,7 @@ const ends: Record<string, [start: number, end: number]> = {
   "5310": [21_600_000, 24_385_000],
   "5320": [10_400_000, 11_660_000],
 };
-const statement = (from: string, to: string): FinancialStatement => ({
+export const demoStatement = (from: string, to: string): FinancialStatement => ({
   from,
   to,
   position: [
@@ -249,7 +249,7 @@ export const demoAccountingHandlers = [
   }),
   http.get(`${base}/statements`, ({ request }) => {
     const { from, to } = periodOf(request);
-    return HttpResponse.json({ current: statement(from, to) } satisfies FinancialStatements);
+    return HttpResponse.json({ current: demoStatement(from, to) } satisfies FinancialStatements);
   }),
   http.get(`${base}/budgets/:year`, ({ params }) => HttpResponse.json(budget(Number(params.year)))),
 ];
