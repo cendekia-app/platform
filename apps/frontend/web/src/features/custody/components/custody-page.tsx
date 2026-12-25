@@ -82,7 +82,6 @@ function Custody({ unit, grants, title }: { unit: string; grants: Grants; title:
   const [form, setForm] = useState<"bank" | "transfer">();
   const rows = accounts.data ?? [];
   const school = rows.filter((account) => account.kind !== "staff");
-  const staff = rows.filter((account) => account.kind === "staff");
   const active = school.filter((account) => account.status === "active");
   const canTransfer =
     grants.transfer &&
@@ -110,29 +109,7 @@ function Custody({ unit, grants, title }: { unit: string; grants: Grants; title:
         title={title}
         actions={actions && <span className="contents max-sm:hidden">{actions}</span>}
       />
-      {accounts.isPending ? (
-        <Block>
-          <Skeleton className="h-40 rounded-xl" />
-        </Block>
-      ) : accounts.isError && !accounts.data ? (
-        <Block>
-          <Card>
-            <ErrorState onRetry={() => void accounts.refetch()} />
-          </Card>
-        </Block>
-      ) : (
-        <Block className="grid items-start gap-3 @3xl:grid-cols-2">
-          {!rows.length && (
-            <Card className="p-5 text-sm text-muted-foreground">{m.cash_accounts_empty()}</Card>
-          )}
-          {school.length > 0 && <SchoolMoney rows={school} />}
-          {(staff.length > 0 || school.length > 0) && (
-            <StaffMoney unit={unit} rows={staff} grants={grants} own={!school.length} />
-          )}
-          {grants.readClassReceipts && <ClassCounts unit={unit} />}
-          {grants.settle && <Shortages unit={unit} />}
-        </Block>
-      )}
+      <Accounts unit={unit} accounts={accounts} school={school} grants={grants} />
       {grants.history && <History unit={unit} />}
       {actions && <ActionDock>{actions}</ActionDock>}
       {form === "bank" && <BankSheet unit={unit} onClose={() => setForm(undefined)} />}
@@ -140,6 +117,48 @@ function Custody({ unit, grants, title }: { unit: string; grants: Grants; title:
         <TransferSheet unit={unit} accounts={active} onClose={() => setForm(undefined)} />
       )}
     </Page>
+  );
+}
+
+function Accounts({
+  unit,
+  accounts,
+  school,
+  grants,
+}: {
+  unit: string;
+  accounts: ReturnType<typeof useAccounts>;
+  school: CustodyAccount[];
+  grants: Grants;
+}) {
+  const rows = accounts.data ?? [];
+  const staff = rows.filter((account) => account.kind === "staff");
+  if (accounts.isPending)
+    return (
+      <Block>
+        <Skeleton className="h-40 rounded-xl" />
+      </Block>
+    );
+  if (accounts.isError && !accounts.data)
+    return (
+      <Block>
+        <Card>
+          <ErrorState onRetry={() => void accounts.refetch()} />
+        </Card>
+      </Block>
+    );
+  return (
+    <Block className="grid items-start gap-3 @3xl:grid-cols-2">
+      {!rows.length && (
+        <Card className="p-5 text-sm text-muted-foreground">{m.cash_accounts_empty()}</Card>
+      )}
+      {school.length > 0 && <SchoolMoney rows={school} />}
+      {(staff.length > 0 || school.length > 0) && (
+        <StaffMoney unit={unit} rows={staff} grants={grants} own={!school.length} />
+      )}
+      {grants.readClassReceipts && <ClassCounts unit={unit} />}
+      {grants.settle && <Shortages unit={unit} />}
+    </Block>
   );
 }
 

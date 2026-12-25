@@ -110,20 +110,7 @@ export function StudentDetail({ unit, id, can, guardians, more, back }: Props) {
           <ArrowLeftIcon aria-hidden />
           {m.student_back()}
         </Button>
-        {student && (
-          <DetailHeader
-            className="w-full"
-            visual={<Avatar name={student.fullName} size="xl" aria-hidden />}
-            title={student.fullName}
-            status={
-              <Badge tone={student.status === "active" ? "success" : "neutral"}>
-                {statusLabel[student.status]()}
-              </Badge>
-            }
-            facts={student.nis && <Tag>{`${m.pupil_nis()} ${student.nis}`}</Tag>}
-            actions={<Actions student={student} can={can} open={setOpen} />}
-          />
-        )}
+        {student && <StudentHeader student={student} can={can} open={setOpen} />}
       </Block>
       {student && student.status !== "active" && (
         <Notice tone="warning" title={m.student_view_only()}>
@@ -177,6 +164,31 @@ export function StudentDetail({ unit, id, can, guardians, more, back }: Props) {
         <StudentStatusDialog unit={unit} student={student} kind={open} close={close} />
       )}
     </Page>
+  );
+}
+
+function StudentHeader({
+  student,
+  can,
+  open,
+}: {
+  student: Student;
+  can: Access;
+  open: (action: ChangeKind | "edit") => void;
+}) {
+  return (
+    <DetailHeader
+      className="w-full"
+      visual={<Avatar name={student.fullName} size="xl" aria-hidden />}
+      title={student.fullName}
+      status={
+        <Badge tone={student.status === "active" ? "success" : "neutral"}>
+          {statusLabel[student.status]()}
+        </Badge>
+      }
+      facts={student.nis && <Tag>{`${m.pupil_nis()} ${student.nis}`}</Tag>}
+      actions={<Actions student={student} can={can} open={open} />}
+    />
   );
 }
 

@@ -67,57 +67,183 @@ const receiptLines = (found: DeskRequest): string[] => [
   m.withdrawal_receipt_line_approval({ requester: found.requester ?? "-" }),
 ];
 
+type Payment = PurposePayment & { sourceId: string };
+type DaysAgo = (days: number) => string;
+
+const initialPayments = (daysAgo: DaysAgo): Payment[] => [
+  {
+    id: "bk-44",
+    purposeId: "kp-01",
+    purpose: "Seragam olahraga",
+    amount: 2_400_000,
+    sourceId: "bank",
+    sourceLabel: sources[0]!.label,
+    recipient: "Konveksi Berkah",
+    reference: "INV-1182",
+    requester: treasurer,
+    requestedAt: daysAgo(1),
+    status: "pending",
+    rejection: null,
+  },
+  {
+    id: "bk-43",
+    purposeId: "kp-02",
+    purpose: "Buku paket semester",
+    amount: 5_100_000,
+    sourceId: "bank",
+    sourceLabel: sources[0]!.label,
+    recipient: "Toko Buku Cahaya",
+    reference: "NT-0917",
+    requester: treasurer,
+    requestedAt: daysAgo(12),
+    status: "paid",
+    rejection: null,
+  },
+];
+
+const initialCorrections = (daysAgo: DaysAgo): Correction[] => [
+  {
+    kind: "correction",
+    id: "kr-07",
+    student: "Fikri Maulana",
+    className: "4B",
+    receiptNumber: "TB-0821",
+    before: 50_000,
+    after: 5_000,
+    reason: "Salah ketik nol, uang di amplop lima ribu.",
+    requester: "Hana Prameswari",
+    requestedByViewer: false,
+    requestedAt: daysAgo(2),
+    version: 1,
+  },
+];
+
+const deduction = (
+  sequence: number,
+  account: ReturnType<typeof demoAccounts>[number],
+  purposeName: string,
+  amount: number,
+  status: DeskStatus,
+  requestedAt: string,
+  requestedByViewer = false,
+): DeskRequest => ({
+  kind: "deduction",
+  id: `demo-${sequence}`,
+  studentId: account.studentId,
+  accountId: account.accountId,
+  student: account.name,
+  className: account.className,
+  amount,
+  balance: account.balance,
+  purpose: purposeName,
+  sourceLabel: null,
+  requester: treasurer,
+  requestedByViewer,
+  requestedAt,
+  expiresAt: new Date(new Date(requestedAt).getTime() + 14 * 86_400_000).toISOString(),
+  status,
+  receiptNumber: status === "approved" ? receiptOf(sequence) : null,
+  note: null,
+  cancelReason: null,
+  version: 1,
+});
+
+const initialDeductions = (
+  byName: (name: string) => ReturnType<typeof demoAccounts>[number],
+  purposeName: (id: string) => string,
+  daysAgo: DaysAgo,
+): DeskRequest[] => [
+  deduction(232, byName("Salsa Ramadhani"), purposeName("kp-01"), 125_000, "pending", daysAgo(3)),
+  deduction(231, byName("Fikri Maulana"), purposeName("kp-01"), 125_000, "pending", daysAgo(3)),
+  deduction(228, byName("Bima Pratama"), purposeName("kp-03"), 75_000, "declined", daysAgo(5)),
+];
+
+const paymentItem = (item: Payment, held: number | null): ApprovalItem => ({
+  ...item,
+  kind: "payment",
+  held,
+  requestedByViewer: false,
+  version: 1,
+});
+
+/** Everything the principal still decides, oldest first. */
+function waiting({
+  payments,
+  purposes,
+  corrections,
+  purposeAskedAt,
+}: {
+  payments: Payment[];
+  purposes: SavingsPurpose[];
+  corrections: Correction[];
+  purposeAskedAt: string;
+}): ApprovalItem[] {
+  const held = (id: string) => purposes.find((item) => item.id === id)?.held ?? null;
+  return [
+    ...payments
+      .filter((item) => item.status === "pending")
+      .map((item) => paymentItem(item, held(item.purposeId))),
+    ...purposes.flatMap((item) =>
+      item.pending
+        ? [
+            {
+              kind: "purpose" as const,
+              id: item.id,
+              action: item.pending,
+              name: item.name,
+              maxAmount: item.maxAmount,
+              uses: item.uses,
+              held: item.held,
+              requester: item.proposer,
+              requestedByViewer: false,
+              requestedAt: purposeAskedAt,
+              version: item.version,
+            },
+          ]
+        : [],
+    ),
+    ...corrections,
+  ].toSorted((a, b) => a.requestedAt.localeCompare(b.requestedAt));
+}
+
+const newPayment = (
+  sequence: number,
+  input: Parameters<PurposePaymentRepository["create"]>[0],
+  purposeName: string,
+  at: Date,
+): Payment => ({
+  id: `bk-${String(sequence)}`,
+  purposeId: input.purposeId,
+  purpose: purposeName,
+  amount: input.amount,
+  sourceId: input.paidFromAccountId,
+  sourceLabel: sources.find((item) => item.id === input.paidFromAccountId)?.label ?? null,
+  recipient: input.recipient,
+  reference: input.reference,
+  requester: treasurer,
+  requestedAt: at.toISOString(),
+  status: "pending",
+  rejection: null,
+});
+
+const settled = (item: Payment, approve: boolean, reason: string | null): Payment => ({
+  ...item,
+  status: approve ? "paid" : "rejected",
+  rejection: reason,
+});
+
+const withClass = <T extends { className: string }>(account: T) => ({
+  ...account,
+  classId: account.className,
+});
+
 /** One unit's purposes, deductions, payments and corrections. They share state, so a decision shows everywhere. */
 function unitState(now: () => Date) {
   const accounts = demoAccounts();
   const daysAgo = (days: number) => new Date(now().getTime() - days * 86_400_000).toISOString();
   let purposes = initialPurposes();
-  let payments: (PurposePayment & { sourceId: string })[] = [
-    {
-      id: "bk-44",
-      purposeId: "kp-01",
-      purpose: "Seragam olahraga",
-      amount: 2_400_000,
-      sourceId: "bank",
-      sourceLabel: sources[0]!.label,
-      recipient: "Konveksi Berkah",
-      reference: "INV-1182",
-      requester: treasurer,
-      requestedAt: daysAgo(1),
-      status: "pending",
-      rejection: null,
-    },
-    {
-      id: "bk-43",
-      purposeId: "kp-02",
-      purpose: "Buku paket semester",
-      amount: 5_100_000,
-      sourceId: "bank",
-      sourceLabel: sources[0]!.label,
-      recipient: "Toko Buku Cahaya",
-      reference: "NT-0917",
-      requester: treasurer,
-      requestedAt: daysAgo(12),
-      status: "paid",
-      rejection: null,
-    },
-  ];
-  let corrections: Correction[] = [
-    {
-      kind: "correction",
-      id: "kr-07",
-      student: "Fikri Maulana",
-      className: "4B",
-      receiptNumber: "TB-0821",
-      before: 50_000,
-      after: 5_000,
-      reason: "Salah ketik nol, uang di amplop lima ribu.",
-      requester: "Hana Prameswari",
-      requestedByViewer: false,
-      requestedAt: daysAgo(2),
-      version: 1,
-    },
-  ];
+  let payments = initialPayments(daysAgo);
+  let corrections = initialCorrections(daysAgo);
   const purposeById = (id: string) => {
     const found = purposes.find((item) => item.id === id);
     if (!found) throw problem(404, m.error_unexpected(), "not-found");
@@ -129,43 +255,10 @@ function unitState(now: () => Date) {
     return next;
   };
 
-  const row = (
-    sequence: number,
-    account: (typeof accounts)[number],
-    purposeId: string,
-    amount: number,
-    status: DeskStatus,
-    requestedAt: string,
-    requestedByViewer = false,
-  ): DeskRequest => ({
-    kind: "deduction",
-    id: `demo-${sequence}`,
-    studentId: account.studentId,
-    accountId: account.accountId,
-    student: account.name,
-    className: account.className,
-    amount,
-    balance: account.balance,
-    purpose: purposeById(purposeId).name,
-    sourceLabel: null,
-    requester: treasurer,
-    requestedByViewer,
-    requestedAt,
-    expiresAt: new Date(new Date(requestedAt).getTime() + 14 * 86_400_000).toISOString(),
-    status,
-    receiptNumber: status === "approved" ? receiptOf(sequence) : null,
-    note: null,
-    cancelReason: null,
-    version: 1,
-  });
   const byName = (name: string) => accounts.find((item) => item.name === name)!;
   const desk = deskRows({
     accounts,
-    rows: [
-      row(232, byName("Salsa Ramadhani"), "kp-01", 125_000, "pending", daysAgo(3)),
-      row(231, byName("Fikri Maulana"), "kp-01", 125_000, "pending", daysAgo(3)),
-      row(228, byName("Bima Pratama"), "kp-03", 75_000, "declined", daysAgo(5)),
-    ],
+    rows: initialDeductions(byName, (id) => purposeById(id).name, daysAgo),
     receiptNumber: (item) => receiptOf(Number(item.id.split("-")[1])),
     receiptLines,
     onApproved(item) {
@@ -177,14 +270,13 @@ function unitState(now: () => Date) {
 
   return {
     desk,
-    deductionAccounts: (): DeductionAccount[] =>
-      accounts.map((account) => ({ ...account, classId: account.className })),
+    deductionAccounts: (): DeductionAccount[] => accounts.map(withClass),
     purposes: () =>
       purposes.toSorted((a, b) => a.name.localeCompare(b.name, "id") || a.id.localeCompare(b.id)),
     payments: () => payments,
     deduct(input: CreateDeductionsInput) {
       const chosen = accounts
-        .map((account) => ({ ...account, classId: account.className }))
+        .map(withClass)
         .filter((account) =>
           "classGroupId" in input
             ? account.classId === input.classGroupId
@@ -196,10 +288,10 @@ function unitState(now: () => Date) {
         throw problem(422, m.error_unexpected(), "validation-failed");
       desk.add(
         charged.map((account) => {
-          const created = row(
+          const created = deduction(
             sequence,
             byName(account.name),
-            input.purposeId,
+            purposeById(input.purposeId).name,
             input.amount,
             "pending",
             now().toISOString(),
@@ -234,56 +326,11 @@ function unitState(now: () => Date) {
       save(id, { pending: action, proposedByViewer: true }),
     pay(input: Parameters<PurposePaymentRepository["create"]>[0]) {
       payments = [
-        {
-          id: `bk-${String(43 + payments.length)}`,
-          purposeId: input.purposeId,
-          purpose: purposeById(input.purposeId).name,
-          amount: input.amount,
-          sourceId: input.paidFromAccountId,
-          sourceLabel: sources.find((item) => item.id === input.paidFromAccountId)?.label ?? null,
-          recipient: input.recipient,
-          reference: input.reference,
-          requester: treasurer,
-          requestedAt: now().toISOString(),
-          status: "pending",
-          rejection: null,
-        },
+        newPayment(43 + payments.length, input, purposeById(input.purposeId).name, now()),
         ...payments,
       ];
     },
-    approvals(): ApprovalItem[] {
-      return [
-        ...payments
-          .filter((item) => item.status === "pending")
-          .map((item) => ({
-            ...item,
-            kind: "payment" as const,
-            held: purposeById(item.purposeId).held,
-            requestedByViewer: false,
-            version: 1,
-          })),
-        ...purposes.flatMap((item) =>
-          item.pending
-            ? [
-                {
-                  kind: "purpose" as const,
-                  id: item.id,
-                  action: item.pending,
-                  name: item.name,
-                  maxAmount: item.maxAmount,
-                  uses: item.uses,
-                  held: item.held,
-                  requester: item.proposer,
-                  requestedByViewer: false,
-                  requestedAt: daysAgo(4),
-                  version: item.version,
-                },
-              ]
-            : [],
-        ),
-        ...corrections,
-      ].toSorted((a, b) => a.requestedAt.localeCompare(b.requestedAt));
-    },
+    approvals: () => waiting({ payments, purposes, corrections, purposeAskedAt: daysAgo(4) }),
     decide(item: ApprovalItem, approve: boolean, reason: string | null) {
       if (item.kind === "correction") {
         corrections = corrections.filter((entry) => entry.id !== item.id);
@@ -305,9 +352,7 @@ function unitState(now: () => Date) {
         throw problem(422, m.approval_payment_short(), "exceeds-payable");
       if (approve) save(paid.purposeId, { held: (held ?? 0) - paid.amount });
       payments = payments.map((entry) =>
-        entry.id === item.id
-          ? { ...entry, status: approve ? "paid" : "rejected", rejection: reason }
-          : entry,
+        entry.id === item.id ? settled(entry, approve, reason) : entry,
       );
     },
   };

@@ -106,53 +106,76 @@ export function FileDrop({
       {files.length > 0 && (
         <ul className="flex flex-col gap-1.5">
           {files.map((file, index) => (
-            <li
+            <ChosenFile
               key={`${file.name}-${String(file.size)}-${String(file.lastModified)}-${String(index)}`}
-              className={cn(
-                "flex items-center gap-3 rounded-lg bg-card p-2 text-sm ring-hairline transition-[opacity,transform,background-color] duration-200 motion-reduce:transition-none starting:translate-y-1 starting:opacity-0",
-                single && over && "bg-primary-soft",
-              )}
-            >
-              <span
-                aria-hidden
-                className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-subtle text-xs font-semibold text-muted-foreground"
-              >
-                {file.type.startsWith("image/") ? (
-                  <FileImage file={file} alt="" className="size-full object-cover" />
-                ) : (
-                  fileKind(file.name)
-                )}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium" title={file.name}>
-                  {file.name}
-                </span>
-                <span className="block text-xs text-muted-foreground tabular">
-                  {fileSize(file.size)}
-                </span>
-              </span>
-              {single && (
-                <Button variant="ghost" disabled={disabled} onClick={open}>
-                  {m.file_drop_replace()}
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={m.file_drop_remove({ name: file.name })}
-                disabled={disabled}
-                onClick={() => {
-                  setRefused(undefined);
-                  onFiles(files.filter((_, at) => at !== index));
-                }}
-              >
-                <XMarkIcon aria-hidden />
-              </Button>
-            </li>
+              file={file}
+              over={single && over}
+              disabled={disabled}
+              onReplace={single ? open : undefined}
+              onRemove={() => {
+                setRefused(undefined);
+                onFiles(files.filter((_, at) => at !== index));
+              }}
+            />
           ))}
         </ul>
       )}
     </div>
+  );
+}
+
+function ChosenFile({
+  file,
+  over,
+  disabled,
+  onReplace,
+  onRemove,
+}: {
+  file: File;
+  over: boolean;
+  disabled: boolean;
+  /** Only when a single file is asked for: a new choice takes its place. */
+  onReplace: (() => void) | undefined;
+  onRemove: () => void;
+}) {
+  return (
+    <li
+      className={cn(
+        "flex items-center gap-3 rounded-lg bg-card p-2 text-sm ring-hairline transition-[opacity,transform,background-color] duration-200 motion-reduce:transition-none starting:translate-y-1 starting:opacity-0",
+        over && "bg-primary-soft",
+      )}
+    >
+      <span
+        aria-hidden
+        className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md bg-subtle text-xs font-semibold text-muted-foreground"
+      >
+        {file.type.startsWith("image/") ? (
+          <FileImage file={file} alt="" className="size-full object-cover" />
+        ) : (
+          fileKind(file.name)
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium" title={file.name}>
+          {file.name}
+        </span>
+        <span className="block text-xs text-muted-foreground tabular">{fileSize(file.size)}</span>
+      </span>
+      {onReplace && (
+        <Button variant="ghost" disabled={disabled} onClick={onReplace}>
+          {m.file_drop_replace()}
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={m.file_drop_remove({ name: file.name })}
+        disabled={disabled}
+        onClick={onRemove}
+      >
+        <XMarkIcon aria-hidden />
+      </Button>
+    </li>
   );
 }
 

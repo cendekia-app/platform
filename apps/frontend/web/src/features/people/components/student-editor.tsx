@@ -176,11 +176,7 @@ function Editor({ unit, can, close, data, setBusy, setDirty, cancel, reload }: E
             }}
           />
         )}
-        {mutation.error && !duplicate && (
-          <div ref={reveal} className="mt-4">
-            <Notice tone="danger" title={studentProblem(mutation.error)} />
-          </div>
-        )}
+        {mutation.error && !duplicate && <Refusal error={mutation.error} />}
       </SheetBody>
       <SheetFooter>
         <Button variant="ghost" disabled={pending} onClick={cancel}>
@@ -211,6 +207,14 @@ function Editor({ unit, can, close, data, setBusy, setDirty, cancel, reload }: E
         )}
       </SheetFooter>
     </>
+  );
+}
+
+function Refusal({ error }: { error: Error }) {
+  return (
+    <div ref={reveal} className="mt-4">
+      <Notice tone="danger" title={studentProblem(error)} />
+    </div>
   );
 }
 
