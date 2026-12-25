@@ -96,6 +96,7 @@ for (const width of [360, 1280]) {
       expect(taken.status(), await taken.text()).toBe(200);
     }
     await family.goto(`/daftar/${address}`);
+    await family.getByRole("radio", { name: new RegExp(wave) }).click();
     await expect(family.getByText(/anak Anda mengikuti: .*Tes tertulis/)).toBeVisible();
 
     // The office plans one session that a single family may choose, and one it fills itself.
