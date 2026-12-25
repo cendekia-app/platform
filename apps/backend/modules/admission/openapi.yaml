@@ -191,7 +191,7 @@ components:
           type: string
         documentsSeen:
           format: int64
-          maximum: 6
+          maximum: 22
           minimum: 0
           type: integer
         erased:
@@ -253,9 +253,25 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
         status:
           enum:
@@ -347,9 +363,25 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
         guardian:
           $ref: "#/components/schemas/ApplicantGuardian"
@@ -402,7 +434,7 @@ components:
           type: string
         documentsSeen:
           format: int64
-          maximum: 6
+          maximum: 22
           minimum: 0
           type: integer
         erased:
@@ -475,6 +507,27 @@ components:
         - erased
         - version
       type: object
+    AskedField:
+      additionalProperties: false
+      description: A question of the catalogue in a wave.
+      properties:
+        field:
+          maxLength: 40
+          pattern: ^[a-z0-9_]+$
+          type: string
+        later:
+          description: Asked once the family has a seat instead of at registration.
+          type: boolean
+        part:
+          maxLength: 30
+          pattern: ^[a-z_]+$
+          type: string
+        required:
+          type: boolean
+      required:
+        - part
+        - field
+      type: object
     CentralPage:
       additionalProperties: false
       description: The foundation's page for families.
@@ -496,6 +549,323 @@ components:
         - address
         - name
         - published
+      type: object
+    FormAnswer:
+      additionalProperties: false
+      description: What was filled in for one question.
+      properties:
+        key:
+          maxLength: 40
+          pattern: ^[a-z0-9_]+$
+          type: string
+        value:
+          description: A choice by its key, a date as YYYY-MM-DD.
+          maxLength: 1000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+      required:
+        - key
+        - value
+      type: object
+    FormAnswers:
+      additionalProperties: false
+      description: What a family wrote.
+      properties:
+        missing:
+          description: Required questions of registration without an answer, as part.field.
+          items:
+            maxLength: 80
+            pattern: ^[a-z_]+\.[a-z0-9_]+$
+            type: string
+          maxItems: 400
+          type: array
+        sections:
+          items:
+            $ref: "#/components/schemas/FormSection"
+          maxItems: 20
+          type: array
+        version:
+          description: Of the application or the online form.
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - sections
+        - missing
+        - version
+      type: object
+    FormCatalogue:
+      additionalProperties: false
+      description: What a wave may ask.
+      properties:
+        parts:
+          description: Every question a wave may ask, in the order of the form.
+          items:
+            $ref: "#/components/schemas/FormSection"
+          maxItems: 20
+          type: array
+        presets:
+          description: The usual forms per kind of school.
+          items:
+            $ref: "#/components/schemas/FormPreset"
+          maxItems: 20
+          type: array
+      required:
+        - parts
+        - presets
+      type: object
+    FormField:
+      additionalProperties: false
+      description: One question.
+      properties:
+        choices:
+          description: Empty for other kinds.
+          items:
+            $ref: "#/components/schemas/FormOption"
+          maxItems: 40
+          type: array
+        key:
+          maxLength: 40
+          pattern: ^[a-z0-9_]+$
+          type: string
+        kind:
+          enum:
+            - line
+            - text
+            - number
+            - date
+            - choice
+            - digits
+            - phone
+          maxLength: 6
+          type: string
+        label:
+          description: Indonesian text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        labelEn:
+          description: English text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        later:
+          description: Asked once the family has a seat.
+          type: boolean
+        max:
+          description: Highest number, or the longest text or digits. 0 where it does not apply.
+          format: int32
+          maximum: 100000
+          minimum: 0
+          type: integer
+        min:
+          description: Lowest number, or fewest digits.
+          format: int32
+          maximum: 100000
+          minimum: 0
+          type: integer
+        required:
+          type: boolean
+      required:
+        - key
+        - kind
+        - label
+        - labelEn
+        - choices
+        - min
+        - max
+        - later
+        - required
+      type: object
+    FormOption:
+      additionalProperties: false
+      description: One answer to pick.
+      properties:
+        key:
+          description: What to send.
+          maxLength: 40
+          pattern: ^[a-z0-9_]+$
+          type: string
+        label:
+          description: Indonesian text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        labelEn:
+          description: English text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - key
+        - label
+        - labelEn
+      type: object
+    FormPlan:
+      additionalProperties: false
+      description: What a wave asks beside the child and the guardian.
+      properties:
+        asks:
+          items:
+            $ref: "#/components/schemas/AskedField"
+          maxItems: 200
+          type: array
+        ownPapers:
+          description: Papers the school names itself. A wave asks for them as own_a, own_b and so on.
+          items:
+            maxLength: 120
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+          maxItems: 5
+          type: array
+        questions:
+          items:
+            $ref: "#/components/schemas/SchoolQuestion"
+          maxItems: 20
+          type: array
+      required:
+        - asks
+        - questions
+        - ownPapers
+      type: object
+    FormPreset:
+      additionalProperties: false
+      description: The usual form of a kind of school.
+      properties:
+        documents:
+          items:
+            enum:
+              - birth_certificate
+              - family_card
+              - guardian_identity
+              - report_card
+              - graduation_letter
+              - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
+            maxLength: 20
+            type: string
+          maxItems: 22
+          type: array
+        form:
+          $ref: "#/components/schemas/FormPlan"
+        key:
+          enum:
+            - preschool
+            - primary
+            - lower_secondary
+            - upper_secondary
+            - vocational
+            - boarding
+            - diniyah
+            - non_formal
+            - inclusive
+            - international
+          maxLength: 15
+          type: string
+        laterDocuments:
+          items:
+            enum:
+              - birth_certificate
+              - family_card
+              - guardian_identity
+              - report_card
+              - graduation_letter
+              - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
+            maxLength: 20
+            type: string
+          maxItems: 22
+          type: array
+        suggested:
+          description: The usual form for the level of this school.
+          type: boolean
+      required:
+        - key
+        - suggested
+        - form
+        - documents
+        - laterDocuments
+      type: object
+    FormSection:
+      additionalProperties: false
+      description: One part of a form with its answers.
+      properties:
+        agreed:
+          type: boolean
+        answers:
+          items:
+            $ref: "#/components/schemas/FormAnswer"
+          maxItems: 60
+          type: array
+        fields:
+          items:
+            $ref: "#/components/schemas/FormField"
+          maxItems: 60
+          type: array
+        hidden:
+          description: The answers were left out of this response.
+          type: boolean
+        key:
+          maxLength: 30
+          pattern: ^[a-z_]+$
+          type: string
+        label:
+          description: Indonesian text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        labelEn:
+          description: English text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        needsAgreement:
+          description: The guardian agrees to the use of this part before it is kept.
+          type: boolean
+        sensitive:
+          description: Health, income, document numbers or arrival. The office opens it with a permission of its own.
+          type: boolean
+      required:
+        - key
+        - label
+        - labelEn
+        - sensitive
+        - needsAgreement
+        - agreed
+        - hidden
+        - fields
+        - answers
       type: object
     FoundationAdmissions:
       additionalProperties: false
@@ -640,14 +1010,33 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
         endsOn:
           format: date
           maxLength: 10
           type: string
+        form:
+          $ref: "#/components/schemas/FormPlan"
+          description: Empty means only the child and the guardian.
         freeSeats:
           description: Seats nobody was offered, accepted or enrolled in.
           format: int32
@@ -666,6 +1055,48 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        information:
+          description: What families read about the wave, such as costs and contact.
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        language:
+          description: Of the questions.
+          enum:
+            - id
+            - en
+          maxLength: 2
+          type: string
+        laterDocuments:
+          description: Papers asked once the family has a seat.
+          items:
+            enum:
+              - birth_certificate
+              - family_card
+              - guardian_identity
+              - report_card
+              - graduation_letter
+              - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
+            maxLength: 20
+            type: string
+          maxItems: 22
+          type: array
         made:
           $ref: "#/components/schemas/Handled"
         name:
@@ -711,6 +1142,11 @@ components:
         takesApplicants:
           description: The wave is open and today is one of its days.
           type: boolean
+        track:
+          description: Name of the track. Waves with one name, year and grade level stand together.
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         version:
           format: int32
           maximum: 2147483647
@@ -815,18 +1251,79 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
         endsOn:
           format: date
           maxLength: 10
           type: string
+        form:
+          $ref: "#/components/schemas/FormPlan"
+          description: Empty means only the child and the guardian.
         gradeLevelId:
           format: uuid
           maxLength: 36
           type: string
+        information:
+          description: What families read about the wave, such as costs and contact.
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        language:
+          description: Of the questions.
+          enum:
+            - id
+            - en
+          maxLength: 2
+          type: string
+        laterDocuments:
+          description: Papers asked once the family has a seat.
+          items:
+            enum:
+              - birth_certificate
+              - family_card
+              - guardian_identity
+              - report_card
+              - graduation_letter
+              - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
+            maxLength: 20
+            type: string
+          maxItems: 22
+          type: array
         name:
           maxLength: 80
           minLength: 1
@@ -855,6 +1352,11 @@ components:
           maximum: 2000
           minimum: 1
           type: integer
+        track:
+          description: Name of the track. Waves with one name, year and grade level stand together.
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
       required:
         - name
         - schoolYearId
@@ -895,9 +1397,25 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
         guardian:
           $ref: "#/components/schemas/ApplicantGuardian"
@@ -976,9 +1494,25 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
         birthDate:
           format: date
@@ -1006,12 +1540,20 @@ components:
         links:
           items:
             $ref: "#/components/schemas/OnlineFormPhoto"
-          maxItems: 6
+          maxItems: 22
           type: array
         name:
           maxLength: 150
           pattern: ^[^\x00-\x1f]*$
           type: string
+        ownPapers:
+          description: Names of own_a, own_b and so on.
+          items:
+            maxLength: 120
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+          maxItems: 5
+          type: array
         photos:
           description: Documents with a photo.
           items:
@@ -1022,9 +1564,25 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
         possibleDouble:
           description: Another application or form of the school names the same child for this year.
@@ -1054,6 +1612,7 @@ components:
       required:
         - intakeId
         - asked
+        - ownPapers
         - links
         - possibleDouble
         - id
@@ -1076,6 +1635,22 @@ components:
             - report_card
             - graduation_letter
             - photo
+            - diploma
+            - transfer_letter
+            - achievement
+            - aid_card
+            - immunisation
+            - health_letter
+            - expert_letter
+            - conduct_letter
+            - baptism
+            - passport
+            - stay_permit
+            - own_a
+            - own_b
+            - own_c
+            - own_d
+            - own_e
           maxLength: 20
           type: string
         url:
@@ -1125,9 +1700,25 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
         reason:
           description: What the school wrote to the family.
@@ -1470,9 +2061,25 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
         endsOn:
           format: date
@@ -1486,10 +2093,30 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        information:
+          description: What the school tells families.
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        language:
+          description: Of the questions.
+          enum:
+            - id
+            - en
+          maxLength: 2
+          type: string
         name:
           maxLength: 80
           pattern: ^[^\x00-\x1f]*$
           type: string
+        ownPapers:
+          description: Names of own_a, own_b and so on.
+          items:
+            maxLength: 120
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+          maxItems: 5
+          type: array
         ownPupils:
           description: Only for pupils of the foundation.
           type: boolean
@@ -1505,6 +2132,10 @@ components:
           maxLength: 9
           pattern: ^[0-9]{4}/[0-9]{4}$
           type: string
+        track:
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
       required:
         - schoolId
         - schoolName
@@ -1514,6 +2145,8 @@ components:
         - schoolYear
         - gradeLevel
         - endsOn
+        - language
+        - ownPapers
         - documents
       type: object
     OnwardWaves:
@@ -1542,9 +2175,25 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
         endsOn:
           format: date
@@ -1558,13 +2207,37 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        information:
+          description: What the school tells families.
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        language:
+          description: Of the questions.
+          enum:
+            - id
+            - en
+          maxLength: 2
+          type: string
         name:
           maxLength: 80
           pattern: ^[^\x00-\x1f]*$
           type: string
+        ownPapers:
+          description: Names of own_a, own_b and so on.
+          items:
+            maxLength: 120
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+          maxItems: 5
+          type: array
         schoolYear:
           maxLength: 9
           pattern: ^[0-9]{4}/[0-9]{4}$
+          type: string
+        track:
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
           type: string
       required:
         - id
@@ -1572,6 +2245,8 @@ components:
         - schoolYear
         - gradeLevel
         - endsOn
+        - language
+        - ownPapers
         - documents
       type: object
     OwnAnswer:
@@ -1596,6 +2271,14 @@ components:
           $ref: "#/components/schemas/ApplicantChild"
         guardian:
           $ref: "#/components/schemas/ApplicantGuardian"
+        missing:
+          description: Required questions without an answer, as part.field.
+          items:
+            maxLength: 80
+            pattern: ^[a-z_]+\.[a-z0-9_]+$
+            type: string
+          maxItems: 400
+          type: array
         offerUntil:
           description: Last day to take the seat.
           format: date
@@ -1611,9 +2294,25 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
         reason:
           description: What the school wrote.
@@ -1629,12 +2328,19 @@ components:
           maxLength: 200
           pattern: ^[^\x00-\x1f]*$
           type: string
+        sections:
+          description: What the school asks beside the child and the guardian, with what the family wrote.
+          items:
+            $ref: "#/components/schemas/FormSection"
+          maxItems: 20
+          type: array
         sentAt:
           format: date-time
           type: string
         state:
-          description: "waiting: the office has not looked yet. returned: the family has to correct the form. From registered on it is the state of the application."
+          description: "draft: the family has not sent the form yet. waiting: the office has not looked yet. returned: the family has to correct the form. From registered on it is the state of the application."
           enum:
+            - draft
             - waiting
             - returned
             - refused
@@ -1657,6 +2363,8 @@ components:
         - sentAt
         - child
         - guardian
+        - sections
+        - missing
         - photos
       type: object
     OwnDetails:
@@ -1670,6 +2378,22 @@ components:
       required:
         - child
         - guardian
+      type: object
+    PartAnswers:
+      additionalProperties: false
+      description: The answers of one part.
+      properties:
+        agreed:
+          description: The guardian agrees to the use of a part about health or income.
+          type: boolean
+        answers:
+          description: Every answer of the part. A question left out becomes empty.
+          items:
+            $ref: "#/components/schemas/FormAnswer"
+          maxItems: 60
+          type: array
+      required:
+        - answers
       type: object
     PhotoUpload:
       additionalProperties: false
@@ -1797,6 +2521,40 @@ components:
         - address
         - waves
       type: object
+    SchoolQuestion:
+      additionalProperties: false
+      description: A question the school wrote itself.
+      properties:
+        choices:
+          description: At least two for a choice.
+          items:
+            maxLength: 120
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+          maxItems: 30
+          type: array
+        kind:
+          enum:
+            - line
+            - text
+            - number
+            - date
+            - choice
+          maxLength: 6
+          type: string
+        label:
+          maxLength: 120
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        later:
+          type: boolean
+        required:
+          type: boolean
+      required:
+        - kind
+        - label
+      type: object
     Selection:
       additionalProperties: false
       description: A proposal to decide a wave, and its outcome.
@@ -1892,7 +2650,7 @@ components:
           type: string
         documentsSeen:
           format: int64
-          maximum: 6
+          maximum: 22
           minimum: 0
           type: integer
         erased:
@@ -1992,9 +2750,25 @@ components:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
-          maxItems: 6
+          maxItems: 22
           type: array
       required:
         - documentsSeen
@@ -2426,6 +3200,273 @@ paths:
       security:
         - clerk: []
       summary: Record that the family re-registered
+      tags:
+        - admission
+      x-permission: admission.application.review
+      x-scope: unit
+  /applications/{applicationId}/answers:
+    get:
+      description: "What the family wrote and what is missing. The read is audited. Problems: admission-off, admission-no-staff-record, admission-unavailable, sensitive-answers."
+      operationId: getApplicationAnswers
+      parameters:
+        - description: Application ID.
+          in: path
+          name: applicationId
+          required: true
+          schema:
+            description: Application ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Also the parts about health, income, document numbers and arrival. Needs people.sensitive_biodata.read and is audited apart.
+          explode: false
+          in: query
+          name: sensitive
+          schema:
+            description: Also the parts about health, income, document numbers and arrival. Needs people.sensitive_biodata.read and is audited apart.
+            type: boolean
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormAnswers"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the form of an application
+      tags:
+        - admission
+      x-permission: admission.application.read
+      x-scope: unit
+  /applications/{applicationId}/answers/{part}:
+    put:
+      description: "The part may stay incomplete. If-Match is the version of the application. Problems: admission-off, admission-no-staff-record, admission-unavailable, version-conflict, application-state, sensitive-answers."
+      operationId: saveApplicationAnswers
+      parameters:
+        - description: Application ID.
+          in: path
+          name: applicationId
+          required: true
+          schema:
+            description: Application ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Part of the form.
+          in: path
+          name: part
+          required: true
+          schema:
+            description: Part of the form.
+            maxLength: 30
+            minLength: 1
+            pattern: ^[a-z_]+$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartAnswers"
+        description: The answers of the part.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormAnswers"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Write one part of a form at the counter
       tags:
         - admission
       x-permission: admission.application.review
@@ -3364,6 +4405,108 @@ paths:
         - admission
       x-permission: admission.onward.respond
       x-scope: child
+  /form-catalogue:
+    get:
+      description: "Every question, and the usual forms per kind of school. Problems: admission-off, admission-no-staff-record, admission-unavailable."
+      operationId: getFormCatalogue
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormCatalogue"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read what a wave may ask
+      tags:
+        - admission
+      x-permission: admission.intake.read
+      x-scope: unit
   /foundation/admissions:
     get:
       description: Waves of the last year in numbers, without names. A school that takes no part is left out.
@@ -5936,7 +7079,7 @@ paths:
       x-public: true
       x-scope: global
     put:
-      description: "Until the office decides. A returned form is sent in again. Public. Problems: rate-limited, admission-unavailable, own-application-not-found, submission-state."
+      description: "Until the office decides. Public. Problems: rate-limited, admission-unavailable, own-application-not-found, submission-state."
       operationId: updateOwnApplication
       parameters:
         - description: The code of the application. A wrong code answers 404.
@@ -6156,6 +7299,127 @@ paths:
       x-permission: admission.own_application.respond
       x-public: true
       x-scope: global
+  /own-application/answers/{part}:
+    put:
+      description: "Until the office decides. A step may stay incomplete until the form is sent. A part about health or income needs the guardian's agreement. Public. Problems: rate-limited, admission-unavailable, own-application-not-found, submission-state, answers-missing."
+      operationId: saveOwnAnswers
+      parameters:
+        - description: The code of the application. A wrong code answers 404.
+          in: header
+          name: X-Application-Code
+          required: true
+          schema:
+            description: The code of the application. A wrong code answers 404.
+            maxLength: 40
+            minLength: 1
+            pattern: ^[0-9A-Za-z -]+$
+            type: string
+        - description: Part of the form.
+          in: path
+          name: part
+          required: true
+          schema:
+            description: Part of the form.
+            maxLength: 30
+            minLength: 1
+            pattern: ^[a-z_]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartAnswers"
+        description: The answers of the part.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnApplication"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - applicationCode: []
+      summary: Save one step of the form
+      tags:
+        - admission
+      x-permission: admission.own_application.update
+      x-public: true
+      x-scope: global
   /own-application/documents/{document}:
     delete:
       description: "Until the office decides. Public. Problems: rate-limited, admission-unavailable, own-application-not-found, submission-state."
@@ -6184,6 +7448,22 @@ paths:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
       responses:
@@ -6302,6 +7582,22 @@ paths:
               - report_card
               - graduation_letter
               - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
             maxLength: 20
             type: string
       requestBody:
@@ -6406,6 +7702,110 @@ paths:
       x-permission: admission.evidence.create
       x-public: true
       x-scope: global
+  /own-application/send:
+    post:
+      description: "The first time while the wave takes applications, and again after the school sent it back. Public. Problems: rate-limited, admission-unavailable, own-application-not-found, submission-state, online-closed, answers-missing."
+      operationId: sendOwnApplication
+      parameters:
+        - description: The code of the application. A wrong code answers 404.
+          in: header
+          name: X-Application-Code
+          required: true
+          schema:
+            description: The code of the application. A wrong code answers 404.
+            maxLength: 40
+            minLength: 1
+            pattern: ^[0-9A-Za-z -]+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnApplication"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - applicationCode: []
+      summary: Send the form to the school
+      tags:
+        - admission
+      x-permission: admission.own_application.update
+      x-public: true
+      x-scope: global
   /pages/{address}:
     get:
       description: "The open waves of a school. Public. Problems: rate-limited, admission-unavailable, page-not-found."
@@ -6506,7 +7906,7 @@ paths:
       x-scope: global
   /pages/{address}/submissions:
     post:
-      description: "Returns the code to follow the application. The answer never says whether the child is known. The same request again returns a new code for the same form. Public. Problems: rate-limited, admission-unavailable, page-not-found, online-closed."
+      description: "Saves the first step as a draft and returns the code to go on with it. The school sees the form once it is sent. The answer never says whether the child is known. The same request again returns a new code for the same form. Public. Problems: rate-limited, admission-unavailable, page-not-found, online-closed."
       operationId: submitApplication
       parameters:
         - description: The last part of the page's web address.
@@ -6619,7 +8019,7 @@ paths:
           description: Service Unavailable
       security:
         - {}
-      summary: Send a family's form
+      summary: Start a family's form
       tags:
         - admission
       x-permission: admission.own_application.create
@@ -6942,6 +8342,124 @@ paths:
       security:
         - clerk: []
       summary: Read one online form
+      tags:
+        - admission
+      x-permission: admission.application.read
+      x-scope: unit
+  /submissions/{submissionId}/answers:
+    get:
+      description: "Before the office takes it in. The read is audited. Problems: admission-off, admission-no-staff-record, admission-unavailable, sensitive-answers."
+      operationId: getSubmissionAnswers
+      parameters:
+        - description: Form ID.
+          in: path
+          name: submissionId
+          required: true
+          schema:
+            description: Form ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Also the parts about health, income, document numbers and arrival. Needs people.sensitive_biodata.read and is audited apart.
+          explode: false
+          in: query
+          name: sensitive
+          schema:
+            description: Also the parts about health, income, document numbers and arrival. Needs people.sensitive_biodata.read and is audited apart.
+            type: boolean
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FormAnswers"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the answers of an online form
       tags:
         - admission
       x-permission: admission.application.read

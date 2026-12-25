@@ -3,11 +3,15 @@ package postgres
 import (
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/export"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	d "github.com/cendekia-app/platform/apps/backend/modules/admission/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
@@ -15,8 +19,18 @@ import (
 func Datasets(contacts people.Admissions) []export.Dataset {
 	return []export.Dataset{
 		{
+			Name: "isian-pendaftaran", Title: "Isian formulir pendaftaran", Tables: []string{"admission.answer"},
+			Open: openAnswerRow(contacts),
+			SQL: `SELECT coalesce(w.submission_id, w.application_id) AS "ID formulir atau pendaftar", w.part AS "Bagian", int2send(w.key_version) || w.ciphertext AS "Isian", jsonb_build_object('name', i.name, 'form', i.form)::text AS "Gelombang", w.agreed_at AS "Disetujui wali pada", w.saved_at AS "Disimpan pada"
+FROM admission.answer w LEFT JOIN admission.submission s ON (s.unit_id, s.id) = (w.unit_id, w.submission_id)
+LEFT JOIN admission.application a ON (a.unit_id, a.id) = (w.unit_id, w.application_id)
+JOIN admission.intake i ON (i.unit_id, i.id) = (w.unit_id, coalesce(s.intake_id, a.intake_id))
+WHERE w.unit_id = tenancy.current_unit() ORDER BY 1, w.part`,
+		},
+		{
 			Name: "gelombang-penerimaan", Title: "Gelombang penerimaan", Tables: []string{"admission.intake"},
-			SQL: `SELECT id AS "ID gelombang", name AS "Nama", school_year_name AS "Tahun ajaran", grade_level_name AS "Tingkat", opens_on AS "Dibuka", ends_on AS "Ditutup", seats AS "Daya tampung", ranking AS "Urutan seleksi", audience AS "Untuk", documents AS "Berkas yang diminta", status AS "Status"
+			Open: openFormRow,
+			SQL: `SELECT id AS "ID gelombang", name AS "Nama", school_year_name AS "Tahun ajaran", grade_level_name AS "Tingkat", opens_on AS "Dibuka", ends_on AS "Ditutup", seats AS "Daya tampung", ranking AS "Urutan seleksi", audience AS "Untuk", track AS "Jalur", documents AS "Berkas saat mendaftar", later_documents AS "Berkas saat daftar ulang", form::text AS "Susunan formulir", language AS "Bahasa formulir", information AS "Keterangan untuk keluarga", status AS "Status"
 FROM admission.intake WHERE unit_id = tenancy.current_unit() ORDER BY opens_on, id`,
 		},
 		{
@@ -83,6 +97,63 @@ func openPhone(contacts people.Admissions) func(context.Context, []any) error {
 			phone = "0" + phone[3:]
 		}
 		row[phoneCell] = phone
+		return nil
+	}
+}
+
+const formCell = 11
+
+// openFormRow writes the form of a wave out as the questions that families read.
+func openFormRow(_ context.Context, row []any) error {
+	text, _ := row[formCell].(string)
+	var f d.Form
+	if err := json.Unmarshal([]byte(text), &f); err != nil {
+		return fmt.Errorf("read the form of a wave: %w", err)
+	}
+	lines := []string{}
+	for _, s := range f.Sections(d.Catalogue(people.BiodataParts())) {
+		for _, q := range s.Fields {
+			when := "saat mendaftar"
+			if s.Later[q.Key] {
+				when = "saat daftar ulang"
+			}
+			if s.Required[q.Key] {
+				when += ", wajib"
+			}
+			lines = append(lines, s.Label+": "+q.Label+" ("+when+")")
+		}
+	}
+	for _, name := range f.OwnPapers {
+		lines = append(lines, "Berkas: "+name)
+	}
+	row[formCell] = strings.Join(lines, "\n")
+	return nil
+}
+
+// openAnswerRow turns a sealed part into lines the school can read, and the wave into its name.
+func openAnswerRow(contacts people.Admissions) func(context.Context, []any) error {
+	return func(ctx context.Context, row []any) error {
+		id, known := row[0].([16]byte)
+		key, _ := row[1].(string)
+		raw, _ := row[2].([]byte)
+		text, _ := row[3].(string)
+		var wave struct {
+			Name string `json:"name"`
+			Form d.Form `json:"form"`
+		}
+		if !known || contacts == nil || len(raw) < 2 || json.Unmarshal([]byte(text), &wave) != nil {
+			return errors.New("admission: the answers cannot be read")
+		}
+		values, err := openAnswers(ctx, Store{People: contacts}, value.ID(id), key, raw[2:], int16(binary.BigEndian.Uint16(raw))) //nolint:gosec // the database stores it as a smallint
+		if err != nil {
+			return err
+		}
+		sections := wave.Form.Sections(d.Catalogue(people.BiodataParts()))
+		at := slices.IndexFunc(sections, func(s d.Section) bool { return s.Key == key })
+		if at < 0 {
+			return errors.New("admission: answers to a part the wave does not ask")
+		}
+		row[1], row[2], row[3] = sections[at].Label, strings.Join(sections[at].Lines(values), "\n"), wave.Name
 		return nil
 	}
 }

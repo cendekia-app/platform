@@ -42,7 +42,7 @@ for (const width of [360, 1280]) {
     await family.goto(`/daftar/${address}`);
     await expect(family.getByRole("heading", { level: 1 })).toContainText("Daftar ke");
     await gallery(family, width, "formulir", true);
-    await family.getByRole("button", { name: "Kirim pendaftaran" }).click();
+    await family.getByRole("button", { name: "Simpan dan lanjut" }).click();
     await expect(family.getByText("Wajib diisi.").first()).toBeVisible();
     await shot(family, width, "3-belum-lengkap", true);
     // A page with one open wave asks nothing about it.
@@ -52,14 +52,39 @@ for (const width of [360, 1280]) {
     await fillFamily(family, child);
     await family.getByRole("checkbox", { name: /Saya wali anak ini/ }).click();
     await shot(family, width, "4-formulir", true);
-    await family.getByRole("button", { name: "Kirim pendaftaran" }).click();
-    await expect(family.getByText("Pendaftaran terkirim")).toBeVisible();
+    await expect(family.getByText("Uang pangkal Rp 1.500.000")).toBeVisible();
+    await next(family);
+    await expect(family.getByText("Langkah pertama tersimpan")).toBeVisible();
     const code = (await family.getByText(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/).textContent())!;
     await shot(family, width, "5-kode");
     await family.getByRole("link", { name: "Lanjutkan pendaftaran" }).click();
 
-    // The family adds the photo the school asks for.
-    await expect(family.getByText("Menunggu diperiksa sekolah")).toBeVisible();
+    // Step by step: a part about health needs its own agreement, and a reload goes on where the family stopped.
+    await expect(family.getByText("Belum dikirim")).toBeVisible();
+    await expect(family.getByText("Langkah 2 dari 5")).toBeVisible();
+    await family.getByLabel("Nama panggilan").fill("Dewi");
+    await shot(family, width, "6a-langkah", true);
+    await gallery(family, width, "langkah", true);
+    await next(family);
+    await family.getByLabel("Kebutuhan khusus").fill("Memakai alat bantu dengar");
+    await next(family);
+    await expect(family.getByRole("alert")).toContainText("menyetujui");
+    await shot(family, width, "6b-persetujuan", true);
+    await family.getByRole("checkbox", { name: /data kesehatan/ }).click();
+    await next(family);
+    await expect(family.getByText("Langkah 4 dari 5")).toBeVisible();
+    await family.reload();
+    await expect(family.getByText("Langkah 4 dari 5")).toBeVisible();
+    await next(family);
+    await expect(family.getByText("Isi dulu sebelum mengirim")).toBeVisible();
+    await expect(family.getByRole("button", { name: "Kirim pendaftaran" })).toBeDisabled();
+    await shot(family, width, "6c-belum-lengkap", true);
+    await family.getByRole("button", { name: "Kembali" }).click();
+    await family.getByRole("combobox", { name: "Pilihan program" }).press("Enter");
+    await family.getByRole("option", { name: "Tahfizh" }).press("Enter");
+    await next(family);
+
+    // The family adds the photo the school asks for and sends the form.
     await expect(family.getByText("1 foto belum ada")).toBeVisible();
     await family.getByLabel("Kartu keluarga", { exact: true }).setInputFiles({
       name: "kartu.png",
@@ -68,6 +93,8 @@ for (const width of [360, 1280]) {
     });
     await expect(family.getByText("Semua foto sudah diterima sekolah.")).toBeVisible();
     await shot(family, width, "6-foto", true);
+    await family.getByRole("button", { name: "Kirim pendaftaran" }).click();
+    await expect(family.getByText("Menunggu diperiksa sekolah")).toBeVisible();
     await gallery(family, width, "pendaftaran", true);
 
     // The office looks at the form and asks for a correction.
@@ -83,6 +110,14 @@ for (const width of [360, 1280]) {
       .poll(() => photo.evaluate((image) => (image as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
     await shot(operator, width, "8-formulir-masuk");
+    await expect(form.getByText("alat bantu dengar")).toHaveCount(0);
+    await form.getByRole("button", { name: "Buka Kesehatan" }).click();
+    await expect(form.getByText("alat bantu dengar")).toBeVisible();
+    await shot(operator, width, "8b-kesehatan");
+    await operator.keyboard.press("Escape");
+    await form.getByRole("button", { name: "Lihat Pertanyaan sekolah" }).click();
+    await expect(form.getByText("Tahfizh")).toBeVisible();
+    await operator.keyboard.press("Escape");
     await gallery(operator, width, "formulir-masuk");
     await form.getByRole("button", { name: "Minta perbaikan" }).click();
     await form.getByLabel("Yang perlu diperbaiki").fill("Tempat lahir belum diisi");
@@ -93,9 +128,12 @@ for (const width of [360, 1280]) {
     await family.reload();
     await expect(family.getByText("Tempat lahir belum diisi")).toBeVisible();
     await shot(family, width, "9-perlu-diperbaiki", true);
-    await family.getByRole("button", { name: "Ubah data" }).click();
-    await family.getByRole("dialog").getByLabel("Tempat lahir").fill("Bandung");
-    await family.getByRole("dialog").getByRole("button", { name: "Kirim lagi" }).click();
+    await family.getByLabel("Tempat lahir").fill("Bandung");
+    for (const step of [2, 3, 4, 5]) {
+      await next(family);
+      await expect(family.getByText(`Langkah ${step} dari 5`)).toBeVisible();
+    }
+    await family.getByRole("button", { name: "Kirim lagi" }).click();
     await expect(family.getByText("Menunggu diperiksa sekolah")).toBeVisible();
 
     // The office takes the form in with the original in hand, and the principal decides.
@@ -184,6 +222,22 @@ async function openWave(
       seats: 1,
       order: "registered",
       documents: ["family_card"],
+      information: "Uang pangkal Rp 1.500.000",
+      form: {
+        asks: [
+          { part: "child", field: "nickname", required: true },
+          { part: "health", field: "needs", required: true },
+        ],
+        questions: [
+          {
+            kind: "choice",
+            label: "Pilihan program",
+            choices: ["Tahfizh", "Reguler"],
+            required: true,
+          },
+        ],
+        ownPapers: [],
+      },
     },
   });
   expect(made.status(), await made.text()).toBe(201);
@@ -194,6 +248,8 @@ async function openWave(
   expect(opened.status(), await opened.text()).toBe(200);
   return id;
 }
+
+const next = (page: Page) => page.getByRole("button", { name: "Simpan dan lanjut" }).click();
 
 async function fillFamily(page: Page, child: string) {
   await page.getByRole("textbox", { name: "Nama lengkap" }).first().fill(child);

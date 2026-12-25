@@ -11,6 +11,7 @@ import { toast } from "sonner";
 
 import { errorMessage, refusalOf } from "~/api/errors";
 import { Facts } from "~/components/display/fact-list";
+import { AnswerParts } from "~/components/forms/answer-parts";
 import { Failure, FormDialog } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 import { admissionCode, followLink } from "~/lib/admission-paths";
@@ -19,7 +20,9 @@ import { ownMoves, standingOf } from "~/lib/admission-standing";
 import { ownApplicationApi } from "../hooks/own-application-api";
 import { familyFacts } from "../model/family-facts";
 import { familyForm } from "../model/form";
+import { waveName } from "../model/intake";
 import { FamilyFields } from "./family-fields";
+import { OwnSteps } from "./own-steps";
 import { PhotoList } from "./photo-list";
 import { PublicFailure, PublicPage } from "./public-page";
 import { WithdrawDialog } from "./withdraw-dialog";
@@ -116,17 +119,13 @@ function Followed({ code, own, onChanged, onLeave }: Followable & { onLeave: () 
     send: () => ownApplicationApi.answer(code, "accept"),
     done: saved(m.apply_seat_taken()),
   });
-  const again = useCommand<void, OwnApplication>({
-    send: () => ownApplicationApi.correct(code, { child: own.child, guardian: own.guardian }),
-    done: saved(m.apply_sent_again()),
-  });
   const standing = standingOf(own);
   const moves = ownMoves(own);
   const { wave } = own;
   return (
     <PublicPage
       title={own.child.name}
-      description={`${own.schoolName}, ${wave.name}. ${m.adm_grade_year({ grade: wave.gradeLevel, year: wave.schoolYear })}`}
+      description={`${own.schoolName}, ${waveName(wave)}. ${m.adm_grade_year({ grade: wave.gradeLevel, year: wave.schoolYear })}`}
     >
       <section className="flex flex-col items-start gap-3 rounded-xl bg-subtle p-4">
         <Badge tone={standing.tone}>{standing.title}</Badge>
@@ -136,26 +135,41 @@ function Followed({ code, own, onChanged, onLeave }: Followable & { onLeave: () 
             {m.apply_take_seat()}
           </Button>
         )}
-        {moves.sendAgain && (
-          <>
-            <p className="text-sm text-muted-foreground">{m.apply_returned_about()}</p>
-            <Button variant="primary" loading={again.busy} onClick={() => again.run()}>
-              {m.apply_send_again()}
-            </Button>
-          </>
+        {own.state === "returned" && (
+          <p className="text-sm text-muted-foreground">{m.apply_returned_about()}</p>
         )}
-        <Failure text={accept.failure ?? again.failure} />
+        <Failure text={accept.failure} />
       </section>
-      {moves.correct && wave.documents.length > 0 && (
-        <PhotoList code={code} own={own} onChanged={onChanged} />
+      {moves.fill ? (
+        <OwnSteps
+          code={code}
+          own={own}
+          onChanged={onChanged}
+          onSent={saved(own.state === "returned" ? m.apply_sent_again() : m.apply_sent())}
+        />
+      ) : (
+        <>
+          {moves.correct && wave.documents.length > 0 && (
+            <PhotoList code={code} own={own} onChanged={onChanged} />
+          )}
+          <section className="flex min-w-0 flex-col gap-1">
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-md font-semibold">{m.apply_details()}</h2>
+              {moves.correct && <Button onClick={() => ask("correct")}>{m.adm_edit()}</Button>}
+            </div>
+            <Facts items={familyFacts(own)} />
+            <AnswerParts
+              parts={own.sections}
+              writes={() => moves.correct}
+              save={({ key }, answers, agreed) =>
+                ownApplicationApi.saveAnswers(code, key, { answers, agreed })
+              }
+              onSaved={onChanged}
+              explain={errorMessage}
+            />
+          </section>
+        </>
       )}
-      <section className="flex min-w-0 flex-col gap-1">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-md font-semibold">{m.apply_details()}</h2>
-          {moves.correct && <Button onClick={() => ask("correct")}>{m.adm_edit()}</Button>}
-        </div>
-        <Facts items={familyFacts(own)} />
-      </section>
       <div className="flex flex-wrap justify-between gap-2 border-t pt-5">
         <Button variant="ghost" onClick={onLeave}>
           {m.apply_other_code()}
@@ -170,9 +184,9 @@ function Followed({ code, own, onChanged, onLeave }: Followable & { onLeave: () 
         <FormDialog
           wide
           title={m.adm_edit()}
-          submit={own.state === "returned" ? m.apply_send_again() : m.adm_save()}
+          submit={m.adm_save()}
           send={async (_, form) => ownApplicationApi.correct(code, familyForm(form))}
-          onSaved={saved(own.state === "returned" ? m.apply_sent_again() : m.adm_saved())}
+          onSaved={saved(m.adm_saved())}
           onClose={() => ask(undefined)}
         >
           {(errors, changed) => <FamilyFields family={own} errors={errors} changed={changed} />}

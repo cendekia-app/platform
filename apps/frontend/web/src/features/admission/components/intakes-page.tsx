@@ -22,7 +22,7 @@ import { PageMessage } from "~/components/states/page-message";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
-import { day, waveState, type Access } from "../model/intake";
+import { day, waveName, waveState, type Access } from "../model/intake";
 import { IntakeSheet } from "./intake-sheet";
 import { PortalCard } from "./page-card";
 import { WavePage } from "./wave-page";
@@ -128,7 +128,7 @@ function cells(wave: Intake, today: string) {
   const taken = wave.seats - wave.freeSeats;
   return [
     <span key="name" className="min-w-0">
-      <span className="block truncate">{wave.name}</span>
+      <span className="block truncate">{waveName(wave)}</span>
       <span className="mt-0.5 flex flex-wrap gap-1">
         <Tag>{wave.gradeLevelName}</Tag>
         <Tag>{wave.schoolYearName}</Tag>

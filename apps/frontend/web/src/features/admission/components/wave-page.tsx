@@ -26,15 +26,8 @@ import { errorMessage } from "~/api/errors";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
-import {
-  day,
-  documents,
-  orders,
-  tasksOf,
-  waveState,
-  type Access,
-  type Move,
-} from "../model/intake";
+import { askedNames, paperNames } from "../model/form-plan";
+import { day, orders, tasksOf, waveName, waveState, type Access, type Move } from "../model/intake";
 import { ApplicantsCard } from "./applicants-card";
 import { ApplicationSheet } from "./application-sheet";
 import { DecisionSheet } from "./decision-sheet";
@@ -124,7 +117,7 @@ export function WavePage({
   return (
     <Page className="wrap-anywhere">
       <PageHeader
-        title={title(data.name)}
+        title={title(waveName(data))}
         meta={[
           <Badge key="state" tone={state.tone}>
             {state.label()}
@@ -172,7 +165,7 @@ export function WavePage({
       )}
       <Block>
         {draft ? (
-          <Rules wave={data} />
+          <Rules unit={unit} wave={data} />
         ) : (
           <ApplicantsCard unit={unit} wave={data} onOpen={(application) => ask({ application })} />
         )}
@@ -198,7 +191,13 @@ export function WavePage({
         />
       )}
       {asking === "register" && (
-        <RegisterSheet unit={unit} wave={data} onSaved={() => refresh()} onClose={close} />
+        <RegisterSheet
+          unit={unit}
+          wave={data}
+          can={can}
+          onSaved={() => refresh()}
+          onClose={close}
+        />
       )}
       {asking === "propose" && (
         <ProposeSheet unit={unit} wave={data} onSaved={done(m.adm_proposed())} onClose={close} />
@@ -310,14 +309,32 @@ function Tasks({
 }
 
 /** What the principal reads before opening a wave: seats, order and papers cannot change after that. */
-function Rules({ wave }: { wave: Intake }) {
-  const facts = [
+function Rules({ unit, wave }: { unit: string; wave: Intake }) {
+  const catalogue = useQuery({
+    queryKey: ["admission", unit, "form-catalogue"],
+    queryFn: () => admissionApi.catalogue(unit),
+  });
+  const names = catalogue.data && askedNames(wave, catalogue.data);
+  const list = (rows: readonly string[]) => rows.join(", ") || m.adm_form_none_asked();
+  const own = wave.form?.ownPapers;
+  const facts: { label: string; value: string; note?: string }[] = [
     { label: m.adm_seats(), value: formatNumber(wave.seats) },
     { label: m.adm_order(), value: orders[wave.order].label(), note: orders[wave.order].hint() },
     {
       label: m.adm_documents(),
-      value: wave.documents.map((key) => documents[key]()).join(", ") || m.adm_no_documents(),
+      value: paperNames(wave.documents, own) || m.adm_no_documents(),
     },
+    {
+      label: m.adm_documents_later(),
+      value: paperNames(wave.laterDocuments ?? [], own) || m.adm_no_documents(),
+    },
+    ...(names
+      ? [
+          { label: m.adm_form_asked_now(), value: list(names.now) },
+          { label: m.adm_form_asked_later(), value: list(names.later) },
+        ]
+      : []),
+    ...(wave.information ? [{ label: m.adm_information(), value: wave.information }] : []),
     { label: m.adm_prepared_by(), value: wave.made.name ?? "-" },
   ];
   return (

@@ -52,7 +52,7 @@ func eraseSubmissions(ctx context.Context, pool *pgxpool.Pool, files Files, unit
 		return eraseRows(err)
 	}
 	for _, submission := range gone {
-		for _, document := range d.Documents {
+		for _, document := range d.AllPapers() {
 			if err := files.Delete(ctx, photoKey(unit, submission, document)); err != nil {
 				return eraseError("delete photo", err)
 			}

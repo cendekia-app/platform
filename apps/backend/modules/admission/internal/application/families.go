@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -18,11 +19,16 @@ type Own struct {
 	Submission d.Submission
 	// Application is where the office's decision stands, nil before the office took the form in.
 	Application *d.Application
+	Answers     []d.Answers
 }
+
+// Asked is the form as the family fills it in before the school decides.
+func (f *Families) Asked(o Own) []d.Section { return d.AtRegistration(f.Office.Sections(o.Intake)) }
 
 // OwnWork changes the submission of a code inside the transaction that holds it.
 type OwnWork interface {
 	Save(ctx context.Context, s d.Submission) error
+	SaveAnswers(ctx context.Context, s d.Submission, a d.Answers, now time.Time) error
 	PutPhoto(ctx context.Context, s d.Submission, document string, data []byte) error
 	RemovePhoto(ctx context.Context, s d.Submission, document string) error
 }
@@ -76,7 +82,7 @@ type OwnForm struct {
 	Consent  bool
 }
 
-// Send saves a family's form and returns the code to follow it (0039/FR-002). It never says that the child is known.
+// Send saves the first step as a draft and returns the code to go on with it (0039/FR-002, 0059/FR-010). It never says that the child is known.
 func (f *Families) Send(ctx context.Context, address string, intake value.ID, form OwnForm, key string) (string, d.Submission, error) {
 	var s d.Submission
 	portal, waves, err := f.Page(ctx, address)
@@ -91,7 +97,7 @@ func (f *Families) Send(ctx context.Context, address string, intake value.ID, fo
 		return "", s, &d.FieldError{Field: "body.consent", Message: "Setujui pemakaian data untuk pendaftaran"}
 	}
 	now := f.Office.Clock.Now()
-	s = d.Submission{ID: value.NewID(), Intake: intake, State: d.SubmissionWaiting, ConsentAt: now, SentAt: now, Version: 1}
+	s = d.Submission{ID: value.NewID(), Intake: intake, State: d.SubmissionDraft, ConsentAt: now, SentAt: now, Version: 1}
 	if err := s.Correct(form.Child, form.Guardian, f.Office.today()); err != nil {
 		return "", s, err
 	}
@@ -135,10 +141,70 @@ func (f *Families) Read(ctx context.Context, code string) (Own, error) {
 	return out, err
 }
 
-// Correct replaces the form and sends it in again (0039/FR-005, FR-008).
+// Correct replaces the child and the guardian (0039/FR-005).
 func (f *Families) Correct(ctx context.Context, code string, form OwnForm) (Own, error) {
 	return f.change(ctx, code, func(o *Own, w OwnWork) error {
 		if err := o.Submission.Correct(form.Child, form.Guardian, f.Office.today()); err != nil {
+			return err
+		}
+		return w.Save(ctx, o.Submission)
+	})
+}
+
+// PartAnswers is one part of the form as the family wrote it.
+type PartAnswers struct {
+	Part   string
+	Values map[string]string
+	Agreed bool // the guardian agreed to the use of a part about health or income
+}
+
+// SaveAnswers keeps one step of the form (0059/FR-010). What the office already has stays complete.
+func (f *Families) SaveAnswers(ctx context.Context, code string, in PartAnswers) (Own, error) {
+	return f.change(ctx, code, func(o *Own, w OwnWork) error {
+		if err := o.Submission.Undecided(); err != nil {
+			return err
+		}
+		section, old, err := partOf(f.Asked(*o), o.Answers, in.Part)
+		if err != nil {
+			return err
+		}
+		next, err := section.Fill(old, in.Values, in.Agreed, f.Office.Clock.Now())
+		if err != nil {
+			return err
+		}
+		if o.Submission.State == d.SubmissionWaiting {
+			if err := d.Complete([]d.Section{section}, []d.Answers{next}); err != nil {
+				return err
+			}
+		}
+		return w.SaveAnswers(ctx, o.Submission, next, f.Office.Clock.Now())
+	})
+}
+
+// partOf finds a part of the form and what was written in it.
+func partOf(sections []d.Section, given []d.Answers, key string) (d.Section, d.Answers, error) {
+	at := slices.IndexFunc(sections, func(s d.Section) bool { return s.Key == key })
+	if at < 0 {
+		return d.Section{}, d.Answers{}, d.ErrNotFound
+	}
+	old := d.Answers{Part: key}
+	if i := slices.IndexFunc(given, func(a d.Answers) bool { return a.Part == key }); i >= 0 {
+		old = given[i]
+	}
+	return sections[at], old, nil
+}
+
+// Hand sends the form to the office, the first time or after it was sent back (0059/FR-010).
+func (f *Families) Hand(ctx context.Context, code string) (Own, error) {
+	return f.change(ctx, code, func(o *Own, w OwnWork) error {
+		// A form that was sent back came in time, so the wave may be over.
+		if o.Submission.State == d.SubmissionDraft && o.Intake.Accepts(f.Office.today()) != nil {
+			return d.ErrOnlineClosed
+		}
+		if err := o.Submission.Hand(f.Office.Clock.Now()); err != nil {
+			return err
+		}
+		if err := d.Complete(f.Asked(*o), o.Answers); err != nil {
 			return err
 		}
 		return w.Save(ctx, o.Submission)

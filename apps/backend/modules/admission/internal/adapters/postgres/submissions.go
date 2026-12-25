@@ -56,7 +56,7 @@ func (s session) SavePortal(ctx context.Context, p d.Portal) error {
 const maxSubmissions = 500
 
 func (s session) Submissions(ctx context.Context, intake value.ID) ([]d.Submission, error) {
-	rows, err := s.tx.Query(ctx, submissions+` WHERE s.unit_id=`+readable+` AND s.intake_id=$1
+	rows, err := s.tx.Query(ctx, submissions+` WHERE s.unit_id=`+readable+` AND s.intake_id=$1 AND s.state<>'draft'
  ORDER BY s.state<>'waiting',s.sent_at,s.id LIMIT $2`, intake, maxSubmissions)
 	if err != nil {
 		return nil, failed("list submissions", err)
@@ -66,7 +66,7 @@ func (s session) Submissions(ctx context.Context, intake value.ID) ([]d.Submissi
 }
 
 func (s session) Submission(ctx context.Context, id value.ID) (d.Submission, error) {
-	rows, err := s.tx.Query(ctx, submissions+` WHERE s.unit_id=`+readable+` AND s.id=$1`, id)
+	rows, err := s.tx.Query(ctx, submissions+` WHERE s.unit_id=`+readable+` AND s.id=$1 AND s.state<>'draft'`, id)
 	if err != nil {
 		return d.Submission{}, failed("read submission", err)
 	}

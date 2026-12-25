@@ -79,7 +79,7 @@ for (const { width, group, guardian: role } of [
     await shot(operator, width, "05-murid");
     await gallery(operator, width, "satu-yayasan-murid");
     await next.click();
-    await expect(form).not.toContainText(mine!.name);
+    await expect(form.getByRole("group", { name: "Periksa" })).not.toContainText(mine!.name);
     await form.getByRole("button", { name: `Daftarkan ${others.length} murid` }).click();
     const codes = operator.getByRole("alertdialog");
     await expect(codes.getByText(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/)).toHaveCount(others.length);

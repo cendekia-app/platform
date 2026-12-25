@@ -4,6 +4,8 @@ import type {
   ApplicationRow,
   ApplicationStatus,
   AdmitRequest,
+  FormAnswers,
+  FormCatalogue,
   Handled,
   Intake,
   IntakePlan,
@@ -39,6 +41,52 @@ const grades = [
   { id: "demo-grade-4", name: "Kelas 4" },
 ];
 const year = { id: "demo-year-next", name: "2027/2028" };
+
+/** A few questions of the real catalogue, enough to try the form of a wave. */
+const catalogue: FormCatalogue = {
+  parts: [
+    {
+      key: "child",
+      label: "Anak",
+      labelEn: "Child",
+      sensitive: false,
+      needsAgreement: false,
+      agreed: false,
+      hidden: false,
+      answers: [],
+      fields: [
+        ["nickname", "Nama panggilan", "Preferred name"],
+        ["home_language", "Bahasa di rumah", "Home language"],
+      ].map(([key = "", label = "", labelEn = ""]) => ({
+        key,
+        label,
+        labelEn,
+        kind: "line",
+        choices: [],
+        min: 0,
+        max: 120,
+        later: false,
+        required: false,
+      })),
+    },
+  ],
+  presets: [
+    {
+      key: "primary",
+      suggested: true,
+      form: {
+        asks: [
+          { part: "child", field: "nickname" },
+          { part: "child", field: "home_language", later: true },
+        ],
+        questions: [],
+        ownPapers: [],
+      },
+      documents: ["birth_certificate", "family_card"],
+      laterDocuments: ["photo"],
+    },
+  ],
+};
 
 function wave(id: string, name: string, more: Partial<Wave>): Wave {
   return {
@@ -323,6 +371,10 @@ export const demoAdmissionHandlers = [
     const state = stateOf(request);
     return HttpResponse.json({ items: state.waves.map((row) => shown(state, row)) });
   }),
+  http.get(`${path}/form-catalogue`, () => HttpResponse.json(catalogue)),
+  http.get(`${path}/applications/:id/answers`, () =>
+    HttpResponse.json({ sections: [], missing: [], version: 1 } satisfies FormAnswers),
+  ),
   http.post(`${path}/intakes`, async ({ request }) => {
     const state = stateOf(request);
     const made = wave(`demo-wave-${state.waves.length + 1}`, "", {

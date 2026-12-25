@@ -90,11 +90,24 @@ func ownForm(wave, name, born string) string {
 	return `{"intakeId":"` + strings.TrimPrefix(wave, "/intakes/") + `",` + own(name, born) + `,"consent":true}`
 }
 
-// apply sends a form and returns its code.
-func (w admissionWorld) apply(wave, name, born string) string {
+// start saves the first step of a form and returns its code.
+func (w admissionWorld) start(wave, name, born string) string {
 	w.t.Helper()
 	out := w.must(w.anyone("POST", "/pages/"+pageAddress+"/submissions", ownForm(wave, name, born), "Idempotency-Key", value.NewID().String()), 201)
 	return out["code"].(string)
+}
+
+// apply sends a whole form and returns its code.
+func (w admissionWorld) apply(wave, name, born string) string {
+	w.t.Helper()
+	code := w.start(wave, name, born)
+	w.must(w.send(code), 200)
+	return code
+}
+
+func (w admissionWorld) send(code string) *httptest.ResponseRecorder {
+	w.t.Helper()
+	return w.anyone("POST", "/own-application/send", "", "X-Application-Code", code)
 }
 
 func (w admissionWorld) follow(code string) map[string]any {
@@ -191,7 +204,7 @@ func TestOnlineFormReturnsACode(t *testing.T) {
 	}
 	w.refused(w.anyone("GET", "/own-application", "", "X-Application-Code", first), 404, "own-application-not-found")
 	got := w.follow(strings.ToLower(second))
-	if got["state"] != "waiting" || got["child"].(map[string]any)["name"] != "Bima" || got["guardian"].(map[string]any)["phone"] != "+6281234567890" {
+	if got["state"] != "draft" || got["child"].(map[string]any)["name"] != "Bima" || got["guardian"].(map[string]any)["phone"] != "+6281234567890" {
 		t.Errorf("the family sees %v", got)
 	}
 	w.refused(w.anyone("GET", "/own-application", "", "X-Application-Code", "0000-0000-0000-0000"), 404, "own-application-not-found")
@@ -217,6 +230,7 @@ func TestApplicantRoleSeesOneForm(t *testing.T) {
 	w.apply(wave, "Bima", "2020-02-02")
 	w.apply(wave, "Cici", "2020-02-02")
 	w.register(wave, "Dodi", "2020-03-03", "")
+	w.exec(`INSERT INTO admission.answer(unit_id,submission_id,part,ciphertext,key_version,saved_at) SELECT unit_id,id,'child','x',1,now() FROM admission.submission WHERE unit_id=$1`, w.unit)
 	pool, err := pgxpool.New(t.Context(), w.db.AppURL)
 	if err != nil {
 		t.Fatal(err)
@@ -242,6 +256,7 @@ func TestApplicantRoleSeesOneForm(t *testing.T) {
 		{"", "", "portal", 0}, {pageAddress, "", "portal", 1}, {"", code, "portal", 1},
 		{"", "", "intake", 0}, {pageAddress, "", "intake", 1}, {"", code, "intake", 1},
 		{pageAddress, code, "application", 0}, {"", code, "submission_document", 0},
+		{"", "", "answer", 0}, {pageAddress, "", "answer", 0}, {"", code, "answer", 1},
 	} {
 		var n int
 		err := as(c.page, c.code, func(tx pgx.Tx) error {
@@ -319,8 +334,11 @@ func TestOfficeAnswersOnlineForms(t *testing.T) {
 	if got := w.follow(code); got["state"] != "returned" || got["reason"] != "Foto kartu keluarga buram" {
 		t.Errorf("the family sees %v", got)
 	}
-	if got := w.must(w.anyone("PUT", "/own-application", `{`+own("Bima Sakti", "2020-02-02")+`}`, "X-Application-Code", code), 200); got["state"] != "waiting" || got["reason"] != nil {
+	if got := w.must(w.anyone("PUT", "/own-application", `{`+own("Bima Sakti", "2020-02-02")+`}`, "X-Application-Code", code), 200); got["state"] != "returned" {
 		t.Errorf("after the correction: %v", got)
+	}
+	if got := w.must(w.send(code), 200); got["state"] != "waiting" || got["reason"] != nil {
+		t.Errorf("after sending again: %v", got)
 	}
 	taken := w.must(w.post(w.operator, form, "/take", `{"documentsSeen":["family_card"]}`), 200)
 	application := w.read("/applications/" + taken["applicationId"].(string))

@@ -15,12 +15,16 @@ import (
 
 // OpenWave is a wave a family can apply for.
 type OpenWave struct {
-	ID         value.ID   `json:"id" format:"uuid" maxLength:"36"`
-	Name       string     `json:"name" maxLength:"80" pattern:"^[^\\x00-\\x1f]*$"`
-	SchoolYear string     `json:"schoolYear" maxLength:"9" pattern:"^[0-9]{4}/[0-9]{4}$"`
-	GradeLevel string     `json:"gradeLevel" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
-	EndsOn     value.Date `json:"endsOn" format:"date" maxLength:"10"`
-	Documents  []string   `json:"documents" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20" doc:"Documents the school asks for."`
+	ID          value.ID   `json:"id" format:"uuid" maxLength:"36"`
+	Name        string     `json:"name" maxLength:"80" pattern:"^[^\\x00-\\x1f]*$"`
+	SchoolYear  string     `json:"schoolYear" maxLength:"9" pattern:"^[0-9]{4}/[0-9]{4}$"`
+	GradeLevel  string     `json:"gradeLevel" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
+	EndsOn      value.Date `json:"endsOn" format:"date" maxLength:"10"`
+	Track       string     `json:"track,omitempty" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$"`
+	Language    string     `json:"language" enum:"id,en" maxLength:"2" doc:"Of the questions."`
+	Information string     `json:"information,omitempty" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b-\\x1f]*$" doc:"What the school tells families."`
+	OwnPapers   []string   `json:"ownPapers" maxItems:"5" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Names of own_a, own_b and so on."`
+	Documents   []string   `json:"documents" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Documents the school asks for."`
 }
 
 type AdmissionPage struct {
@@ -47,14 +51,16 @@ type ApplicationReceipt struct {
 type OwnApplication struct {
 	SchoolName   string            `json:"schoolName" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Wave         OpenWave          `json:"wave"`
-	State        string            `json:"state" maxLength:"10" enum:"waiting,returned,refused,registered,offered,reserve,accepted,enrolled,declined,withdrawn,expired" doc:"waiting: the office has not looked yet. returned: the family has to correct the form. From registered on it is the state of the application."`
+	State        string            `json:"state" maxLength:"10" enum:"draft,waiting,returned,refused,registered,offered,reserve,accepted,enrolled,declined,withdrawn,expired" doc:"draft: the family has not sent the form yet. waiting: the office has not looked yet. returned: the family has to correct the form. From registered on it is the state of the application."`
 	Reason       string            `json:"reason,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"What the school wrote."`
 	OfferUntil   *value.Date       `json:"offerUntil,omitempty" format:"date" maxLength:"10" doc:"Last day to take the seat."`
 	ReservePlace *int32            `json:"reservePlace,omitempty" minimum:"1" maximum:"100000"`
 	SentAt       time.Time         `json:"sentAt" format:"date-time"`
 	Child        ApplicantChild    `json:"child"`
 	Guardian     ApplicantGuardian `json:"guardian"`
-	Photos       []string          `json:"photos" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20" doc:"Documents with a photo. The photos themselves are not sent back."`
+	Sections     []FormSection     `json:"sections" maxItems:"20" doc:"What the school asks beside the child and the guardian, with what the family wrote."`
+	Missing      []string          `json:"missing" maxItems:"400" maxLength:"80" pattern:"^[a-z_]+\\.[a-z0-9_]+$" doc:"Required questions without an answer, as part.field."`
+	Photos       []string          `json:"photos" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Documents with a photo. The photos themselves are not sent back."`
 }
 
 type PhotoUpload struct {
@@ -82,7 +88,7 @@ type (
 		Code string `header:"X-Application-Code" required:"true" minLength:"1" maxLength:"40" pattern:"^[0-9A-Za-z -]+$" doc:"The code of the application. A wrong code answers 404."`
 	}
 	OwnDocument struct {
-		Document string `path:"document" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20" doc:"The document on the photo."`
+		Document string `path:"document" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"The document on the photo."`
 	}
 	sendInput struct {
 		PageAddress
@@ -101,6 +107,11 @@ type (
 	removePhotoInput struct {
 		Code
 		OwnDocument
+	}
+	ownAnswersInput struct {
+		Code
+		PartPath
+		Body PartAnswers
 	}
 	answerInput struct {
 		Code
@@ -166,8 +177,8 @@ func (h Handler) familyContracts(c app.Contracts) {
 		OperationID: "getAdmissionPage", Security: withNobody, Method: "GET", Path: "/pages/{address}", Summary: "Read a school's public page", Description: "The open waves of a school." + family + "page-not-found.",
 	}, h.page)
 	public(c, h, "admission.own_application.create", h.limits.forms, huma.Operation{
-		OperationID: "submitApplication", Security: withNobody, Method: "POST", Path: "/pages/{address}/submissions", Summary: "Send a family's form", DefaultStatus: 201, RequestBody: body("The wave, the child, the guardian and their consent."),
-		Description: "Returns the code to follow the application. The answer never says whether the child is known. The same request again returns a new code for the same form." + family + "page-not-found, online-closed.", Errors: []int{409},
+		OperationID: "submitApplication", Security: withNobody, Method: "POST", Path: "/pages/{address}/submissions", Summary: "Start a family's form", DefaultStatus: 201, RequestBody: body("The wave, the child, the guardian and their consent."),
+		Description: "Saves the first step as a draft and returns the code to go on with it. The school sees the form once it is sent. The answer never says whether the child is known. The same request again returns a new code for the same form." + family + "page-not-found, online-closed.", Errors: []int{409},
 	}, h.send)
 	public(c, h, "admission.own_application.read", h.limits.codes, huma.Operation{
 		OperationID: "getOwnApplication", Security: withCode, Method: "GET", Path: "/own-application", Summary: "Follow an application", Description: "Where the application of a code stands." + family + "own-application-not-found.",
@@ -176,9 +187,21 @@ func (h Handler) familyContracts(c app.Contracts) {
 	})
 	public(c, h, "admission.own_application.update", h.limits.codes, huma.Operation{
 		OperationID: "updateOwnApplication", Security: withCode, Method: "PUT", Path: "/own-application", Summary: "Correct a form", RequestBody: body("The whole form."),
-		Description: "Until the office decides. A returned form is sent in again." + family + "own-application-not-found, submission-state.", Errors: []int{409},
+		Description: "Until the office decides." + family + "own-application-not-found, submission-state.", Errors: []int{409},
 	}, func(ctx context.Context, in *correctInput) (OwnApplication, error) {
 		return h.own(h.families.Correct(ctx, in.Code.Code, application.OwnForm{Child: in.Body.Child.domain(), Guardian: in.Body.Guardian.domain()}))
+	})
+	public(c, h, "admission.own_application.update", h.limits.codes, huma.Operation{
+		OperationID: "saveOwnAnswers", Security: withCode, Method: "PUT", Path: "/own-application/answers/{part}", Summary: "Save one step of the form", RequestBody: body("The answers of the part."),
+		Description: "Until the office decides. A step may stay incomplete until the form is sent. A part about health or income needs the guardian's agreement." + family + "own-application-not-found, submission-state, answers-missing.", Errors: []int{409},
+	}, func(ctx context.Context, in *ownAnswersInput) (OwnApplication, error) {
+		return h.own(h.families.SaveAnswers(ctx, in.Code.Code, in.Body.domain(in.Part)))
+	})
+	public(c, h, "admission.own_application.update", h.limits.codes, huma.Operation{
+		OperationID: "sendOwnApplication", Security: withCode, Method: "POST", Path: "/own-application/send", Summary: "Send the form to the school",
+		Description: "The first time while the wave takes applications, and again after the school sent it back." + family + "own-application-not-found, submission-state, online-closed, answers-missing.", Errors: []int{409},
+	}, func(ctx context.Context, in *Code) (OwnApplication, error) {
+		return h.own(h.families.Hand(ctx, in.Code))
 	})
 	public(c, h, "admission.evidence.create", h.limits.codes, huma.Operation{
 		OperationID: "putOwnDocument", Security: withCode, Method: "PUT", Path: "/own-application/documents/{document}", Summary: "Add or replace a photo", RequestBody: body("The photo."), MaxBodyBytes: maxPhotoBody,
@@ -201,7 +224,8 @@ func (h Handler) familyContracts(c app.Contracts) {
 }
 
 func openWave(i domain.Intake) OpenWave {
-	return OpenWave{ID: i.ID, Name: i.Name, SchoolYear: i.Year.Name, GradeLevel: i.Year.GradeName, EndsOn: i.EndsOn, Documents: i.Documents}
+	return OpenWave{ID: i.ID, Name: i.Name, SchoolYear: i.Year.Name, GradeLevel: i.Year.GradeName, EndsOn: i.EndsOn, Documents: i.Documents,
+		Track: i.Track, Language: i.Language, Information: i.Information, OwnPapers: ownPapers(i)}
 }
 
 func (h Handler) page(ctx context.Context, in *PageAddress) (AdmissionPage, error) {
@@ -228,6 +252,8 @@ func (h Handler) own(o application.Own, err error) (OwnApplication, error) {
 		SchoolName: o.Portal.UnitName, Wave: openWave(o.Intake), State: string(s.State), Reason: s.Reason, SentAt: s.SentAt,
 		Child: *childBody(s.Child), Guardian: *guardianBody(s.Guardian), Photos: s.Photos,
 	}
+	asked := h.families.Asked(o)
+	out.Sections, out.Missing = sectionBodies(asked, o.Answers, nil), domain.Missing(asked, o.Answers)
 	if a := o.Application; a != nil {
 		out.State, out.OfferUntil, out.ReservePlace = string(a.StatusOn(h.today())), a.OfferUntil, a.ReservePlace
 	}

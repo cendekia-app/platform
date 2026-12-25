@@ -1,6 +1,7 @@
 import {
   getAdmissionPortal,
   getSubmission,
+  getSubmissionAnswers,
   listSubmissions,
   refuseSubmission,
   renewSubmissionCode,
@@ -8,6 +9,7 @@ import {
   saveAdmissionPortal,
   takeSubmission,
   type AdmissionPortal,
+  type FormAnswers,
   type IntakeDocumentsItem,
   type OnlineForm,
   type OnlineForms,
@@ -32,6 +34,8 @@ export const onlineApi = {
   forms: async (unit: string, wave: string) =>
     (await ok<OnlineForms>(listSubmissions(wave, json(unit)))).items,
   form: (unit: string, id: string) => ok<OnlineForm>(getSubmission(id, json(unit))),
+  answers: (unit: string, id: string, sensitive = false) =>
+    ok<FormAnswers>(getSubmissionAnswers(id, { sensitive }, json(unit))),
   take: (unit: string, form: OnlineForm, documentsSeen: IntakeDocumentsItem[]) =>
     ok<OnlineForm>(takeSubmission(form.id, { documentsSeen }, at(unit, form))),
   sendBack: (unit: string, form: OnlineForm, reason: string) =>

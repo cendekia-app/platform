@@ -30,6 +30,24 @@ for (const [index, width] of [360, 1280].entries()) {
     await today(operator, "Hari terakhir");
     await form.getByRole("textbox", { name: "Jumlah kursi" }).fill("2");
     await form.getByRole("button", { name: "Lanjut" }).click();
+
+    // The usual form of this kind of school is chosen already. The school adds one question of its own.
+    await expect(form.getByRole("combobox", { name: "Mulai dari" })).toContainText("SD atau MI");
+    await form.getByRole("button", { name: /^Pertanyaan \d/ }).click();
+    await expect(
+      form.getByRole("combobox", { name: "Kapan Nama panggilan ditanya" }),
+    ).toContainText("Saat mendaftar");
+    await shot(operator, width, "1a-pertanyaan");
+    await form.getByRole("button", { name: /^Pertanyaan buatan sekolah/ }).click();
+    await form.getByRole("button", { name: "Tambah pertanyaan" }).click();
+    await form.getByRole("button", { name: "Lanjut" }).click();
+    await expect(form.getByRole("alert")).toContainText("Tulis semua pertanyaan");
+    await form
+      .getByRole("textbox", { name: "Pertanyaan", exact: true })
+      .fill("Tahu sekolah ini dari mana");
+    await shot(operator, width, "1b-pertanyaan-sekolah");
+    await form.getByRole("button", { name: /^Dokumen/ }).click();
+    await shot(operator, width, "1c-dokumen");
     await form.getByRole("button", { name: "Lanjut" }).click();
     await shot(operator, width, "1-buat");
     await form.getByRole("button", { name: "Simpan gelombang" }).click();
@@ -77,6 +95,10 @@ for (const [index, width] of [360, 1280].entries()) {
     await form.getByRole("button", { name: "Daftarkan", exact: true }).click();
     await expect(form.getByText("1", { exact: true })).toBeVisible();
     await shot(operator, width, "3-nomor");
+    await form.getByRole("button", { name: "Isi Pertanyaan sekolah" }).click();
+    await form.getByLabel("Tahu sekolah ini dari mana").fill("Tetangga");
+    await form.getByRole("button", { name: "Simpan" }).click();
+    await expect(form.getByRole("button", { name: "Ubah Pertanyaan sekolah" })).toBeVisible();
     await form.getByRole("button", { name: "Daftarkan berikutnya" }).click();
     await fill(operator, pupil.fullName, pupil.birthDate, ["Akta kelahiran", "Kartu keluarga"]);
     await form.getByRole("button", { name: "Daftarkan", exact: true }).click();

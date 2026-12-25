@@ -28,8 +28,9 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { admissionApi, keys } from "../hooks/admission-api";
 import { familyFacts } from "../model/family-facts";
 import { applicationForm, text } from "../model/form";
-import { day, documents, movesOf, pastState, stateOf, type Access } from "../model/intake";
+import { day, paperName, movesOf, pastState, stateOf, type Access } from "../model/intake";
 import { ApplicationFields } from "./application-fields";
+import { FormAnswersList } from "./form-answers";
 
 type Props = {
   unit: string;
@@ -61,6 +62,11 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
     done: saved(m.adm_accepted()),
   });
   const row = query.data;
+  /** The answers carry the version of the application, so both are read again. */
+  const onAnswers = () => {
+    void query.refetch();
+    onChanged();
+  };
   const back = () => {
     ask(undefined);
     void query.refetch();
@@ -90,7 +96,7 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
         </SheetHeader>
         <SheetBody>
           <ListState query={query} explain={errorMessage}>
-            {(data) => <Details unit={unit} wave={wave} row={data} />}
+            {(data) => <Details unit={unit} wave={wave} row={data} can={can} onSaved={onAnswers} />}
           </ListState>
           <Failure text={accept.failure} />
         </SheetBody>
@@ -128,7 +134,19 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
   );
 }
 
-function Details({ unit, wave, row }: { unit: string; wave: Intake; row: Application }) {
+function Details({
+  unit,
+  wave,
+  row,
+  can,
+  onSaved,
+}: {
+  unit: string;
+  wave: Intake;
+  row: Application;
+  can: Access;
+  onSaved: () => void;
+}) {
   const timeZone = asTimeZone(useQuery(unitZoneQuery(unit)).data);
   const when = (at: string) => formatDateTime(new Date(at), { timeZone });
   const state = stateOf(row);
@@ -149,12 +167,24 @@ function Details({ unit, wave, row }: { unit: string; wave: Intake; row: Applica
   return (
     <div className="flex flex-col gap-6">
       <Facts items={items} />
+      {!row.erased && (
+        <FormAnswersList
+          {...{ unit, can, onSaved }}
+          id={row.id}
+          read={(sensitive) => admissionApi.answers(unit, row.id, sensitive)}
+          writable={movesOf(row, can).answers}
+        />
+      )}
       {wave.documents.length > 0 && !row.erased && (
         <section>
           <h3 className="mb-2 text-sm font-medium">{m.adm_documents_seen()}</h3>
           <ul className="divide-y rounded-lg border text-sm">
             {wave.documents.map((key) => (
-              <DocumentRow key={key} name={documents[key]()} seen={row.seen.includes(key)} />
+              <DocumentRow
+                key={key}
+                name={paperName(key, wave.form?.ownPapers)}
+                seen={row.seen.includes(key)}
+              />
             ))}
           </ul>
         </section>

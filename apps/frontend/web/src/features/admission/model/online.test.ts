@@ -23,6 +23,7 @@ const can: Access = {
   enrol: true,
   online: true,
   page: true,
+  sensitive: { read: false, write: false },
   central: false,
 };
 

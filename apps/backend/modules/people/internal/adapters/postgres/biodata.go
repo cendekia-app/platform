@@ -123,23 +123,6 @@ func (v *Vault) openBiodataRow(_ context.Context, row []any) error {
 	if plain, _ := text.(string); json.Unmarshal([]byte(plain), &answers) != nil {
 		return errors.New("people: unreadable biodata")
 	}
-	var lines []string
-	for _, f := range part.Fields {
-		answer := answers[f.Key]
-		if answer == "" {
-			continue
-		}
-		for _, c := range f.Choices {
-			if c.Key == answer {
-				answer = c.Label
-				break
-			}
-		}
-		if f.Kind == domain.BiodataDigits && f.Max == 16 {
-			answer = domain.MaskNIK(answer)
-		}
-		lines = append(lines, f.Label+": "+answer)
-	}
-	row[1], row[2] = part.Label, strings.Join(lines, "\n")
+	row[1], row[2] = part.Label, strings.Join(part.Lines(answers), "\n")
 	return nil
 }

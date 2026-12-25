@@ -45,6 +45,7 @@ type Application struct {
 	Guardian     Guardian
 	ConsentAt    time.Time
 	Applied      *time.Time // when the family applied online; nil at the counter
+	Submission   *value.ID  // what the family sent online; it holds the answers
 	Seen         []string
 	Score        *int32 // hundredths, 0 to MaxScore
 	ReservePlace *int32
@@ -144,6 +145,14 @@ func (a Application) AppliedAt() time.Time {
 		return *a.Applied
 	}
 	return a.Made.At
+}
+
+// Owner is the record that holds the answers of the family.
+func (a Application) Owner() Owner {
+	if a.Submission != nil {
+		return Owner{Submission: a.Submission}
+	}
+	return Owner{Application: &a.ID}
 }
 
 // Live reports whether the application still asks for a place.

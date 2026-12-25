@@ -81,7 +81,32 @@ func TestSubmissionMoves(t *testing.T) {
 	if err := s.Answer(SubmissionReturned, "Lagi"); !errors.Is(err, ErrSubmission) {
 		t.Errorf("a returned form was returned again: %v", err)
 	}
-	if err := s.Correct(child, guardian, today); err != nil || s.State != SubmissionWaiting || s.Reason != "" || s.Child.Name != "Sari Dewi" {
+	if err := s.Correct(child, guardian, today); err != nil || s.State != SubmissionReturned || s.Child.Name != "Sari Dewi" {
 		t.Errorf("corrected: %+v, %v", s, err)
+	}
+	first := time.Date(2027, 2, 12, 5, 0, 0, 0, time.UTC)
+	s.SentAt = first
+	if err := s.Hand(first.Add(time.Hour)); err != nil || s.State != SubmissionWaiting || s.Reason != "" || !s.SentAt.Equal(first) {
+		t.Errorf("sent again: %+v, %v", s, err)
+	}
+	if err := s.Hand(first); !errors.Is(err, ErrSubmission) {
+		t.Errorf("sent twice: %v", err)
+	}
+}
+
+// AC-005: the office never touches a draft, and the place in the queue counts from sending.
+func TestDraftBelongsToTheFamily(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2027, 2, 12, 5, 0, 0, 0, time.UTC)
+	s := Submission{State: SubmissionDraft, SentAt: now}
+	for name, err := range map[string]error{
+		"take": s.Take(value.NewID()), "refuse": s.Answer(SubmissionRefused, "Penuh"), "return": s.Answer(SubmissionReturned, "Kurang"), "withdraw": s.Withdraw(),
+	} {
+		if !errors.Is(err, ErrSubmission) || s.State != SubmissionDraft {
+			t.Errorf("%s a draft: %v, now %s", name, err, s.State)
+		}
+	}
+	if err := s.Hand(now.Add(time.Hour)); err != nil || s.State != SubmissionWaiting || !s.SentAt.Equal(now.Add(time.Hour)) {
+		t.Errorf("sent: %+v, %v", s, err)
 	}
 }

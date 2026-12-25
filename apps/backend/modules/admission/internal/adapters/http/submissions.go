@@ -24,7 +24,7 @@ type OnlineFormRow struct {
 	BirthDate     *value.Date `json:"birthDate,omitempty" format:"date" maxLength:"10"`
 	SentAt        time.Time   `json:"sentAt" format:"date-time"`
 	FromSchool    string      `json:"fromSchool,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"The school of the foundation the child attends, when the form came from there."`
-	Photos        []string    `json:"photos" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20" doc:"Documents with a photo."`
+	Photos        []string    `json:"photos" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Documents with a photo."`
 	Reason        string      `json:"reason,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"What the school wrote to the family."`
 	ApplicationID *value.ID   `json:"applicationId,omitempty" format:"uuid" maxLength:"36"`
 	Erased        bool        `json:"erased"`
@@ -36,22 +36,23 @@ type OnlineForms struct {
 }
 
 type OnlineFormPhoto struct {
-	Document string `json:"document" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20"`
+	Document string `json:"document" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20"`
 	URL      string `json:"url" format:"uri-reference" maxLength:"2048" pattern:"^[^\\x00-\\x1f]*$" doc:"Opens the photo for a few minutes."`
 }
 
 type OnlineForm struct {
 	OnlineFormRow
-	IntakeID value.ID           `json:"intakeId" format:"uuid" maxLength:"36"`
-	Asked    []string           `json:"asked" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20" doc:"Documents the wave asks for."`
-	Child    *ApplicantChild    `json:"child,omitempty"`
-	Guardian *ApplicantGuardian `json:"guardian,omitempty"`
-	Links    []OnlineFormPhoto  `json:"links" maxItems:"6"`
-	Double   bool               `json:"possibleDouble" doc:"Another application or form of the school names the same child for this year."`
+	IntakeID  value.ID           `json:"intakeId" format:"uuid" maxLength:"36"`
+	Asked     []string           `json:"asked" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Documents the wave asks for."`
+	OwnPapers []string           `json:"ownPapers" maxItems:"5" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Names of own_a, own_b and so on."`
+	Child     *ApplicantChild    `json:"child,omitempty"`
+	Guardian  *ApplicantGuardian `json:"guardian,omitempty"`
+	Links     []OnlineFormPhoto  `json:"links" maxItems:"22"`
+	Double    bool               `json:"possibleDouble" doc:"Another application or form of the school names the same child for this year."`
 }
 
 type TakeFormIn struct {
-	DocumentsSeen []string `json:"documentsSeen" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20" doc:"Originals the office saw."`
+	DocumentsSeen []string `json:"documentsSeen" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Originals the office saw."`
 }
 
 type RenewedCode struct {
@@ -162,7 +163,7 @@ func submissionBody(x application.Sent, err error) (*result[OnlineForm], error) 
 	if err != nil {
 		return nil, problem(err)
 	}
-	out := OnlineForm{OnlineFormRow: submissionRow(x.Submission), IntakeID: x.Intake.ID, Asked: x.Intake.Documents, Double: x.Double, Links: make([]OnlineFormPhoto, 0, len(x.Links))}
+	out := OnlineForm{OnlineFormRow: submissionRow(x.Submission), IntakeID: x.Intake.ID, Asked: x.Intake.Documents, OwnPapers: ownPapers(x.Intake), Double: x.Double, Links: make([]OnlineFormPhoto, 0, len(x.Links))}
 	if !x.Submission.Erased {
 		out.Child, out.Guardian = childBody(x.Submission.Child), guardianBody(x.Submission.Guardian)
 	}

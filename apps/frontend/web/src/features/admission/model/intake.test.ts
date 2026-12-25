@@ -49,6 +49,7 @@ const operator: Access = {
   enrol: true,
   online: true,
   page: true,
+  sensitive: { read: false, write: false },
   central: false,
 };
 const principal: Access = {
@@ -60,6 +61,7 @@ const principal: Access = {
   enrol: false,
   online: true,
   page: false,
+  sensitive: { read: false, write: false },
   central: false,
 };
 const moves = (row: Intake, can: Access) =>
@@ -117,11 +119,12 @@ describe("a wave", () => {
 
 describe("an application", () => {
   it("offers nothing once the details are erased", () => {
-    const none = { edit: false, accept: false, withdraw: false, decline: false };
+    const none = { edit: false, answers: false, accept: false, withdraw: false, decline: false };
     expect(movesOf({ status: "registered", erased: true }, operator)).toEqual(none);
     expect(movesOf({ status: "enrolled", erased: false }, operator)).toEqual(none);
     expect(movesOf({ status: "offered", erased: false }, operator)).toEqual({
       ...none,
+      answers: true,
       accept: true,
       withdraw: true,
     });

@@ -76,7 +76,7 @@ func (u *Biodata) Save(ctx context.Context, student value.ID, b BiodataAnswers) 
 	if !ok {
 		return BiodataAnswers{}, domain.ErrNotFound
 	}
-	clean, err := part.Clean(b.Answers)
+	clean, err := domain.CleanBiodata(part, b.Answers)
 	if err != nil {
 		return BiodataAnswers{}, err
 	}

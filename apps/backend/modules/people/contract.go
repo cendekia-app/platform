@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/domain"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -227,6 +229,9 @@ type Applicant = application.Applicant
 
 // AdmissionRefusal is why people made no student of an applicant.
 type AdmissionRefusal = application.AdmissionRefusal
+
+// BiodataParts is the catalogue of the long biodata, in the order of a form (0059/FR-001). The caller only reads it.
+func BiodataParts() []form.Part { return domain.BiodataParts() }
 
 // Admissions serves the admission module (0024).
 type Admissions interface {

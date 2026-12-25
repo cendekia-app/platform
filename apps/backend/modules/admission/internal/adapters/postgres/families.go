@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -60,11 +61,11 @@ func (f Families) as(ctx context.Context, page, code, request string, fn func(pg
 }
 
 // ownIntakes are the columns of a wave that a family may read.
-const ownIntakes = `SELECT i.id,i.name,i.school_year_id,i.school_year_name,i.grade_level_name,i.opens_on,i.ends_on,i.seats,i.documents,i.status FROM admission.intake i`
+const ownIntakes = `SELECT i.id,i.name,i.school_year_id,i.school_year_name,i.grade_level_name,i.opens_on,i.ends_on,i.seats,i.documents,i.later_documents,i.track,i.form,i.language,i.information,i.status FROM admission.intake i`
 
 func scanOwnIntake(row pgx.CollectableRow) (d.Intake, error) {
 	var i d.Intake
-	err := row.Scan(&i.ID, &i.Name, &i.Year.ID, &i.Year.Name, &i.Year.GradeName, &i.OpensOn, &i.EndsOn, &i.Seats, &i.Documents, &i.Status)
+	err := row.Scan(&i.ID, &i.Name, &i.Year.ID, &i.Year.Name, &i.Year.GradeName, &i.OpensOn, &i.EndsOn, &i.Seats, &i.Documents, &i.LaterDocuments, &i.Track, &i.Form, &i.Language, &i.Information, &i.Status)
 	return i, failed("scan open wave", err)
 }
 
@@ -103,7 +104,7 @@ func inUnit(ctx context.Context, unit value.ID) context.Context {
 func (f Families) Waiting(ctx context.Context, unit, intake value.ID) (int, error) {
 	var n int
 	err := db.InTenantBatch(inUnit(ctx, unit), f.Pool, func(b *pgx.Batch) {
-		b.Queue(`SELECT count(*) FROM admission.submission WHERE unit_id=$1 AND intake_id=$2 AND state IN ('waiting','returned')`, unit, intake).QueryRow(func(row pgx.Row) error { return row.Scan(&n) })
+		b.Queue(`SELECT count(*) FROM admission.submission WHERE unit_id=$1 AND intake_id=$2 AND state IN ('draft','waiting','returned')`, unit, intake).QueryRow(func(row pgx.Row) error { return row.Scan(&n) })
 	})
 	return n, failed("count submissions", err)
 }
@@ -138,9 +139,9 @@ func (f Families) insert(ctx context.Context, tx pgx.Tx, unit value.ID, s d.Subm
 		from, fromName = &s.From.Unit, &s.From.Name
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO admission.submission(id,unit_id,intake_id,code_digest,request_digest,child_name,name_key,gender,birth_date,birth_place,nisn,previous_school,
- guardian_name,relationship,phone_ciphertext,phone_key_version,consent_at,sent_at,from_unit_id,from_unit_name) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+ guardian_name,relationship,phone_ciphertext,phone_key_version,consent_at,sent_at,from_unit_id,from_unit_name,state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
 		s.ID, unit, s.Intake, code[:], request[:], s.Child.Name, d.NameKey(s.Child.Name), s.Child.Gender, s.Child.BirthDate, empty(s.Child.BirthPlace), empty(s.Child.NISN), empty(s.Child.From),
-		s.Guardian.Name, s.Guardian.Relationship, sealed, version, s.ConsentAt, s.SentAt, from, fromName)
+		s.Guardian.Name, s.Guardian.Relationship, sealed, version, s.ConsentAt, s.SentAt, from, fromName, s.State)
 	return failed("save submission", err)
 }
 
@@ -198,6 +199,9 @@ func (f Families) readOwn(ctx context.Context, tx pgx.Tx) (a.Own, error) {
 	if out.Intake, err = pgx.CollectExactlyOneRow(rows, scanOwnIntake); err != nil {
 		return out, failed("read wave", err)
 	}
+	if out.Answers, err = readAnswers(inUnit(ctx, out.Portal.Unit), tx, f.Store, d.Owner{Submission: &out.Submission.ID}); err != nil {
+		return out, err
+	}
 	if out.Submission.Application == nil {
 		return out, nil
 	}
@@ -221,10 +225,14 @@ func (w ownWork) Save(ctx context.Context, s d.Submission) error {
 		return failed("seal phone", err)
 	}
 	_, err = w.tx.Exec(ctx, `UPDATE admission.submission SET state=$2,reason=$3,child_name=$4,name_key=$5,gender=$6,birth_date=$7,birth_place=$8,nisn=$9,previous_school=$10,
- guardian_name=$11,relationship=$12,phone_ciphertext=$13,phone_key_version=$14,version=version+1 WHERE id=$1`,
+ guardian_name=$11,relationship=$12,phone_ciphertext=$13,phone_key_version=$14,sent_at=$15,version=version+1 WHERE id=$1`,
 		s.ID, s.State, s.Reason, s.Child.Name, d.NameKey(s.Child.Name), s.Child.Gender, s.Child.BirthDate, empty(s.Child.BirthPlace), empty(s.Child.NISN), empty(s.Child.From),
-		s.Guardian.Name, s.Guardian.Relationship, sealed, version)
+		s.Guardian.Name, s.Guardian.Relationship, sealed, version, s.SentAt)
 	return failed("correct submission", err)
+}
+
+func (w ownWork) SaveAnswers(ctx context.Context, s d.Submission, x d.Answers, now time.Time) error {
+	return saveAnswers(inUnit(ctx, w.unit), w.tx, w.Store, w.unit, d.Owner{Submission: &s.ID}, x, now)
 }
 
 func (w ownWork) PutPhoto(ctx context.Context, s d.Submission, document string, data []byte) error {

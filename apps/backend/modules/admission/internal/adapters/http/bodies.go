@@ -31,19 +31,20 @@ type IntakeCounts struct {
 }
 
 type Intake struct {
-	ID               value.ID     `json:"id" format:"uuid" maxLength:"36"`
-	Name             string       `json:"name" maxLength:"80" pattern:"^[^\\x00-\\x1f]*$"`
-	SchoolYearID     value.ID     `json:"schoolYearId" format:"uuid" maxLength:"36"`
-	SchoolYearName   string       `json:"schoolYearName" maxLength:"9" pattern:"^[0-9]{4}/[0-9]{4}$"`
-	GradeLevelID     value.ID     `json:"gradeLevelId" format:"uuid" maxLength:"36"`
-	GradeLevelName   string       `json:"gradeLevelName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
-	OpensOn          value.Date   `json:"opensOn" format:"date" maxLength:"10"`
-	EndsOn           value.Date   `json:"endsOn" format:"date" maxLength:"10"`
-	Seats            int32        `json:"seats" minimum:"1" maximum:"2000"`
-	FreeSeats        int32        `json:"freeSeats" minimum:"0" maximum:"2000" doc:"Seats nobody was offered, accepted or enrolled in."`
-	OwnPupils        bool         `json:"ownPupils" doc:"Only for pupils of the foundation (0057)."`
-	Order            string       `json:"order" enum:"registered,age,score" maxLength:"10"`
-	Documents        []string     `json:"documents" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20"`
+	ID             value.ID   `json:"id" format:"uuid" maxLength:"36"`
+	Name           string     `json:"name" maxLength:"80" pattern:"^[^\\x00-\\x1f]*$"`
+	SchoolYearID   value.ID   `json:"schoolYearId" format:"uuid" maxLength:"36"`
+	SchoolYearName string     `json:"schoolYearName" maxLength:"9" pattern:"^[0-9]{4}/[0-9]{4}$"`
+	GradeLevelID   value.ID   `json:"gradeLevelId" format:"uuid" maxLength:"36"`
+	GradeLevelName string     `json:"gradeLevelName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
+	OpensOn        value.Date `json:"opensOn" format:"date" maxLength:"10"`
+	EndsOn         value.Date `json:"endsOn" format:"date" maxLength:"10"`
+	Seats          int32      `json:"seats" minimum:"1" maximum:"2000"`
+	FreeSeats      int32      `json:"freeSeats" minimum:"0" maximum:"2000" doc:"Seats nobody was offered, accepted or enrolled in."`
+	OwnPupils      bool       `json:"ownPupils" doc:"Only for pupils of the foundation (0057)."`
+	Order          string     `json:"order" enum:"registered,age,score" maxLength:"10"`
+	Documents      []string   `json:"documents" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20"`
+	WaveForm
 	Status           string       `json:"status" enum:"draft,open,closed" maxLength:"6"`
 	TakesApplicants  bool         `json:"takesApplicants" doc:"The wave is open and today is one of its days."`
 	WaitingSelection bool         `json:"waitingSelection" doc:"A proposal waits for the principal."`
@@ -67,7 +68,17 @@ type IntakePlan struct {
 	Seats        int32      `json:"seats" minimum:"1" maximum:"2000"`
 	OwnPupils    bool       `json:"ownPupils,omitempty" doc:"Only for pupils of the foundation. Such a wave stands on no public page."`
 	Order        string     `json:"order" enum:"registered,age,score" maxLength:"10"`
-	Documents    []string   `json:"documents" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20" doc:"Originals the office must see before an application is ready."`
+	WaveForm
+	Documents []string `json:"documents" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Originals the office must see before an application is ready."`
+}
+
+// WaveForm is what a wave asks beside the child and the guardian, and what it tells families.
+type WaveForm struct {
+	Track          string    `json:"track,omitempty" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$" doc:"Name of the track. Waves with one name, year and grade level stand together."`
+	Form           *FormPlan `json:"form,omitempty" doc:"Empty means only the child and the guardian."`
+	LaterDocuments []string  `json:"laterDocuments,omitempty" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Papers asked once the family has a seat."`
+	Language       string    `json:"language,omitempty" enum:"id,en" maxLength:"2" doc:"Of the questions."`
+	Information    string    `json:"information,omitempty" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b-\\x1f]*$" doc:"What families read about the wave, such as costs and contact."`
 }
 
 type ApplicantChild struct {
@@ -88,7 +99,7 @@ type ApplicantGuardian struct {
 type ApplicationForm struct {
 	Child         ApplicantChild    `json:"child"`
 	Guardian      ApplicantGuardian `json:"guardian"`
-	DocumentsSeen []string          `json:"documentsSeen" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20"`
+	DocumentsSeen []string          `json:"documentsSeen" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20"`
 	Score         *float64          `json:"score,omitempty" minimum:"0" maximum:"100" doc:"At most two decimals. Only where the wave ranks by score."`
 }
 
@@ -105,7 +116,7 @@ type ApplicationRow struct {
 	BirthDate     *value.Date `json:"birthDate,omitempty" format:"date" maxLength:"10"`
 	Status        string      `json:"status" enum:"registered,offered,reserve,accepted,enrolled,declined,withdrawn,expired" maxLength:"10"`
 	Ready         bool        `json:"ready"`
-	DocumentsSeen int         `json:"documentsSeen" minimum:"0" maximum:"6"`
+	DocumentsSeen int         `json:"documentsSeen" minimum:"0" maximum:"22"`
 	Score         *float64    `json:"score,omitempty" minimum:"0" maximum:"100"`
 	ReservePlace  *int32      `json:"reservePlace,omitempty" minimum:"1" maximum:"100000"`
 	OfferUntil    *value.Date `json:"offerUntil,omitempty" format:"date" maxLength:"10"`
@@ -133,7 +144,7 @@ type Application struct {
 	IntakeID   value.ID           `json:"intakeId" format:"uuid" maxLength:"36"`
 	Child      *ApplicantChild    `json:"child,omitempty"`
 	Guardian   *ApplicantGuardian `json:"guardian,omitempty"`
-	Seen       []string           `json:"seen" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20"`
+	Seen       []string           `json:"seen" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20"`
 	ConsentAt  time.Time          `json:"consentAt" format:"date-time"`
 	Registered Handled            `json:"registered"`
 	History    []ApplicationEvent `json:"history" maxItems:"50"`
@@ -199,6 +210,7 @@ type AdmittedResult struct {
 func (Handled) SchemaDescription() string           { return "Who did it and when." }
 func (IntakeCounts) SchemaDescription() string      { return "Applications by where they stand today." }
 func (Intake) SchemaDescription() string            { return "A wave with its seats and counts." }
+func (WaveForm) SchemaDescription() string          { return "The form of a wave." }
 func (Intakes) SchemaDescription() string           { return "The unit's waves, newest first." }
 func (IntakePlan) SchemaDescription() string        { return "A wave as the operator prepares it." }
 func (ApplicantChild) SchemaDescription() string    { return "The child who registers." }
@@ -268,7 +280,7 @@ func intakeBody(i domain.Intake, today value.Date, s staff) Intake {
 	return Intake{
 		ID: i.ID, Name: i.Name, SchoolYearID: i.Year.ID, SchoolYearName: i.Year.Name, GradeLevelID: i.Year.Grade, GradeLevelName: i.Year.GradeName,
 		OpensOn: i.OpensOn, EndsOn: i.EndsOn, Seats: i.Seats, FreeSeats: i.Free(), OwnPupils: i.Audience == domain.OwnPupils, Order: string(i.Order), Documents: i.Documents, Status: string(i.Status),
-		TakesApplicants: i.Accepts(today) == nil, WaitingSelection: i.WaitingSelection,
+		WaveForm: waveForm(i), TakesApplicants: i.Accepts(today) == nil, WaitingSelection: i.WaitingSelection,
 		Counts: IntakeCounts(c), Made: s.did(i.Made), Opened: s.maybe(i.Opened), Closed: s.maybe(i.Closed), Version: i.Version,
 	}
 }

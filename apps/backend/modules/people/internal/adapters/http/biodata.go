@@ -6,6 +6,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/application"
@@ -96,7 +97,7 @@ func (h *Students) registerBiodata(c app.Contracts) {
 	}, h.saveSensitiveBiodata)
 }
 
-func biodataPart(p domain.BiodataPart, b application.BiodataAnswers) BiodataPart {
+func biodataPart(p form.Part, b application.BiodataAnswers) BiodataPart {
 	out := BiodataPart{Key: p.Key, Label: p.Label, LabelEN: p.LabelEN, Sensitive: p.Sensitive, Version: b.Version, Fields: make([]BiodataField, len(p.Fields)), Answers: []BiodataAnswer{}}
 	for i, f := range p.Fields {
 		//nolint:gosec // The catalogue is code and its bounds are small.

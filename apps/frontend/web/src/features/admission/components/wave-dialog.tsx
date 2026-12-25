@@ -16,7 +16,7 @@ import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 
 import { admissionApi } from "../hooks/admission-api";
-import { day } from "../model/intake";
+import { day, waveName } from "../model/intake";
 
 /** The principal opens a wave, or ends its registration early. */
 export function WaveDialog({
@@ -32,6 +32,7 @@ export function WaveDialog({
   onSaved: (wave: Intake) => void;
   onClose: () => void;
 }) {
+  const name = waveName(wave);
   const opening = kind === "open";
   const command = useCommand<void, Intake>({
     send: () => (opening ? admissionApi.open(unit, wave) : admissionApi.close(unit, wave)),
@@ -42,7 +43,7 @@ export function WaveDialog({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {opening ? m.adm_open_ask({ name: wave.name }) : m.adm_close_ask({ name: wave.name })}
+            {opening ? m.adm_open_ask({ name }) : m.adm_close_ask({ name })}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {opening

@@ -1,5 +1,6 @@
-import type { BiodataField, BiodataPart } from "@cendekia/api-client/people";
+import type { BiodataField } from "@cendekia/api-client/people";
 import { m } from "@cendekia/i18n/messages";
+import { Checkbox } from "@cendekia/ui/components/checkbox";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
@@ -7,18 +8,17 @@ import { Select } from "@cendekia/ui/components/select";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import type { ReactNode } from "react";
 
-import type { FormErrors } from "~/components/forms/form-sheet";
-import { labelOf } from "~/lib/biodata";
+import { type AnswerPart, labelOf, noAnswer } from "~/lib/biodata";
 
-import { noAnswer } from "../model/biodata";
+import type { FormErrors } from "./form-sheet";
 
 /** The questions of one part. The server owns them, so this only knows how each kind of answer is written. */
-export function BiodataFields({
+export function AnswerFields({
   part,
   errors,
   changed,
 }: {
-  part: BiodataPart;
+  part: AnswerPart;
   errors: FormErrors;
   changed: () => void;
 }) {
@@ -28,12 +28,24 @@ export function BiodataFields({
         <Field
           key={field.key}
           label={labelOf(field)}
+          optional={field.required === false}
           error={errors[field.key]}
           className={field.kind === "text" ? "sm:col-span-2" : undefined}
         >
           {control(field, part.answers.find(({ key }) => key === field.key)?.value, changed)}
         </Field>
       ))}
+      {part.needsAgreement && (
+        <label className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-lg bg-subtle px-4 py-3 text-sm sm:col-span-2">
+          <Checkbox
+            name="agreed"
+            className="mt-0.5"
+            defaultChecked={part.agreed}
+            onCheckedChange={changed}
+          />
+          {part.key === "support" ? m.adm_agree_support() : m.adm_agree_health()}
+        </label>
+      )}
     </div>
   );
 }

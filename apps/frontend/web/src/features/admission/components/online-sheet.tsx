@@ -29,8 +29,9 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { onlineApi, onlineKeys } from "../hooks/online-api";
 import { familyFacts } from "../model/family-facts";
 import { text } from "../model/form";
-import { documents, type Access } from "../model/intake";
+import { paperName, type Access } from "../model/intake";
 import { formMoves, formStates } from "../model/online";
+import { FormAnswersList } from "./form-answers";
 import { NewCodeDialog } from "./new-code-dialog";
 
 type Asking = "take" | "sendBack" | "refuse" | "renewCode";
@@ -100,7 +101,7 @@ export function OnlineSheet({ unit, wave, id, can, onChanged, onTaken, onClose }
         </SheetHeader>
         <SheetBody>
           <ListState query={query} explain={errorMessage}>
-            {(data) => <Details unit={unit} form={data} />}
+            {(data) => <Details unit={unit} form={data} can={can} />}
           </ListState>
           {moves?.renewCode && (
             <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-sm">
@@ -140,7 +141,7 @@ export function OnlineSheet({ unit, wave, id, can, onChanged, onTaken, onClose }
   );
 }
 
-function Details({ unit, form }: { unit: string; form: OnlineForm }) {
+function Details({ unit, form, can }: { unit: string; form: OnlineForm; can: Access }) {
   const timeZone = asTimeZone(useQuery(unitZoneQuery(unit)).data);
   const state = formStates[form.state];
   const undecided = form.state === "waiting" || form.state === "returned";
@@ -163,6 +164,13 @@ function Details({ unit, form }: { unit: string; form: OnlineForm }) {
           ...familyFacts(form),
         ]}
       />
+      {!form.erased && (
+        <FormAnswersList
+          {...{ unit, can }}
+          id={form.id}
+          read={(sensitive) => onlineApi.answers(unit, form.id, sensitive)}
+        />
+      )}
       {form.asked.length > 0 && !form.erased && (
         <section>
           <h3 className="mb-2 text-sm font-medium">{m.apply_photos()}</h3>
@@ -170,7 +178,7 @@ function Details({ unit, form }: { unit: string; form: OnlineForm }) {
             {form.asked.map((document) => (
               <Photo
                 key={document}
-                name={documents[document]()}
+                name={paperName(document, form.ownPapers)}
                 url={form.links.find((link) => link.document === document)?.url}
               />
             ))}
@@ -231,7 +239,10 @@ function TakeSheet({ unit, form, onSaved, onClose }: AnswerProps) {
         form.asked.length > 0 && (
           <CheckList
             label={m.adm_documents_seen()}
-            options={form.asked.map((key) => ({ value: key, label: documents[key]() }))}
+            options={form.asked.map((key) => ({
+              value: key,
+              label: paperName(key, form.ownPapers),
+            }))}
             value={seen}
             onChange={(next) => {
               changed();

@@ -9,6 +9,7 @@ type Standing = { title: string; text?: string | undefined; tone: BadgeTone };
 type Own = Pick<OwnApplication, "state" | "reason" | "offerUntil" | "reservePlace">;
 
 const standings: Record<OwnApplication["state"], (own: Own) => Standing> = {
+  draft: () => ({ title: m.apply_draft(), text: m.apply_draft_about(), tone: "warning" }),
   waiting: () => ({ title: m.apply_waiting(), text: m.apply_waiting_about(), tone: "info" }),
   returned: ({ reason }) => ({ title: m.apply_returned(), text: reason, tone: "warning" }),
   refused: ({ reason }) => ({ title: m.apply_refused(), text: reason, tone: "neutral" }),
@@ -40,8 +41,9 @@ export const standingOf = (own: Own): Standing => standings[own.state](own);
 /** What the family may do now. The server checks each step again. */
 export function ownMoves({ state }: Pick<OwnApplication, "state">) {
   return {
-    correct: state === "waiting" || state === "returned",
-    sendAgain: state === "returned",
+    /** The form is filled in step by step and ends with sending it. */
+    fill: state === "draft" || state === "returned",
+    correct: state === "waiting",
     accept: state === "offered",
     withdraw: ["waiting", "returned", "registered", "offered", "reserve", "accepted"].includes(
       state,

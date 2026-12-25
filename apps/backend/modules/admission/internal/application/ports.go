@@ -3,7 +3,9 @@ package application
 
 import (
 	"context"
+	"time"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/admission/internal/domain"
 )
@@ -24,6 +26,12 @@ type School interface {
 	Online(ctx context.Context, unit value.ID) error
 	// Central returns ErrCentralOff when a unit takes no part in the admissions of its foundation (0057).
 	Central(ctx context.Context, unit value.ID) error
+	// Biodata is the catalogue of personal questions that people owns (0059/FR-001).
+	Biodata() []form.Part
+	// Level is the level of the caller's school, such as smp.
+	Level(ctx context.Context) (string, error)
+	// Sensitive returns ErrSensitive when the caller may not read, or write, answers about health, income or document numbers.
+	Sensitive(ctx context.Context, write bool) error
 	// UnitName is the name of the caller's school.
 	UnitName(ctx context.Context) (string, error)
 }
@@ -61,8 +69,16 @@ type Submissions interface {
 	RenewCode(ctx context.Context, id value.ID, code d.Digest) error
 }
 
+// AnswerBook keeps what families wrote, sealed one part at a time (0059/BR-003).
+type AnswerBook interface {
+	Answers(ctx context.Context, of d.Owner) ([]d.Answers, error)
+	// SaveAnswers replaces one part. A part without answers is removed.
+	SaveAnswers(ctx context.Context, of d.Owner, a d.Answers, now time.Time) error
+}
+
 type Session interface {
 	Submissions
+	AnswerBook
 	// Intakes lists waves with their counts, newest first. A zero ID lists them all.
 	Intakes(ctx context.Context, id value.ID, today value.Date) ([]d.Intake, error)
 	// Hold locks a wave until the transaction ends and returns it as it stands.
@@ -81,6 +97,8 @@ type Session interface {
 	// AddApplication gives the next number of the wave, which the caller holds.
 	AddApplication(ctx context.Context, i d.Intake, a *d.Application, key, hash string) error
 	SaveApplication(ctx context.Context, a d.Application) error
+	// Touch gives an application its next version after its answers changed.
+	Touch(ctx context.Context, id value.ID) error
 	// Move saves where an application stands and appends the change.
 	Move(ctx context.Context, a d.Application, e d.Event) error
 
@@ -111,3 +129,9 @@ type Service struct {
 }
 
 func (s *Service) today() value.Date { return value.Today(s.Clock) }
+
+// catalogue is every question a wave may ask.
+func (s *Service) catalogue() []form.Part { return d.Catalogue(s.School.Biodata()) }
+
+// Sections is the form of a wave with its questions written out.
+func (s *Service) Sections(i d.Intake) []d.Section { return i.Form.Sections(s.catalogue()) }

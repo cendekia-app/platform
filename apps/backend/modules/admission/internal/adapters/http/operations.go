@@ -77,7 +77,8 @@ func plan(p IntakePlan) application.Plan {
 	if p.OwnPupils {
 		audience = domain.OwnPupils
 	}
-	return application.Plan{Audience: audience, Name: p.Name, Year: p.SchoolYearID, Grade: p.GradeLevelID, OpensOn: p.OpensOn, EndsOn: p.EndsOn, Seats: p.Seats, Order: domain.Order(p.Order), Documents: p.Documents}
+	return application.Plan{Audience: audience, Name: p.Name, Year: p.SchoolYearID, Grade: p.GradeLevelID, OpensOn: p.OpensOn, EndsOn: p.EndsOn, Seats: p.Seats, Order: domain.Order(p.Order), Documents: p.Documents,
+		Later: p.LaterDocuments, Track: p.Track, Form: p.Form.domain(), Language: p.Language, Information: p.Information}
 }
 
 func (h Handler) createIntake(ctx context.Context, in *createIntakeInput) (*result[Intake], error) {
@@ -151,7 +152,7 @@ func (h Handler) listApplications(ctx context.Context, in *listApplicationsInput
 	return private(page), nil
 }
 
-func form(f ApplicationForm, consent bool) (application.Form, error) {
+func registration(f ApplicationForm, consent bool) (application.Form, error) {
 	score, err := hundredths(f.Score)
 	return application.Form{
 		Child: f.Child.domain(), Guardian: f.Guardian.domain(), Consent: consent, Seen: f.DocumentsSeen, Score: score,
@@ -162,7 +163,7 @@ func (h Handler) createApplication(ctx context.Context, in *createApplicationInp
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	f, err := form(in.Body.ApplicationForm, in.Body.Consent)
+	f, err := registration(in.Body.ApplicationForm, in.Body.Consent)
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +184,7 @@ func (h Handler) updateApplication(ctx context.Context, in *updateApplicationInp
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	f, err := form(in.Body, true)
+	f, err := registration(in.Body, true)
 	if err != nil {
 		return nil, err
 	}

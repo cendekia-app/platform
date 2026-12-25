@@ -7,6 +7,8 @@ import {
   declineApplication,
   enrolApplications,
   getApplication,
+  getApplicationAnswers,
+  getFormCatalogue,
   getIntake,
   getSelection,
   listApplications,
@@ -15,6 +17,7 @@ import {
   openIntake,
   proposeSelection,
   rejectSelection,
+  saveApplicationAnswers,
   updateApplication,
   updateIntake,
   withdrawApplication,
@@ -24,11 +27,14 @@ import {
   type ApplicationForm,
   type ApplicationPage,
   type ApplicationRow,
+  type FormAnswers,
+  type FormCatalogue,
   type Intake,
   type IntakePlan,
   type Intakes,
   type NewApplication,
   type OfferResult,
+  type PartAnswers,
   type Selection,
   type SelectionPlan,
 } from "@cendekia/api-client/admission";
@@ -76,6 +82,8 @@ export const admissionApi = {
         .toSorted((a, b) => a.position - b.position),
     };
   },
+  /** Every question a wave may ask, and the usual forms per kind of school. */
+  catalogue: (unit: string) => ok<FormCatalogue>(getFormCatalogue(json(unit))),
   prepare: (unit: string, key: string, plan: IntakePlan) =>
     ok<Intake>(createIntake(plan, once(unit, key))),
   change: (unit: string, wave: Intake, plan: IntakePlan) =>
@@ -112,6 +120,14 @@ export const admissionApi = {
     ok<Application>(createApplication(wave, body, once(unit, key))),
   correct: (unit: string, row: Application, body: ApplicationForm) =>
     ok<Application>(updateApplication(row.id, body, at(unit, row))),
+  answers: (unit: string, id: string, sensitive = false) =>
+    ok<FormAnswers>(getApplicationAnswers(id, { sensitive }, json(unit))),
+  saveAnswers: (
+    unit: string,
+    row: { id: string; version: number },
+    part: string,
+    body: PartAnswers,
+  ) => ok<FormAnswers>(saveApplicationAnswers(row.id, part, body, at(unit, row))),
   accept: (unit: string, row: Application) =>
     ok<Application>(acceptApplication(row.id, at(unit, row))),
   withdraw: (unit: string, row: Application, reason: string) =>

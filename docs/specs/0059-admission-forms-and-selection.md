@@ -164,6 +164,9 @@ Beside the ten fields of 0024, which every form has. "Later" is re-registration.
 | `inclusive`       | a school with 0064            | kind of need, letter of a doctor or psychologist, therapy                 | as the level                                                                               | observation, interview with the parents             |
 | `international`   | a school with 0067            | citizenship, languages, English, last school and grade, learning support  | passport, permit, parents, health, emergency contact                                       | placement, interview with the child and the parents |
 
+The programmes of `vocational` are two questions of the school with a list, because every school teaches other programmes. The office
+writes the list before it can save the wave.
+
 A learner of 17 or older at `non_formal` may stand as their own guardian (relationship `self`). People keeps that link as `other`, because a
 guardian's rights over a child do not follow from it.
 
@@ -182,6 +185,7 @@ Base `/api/v1`. Writes follow 0024 and 0039.
 | `shareForm`                | `PUT /admission/intakes/{intakeId}/shared-form`                     | `admission.central_page.update`     |
 | `getApplicationAnswers`    | `GET /admission/applications/{applicationId}/answers`               | `admission.application.read`        |
 | `saveApplicationAnswers`   | `PUT /admission/applications/{applicationId}/answers/{part}`        | `admission.application.review`      |
+| `getSubmissionAnswers`     | `GET /admission/submissions/{submissionId}/answers`                 | `admission.application.read`        |
 | `saveOwnAnswers`           | `PUT /admission/own-application/answers/{part}`                     | `admission.own_application.update`  |
 | `sendOwnApplication`       | `POST /admission/own-application/send`                              | `admission.own_application.update`  |
 | `agreeOwnStatements`       | `PUT /admission/own-application/statements`                         | `admission.own_application.respond` |
@@ -199,34 +203,38 @@ Base `/api/v1`. Writes follow 0024 and 0039.
 `people.sensitive_biodata.*` for operator and principal; `admission.step_result.update` for operator, principal and teachers.
 Biodata sits behind `people.biodata`, off by default, and the rest behind `admission.office` and `admission.online`.
 
+A form that breaks FR-005 or BR-001 is a `validation-failed` that names the place, like every other wrong field.
+
+Reading answers leaves the sensitive parts out and marks them `hidden`. `sensitive=true` includes them; it needs
+`people.sensitive_biodata.read` and is audited under a name of its own.
+
 ### Errors
 
-| Code              | Status | Title                                          | When           |
-| ----------------- | ------ | ---------------------------------------------- | -------------- |
-| `biodata-off`     | 403    | Biodata lengkap belum dibuka untuk sekolah ini | flag off       |
-| `form-invalid`    | 422    | Susunan formulir belum benar                   | FR-005, BR-001 |
-| `answers-missing` | 422    | Masih ada isian wajib yang kosong              | FR-010, FR-012 |
-| `step-forbidden`  | 422    | Kelas pertama SD dan MI tidak boleh dites      | FR-015         |
-| `session-full`    | 409    | Jadwal ini sudah penuh                         | FR-016         |
-| `step-has-result` | 409    | Tahap ini sudah ada hasilnya                   | BR-007         |
-| `no-seat-to-move` | 409    | Tidak ada kursi kosong yang bisa dipindahkan   | FR-022         |
+| Code                | Status | Title                                                                       | When           |
+| ------------------- | ------ | --------------------------------------------------------------------------- | -------------- |
+| `biodata-off`       | 403    | Biodata lengkap belum dibuka untuk sekolah ini                              | flag off       |
+| `sensitive-answers` | 403    | Akun Anda tidak bisa membuka data kesehatan, penghasilan, dan nomor dokumen | FR-002, FR-011 |
+| `answers-missing`   | 422    | Masih ada isian wajib yang kosong                                           | FR-010, FR-012 |
+| `step-forbidden`    | 422    | Kelas pertama SD dan MI tidak boleh dites                                   | FR-015         |
+| `session-full`      | 409    | Jadwal ini sudah penuh                                                      | FR-016         |
+| `step-has-result`   | 409    | Tahap ini sudah ada hasilnya                                                | BR-007         |
+| `no-seat-to-move`   | 409    | Tidak ada kursi kosong yang bisa dipindahkan                                | FR-022         |
 
 ## Data
 
-| Table                    | Holds                                                                                                              |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `people.student_biodata` | One sealed part per pupil, with version                                                                            |
-| `admission.intake`       | Gains track, form, steps, statements, language and information. The form is checked by the domain and by size here |
-| `admission.shared_form`  | A form of a foundation, kept by its office                                                                         |
-| `admission.dossier`      | What one child's family wrote. A submission and the application made of it point to the same one                   |
-| `admission.dossier_part` | One sealed part of a dossier                                                                                       |
-| `admission.agreement`    | Which statement, which text, when                                                                                  |
-| `admission.session`      | Step, day, time, place, room for how many                                                                          |
-| `admission.session_seat` | Which application sits in which session                                                                            |
-| `admission.step_result`  | Mark, result, sealed note, who and when, or the reason of a waiver. Voided, never deleted, until erased            |
+| Table                    | Holds                                                                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `people.student_biodata` | One sealed part per pupil, with version                                                                                                                                |
+| `admission.intake`       | Gains track, form, steps, statements, language and information. The form is checked by the domain and by size here                                                     |
+| `admission.shared_form`  | A form of a foundation, kept by its office                                                                                                                             |
+| `admission.answer`       | One sealed part of what a family wrote. It belongs to the online form, or to an application made at the counter; an application made of an online form reads that form |
+| `admission.agreement`    | Which statement, which text, when                                                                                                                                      |
+| `admission.session`      | Step, day, time, place, room for how many                                                                                                                              |
+| `admission.session_seat` | Which application sits in which session                                                                                                                                |
+| `admission.step_result`  | Mark, result, sealed note, who and when, or the reason of a waiver. Voided, never deleted, until erased                                                                |
 
 All carry `unit_id`, `FORCE ROW LEVEL SECURITY` and the tenancy policy, and join the exit export (0021) and the school copy (0050). A sealed
-part is bound to its dossier, so at enrolment people seals the answers again for the pupil.
+part is bound to its owner, so at enrolment people seals the answers again for the pupil.
 
 ## Threat model
 

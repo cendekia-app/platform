@@ -15,6 +15,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
+	"github.com/cendekia-app/platform/apps/backend/kernel/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -185,6 +186,37 @@ func (s unitFacts) Central(ctx context.Context, unit value.ID) error {
 		return domain.ErrCentralOff
 	}
 	return nil
+}
+
+// Biodata is the catalogue of people.
+func (unitFacts) Biodata() []form.Part { return people.BiodataParts() }
+
+// Sensitive asks for the permission that people wants for the same answers of a pupil.
+func (s unitFacts) Sensitive(ctx context.Context, write bool) error {
+	if s.Access == nil {
+		return domain.ErrUnavailable
+	}
+	permission := "people.sensitive_biodata.read"
+	if write {
+		permission = "people.sensitive_biodata.update"
+	}
+	err := s.Access.Can(ctx, permission, access.Target{})
+	if errors.Is(err, access.ErrForbidden) {
+		return domain.ErrSensitive
+	}
+	return err
+}
+
+func (s unitFacts) Level(ctx context.Context) (string, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || s.Org == nil {
+		return "", domain.ErrUnavailable
+	}
+	unit, err := s.Org.Unit(ctx, scope.Unit)
+	if err != nil {
+		return "", fmt.Errorf("read level: %w", err)
+	}
+	return unit.Level, nil
 }
 
 func (s unitFacts) UnitName(ctx context.Context) (string, error) {

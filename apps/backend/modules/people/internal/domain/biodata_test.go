@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/form"
 )
 
 // A key names one answer for good, and a school must see what every choice means in both languages.
@@ -21,7 +23,7 @@ func TestBiodataCatalogueIsWhole(t *testing.T) {
 				t.Errorf("field %s.%s is double or has no label", p.Key, f.Key)
 			}
 			fields[f.Key] = true
-			if (f.Kind == BiodataPick) != (len(f.Choices) > 0) {
+			if (f.Kind == form.Pick) != (len(f.Choices) > 0) {
 				t.Errorf("field %s.%s has %d choices", p.Key, f.Key, len(f.Choices))
 			}
 			choices := map[string]bool{}
@@ -44,7 +46,7 @@ func TestBiodataAnswers(t *testing.T) {
 		{"arrival", "passport_until", "2029-02-30", "!"}, {"arrival", "passport_until", "2029-02-28", "2029-02-28"},
 	} {
 		part, _ := FindBiodataPart(c.part)
-		got, err := part.Clean(map[string]string{c.field: c.in})
+		got, err := CleanBiodata(part, map[string]string{c.field: c.in})
 		var invalid *ValidationError
 		if c.want == "!" {
 			if !errors.As(err, &invalid) || invalid.Fields[0].Location != "body.answers."+c.field || strings.Contains(fmt.Sprint(invalid.Fields[0].Message), c.in) {
@@ -57,7 +59,7 @@ func TestBiodataAnswers(t *testing.T) {
 		}
 	}
 	child, _ := FindBiodataPart("child")
-	if _, err := child.Clean(map[string]string{"father_nik": "1"}); err == nil {
+	if _, err := CleanBiodata(child, map[string]string{"father_nik": "1"}); err == nil {
 		t.Error("a field of another part was kept")
 	}
 }

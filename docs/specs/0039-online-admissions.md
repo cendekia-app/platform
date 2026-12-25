@@ -86,7 +86,7 @@ the same wave, order and decision as one that came to the counter. This is part 
 
 ### User Experience
 
-- UX-001: The form is one page on a phone. Photos are made smaller on the phone before they are sent, which also removes
+- UX-001: The form opens one part at a time (0059/FR-010). Photos are made smaller on the phone before they are sent, which also removes
   the place where they were taken.
 - UX-002: The code page asks the family to keep the code and can copy it. The link to follow the application carries the
   code after `#`, so it reaches no server log.
@@ -149,9 +149,10 @@ The office operations sit behind `admission.office` and everything here behind `
 
 ```mermaid
 stateDiagram-v2
-    [*] --> waiting: family sends the form
+    [*] --> draft: family saves the first step
+    draft --> waiting: family sends the form
     waiting --> returned: office, with a reason
-    returned --> waiting: family corrects it
+    returned --> waiting: family corrects it and sends it again
     waiting --> taken: office makes an application
     waiting --> refused: office, with a reason
     waiting --> withdrawn: family

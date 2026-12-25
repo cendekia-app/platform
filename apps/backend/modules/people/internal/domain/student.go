@@ -5,6 +5,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -190,7 +191,7 @@ func (s *Student) leave(event StatusEvent, to StudentStatus, effectiveOn value.D
 }
 
 func personName(raw, location string, f *fields) (name, key string) {
-	v, ok := CleanText(raw, false)
+	v, ok := form.CleanText(raw, false)
 	switch {
 	case !ok:
 		f.add(&FieldError{Location: location, Message: "Nama tidak boleh berisi karakter kendali"})
@@ -229,7 +230,7 @@ func birthDate(raw value.Date, today Day, f *fields) Day {
 }
 
 func text(raw, location string, maxLen int, lineBreaks bool, f *fields) string {
-	v, ok := CleanText(raw, lineBreaks)
+	v, ok := form.CleanText(raw, lineBreaks)
 	switch {
 	case !ok:
 		f.add(&FieldError{Location: location, Message: "Teks tidak boleh berisi karakter kendali"})

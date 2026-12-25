@@ -1,4 +1,4 @@
-import type { Intake, IntakeDocumentsItem, IntakeOrder } from "@cendekia/api-client/admission";
+import type { Intake, IntakeOrder } from "@cendekia/api-client/admission";
 import { formatDate, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
@@ -6,19 +6,21 @@ import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
+import { Textarea } from "@cendekia/ui/components/textarea";
 import { useQuery } from "@tanstack/react-query";
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 
-import { errorMessage } from "~/api/errors";
+import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { CheckList } from "~/components/forms/check-list";
 import { FormDialog } from "~/components/forms/form-sheet";
 import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
-import { admissionApi } from "../hooks/admission-api";
+import { admissionApi, keys } from "../hooks/admission-api";
 import { text } from "../model/form";
-import { documentKeys, documents, orders } from "../model/intake";
+import { amount, draftOf, type FormDraft, formGap, paperNames, planOf } from "../model/form-plan";
+import { orders } from "../model/intake";
+import { FormBuilder } from "./form-builder";
 
 /** The operator prepares a wave: for whom, when, how many seats and in what order. */
 export function IntakeSheet({
@@ -36,9 +38,7 @@ export function IntakeSheet({
   onSaved: (wave: Intake) => void;
   onClose: () => void;
 }) {
-  const [seen, setSeen] = useState<IntakeDocumentsItem[]>(
-    wave?.documents ?? ["birth_certificate", "family_card"],
-  );
+  const [edited, edit] = useState<FormDraft | undefined>(() => wave && draftOf(wave));
   const [gradeId, setGrade] = useState(wave?.gradeLevelId ?? "");
   const [order, setOrder] = useState<IntakeOrder>(wave?.order ?? "registered");
   const [own, setOwn] = useState(wave?.ownPupils ?? false);
@@ -51,6 +51,16 @@ export function IntakeSheet({
     queryKey: ["admission", unit, "choices"],
     queryFn: () => admissionApi.choices(unit),
   });
+  const catalogue = useQuery({
+    queryKey: ["admission", unit, "form-catalogue"],
+    queryFn: () => admissionApi.catalogue(unit),
+  });
+  const waves = useQuery({ queryKey: keys.waves(unit), queryFn: () => admissionApi.waves(unit) });
+  // A new wave starts from the usual form of this kind of school (0059 FR-005).
+  const presets = catalogue.data?.presets;
+  const usual = presets?.find(({ suggested }) => suggested) ?? presets?.find(isPrimary);
+  const usualDraft = useMemo(() => usual && draftOf(usual), [usual]);
+  const draft = edited ?? usualDraft;
   // The first grade level is never ranked by a score (FR-001).
   const first = choices.data?.grades[0]?.id === gradeId;
   const ranked = first && order === "score" ? "registered" : order;
@@ -68,6 +78,14 @@ export function IntakeSheet({
               maxLength={80}
               placeholder={m.adm_wave_name_example()}
               defaultValue={wave?.name}
+            />
+          </Field>
+          <Field label={m.adm_track()} optional hint={m.adm_track_hint()} error={errors.track}>
+            <Input
+              name="track"
+              maxLength={60}
+              placeholder={m.adm_track_example()}
+              defaultValue={wave?.track}
             />
           </Field>
           <ListState
@@ -178,22 +196,44 @@ export function IntakeSheet({
       ),
     },
     {
-      key: "documents",
-      label: m.adm_step_documents(),
-      fields: (_, changed) => (
-        <CheckList
-          label={m.adm_documents()}
-          options={documentKeys.map((key) => ({ value: key, label: documents[key]() }))}
-          value={seen}
-          onChange={(next) => {
-            changed();
-            setSeen(documentKeys.filter((key) => next.includes(key)));
-          }}
-        />
+      key: "form",
+      label: m.adm_step_form(),
+      missing: () => (draft ? formGap(draft) : m.adm_form_not_read()),
+      fields: (errors, changed) => (
+        <>
+          <ListState query={catalogue} explain={errorMessage}>
+            {(all) =>
+              draft && (
+                <FormBuilder
+                  catalogue={all}
+                  waves={waves.data?.filter(({ id }) => id !== wave?.id) ?? []}
+                  draft={draft}
+                  start={wave ? undefined : usual?.key}
+                  onChange={(next) => {
+                    changed();
+                    edit(next);
+                  }}
+                />
+              )
+            }
+          </ListState>
+          <Field
+            label={m.adm_information()}
+            optional
+            hint={m.adm_information_hint()}
+            error={errors.information}
+          >
+            <Textarea name="information" maxLength={2000} defaultValue={wave?.information} />
+          </Field>
+        </>
       ),
     },
   ];
-  const send = (key: string, form: FormData) => {
+  const send = async (key: string, form: FormData) => {
+    const gap = draft ? formGap(draft) : m.adm_form_not_read();
+    if (gap || !draft) throw new FormError(gap ?? "");
+    const track = text(form, "track");
+    const information = text(form, "information");
     const plan = {
       name: text(form, "name"),
       schoolYearId: text(form, "schoolYearId"),
@@ -202,7 +242,10 @@ export function IntakeSheet({
       endsOn: text(form, "endsOn"),
       seats: Number(text(form, "seats")),
       order: ranked,
-      documents: seen,
+      ...planOf(draft),
+      ...(wave?.language ? { language: wave.language } : {}),
+      ...(track ? { track } : {}),
+      ...(information ? { information } : {}),
       ownPupils: own,
     };
     return wave ? admissionApi.change(unit, wave, plan) : admissionApi.prepare(unit, key, plan);
@@ -232,6 +275,7 @@ export function IntakeSheet({
       steps={steps}
       review={(form) => [
         { label: m.adm_wave_name(), value: text(form, "name") },
+        ...(text(form, "track") ? [{ label: m.adm_track(), value: text(form, "track") }] : []),
         { label: m.adm_year(), value: named(choices.data?.years, text(form, "schoolYearId")) },
         { label: m.adm_grade(), value: named(choices.data?.grades, gradeId) },
         ...(central
@@ -251,14 +295,24 @@ export function IntakeSheet({
         },
         { label: m.adm_seats(), value: text(form, "seats") },
         { label: m.adm_order(), value: orders[ranked].label() },
-        {
-          label: m.adm_documents(),
-          value: seen.map((key) => documents[key]()).join(", ") || m.adm_step_no_documents(),
-        },
+        ...(draft ? formReview(draft) : []),
       ]}
       {...{ send, onSaved, onClose }}
     />
   );
+}
+
+const isPrimary = ({ key }: { key: string }) => key === "primary";
+
+function formReview(draft: FormDraft) {
+  const { form, documents, laterDocuments } = planOf(draft);
+  const papers = (keys: typeof documents) =>
+    paperNames(keys, form.ownPapers) || m.adm_step_no_documents();
+  return [
+    { label: m.adm_form_questions(), value: amount([...draft.asks, ...draft.questions]) },
+    { label: m.adm_documents(), value: papers(documents) },
+    { label: m.adm_documents_later(), value: papers(laterDocuments) },
+  ];
 }
 
 /** Whether every family may apply, or only pupils of the foundation (spec 0057 FR-001). */
