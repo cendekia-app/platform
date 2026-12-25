@@ -147,7 +147,7 @@ for (const { width, group, guardian: role, mother } of journeys) {
     await send(guardian, "Simpan penjemput");
     await expect(card).toContainText("Sendiri atau rombongan");
     await caretaker.reload();
-    const view = (name: RegExp) => main(caretaker).getByRole("radio", { name }).click();
+    const view = (name: RegExp) => main(caretaker).getByRole("tab", { name }).click();
     await view(/Belum pulang/);
     await main(caretaker).getByRole("checkbox", { name: "Pilih semua" }).click();
     const bar = caretaker.getByRole("toolbar", { name: "Aksi untuk baris terpilih" });
