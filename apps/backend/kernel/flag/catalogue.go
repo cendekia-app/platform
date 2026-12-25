@@ -71,6 +71,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
 		{Key: "accounting.books", Module: "accounting", Default: false, Client: true, RemoveBy: "v0.9.0", Description: "Chart of accounts, journal, months, statements and budget"},
 		{Key: "consolidation.foundation", Module: "consolidation", Default: false, Client: true, RemoveBy: "v0.9.0", Description: "The foundation sees this unit in its overview and joint statements"},
+		{Key: "consolidation.governance", Module: "consolidation", Default: false, Client: true, RemoveBy: "v0.9.0", Description: "Profile, policies and internal audits of the foundation"},
 		{Key: "administration.office", Module: "administration", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Letters with numbers and approval, and graduation documents"},
 		{Key: "affairs.student_life", Module: "affairs", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "School rules, conduct reports, achievements and clubs"},
 		{Key: "affairs.counselling", Module: "affairs", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Counselling notes for counsellors, after the DPIA"},

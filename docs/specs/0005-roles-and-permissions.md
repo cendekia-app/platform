@@ -675,6 +675,16 @@ These grants activate only with the requesting release and its feature and scope
 | `accounting.budget.approve` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | Approves a budget or opens it again |
 | `consolidation.overview.read` | Release v0.8.0, for 0054 | — | — | — | — | — | — | Y | — | Foundation scope: totals of every unit |
 | `accounting.foundation_report.read` | Release v0.8.0, for 0054 | — | — | — | — | — | — | Y | — | Foundation scope: statements added up |
+| `consolidation.profile.read` | Release v0.8.0, for 0055 | Y | — | — | — | — | Y | — | — | Only in the office of a foundation |
+| `consolidation.profile.update` | Release v0.8.0, for 0055 | Y | — | — | — | — | Y | — | — | Only in the office of a foundation |
+| `consolidation.policies.read` | Release v0.8.0, for 0055 | Y | Y | Y | Y | Y | Y | — | — | A school reads what it received |
+| `consolidation.policies.create` | Release v0.8.0, for 0055 | Y | — | — | — | — | Y | — | — | Drafts, only in the office of a foundation |
+| `consolidation.policies.publish` | Release v0.8.0, for 0055 | — | — | — | — | — | Y | — | — | Issues and withdraws, only in the office of a foundation |
+| `consolidation.policies.confirm` | Release v0.8.0, for 0055 | — | — | — | — | — | Y | — | — | Says that the school has read a policy |
+| `consolidation.audit.read` | Release v0.8.0, for 0055 | Y | Y | — | — | — | Y | — | — | A school reads what concerns it |
+| `consolidation.audit.create` | Release v0.8.0, for 0055 | Y | — | — | — | — | Y | — | — | Plans, writes findings and closes, only in the office of a foundation |
+| `consolidation.audit.answer` | Release v0.8.0, for 0055 | — | — | — | — | — | Y | — | — | Answers a finding about the school |
+| `consolidation.governance.read` | Release v0.8.0, for 0055 | — | — | — | — | — | — | Y | — | Foundation scope: profile, policies and audits |
 | `course.programme.update` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
 | `course.accreditation.update` | Release v1.0.0, for 0065 | — | — | — | — | — | Y | — | — | |
 | `course.cohort.read` | Release v1.0.0, for 0065 | Y | — | — | own | own | Y | — | — | Groups in which they have a session |
