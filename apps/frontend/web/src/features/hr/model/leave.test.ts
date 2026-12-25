@@ -5,7 +5,9 @@ import { leaveTable } from "./leave";
 import { period } from "./period";
 
 it("writes a period the short way when it can", () => {
-  expect(period("2027-03-01", "2027-03-05")).toBe("1 Maret 2027 sampai 5 Maret 2027");
+  expect(period("2027-03-01", "2027-03-05")).toBe("1 sampai 5 Maret 2027");
+  expect(period("2027-03-28", "2027-04-02")).toBe("28 Maret 2027 sampai 2 April 2027");
+  expect(period("2026-03-01", "2027-03-05")).toBe("1 Maret 2026 sampai 5 Maret 2027");
   expect(period("2027-03-01", "2027-03-01")).toBe("1 Maret 2027");
   expect(period("2027-03-01")).toBe("Sejak 1 Maret 2027");
 });

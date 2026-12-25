@@ -1,5 +1,3 @@
-import { m } from "@cendekia/i18n/messages";
-import { Button } from "@cendekia/ui/components/button";
 import {
   Sheet,
   SheetBody,
@@ -34,12 +32,7 @@ export function DetailSheet({
         <SheetBody>
           <Facts items={items} />
         </SheetBody>
-        <SheetFooter>
-          <Button variant="ghost" className="sm:mr-auto" onClick={onClose}>
-            {m.hr_close()}
-          </Button>
-          {actions}
-        </SheetFooter>
+        {actions && <SheetFooter>{actions}</SheetFooter>}
       </SheetContent>
     </Sheet>
   );

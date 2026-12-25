@@ -7,7 +7,7 @@ import { DataList } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { FileTextIcon } from "@phosphor-icons/react";
 
-import { paperLabel } from "../model/employee";
+import { lastDay, paperLabel } from "../model/employee";
 import { day, period } from "../model/period";
 import { DetailSheet } from "./detail-sheet";
 
@@ -45,7 +45,7 @@ export function PapersCard({
               <span key="kind" className="flex min-w-0 flex-col">
                 {paperLabel[paper.kind]()}
                 <span className="font-normal text-muted-foreground">
-                  {period(paper.startsOn, paper.endsOn)}
+                  {period(paper.startsOn, lastDay(paper))}
                 </span>
               </span>,
               paper.number || "–",

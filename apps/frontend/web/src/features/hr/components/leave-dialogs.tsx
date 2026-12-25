@@ -97,22 +97,24 @@ function LeaveDetail({
         ...(leave.note ? [{ label: m.hr_note(), value: leave.note }] : []),
       ]}
       actions={
-        <>
-          {leave.canWithdraw && (
-            <Button onClick={() => onStep("withdrawn")}>{m.hr_withdraw()}</Button>
-          )}
-          {leave.canDecide && !waits && (
-            <Button onClick={() => onStep("revoked")}>{m.hr_revoke()}</Button>
-          )}
-          {leave.canDecide && waits && (
-            <>
-              <Button onClick={() => onStep("declined")}>{m.hr_decline()}</Button>
-              <Button variant="primary" onClick={() => onStep("approved")}>
-                {m.hr_approve()}
-              </Button>
-            </>
-          )}
-        </>
+        (leave.canWithdraw || leave.canDecide) && (
+          <>
+            {leave.canWithdraw && (
+              <Button onClick={() => onStep("withdrawn")}>{m.hr_withdraw()}</Button>
+            )}
+            {leave.canDecide && !waits && (
+              <Button onClick={() => onStep("revoked")}>{m.hr_revoke()}</Button>
+            )}
+            {leave.canDecide && waits && (
+              <>
+                <Button onClick={() => onStep("declined")}>{m.hr_decline()}</Button>
+                <Button variant="primary" onClick={() => onStep("approved")}>
+                  {m.hr_approve()}
+                </Button>
+              </>
+            )}
+          </>
+        )
       }
       onClose={onClose}
     />
