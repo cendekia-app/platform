@@ -13,6 +13,7 @@ function WavesRoute() {
     propose: useCanDecide(path, "admission.ranking.preview"),
     decide: useCanDecide(path, "admission.ranking.publish"),
     enrol: useCanDecide(path, "admission.application.convert"),
+    record: useCanDecide(path, "admission.step_result.update"),
     online: useIsReleased("admission.online"),
     page: useCanDecide(path, "admission.portal.update"),
     sensitive: {

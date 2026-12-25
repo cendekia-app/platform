@@ -2297,6 +2297,21 @@ components:
           maxLength: 9
           pattern: ^[0-9]{4}/[0-9]{4}$
           type: string
+        steps:
+          description: What a child goes through before the decision.
+          items:
+            enum:
+              - observation
+              - written_test
+              - child_interview
+              - parent_interview
+              - quran
+              - health
+              - placement
+            maxLength: 16
+            type: string
+          maxItems: 7
+          type: array
         track:
           maxLength: 60
           pattern: ^[^\x00-\x1f]*$
@@ -2313,6 +2328,7 @@ components:
         - language
         - ownPapers
         - documents
+        - steps
       type: object
     OnwardWaves:
       additionalProperties: false
@@ -2400,6 +2416,21 @@ components:
           maxLength: 9
           pattern: ^[0-9]{4}/[0-9]{4}$
           type: string
+        steps:
+          description: What a child goes through before the decision.
+          items:
+            enum:
+              - observation
+              - written_test
+              - child_interview
+              - parent_interview
+              - quran
+              - health
+              - placement
+            maxLength: 16
+            type: string
+          maxItems: 7
+          type: array
         track:
           maxLength: 60
           pattern: ^[^\x00-\x1f]*$
@@ -2413,6 +2444,7 @@ components:
         - language
         - ownPapers
         - documents
+        - steps
       type: object
     OwnAnswer:
       additionalProperties: false

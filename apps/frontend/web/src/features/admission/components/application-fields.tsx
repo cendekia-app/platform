@@ -6,6 +6,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { CheckList } from "~/components/forms/check-list";
 
 import { paperName } from "../model/intake";
+import { scoredBySteps } from "../model/steps";
 import { FamilyFields } from "./family-fields";
 
 /** The counter form: the child, the guardian, and the originals the operator has in hand. */
@@ -41,7 +42,7 @@ export function ApplicationFields({
           }}
         />
       )}
-      {wave.order === "score" && (
+      {wave.order === "score" && !scoredBySteps(wave) && (
         <Field label={m.adm_score()} optional hint={m.adm_score_hint()} error={errors.score}>
           <Input
             name="score"

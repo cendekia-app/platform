@@ -162,6 +162,9 @@ func TestStepsFromPlanToScore(t *testing.T) {
 	again := w.planSession(wave, session("written_test", "2027-02-18", 2, ""))
 	w.must(w.call(w.operator, "PUT", "/admission"+again+"/applicants", `{"applicationIds":[`+bare(b)+`]}`, "If-Match", match(w.sessionAt(wave, again))), 200)
 	check(w.operator, b, "written_test", `{"outcome":"absent"}`, 200, "")
+	if left := rows(w.read(wave+"/sessions"), "unplaced")[0]["children"].([]any); len(left) != 1 {
+		t.Errorf("a child who did not come needs another day: %v", left)
+	}
 	later := w.planSession(wave, session("written_test", "2027-02-19", 2, ""))
 	w.must(w.call(w.operator, "PUT", "/admission"+later+"/applicants", `{"applicationIds":[`+bare(b)+`]}`, "If-Match", match(w.sessionAt(wave, later))), 200)
 	if n := len(w.sessionAt(wave, again)["children"].([]any)); n != 0 {
@@ -214,6 +217,9 @@ func TestFamiliesChooseASession(t *testing.T) {
 		rec := w.anyone("PUT", "/own-application/sessions/written_test", `{"sessionId":`+bare(session)+`}`, "X-Application-Code", code)
 		return rec.Code, rec.Body.String()
 	}
+	if page := rows(w.must(w.anyone("GET", "/pages/"+pageAddress, ""), 200), "waves")[0]; mustJSON(t, page["steps"]) != `["written_test","quran","health"]` {
+		t.Errorf("a visitor reads the steps %v", page["steps"])
+	}
 	steps := rows(w.follow(codes[0]), "steps")
 	if len(steps) != 3 || len(steps[0]["choices"].([]any)) != 1 || steps[0]["session"] != nil {
 		t.Errorf("what a family may choose: %v", steps)
@@ -243,10 +249,10 @@ func TestFamiliesChooseASession(t *testing.T) {
 	if won < 0 {
 		t.Fatalf("nobody got the place: %v", got)
 	}
-	w.must(w.call(w.operator, "PUT", "/admission"+taken[won]+"/results/written_test", `{"outcome":"done","mark":33,"note":"Rahasia"}`), 200)
+	w.must(w.call(w.operator, "PUT", "/admission"+taken[won]+"/results/written_test", `{"outcome":"done","mark":37.25,"note":"Rahasia"}`), 200)
 	own := w.follow(codes[won])
 	text := mustJSON(t, own)
-	if s := rows(own, "steps")[0]; s["settled"] != true || s["session"] == nil || own["number"] == nil || strings.Contains(text, "33") || strings.Contains(text, "Rahasia") || strings.Contains(text, "mark") {
+	if s := rows(own, "steps")[0]; s["settled"] != true || s["session"] == nil || own["number"] == nil || strings.Contains(text, "37.25") || strings.Contains(text, "Rahasia") || strings.Contains(text, "mark") {
 		t.Errorf("the family reads %v", own)
 	}
 

@@ -22,6 +22,8 @@ export type Access = {
   /** Approve or return a proposal, and turn a family down. */
   decide: boolean;
   enrol: boolean;
+  /** Write down what came of a step of the selection. */
+  record: boolean;
   /** Families can apply online here (spec 0039). */
   online: boolean;
   /** Open or close the public page. */

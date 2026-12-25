@@ -19,6 +19,7 @@ const wave: OwnApplication["wave"] = {
   schoolYear: "2027/2028",
   endsOn: "2027-02-28",
   documents: ["family_card"],
+  steps: [],
   ownPapers: [],
   language: "id",
 };
@@ -32,6 +33,7 @@ const own: OwnApplication = {
   photos: [],
   sections: [],
   missing: [],
+  steps: [],
 };
 const open = (page: ReactElement) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

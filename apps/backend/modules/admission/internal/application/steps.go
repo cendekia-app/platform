@@ -96,9 +96,12 @@ func (s *Service) Sessions(ctx context.Context, intake value.ID) ([]Held, []Unpl
 	return held, left, s.School.Seen(ctx, "listSessions", applicationKind, seen)
 }
 
+// sits reports whether a child has a session of a step still to come or behind it. One who did not come needs another.
 func sits(held []Held, step d.StepKind, application value.ID) bool {
 	return slices.ContainsFunc(held, func(h Held) bool {
-		return h.Step == step && slices.ContainsFunc(h.Children, func(p Placed) bool { return p.Application == application })
+		return h.Step == step && slices.ContainsFunc(h.Children, func(p Placed) bool {
+			return p.Application == application && (p.Result == nil || p.Result.Settles())
+		})
 	})
 }
 

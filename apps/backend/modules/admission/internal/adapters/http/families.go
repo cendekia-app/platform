@@ -25,6 +25,7 @@ type OpenWave struct {
 	Information string     `json:"information,omitempty" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b-\\x1f]*$" doc:"What the school tells families."`
 	OwnPapers   []string   `json:"ownPapers" maxItems:"5" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Names of own_a, own_b and so on."`
 	Documents   []string   `json:"documents" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Documents the school asks for."`
+	Steps       []string   `json:"steps" maxItems:"7" enum:"observation,written_test,child_interview,parent_interview,quran,health,placement" maxLength:"16" doc:"What a child goes through before the decision."`
 }
 
 type AdmissionPage struct {
@@ -227,7 +228,7 @@ func (h Handler) familyContracts(c app.Contracts) {
 
 func openWave(i domain.Intake) OpenWave {
 	return OpenWave{ID: i.ID, Name: i.Name, SchoolYear: i.Year.Name, GradeLevel: i.Year.GradeName, EndsOn: i.EndsOn, Documents: i.Documents,
-		Track: i.Track, Language: i.Language, Information: i.Information, OwnPapers: ownPapers(i)}
+		Track: i.Track, Language: i.Language, Information: i.Information, OwnPapers: ownPapers(i), Steps: stepNames(i.Steps)}
 }
 
 func (h Handler) page(ctx context.Context, in *PageAddress) (AdmissionPage, error) {

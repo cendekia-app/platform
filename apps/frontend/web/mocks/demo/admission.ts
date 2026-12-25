@@ -70,6 +70,7 @@ const catalogue: FormCatalogue = {
       })),
     },
   ],
+  untested: "first",
   presets: [
     {
       key: "primary",
@@ -84,6 +85,7 @@ const catalogue: FormCatalogue = {
       },
       documents: ["birth_certificate", "family_card"],
       laterDocuments: ["photo"],
+      steps: ["observation", "parent_interview"],
     },
   ],
 };
@@ -144,6 +146,7 @@ function applicant(
     seen: ["birth_certificate", "family_card", "guardian_identity"],
     erased: false,
     online: false,
+    steps: [],
     registeredAt: registered.at,
     consentAt: registered.at,
     registered,

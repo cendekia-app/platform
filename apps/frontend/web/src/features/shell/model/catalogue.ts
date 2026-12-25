@@ -2300,6 +2300,15 @@ export const sections: readonly Section[] = [
         lenses: ["kelola", "pantau"],
       },
       {
+        key: "my-sessions",
+        label: m.nav_my_sessions,
+        icon: CalendarCheckIcon,
+        route: "/admissions/my-sessions",
+        permission: "admission.step_result",
+        flag: "admission.office",
+        lenses: ["kelas"],
+      },
+      {
         key: "onward",
         label: m.nav_onward,
         icon: PaperPlaneTiltIcon,

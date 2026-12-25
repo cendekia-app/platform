@@ -20,7 +20,9 @@ import { admissionApi, keys } from "../hooks/admission-api";
 import { text } from "../model/form";
 import { amount, draftOf, type FormDraft, formGap, paperNames, planOf } from "../model/form-plan";
 import { orders } from "../model/intake";
+import { stepNames, stepsFor } from "../model/steps";
 import { FormBuilder } from "./form-builder";
+import { StepsField } from "./steps-field";
 
 /** The operator prepares a wave: for whom, when, how many seats and in what order. */
 export function IntakeSheet({
@@ -61,9 +63,12 @@ export function IntakeSheet({
   const usual = presets?.find(({ suggested }) => suggested) ?? presets?.find(isPrimary);
   const usualDraft = useMemo(() => usual && draftOf(usual), [usual]);
   const draft = edited ?? usualDraft;
-  // The first grade level is never ranked by a score (FR-001).
-  const first = choices.data?.grades[0]?.id === gradeId;
-  const ranked = first && order === "score" ? "registered" : order;
+  // The law keeps tests and marks away from the youngest (0059 FR-015).
+  const rule = catalogue.data?.untested;
+  const untested = rule === "all" || (rule === "first" && choices.data?.grades[0]?.id === gradeId);
+  const ranked = untested && order === "score" ? "registered" : order;
+  const scored = ranked === "score";
+  const selection = stepsFor(draft?.steps ?? [], { untested, scored });
   const steps: FormStep[] = [
     {
       key: "for",
@@ -137,6 +142,39 @@ export function IntakeSheet({
       ),
     },
     {
+      key: "form",
+      label: m.adm_step_form(),
+      missing: () => (draft ? formGap(draft) : m.adm_form_not_read()),
+      fields: (errors, changed) => (
+        <>
+          <ListState query={catalogue} explain={errorMessage}>
+            {(all) =>
+              draft && (
+                <FormBuilder
+                  catalogue={all}
+                  waves={waves.data?.filter(({ id }) => id !== wave?.id) ?? []}
+                  draft={draft}
+                  start={wave ? undefined : usual?.key}
+                  onChange={(next) => {
+                    changed();
+                    edit(next);
+                  }}
+                />
+              )
+            }
+          </ListState>
+          <Field
+            label={m.adm_information()}
+            optional
+            hint={m.adm_information_hint()}
+            error={errors.information}
+          >
+            <Textarea name="information" maxLength={2000} defaultValue={wave?.information} />
+          </Field>
+        </>
+      ),
+    },
+    {
       key: "seats",
       label: m.adm_step_seats(),
       fields: (errors, changed) => (
@@ -183,48 +221,26 @@ export function IntakeSheet({
               }}
             >
               {(Object.keys(orders) as IntakeOrder[]).map((key) => (
-                <ChoiceItem key={key} value={key} disabled={first && key === "score"}>
+                <ChoiceItem key={key} value={key} disabled={untested && key === "score"}>
                   <span className="block font-medium">{orders[key].label()}</span>
                   <span className="block text-muted-foreground">
-                    {first && key === "score" ? m.adm_order_score_first() : orders[key].hint()}
+                    {untested && key === "score" ? m.adm_order_score_first() : orders[key].hint()}
                   </span>
                 </ChoiceItem>
               ))}
             </ChoiceGroup>
           </Field>
-        </>
-      ),
-    },
-    {
-      key: "form",
-      label: m.adm_step_form(),
-      missing: () => (draft ? formGap(draft) : m.adm_form_not_read()),
-      fields: (errors, changed) => (
-        <>
-          <ListState query={catalogue} explain={errorMessage}>
-            {(all) =>
-              draft && (
-                <FormBuilder
-                  catalogue={all}
-                  waves={waves.data?.filter(({ id }) => id !== wave?.id) ?? []}
-                  draft={draft}
-                  start={wave ? undefined : usual?.key}
-                  onChange={(next) => {
-                    changed();
-                    edit(next);
-                  }}
-                />
-              )
-            }
-          </ListState>
-          <Field
-            label={m.adm_information()}
-            optional
-            hint={m.adm_information_hint()}
-            error={errors.information}
-          >
-            <Textarea name="information" maxLength={2000} defaultValue={wave?.information} />
-          </Field>
+          {draft && (
+            <StepsField
+              steps={draft.steps}
+              scored={scored}
+              untested={untested}
+              onChange={(next) => {
+                changed();
+                edit({ ...draft, steps: next });
+              }}
+            />
+          )}
         </>
       ),
     },
@@ -243,6 +259,7 @@ export function IntakeSheet({
       seats: Number(text(form, "seats")),
       order: ranked,
       ...planOf(draft),
+      steps: selection,
       ...(wave?.language ? { language: wave.language } : {}),
       ...(track ? { track } : {}),
       ...(information ? { information } : {}),
@@ -295,6 +312,7 @@ export function IntakeSheet({
         },
         { label: m.adm_seats(), value: text(form, "seats") },
         { label: m.adm_order(), value: orders[ranked].label() },
+        { label: m.adm_steps(), value: stepNames(selection) },
         ...(draft ? formReview(draft) : []),
       ]}
       {...{ send, onSaved, onClose }}

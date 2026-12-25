@@ -399,6 +399,14 @@ func stepBodies(steps []domain.Step) []SelectionStep {
 	return out
 }
 
+func stepNames(steps []domain.Step) []string {
+	out := make([]string, len(steps))
+	for n, s := range steps {
+		out[n] = string(s.Kind)
+	}
+	return out
+}
+
 func stepsOf(steps []SelectionStep) []domain.Step {
 	out := make([]domain.Step, len(steps))
 	for n, s := range steps {

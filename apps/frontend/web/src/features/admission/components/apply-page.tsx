@@ -19,6 +19,7 @@ import { ownApplicationApi } from "../hooks/own-application-api";
 import { familyForm } from "../model/form";
 import { paperNames } from "../model/form-plan";
 import { day, waveName } from "../model/intake";
+import { stepName } from "../model/steps";
 import { FamilyFields } from "./family-fields";
 import { PublicFailure, PublicPage } from "./public-page";
 
@@ -126,6 +127,11 @@ function ApplyForm({
             </p>
           )}
           <FamilyFields errors={errors} changed={changed} />
+          {!!wave?.steps.length && (
+            <p className="text-sm text-muted-foreground">
+              {m.apply_steps_ahead({ steps: wave.steps.map(stepName).join(", ") })}
+            </p>
+          )}
           {!!wave?.documents.length && (
             <p className="text-sm text-muted-foreground">
               {m.apply_photos_later({

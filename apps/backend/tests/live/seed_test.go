@@ -169,6 +169,9 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			first, unit, years[i], from(start, time.July, 1), from(start, time.December, 31), second, from(start+1, time.January, 1), from(start+1, time.June, 30))
 		calendar.Queue(`INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,$3,$4,$5)`,
 			grades[i], unit, []string{"four", "seven"}[i], []string{"Kelas 4", "Kelas 7"}[i], []int{4, 7}[i])
+		if i == 0 { // a grade above the first one, where children may be ranked by score
+			calendar.Queue("INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,'five','Kelas 5',5)", value.NewID(), unit)
+		}
 		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "importer.reports", unit)
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction", "payout"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)

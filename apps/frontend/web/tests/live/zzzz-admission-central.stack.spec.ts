@@ -40,10 +40,12 @@ for (const { width, group, guardian: role } of [
     await form.getByRole("radio", { name: /Khusus murid yayasan/ }).click();
     await shot(operator, width, "01-gelombang-khusus");
     await next.click();
+    await next.click();
     await pickDate(form, "Hari pertama", today);
     await pickDate(form, "Hari terakhir", today);
     await form.getByLabel("Jumlah kursi").fill("5");
-    await next.click();
+    for (const step of ["Observasi", "Wawancara orang tua"])
+      await form.getByRole("checkbox", { name: step }).click();
     await next.click();
     await expect(form).toContainText("Khusus murid yayasan");
     await form.getByRole("button", { name: "Simpan gelombang" }).click();

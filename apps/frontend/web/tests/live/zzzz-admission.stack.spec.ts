@@ -26,10 +26,6 @@ for (const [index, width] of [360, 1280].entries()) {
     await form.getByRole("textbox", { name: "Nama gelombang" }).fill(wave);
     await choose(operator, "Masuk ke kelas", "Kelas 4");
     await form.getByRole("button", { name: "Lanjut" }).click();
-    await today(operator, "Hari pertama");
-    await today(operator, "Hari terakhir");
-    await form.getByRole("textbox", { name: "Jumlah kursi" }).fill("2");
-    await form.getByRole("button", { name: "Lanjut" }).click();
 
     // The usual form of this kind of school is chosen already. The school adds one question of its own.
     await expect(form.getByRole("combobox", { name: "Mulai dari" })).toContainText("SD atau MI");
@@ -48,6 +44,16 @@ for (const [index, width] of [360, 1280].entries()) {
     await shot(operator, width, "1b-pertanyaan-sekolah");
     await form.getByRole("button", { name: /^Dokumen/ }).click();
     await shot(operator, width, "1c-dokumen");
+    await form.getByRole("button", { name: "Lanjut" }).click();
+    await today(operator, "Hari pertama");
+    await today(operator, "Hari terakhir");
+    await form.getByRole("textbox", { name: "Jumlah kursi" }).fill("2");
+    // The first grade of a primary school takes no test and no score. This school decides without steps.
+    await expect(form.getByRole("radio", { name: /^Nilai seleksi/ })).toBeDisabled();
+    await expect(form.getByRole("checkbox", { name: /^Tes tertulis/ })).toBeDisabled();
+    await shot(operator, width, "1d-seleksi");
+    for (const step of ["Observasi", "Wawancara orang tua"])
+      await form.getByRole("checkbox", { name: step }).click();
     await form.getByRole("button", { name: "Lanjut" }).click();
     await shot(operator, width, "1-buat");
     await form.getByRole("button", { name: "Simpan gelombang" }).click();

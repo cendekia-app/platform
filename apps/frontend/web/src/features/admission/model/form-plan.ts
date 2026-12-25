@@ -6,6 +6,7 @@ import type {
   Intake,
   IntakeDocumentsItem,
   SchoolQuestion,
+  SelectionStep,
 } from "@cendekia/api-client/admission";
 import { m } from "@cendekia/i18n/messages";
 
@@ -23,11 +24,14 @@ export type FormDraft = {
   questions: (SchoolQuestion & { id: string })[];
   papers: Partial<Record<Paper, "now" | "later">>;
   ownPapers: OwnPaper[];
+  steps: readonly SelectionStep[];
 };
 type Source = {
   form?: FormPlan | undefined;
   documents: readonly IntakeDocumentsItem[];
   laterDocuments?: readonly IntakeDocumentsItem[] | undefined;
+  /** A preset names its steps, a wave also says how much each counts. */
+  steps?: readonly (SelectionStep | SelectionStep["kind"])[] | undefined;
 };
 
 const places = ["own_a", "own_b", "own_c", "own_d", "own_e"] as const;
@@ -36,7 +40,12 @@ export const mostQuestions = 20;
 const none: FormPlan = { asks: [], questions: [], ownPapers: [] };
 
 /** A preset or the form of another wave, ready to change. */
-export function draftOf({ form = none, documents, laterDocuments = [] }: Source): FormDraft {
+export function draftOf({
+  form = none,
+  documents,
+  laterDocuments = [],
+  steps = [],
+}: Source): FormDraft {
   const papers: FormDraft["papers"] = {};
   for (const key of paperKeys)
     if (documents.includes(key)) papers[key] = "now";
@@ -45,6 +54,7 @@ export function draftOf({ form = none, documents, laterDocuments = [] }: Source)
     asks: form.asks,
     questions: form.questions.map((question) => ({ ...question, id: crypto.randomUUID() })),
     papers,
+    steps: steps.map((step) => (typeof step === "string" ? { kind: step } : step)),
     ownPapers: form.ownPapers.map((name, at) => ({
       id: crypto.randomUUID(),
       name,

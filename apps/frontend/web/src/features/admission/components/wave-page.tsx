@@ -28,6 +28,7 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { admissionApi, keys } from "../hooks/admission-api";
 import { askedNames, paperNames } from "../model/form-plan";
 import { day, orders, tasksOf, waveName, waveState, type Access, type Move } from "../model/intake";
+import { stepNames } from "../model/steps";
 import { ApplicantsCard } from "./applicants-card";
 import { ApplicationSheet } from "./application-sheet";
 import { DecisionSheet } from "./decision-sheet";
@@ -37,6 +38,7 @@ import { OfferSheet } from "./offer-sheet";
 import { OnlineCard } from "./online-card";
 import { ProposeSheet } from "./propose-sheet";
 import { RegisterSheet } from "./register-sheet";
+import { SessionsCard } from "./sessions-card";
 import { WaveDialog } from "./wave-dialog";
 
 type Asking = Move | "register" | "edit" | "close" | { application: string };
@@ -161,6 +163,11 @@ export function WavePage({
             onChanged={() => refresh()}
             onTaken={(application) => ask({ application })}
           />
+        </Block>
+      )}
+      {!draft && !!data.steps?.length && (
+        <Block>
+          <SessionsCard unit={unit} wave={data} can={can} onChanged={() => refresh()} />
         </Block>
       )}
       <Block>
@@ -320,6 +327,7 @@ function Rules({ unit, wave }: { unit: string; wave: Intake }) {
   const facts: { label: string; value: string; note?: string }[] = [
     { label: m.adm_seats(), value: formatNumber(wave.seats) },
     { label: m.adm_order(), value: orders[wave.order].label(), note: orders[wave.order].hint() },
+    { label: m.adm_steps(), value: stepNames(wave.steps) },
     {
       label: m.adm_documents(),
       value: paperNames(wave.documents, own) || m.adm_no_documents(),

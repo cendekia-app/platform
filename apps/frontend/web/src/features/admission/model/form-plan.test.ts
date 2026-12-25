@@ -11,6 +11,7 @@ const plan = {
   },
   documents: ["family_card" as const, "own_b" as const],
   laterDocuments: ["photo" as const, "own_a" as const],
+  steps: ["quran" as const],
 };
 const child: FormSection = {
   key: "child",
@@ -46,6 +47,8 @@ describe("the form of a wave", () => {
     ]);
     expect(saved.documents).toEqual(plan.documents);
     expect(saved.laterDocuments).toEqual(plan.laterDocuments);
+    expect(draft.steps).toEqual([{ kind: "quran" }]);
+    expect(draftOf({ ...plan, steps: [{ kind: "quran", weight: 40 }] }).steps[0]?.weight).toBe(40);
   });
 
   it("keeps the moment of a paper the school named when an earlier one goes", () => {

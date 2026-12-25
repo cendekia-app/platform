@@ -37,6 +37,7 @@ test("missing photos are counted against what the wave asks for", () => {
     schoolYear: "2027/2028",
     endsOn: "2027-02-28",
     documents: ["family_card", "birth_certificate"],
+    steps: [],
     ownPapers: [],
     language: "id",
   };

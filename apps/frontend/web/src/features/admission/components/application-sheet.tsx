@@ -26,11 +26,16 @@ import { useCommand } from "~/components/forms/use-command";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
+import { stepsApi } from "../hooks/steps-api";
 import { familyFacts } from "../model/family-facts";
 import { applicationForm, text } from "../model/form";
 import { day, paperName, movesOf, pastState, stateOf, type Access } from "../model/intake";
+import { stepName } from "../model/steps";
 import { ApplicationFields } from "./application-fields";
+import { ApplicationSteps, type StepMove } from "./application-steps";
+import { AskDialog } from "./ask-dialog";
 import { FormAnswersList } from "./form-answers";
+import { ResultDialog } from "./result-dialog";
 
 type Props = {
   unit: string;
@@ -50,7 +55,7 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
     queryFn: () => admissionApi.application(unit, id),
     gcTime: 0,
   });
-  const [asking, ask] = useState<"edit" | "withdraw" | "decline">();
+  const [asking, ask] = useState<"edit" | "withdraw" | "decline" | StepMove>();
   const saved = (message: string) => (next: Application) => {
     ask(undefined);
     toast.success(message);
@@ -75,16 +80,25 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
     return (
       <EditSheet unit={unit} wave={wave} row={row} onSaved={saved(m.adm_saved())} onClose={back} />
     );
-  if (row && asking)
+  if (row && typeof asking === "object")
+    return <StepDialog {...{ unit, row }} {...asking} onSaved={saved} onClose={back} />;
+  if (row && asking) {
+    const declining = asking === "decline";
     return (
       <ReasonDialog
-        unit={unit}
-        row={row}
-        kind={asking === "decline" ? "decline" : "withdraw"}
-        onSaved={saved(asking === "decline" ? m.adm_declined() : m.adm_withdrawn())}
+        title={
+          declining
+            ? m.adm_decline_title({ name: row.name })
+            : m.adm_withdraw_title({ name: row.name })
+        }
+        about={declining ? m.adm_decline_about() : m.adm_withdraw_about()}
+        submit={declining ? m.adm_decline() : m.adm_withdraw()}
+        send={(reason) => admissionApi[declining ? "decline" : "withdraw"](unit, row, reason)}
+        onSaved={saved(declining ? m.adm_declined() : m.adm_withdrawn())}
         onClose={back}
       />
     );
+  }
   const moves = row && movesOf(row, can);
   return (
     <Sheet open onOpenChange={(visible) => !visible && !accept.busy && onClose()}>
@@ -96,7 +110,16 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
         </SheetHeader>
         <SheetBody>
           <ListState query={query} explain={errorMessage}>
-            {(data) => <Details unit={unit} wave={wave} row={data} can={can} onSaved={onAnswers} />}
+            {(data) => (
+              <Details
+                unit={unit}
+                wave={wave}
+                row={data}
+                can={can}
+                onSaved={onAnswers}
+                onMove={ask}
+              />
+            )}
           </ListState>
           <Failure text={accept.failure} />
         </SheetBody>
@@ -140,12 +163,14 @@ function Details({
   row,
   can,
   onSaved,
+  onMove,
 }: {
   unit: string;
   wave: Intake;
   row: Application;
   can: Access;
   onSaved: () => void;
+  onMove: (move: StepMove) => void;
 }) {
   const timeZone = asTimeZone(useQuery(unitZoneQuery(unit)).data);
   const when = (at: string) => formatDateTime(new Date(at), { timeZone });
@@ -188,6 +213,9 @@ function Details({
             ))}
           </ul>
         </section>
+      )}
+      {row.steps.length > 0 && !row.erased && (
+        <ApplicationSteps {...{ unit, wave, row, can, onMove }} />
       )}
       <section>
         <h3 className="mb-2 text-sm font-medium">{m.adm_history()}</h3>
@@ -261,32 +289,82 @@ function EditSheet({
   );
 }
 
-function ReasonDialog({
+/** One step of the selection: its result, letting the child skip it, or taking a result back. */
+function StepDialog({
   unit,
   row,
-  kind,
+  move,
+  step: { kind, marked, result },
+  onSaved,
+  onClose,
+}: StepMove & {
+  unit: string;
+  row: Application;
+  onSaved: (message: string) => (row: Application) => void;
+  onClose: () => void;
+}) {
+  const step = stepName(kind);
+  if (move === "record")
+    return (
+      <ResultDialog
+        unit={unit}
+        child={row}
+        step={kind}
+        marked={marked}
+        result={result}
+        // The result carries no application, so the application is read again.
+        onSaved={() => {
+          toast.success(m.adm_result_saved({ name: row.name }));
+          onClose();
+        }}
+        onClose={onClose}
+      />
+    );
+  if (move === "void")
+    return (
+      <AskDialog
+        danger
+        title={m.adm_result_void_ask({ step })}
+        about={m.adm_result_void_about()}
+        submit={m.adm_result_void()}
+        send={() => stepsApi.takeBack(unit, row, kind)}
+        onSaved={onSaved(m.adm_result_voided())}
+        onClose={onClose}
+      />
+    );
+  return (
+    <ReasonDialog
+      title={m.adm_waive_title({ step })}
+      about={m.adm_waive_about({ name: row.name })}
+      submit={m.adm_waive()}
+      send={(reason) => stepsApi.waive(unit, row, kind, reason)}
+      onSaved={onSaved(m.adm_waived())}
+      onClose={onClose}
+    />
+  );
+}
+
+function ReasonDialog({
+  title,
+  about,
+  submit,
+  send,
   onSaved,
   onClose,
 }: {
-  unit: string;
-  row: Application;
-  kind: "withdraw" | "decline";
+  title: string;
+  about: string;
+  submit: string;
+  send: (reason: string) => Promise<Application>;
   onSaved: (row: Application) => void;
   onClose: () => void;
 }) {
-  const declining = kind === "decline";
   return (
     <FormDialog
-      title={
-        declining
-          ? m.adm_decline_title({ name: row.name })
-          : m.adm_withdraw_title({ name: row.name })
-      }
-      description={declining ? m.adm_decline_about() : m.adm_withdraw_about()}
-      submit={declining ? m.adm_decline() : m.adm_withdraw()}
-      send={(_, form) =>
-        admissionApi[declining ? "decline" : "withdraw"](unit, row, text(form, "reason"))
-      }
+      title={title}
+      description={about}
+      submit={submit}
+      send={(_, form) => send(text(form, "reason"))}
       onSaved={onSaved}
       onClose={onClose}
     >

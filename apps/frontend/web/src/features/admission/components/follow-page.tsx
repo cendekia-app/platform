@@ -21,11 +21,12 @@ import { ownApplicationApi } from "../hooks/own-application-api";
 import { familyFacts } from "../model/family-facts";
 import { familyForm } from "../model/form";
 import { waveName } from "../model/intake";
+import { AskDialog } from "./ask-dialog";
 import { FamilyFields } from "./family-fields";
+import { OwnSelection } from "./own-selection";
 import { OwnSteps } from "./own-steps";
 import { PhotoList } from "./photo-list";
 import { PublicFailure, PublicPage } from "./public-page";
-import { WithdrawDialog } from "./withdraw-dialog";
 
 const ownKey = ["admission", "own"];
 
@@ -149,6 +150,9 @@ function Followed({ code, own, onChanged, onLeave }: Followable & { onLeave: () 
         />
       ) : (
         <>
+          {own.state === "registered" && own.steps.length > 0 && (
+            <OwnSelection code={code} own={own} onChanged={onChanged} />
+          )}
           {moves.correct && wave.documents.length > 0 && (
             <PhotoList code={code} own={own} onChanged={onChanged} />
           )}
@@ -193,9 +197,13 @@ function Followed({ code, own, onChanged, onLeave }: Followable & { onLeave: () 
         </FormDialog>
       )}
       {asking === "withdraw" && (
-        <WithdrawDialog
-          name={own.child.name}
-          withdraw={() => ownApplicationApi.answer(code, "withdraw")}
+        <AskDialog
+          danger
+          title={m.apply_withdraw_ask({ name: own.child.name })}
+          about={m.apply_withdraw_about()}
+          submit={m.apply_withdraw()}
+          keep={m.apply_keep()}
+          send={() => ownApplicationApi.answer(code, "withdraw")}
           onSaved={saved(m.apply_withdrawn())}
           onClose={() => ask(undefined)}
         />
