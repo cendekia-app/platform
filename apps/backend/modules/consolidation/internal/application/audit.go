@@ -51,7 +51,11 @@ func (g *Governance) audits(ctx context.Context, units map[value.ID]Unit, today 
 		if err != nil {
 			return err
 		}
-		findings, err := tx.Findings(ctx, value.ID{})
+		ids := make([]value.ID, len(rows))
+		for i, a := range rows {
+			ids[i] = a.ID
+		}
+		findings, err := tx.Findings(ctx, ids...)
 		if err != nil {
 			return err
 		}
@@ -100,7 +104,11 @@ func (g *Governance) audit(ctx context.Context, id value.ID, write bool, step fu
 		return out, err
 	}
 	err = g.Records.Audits(ctx, write, func(tx Audits) error {
-		if out.Audit, err = tx.Audit(ctx, id); err != nil {
+		read := tx.Audit
+		if write {
+			read = tx.HoldAudit
+		}
+		if out.Audit, err = read(ctx, id); err != nil {
 			return err
 		}
 		if out.Findings, err = tx.Findings(ctx, id); err != nil {

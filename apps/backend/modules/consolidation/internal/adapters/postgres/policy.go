@@ -80,7 +80,7 @@ func (s session) AddReceipts(ctx context.Context, p d.Policy) error {
 }
 
 // Confirm leaves an earlier confirmation as it is.
-func (s session) Confirm(ctx context.Context, policy, account value.ID, on value.Date) error {
-	_, err := s.tx.Run(ctx, "confirm policy", `UPDATE consolidation.policy_unit SET confirmed_on=$2,confirmed_by=$3 WHERE policy_id=$1 AND school_id=tenancy.current_unit() AND confirmed_on IS NULL`, policy, on, account)
-	return err
+func (s session) Confirm(ctx context.Context, policy, account value.ID, on value.Date) (bool, error) {
+	n, err := s.tx.Run(ctx, "confirm policy", `UPDATE consolidation.policy_unit SET confirmed_on=$2,confirmed_by=$3 WHERE policy_id=$1 AND school_id=tenancy.current_unit() AND confirmed_on IS NULL`, policy, on, account)
+	return n > 0, err
 }

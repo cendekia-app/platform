@@ -67,7 +67,8 @@ three without asking anyone for a file.
 ## Business Rules
 
 - BR-001: Only the office writes profiles, policies and audits. A school writes its own confirmation and answers.
-- BR-002: A school sees a policy issued to it and an audit about it, and none about another school.
+- BR-002: A school sees a policy issued to it and an audit about it, and none about another school. A board member sees those of the
+  schools in their membership, which must include the office.
 - BR-003: An issued policy and a sent finding never change their text. A mistake is withdrawn and written again.
 - BR-004: Every sent finding is in exactly one state: `sent`, `answered`, `accepted` or `withdrawn`. Only the office accepts or
   withdraws.
@@ -108,7 +109,8 @@ three without asking anyone for a file.
 | `getFoundationGovernance`  | GET /consolidation/foundation/governance          | `consolidation.governance.read`  | —                               | FR-003, FR-013, FR-025 |
 
 The office is run by its `principal` and `operator`; only its `principal` issues a policy. At a school the `principal` confirms and answers,
-and the `treasurer` and `operator` read audits. Every staff role reads policies.
+and the `treasurer` and `operator` read audits. Every staff role reads policies. The board
+holds the three read permissions too, so that a page has one permission for everyone who opens it.
 
 ## Data
 
@@ -151,3 +153,4 @@ Flag `consolidation.governance`, off for every real unit.
 ## Changes
 
 - 2026-12-25: First version.
+- 2026-12-25: BR-002 also limits the board. Closing an audit waits for a finding that is being written (FR-023).

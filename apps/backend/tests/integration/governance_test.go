@@ -4,7 +4,9 @@ package integration
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -234,4 +236,77 @@ func TestInternalAudit(t *testing.T) {
 		t.Errorf("school = %v, board = %v", seen, board)
 	}
 	w.quiet("Rahasia kondisi", "Dihitung tiap sore", "Berita acara", "Kas sudah tertib")
+}
+
+// BR-002 for the board: it reads nothing about a school outside its own membership.
+func TestBoardReadsOnlyItsSchools(t *testing.T) {
+	t.Parallel()
+	w := newGovernanceWorld(t)
+	w.exec(`DELETE FROM access.membership_role WHERE unit_id=$1 AND account_id=$2`, w.hidden, w.board)
+	w.exec(`DELETE FROM access.membership WHERE unit_id=$1 AND account_id=$2`, w.hidden, w.board)
+	issue := func(key string, schools ...value.ID) {
+		draft := w.add(w.second, "/consolidation/policies", strings.ReplaceAll(key, " ", "-"), fmt.Sprintf(`{"title":"%s","number":"","body":"Isi","startsOn":"2027-03-01"}`, key), 201)
+		ids := make([]string, len(schools))
+		for i, s := range schools {
+			ids[i] = `"` + s.String() + `"`
+		}
+		w.change(w.second, "POST", "/consolidation/policies/"+draft["id"].(string)+"/issue", draft, `{"schoolIds":[`+strings.Join(ids, ",")+`]}`, 200)
+	}
+	issue("Untuk dua", w.first, w.hidden)
+	issue("Untuk satu", w.hidden)
+	for _, school := range []value.ID{w.first, w.hidden} {
+		w.add(w.second, "/consolidation/audits", school.String(), fmt.Sprintf(`{"schoolId":"%s","subject":"Kas","checkedFrom":"2026-07-01","checkedTo":"2026-12-31","startsOn":"2027-02-10","endsOn":"2027-03-05","lead":"Hasan"}`, school), 201)
+	}
+	seen := w.governance()
+	if p := rows(seen, "policies"); len(p) != 1 || p[0]["title"] != "Untuk dua" || len(rows(p[0], "receipts")) != 1 {
+		t.Errorf("policies = %v", p)
+	}
+	if a := rows(seen, "audits"); len(a) != 1 || a[0]["schoolId"] != w.first.String() {
+		t.Errorf("audits = %v", a)
+	}
+}
+
+// FR-023: an audit cannot close while somebody is writing a finding into it, and a confirmation is recorded once.
+func TestGovernanceAtTheSameMoment(t *testing.T) {
+	t.Parallel()
+	w := newGovernanceWorld(t)
+	audit := w.add(w.second, "/consolidation/audits", "plan", fmt.Sprintf(`{"schoolId":"%s","subject":"Kas","checkedFrom":"2026-07-01","checkedTo":"2026-12-31","startsOn":"2027-02-10","endsOn":"2027-03-05","lead":"Hasan"}`, w.first), 201)
+	one := "/consolidation/audits/" + audit["id"].(string)
+	// Another request holds the audit: it adds a finding and commits later.
+	other, err := w.db.Owner.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Rollback(t.Context()) }()
+	if _, err := other.Exec(t.Context(), `SELECT FROM consolidation.audit WHERE id=$1 FOR UPDATE`, audit["id"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Exec(t.Context(), `INSERT INTO consolidation.finding(id,audit_id,unit_id,foundation_id,school_id,title,condition,criterion,recommendation,weight,due_on,submission_key)
+ VALUES (gen_random_uuid(),$1,$2,$3,$4,'a','b','c','d','low','2027-03-01','k')`, audit["id"], w.second, w.foundation, w.first); err != nil {
+		t.Fatal(err)
+	}
+	w.unit = w.second
+	closing := make(chan *httptest.ResponseRecorder)
+	go func() {
+		closing <- w.call(w.head, "POST", one+"/close", `{"conclusion":"Baik"}`, "If-Match", `"1"`)
+	}()
+	waitForLock(t, w.db.Owner)
+	if err := other.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	w.refused(<-closing, 409, "findings-open")
+
+	draft := w.add(w.second, "/consolidation/policies", "p", `{"title":"Kas","number":"","body":"Isi","startsOn":"2027-03-01"}`, 201)
+	policy := "/consolidation/policies/" + draft["id"].(string)
+	w.change(w.second, "POST", policy+"/issue", draft, fmt.Sprintf(`{"schoolIds":["%s"]}`, w.first), 200)
+	w.unit = w.first
+	var both sync.WaitGroup
+	for range 4 {
+		both.Go(func() { w.call(w.head, "POST", policy+"/confirm", "", "If-Match", `"2"`) })
+	}
+	both.Wait()
+	var n int
+	if err := w.db.Owner.QueryRow(t.Context(), `SELECT count(*) FROM audit.entry WHERE action='consolidation.policy.confirm'`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("confirmed %d times in the audit log (%v)", n, err)
+	}
 }
