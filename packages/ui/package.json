@@ -18,6 +18,7 @@
     "./lib/motion-features": "./src/lib/motion-features.ts",
     "./lib/use-form-check": "./src/lib/use-form-check.ts",
     "./lib/stored-choice": "./src/lib/stored-choice.ts",
+    "./lib/sign-in-look": "./src/lib/sign-in-look.ts",
     "./lib/use-theme": "./src/lib/use-theme.ts",
     "./lib/tone": "./src/lib/tone.ts",
     "./lib/glyph-for": "./src/lib/glyph-for.ts",

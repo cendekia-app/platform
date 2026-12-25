@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -119,6 +120,7 @@ func TestPrivacyNoticeAndDecision(t *testing.T) {
 		}
 		return r.ID
 	}
+	callP("POST", base+"notices", strings.Replace(notice("2027-03-01"), "Isi", "\u0633", 1), "glyph", 422)
 	first := key(callP("POST", base+"notices", notice("2027-03-01"), "today", 201))
 	next := key(callP("POST", base+"notices", notice("2027-03-02"), "future", 201))
 	if key(tenant("notices/current", "", "", "application/json", 200)) != first || !strings.HasPrefix(tenant("notices/current", "", "", "application/pdf", 200), "%PDF") {
@@ -129,6 +131,27 @@ func TestPrivacyNoticeAndDecision(t *testing.T) {
 		t.Fatal("notice version")
 	}
 	purpose := key(callP("POST", base+"consent-purposes", `{"code":"guardian_email","title":"Kabar","description":"Kabar untuk wali"}`, "new", 201))
+	listed := func(f string, want ...string) {
+		t.Helper()
+		var page struct {
+			Items []struct {
+				ID     string
+				Active bool
+			}
+		}
+		if err := json.Unmarshal([]byte(callP("GET", "foundations/"+f+"/consent-purposes", "", "", 200)), &page); err != nil {
+			t.Fatal(err)
+		}
+		got := make([]string, 0, len(page.Items))
+		for _, p := range page.Items {
+			got = append(got, fmt.Sprint(p.ID, p.Active))
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("purposes of %s: %v, want %v", f, got, want)
+		}
+	}
+	listed(f.String(), purpose+"true")
+	listed(value.NewID().String())
 	student, guardian := value.NewID(), value.NewID()
 	decision := fmt.Sprintf(`{"studentId":"%s","guardianId":"%s","authorityId":"%s","purposeId":"%s","decision":"given","noticeId":"%s","evidence":"witnessed_in_person","decidedOn":"2027-03-02"}`, student, guardian, authority.id, purpose, next)
 	tenant("consent-decisions", strings.Replace(decision, next, first, 1), "wrong", "", 422)
@@ -146,6 +169,7 @@ func TestPrivacyNoticeAndDecision(t *testing.T) {
 	authority.id = value.NewID()
 	check(student, false)
 	callP("POST", "consent-purposes/"+purpose+"/deactivate", "{}", "off", 200)
+	listed(f.String(), purpose+"false")
 	tenant("consent-decisions", strings.Replace(decision, "given", "withdrawn", 1), "withdraw", "", 201)
 	check(student, false)
 }

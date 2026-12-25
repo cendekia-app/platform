@@ -1,16 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PoliciesPage } from "~/features/settings";
-import { useCanAct } from "~/features/shell";
+import { useCanAct, useCanDecide, useIsOffered } from "~/features/shell";
 import { useShell } from "~/features/shell/hooks/use-shell";
 
 const route = "/configuration/policies";
+const unreleased = ["attendance"] as const;
 
 function PoliciesRoute() {
   return (
     <PoliciesPage
-      canApprove={useCanAct(route, "setting.policy.approve")}
+      // The principal reads this page in Pantau and still decides on what waits here.
+      canApprove={useCanDecide(route, "setting.policy.approve")}
       canPropose={useCanAct(route, "setting.policy.propose")}
+      hidden={useIsOffered("/attendance/students") ? undefined : unreleased}
       accountId={useShell().workspace?.accountId}
     />
   );

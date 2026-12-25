@@ -69,7 +69,7 @@ export const demoProfileHandlers = [
   http.get(unitPath, ({ request }) => HttpResponse.json(state(request).profile)),
   http.post("*/api/v1/document/uploads", async ({ request }) => {
     const body = (await request.clone().json()) as { purpose: string };
-    if (body.purpose !== "unit_logo") return undefined;
+    if (body.purpose !== "unit_logo" && body.purpose !== "privacy.consent_form") return undefined;
     const id = crypto.randomUUID();
     return HttpResponse.json(
       { id, method: "PUT", headers: {}, uploadUrl: new URL("/demo/logo/" + id, request.url).href },

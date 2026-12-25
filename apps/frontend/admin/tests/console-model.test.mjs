@@ -104,3 +104,23 @@ test("rupiah typed with thousand dots is read whole and a decimal is refused", a
   assert.equal(read("2500"), 2500);
   for (const wrong of ["2.5", "1234.567", "1.00", "1,5", ""]) assert.ok(Number.isNaN(read(wrong)));
 });
+
+test("one notice is in force today, later ones wait and the rest were replaced", async (t) => {
+  const { noticeStates } = await load(t, "/src/features/privacy/model.ts");
+  const notice = (id, version, effectiveFrom) => ({ id, version, effectiveFrom });
+  const states = noticeStates(
+    [
+      notice("next", 4, "2027-01-01"),
+      notice("fixed", 3, "2026-12-01"),
+      notice("typo", 2, "2026-12-01"),
+      notice("first", 1, "2026-07-01"),
+    ],
+    "2026-12-24",
+  );
+  assert.deepEqual(Object.fromEntries(states), {
+    next: "next",
+    fixed: "current",
+    typo: "past",
+    first: "past",
+  });
+});

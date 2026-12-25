@@ -55,6 +55,9 @@ function open(unit: Unit, person: Person, first: FirstLink): GuardianLink {
     relationship: first.relationship,
     isPrimary: first.isPrimary,
     startedAt: new Date().toISOString(),
+    // Proof of authority is checked outside the demo; without it no consent could be recorded.
+    authorityId: "demo-authority",
+    authorityStatus: "verified",
     version: 1,
   };
   if (!unit.people.includes(person)) unit.people.push(person);
