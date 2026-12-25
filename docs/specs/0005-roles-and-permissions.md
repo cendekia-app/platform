@@ -660,6 +660,13 @@ These grants activate only with the requesting release and its feature and scope
 | `boarding.health_keeper.update` | Release v0.6.0, for 0063 | — | — | — | — | — | Y | — | — | |
 | `boarding.health_record.read` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only; a guardian for their own child (0063) |
 | `boarding.health_record.update` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only |
+| `quality.evaluation.read` | Release v0.7.0, for 0056 | Y | Y | — | — | — | Y | Y | — | Levels, evidence and improvements |
+| `quality.evaluation.update` | Release v0.7.0, for 0056 | Y | — | — | — | — | Y | — | — | Until the principal finishes it |
+| `quality.evaluation.finish` | Release v0.7.0, for 0056 | — | — | — | — | — | Y | — | — | Finishes an evaluation or opens it again |
+| `quality.grant.read` | Release v0.7.0, for 0056 | — | Y | — | — | — | Y | Y | — | Plan, limits and cash book of the operational grant |
+| `quality.grant.update` | Release v0.7.0, for 0056 | — | Y | — | — | — | — | — | — | While the plan is a draft |
+| `quality.grant.approve` | Release v0.7.0, for 0056 | — | — | — | — | — | Y | — | — | Approves a plan or opens it again |
+| `quality.grant.record` | Release v0.7.0, for 0056 | — | Y | — | — | — | — | — | — | Records, cancels, and notes reports |
 | `accounting.book.read` | Release v0.8.0, for 0053 | — | Y | — | — | — | Y | Y | — | Journal, ledgers, statements and budget |
 | `accounting.book.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Opens the books; accounts and funds |
 | `accounting.entry.create` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Records and cancels entries |
