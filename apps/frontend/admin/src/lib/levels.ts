@@ -17,4 +17,5 @@ export const levels: Record<UnitSummaryLevel, string> = {
   mdt_ulya: "MDT Ulya",
   pkbm: "PKBM",
   lkp: "LKP",
+  office: "Kantor yayasan",
 };

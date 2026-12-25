@@ -60,6 +60,14 @@ func (s Store) Budgets(ctx context.Context, write bool, fn func(a.Budgets) error
 }
 
 // refused names the rule behind a constraint that two people met at the same moment.
+func (s Store) Transfers(ctx context.Context, write bool, fn func(a.Transfers) error) error {
+	return s.within(ctx, write, func(x session) error { return fn(x) })
+}
+
+func (s Store) Contributions(ctx context.Context, write bool, fn func(a.Contributions) error) error {
+	return s.within(ctx, write, func(x session) error { return fn(x) })
+}
+
 func refused(err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {

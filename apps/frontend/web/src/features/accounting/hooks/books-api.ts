@@ -37,13 +37,13 @@ import {
 import { json, ok } from "~/api/desk-requests";
 import type { Period } from "~/lib/period";
 
-type Ref = { id: string; version: number };
+export type Ref = { id: string; version: number };
 
-const at = (unit: string, version: number) => ({
+export const at = (unit: string, version: number) => ({
   headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
 });
 /** A retry after a lost answer carries the same key, so nothing is recorded twice. */
-const once = (unit: string, key: string) => ({
+export const once = (unit: string, key: string) => ({
   headers: { "X-Unit-ID": unit, "Idempotency-Key": key },
 });
 

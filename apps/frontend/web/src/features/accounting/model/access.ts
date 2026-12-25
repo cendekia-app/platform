@@ -8,3 +8,6 @@ export type JournalAccess = {
 };
 
 export type BudgetAccess = { setUp: boolean; plan: boolean; approve: boolean };
+
+/** `ask` also opens the books; whether the unit is an office comes with its contributions. */
+export type TransferAccess = { record: boolean; ask: boolean };

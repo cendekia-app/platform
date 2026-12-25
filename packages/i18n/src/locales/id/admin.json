@@ -1177,5 +1177,6 @@
   "console_signups": "Pendaftaran sekolah",
   "console_signups_none": "Tidak ada permohonan yang menunggu",
   "console_signups_none_next": "Permohonan baru dari sekolah dan yayasan muncul di sini.",
-  "console_task_signup": "Sekolah ingin bergabung"
+  "console_task_signup": "Sekolah ingin bergabung",
+  "console_office_note": "Kantor yayasan tidak memakai NPSN atau NSM. Kantor ini mencatat keuangan yayasan dan menerima iuran dari sekolah."
 }

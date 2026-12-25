@@ -128,6 +128,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "academic.teaching.update",
             "academic.timetable.update",
             "academic.journal.update",
+            "accounting.book.update",
+            "accounting.entry.create",
             "roster.rollover.create",
             "roster.rollover.rollback",
             "audit.sensitive_read.read",

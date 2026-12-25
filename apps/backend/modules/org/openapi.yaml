@@ -115,7 +115,14 @@ components:
             - npsn
         - required:
             - nsm
-      description: A unit with at least one national school number.
+        - properties:
+            level:
+              enum:
+                - office
+              type: string
+          required:
+            - level
+      description: A school with at least one national number, or an office without any.
       properties:
         identifierChecks:
           items:
@@ -128,7 +135,7 @@ components:
           maxLength: 36
           type: string
         level:
-          description: A level of education, such as tk, mi or mts.
+          description: A level of education, such as tk, mi or mts, or the office of a foundation.
           enum:
             - tk
             - ra
@@ -145,6 +152,7 @@ components:
             - mdt_ulya
             - pkbm
             - lkp
+            - office
           type: string
         name:
           maxLength: 200
@@ -785,7 +793,7 @@ components:
       description: A unit level with its label and the ministry that oversees it.
       properties:
         code:
-          description: A level of education, such as tk, mi or mts.
+          description: A level of education, such as tk, mi or mts, or the office of a foundation.
           enum:
             - tk
             - ra
@@ -802,17 +810,20 @@ components:
             - mdt_ulya
             - pkbm
             - lkp
+            - office
           type: string
         label:
           description: Short name schools use, e.g. MTs.
           maxLength: 20
           minLength: 1
-          pattern: ^[A-Za-z]+$
+          pattern: ^[A-Za-z ]+$
           type: string
         ministry:
+          description: None for the office of a foundation.
           enum:
             - kemendikdasmen
             - kemenag
+            - none
           type: string
       required:
         - code
@@ -907,7 +918,7 @@ components:
           maxLength: 36
           type: string
         level:
-          description: A level of education, such as tk, mi or mts.
+          description: A level of education, such as tk, mi or mts, or the office of a foundation.
           enum:
             - tk
             - ra
@@ -924,6 +935,7 @@ components:
             - mdt_ulya
             - pkbm
             - lkp
+            - office
           type: string
         name:
           maxLength: 200

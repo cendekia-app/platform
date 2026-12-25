@@ -22,7 +22,8 @@ func date(year int, month time.Month, day int) value.Date {
 	return value.DateFromUTC(time.Date(year, month, day, 0, 0, 0, 0, time.UTC))
 }
 
-func monthStart(day value.Date) value.Date {
+// MonthStart is the first day of the month around a day.
+func MonthStart(day value.Date) value.Date {
 	t := day.MidnightUTC()
 	return date(t.Year(), t.Month(), 1)
 }
@@ -32,7 +33,7 @@ func NewBook(firstMonth int32, since, today value.Date) (Book, error) {
 	switch {
 	case firstMonth != 1 && firstMonth != 7:
 		return Book{}, &FieldError{"body.firstMonth", "Pilih Januari atau Juli"}
-	case since.IsZero() || since != monthStart(since):
+	case since.IsZero() || since != MonthStart(since):
 		return Book{}, &FieldError{"body.since", "Mulai dari tanggal 1"}
 	case since.After(today) || since.MidnightUTC().Year() < 2000:
 		return Book{}, &FieldError{"body.since", "Pilih bulan yang sudah dimulai"}
@@ -108,7 +109,7 @@ func (b *Book) Reopen(reason string) error {
 	if b.Reason = strings.TrimSpace(reason); b.Reason == "" {
 		return &FieldError{"body.reason", "Isi alasan"}
 	}
-	before := monthStart(*b.ClosedThrough).AddDays(-1)
+	before := MonthStart(*b.ClosedThrough).AddDays(-1)
 	b.ClosedThrough = &before
 	if before.Before(b.Since) {
 		b.ClosedThrough = nil

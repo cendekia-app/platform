@@ -1756,6 +1756,16 @@ export const sections: readonly Section[] = [
         classScoped: false,
         lenses: ["kelola", "pantau"],
       },
+      {
+        key: "transfers",
+        label: m.nav_unit_transfers,
+        icon: ArrowsLeftRightIcon,
+        route: "/accounting/transfers",
+        permission: "accounting.book",
+        flag: "consolidation.foundation",
+        classScoped: false,
+        lenses: ["kelola", "pantau"],
+      },
     ],
   },
   {

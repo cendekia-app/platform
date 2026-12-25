@@ -53,12 +53,16 @@ counted once. The foundation's office keeps its own books, asks schools for thei
 ### The foundation's office and transfers
 
 - FR-020: Console staff may create a unit of level `office` for a foundation. It has staff, books and no classes or pupils.
-- FR-021: When a treasurer records a transfer to another unit of the same foundation, consolidation shall store the day, amount, purpose
-  and proof, and enter it in the books of the sender.
-- FR-022: When a treasurer of the receiving unit confirms the amount, consolidation shall enter it in the books of the receiver. If they
-  refuse it with a reason, then the sender's entry is cancelled.
+- FR-021: When a treasurer records a transfer to another unit of the same foundation, accounting shall store the day, amount, purpose
+  and proof, and enter it in the books of the sender in the same transaction.
+- FR-022: When a treasurer of the receiving unit confirms the money, accounting shall enter it in the books of the receiver on the day it
+  came. If they refuse it with a reason, then accounting shall show it to the sender, who cancels it.
+- FR-025: Each unit may undo what it did itself, with the mirror of its entry: the sender while the receiver does not hold the money, the
+  receiver after an answer. The journal refuses to cancel an entry of a transfer.
 - FR-023: When the office sets a contribution for a school (a fixed amount, or a share of fees received), the school's treasurer sees what
-  is due each month and records the transfer from it.
+  is due each month and records the transfer from it. The office sees what each school sent. A share is worked out by the school, because
+  the office does not read its fees.
+- FR-026: The office may stop a contribution after a month that no school paid beyond, or take back one that nobody paid.
 - FR-024: Every write shall be audited in the same transaction, without amounts.
 
 ## Business Rules
@@ -79,18 +83,29 @@ counted once. The foundation's office keeps its own books, asks schools for thei
 - UX-001: The board's home answers three questions in this order: is anything wrong today, how much does each school hold and owe, and
   how do the schools compare.
 - UX-002: The consolidated statements show the total first and each school as a column; on a phone, one school at a time.
+- UX-004: A treasurer sees first what waits for them: money to confirm, then a transfer that was refused, then contributions due.
 - UX-003: A difference between sent and received money is explained in words, with the schools it concerns.
 
 ## Contract
 
-| Operation                 | Method and path                        | Permission                          | Added errors     | Covers                 |
-| ------------------------- | -------------------------------------- | ----------------------------------- | ---------------- | ---------------------- |
-| `getFoundationOverview`   | GET /consolidation/foundation/overview | `consolidation.overview.read`       | —                | FR-001, FR-002, FR-003 |
-| `getFoundationStatements` | GET /accounting/foundation/statements  | `accounting.foundation_report.read` | `period-invalid` | FR-010 to FR-012       |
-
-Transfers and contributions are specified in full before they are built.
+| Operation                 | Method and path                                     | Permission                          | Added errors                           | Covers                 |
+| ------------------------- | --------------------------------------------------- | ----------------------------------- | -------------------------------------- | ---------------------- |
+| `getFoundationOverview`   | GET /consolidation/foundation/overview              | `consolidation.overview.read`       | —                                      | FR-001, FR-002, FR-003 |
+| `getFoundationStatements` | GET /accounting/foundation/statements               | `accounting.foundation_report.read` | `period-invalid`                       | FR-010 to FR-012       |
+| `listUnitTransfers`       | GET /accounting/transfers                           | `accounting.book.read`              | —                                      | FR-021, FR-022         |
+| `sendUnitTransfer`        | POST /accounting/transfers                          | `accounting.entry.create`           | `month-closed`, `unit-account-missing` | FR-021                 |
+| `receiveUnitTransfer`     | POST /accounting/transfers/{transferId}/receive     | `accounting.entry.create`           | `transfer-moved`, `month-closed`       | FR-022                 |
+| `refuseUnitTransfer`      | POST /accounting/transfers/{transferId}/refuse      | `accounting.entry.create`           | `transfer-moved`                       | FR-022                 |
+| `takeBackUnitTransfer`    | POST /accounting/transfers/{transferId}/take-back   | `accounting.entry.create`           | `transfer-moved`, `month-closed`       | FR-025                 |
+| `listContributions`       | GET /accounting/contributions                       | `accounting.book.read`              | —                                      | FR-023                 |
+| `createContribution`      | POST /accounting/contributions                      | `accounting.book.update`            | `office-only`                          | FR-023                 |
+| `endContribution`         | POST /accounting/contributions/{contributionId}/end | `accounting.book.update`            | `office-only`                          | FR-026                 |
 
 ## Data
+
+`accounting.contribution` belongs to the office and is read by the school it names. `accounting.unit_transfer` belongs to the sender and is
+read by the receiver. Row-level security shows a row to its two units only and limits which state each of them may set. Neither names a
+person.
 
 The overview and the statements store nothing. The chart of accounts gains two lines, `from_units` (income) and `to_units` (expense), and
 one account on each.
@@ -111,6 +126,12 @@ one account on each.
 - AC-004 (FR-011, FR-012): two schools with a matching transfer add up without it; a transfer recorded on one side only is returned as a
   difference; a school without books is named.
 - AC-005 (UX-001, UX-002): the board reads the overview and the statements on the real API at 360 px and 1280 px.
+- AC-006 (FR-020 to FR-022, FR-025, BR-003): integration test: a transfer is sent once for one key, confirmed, taken back, refused and
+  cancelled, with one entry per step in the books of the unit that acted; a third unit of the foundation finds nothing.
+- AC-007 (FR-025): property test over random steps: the receiver holds an entry exactly while the transfer is received, and the sender's
+  stands until it is cancelled.
+- AC-008 (FR-023, FR-026, BR-005): a school sees 10% of the fees it received in January as due; the office sees what was sent and no fees.
+- AC-009 (UX-004): the treasurer of the office asks, the treasurer of a school pays and the office confirms, on the real API.
 
 ## Rollout
 
@@ -123,3 +144,6 @@ one account on each.
 ## Changes
 
 - 2026-12-25: First version.
+- 2026-12-25: Transfers and contributions moved from consolidation to accounting, so that a transfer and its entry are written together.
+  A refusal no longer cancels the sender's entry by itself, because the receiver may not write in the sender's books. Added FR-025 and
+  FR-026.

@@ -28,6 +28,9 @@ export interface School {
   vocational: string;
   /** An SMP with a foreign curriculum, of its own foundation, with the classes Year 8 Maple and Year 9 Cedar. */
   international: string;
+  /** The office of a foundation, and the school of the same foundation. Both keep books. */
+  office: string;
+  paying: string;
   guardianPin: string;
 }
 
@@ -95,7 +98,9 @@ export type Role =
   | "spk_teacher"
   | "spk_principal"
   | "spk_guardian"
-  | "spk_second_guardian";
+  | "spk_second_guardian"
+  | "office_treasurer"
+  | "csr_treasurer";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

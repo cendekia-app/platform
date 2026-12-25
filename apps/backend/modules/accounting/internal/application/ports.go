@@ -11,8 +11,8 @@ import (
 
 // Person is the signed-in caller.
 type Person struct {
-	Account value.ID
-	Today   value.Date
+	Account, Unit value.ID
+	Today         value.Date
 }
 
 // School tells who calls, or roster.ErrOff when the unit keeps no books here.
@@ -45,9 +45,9 @@ type Unit struct {
 	Name, Level string
 }
 
-// Units names what a foundation request may read.
+// Units names the schools and the office of the caller's foundation.
 type Units interface {
-	Readable(ctx context.Context) (map[value.ID]Unit, error)
+	OfFoundation(ctx context.Context) (map[value.ID]Unit, error)
 }
 
 // Change is one audited write. It never carries an amount or a text.
@@ -116,6 +116,8 @@ type Journal interface {
 	Earlier(ctx context.Context, by value.ID, key string) (d.Entry, error)
 	HasOpening(ctx context.Context) (bool, error)
 	AddEntry(ctx context.Context, e d.Entry, key string) error
+	// OfTransfer tells whether an entry is one side of a transfer that still counts.
+	OfTransfer(ctx context.Context, entry value.ID) (bool, error)
 	// Movements has a row per day and account up to to. Everything before from stands on the day before it.
 	Movements(ctx context.Context, from, to value.Date) ([]d.Movement, error)
 	AccountRows(ctx context.Context, account value.ID, from, to value.Date) ([]AccountRow, error)
@@ -129,11 +131,52 @@ type Budgets interface {
 	SaveBudget(ctx context.Context, b d.Budget) error
 }
 
+// TransferFilter selects transfers of the unit, the newest first. Waiting leaves those the unit has to act on.
+type TransferFilter struct {
+	Waiting bool
+	Before  value.ID
+	Limit   int
+}
+
+// Transfers moves money between units of a foundation.
+type Transfers interface {
+	Journal
+	Transfers(ctx context.Context, f TransferFilter) ([]d.Transfer, error)
+	// Transfer returns ErrNotFound for a transfer of other units.
+	Transfer(ctx context.Context, id value.ID) (d.Transfer, error)
+	// TransferOf finds what the sender's entry belongs to, or ErrNotFound.
+	TransferOf(ctx context.Context, entry value.ID) (d.Transfer, error)
+	AddTransfer(ctx context.Context, t d.Transfer) error
+	SaveTransfer(ctx context.Context, t d.Transfer) error
+	// Contribution returns ErrNotFound for a contribution of other units.
+	Contribution(ctx context.Context, id value.ID) (d.Contribution, error)
+}
+
+// Paid is what a school sent for one month of a contribution.
+type Paid struct {
+	d.ContributionMonth
+	Sent, Received value.Rupiah
+}
+
+// Contributions keeps what an office asks from schools.
+type Contributions interface {
+	Shelf
+	Contributions(ctx context.Context) ([]d.Contribution, error)
+	Contribution(ctx context.Context, id value.ID) (d.Contribution, error)
+	// Paid leaves out what was refused or cancelled.
+	Paid(ctx context.Context) ([]Paid, error)
+	// AddContribution returns the ID the key was used for first, and whether this request added it.
+	AddContribution(ctx context.Context, c d.Contribution, key string) (value.ID, bool, error)
+	SaveContribution(ctx context.Context, c d.Contribution) error
+}
+
 // Store opens one transaction per use case.
 type Store interface {
 	Setup(ctx context.Context, write bool, fn func(Setup) error) error
 	Journal(ctx context.Context, write bool, fn func(Journal) error) error
 	Budgets(ctx context.Context, write bool, fn func(Budgets) error) error
+	Transfers(ctx context.Context, write bool, fn func(Transfers) error) error
+	Contributions(ctx context.Context, write bool, fn func(Contributions) error) error
 }
 
 type Service struct {

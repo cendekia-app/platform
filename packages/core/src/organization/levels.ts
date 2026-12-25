@@ -19,13 +19,14 @@ export const LEVELS = [
   "mdt_ulya",
   "pkbm",
   "lkp",
+  "office",
 ] as const;
 
 /** A unit level code, as stored by the backend. */
 export type Level = (typeof LEVELS)[number];
 
-/** Which ministry oversees the level: it decides the government system (Dapodik or EMIS). */
-export type Ministry = "kemendikdasmen" | "kemenag";
+/** Which ministry oversees the level: it decides the government system (Dapodik or EMIS). An office has none. */
+export type Ministry = "kemendikdasmen" | "kemenag" | "none";
 
 /** What the app needs to know about a level. */
 export interface LevelInfo {
@@ -55,6 +56,7 @@ const INFO: Record<Level, LevelInfo> = {
   mdt_ulya: { label: "MDT Ulya", ministry: "kemenag", grades: range(1, 2) },
   pkbm: { label: "PKBM", ministry: "kemendikdasmen", grades: range(1, 12) },
   lkp: { label: "LKP", ministry: "kemendikdasmen", grades: [] },
+  office: { label: "Kantor yayasan", ministry: "none", grades: [] },
 };
 
 /** Whether s is a level code the backend accepts. */
