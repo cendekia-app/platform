@@ -10,9 +10,15 @@ function groupOf({ state, late }: ResidentLeave): LeaveGroup {
   return state === "asked" || state === "approved" ? state : "ended";
 }
 
-/** The groups that hold somebody. Open leaves come by when they end, ended ones stay newest first. */
+/**
+ * The groups that hold somebody. Open leaves come by when they end, ended ones stay newest first. A holiday has a page of
+ * its own, so its hundreds of pupils do not bury the few who are out on a leave.
+ */
 export function groupLeaves(leaves: readonly ResidentLeave[]) {
-  const groups = Map.groupBy(leaves, groupOf);
+  const groups = Map.groupBy(
+    leaves.filter(({ holidayId }) => !holidayId),
+    groupOf,
+  );
   return order.flatMap((group) => {
     const items = groups.get(group);
     if (!items) return [];

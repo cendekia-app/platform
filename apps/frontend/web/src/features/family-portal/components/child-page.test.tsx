@@ -17,6 +17,7 @@ import {
   getChildBoarding,
   listChildHealthVisits,
   listChildLeaves,
+  setChildPickup,
 } from "@cendekia/api-client/boarding";
 import {
   listChildAnnouncements,
@@ -68,6 +69,7 @@ vi.mock("@cendekia/api-client/boarding", () => ({
   getChildBoarding: vi.fn<typeof getChildBoarding>(),
   listChildHealthVisits: vi.fn<typeof listChildHealthVisits>(),
   listChildLeaves: vi.fn<typeof listChildLeaves>(),
+  setChildPickup: vi.fn<typeof setChildPickup>(),
 }));
 vi.mock("@cendekia/api-client/communication", () => ({
   listChildAnnouncements: vi.fn<typeof listChildAnnouncements>(),
@@ -590,7 +592,7 @@ const stayLeave: ChildLeave = {
 
 it("shows a boarder's room, asks for leave and takes it back", async () => {
   vi.mocked(getChildBoarding).mockResolvedValue(
-    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" } }),
+    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" }, holidays: [] }),
   );
   vi.mocked(listChildLeaves).mockResolvedValue(ok({ items: [stayLeave], today: "2027-01-11" }));
   vi.mocked(cancelChildLeave).mockResolvedValue(done);
@@ -605,12 +607,50 @@ it("shows a boarder's room, asks for leave and takes it back", async () => {
   await waitFor(() => expect(cancelChildLeave).toHaveBeenCalledWith("s1", expect.anything()));
 });
 
+const holiday = {
+  id: "h1",
+  name: "Libur Ramadan",
+  message: "Jemput di gerbang timur.",
+  from: "2027-02-06T01:00:00Z",
+  dueAt: "2027-02-20T10:00:00Z",
+};
+
+it("lets a guardian say who fetches the child for a holiday", async () => {
+  vi.mocked(getChildBoarding).mockResolvedValue(
+    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" }, holidays: [holiday] }),
+  );
+  const pickup: ChildLeave = { ...stayLeave, id: "s2", kind: "holiday", holidayId: "h1" };
+  vi.mocked(listChildLeaves).mockResolvedValue(
+    ok({ items: [pickup, { ...pickup, id: "s3", state: "cancelled" }], today: "2027-01-11" }),
+  );
+  vi.mocked(setChildPickup).mockResolvedValue(done);
+  open();
+  const card = await screen.findByRole("region", { name: "Libur bersama" });
+  expect(within(card).getByText("Jemput di gerbang timur.")).toBeVisible();
+  expect(within(card).getByText("Dijemput Paman Contoh (Kerabat)")).toBeVisible();
+  // The replaced pickup and the running one are told with the holiday, not as leaves of their own.
+  expect(part("Asrama").getByText("Belum ada izin keluar dalam 90 hari terakhir.")).toBeVisible();
+  fireEvent.click(within(card).getByRole("button", { name: "Ubah penjemput" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("radio", { name: "Sendiri atau rombongan" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Simpan penjemput" }));
+  await waitFor(() =>
+    expect(setChildPickup).toHaveBeenCalledWith(
+      "h1",
+      { company: "alone", companionName: "", companionRelationship: "" },
+      expect.anything(),
+    ),
+  );
+});
+
 it("shows a student their room and nothing about leave or health", async () => {
   vi.mocked(getChildBoarding).mockResolvedValue(
-    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" } }),
+    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" }, holidays: [holiday] }),
   );
   open({ ...child, self: true });
   expect(await screen.findByText("Asrama Abu Bakar, Kamar 2")).toBeVisible();
+  expect(screen.getByText("Libur Ramadan")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Atur penjemput" })).toBeNull();
   expect(listChildLeaves).not.toHaveBeenCalled();
   expect(listChildHealthVisits).not.toHaveBeenCalled();
   expect(listChildPlans).not.toHaveBeenCalled();

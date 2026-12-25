@@ -1,15 +1,15 @@
 import type { LeavePlan } from "@cendekia/api-client/boarding";
 import { m } from "@cendekia/i18n/messages";
-import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
-import { companies, leaveKinds } from "~/lib/boarding-leave";
-import { collectorRelations } from "~/lib/collector";
+import { askedKinds, companies } from "~/lib/boarding-leave";
 import { addDays } from "~/lib/week";
+
+import { CompanyFields } from "./company-fields";
 
 type Company = LeavePlan["company"];
 type Errors = Readonly<Record<string, string>>;
@@ -17,9 +17,6 @@ type Errors = Readonly<Record<string, string>>;
 /** The server's own limits (0063 BR-003). */
 const daysAhead = 60;
 const longestLeave = 30;
-
-const optionsOf = (words: Record<string, () => string>) =>
-  Object.entries(words).map(([value, label]) => ({ value, label: label() }));
 
 /** What a leave is for, when, and who goes along; `planOf` reads the form back. */
 export function BoardingLeaveFields({
@@ -55,52 +52,20 @@ export function BoardingLeaveFields({
             if (kind !== "medical" && company === "staff") onCompany("guardian");
             changed();
           }}
-          options={optionsOf(leaveKinds)}
+          options={Object.entries(askedKinds).map(([value, label]) => ({ value, label: label() }))}
         />
       </Field>
-      <Field label={m.brd_company()}>
-        <ChoiceGroup
-          className="grid sm:grid-cols-2"
-          value={company}
-          onValueChange={(next) => goWith(next as Company)}
-        >
-          {Object.entries(companies).map(([value, label]) => (
-            <ChoiceItem key={value} value={value}>
-              {label()}
-            </ChoiceItem>
-          ))}
-          {withStaff && medical && <ChoiceItem value="staff">{m.brd_staff()}</ChoiceItem>}
-        </ChoiceGroup>
-      </Field>
-      {company === "named" && <Companion errors={errors} changed={changed} />}
+      <CompanyFields
+        label={m.brd_company()}
+        words={withStaff && medical ? { ...companies, staff: m.brd_staff } : companies}
+        company={company}
+        onCompany={goWith}
+        errors={errors}
+        changed={changed}
+      />
       <Days today={today} errors={errors} changed={changed} atOnce={company === "staff"} />
       <Field label={m.brd_reason()} hint={m.brd_reason_hint()} error={errors.reason}>
         <Input name="reason" required maxLength={300} pattern=".*\S.*" title={m.form_required()} />
-      </Field>
-    </>
-  );
-}
-
-function Companion({ errors, changed }: { errors: Errors; changed: () => void }) {
-  return (
-    <>
-      <Field label={m.collector_name()} hint={m.brd_named_hint()} error={errors.companionName}>
-        <Input
-          name="companionName"
-          required
-          maxLength={150}
-          pattern=".*\S.*"
-          title={m.form_required()}
-        />
-      </Field>
-      <Field label={m.collector_relation()} error={errors.companionRelationship}>
-        <Select
-          name="companionRelationship"
-          required
-          placeholder={m.collector_relation_pick()}
-          onValueChange={changed}
-          options={optionsOf(collectorRelations)}
-        />
       </Field>
     </>
   );

@@ -18,7 +18,8 @@ export function GuardianWordFields({
   label: string;
   guardians: readonly { id: string; name: string; verified: boolean }[];
   via: WordVia;
-  onVia: (via: WordVia) => void;
+  /** Without it the way is known, and nobody is asked. */
+  onVia?: ((via: WordVia) => void) | undefined;
   error: string | undefined;
   changed: () => void;
 }) {
@@ -43,19 +44,21 @@ export function GuardianWordFields({
             {m.lvo_unverified({ name })}
           </p>
         ))}
-      <Field label={m.lvo_via()}>
-        <ChoiceGroup
-          className="grid grid-cols-2"
-          value={via}
-          onValueChange={(next) => {
-            onVia(next === "in_person" ? "in_person" : "phone");
-            changed();
-          }}
-        >
-          <ChoiceItem value="phone">{m.lvo_phone()}</ChoiceItem>
-          <ChoiceItem value="in_person">{m.lvo_in_person()}</ChoiceItem>
-        </ChoiceGroup>
-      </Field>
+      {onVia && (
+        <Field label={m.lvo_via()}>
+          <ChoiceGroup
+            className="grid grid-cols-2"
+            value={via}
+            onValueChange={(next) => {
+              onVia(next === "in_person" ? "in_person" : "phone");
+              changed();
+            }}
+          >
+            <ChoiceItem value="phone">{m.lvo_phone()}</ChoiceItem>
+            <ChoiceItem value="in_person">{m.lvo_in_person()}</ChoiceItem>
+          </ChoiceGroup>
+        </Field>
+      )}
     </>
   );
 }

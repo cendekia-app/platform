@@ -29,6 +29,8 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrKeepersOnly: app.Refusal(403, "health-keepers-only", "Hanya petugas pos kesehatan yang bisa membuka data ini"),
 	domain.ErrVoided:      app.Refusal(409, "health-voided", "Catatan ini sudah dibatalkan"),
 	domain.ErrKeyReused:   app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
+	domain.ErrSameHoliday: app.Refusal(409, "holiday-exists", "Libur ini sudah ada"),
+	domain.ErrHolidayUsed: app.Refusal(409, "holiday-in-use", "Masih ada murid yang pulang dengan libur ini"),
 	domain.ErrUnavailable: app.Refusal(503, "boarding-unavailable", "Data asrama belum bisa diperiksa"),
 }
 
@@ -227,10 +229,13 @@ func (h Handler) childBed(ctx context.Context, _ *struct{}) (*app.PrivateBody[Ch
 	if h.family == nil {
 		return nil, errNoDatabase
 	}
-	bed, err := h.family.Bed(ctx)
-	var out ChildBoarding
-	if bed != nil {
-		out.Bed = &ChildBed{Dormitory: bed.Dormitory, Room: bed.Room}
+	stay, err := h.family.Stay(ctx)
+	out := ChildBoarding{Holidays: make([]ChildHoliday, len(stay.Holidays))}
+	if stay.Bed != nil {
+		out.Bed = &ChildBed{Dormitory: stay.Bed.Dormitory, Room: stay.Bed.Room}
+	}
+	for i, f := range stay.Holidays {
+		out.Holidays[i] = ChildHoliday{ID: f.ID, Name: f.Name, Message: f.Message, From: f.From, DueAt: f.Due}
 	}
 	return answer(out, err)
 }

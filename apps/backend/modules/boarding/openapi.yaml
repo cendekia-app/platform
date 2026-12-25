@@ -37,6 +37,14 @@ components:
         bed:
           $ref: "#/components/schemas/ChildBed"
           description: Absent for a child who does not live in a dormitory.
+        holidays:
+          description: Ahead or running for the child's dormitory, the next one first.
+          items:
+            $ref: "#/components/schemas/ChildHoliday"
+          maxItems: 100
+          type: array
+      required:
+        - holidays
       type: object
     ChildHealthVisits:
       additionalProperties: false
@@ -48,6 +56,36 @@ components:
           type: array
       required:
         - items
+      type: object
+    ChildHoliday:
+      additionalProperties: false
+      properties:
+        dueAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        from:
+          format: date-time
+          maxLength: 64
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        message:
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+        name:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
+        - message
+        - from
+        - dueAt
       type: object
     ChildLeave:
       additionalProperties: false
@@ -96,16 +134,23 @@ components:
           format: date-time
           maxLength: 64
           type: string
+        holidayId:
+          description: Present for the kind holiday.
+          format: uuid
+          maxLength: 36
+          type: string
         id:
           format: uuid
           maxLength: 36
           type: string
         kind:
+          description: "holiday needs no approval: the school let everybody go home."
           enum:
             - home
             - family
             - errand
             - medical
+            - holiday
           type: string
         late:
           description: Back, or still outside, after dueAt.
@@ -143,11 +188,11 @@ components:
       required:
         - askedBy
         - id
+        - kind
         - state
         - late
         - note
         - askedAt
-        - kind
         - reason
         - begins
         - dueAt
@@ -487,6 +532,210 @@ components:
       required:
         - reason
       type: object
+    Holiday:
+      additionalProperties: false
+      properties:
+        dormitoryIds:
+          description: Whose residents go home.
+          items:
+            type: string
+          maxItems: 200
+          minItems: 1
+          type: array
+        dueAt:
+          description: When everybody is due back.
+          format: date-time
+          maxLength: 64
+          type: string
+        from:
+          description: Pupils may go from this day on. The hour is for guardians.
+          format: date-time
+          maxLength: 64
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        message:
+          description: What guardians should know, such as where to wait.
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - version
+        - name
+        - message
+        - dormitoryIds
+        - from
+        - dueAt
+      type: object
+    HolidayChange:
+      additionalProperties: false
+      properties:
+        cancelled:
+          description: Only while nobody is away on it. Cannot be undone.
+          type: boolean
+        dormitoryIds:
+          description: Whose residents go home.
+          items:
+            type: string
+          maxItems: 200
+          minItems: 1
+          type: array
+        dueAt:
+          description: When everybody is due back.
+          format: date-time
+          maxLength: 64
+          type: string
+        from:
+          description: Pupils may go from this day on. The hour is for guardians.
+          format: date-time
+          maxLength: 64
+          type: string
+        message:
+          description: What guardians should know, such as where to wait.
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - cancelled
+        - name
+        - message
+        - dormitoryIds
+        - from
+        - dueAt
+      type: object
+    HolidayDepartureForm:
+      additionalProperties: false
+      properties:
+        companionName:
+          description: Of the person the guardian named, else empty.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        companionRelationship:
+          enum:
+            - ""
+            - grandparent
+            - sibling
+            - relative
+            - caregiver
+            - driver
+            - neighbour
+            - other
+          maxLength: 20
+          type: string
+        company:
+          description: alone also covers a group the school or the families arranged.
+          enum:
+            - guardian
+            - named
+            - alone
+          type: string
+        guardianId:
+          description: Who fetches the pupil, or whose word it is.
+          format: uuid
+          maxLength: 36
+          type: string
+        identityChecked:
+          description: Staff compared the person the guardian named with an identity card.
+          type: boolean
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        via:
+          description: How the guardian agreed.
+          enum:
+            - in_person
+            - phone
+          maxLength: 20
+          type: string
+      required:
+        - studentId
+        - guardianId
+        - via
+        - identityChecked
+        - company
+        - companionName
+        - companionRelationship
+      type: object
+    HolidayForm:
+      additionalProperties: false
+      properties:
+        dormitoryIds:
+          description: Whose residents go home.
+          items:
+            type: string
+          maxItems: 200
+          minItems: 1
+          type: array
+        dueAt:
+          description: When everybody is due back.
+          format: date-time
+          maxLength: 64
+          type: string
+        from:
+          description: Pupils may go from this day on. The hour is for guardians.
+          format: date-time
+          maxLength: 64
+          type: string
+        message:
+          description: What guardians should know, such as where to wait.
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - name
+        - message
+        - dormitoryIds
+        - from
+        - dueAt
+      type: object
+    HolidayPupilsForm:
+      additionalProperties: false
+      properties:
+        studentIds:
+          items:
+            type: string
+          maxItems: 100
+          minItems: 1
+          type: array
+          uniqueItems: true
+      required:
+        - studentIds
+      type: object
+    HolidaySaved:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - id
+      type: object
     KeptVisit:
       additionalProperties: false
       properties:
@@ -553,6 +802,38 @@ components:
         - medicine
         - outcome
         - facility
+      type: object
+    LeaveCompanyForm:
+      additionalProperties: false
+      properties:
+        companionName:
+          description: Of the person the guardian named, else empty.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        companionRelationship:
+          enum:
+            - ""
+            - grandparent
+            - sibling
+            - relative
+            - caregiver
+            - driver
+            - neighbour
+            - other
+          maxLength: 20
+          type: string
+        company:
+          description: alone also covers a group the school or the families arranged.
+          enum:
+            - guardian
+            - named
+            - alone
+          type: string
+      required:
+        - company
+        - companionName
+        - companionRelationship
       type: object
     LeaveDecision:
       additionalProperties: false
@@ -791,16 +1072,23 @@ components:
           format: date-time
           maxLength: 64
           type: string
+        holidayId:
+          description: Present for the kind holiday.
+          format: uuid
+          maxLength: 36
+          type: string
         id:
           format: uuid
           maxLength: 36
           type: string
         kind:
+          description: "holiday needs no approval: the school let everybody go home."
           enum:
             - home
             - family
             - errand
             - medical
+            - holiday
           type: string
         late:
           description: Back, or still outside, after dueAt.
@@ -837,11 +1125,11 @@ components:
           type: string
       required:
         - id
+        - kind
         - state
         - late
         - note
         - askedAt
-        - kind
         - reason
         - begins
         - dueAt
@@ -1014,16 +1302,23 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        holidayId:
+          description: Present for the kind holiday.
+          format: uuid
+          maxLength: 36
+          type: string
         id:
           format: uuid
           maxLength: 36
           type: string
         kind:
+          description: "holiday needs no approval: the school let everybody go home."
           enum:
             - home
             - family
             - errand
             - medical
+            - holiday
           type: string
         late:
           description: Back, or still outside, after dueAt.
@@ -1077,11 +1372,11 @@ components:
         - studentId
         - studentName
         - id
+        - kind
         - state
         - late
         - note
         - askedAt
-        - kind
         - reason
         - begins
         - dueAt
@@ -1092,11 +1387,17 @@ components:
     ResidentLeaves:
       additionalProperties: false
       properties:
+        holidays:
+          description: Of the same days, the next one first.
+          items:
+            $ref: "#/components/schemas/Holiday"
+          maxItems: 100
+          type: array
         items:
           description: Open ones and those that ended in the last 30 days, newest first.
           items:
             $ref: "#/components/schemas/ResidentLeave"
-          maxItems: 2000
+          maxItems: 10000
           type: array
         today:
           format: date
@@ -1104,6 +1405,7 @@ components:
           type: string
       required:
         - items
+        - holidays
         - today
       type: object
     ResidentRoomForm:
@@ -1729,6 +2031,106 @@ paths:
       tags:
         - boarding
       x-permission: boarding.health_record.read
+      x-scope: child
+  /family/holidays/{holidayId}/pickup:
+    put:
+      description: "Replaces what was said before, by whichever guardian. Needs no approval. Problems: child-not-found, boarding-off, leave-moved-on."
+      operationId: setChildPickup
+      parameters:
+        - description: Holiday ID.
+          in: path
+          name: holidayId
+          required: true
+          schema:
+            description: Holiday ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveCompanyForm"
+        description: Who goes along.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Say who fetches one's own child for a holiday
+      tags:
+        - boarding
+      x-permission: boarding.leave.create
       x-scope: child
   /family/leaves:
     get:
@@ -2828,6 +3230,570 @@ paths:
       tags:
         - boarding
       x-permission: boarding.health_record.update
+      x-scope: unit
+  /holidays:
+    post:
+      description: "Guardians read it at once. A repeated request adds no second one. Problems: boarding-off, boarding-unavailable, holiday-exists."
+      operationId: createHoliday
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HolidayForm"
+        description: When and whose residents.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HolidaySaved"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Let the residents of dormitories go home
+      tags:
+        - boarding
+      x-permission: boarding.dormitory.update
+      x-scope: unit
+  /holidays/{holidayId}:
+    put:
+      description: "Pupils who are away get the new moment to be back. Problems: boarding-off, boarding-unavailable, holiday-exists, holiday-in-use, version-conflict."
+      operationId: updateHoliday
+      parameters:
+        - description: Holiday ID.
+          in: path
+          name: holidayId
+          required: true
+          schema:
+            description: Holiday ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HolidayChange"
+        description: The whole holiday.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HolidaySaved"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Change a holiday or call it off
+      tags:
+        - boarding
+      x-permission: boarding.dormitory.update
+      x-scope: unit
+  /holidays/{holidayId}/departures:
+    post:
+      description: "Takes the place of what a guardian named in the portal. To follow that instead, use recordLeaveDeparture. Problems: boarding-off, boarding-unavailable, not-resident, leave-not-allowed, leave-open, guardian-not-verified, identity-not-checked, idempotency-key-reused."
+      operationId: recordHolidayDeparture
+      parameters:
+        - description: Holiday ID.
+          in: path
+          name: holidayId
+          required: true
+          schema:
+            description: Holiday ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HolidayDepartureForm"
+        description: With whom, and on whose word.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveRecord"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record that a pupil goes home on a holiday
+      tags:
+        - boarding
+      x-permission: boarding.leave.update
+      x-scope: unit
+  /holidays/{holidayId}/groups:
+    post:
+      description: "All of them or none, and only pupils whose guardian said in the portal that nobody fetches them. Problems: boarding-off, boarding-unavailable, not-resident, leave-not-allowed, leave-moved-on, guardian-not-verified."
+      operationId: recordHolidayGroup
+      parameters:
+        - description: Holiday ID.
+          in: path
+          name: holidayId
+          required: true
+          schema:
+            description: Holiday ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HolidayPupilsForm"
+        description: The pupils.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record that pupils leave together
+      tags:
+        - boarding
+      x-permission: boarding.leave.update
+      x-scope: unit
+  /holidays/{holidayId}/returns:
+    post:
+      description: "All of them or none. The time of the request counts. Problems: boarding-off, boarding-unavailable, leave-moved-on."
+      operationId: recordHolidayReturns
+      parameters:
+        - description: Holiday ID.
+          in: path
+          name: holidayId
+          required: true
+          schema:
+            description: Holiday ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HolidayPupilsForm"
+        description: The pupils.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record who is back from a holiday
+      tags:
+        - boarding
+      x-permission: boarding.leave.update
       x-scope: unit
   /leaves:
     get:

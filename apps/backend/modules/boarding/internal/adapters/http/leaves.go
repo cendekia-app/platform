@@ -15,7 +15,7 @@ func (p LeavePlan) leave() domain.Leave {
 }
 
 func leaveBody(l domain.Leave, now time.Time) LeaveRecord {
-	return LeaveRecord{ID: l.ID, LeavePlan: LeavePlan{Kind: l.Kind, Reason: l.Reason, Begins: l.Begins, DueAt: l.Due, Company: l.Company, CompanionName: l.Companion.Name, CompanionRelationship: l.Companion.Relationship},
+	return LeaveRecord{ID: l.ID, Kind: l.Kind, HolidayID: l.Holiday, LeaveTerms: LeaveTerms{Reason: l.Reason, Begins: l.Begins, DueAt: l.Due, Company: l.Company, CompanionName: l.Companion.Name, CompanionRelationship: l.Companion.Relationship},
 		State: l.Standing(now), Late: l.Late(now), Note: l.Note, AskedAt: l.AskedAt, WentAt: l.WentAt, ReturnedAt: l.BackAt}
 }
 
@@ -24,7 +24,10 @@ func (h Handler) leaves(ctx context.Context, _ *struct{}) (*app.PrivateBody[Resi
 		return nil, errNoDatabase
 	}
 	found, err := h.service.Leaves(ctx)
-	out := ResidentLeaves{Items: make([]ResidentLeave, len(found.Items)), Today: found.Today}
+	out := ResidentLeaves{Items: make([]ResidentLeave, len(found.Items)), Holidays: make([]Holiday, len(found.Holidays)), Today: found.Today}
+	for i, f := range found.Holidays {
+		out.Holidays[i] = Holiday{ID: f.ID, Version: f.Version, HolidayForm: HolidayForm{Name: f.Name, Message: f.Message, DormitoryIDs: f.Dormitories, From: f.From, DueAt: f.Due}}
+	}
 	for i, l := range found.Items {
 		out.Items[i] = ResidentLeave{LeaveRecord: leaveBody(l.Leave, found.At), StudentID: l.Student, StudentName: l.Pupil.Name, GuardianID: l.Guardian}
 		if l.Via != "" {

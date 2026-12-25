@@ -22,6 +22,8 @@ var (
 	ErrKeepersOnly = errors.New("boarding: caller does not keep the health post")
 	ErrVoided      = errors.New("boarding: health record is voided")
 	ErrKeyReused   = errors.New("boarding: key was used for something else")
+	ErrSameHoliday = errors.New("boarding: this holiday exists")
+	ErrHolidayUsed = errors.New("boarding: pupils are away on this holiday")
 	ErrUnavailable = errors.New("boarding: source unavailable")
 )
 

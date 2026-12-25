@@ -70,6 +70,38 @@ func TestLeaveStanding(t *testing.T) {
 	}
 }
 
+func TestHolidayClean(t *testing.T) {
+	t.Parallel()
+	house := value.NewID()
+	for name, c := range map[string]struct {
+		change func(*Holiday)
+		want   string
+	}{
+		"as it should be":       {func(*Holiday) {}, ""},
+		"no name":               {func(h *Holiday) { h.Name = " " }, "body.name"},
+		"401 days ahead":        {func(h *Holiday) { h.From, h.Due = now.AddDate(0, 0, 401), now.AddDate(0, 0, 402) }, "body.from"},
+		"back before going":     {func(h *Holiday) { h.Due = h.From }, "body.dueAt"},
+		"over already":          {func(h *Holiday) { h.From, h.Due = now.AddDate(0, 0, -9), now }, "body.dueAt"},
+		"running, moved on":     {func(h *Holiday) { h.From, h.Due = now.AddDate(0, 0, -9), now.AddDate(0, 0, 1) }, ""},
+		"121 days":              {func(h *Holiday) { h.Due = h.From.AddDate(0, 0, 121) }, "body.dueAt"},
+		"called off afterwards": {func(h *Holiday) { h.From, h.Due, h.Cancelled = now.AddDate(0, 0, -9), now, true }, ""},
+	} {
+		h := Holiday{Name: "Libur  Ramadan", Dormitories: []value.ID{house, house}, From: now, Due: now.AddDate(0, 0, 16)}
+		c.change(&h)
+		got, err := h.Clean(now)
+		if field(err) != c.want {
+			t.Errorf("%s: got %v, want %q", name, err, c.want)
+		}
+		if len(got.Dormitories) != 1 {
+			t.Errorf("%s: a dormitory is there twice", name)
+		}
+	}
+	h := Holiday{Dormitories: []value.ID{house}}
+	if !h.Covers(house) || h.Covers(value.NewID()) || (Holiday{Dormitories: h.Dormitories, Cancelled: true}).Covers(house) {
+		t.Error("a holiday reaches its own dormitories, until it is called off")
+	}
+}
+
 func TestVisitClean(t *testing.T) {
 	t.Parallel()
 	today := value.DayOf(now)

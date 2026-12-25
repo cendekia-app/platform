@@ -11,6 +11,7 @@ function LeaveRoute() {
     decide: useCanWrite(path, "boarding.leave.approve"),
     pass: useCanWrite(path, "boarding.leave.update"),
     cancel: useCanWrite(path, "boarding.leave.cancel"),
+    holiday: useCanWrite(path, "boarding.dormitory.update"),
   };
   return <LeavesPage unit={unit} can={can} />;
 }

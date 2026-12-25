@@ -27,9 +27,10 @@ type (
 		Pupil Named
 	}
 	Leaves struct {
-		Items []LeaveOf
-		At    time.Time
-		Today value.Date
+		Items    []LeaveOf
+		Holidays []d.Holiday // that reach the caller's residents
+		At       time.Time
+		Today    value.Date
 	}
 )
 
@@ -46,7 +47,11 @@ func (s *Service) Leaves(ctx context.Context) (Leaves, error) {
 		if err != nil {
 			return err
 		}
-		if rows, err = tx.Leaves(ctx, me.At.AddDate(0, 0, -leaveDaysShown)); err != nil {
+		since := me.At.AddDate(0, 0, -leaveDaysShown)
+		if rows, err = tx.Leaves(ctx, since); err != nil {
+			return err
+		}
+		if out.Holidays, err = holidaysFor(ctx, tx, me, since); err != nil {
 			return err
 		}
 		rows = slices.DeleteFunc(rows, func(l d.Leave) bool { return !mine(l.Student) })
@@ -199,28 +204,37 @@ func (s *Service) Decide(ctx context.Context, id value.ID, approved bool, note s
 			return &d.FieldError{Field: "body.note", Message: "Isi alasan penolakan untuk wali"}
 		}
 	}
-	return s.move(ctx, DecideLeave, id, m, func(me Caller, l d.Leave) error { return in(me.At, l, d.Asked) })
+	return s.move(ctx, DecideLeave, id, m, func(_ Session, me Caller, l d.Leave) error { return in(me.At, l, d.Asked) })
 }
 
 // Go lets the pupil out after checking once more that they may (FR-008, FR-009).
 func (s *Service) Go(ctx context.Context, id value.ID, checked bool) error {
-	return s.move(ctx, PassGate, id, Mark{To: d.Outside, Checked: checked}, func(me Caller, l d.Leave) error {
+	return s.move(ctx, PassGate, id, Mark{To: d.Outside, Checked: checked}, s.mayGo(ctx, checked))
+}
+
+func (s *Service) mayGo(ctx context.Context, checked bool) func(Session, Caller, d.Leave) error {
+	return func(tx Session, me Caller, l d.Leave) error {
+		if l.Holiday != nil {
+			if _, err := holidayOf(ctx, tx, *l.Holiday, l.Student); err != nil {
+				return err
+			}
+		}
 		ok, err := s.verified(ctx, l, me.Today)
 		if err != nil {
 			return err
 		}
 		return l.MayGo(me.At, ok, checked)
-	})
+	}
 }
 
 // Back records the return (FR-011).
 func (s *Service) Back(ctx context.Context, id value.ID) error {
-	return s.move(ctx, PassGate, id, Mark{To: d.Returned}, func(me Caller, l d.Leave) error { return in(me.At, l, d.Outside) })
+	return s.move(ctx, PassGate, id, Mark{To: d.Returned}, func(_ Session, me Caller, l d.Leave) error { return in(me.At, l, d.Outside) })
 }
 
 // Cancel ends a leave nobody used (FR-012).
 func (s *Service) Cancel(ctx context.Context, id value.ID) error {
-	return s.move(ctx, CancelLeave, id, Mark{To: d.Cancelled}, func(me Caller, l d.Leave) error { return in(me.At, l, d.Asked, d.Approved) })
+	return s.move(ctx, CancelLeave, id, Mark{To: d.Cancelled}, func(_ Session, me Caller, l d.Leave) error { return in(me.At, l, d.Asked, d.Approved) })
 }
 
 func in(now time.Time, l d.Leave, states ...string) error {
@@ -231,7 +245,7 @@ func in(now time.Time, l d.Leave, states ...string) error {
 }
 
 // move takes one step with a leave the caller reaches, if may allows it.
-func (s *Service) move(ctx context.Context, permission string, id value.ID, m Mark, may func(Caller, d.Leave) error) error {
+func (s *Service) move(ctx context.Context, permission string, id value.ID, m Mark, may func(Session, Caller, d.Leave) error) error {
 	me, err := s.School.Caller(ctx, permission)
 	if err != nil {
 		return err
@@ -245,12 +259,20 @@ func (s *Service) move(ctx context.Context, permission string, id value.ID, m Ma
 		if err := resident(ctx, tx, me, l.Student); err != nil {
 			return err
 		}
-		if err := may(me, l); err != nil {
+		if err := may(tx, me, l); err != nil {
 			return err
 		}
-		if err := tx.MoveLeave(ctx, l, m); err != nil {
-			return err
-		}
-		return tx.Record(ctx, Change{Action: "boarding.leave." + m.To, Target: "boarding.leave", ID: id, Fields: map[string]any{"kind": l.Kind}})
+		return moveLeave(ctx, tx, l, m)
 	})
+}
+
+// moveLeave takes one step and records it, for staff and guardians alike.
+func moveLeave(ctx context.Context, tx interface {
+	LeaveSession
+	Recorder
+}, l d.Leave, m Mark) error {
+	if err := tx.MoveLeave(ctx, l, m); err != nil {
+		return err
+	}
+	return tx.Record(ctx, Change{Action: "boarding.leave." + m.To, Target: "boarding.leave", ID: l.ID, Fields: map[string]any{"kind": l.Kind}})
 }

@@ -42,12 +42,29 @@ CREATE TABLE resident (
 CREATE UNIQUE INDEX resident_now ON resident (unit_id, student_id) WHERE until IS NULL;
 CREATE INDEX resident_room ON resident (unit_id, room_id) WHERE until IS NULL;
 
--- A child leaves only with an approval, except to a health facility with staff.
+-- A time in which every resident of some dormitories may go home. Guardians read the name and the message.
+CREATE TABLE holiday (
+    id          uuid PRIMARY KEY,
+    unit_id     uuid NOT NULL DEFAULT tenancy.current_unit(),
+    name        text NOT NULL CHECK (length(name) BETWEEN 1 AND 100),
+    message     text NOT NULL DEFAULT '' CHECK (length(message) <= 500),
+    dormitories uuid[] NOT NULL CHECK (cardinality(dormitories) BETWEEN 1 AND 200),
+    from_at     timestamptz NOT NULL,
+    due_at      timestamptz NOT NULL,
+    cancelled   boolean NOT NULL DEFAULT false,
+    version     integer NOT NULL DEFAULT 1 CHECK (version > 0),
+    CHECK (due_at > from_at),
+    UNIQUE (unit_id, id)
+);
+CREATE UNIQUE INDEX holiday_once ON holiday (unit_id, lower(name), due_at) WHERE NOT cancelled;
+
+-- A child leaves only with an approval, except to a health facility with staff, or when the school lets everybody go home.
 CREATE TABLE leave (
     id                     uuid PRIMARY KEY,
     unit_id                uuid NOT NULL DEFAULT tenancy.current_unit(),
     student_id             uuid NOT NULL,
-    kind                   text NOT NULL CHECK (kind IN ('home', 'family', 'errand', 'medical')),
+    holiday_id             uuid,
+    kind                   text NOT NULL CHECK (kind IN ('home', 'family', 'errand', 'medical', 'holiday')),
     reason                 text NOT NULL CHECK (length(reason) BETWEEN 1 AND 300),
     begins_on              date NOT NULL,
     due_at                 timestamptz NOT NULL,
@@ -80,14 +97,18 @@ CREATE TABLE leave (
     CHECK ((state = 'cancelled') = (cancelled_at IS NOT NULL)),
     CHECK ((state IN ('outside', 'returned')) = (went_at IS NOT NULL)),
     CHECK ((state = 'returned') = (back_at IS NOT NULL)),
-    CHECK (went_at IS NULL OR company = 'staff' OR decided_at IS NOT NULL),
+    CHECK ((kind = 'holiday') = (holiday_id IS NOT NULL)),
+    CHECK (went_at IS NULL OR company = 'staff' OR decided_at IS NOT NULL OR holiday_id IS NOT NULL),
     CHECK (went_at IS NULL OR company <> 'named' OR identity_checked),
     UNIQUE (unit_id, id),
-    UNIQUE (unit_id, student_id, submission_key)
+    UNIQUE (unit_id, student_id, submission_key),
+    FOREIGN KEY (unit_id, holiday_id) REFERENCES holiday (unit_id, id)
 );
-CREATE UNIQUE INDEX leave_waiting ON leave (unit_id, student_id) WHERE state IN ('asked', 'approved');
+-- Who fetches the child for a holiday can be named while another leave still waits.
+CREATE UNIQUE INDEX leave_waiting ON leave (unit_id, student_id, (holiday_id IS NOT NULL)) WHERE state IN ('asked', 'approved');
 CREATE UNIQUE INDEX leave_outside ON leave (unit_id, student_id) WHERE state = 'outside';
 CREATE INDEX leave_recent ON leave (unit_id, asked_at DESC);
+CREATE INDEX leave_holiday ON leave (unit_id, holiday_id) WHERE holiday_id IS NOT NULL;
 
 -- Who keeps the health post, and since when.
 CREATE TABLE health_keeper (
@@ -147,7 +168,7 @@ CREATE TABLE health_note (
 DO $$
 DECLARE t text;
 BEGIN
-    FOREACH t IN ARRAY ARRAY['dormitory', 'room', 'resident', 'leave', 'health_keeper', 'health_visit', 'health_note'] LOOP
+    FOREACH t IN ARRAY ARRAY['dormitory', 'room', 'resident', 'holiday', 'leave', 'health_keeper', 'health_visit', 'health_note'] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
         EXECUTE format('CREATE POLICY %I ON %I TO cendekia_app USING (unit_id = (SELECT tenancy.current_unit()))
@@ -166,11 +187,14 @@ $$;
 -- +goose StatementEnd
 
 GRANT USAGE ON SCHEMA boarding TO cendekia_app, cendekia_family;
-GRANT SELECT, INSERT ON dormitory, room, resident, leave, health_keeper, health_visit, health_note TO cendekia_app;
+GRANT SELECT, INSERT ON dormitory, room, resident, holiday, leave, health_keeper, health_visit, health_note TO cendekia_app;
 GRANT UPDATE (name, gender, staff_id, archived, version) ON dormitory TO cendekia_app;
 GRANT UPDATE (name, beds, place, archived) ON room TO cendekia_app;
 GRANT UPDATE (until, until_by) ON resident, health_keeper TO cendekia_app;
+GRANT UPDATE (name, message, dormitories, from_at, due_at, cancelled, version) ON holiday TO cendekia_app;
 GRANT UPDATE (state, decided_by, decided_at, note, cancelled_by, cancelled_at, identity_checked, went_by, went_at, back_by, back_at) ON leave TO cendekia_app;
+-- Only a holiday moves the days of a leave.
+GRANT UPDATE (reason, begins_on, due_at) ON leave TO cendekia_app;
 GRANT UPDATE (voided_at, voided_by, void_reason) ON health_visit TO cendekia_app;
 GRANT UPDATE (body, version, updated_by, updated_at) ON health_note TO cendekia_app;
 
@@ -192,6 +216,24 @@ $$;
 REVOKE ALL ON FUNCTION conditions(date) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION conditions(date) TO cendekia_app;
 
+-- A family reads the holidays of the child's own dormitory.
+CREATE POLICY resident_family ON resident FOR SELECT TO CURRENT_USER
+    USING (unit_id = (SELECT tenancy.family_unit()) AND student_id = (SELECT tenancy.family_child()));
+CREATE POLICY room_family ON room FOR SELECT TO CURRENT_USER USING (unit_id = (SELECT tenancy.family_unit()));
+CREATE POLICY holiday_family ON holiday FOR SELECT TO CURRENT_USER USING (unit_id = (SELECT tenancy.family_unit()));
+CREATE FUNCTION family_holidays(after timestamptz) RETURNS TABLE (id uuid, name text, message text, from_at timestamptz, due_at timestamptz)
+    LANGUAGE sql STABLE SECURITY DEFINER SET search_path = boarding, pg_temp
+    AS $$
+SELECT f.id, f.name, f.message, f.from_at, f.due_at
+FROM boarding.holiday f
+WHERE f.unit_id = (SELECT tenancy.family_unit()) AND NOT f.cancelled AND f.due_at > after
+    AND EXISTS (SELECT 1 FROM boarding.resident s JOIN boarding.room r ON (r.unit_id, r.id) = (s.unit_id, s.room_id)
+        WHERE s.unit_id = f.unit_id AND s.student_id = (SELECT tenancy.family_child()) AND s.until IS NULL AND r.dormitory_id = ANY (f.dormitories))
+ORDER BY f.from_at, f.id
+$$;
+REVOKE ALL ON FUNCTION family_holidays(timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION family_holidays(timestamptz) TO cendekia_family;
+
 -- A guardian reads every leave of the child, asks in their own name, and may stop one that nobody used yet.
 CREATE POLICY leave_family_reads ON leave FOR SELECT TO cendekia_family
     USING (unit_id = (SELECT tenancy.family_unit()) AND student_id = (SELECT tenancy.family_child())
@@ -199,20 +241,18 @@ CREATE POLICY leave_family_reads ON leave FOR SELECT TO cendekia_family
 CREATE POLICY leave_family_asks ON leave FOR INSERT TO cendekia_family
     WITH CHECK (unit_id = (SELECT tenancy.family_unit()) AND student_id = (SELECT tenancy.family_child())
         AND (SELECT tenancy.family_pupil()) IS NULL AND guardian_id = (SELECT tenancy.family_guardian())
-        AND given_via = 'portal' AND state = 'asked' AND company <> 'staff');
+        AND given_via = 'portal' AND state = 'asked' AND company <> 'staff' AND NOT identity_checked
+        AND (holiday_id IS NULL OR EXISTS (SELECT 1 FROM boarding.family_holidays(asked_at) f WHERE f.id = holiday_id)));
 CREATE POLICY leave_family_cancels ON leave FOR UPDATE TO cendekia_family
     USING (unit_id = (SELECT tenancy.family_unit()) AND student_id = (SELECT tenancy.family_child())
         AND (SELECT tenancy.family_pupil()) IS NULL AND state IN ('asked', 'approved'))
     WITH CHECK (unit_id = (SELECT tenancy.family_unit()) AND student_id = (SELECT tenancy.family_child()) AND state = 'cancelled');
 GRANT SELECT ON leave TO cendekia_family;
-GRANT INSERT (id, unit_id, student_id, kind, reason, begins_on, due_at, company, companion_name, companion_relationship,
-    guardian_id, given_via, state, submission_key, asked_by, asked_at, went_by, went_at) ON leave TO cendekia_family;
+GRANT INSERT (id, unit_id, student_id, holiday_id, kind, reason, begins_on, due_at, company, companion_name, companion_relationship,
+    guardian_id, given_via, state, submission_key, asked_by, asked_at, identity_checked, went_by, went_at) ON leave TO cendekia_family;
 GRANT UPDATE (state, cancelled_by, cancelled_at) ON leave TO cendekia_family;
 
 -- The room and the health post hold more than a family may read, so it gets answers instead of access to the tables.
-CREATE POLICY resident_family ON resident FOR SELECT TO CURRENT_USER
-    USING (unit_id = (SELECT tenancy.family_unit()) AND student_id = (SELECT tenancy.family_child()));
-CREATE POLICY room_family ON room FOR SELECT TO CURRENT_USER USING (unit_id = (SELECT tenancy.family_unit()));
 CREATE POLICY dormitory_family ON dormitory FOR SELECT TO CURRENT_USER USING (unit_id = (SELECT tenancy.family_unit()));
 CREATE POLICY health_visit_family ON health_visit FOR SELECT TO CURRENT_USER
     USING (unit_id = (SELECT tenancy.family_unit()) AND student_id = (SELECT tenancy.family_child()));
@@ -240,6 +280,7 @@ REVOKE ALL ON FUNCTION family_bed(), family_health(timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION family_bed(), family_health(timestamptz) TO cendekia_family;
 
 -- +goose Down
-DROP FUNCTION family_health(timestamptz), family_bed(), conditions(date);
-DROP TABLE health_note, health_visit, health_keeper, leave, resident, room, dormitory;
+DROP POLICY leave_family_asks ON leave;
+DROP FUNCTION family_health(timestamptz), family_bed(), family_holidays(timestamptz), conditions(date);
+DROP TABLE health_note, health_visit, health_keeper, leave, holiday, resident, room, dormitory;
 REVOKE USAGE ON SCHEMA boarding FROM cendekia_app, cendekia_family;

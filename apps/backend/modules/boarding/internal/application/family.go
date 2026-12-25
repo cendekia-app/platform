@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -32,6 +33,8 @@ type Bed struct{ Dormitory, Room string }
 type FamilyStore interface {
 	// Bed is nil for a child without a room.
 	Bed(ctx context.Context) (*Bed, error)
+	// Holidays lists the ones ahead or running for the child's dormitory, the next one first.
+	Holidays(ctx context.Context, at time.Time) ([]d.Holiday, error)
 	ChildVisits(ctx context.Context, since time.Time) ([]d.Visit, error)
 	WithinFamily(ctx context.Context, fn func(FamilySession) error) error
 }
@@ -47,15 +50,49 @@ type Family struct {
 	Store  FamilyStore
 }
 
-func (f *Family) Bed(ctx context.Context) (*Bed, error) {
-	if _, err := f.School.Open(ctx, ReadDormitory); err != nil {
-		return nil, err
-	}
-	bed, err := f.Store.Bed(ctx)
+// Stay is where the child sleeps, and when everybody of that dormitory goes home (FR-017, FR-020).
+type Stay struct {
+	Bed      *Bed
+	Holidays []d.Holiday
+}
+
+func (f *Family) Stay(ctx context.Context) (Stay, error) {
+	me, err := f.School.Open(ctx, ReadDormitory)
 	if err != nil {
-		return nil, err
+		return Stay{}, err
 	}
-	return bed, f.School.Seen(ctx, "getChildBoarding")
+	var out Stay
+	if out.Bed, err = f.Store.Bed(ctx); err != nil {
+		return out, err
+	}
+	if out.Holidays, err = f.Store.Holidays(ctx, me.At); err != nil {
+		return out, err
+	}
+	return out, f.School.Seen(ctx, "getChildBoarding")
+}
+
+// Pickup names who fetches the child for a holiday, in place of whoever was named before (FR-020).
+func (f *Family) Pickup(ctx context.Context, holiday value.ID, company string, companion d.Companion) error {
+	me, err := f.School.Open(ctx, AskLeave)
+	if err != nil {
+		return err
+	}
+	holidays, err := f.Store.Holidays(ctx, me.At)
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(holidays, func(h d.Holiday) bool { return h.ID == holiday })
+	if i < 0 {
+		return d.ErrNotFound
+	}
+	l, err := holidays[i].Leave(d.Leave{Student: me.Child, Guardian: &me.Guardian, Via: d.ViaPortal, Company: company, Companion: companion}).Accompanied()
+	if err != nil {
+		return err
+	}
+	return f.Store.WithinFamily(ctx, func(tx FamilySession) error {
+		_, _, err := replacePickup(ctx, tx, l, me.Account, Caller{At: me.At, Today: me.Today}, value.NewID().String())
+		return err
+	})
 }
 
 // ChildLeaves is what a guardian reads about the leaves of the child.
@@ -121,10 +158,7 @@ func (f *Family) Cancel(ctx context.Context, id value.ID) error {
 		if err := in(me.At, l, d.Asked, d.Approved); err != nil {
 			return err
 		}
-		if err := tx.MoveLeave(ctx, l, Mark{To: d.Cancelled, By: me.Account, At: me.At}); err != nil {
-			return err
-		}
-		return tx.Record(ctx, Change{Action: "boarding.leave." + d.Cancelled, Target: "boarding.leave", ID: id, Fields: map[string]any{"kind": l.Kind}})
+		return moveLeave(ctx, tx, l, Mark{To: d.Cancelled, By: me.Account, At: me.At})
 	})
 }
 

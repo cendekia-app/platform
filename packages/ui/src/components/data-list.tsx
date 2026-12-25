@@ -29,6 +29,8 @@ export type DataRow = {
   tone?: "warning" | "danger";
   onClick?: () => void;
   focusKey?: string;
+  /** No bulk action fits this row, so it has no checkbox. */
+  unselectable?: boolean;
   /** Takes focus when it appears, for a list shown again after the record it opened. */
   focused?: boolean;
 };
@@ -86,8 +88,9 @@ export function DataList({
   const selectable = Boolean(selected && onSelect);
   const keep = phoneKeep(columns);
   const cls = (c: DataColumn, i: number) => colClass(c, !c.main && i !== keep);
-  const all = selectable && rows.length > 0 && rows.every((r) => selected?.has(r.key));
-  const some = selectable && rows.some((r) => selected?.has(r.key));
+  const choices = selectable ? rows.filter((r) => !r.unselectable) : [];
+  const all = choices.length > 0 && choices.every((r) => selected?.has(r.key));
+  const some = choices.some((r) => selected?.has(r.key));
 
   const toggle = (key: string) => {
     if (!selected || !onSelect) return;
@@ -104,8 +107,11 @@ export function DataList({
           {selectable && (
             <Checkbox
               aria-label="Pilih semua"
+              disabled={choices.length === 0}
               checked={all ? true : some ? "indeterminate" : false}
-              onCheckedChange={(v) => onSelect?.(v ? new Set(rows.map((r) => r.key)) : new Set())}
+              onCheckedChange={(v) =>
+                onSelect?.(v ? new Set(choices.map((r) => r.key)) : new Set())
+              }
             />
           )}
           {columns.map((c, i) => (
@@ -146,6 +152,7 @@ export function DataList({
                 <span className="pl-2.5">
                   <Checkbox
                     aria-label="Pilih baris"
+                    className={r.unselectable ? "invisible" : undefined}
                     checked={isSelected}
                     onCheckedChange={() => toggle(r.key)}
                   />

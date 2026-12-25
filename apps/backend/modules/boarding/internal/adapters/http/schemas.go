@@ -80,7 +80,11 @@ type ResidentRoomForm struct {
 
 // LeavePlan is what somebody asks for.
 type LeavePlan struct {
-	Kind                  string     `json:"kind" enum:"home,family,errand,medical"`
+	Kind string `json:"kind" enum:"home,family,errand,medical"`
+	LeaveTerms
+}
+
+type LeaveTerms struct {
 	Reason                string     `json:"reason" minLength:"1" maxLength:"300" pattern:"^[^\\x00]*$" doc:"Without an illness: the health post keeps that."`
 	Begins                value.Date `json:"begins" format:"date" maxLength:"10"`
 	DueAt                 time.Time  `json:"dueAt" format:"date-time" maxLength:"64" doc:"When the pupil is due back."`
@@ -97,8 +101,10 @@ type LeaveForm struct {
 }
 
 type LeaveRecord struct {
-	ID value.ID `json:"id" format:"uuid" maxLength:"36"`
-	LeavePlan
+	ID        value.ID  `json:"id" format:"uuid" maxLength:"36"`
+	Kind      string    `json:"kind" enum:"home,family,errand,medical,holiday" doc:"holiday needs no approval: the school let everybody go home."`
+	HolidayID *value.ID `json:"holidayId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Present for the kind holiday."`
+	LeaveTerms
 	State      string     `json:"state" enum:"asked,approved,refused,cancelled,outside,returned,expired" doc:"expired was not used in time."`
 	Late       bool       `json:"late" doc:"Back, or still outside, after dueAt."`
 	Note       string     `json:"note" maxLength:"300" pattern:"^[^\\x00]*$" doc:"Of who decided."`
@@ -116,8 +122,51 @@ type ResidentLeave struct {
 }
 
 type ResidentLeaves struct {
-	Items []ResidentLeave `json:"items" maxItems:"2000" nullable:"false" doc:"Open ones and those that ended in the last 30 days, newest first."`
-	Today value.Date      `json:"today" format:"date" maxLength:"10"`
+	Items    []ResidentLeave `json:"items" maxItems:"10000" nullable:"false" doc:"Open ones and those that ended in the last 30 days, newest first."`
+	Holidays []Holiday       `json:"holidays" maxItems:"100" nullable:"false" doc:"Of the same days, the next one first."`
+	Today    value.Date      `json:"today" format:"date" maxLength:"10"`
+}
+
+type HolidayForm struct {
+	Name         string     `json:"name" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Message      string     `json:"message" maxLength:"500" pattern:"^[^\\x00]*$" doc:"What guardians should know, such as where to wait."`
+	DormitoryIDs []value.ID `json:"dormitoryIds" minItems:"1" maxItems:"200" nullable:"false" doc:"Whose residents go home."`
+	From         time.Time  `json:"from" format:"date-time" maxLength:"64" doc:"Pupils may go from this day on. The hour is for guardians."`
+	DueAt        time.Time  `json:"dueAt" format:"date-time" maxLength:"64" doc:"When everybody is due back."`
+}
+
+type HolidayChange struct {
+	HolidayForm
+	Cancelled bool `json:"cancelled" doc:"Only while nobody is away on it. Cannot be undone."`
+}
+
+type Holiday struct {
+	ID value.ID `json:"id" format:"uuid" maxLength:"36"`
+	HolidayForm
+	Version int32 `json:"version" minimum:"1" maximum:"2147483647"`
+}
+
+type HolidaySaved struct {
+	ID value.ID `json:"id" format:"uuid" maxLength:"36"`
+}
+
+// LeaveCompanyForm says who goes along with a pupil on a holiday.
+type LeaveCompanyForm struct {
+	Company               string `json:"company" enum:"guardian,named,alone" doc:"alone also covers a group the school or the families arranged."`
+	CompanionName         string `json:"companionName" maxLength:"150" pattern:"^[^\\x00-\\x1f]*$" doc:"Of the person the guardian named, else empty."`
+	CompanionRelationship string `json:"companionRelationship" enum:",grandparent,sibling,relative,caregiver,driver,neighbour,other" maxLength:"20"`
+}
+
+type HolidayDepartureForm struct {
+	LeaveCompanyForm
+	StudentID       value.ID `json:"studentId" format:"uuid" maxLength:"36"`
+	GuardianID      value.ID `json:"guardianId" format:"uuid" maxLength:"36" doc:"Who fetches the pupil, or whose word it is."`
+	Via             string   `json:"via" enum:"in_person,phone" maxLength:"20" doc:"How the guardian agreed."`
+	IdentityChecked bool     `json:"identityChecked" doc:"Staff compared the person the guardian named with an identity card."`
+}
+
+type HolidayPupilsForm struct {
+	StudentIDs []value.ID `json:"studentIds" minItems:"1" maxItems:"100" uniqueItems:"true" nullable:"false"`
 }
 
 type LeaveGuardian struct {
@@ -211,7 +260,16 @@ type ChildBed struct {
 }
 
 type ChildBoarding struct {
-	Bed *ChildBed `json:"bed,omitempty" nullable:"false" doc:"Absent for a child who does not live in a dormitory."`
+	Bed      *ChildBed      `json:"bed,omitempty" nullable:"false" doc:"Absent for a child who does not live in a dormitory."`
+	Holidays []ChildHoliday `json:"holidays" maxItems:"100" nullable:"false" doc:"Ahead or running for the child's dormitory, the next one first."`
+}
+
+type ChildHoliday struct {
+	ID      value.ID  `json:"id" format:"uuid" maxLength:"36"`
+	Name    string    `json:"name" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Message string    `json:"message" maxLength:"500" pattern:"^[^\\x00]*$"`
+	From    time.Time `json:"from" format:"date-time" maxLength:"64"`
+	DueAt   time.Time `json:"dueAt" format:"date-time" maxLength:"64"`
 }
 
 type ChildLeave struct {

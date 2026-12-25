@@ -1,4 +1,9 @@
-import type { ChildLeave as StayLeave, LeavePlan } from "@cendekia/api-client/boarding";
+import type {
+  ChildHoliday,
+  ChildLeave as StayLeave,
+  ChildLeaves,
+  LeavePlan,
+} from "@cendekia/api-client/boarding";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -22,6 +27,8 @@ import {
   childBedQuery,
   childStayLeavesQuery,
 } from "../hooks/child-api";
+import { ordinary } from "../model/holidays";
+import { ChildHolidays } from "./child-holidays";
 import { PartCard, PartNote } from "./part-card";
 import { ReaderRow } from "./reader-row";
 
@@ -32,67 +39,91 @@ export function ChildBoarding({ child, self }: { child: string; self: boolean })
   const query = useQuery(childBedQuery(child));
   return (
     <PartCard title={m.brd_title()} icon={<BedIcon />} query={query} only>
-      {(bed) => (
+      {({ bed, holidays }) => (
         <div className="flex flex-col gap-5">
           <p className="font-medium wrap-anywhere">{m.brd_bed(bed)}</p>
-          {!self && <Leaves child={child} />}
+          {self ? (
+            holidays.length > 0 && <ChildHolidays child={child} holidays={holidays} />
+          ) : (
+            <Leaves child={child} holidays={holidays} />
+          )}
         </div>
       )}
     </PartCard>
   );
 }
 
-function Leaves({ child }: { child: string }) {
+function Leaves({ child, holidays }: { child: string; holidays: readonly ChildHoliday[] }) {
   const client = useQueryClient();
   const query = useQuery(childStayLeavesQuery(child));
-  const [asked, ask] = useState<"new" | StayLeave>();
-  const [all, showAll] = useState(false);
-  const close = () => ask(undefined);
   const settle = (text: string) => {
     void client.invalidateQueries({ queryKey: childStayLeavesQuery(child).queryKey });
     toast.success(text);
+  };
+  return (
+    <ListState query={query} explain={errorMessage}>
+      {(leaves) =>
+        "absent" in leaves ? (
+          <PartNote>{leaves.absent}</PartNote>
+        ) : (
+          <>
+            {holidays.length > 0 && (
+              <ChildHolidays
+                {...{ child, holidays }}
+                leaves={leaves.items}
+                onSaved={() => settle(m.hol_pickup_saved())}
+              />
+            )}
+            <OrdinaryLeaves {...{ child }} leaves={leaves} onChange={settle} />
+          </>
+        )
+      }
+    </ListState>
+  );
+}
+
+function OrdinaryLeaves({
+  child,
+  leaves: { items: every, today },
+  onChange,
+}: {
+  child: string;
+  leaves: ChildLeaves;
+  onChange: (text: string) => void;
+}) {
+  const [asked, ask] = useState<"new" | StayLeave>();
+  const [all, showAll] = useState(false);
+  const items = ordinary(every);
+  const close = () => ask(undefined);
+  const settle = (text: string) => {
+    onChange(text);
     close();
   };
   return (
     <section aria-label={m.brd_leaves()}>
       <h3 className="font-medium">{m.brd_leaves()}</h3>
-      <ListState query={query} explain={errorMessage}>
-        {(leaves) =>
-          "absent" in leaves ? (
-            <PartNote>{leaves.absent}</PartNote>
-          ) : (
-            <>
-              {leaves.items.length === 0 ? (
-                <PartNote>{m.brd_none()}</PartNote>
-              ) : (
-                <ul className="mt-1 divide-y divide-border">
-                  {(all ? leaves.items : leaves.items.slice(0, recentLeaves)).map((leave) => (
-                    <Leave key={leave.id} leave={leave} onCancel={() => ask(leave)} />
-                  ))}
-                </ul>
-              )}
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button className="min-h-11" onClick={() => ask("new")}>
-                  {m.brd_ask()}
-                </Button>
-                {!all && leaves.items.length > recentLeaves && (
-                  <Button className="min-h-11" onClick={() => showAll(true)}>
-                    {m.deposit_more()}
-                  </Button>
-                )}
-              </div>
-              {asked === "new" && (
-                <AskLeave
-                  child={child}
-                  today={leaves.today}
-                  onSaved={() => settle(m.brd_sent())}
-                  onClose={close}
-                />
-              )}
-            </>
-          )
-        }
-      </ListState>
+      {items.length === 0 ? (
+        <PartNote>{m.brd_none()}</PartNote>
+      ) : (
+        <ul className="mt-1 divide-y divide-border">
+          {(all ? items : items.slice(0, recentLeaves)).map((leave) => (
+            <Leave key={leave.id} leave={leave} onCancel={() => ask(leave)} />
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button className="min-h-11" onClick={() => ask("new")}>
+          {m.brd_ask()}
+        </Button>
+        {!all && items.length > recentLeaves && (
+          <Button className="min-h-11" onClick={() => showAll(true)}>
+            {m.deposit_more()}
+          </Button>
+        )}
+      </div>
+      {asked === "new" && (
+        <AskLeave {...{ child, today }} onSaved={() => settle(m.brd_sent())} onClose={close} />
+      )}
       {typeof asked === "object" && (
         <AskDialog
           title={m.brd_cancel_ask()}
