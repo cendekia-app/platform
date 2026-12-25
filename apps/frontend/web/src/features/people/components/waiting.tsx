@@ -1,9 +1,8 @@
 import { m } from "@cendekia/i18n/messages";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Block } from "@cendekia/ui/components/page";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import type { UseQueryResult } from "@tanstack/react-query";
-
-import { Block } from "~/components/page/page";
-import { ErrorState } from "~/components/states/error-state";
 
 /** Moves focus to an element as it appears, for views that replace the one before. */
 export const focus = (element: HTMLElement | null) => element?.focus();

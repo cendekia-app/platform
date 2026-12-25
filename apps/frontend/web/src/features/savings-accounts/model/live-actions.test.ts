@@ -1,7 +1,7 @@
 import type { SavingsAccount } from "@cendekia/api-client/finance";
 import { expect, it } from "vitest";
 
-import { allowedActions, validPeriod, sameSnapshot } from "./live-actions";
+import { allowedActions, sameSnapshot } from "./live-actions";
 
 const active: SavingsAccount = {
   id: "a",
@@ -48,9 +48,4 @@ it("requires fresh card confirmation when the active card changes", () => {
   expect(sameSnapshot({ ...active, card }, { ...active, card: { ...card, id: "other" } })).toBe(
     false,
   );
-});
-it("limits inclusive passbook periods to 366 calendar days", () => {
-  expect(validPeriod("2028-01-01", "2028-12-31")).toBe(true);
-  expect(validPeriod("2028-01-01", "2029-01-01")).toBe(false);
-  expect(validPeriod("2028-01-01", "2027-12-31")).toBe(false);
 });

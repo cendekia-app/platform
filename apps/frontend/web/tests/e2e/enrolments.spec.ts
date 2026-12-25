@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { pickDate } from "../pick-date";
 import { openSchoolHome, pick } from "./workspace-helpers";
 
 for (const width of [360, 1280]) {
@@ -39,7 +40,7 @@ for (const width of [360, 1280]) {
     ).toHaveCount(1);
     const move = page.getByRole("button", { name: /^Murid Contoh/ });
     const send = async (date: string) => {
-      await dialog.getByLabel("Berlaku mulai").fill(date);
+      await pickDate(dialog, "Berlaku mulai", date);
       await dialog.getByRole("button", { name: "Pindah rombel" }).press("Enter");
     };
     await move.press("Enter");

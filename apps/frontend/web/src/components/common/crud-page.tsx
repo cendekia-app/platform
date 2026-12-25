@@ -12,6 +12,7 @@ import {
 } from "@cendekia/ui/components/dialog";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { MenuItem, MenuSeparator } from "@cendekia/ui/components/menu";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Facts } from "@cendekia/ui/components/tag";
 import type { TrailEntry } from "@cendekia/ui/components/timeline-trail";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
@@ -33,7 +34,6 @@ import {
   type GridColumn,
 } from "~/components/data-grid/data-grid";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { RecordSheet, type RecordField } from "./record-sheet";
 

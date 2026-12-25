@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
@@ -13,19 +14,28 @@ export function messagesInOneModule(): Plugin {
   return {
     name: "cendekia:messages-in-one-module",
     enforce: "pre",
+    configureVitest({ defineCacheKeyGenerator }) {
+      // The index only lists the messages, so without this a changed wording would keep its old cached module.
+      defineCacheKeyGenerator(({ id }) =>
+        index.test(id) ? createHash("sha256").update(allMessages(id)).digest("hex") : undefined,
+      );
+    },
     load(id) {
-      if (!index.test(id)) return null;
-      const folder = dirname(id);
-      const imports = new Set<string>();
-      const messages = readdirSync(folder)
-        .filter((file) => file.endsWith(".js") && file !== basename(id))
-        .map((file) =>
-          readFileSync(join(folder, file), "utf8").replace(/^import .*$/gm, (line) => {
-            imports.add(line);
-            return "";
-          }),
-        );
-      return [...imports, ...messages].join("\n");
+      return index.test(id) ? allMessages(id) : null;
     },
   };
+}
+
+function allMessages(id: string) {
+  const folder = dirname(id);
+  const imports = new Set<string>();
+  const messages = readdirSync(folder)
+    .filter((file) => file.endsWith(".js") && file !== basename(id))
+    .map((file) =>
+      readFileSync(join(folder, file), "utf8").replace(/^import .*$/gm, (line) => {
+        imports.add(line);
+        return "";
+      }),
+    );
+  return [...imports, ...messages].join("\n");
 }

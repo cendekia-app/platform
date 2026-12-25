@@ -6,6 +6,7 @@ import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import {
   Dialog,
   DialogBody,
@@ -17,15 +18,15 @@ import {
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Notice } from "@cendekia/ui/components/notice";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
+import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { ArchiveIcon, PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useState, useRef } from "react";
 
 import { ListState } from "~/components/directory/directory-card";
-import { Notice } from "~/components/feedback/notice";
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
-import { useFormCheck } from "~/hooks/use-form-check";
 import { useRepositories } from "~/providers/repositories";
 
 import { parsePeriod, type Editor } from "../model/period-form";
@@ -44,10 +45,10 @@ function dates(errors: Errors, i: number, record?: Dates) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={m.period_start()} error={errors["date" + i]}>
-        <Input name={"date" + i} type="date" required defaultValue={record?.startsOn} />
+        <DatePicker name={"date" + i} required defaultValue={record?.startsOn} />
       </Field>
       <Field label={m.period_end()} error={errors["date" + (i + 1)]}>
-        <Input name={"date" + (i + 1)} type="date" required defaultValue={record?.endsOn} />
+        <DatePicker name={"date" + (i + 1)} required defaultValue={record?.endsOn} />
       </Field>
     </div>
   );

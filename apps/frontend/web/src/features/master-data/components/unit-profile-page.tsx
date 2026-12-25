@@ -7,6 +7,8 @@ import { FactGrid } from "@cendekia/ui/components/detail-header";
 import { Field } from "@cendekia/ui/components/field";
 import { ImagePicker } from "@cendekia/ui/components/image-picker";
 import { Input } from "@cendekia/ui/components/input";
+import { Notice } from "@cendekia/ui/components/notice";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
 import {
   Sheet,
@@ -16,15 +18,13 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
+import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { BuildingsIcon, FilePdfIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { ListState } from "~/components/directory/directory-card";
-import { Notice } from "~/components/feedback/notice";
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
-import { useFormCheck } from "~/hooks/use-form-check";
 
 import { preview, readProfile, saveProfile, uploadLogo } from "../hooks/profile-api";
 import { profileChange, profileError, type ProfileAccess } from "../model/profile-form";

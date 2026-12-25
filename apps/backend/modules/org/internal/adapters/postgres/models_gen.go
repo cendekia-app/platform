@@ -9,10 +9,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ConsoleIdempotency struct {
+	Actor       uuid.UUID
+	Key         string
+	RequestHash []byte
+	Response    []byte
+	CreatedAt   pgtype.Timestamptz
+}
+
 type Foundation struct {
 	ID        uuid.UUID
 	Name      string
 	CreatedAt pgtype.Timestamptz
+	Version   int32
 }
 
 type Institution struct {
@@ -20,6 +29,7 @@ type Institution struct {
 	FoundationID uuid.UUID
 	Name         string
 	CreatedAt    pgtype.Timestamptz
+	Version      int32
 }
 
 type OfficialAppointment struct {
@@ -79,4 +89,17 @@ type Unit struct {
 	LetterheadTagline pgtype.Text
 	LogoKey           pgtype.Text
 	LogoType          pgtype.Text
+}
+
+type UnitIdentifierHistory struct {
+	ID               uuid.UUID
+	UnitID           uuid.UUID
+	Namespace        string
+	PreviousValue    pgtype.Text
+	CurrentValue     pgtype.Text
+	ReviewedUnitType string
+	CheckedOn        pgtype.Date
+	Actor            uuid.UUID
+	EvidenceRef      uuid.UUID
+	RecordedAt       pgtype.Timestamptz
 }

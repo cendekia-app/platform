@@ -113,6 +113,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "setting.policy.approve",
             "people.staff.list",
             "roster.enrolment.read",
+            "audit.sensitive_read.read",
+            "audit.entry.export",
             "people.student.list",
             "people.student.reveal",
             "people.student.transfer",

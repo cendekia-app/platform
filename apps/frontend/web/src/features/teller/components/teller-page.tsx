@@ -5,6 +5,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Block } from "@cendekia/ui/components/page";
 import { Progress } from "@cendekia/ui/components/progress";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Facts, Tag, Tags } from "@cendekia/ui/components/tag";
@@ -28,7 +29,6 @@ import { useCallback, useMemo, useState } from "react";
 
 import { Money } from "~/components/dashboard/money";
 import { RouteLink } from "~/components/dashboard/route-link";
-import { Block } from "~/components/page/page";
 
 import { useDesk, type Session } from "../hooks/use-desk";
 import { totals, validAmount, type Student, type Transaction } from "../model/teller-repository";

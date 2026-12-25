@@ -1,7 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
-
-import { Block, Page, PageHeader } from "~/components/page/page";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 
 export function FamilyLiveGate({ title }: { title: string }) {
   return (

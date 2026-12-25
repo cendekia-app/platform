@@ -397,10 +397,10 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 				writeForbidden(api, ctx)
 				return
 			}
-			err := az.Authorize(ctx.Context(), permission)
+			role, err := authorizedRole(az, ctx.Context(), permission)
 			// A shared job URL serves two kinds. The handler verifies the permission for the actual kind.
 			if errors.Is(err, authz.ErrForbidden) && ctx.Operation().OperationID == "getImporterJob" && permission == "importer.import.read" {
-				err = az.Authorize(ctx.Context(), "importer.export.read")
+				role, err = authorizedRole(az, ctx.Context(), "importer.export.read")
 			}
 			switch {
 			case errors.Is(err, authz.ErrForbidden):
@@ -411,9 +411,28 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
 				return
 			}
-			next(ctx)
+			next(actingAs(ctx, subject, role))
 		}
 	}
+}
+
+// actingAs names the role that allowed the request, so the audit trail can record it.
+func actingAs(ctx huma.Context, subject, role string) huma.Context {
+	if role == "" {
+		return ctx
+	}
+	actor, _ := tenancy.ActorFrom(ctx.Context())
+	actor.Kind, actor.Subject, actor.Role = tenancy.ActorUser, subject, role
+	return huma.WithContext(ctx, tenancy.WithActor(ctx.Context(), actor))
+}
+
+func authorizedRole(az authz.Authorizer, ctx context.Context, permission string) (string, error) {
+	if a, ok := az.(interface {
+		AuthorizeRole(context.Context, string) (string, error)
+	}); ok {
+		return a.AuthorizeRole(ctx, permission)
+	}
+	return "", az.Authorize(ctx, permission)
 }
 
 // consoleCaller reports whether the authorizer may decide a console route for

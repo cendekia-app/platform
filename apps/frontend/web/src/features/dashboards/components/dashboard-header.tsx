@@ -1,8 +1,7 @@
 import { formatDate, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { PageHeader } from "@cendekia/ui/components/page";
 import { type ReactNode, useState } from "react";
-
-import { PageHeader } from "~/components/page/page";
 
 import { firstName, greetingFor } from "../model/period";
 import { PeriodPicker } from "./period-picker";

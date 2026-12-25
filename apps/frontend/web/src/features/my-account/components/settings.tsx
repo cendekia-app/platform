@@ -1,10 +1,9 @@
 import { Card, CardHeader, CardTitle } from "@cendekia/ui/components/card";
 import { GlyphTile } from "@cendekia/ui/components/icon-tile";
+import { Block } from "@cendekia/ui/components/page";
 import { Tag } from "@cendekia/ui/components/tag";
 import type { UserCircleIcon } from "@heroicons/react/24/outline";
 import type { ReactNode } from "react";
-
-import { Block } from "~/components/page/page";
 
 export function SettingsSplit({ children: [main, side] }: { children: [ReactNode, ReactNode] }) {
   return (
