@@ -20,8 +20,10 @@ import {
   openChildAnnouncement,
   sendTeacherMessage,
 } from "@cendekia/api-client/communication";
+import { listStudentExams } from "@cendekia/api-client/exam";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
+import { handInAssignment, listChildAssignments } from "@cendekia/api-client/learning";
 import {
   createChildCollector,
   getChildPickup,
@@ -31,10 +33,16 @@ import {
 import { getChildTahfizh } from "@cendekia/api-client/tahfizh";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ChildPage } from "./child-page";
 
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ params, children }: { params: { examId: string }; children: ReactNode }) => (
+    <a href={`/exams/${params.examId}`}>{children}</a>
+  ),
+}));
 vi.mock("@cendekia/api-client/attendance", () => ({
   cancelChildLeaveNotice: vi.fn<typeof cancelChildLeaveNotice>(),
   createChildLeaveNotice: vi.fn<typeof createChildLeaveNotice>(),
@@ -54,6 +62,13 @@ vi.mock("@cendekia/api-client/communication", () => ({
   markTeacherMessagesSeen: vi.fn<typeof markTeacherMessagesSeen>(),
   openChildAnnouncement: vi.fn<typeof openChildAnnouncement>(),
   sendTeacherMessage: vi.fn<typeof sendTeacherMessage>(),
+}));
+vi.mock("@cendekia/api-client/exam", () => ({
+  listStudentExams: vi.fn<typeof listStudentExams>(),
+}));
+vi.mock("@cendekia/api-client/learning", () => ({
+  handInAssignment: vi.fn<typeof handInAssignment>(),
+  listChildAssignments: vi.fn<typeof listChildAssignments>(),
 }));
 vi.mock("@cendekia/api-client/finance", () => ({
   getChildSavings: vi.fn<typeof getChildSavings>(),
@@ -127,6 +142,8 @@ const day = (date: string, status: "hadir" | "alpa", late = false) => ({ day: da
 const noPreschool = () => new ApiError(403, "Layanan PAUD belum dibuka untuk sekolah ini");
 
 beforeEach(() => {
+  vi.mocked(listStudentExams).mockResolvedValue(ok({ items: [] }));
+  vi.mocked(listChildAssignments).mockResolvedValue(ok({ items: [] }));
   vi.mocked(getChildPickup).mockRejectedValue(noPreschool());
   vi.mocked(listChildDiary).mockRejectedValue(noPreschool());
   vi.mocked(getChildTahfizh).mockRejectedValue(
@@ -564,4 +581,65 @@ it("shows what the health post did", async () => {
   open();
   expect(await screen.findByText("Pusing")).toBeVisible();
   expect(part("Pos kesehatan").getByText("Istirahat sampai 12 Jan 2027")).toBeVisible();
+});
+
+const task = {
+  id: "t1",
+  title: "Latihan pecahan",
+  topic: "Pecahan",
+  instructions: "Kerjakan nomor 1.",
+  subjectName: "Matematika",
+  givenOn: "2027-01-10",
+  dueOn: "2027-01-12",
+  scored: true,
+  onScreen: true,
+  open: true,
+};
+const exam = {
+  id: "e1",
+  title: "Ulangan pecahan",
+  subjectName: "Matematika",
+  instructions: "",
+  state: "open" as const,
+  minutes: 60,
+  questions: 4,
+  secondsLeft: 0,
+  opensAt: "2027-01-11T00:30:00Z",
+  closesAt: "2027-01-11T01:45:00Z",
+};
+
+it("lets a student hand in a task and puts the exam they can start before past ones", async () => {
+  vi.mocked(listChildAssignments).mockResolvedValue(ok({ items: [task] }));
+  vi.mocked(listStudentExams).mockResolvedValue(
+    ok({ items: [{ ...exam, id: "e0", title: "Lama", state: "finished", mark: 80 }, exam] }),
+  );
+  vi.mocked(handInAssignment).mockResolvedValue(ok(task));
+  open({ ...child, self: true });
+  await screen.findByRole("region", { name: "Ujian" });
+  const links = part("Ujian").getAllByRole("link");
+  expect(links.map((link) => link.getAttribute("href"))).toEqual(["/exams/e1", "/exams/e0"]);
+  fireEvent.click(await part("Tugas").findByRole("button", { name: /Latihan pecahan/ }));
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByRole("textbox", { name: "Jawaban" }), {
+    target: { value: "Setengah" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Kumpulkan" }));
+  await waitFor(() =>
+    expect(handInAssignment).toHaveBeenCalledExactlyOnceWith(
+      "t1",
+      { text: "Setengah" },
+      expect.anything(),
+    ),
+  );
+});
+
+it("lets a guardian read a task but not hand it in, and shows them no exam", async () => {
+  vi.mocked(listChildAssignments).mockResolvedValue(ok({ items: [task] }));
+  open();
+  await screen.findByRole("region", { name: "Tugas" });
+  fireEvent.click(part("Tugas").getByRole("button", { name: /Latihan pecahan/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByText("Kerjakan nomor 1.")).toBeVisible();
+  expect(sheet.queryByRole("textbox")).toBeNull();
+  expect(listStudentExams).not.toHaveBeenCalled();
 });

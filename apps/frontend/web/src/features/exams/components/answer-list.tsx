@@ -17,6 +17,7 @@ import { useState } from "react";
 import { Check } from "~/components/forms/check";
 
 import { isAbsent, missingCount, shown, tapLetter, tapLine } from "../model/answers";
+import { canType, isWorking } from "../model/progress";
 import { hasKey, letter } from "../model/question";
 import type { EntryProps } from "./answer-table";
 
@@ -29,6 +30,7 @@ export function AnswerList({ items, pupils, answers, editable }: EntryProps) {
   const about = (one: ExamPupil) => {
     const draft = answers.drafts[one.studentId];
     if (isAbsent(one, draft)) return m.exm_absent();
+    if (isWorking(one)) return m.exm_state_working();
     const missing = missingCount(items, one, draft);
     if (missing) return m.exm_missing({ count: missing });
     return draft ? m.exm_unsaved() : m.exm_mark_of({ mark: one.mark ?? 0 });
@@ -54,11 +56,13 @@ export function AnswerList({ items, pupils, answers, editable }: EntryProps) {
               <SheetTitle>{pupil.name}</SheetTitle>
             </SheetHeader>
             <SheetBody key={pupil.studentId} className="flex flex-col gap-2">
-              <Check
-                label={m.exm_absent()}
-                checked={isAbsent(pupil, answers.drafts[pupil.studentId])}
-                onChange={(away) => editable && answers.absent(pupil, away)}
-              />
+              {!pupil.seat && (
+                <Check
+                  label={m.exm_absent()}
+                  checked={isAbsent(pupil, answers.drafts[pupil.studentId])}
+                  onChange={(away) => editable && answers.absent(pupil, away)}
+                />
+              )}
               {!isAbsent(pupil, answers.drafts[pupil.studentId]) && (
                 <ol className="flex flex-col divide-y">
                   {items.map((item) => (
@@ -69,7 +73,7 @@ export function AnswerList({ items, pupils, answers, editable }: EntryProps) {
                       <TapAnswer
                         item={item}
                         value={shown(item, pupil, answers.drafts[pupil.studentId])}
-                        disabled={!editable}
+                        disabled={!editable || !canType(item, pupil)}
                         onChange={(text) => answers.type(pupil, item, text)}
                       />
                     </li>

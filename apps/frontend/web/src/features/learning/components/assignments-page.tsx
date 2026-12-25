@@ -30,10 +30,15 @@ import { WorkPage } from "./work-page";
 /** `tugas` is the open assignment. */
 const parameters = { tugas: parseAsString, semester: parseAsString };
 
-type Props = { unit: string | null; canWrite: boolean };
+type Props = {
+  unit: string | null;
+  canWrite: boolean;
+  /** Whether the school lets pupils hand in on screen. */
+  screens: boolean;
+};
 
 /** Assignments (spec 0041). Work that is not saved keeps the page where it is until the person decides. */
-export function AssignmentsPage({ unit: scope, canWrite }: Props) {
+export function AssignmentsPage({ unit: scope, canWrite, screens }: Props) {
   const [asked, ask] = useQueryStates(parameters, { history: "push" });
   const [unitParameter, setUnitParameter] = useUnitParameter();
   const page = useHeld(
@@ -61,13 +66,14 @@ export function AssignmentsPage({ unit: scope, canWrite }: Props) {
           unit={unit}
           id={tugas}
           canWrite={canWrite}
+          screens={screens}
           onDirty={page.hold}
           onBack={() => void ask({ tugas: null })}
         />
       ) : (
         <Assignments
           key={`${unit} ${semester}`}
-          {...{ unit, canWrite, semester }}
+          {...{ unit, canWrite, screens, semester }}
           onSemester={(id) => void ask({ semester: id })}
           onOpen={(id) => void ask({ tugas: id })}
         />
@@ -79,12 +85,14 @@ export function AssignmentsPage({ unit: scope, canWrite }: Props) {
 function Assignments({
   unit,
   canWrite,
+  screens,
   semester: asked,
   onSemester,
   onOpen,
 }: {
   unit: string;
   canWrite: boolean;
+  screens: boolean;
   semester: string | null;
   onSemester: (id: string) => void;
   onOpen: (id: string) => void;
@@ -179,6 +187,7 @@ function Assignments({
           unit={unit}
           lessons={lessons.mine}
           semesters={semesters}
+          screens={screens}
           onGiven={([first, ...others]) => {
             void client.invalidateQueries({ queryKey: keys.assignments(unit) });
             give(false);

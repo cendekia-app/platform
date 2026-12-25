@@ -132,6 +132,7 @@ import { Route as TahfizhMemorisationRouteImport } from "./routes/tahfizh/memori
 import { Route as TellerDeskDepositRouteImport } from "./routes/teller-desk/deposit";
 import { Route as TellerDeskHandoverRouteImport } from "./routes/teller-desk/handover";
 import { Route as TellerDeskMineRouteImport } from "./routes/teller-desk/mine";
+import { Route as MyChildrenChildIdExamsExamIdRouteImport } from "./routes/my-children_.$childId_.exams.$examId";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -755,6 +756,12 @@ const TellerDeskMineRoute = TellerDeskMineRouteImport.update({
   path: "/teller-desk/mine",
   getParentRoute: () => rootRouteImport,
 } as any);
+const MyChildrenChildIdExamsExamIdRoute =
+  MyChildrenChildIdExamsExamIdRouteImport.update({
+    id: "/my-children_/$childId_/exams/$examId",
+    path: "/my-children/$childId/exams/$examId",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -880,6 +887,7 @@ export interface FileRoutesByFullPath {
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
+  "/my-children/$childId/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -1005,6 +1013,7 @@ export interface FileRoutesByTo {
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
+  "/my-children/$childId/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -1131,6 +1140,7 @@ export interface FileRoutesById {
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
+  "/my-children_/$childId_/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -1257,7 +1267,8 @@ export interface FileRouteTypes {
     | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
-    | "/teller-desk/mine";
+    | "/teller-desk/mine"
+    | "/my-children/$childId/exams/$examId";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -1382,7 +1393,8 @@ export interface FileRouteTypes {
     | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
-    | "/teller-desk/mine";
+    | "/teller-desk/mine"
+    | "/my-children/$childId/exams/$examId";
   id:
     | "__root__"
     | "/"
@@ -1507,7 +1519,8 @@ export interface FileRouteTypes {
     | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
-    | "/teller-desk/mine";
+    | "/teller-desk/mine"
+    | "/my-children_/$childId_/exams/$examId";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -1634,6 +1647,7 @@ export interface RootRouteChildren {
   TellerDeskDepositRoute: typeof TellerDeskDepositRoute;
   TellerDeskHandoverRoute: typeof TellerDeskHandoverRoute;
   TellerDeskMineRoute: typeof TellerDeskMineRoute;
+  MyChildrenChildIdExamsExamIdRoute: typeof MyChildrenChildIdExamsExamIdRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -2499,6 +2513,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof TellerDeskMineRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/my-children_/$childId_/exams/$examId": {
+      id: "/my-children_/$childId_/exams/$examId";
+      path: "/my-children/$childId/exams/$examId";
+      fullPath: "/my-children/$childId/exams/$examId";
+      preLoaderRoute: typeof MyChildrenChildIdExamsExamIdRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
@@ -2626,6 +2647,7 @@ const rootRouteChildren: RootRouteChildren = {
   TellerDeskDepositRoute: TellerDeskDepositRoute,
   TellerDeskHandoverRoute: TellerDeskHandoverRoute,
   TellerDeskMineRoute: TellerDeskMineRoute,
+  MyChildrenChildIdExamsExamIdRoute: MyChildrenChildIdExamsExamIdRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

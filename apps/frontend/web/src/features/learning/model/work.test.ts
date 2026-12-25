@@ -5,6 +5,7 @@ import {
   allHandedIn,
   isOpen,
   readScores,
+  setNote,
   setScore,
   setState,
   shown,
@@ -44,6 +45,16 @@ describe("recording work", () => {
     const typed = setScore({}, citra, "90");
     expect(toChanges(typed).items).toEqual([{ studentId: "s3", state: "handed_in", score: 90 }]);
     expect(setScore(typed, citra, "80")).toEqual({});
+  });
+
+  it("keeps the note with every other change, and forgets it with the record", () => {
+    const noted = pupil("4", { state: "late", score: 70, note: "Perbaiki nomor 3." });
+    expect(toChanges(setScore({}, noted, "85")).items).toEqual([
+      { studentId: "s4", state: "late", score: 85, note: "Perbaiki nomor 3." },
+    ]);
+    expect(shown(noted, setNote({}, noted, ""))).toEqual({ state: "late", score: "70" });
+    expect(setNote(setNote({}, noted, "Bagus"), noted, "Perbaiki nomor 3.")).toEqual({});
+    expect(shown(noted, setState({}, noted, undefined))).toEqual({ score: "" });
   });
 
   it("clears a record by sending the pupil alone", () =>

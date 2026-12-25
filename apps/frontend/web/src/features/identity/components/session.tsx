@@ -13,6 +13,7 @@ import { AppVersion } from "~/components/app-version";
 import { invitation } from "~/entry-invitation";
 import { clearDrafts } from "~/lib/deposit-draft";
 import { env } from "~/lib/env";
+import { clearExamDrafts } from "~/lib/exam-drafts";
 import { invitedTo, isPortalPath, portalHome } from "~/lib/portal-paths";
 import { signUpPath } from "~/lib/sign-up-path";
 import { forgetWorkspace } from "~/lib/workspace-choice";
@@ -33,6 +34,7 @@ function clearAccount(client: ReturnType<typeof useQueryClient>) {
   const me = client.getQueryData<{ account?: { id: string } }>(["identity"]);
   forgetWorkspace(workspace?.accountId ?? me?.account?.id);
   clearDrafts();
+  clearExamDrafts();
 }
 
 function Exit() {

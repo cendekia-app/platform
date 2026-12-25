@@ -7,6 +7,7 @@ import { ChildAnnouncements } from "./child-announcements";
 import { ChildAttendance } from "./child-attendance";
 import { ChildBoarding } from "./child-boarding";
 import { ChildDiary } from "./child-diary";
+import { ChildExams } from "./child-exams";
 import { ChildHealth } from "./child-health";
 import { ChildLeave } from "./child-leave";
 import { ChildMemorisation } from "./child-memorisation";
@@ -14,6 +15,7 @@ import { ChildMessages } from "./child-messages";
 import { ChildPickup } from "./child-pickup";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildSavings } from "./child-savings";
+import { ChildTasks } from "./child-tasks";
 
 /**
  * What the school shows a guardian about one child, or a student about themself. Every part asks for itself, so one that
@@ -35,6 +37,8 @@ export function ChildPage({ child }: { child: MyChild }) {
           <ChildSavings child={child.id} />
         </>
       )}
+      {child.self && <ChildExams child={child.id} />}
+      <ChildTasks child={child.id} self={child.self} />
       <ChildAttendance child={child.id} />
       {!child.self && (
         <>

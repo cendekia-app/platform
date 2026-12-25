@@ -14,6 +14,7 @@ import { AskDialog } from "~/components/forms/ask-dialog";
 import { BackTitle } from "~/components/page/back-title";
 import { LoadingPage } from "~/components/page/loading-page";
 import type { Lessons } from "~/hooks/use-lessons";
+import { useUnitZone } from "~/hooks/use-unit-zone";
 
 import { examApi, keys } from "../hooks/exam-api";
 import { headOf, usePaper, usePaperQuery } from "../hooks/use-paper";
@@ -132,6 +133,7 @@ function Exam({ unit, paper, lessons, can, onClass, onBack }: Props & { paper: E
       {main && <ActionDock>{main}</ActionDock>}
       <Asked
         {...{ unit, paper, lessons, asking, draft }}
+        screens={can.screens}
         onClose={() => ask(undefined)}
         onGiven={(sitting) => {
           draft.reload();
@@ -180,6 +182,7 @@ function Asked({
   unit,
   paper,
   lessons,
+  screens,
   asking,
   draft,
   onClose,
@@ -189,6 +192,7 @@ function Asked({
   unit: string;
   paper: ExamPaper;
   lessons: Lessons;
+  screens: boolean;
   asking: Asking | undefined;
   draft: ReturnType<typeof usePaper>;
   onClose: () => void;
@@ -196,6 +200,7 @@ function Asked({
   onGone: () => void;
 }) {
   const client = useQueryClient();
+  const zone = useUnitZone(unit);
   const saved = (text: string) => (next: ExamPaper) => {
     draft.replace(next);
     onClose();
@@ -221,8 +226,7 @@ function Asked({
     case "class":
       return (
         <SittingForm
-          unit={unit}
-          paper={paper}
+          {...{ unit, zone, screens, paper }}
           lessons={lessons.mine}
           onSaved={({ id }) => onGiven(id)}
           onClose={onClose}

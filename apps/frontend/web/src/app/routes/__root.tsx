@@ -8,7 +8,7 @@ import { LockedBanner } from "~/features/cash-closing";
 import { PortalFrame } from "~/features/family-portal";
 import { PendingDepositsProvider } from "~/features/savings";
 import { AppShell } from "~/features/shell";
-import { isPortalPath } from "~/lib/portal-paths";
+import { isExamPath, isPortalPath } from "~/lib/portal-paths";
 
 import { Devtools } from "../devtools";
 
@@ -22,8 +22,9 @@ function SavingsBanner() {
 
 /** A guardian's own pages stand outside the staff shell: no unit, no roles, no staff data in memory. */
 function Frame() {
-  const portal = useRouterState({ select: (state) => isPortalPath(state.location.pathname) });
-  if (portal)
+  const path = useRouterState({ select: (state) => state.location.pathname });
+  if (isExamPath(path)) return <Outlet />;
+  if (isPortalPath(path))
     return (
       <PortalFrame>
         <Outlet />
