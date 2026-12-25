@@ -1,7 +1,7 @@
 import type { SchoolEvent, SchoolYear } from "@cendekia/api-client/roster";
 import { formatHijriMonth } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { isDate, longDate, monthGrid, MONTHS, parts, shift } from "@cendekia/ui/lib/calendar";
+import { isDate, longDate, monthGrid, monthNames, parts, shift } from "@cendekia/ui/lib/calendar";
 
 import { dateRanges } from "~/lib/day-ranges";
 import type { HijriOf } from "~/lib/hijri";
@@ -87,7 +87,7 @@ export const moveMonth = (month: Month, by: number): Month =>
 
 export function monthTitle(month: Month) {
   const { y, m: index } = parts(`${month}-01`);
-  return `${MONTHS[index]} ${y}`;
+  return `${monthNames()[index]} ${y}`;
 }
 
 export const monthSpan = (month: Month) => ({
@@ -117,6 +117,7 @@ export function weeksOf(month: Month) {
 export function spanText({ from, through }: Pick<Entry, "from" | "through">) {
   if (from === through) return longDate(from);
   const [a, b] = [parts(from), parts(through)];
-  const start = a.y !== b.y ? longDate(from) : a.m !== b.m ? `${a.d} ${MONTHS[a.m]}` : String(a.d);
+  const start =
+    a.y !== b.y ? longDate(from) : a.m !== b.m ? `${a.d} ${monthNames()[a.m]}` : String(a.d);
   return m.cal_range({ from: start, through: longDate(through) });
 }

@@ -32,9 +32,7 @@ export function ApplicationSteps({
     <section>
       <div className="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{m.adm_steps()}</h3>
-        {open && school && (
-          <PrintCard {...deskApplicant(row, wave)} school={school} steps={row.steps} />
-        )}
+        {open && <PrintCard {...deskApplicant(row, wave)} school={school} steps={row.steps} />}
       </div>
       <ul className="divide-y rounded-lg border text-sm">
         {row.steps.map((step) => {

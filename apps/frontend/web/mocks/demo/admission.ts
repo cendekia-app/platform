@@ -86,6 +86,7 @@ const catalogue: FormCatalogue = {
       documents: ["birth_certificate", "family_card"],
       laterDocuments: ["photo"],
       steps: ["observation", "parent_interview"],
+      language: "id",
     },
   ],
 };

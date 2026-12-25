@@ -1,5 +1,6 @@
 import { ApiError } from "@cendekia/api-client";
 import type { OwnApplication } from "@cendekia/api-client/admission";
+import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
@@ -38,8 +39,7 @@ const own: OwnApplication = {
 };
 const open = (page: ReactElement) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}>{page}</QueryClientProvider>);
-  return client;
+  return { client, ...render(<QueryClientProvider client={client}>{page}</QueryClientProvider>) };
 };
 const missing = (name: string) =>
   new ApiError(404, name, undefined, "https://cendekia.app/problems/own-application-not-found");
@@ -66,10 +66,24 @@ it("asks for a wave when there are several, and shows what is still missing", as
   expect(ownApplicationApi.start).not.toHaveBeenCalled();
 });
 
+it("speaks English for a wave in English, and Indonesian again once the page is gone", async () => {
+  vi.mocked(ownApplicationApi.page).mockResolvedValue({
+    schoolName: "Contoh School",
+    waves: [{ ...wave, language: "en" }],
+  });
+  const { unmount } = open(<ApplyPage address="contoh" />);
+  expect(await screen.findByText("Apply to Contoh School")).toBeVisible();
+  expect(screen.getByText(/Applications until 28 February 2027/)).toBeVisible();
+  expect(document.documentElement.lang).toBe("en");
+  unmount();
+  expect(m.apply_label()).toBe("Pendaftaran murid baru");
+  expect(document.documentElement.lang).not.toBe("en");
+});
+
 it("opens the application of the code in the link and keeps the code out of the cache", async () => {
   window.history.replaceState(null, "", `/pendaftaran#${code}`);
   vi.mocked(ownApplicationApi.read).mockResolvedValue(own);
-  const client = open(<FollowPage />);
+  const { client } = open(<FollowPage />);
   expect(await screen.findByText("Menunggu diperiksa sekolah")).toBeVisible();
   expect(ownApplicationApi.read).toHaveBeenCalledWith(code);
   const kept = client.getQueryCache().getAll();

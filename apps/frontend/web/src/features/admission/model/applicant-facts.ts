@@ -11,6 +11,8 @@ export type Applicant = {
   birthDate?: string | undefined;
   wave: string;
   grade: string;
+  /** Of the wave, so of every sheet about the child. */
+  language: Intake["language"];
 };
 
 /** The child as the office prints it. */
@@ -20,6 +22,7 @@ export const deskApplicant = (row: Application, wave: Intake): Applicant => ({
   birthDate: row.birthDate,
   wave: waveName(wave),
   grade: wave.gradeLevelName,
+  language: wave.language,
 });
 
 /** The child as its family prints it, once the office took the form in and gave it a number. */
@@ -33,6 +36,7 @@ export const ownApplicant = ({ number, child, wave, schoolName }: OwnApplication
         birthDate: child.birthDate,
         wave: waveName(wave),
         grade: wave.gradeLevel,
+        language: wave.language,
       };
 
 /** Who a printed sheet is about. */

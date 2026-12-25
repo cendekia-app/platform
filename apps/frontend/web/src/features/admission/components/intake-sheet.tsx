@@ -17,6 +17,7 @@ import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
+import { centralApi, centralKeys } from "../hooks/central-api";
 import { text } from "../model/form";
 import {
   amount,
@@ -27,7 +28,7 @@ import {
   statementTitles,
   planOf,
 } from "../model/form-plan";
-import { orders } from "../model/intake";
+import { languages, orders } from "../model/intake";
 import { stepNames, stepsFor } from "../model/steps";
 import { FormBuilder } from "./form-builder";
 import { StepsField } from "./steps-field";
@@ -66,6 +67,11 @@ export function IntakeSheet({
     queryFn: () => admissionApi.catalogue(unit),
   });
   const waves = useQuery({ queryKey: keys.waves(unit), queryFn: () => admissionApi.waves(unit) });
+  const shared = useQuery({
+    queryKey: centralKeys.shared(unit),
+    queryFn: () => centralApi.shared(unit),
+    enabled: central,
+  });
   // A new wave starts from the usual form of this kind of school (0059 FR-005).
   const presets = catalogue.data?.presets;
   const usual = presets?.find(({ suggested }) => suggested) ?? presets?.find(isPrimary);
@@ -161,6 +167,7 @@ export function IntakeSheet({
                 <FormBuilder
                   catalogue={all}
                   waves={waves.data?.filter(({ id }) => id !== wave?.id) ?? []}
+                  shared={shared.data ?? []}
                   draft={draft}
                   start={wave ? undefined : usual?.key}
                   onChange={(next) => {
@@ -179,6 +186,21 @@ export function IntakeSheet({
           >
             <Textarea name="information" maxLength={2000} defaultValue={wave?.information} />
           </Field>
+          {draft && (
+            <Field label={m.adm_language()} hint={m.adm_language_hint()}>
+              <Select
+                value={draft.language}
+                onValueChange={(language) => {
+                  changed();
+                  edit({ ...draft, language: language === "en" ? "en" : "id" });
+                }}
+                options={Object.entries(languages).map(([value, label]) => ({
+                  value,
+                  label: label(),
+                }))}
+              />
+            </Field>
+          )}
         </>
       ),
     },
@@ -268,7 +290,6 @@ export function IntakeSheet({
       order: ranked,
       ...planOf(draft),
       steps: selection,
-      ...(wave?.language ? { language: wave.language } : {}),
       ...(track ? { track } : {}),
       ...(information ? { information } : {}),
       ownPupils: own,
@@ -335,6 +356,7 @@ function formReview(draft: FormDraft) {
   const papers = (keys: typeof documents) =>
     paperNames(keys, form.ownPapers) || m.adm_step_no_documents();
   return [
+    { label: m.adm_language(), value: languages[draft.language]() },
     { label: m.adm_form_questions(), value: amount([...draft.asks, ...draft.questions]) },
     { label: m.adm_documents(), value: papers(documents) },
     { label: m.adm_documents_later(), value: papers(laterDocuments) },

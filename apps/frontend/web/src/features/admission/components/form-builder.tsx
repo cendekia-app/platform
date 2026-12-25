@@ -1,4 +1,9 @@
-import type { FormCatalogue, Intake, SchoolQuestion } from "@cendekia/api-client/admission";
+import type {
+  FormCatalogue,
+  Intake,
+  SchoolQuestion,
+  SharedForm,
+} from "@cendekia/api-client/admission";
 import { m } from "@cendekia/i18n/messages";
 import { Accordion } from "@cendekia/ui/components/accordion";
 import { Button } from "@cendekia/ui/components/button";
@@ -30,6 +35,8 @@ type Props = {
   catalogue: FormCatalogue;
   /** Waves whose form may be taken over. */
   waves: readonly Intake[];
+  /** Forms the office of the foundation shares. */
+  shared: readonly SharedForm[];
   draft: FormDraft;
   /** What the draft started from, when it is a new one. */
   start?: string | undefined;
@@ -37,7 +44,7 @@ type Props = {
 };
 
 /** What the wave asks: a usual form to start from, then every question and paper with its moment. */
-export function FormBuilder({ catalogue, waves, draft, start, onChange }: Props) {
+export function FormBuilder({ catalogue, waves, shared, draft, start, onChange }: Props) {
   const [source, setSource] = useState(start);
   const papers = Object.values(draft.papers).concat(draft.ownPapers.map(({ when }) => when));
   return (
@@ -49,13 +56,17 @@ export function FormBuilder({ catalogue, waves, draft, start, onChange }: Props)
           onValueChange={(value) => {
             const from =
               catalogue.presets.find(({ key }) => key === value) ??
-              waves.find(({ id }) => id === value);
+              [...shared, ...waves].find(({ id }) => id === value);
             if (!from) return;
             setSource(value);
             onChange(draftOf(from));
           }}
           options={[
             ...catalogue.presets.map(({ key }) => ({ value: key, label: presetName(key) })),
+            ...shared.map((form) => ({
+              value: form.id,
+              label: m.adm_form_from_shared({ wave: waveName(form), school: form.schoolName }),
+            })),
             ...waves.map((wave) => ({
               value: wave.id,
               label: m.adm_form_from_wave({ wave: waveName(wave) }),

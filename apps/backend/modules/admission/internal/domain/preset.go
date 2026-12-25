@@ -14,6 +14,7 @@ type Preset struct {
 	Form          Form
 	Papers, Later []string // asked at registration and at re-registration
 	Steps         []StepKind
+	Language      string // of the family's pages, "id" or "en"
 }
 
 // A preset names its questions as "part.field", with "!" for a required one. "part.*" stands for every question of a part that is not
@@ -26,6 +27,7 @@ type outline struct {
 	papers, after string
 	steps         []StepKind
 	statements    []Statement
+	english       bool
 }
 
 const family = "child.* address.* father.* mother.* guardian.* "
@@ -72,7 +74,7 @@ var outlines = []outline{
 		steps: []StepKind{Observation, ParentInterview}},
 	{key: "international", now: "child.citizenship! child.home_language! previous_school.grade! previous_school.city previous_school.learning_support arrival.english!", later: family + "arrival.* health.*",
 		papers: "birth_certificate report_card", after: "photo passport stay_permit immunisation",
-		steps: []StepKind{Placement, ChildInterview, ParentInterview}, statements: inEnglish},
+		steps: []StepKind{Placement, ChildInterview, ParentInterview}, statements: inEnglish, english: true},
 }
 
 // Presets are the forms per kind of school, written out against the catalogue.
@@ -85,7 +87,10 @@ func Presets(catalogue []form.Part) []Preset {
 		}
 		f.ask(catalogue, o.now, false)
 		f.ask(catalogue, o.later, true)
-		out[n] = Preset{Key: o.key, Levels: o.levels, Form: f, Papers: strings.Fields(o.papers), Later: strings.Fields(o.after), Steps: o.steps}
+		out[n] = Preset{Key: o.key, Levels: o.levels, Form: f, Papers: strings.Fields(o.papers), Later: strings.Fields(o.after), Steps: o.steps, Language: "id"}
+		if o.english {
+			out[n].Language = "en"
+		}
 	}
 	return out
 }

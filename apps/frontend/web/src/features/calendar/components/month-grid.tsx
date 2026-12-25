@@ -1,6 +1,6 @@
 import { formatHijri } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { longDate, parts, shift, WEEKDAYS, weekday } from "@cendekia/ui/lib/calendar";
+import { longDate, parts, shift, weekday, weekdayNames } from "@cendekia/ui/lib/calendar";
 import { cn } from "@cendekia/ui/lib/utils";
 import { type KeyboardEvent, useRef } from "react";
 
@@ -46,7 +46,7 @@ export function MonthGrid({
     <table ref={table} className="w-full table-fixed border-collapse">
       <thead>
         <tr>
-          {WEEKDAYS.map((name) => (
+          {weekdayNames().map((name) => (
             <th key={name} scope="col" className="pb-2 text-xs font-medium text-muted-foreground">
               {name}
             </th>

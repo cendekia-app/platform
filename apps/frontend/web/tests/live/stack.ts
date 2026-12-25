@@ -43,6 +43,7 @@ export type Role =
   | "teller"
   | "homeroom_teacher"
   | "principal"
+  | "smp_principal"
   | "foundation_board"
   | "console"
   | "closing_operator"

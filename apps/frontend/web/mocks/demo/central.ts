@@ -186,5 +186,6 @@ export const demoCentralHandlers = [
     ),
   ),
   http.get(`${path}/foundation/admissions`, () => HttpResponse.json({ schools: overview() })),
+  http.get(`${path}/shared-forms`, () => HttpResponse.json({ items: [] })),
   http.get(`${path}/central-pages/:address`, () => HttpResponse.json(page())),
 ];

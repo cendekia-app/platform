@@ -13,6 +13,7 @@ import {
   getSelection,
   listApplications,
   listIntakes,
+  moveSeats,
   offerNextReserve,
   openIntake,
   proposeSelection,
@@ -38,6 +39,7 @@ import {
   type OfferResult,
   type PartAnswers,
   type Selection,
+  type SeatMoveRequest,
   type SelectionPlan,
 } from "@cendekia/api-client/admission";
 import {
@@ -91,6 +93,8 @@ export const admissionApi = {
   change: (unit: string, wave: Intake, plan: IntakePlan) =>
     ok<Intake>(updateIntake(wave.id, plan, at(unit, wave))),
   open: (unit: string, wave: Intake) => ok<Intake>(openIntake(wave.id, at(unit, wave))),
+  moveSeats: (unit: string, wave: Intake, move: SeatMoveRequest) =>
+    ok<Intake>(moveSeats(wave.id, move, at(unit, wave))),
   close: (unit: string, wave: Intake) => ok<Intake>(closeIntake(wave.id, at(unit, wave))),
 
   applications: (

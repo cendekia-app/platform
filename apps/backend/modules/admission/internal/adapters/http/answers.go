@@ -90,6 +90,7 @@ type FormPreset struct {
 	Documents      []string `json:"documents" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20"`
 	LaterDocuments []string `json:"laterDocuments" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20"`
 	Steps          []string `json:"steps" maxItems:"7" enum:"observation,written_test,child_interview,parent_interview,quran,health,placement" maxLength:"16"`
+	Language       string   `json:"language" enum:"id,en" maxLength:"2" doc:"Of the pages and sheets for families."`
 }
 
 type FormCatalogue struct {
@@ -263,7 +264,7 @@ func (h Handler) formCatalogue(ctx context.Context, _ *catalogueInput) (*result[
 	}
 	out := FormCatalogue{Parts: sectionBodies(sections, nil, nil), Presets: make([]FormPreset, len(x.Presets)), Untested: x.Untested}
 	for n, p := range x.Presets {
-		out.Presets[n] = FormPreset{Key: p.Key, Suggested: p.Key == x.Preset, Form: formBody(p.Form), Documents: p.Papers, LaterDocuments: p.Later, Steps: kindNames(p.Steps)}
+		out.Presets[n] = FormPreset{Key: p.Key, Suggested: p.Key == x.Preset, Form: formBody(p.Form), Documents: p.Papers, LaterDocuments: p.Later, Steps: kindNames(p.Steps), Language: p.Language}
 	}
 	return private(out), nil
 }

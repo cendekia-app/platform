@@ -6,7 +6,7 @@ import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { Field } from "@cendekia/ui/components/field";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { errorMessage, FormError, refusalOf } from "~/api/errors";
@@ -14,6 +14,7 @@ import { CodeCard } from "~/components/display/code-card";
 import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 import { followLink } from "~/lib/admission-paths";
+import { InLanguage } from "~/lib/page-language";
 
 import { ownApplicationApi } from "../hooks/own-application-api";
 import { familyForm } from "../model/form";
@@ -23,37 +24,50 @@ import { stepName } from "../model/steps";
 import { FamilyFields } from "./family-fields";
 import { PublicFailure, PublicPage } from "./public-page";
 
-/** A family applies to a school without an account (spec 0039). */
+/** A family applies to a school without an account (spec 0039), in the language of the wave (0059 FR-009). */
 export function ApplyPage({ address }: { address: string }) {
   const page = useQuery({
     queryKey: ["admission", "page", address],
     queryFn: () => ownApplicationApi.page(address),
   });
+  const [picked, pick] = useState<string>();
   const [code, setCode] = useState<string>();
-  if (code) return <Receipt code={code} />;
-  if (page.isError)
-    return refusalOf(page.error) === "not-found" ? (
-      <PublicPage title={m.apply_no_page()} description={m.apply_no_page_about()} />
-    ) : (
-      <PublicPage title={m.apply_label()}>
-        <PublicFailure text={errorMessage(page.error)} retry={() => void page.refetch()} />
-      </PublicPage>
-    );
-  if (!page.data)
-    return (
-      <PublicPage title={m.apply_label()}>
-        <Skeleton className="h-96" />
-      </PublicPage>
-    );
-  const [first] = page.data.waves;
-  if (!first)
+  const waves = page.data?.waves ?? [];
+  const wave = waves.length === 1 ? waves[0] : waves.find(({ id }) => id === picked);
+  const all = waves.length > 0 && waves.every(({ language }) => language === "en");
+  return (
+    <InLanguage language={wave?.language ?? (all ? "en" : undefined)}>
+      {code ? (
+        <Receipt code={code} />
+      ) : page.data?.waves.length ? (
+        <ApplyForm {...{ address, wave, pick }} page={page.data} onSent={setCode} />
+      ) : (
+        <NoForm page={page} />
+      )}
+    </InLanguage>
+  );
+}
+
+/** What stands there while there is no form to fill in. */
+function NoForm({ page }: { page: UseQueryResult<AdmissionPage> }) {
+  if (page.data)
     return (
       <PublicPage
         title={m.apply_title({ school: page.data.schoolName })}
         description={m.apply_no_wave()}
       />
     );
-  return <ApplyForm address={address} page={page.data} first={first} onSent={setCode} />;
+  if (page.isError && refusalOf(page.error) === "not-found")
+    return <PublicPage title={m.apply_no_page()} description={m.apply_no_page_about()} />;
+  return (
+    <PublicPage title={m.apply_label()}>
+      {page.isError ? (
+        <PublicFailure text={errorMessage(page.error)} retry={() => void page.refetch()} />
+      ) : (
+        <Skeleton className="h-96" />
+      )}
+    </PublicPage>
+  );
 }
 
 const waveFacts = (wave: OpenWave) =>
@@ -62,22 +76,24 @@ const waveFacts = (wave: OpenWave) =>
 function ApplyForm({
   address,
   page,
-  first,
+  wave,
+  pick,
   onSent,
 }: {
   address: string;
   page: AdmissionPage;
-  first: OpenWave;
+  /** The one the family chose, or the only one. */
+  wave: OpenWave | undefined;
+  pick: (id: string) => void;
   onSent: (code: string) => void;
 }) {
   const several = page.waves.length > 1;
-  const [picked, pick] = useState(several ? undefined : first.id);
   const [consent, setConsent] = useState(false);
   const { errors, check, clear } = useFormCheck();
   const command = useCommand<FormData, { code: string }>({
     send: async (key, form) => {
-      if (!picked) throw new FormError(m.apply_pick_wave());
-      const body: NewSubmission = { intakeId: picked, ...familyForm(form), consent };
+      if (!wave) throw new FormError(m.apply_pick_wave());
+      const body: NewSubmission = { intakeId: wave.id, ...familyForm(form), consent };
       if (!consent) throw new FormError(m.apply_consent_needed());
       return ownApplicationApi.start(address, key, body);
     },
@@ -87,11 +103,10 @@ function ApplyForm({
     clear();
     command.changed();
   };
-  const wave = page.waves.find(({ id }) => id === picked);
   return (
     <PublicPage
       title={m.apply_title({ school: page.schoolName })}
-      description={several ? undefined : `${waveName(first)}. ${waveFacts(first)}`}
+      description={several || !wave ? undefined : `${waveName(wave)}. ${waveFacts(wave)}`}
     >
       <form
         autoComplete="off"
@@ -106,7 +121,7 @@ function ApplyForm({
           {several && (
             <Field label={m.apply_wave()}>
               <ChoiceGroup
-                value={picked ?? ""}
+                value={wave?.id ?? ""}
                 onValueChange={(id) => {
                   changed();
                   pick(id);

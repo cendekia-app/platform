@@ -86,6 +86,11 @@ export const orders: Record<IntakeOrder, { label: () => string; hint: () => stri
   score: { label: m.adm_order_score, hint: m.adm_order_score_hint },
 };
 
+export const languages: Record<NonNullable<Intake["language"]>, () => string> = {
+  id: m.adm_language_id,
+  en: m.adm_language_en,
+};
+
 export type Paper = Exclude<IntakeDocumentsItem, `own_${string}`>;
 const papers: Record<Paper, () => string> = {
   birth_certificate: m.adm_doc_birth_certificate,
@@ -119,6 +124,21 @@ export function paperName(key: IntakeDocumentsItem, ownPapers: readonly string[]
 /** Tracks of one wave share its name, so the track stands beside it. */
 export const waveName = ({ name, track }: { name: string; track?: string | undefined }) =>
   track ? `${name}, ${track}` : name;
+
+/** The other tracks of a wave that take seats: the same name, year and grade level. */
+export const tracksBeside = (wave: Intake, waves: readonly Intake[] = []) =>
+  waves.filter(
+    (one) =>
+      one.id !== wave.id &&
+      one.status !== "draft" &&
+      one.name === wave.name &&
+      one.schoolYearId === wave.schoolYearId &&
+      one.gradeLevelId === wave.gradeLevelId,
+  );
+
+/** Seats that may leave a track: free ones, and never the last. */
+export const seatsToMove = ({ status, freeSeats, seats }: Intake) =>
+  status === "draft" ? 0 : Math.min(freeSeats, seats - 1);
 
 export const day = (iso: string) => formatDate(new Date(iso));
 

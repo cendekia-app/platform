@@ -27,21 +27,35 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
 import { askedNames, paperNames, statementTitles } from "../model/form-plan";
-import { day, orders, tasksOf, waveName, waveState, type Access, type Move } from "../model/intake";
+import {
+  day,
+  languages,
+  orders,
+  seatsToMove,
+  tasksOf,
+  tracksBeside,
+  waveName,
+  waveState,
+  type Access,
+  type Move,
+} from "../model/intake";
 import { stepNames } from "../model/steps";
 import { ApplicantsCard } from "./applicants-card";
 import { ApplicationSheet } from "./application-sheet";
 import { DecisionSheet } from "./decision-sheet";
 import { EnrolSheet } from "./enrol-sheet";
 import { IntakeSheet } from "./intake-sheet";
+import { MoveSeatsDialog } from "./move-seats-dialog";
 import { OfferSheet } from "./offer-sheet";
 import { OnlineCard } from "./online-card";
+import { PrintEmptyForm } from "./print-form";
 import { ProposeSheet } from "./propose-sheet";
 import { RegisterSheet } from "./register-sheet";
+import { SeatMovesCard } from "./seat-moves-card";
 import { SessionsCard } from "./sessions-card";
 import { WaveDialog } from "./wave-dialog";
 
-type Asking = Move | "register" | "edit" | "close" | { application: string };
+type Asking = Move | "register" | "edit" | "close" | "seats" | { application: string };
 
 /** One wave: seats left, what it waits for, and every family in it. */
 export function WavePage({
@@ -59,6 +73,12 @@ export function WavePage({
   const wave = useQuery({
     queryKey: keys.wave(unit, id),
     queryFn: () => admissionApi.wave(unit, id),
+  });
+  // Only the principal moves seats, and only between tracks.
+  const waves = useQuery({
+    queryKey: keys.waves(unit),
+    queryFn: () => admissionApi.waves(unit),
+    enabled: can.publish && !!wave.data?.track,
   });
   const [asking, ask] = useState<Asking>();
   const [now] = useState(() => new Date());
@@ -116,6 +136,7 @@ export function WavePage({
     </Button>
   );
   const draft = data.status === "draft";
+  const tracks = tracksBeside(data, waves.data);
   return (
     <Page className="wrap-anywhere">
       <PageHeader
@@ -129,6 +150,10 @@ export function WavePage({
         ]}
         actions={
           <>
+            <PrintEmptyForm unit={unit} wave={data} />
+            {can.publish && tracks.length > 0 && seatsToMove(data) > 0 && (
+              <Button onClick={() => ask("seats")}>{m.adm_seats_move()}</Button>
+            )}
             {can.prepare && draft && (
               <Button onClick={() => ask("edit")}>
                 <PencilSimpleIcon aria-hidden />
@@ -170,6 +195,11 @@ export function WavePage({
           <SessionsCard unit={unit} wave={data} can={can} onChanged={() => refresh()} />
         </Block>
       )}
+      {!!data.seatMoves?.length && (
+        <Block>
+          <SeatMovesCard moves={data.seatMoves} />
+        </Block>
+      )}
       <Block>
         {draft ? (
           <Rules unit={unit} wave={data} />
@@ -185,6 +215,15 @@ export function WavePage({
           wave={data}
           kind={asking}
           onSaved={done(asking === "open" ? m.adm_opened() : m.adm_closed())}
+          onClose={close}
+        />
+      )}
+      {asking === "seats" && (
+        <MoveSeatsDialog
+          unit={unit}
+          wave={data}
+          tracks={tracks}
+          onSaved={done(m.adm_seats_move_done())}
           onClose={close}
         />
       )}
@@ -343,6 +382,7 @@ function Rules({ unit, wave }: { unit: string; wave: Intake }) {
           { label: m.adm_form_asked_later(), value: list(names.later) },
         ]
       : []),
+    { label: m.adm_language(), value: languages[wave.language ?? "id"]() },
     ...(wave.information ? [{ label: m.adm_information(), value: wave.information }] : []),
     { label: m.adm_prepared_by(), value: wave.made.name ?? "-" },
   ];

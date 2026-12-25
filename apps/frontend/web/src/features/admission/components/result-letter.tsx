@@ -10,7 +10,7 @@ import { PrintSheet, type School } from "./print-sheet";
 
 type Props = Omit<Parameters<typeof letterText>[0], "name"> &
   Applicant & {
-    school: School;
+    school: School | undefined;
     decidedOn: string | undefined;
     /** What the family brings once the child has the seat. */
     papers: readonly IntakeDocumentsItem[];
@@ -21,26 +21,33 @@ type Props = Omit<Parameters<typeof letterText>[0], "name"> &
 
 /** The decision about one child, for that family only: no list of names exists (0059 FR-020). */
 export function PrintLetter({ school, decidedOn, papers, ownPapers, signed, ...child }: Props) {
-  const text = decidedOn && letterText(child);
-  if (!text) return null;
+  if (!decidedOn || !letterText(child)) return null;
   const brings = papers.length > 0 && ["offered", "accepted"].includes(child.status);
   return (
     <PrintSheet
       label={m.adm_letter_print()}
-      title={m.adm_letter()}
       school={school}
-      facts={applicantFacts(child)}
-    >
-      <p className="mt-6">{text}</p>
-      {brings && (
-        <p className="mt-3">{m.adm_letter_bring({ papers: paperNames(papers, ownPapers) })}</p>
-      )}
-      <div className="mt-8 ml-auto w-1/2 break-inside-avoid">
-        <p>{m.adm_letter_decided({ date: plainDay(decidedOn) })}</p>
-        <p>{m.adm_letter_from({ school: school.name })}</p>
-        {signed && <div className="doc-sign-space" />}
-      </div>
-      {!signed && <p className="doc-text-small mt-8">{m.adm_letter_unsigned()}</p>}
-    </PrintSheet>
+      language={child.language}
+      sheet={() => ({
+        title: m.adm_letter(),
+        facts: applicantFacts(child),
+        body: (
+          <>
+            <p className="mt-6">{letterText(child)}</p>
+            {brings && (
+              <p className="mt-3">
+                {m.adm_letter_bring({ papers: paperNames(papers, ownPapers) })}
+              </p>
+            )}
+            <div className="mt-8 ml-auto w-1/2 break-inside-avoid">
+              <p>{m.adm_letter_decided({ date: plainDay(decidedOn) })}</p>
+              <p>{m.adm_letter_from({ school: school?.name ?? "" })}</p>
+              {signed && <div className="doc-sign-space" />}
+            </div>
+            {!signed && <p className="doc-text-small mt-8">{m.adm_letter_unsigned()}</p>}
+          </>
+        ),
+      })}
+    />
   );
 }

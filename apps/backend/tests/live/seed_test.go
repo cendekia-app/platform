@@ -228,6 +228,8 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			homeroomStaff = staff
 		}
 	}
+	head := s.create(operator, out.units[1], "/people/staff", fmt.Sprintf(`{"fullName":"Hadi Kepala SMP","gender":"male","assignment":{"position":"principal","startsOn":%q}}`, from(start, time.July, 1)))
+	member(account("smp_principal", "staff", &head, &foundation), out.units[1], "principal", false)
 	board := account("foundation_board", "board", nil, &foundation)
 	grant := &pgx.Batch{}
 	grant.Queue("INSERT INTO access.board_grant(foundation_id,account_id,created_at) VALUES($1,$2,now())", foundation, board)

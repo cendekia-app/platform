@@ -8,7 +8,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import type { ReactNode } from "react";
 
-import { type AnswerPart, labelOf, noAnswer } from "~/lib/biodata";
+import { agreementOf, type AnswerPart, labelOf, noAnswer } from "~/lib/biodata";
 
 import type { FormErrors } from "./form-sheet";
 
@@ -43,7 +43,7 @@ export function AnswerFields({
             defaultChecked={part.agreed}
             onCheckedChange={changed}
           />
-          {part.key === "support" ? m.adm_agree_support() : m.adm_agree_health()}
+          {agreementOf(part.key)}
         </label>
       )}
     </div>

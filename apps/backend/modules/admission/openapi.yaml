@@ -877,6 +877,13 @@ components:
             - international
           maxLength: 15
           type: string
+        language:
+          description: Of the pages and sheets for families.
+          enum:
+            - id
+            - en
+          maxLength: 2
+          type: string
         laterDocuments:
           items:
             enum:
@@ -930,6 +937,7 @@ components:
         - documents
         - laterDocuments
         - steps
+        - language
       type: object
     FormSection:
       additionalProperties: false

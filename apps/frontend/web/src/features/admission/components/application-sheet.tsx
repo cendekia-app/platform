@@ -35,7 +35,8 @@ import { stepName } from "../model/steps";
 import { ApplicationFields } from "./application-fields";
 import { ApplicationSteps, type StepMove } from "./application-steps";
 import { AskDialog } from "./ask-dialog";
-import { FormAnswersList } from "./form-answers";
+import { answersQuery, FormAnswersList } from "./form-answers";
+import { PrintFilledForm } from "./print-form";
 import { ReRegisterDialog, ReRegistration } from "./re-registration";
 import { ResultDialog } from "./result-dialog";
 import { PrintLetter } from "./result-letter";
@@ -185,6 +186,7 @@ function Details({
   onMove: (move: "re-register" | StepMove) => void;
 }) {
   const school = useLetterhead(unit).data;
+  const answers = useQuery({ ...answersQuery(unit, row.id), enabled: !row.erased });
   const timeZone = asTimeZone(useQuery(unitZoneQuery(unit)).data);
   const when = (at: string) => formatDateTime(new Date(at), { timeZone });
   const state = stateOf(row);
@@ -206,18 +208,21 @@ function Details({
     <div className="flex flex-col gap-6">
       <div className="flex flex-col items-start gap-3">
         <Facts className="w-full" items={items} />
-        {school && !row.erased && (
-          <PrintLetter
-            signed
-            {...deskApplicant(row, wave)}
-            school={school}
-            status={row.status}
-            decidedOn={row.decidedOn}
-            offerUntil={row.offerUntil}
-            reservePlace={row.reservePlace}
-            papers={wave.laterDocuments ?? []}
-            ownPapers={wave.form?.ownPapers}
-          />
+        {!row.erased && (
+          <div className="flex flex-wrap gap-2">
+            <PrintLetter
+              signed
+              {...deskApplicant(row, wave)}
+              school={school}
+              status={row.status}
+              decidedOn={row.decidedOn}
+              offerUntil={row.offerUntil}
+              reservePlace={row.reservePlace}
+              papers={wave.laterDocuments ?? []}
+              ownPapers={wave.form?.ownPapers}
+            />
+            <PrintFilledForm {...{ unit, wave, row }} answers={answers.data} />
+          </div>
         )}
       </div>
       {["accepted", "enrolled"].includes(row.status) && !row.erased && (

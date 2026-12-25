@@ -16,6 +16,7 @@ import { Failure, FormDialog } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 import { admissionCode, followLink } from "~/lib/admission-paths";
 import { ownMoves, standingOf } from "~/lib/admission-standing";
+import { InLanguage } from "~/lib/page-language";
 
 import { ownApplicationApi } from "../hooks/own-application-api";
 import { ownApplicant } from "../model/applicant-facts";
@@ -50,27 +51,34 @@ export function FollowPage() {
     setCode(next);
   };
   const unknown = own.isError && refusalOf(own.error) === "not-found";
-  if (!code || unknown)
-    return <CodeForm refused={unknown ? errorMessage(own.error) : undefined} onOpen={open} />;
-  if (own.data)
-    return (
-      <Followed
-        code={code}
-        own={own.data}
-        onChanged={(next) => client.setQueryData(ownKey, next)}
-        onLeave={() => open(undefined)}
-      />
-    );
+  const read = !unknown && code ? own.data : undefined;
   return (
-    <PublicPage title={m.apply_label()}>
-      {own.isError ? (
-        <PublicFailure text={errorMessage(own.error)} retry={() => void own.refetch()} />
+    <InLanguage language={read?.wave.language}>
+      {!code || unknown ? (
+        <CodeForm refused={unknown ? errorMessage(own.error) : undefined} onOpen={open} />
+      ) : read ? (
+        <Followed
+          code={code}
+          own={read}
+          onChanged={(next) => client.setQueryData(ownKey, next)}
+          onLeave={() => open(undefined)}
+        />
       ) : (
-        <Skeleton className="h-96" />
+        <Reading error={own.error} retry={() => void own.refetch()} />
       )}
-    </PublicPage>
+    </InLanguage>
   );
 }
+
+const Reading = ({ error, retry }: { error: unknown; retry: () => void }) => (
+  <PublicPage title={m.apply_label()}>
+    {error ? (
+      <PublicFailure text={errorMessage(error)} retry={retry} />
+    ) : (
+      <Skeleton className="h-96" />
+    )}
+  </PublicPage>
+);
 
 function CodeForm({
   refused,

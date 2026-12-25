@@ -5,7 +5,16 @@ import { describe, expect, it } from "vitest";
 import { FormError } from "~/api/errors";
 
 import { applicationForm } from "./form";
-import { forecast, movesOf, shifted, tasksOf, waveState, type Access } from "./intake";
+import {
+  forecast,
+  movesOf,
+  seatsToMove,
+  shifted,
+  tasksOf,
+  tracksBeside,
+  waveState,
+  type Access,
+} from "./intake";
 
 const counts = {
   registered: 0,
@@ -190,4 +199,20 @@ describe("the counter form", () => {
     );
     expect(() => applicationForm(form({ phone: "0812" }), [], wave())).toThrow(m.adm_bad_phone());
   });
+});
+
+it("moves seats only between open tracks of one wave, and leaves the last one", () => {
+  const zoned = wave({ track: "Zonasi" });
+  const merit = wave({ id: "m", track: "Prestasi" });
+  const others = [
+    zoned,
+    merit,
+    wave({ id: "d", status: "draft" }),
+    wave({ id: "n", name: "Gelombang 2" }),
+    wave({ id: "y", schoolYearId: "y2" }),
+  ];
+  expect(tracksBeside(zoned, others)).toEqual([merit]);
+  expect(seatsToMove(zoned)).toBe(9);
+  expect(seatsToMove(wave({ freeSeats: 3 }))).toBe(3);
+  expect(seatsToMove(wave({ status: "draft" }))).toBe(0);
 });

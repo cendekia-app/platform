@@ -4,8 +4,10 @@ import {
   getFoundationAdmissions,
   listOnwardApplications,
   listOnwardWaves,
+  listSharedForms,
   saveCentralPage,
   sendOnwardApplications,
+  shareForm,
   showCentralPage,
   type CentralPage,
   type FoundationAdmissions,
@@ -14,6 +16,8 @@ import {
   type OnwardWave,
   type OnwardWaves,
   type PublicCentralPage,
+  type SharedForm,
+  type SharedForms,
 } from "@cendekia/api-client/admission";
 
 import { readClasses, readClassMembers } from "~/api/class-members";
@@ -25,6 +29,7 @@ const onward = (unit: string) => ["admission", unit, "onward"];
 
 export const centralKeys = {
   page: (unit: string) => ["admission", unit, "central-page"],
+  shared: (unit: string) => ["admission", unit, "shared-forms"],
   onward,
   waves: (unit: string) => [...onward(unit), "waves"],
   classes: (unit: string) => [...onward(unit), "classes"],
@@ -43,6 +48,10 @@ export const centralApi = {
     ok<PublicCentralPage>(showCentralPage(address, { cache: "no-store" })),
   page: (unit: string) => ok<CentralPage>(getCentralPage(json(unit))),
   savePage: (unit: string, page: CentralPage) => ok<CentralPage>(saveCentralPage(page, json(unit))),
+  /** What the office shares; for the office itself, everything it can share. */
+  shared: async (unit: string) => (await ok<SharedForms>(listSharedForms(json(unit)))).items,
+  share: async (unit: string, { id, schoolId }: SharedForm, shared: boolean) =>
+    (await ok<SharedForms>(shareForm(id, { schoolId, shared }, json(unit)))).items,
   sent: async (unit: string) => (await ok<OnwardPupils>(listOnwardApplications(json(unit)))).items,
   waves: async (unit: string) => (await ok<OnwardWaves>(listOnwardWaves(json(unit)))).items,
   classes: readClasses,

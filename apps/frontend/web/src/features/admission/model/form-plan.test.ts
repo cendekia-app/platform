@@ -1,7 +1,16 @@
 import type { FormSection } from "@cendekia/api-client/admission";
 import { describe, expect, it } from "vitest";
 
-import { asked, askedNames, draftOf, formGap, missingNames, planOf, whenAsked } from "./form-plan";
+import {
+  asked,
+  askedNames,
+  draftOf,
+  formGap,
+  missingNames,
+  planOf,
+  wantedSections,
+  whenAsked,
+} from "./form-plan";
 
 const plan = {
   form: {
@@ -55,6 +64,14 @@ describe("the form of a wave", () => {
     );
     expect(draft.steps).toEqual([{ kind: "quran" }]);
     expect(draftOf({ ...plan, steps: [{ kind: "quran", weight: 40 }] }).steps[0]?.weight).toBe(40);
+  });
+
+  it("prints only what the wave asks, with the questions of the school last", () => {
+    const [part, own, ...rest] = wantedSections(plan, { parts: [child] });
+    expect(part?.fields.map(({ key, required }) => [key, required])).toEqual([["nickname", true]]);
+    expect(own?.fields.map(({ label }) => label)).toEqual(["Jurusan"]);
+    expect(rest).toEqual([]);
+    expect(wantedSections({}, { parts: [child] })).toEqual([]);
   });
 
   it("keeps the moment of a paper the school named when an earlier one goes", () => {

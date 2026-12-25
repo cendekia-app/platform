@@ -2,7 +2,15 @@ import { m } from "@cendekia/i18n/messages";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
-import { longDate, MONTHS, monthGrid, parts, shift, WEEKDAYS, weekday } from "../lib/calendar";
+import {
+  longDate,
+  monthNames,
+  monthGrid,
+  parts,
+  shift,
+  weekdayNames,
+  weekday,
+} from "../lib/calendar";
 import { cn } from "../lib/utils";
 
 export type CalendarProps = {
@@ -58,8 +66,8 @@ function Jump({
     const key = view === "years" ? String(year) : `${y}-${String(i + 1).padStart(2, "0")}`;
     return {
       key,
-      text: view === "years" ? key : MONTHS[i],
-      name: view === "years" ? key : `${MONTHS[i]} ${y}`,
+      text: view === "years" ? key : monthNames()[i],
+      name: view === "years" ? key : `${monthNames()[i]} ${y}`,
       months: view === "years" ? (year - y) * 12 : i - month,
     };
   });
@@ -216,7 +224,7 @@ export function Calendar({
   const hi = both ? (value < end ? end : value) : undefined;
   const decade = y - (y % YEARS);
   const title = {
-    days: `${MONTHS[month]} ${y}`,
+    days: `${monthNames()[month]} ${y}`,
     months: String(y),
     years: `${decade}–${decade + YEARS - 1}`,
   }[view];
@@ -268,7 +276,7 @@ export function Calendar({
       {view === "days" ? (
         <fieldset className={cn("grid grid-cols-7 gap-y-0.5", fitWidth && "min-w-0")}>
           <legend className="sr-only">{title}</legend>
-          {WEEKDAYS.map((w) => (
+          {weekdayNames().map((w) => (
             <div
               key={w}
               aria-hidden
