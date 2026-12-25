@@ -114,10 +114,10 @@ for (const width of [360, 1280]) {
     await form.getByRole("button", { name: "Buka Kesehatan" }).click();
     await expect(form.getByText("alat bantu dengar")).toBeVisible();
     await shot(operator, width, "8b-kesehatan");
-    await operator.keyboard.press("Escape");
+    await form.getByRole("button", { name: "Tutup" }).click();
     await form.getByRole("button", { name: "Lihat Pertanyaan sekolah" }).click();
     await expect(form.getByText("Tahfizh")).toBeVisible();
-    await operator.keyboard.press("Escape");
+    await form.getByRole("button", { name: "Tutup" }).click();
     await gallery(operator, width, "formulir-masuk");
     await form.getByRole("button", { name: "Minta perbaikan" }).click();
     await form.getByLabel("Yang perlu diperbaiki").fill("Tempat lahir belum diisi");

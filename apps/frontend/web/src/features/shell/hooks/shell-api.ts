@@ -1,5 +1,6 @@
 import { ApiError } from "@cendekia/api-client";
 import { getMyAccess } from "@cendekia/api-client/access";
+import { getFoundationAdmissions } from "@cendekia/api-client/admission";
 import { getMyAccount } from "@cendekia/api-client/auth";
 import { listFoundationInvoices } from "@cendekia/api-client/billing";
 import { getFoundationGovernance, getFoundationOverview } from "@cendekia/api-client/consolidation";
@@ -72,22 +73,28 @@ export const shellApi: ShellRepository = {
       if (error instanceof ApiError && error.status < 500) return null;
       throw error;
     };
-    const [access, overview, governance, invoices] = await Promise.all([
+    const [access, overview, governance, invoices, admissions] = await Promise.all([
       getMyAccess(scoped(unit)),
       getFoundationOverview({ headers }).catch(orNone),
       // One part of the view must not close the rest of it.
       getFoundationGovernance({ headers }).catch(() => null),
       listFoundationInvoices({ limit: 1 }, { headers }).catch(() => null),
+      getFoundationAdmissions({ headers }).catch(() => null),
     ]);
     if (access.status !== 200) throw new Error("Access unavailable");
     const shown = overview?.status === 200 && overview.data.units.length > 0;
     const governed =
       governance?.status === 200 &&
       !!(governance.data.profile ?? governance.data.policies[0] ?? governance.data.audits[0]);
+    const admits = admissions?.status === 200 && admissions.data.schools.length > 0;
     return {
-      entitlements: shown ? [{ module: "consolidation", state: "active" }] : [],
+      entitlements: [
+        ...(shown ? [{ module: "consolidation", state: "active" as const }] : []),
+        ...(admits ? [{ module: "admission", state: "active" as const }] : []),
+      ],
       flags: [
         { key: "consolidation.foundation", enabled: shown },
+        { key: "admission.central", enabled: admits },
         { key: "consolidation.governance", enabled: shown && governed },
         {
           key: "billing.subscription_invoices",

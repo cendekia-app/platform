@@ -31,7 +31,7 @@ go run ./cmd/job version  # or migrate, seed, backup, reconcile, restore-drill
 | --------------- | ----------------------------------------------------------------------------------- | ------------------------------------------ |
 | `cmd/`          | `api`, `worker`, `job`                                                              | anything                                   |
 | `kernel/`       | authz, config, db, tenancy, server, event, job, obs, value, flag, app               | stdlib, libraries                          |
-| `engines/`      | Shared business engines without endpoints (`ledger`)                                | `kernel/`                                  |
+| `engines/`      | Shared business engines without endpoints (`ledger`, `form`)                        | `kernel/`                                  |
 | `modules/<m>/`  | Every module, flat, one per sellable unit (ADR 0019); `module.go` declares its kind | `kernel/`, `engines/`, other modules' root |
 | `adapters/<x>/` | Outside systems                                                                     | `kernel/`                                  |
 | `tests/`        | `integration/`, `e2e/`, `testpg/` helpers                                           | anything                                   |

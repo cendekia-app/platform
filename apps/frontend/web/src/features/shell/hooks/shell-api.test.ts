@@ -55,6 +55,8 @@ vi.mock("@cendekia/api-client/entitlement", () => ({
     data: { items: [{ key: "finance.test", enabled: false }] },
   }),
 }));
+const admissions = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
+vi.mock("@cendekia/api-client/admission", () => ({ getFoundationAdmissions: admissions }));
 vi.mock("@cendekia/api-client/access", () => ({
   getMyAccess: access,
 }));
@@ -206,6 +208,7 @@ it("opens the pages of Yayasan once a school is in the overview, and never for w
       permissions: [
         { key: "consolidation.overview.read", relation: "all" },
         { key: "consolidation.policies.read", relation: "all" },
+        { key: "admission.central.read", relation: "all" },
         { key: "billing.subscription_invoice.read", relation: "all" },
       ],
     },
@@ -213,11 +216,12 @@ it("opens the pages of Yayasan once a school is in the overview, and never for w
   const pages = async () => {
     const context = await shellApi.getFoundationContext!("f", "a");
     expect(context.access.readOnly).toBe(true);
-    return navigationFor(context).flatMap((system) =>
+    return navigationFor({ ...context, office: true }).flatMap((system) =>
       system.groups.flatMap((group) => group.items.map((item) => item.route)),
     );
   };
   invoices.mockRejectedValue(new ApiError(403, ""));
+  admissions.mockRejectedValue(new ApiError(403, ""));
   governance.mockRejectedValueOnce(new ApiError(503, ""));
   overview.mockResolvedValueOnce({ status: 200, data: { units: [{ unitId: "a" }] } });
   expect(await pages()).toContain("/foundation-org/institutions");
@@ -229,6 +233,9 @@ it("opens the pages of Yayasan once a school is in the overview, and never for w
   expect(await pages()).not.toContain("/subscription/invoices");
   invoices.mockResolvedValue({ status: 200, data: { items: [{}] } });
   expect(await pages()).toContain("/subscription/invoices");
+  expect(await pages()).not.toContain("/foundation-org/admissions");
+  admissions.mockResolvedValue({ status: 200, data: { schools: [{ unitId: "a" }] } });
+  expect(await pages()).toContain("/foundation-org/admissions");
   overview.mockResolvedValueOnce({ status: 200, data: { units: [] } });
   expect(await pages()).not.toContain("/foundation-org/institutions");
   overview.mockRejectedValueOnce(new ApiError(403, ""));

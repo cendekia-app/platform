@@ -45,8 +45,8 @@ for (const [index, width] of [360, 1280].entries()) {
     await office.dialog.getByRole("button", { name: "Simpan" }).click();
     await expect(office.dialog).toHaveCount(0);
 
-    // After a reload the answers come from the server, in the form they were kept.
-    await office.page.reload();
+    // On a fresh page the answers come from the server, in the form they were kept.
+    await office.open();
     await office.press("Ubah Ibu");
     await expect(office.dialog.getByLabel("Nomor HP")).toHaveValue("+6281200000001");
     await office.page.keyboard.press("Escape");
@@ -77,12 +77,16 @@ async function openPupil(browser: Browser, role: Role, width: number, name: stri
   const page = await asRole(browser, role, { width });
   page.setDefaultTimeout(15_000);
   const main = page.getByRole("main");
-  await page.goto(`/people-data/students?unit=${school().units[0]}`);
-  await main.getByRole("textbox", { name: "Nama, NIS, atau NISN" }).fill(name);
-  await main.getByRole("button", { name: new RegExp(`^${name}`) }).click();
-  await expect(main.getByText("Biodata lengkap")).toBeVisible();
+  const open = async () => {
+    await page.goto(`/people-data/students?unit=${school().units[0]}`);
+    await main.getByRole("textbox", { name: "Nama, NIS, atau NISN" }).fill(name);
+    await main.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    await expect(main.getByText("Biodata lengkap")).toBeVisible();
+  };
+  await open();
   return {
     page,
+    open,
     main,
     dialog: page.getByRole("dialog").filter({ has: page.getByRole("heading") }),
     press: (label: string) => main.getByRole("button", { name: label, exact: true }).click(),
