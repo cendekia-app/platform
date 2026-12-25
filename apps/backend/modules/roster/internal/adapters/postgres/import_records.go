@@ -196,6 +196,7 @@ func (s *EnrolmentStore) importPlacement(ctx context.Context, q *Queries, r a.Pl
 	var group value.ID
 	var start value.Date
 	e := q.db.QueryRow(ctx, `SELECT g.id,s.starts_on FROM semester s JOIN class_group g ON g.school_year_id=s.school_year_id AND g.unit_id=s.unit_id
+ JOIN school_year y ON (y.unit_id,y.id)=(s.unit_id,s.school_year_id) AND y.status<>'closed'
  WHERE s.id=$1 AND lower(g.name)=lower($2) AND g.archived_at IS NULL`, r.SemesterID, r.ClassGroupName).Scan(&group, &start)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return rejectImport(r.Row, "Rombel", "reference-not-found"), nil

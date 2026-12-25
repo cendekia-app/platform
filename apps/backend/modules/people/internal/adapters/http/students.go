@@ -117,7 +117,7 @@ func studentError(err error) error {
 		}
 		return p
 	}
-	return app.Problem(503, "Layanan siswa belum tersedia", nil)
+	return app.Failure(503, "Layanan siswa belum tersedia", err)
 }
 
 func (h *Students) allow(ctx context.Context, action string, id *value.ID, write bool) error {

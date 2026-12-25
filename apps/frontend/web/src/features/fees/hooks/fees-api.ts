@@ -1,0 +1,280 @@
+import {
+  archiveFeePlan,
+  countFeeHandover,
+  createFeePlan,
+  decideFeeCorrection,
+  decideFeeRelief,
+  decideFeeReliefRevocation,
+  getFeeAging,
+  getFeeInvoice,
+  getFeeMonthlySummary,
+  getFeeReceipt,
+  issueEarlyFeeInvoices,
+  issueFeeBillRun,
+  listCustodyAccounts,
+  listFeeCash,
+  listFeeCorrections,
+  listFeeDeposits,
+  listFeeHandovers,
+  listFeeInvoices,
+  listFeePayments,
+  listFeePlans,
+  listFeeReceipts,
+  listFeeReliefs,
+  previewFeeBillRun,
+  proposeFeeCorrection,
+  proposeFeeRelief,
+  proposeFeeReliefRevocation,
+  publishFeePlan,
+  recordFeeContribution,
+  recordFeeDeposit,
+  recordFeePayment,
+  recordFeePaymentSession,
+  resolveFeeHandover,
+  resumeFeeBillRun,
+  submitFeeHandover,
+  updateFeePlan,
+  type FeeContributionCreate,
+  type FeeCorrection,
+  type FeeCorrectionCreate,
+  type FeeDecision,
+  type FeeDepositCreate,
+  type FeeEarlyIssueCreate,
+  type FeeHandover,
+  type FeeHandoverCreate,
+  type FeeHandoverResolve,
+  type FeeBillIssue,
+  type FeeBillRun,
+  type FeeBillSelection,
+  type FeePayment,
+  type FeePaymentSessionCreate,
+  type FeePlan,
+  type FeePlanCreate,
+  type FeePlanPatch,
+  type FeeReceipt,
+  type FeeRelief,
+  type FeeReliefCreate,
+  type FeeReliefRevokeCreate,
+  type ListFeeInvoicesParams,
+} from "@cendekia/api-client/finance";
+import { getStudent, listStudents } from "@cendekia/api-client/people";
+import { listClassGroups, listGradeLevels, listSchoolYears } from "@cendekia/api-client/roster";
+
+import { allPages } from "~/api/all-pages";
+import type { Found } from "~/components/directory/person-picker";
+import { openPdf } from "~/lib/open-pdf";
+
+const scope = (unit: string) => ({ cache: "no-store" as const, headers: { "X-Unit-ID": unit } });
+const keyed = (unit: string, key: string, version?: number) => ({
+  headers: {
+    "X-Unit-ID": unit,
+    "Idempotency-Key": key,
+    ...(version === undefined ? {} : { "If-Match": `"${version}"` }),
+  },
+});
+const pageSize = 50;
+
+/** The body of a read, or an error when the server answered with anything else. */
+function read<T>(result: { status: number; data: unknown }, name: string) {
+  if (result.status !== 200) throw new Error(name);
+  return result.data as T;
+}
+
+export const schoolYears = (unit: string) =>
+  allPages(async (cursor) => {
+    const result = await listSchoolYears({ cursor, limit: 100 }, scope(unit));
+    if (result.status !== 200) throw new Error("listSchoolYears");
+    return result.data;
+  });
+export const gradeLevels = (unit: string) =>
+  allPages(async (cursor) => {
+    const result = await listGradeLevels({ cursor, limit: 100 }, scope(unit));
+    if (result.status !== 200) throw new Error("listGradeLevels");
+    return result.data;
+  });
+export const classGroups = (unit: string, schoolYearId: string) =>
+  allPages(async (cursor) => {
+    const result = await listClassGroups({ cursor, limit: 100, schoolYearId }, scope(unit));
+    if (result.status !== 200) throw new Error("listClassGroups");
+    return result.data;
+  });
+export async function findStudents(unit: string, q: string): Promise<Found[]> {
+  const result = await listStudents({ q, limit: 8 }, scope(unit));
+  if (result.status !== 200) throw new Error("listStudents");
+  return result.data.items.map(({ id, fullName, nis }) => ({ id, name: fullName, note: nis }));
+}
+export async function student(unit: string, id: string): Promise<Found> {
+  const result = await getStudent(id, scope(unit));
+  if (result.status !== 200) throw new Error("getStudent");
+  return { id, name: result.data.fullName };
+}
+
+export async function plans(unit: string, status: FeePlan["status"], cursor?: string) {
+  const result = await listFeePlans({ status, cursor, limit: pageSize }, scope(unit));
+  if (result.status !== 200) throw new Error("listFeePlans");
+  return result.data;
+}
+export const activePlans = (unit: string) => allPages((cursor) => plans(unit, "published", cursor));
+export const createPlan = (unit: string, key: string, body: FeePlanCreate) =>
+  createFeePlan(body, keyed(unit, key));
+export const changePlan = (unit: string, key: string, plan: FeePlan, body: FeePlanPatch) =>
+  updateFeePlan(plan.id, body, keyed(unit, key, plan.version));
+export const movePlan = (unit: string, key: string, plan: FeePlan, to: "publish" | "archive") =>
+  (to === "publish" ? publishFeePlan : archiveFeePlan)(
+    plan.id,
+    undefined,
+    keyed(unit, key, plan.version),
+  );
+
+export async function invoices(unit: string, params: ListFeeInvoicesParams) {
+  const result = await listFeeInvoices({ limit: pageSize, ...params }, scope(unit));
+  if (result.status !== 200) throw new Error("listFeeInvoices");
+  return result.data;
+}
+/** What a pupil still owes, the oldest due date first. */
+export async function owedBy(unit: string, studentId: string) {
+  const rows = await allPages((cursor) =>
+    invoices(unit, { studentId, owing: "any", cursor, limit: 100 }),
+  );
+  return rows.toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
+}
+export async function invoice(unit: string, id: string) {
+  const [bill, payments] = await Promise.all([
+    getFeeInvoice(id, scope(unit)),
+    listFeePayments({ feeInvoiceId: id, limit: 100 }, scope(unit)),
+  ]);
+  if (bill.status !== 200 || payments.status !== 200) throw new Error("getFeeInvoice");
+  return { bill: bill.data, payments: payments.data.items };
+}
+export async function previewRun(unit: string, key: string, body: FeeBillSelection) {
+  const result = await previewFeeBillRun(body, keyed(unit, key));
+  if (result.status !== 200) throw new Error("previewFeeBillRun");
+  return result.data;
+}
+export const issueRun = async (unit: string, key: string, body: FeeBillIssue) =>
+  (await issueFeeBillRun(body, keyed(unit, key))).data as FeeBillRun;
+export const resumeRun = async (unit: string, key: string, run: FeeBillRun) =>
+  (await resumeFeeBillRun(run.id, {}, keyed(unit, key, run.version))).data as FeeBillRun;
+export const issueEarly = (unit: string, key: string, body: FeeEarlyIssueCreate) =>
+  issueEarlyFeeInvoices(body, keyed(unit, key));
+
+export async function bankAccounts(unit: string) {
+  const result = await listCustodyAccounts(
+    { kind: "bank", status: "active", limit: 100 },
+    scope(unit),
+  );
+  if (result.status !== 200) throw new Error("listCustodyAccounts");
+  return result.data.items;
+}
+/** Records what a family paid: one payment for a single pupil, one session for several. */
+export async function recordPayment(unit: string, key: string, body: FeePaymentSessionCreate) {
+  const [only, ...others] = body.pupils;
+  if (!only) throw new Error("recordPayment");
+  if (others.length)
+    return (
+      (await recordFeePaymentSession(body, keyed(unit, key))).data as { payments: FeePayment[] }
+    ).payments;
+  const { pupils: _pupils, totalAmount: _total, ...money } = body;
+  const result = await recordFeePayment(
+    { ...money, amount: only.amount, allocations: only.allocations },
+    keyed(unit, key),
+  );
+  return [result.data as FeePayment];
+}
+export const recordContribution = async (unit: string, key: string, body: FeeContributionCreate) =>
+  (await recordFeeContribution(body, keyed(unit, key))).data as FeeReceipt;
+
+export async function receipts(unit: string, kind: FeeReceipt["kind"], cursor?: string) {
+  const result = await listFeeReceipts({ kind, cursor, limit: pageSize }, scope(unit));
+  if (result.status !== 200) throw new Error("listFeeReceipts");
+  return result.data;
+}
+export async function receipt(unit: string, id: string) {
+  const result = await getFeeReceipt(id, {
+    cache: "no-store",
+    headers: { "X-Unit-ID": unit, Accept: "application/json" },
+  });
+  return read<FeeReceipt>(result, "getFeeReceipt");
+}
+export async function printReceipt(unit: string, id: string, number?: string) {
+  const result = await getFeeReceipt(id, {
+    headers: { "X-Unit-ID": unit, Accept: "application/pdf" },
+  });
+  openPdf(read(result, "getFeeReceipt"), `kuitansi-${(number ?? id).replaceAll("/", "-")}.pdf`);
+}
+
+export async function corrections(unit: string, status: FeeCorrection["status"], cursor?: string) {
+  const result = await listFeeCorrections({ status, cursor, limit: pageSize }, scope(unit));
+  if (result.status !== 200) throw new Error("listFeeCorrections");
+  return result.data;
+}
+export const proposeCorrection = (unit: string, key: string, body: FeeCorrectionCreate) =>
+  proposeFeeCorrection(body, keyed(unit, key));
+export const decideCorrection = (
+  unit: string,
+  key: string,
+  row: FeeCorrection,
+  body: FeeDecision,
+) => decideFeeCorrection(row.id, body, keyed(unit, key, row.version));
+
+export async function reliefs(unit: string, status: FeeRelief["status"], cursor?: string) {
+  const result = await listFeeReliefs({ status, cursor, limit: pageSize }, scope(unit));
+  if (result.status !== 200) throw new Error("listFeeReliefs");
+  return result.data;
+}
+export const proposeRelief = (unit: string, key: string, body: FeeReliefCreate) =>
+  proposeFeeRelief(body, keyed(unit, key));
+export const askToStop = (unit: string, key: string, row: FeeRelief, body: FeeReliefRevokeCreate) =>
+  proposeFeeReliefRevocation(row.id, body, keyed(unit, key, row.version));
+/** Decides the relief itself, or the request to stop one that is already running. */
+export const decideRelief = (unit: string, key: string, row: FeeRelief, body: FeeDecision) =>
+  (row.status === "proposed" ? decideFeeRelief : decideFeeReliefRevocation)(
+    row.id,
+    body,
+    keyed(unit, key, row.version),
+  );
+
+export async function aging(unit: string) {
+  const result = await getFeeAging(undefined, scope(unit));
+  if (result.status !== 200) throw new Error("getFeeAging");
+  return result.data;
+}
+export async function monthly(unit: string, month: string) {
+  const result = await getFeeMonthlySummary({ month }, scope(unit));
+  if (result.status !== 200) throw new Error("getFeeMonthlySummary");
+  return result.data;
+}
+
+export async function cash(unit: string) {
+  const result = await listFeeCash(scope(unit));
+  if (result.status !== 200) throw new Error("listFeeCash");
+  return result.data.items;
+}
+export async function handovers(unit: string, status?: FeeHandover["status"], cursor?: string) {
+  const result = await listFeeHandovers({ status, cursor, limit: pageSize }, scope(unit));
+  if (result.status !== 200) throw new Error("listFeeHandovers");
+  return result.data;
+}
+export const submitCash = (unit: string, key: string, body: FeeHandoverCreate) =>
+  submitFeeHandover(body, keyed(unit, key));
+export const countCash = async (
+  unit: string,
+  key: string,
+  row: FeeHandover,
+  countedAmount: number,
+) =>
+  (await countFeeHandover(row.id, { countedAmount }, keyed(unit, key, row.version)))
+    .data as FeeHandover;
+export const resolveCash = (
+  unit: string,
+  key: string,
+  row: FeeHandover,
+  body: FeeHandoverResolve,
+) => resolveFeeHandover(row.id, body, keyed(unit, key, row.version));
+export async function deposits(unit: string, cursor?: string) {
+  const result = await listFeeDeposits({ cursor, limit: pageSize }, scope(unit));
+  if (result.status !== 200) throw new Error("listFeeDeposits");
+  return result.data;
+}
+export const recordDeposit = (unit: string, key: string, body: FeeDepositCreate) =>
+  recordFeeDeposit(body, keyed(unit, key));

@@ -6,6 +6,7 @@ import type {
 import { http, HttpResponse } from "msw";
 
 const path = "*/api/v1/roster/enrolments";
+const SECOND_SEMESTER = "2027-01-04";
 const units = new Map<string, Enrolment[]>();
 function list(request: Request) {
   const unit = request.headers.get("X-Unit-ID") ?? "";
@@ -59,6 +60,25 @@ export const demoEnrolments = [
     };
     rows.push(row);
     return HttpResponse.json(row, { status: 201 });
+  }),
+  http.post("*/api/v1/roster/semesters/:id/continue", ({ request, params }) => {
+    const rows = list(request);
+    const semesterId = String(params.id);
+    const missing = rows.filter(
+      (row) =>
+        row.semesterId !== semesterId &&
+        !rows.some((r) => r.semesterId === semesterId && r.studentId === row.studentId),
+    );
+    rows.push(
+      ...missing.map((row) =>
+        Object.assign({}, row, {
+          id: crypto.randomUUID(),
+          semesterId,
+          effectiveFrom: SECOND_SEMESTER,
+        }),
+      ),
+    );
+    return HttpResponse.json({ placed: missing.length });
   }),
   http.post(path + "/:id/move", async ({ request, params }) => {
     const row = list(request).find((r) => r.id === params.id);

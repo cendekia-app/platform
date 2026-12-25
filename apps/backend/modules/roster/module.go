@@ -14,6 +14,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -42,6 +43,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		fx.Annotate(postgres.NewGradeLevelStore, fx.ParamTags("", `optional:"true"`)),
 		fx.Annotate(postgres.NewGroupStore, fx.ParamTags("", "", `optional:"true"`)),
 		newEnrolmentStore,
+		newRollovers,
 		newGroups,
 		newHTTP,
 	),
@@ -86,6 +88,38 @@ func newEnrolmentStore(in enrolmentInputs) *postgres.EnrolmentStore {
 	return &postgres.EnrolmentStore{GroupStore: in.Store, Audit: in.Audit}
 }
 
+type rolloverInputs struct {
+	fx.In
+	Store  *postgres.EnrolmentStore
+	Clock  value.Clock
+	People people.Service    `optional:"true"`
+	Pupils people.Rollover   `optional:"true"`
+	Owners []RolloverChecker `group:"roster.rollover_checks"`
+}
+
+func newRollovers(in rolloverInputs) *application.Rollovers {
+	store := &postgres.RolloverStore{EnrolmentStore: in.Store, People: in.Pupils}
+	// Without an owner nobody can say whether a graduate still has money here, so the plan cannot be judged (FR-009).
+	if len(in.Owners) > 0 {
+		store.Checks = func(ctx context.Context, tx pgx.Tx, graduates, staying []value.ID) ([]domain.RolloverCheck, error) {
+			var out []domain.RolloverCheck
+			for _, owner := range in.Owners {
+				found, err := owner.CheckRollover(ctx, tx, RolloverCohort{Graduates: graduates, Continuing: staying})
+				if err != nil {
+					return nil, fmt.Errorf("check rollover: %w", err)
+				}
+				out = append(out, found...)
+			}
+			return out, nil
+		}
+	}
+	u := &application.Rollovers{Store: store, Clock: in.Clock}
+	if in.People != nil {
+		u.Staff = in.People
+	}
+	return u
+}
+
 type unitLevel struct{ directory org.Service }
 
 func (u unitLevel) Level(ctx context.Context) (string, error) {
@@ -108,8 +142,10 @@ type routeInputs struct {
 	People     people.Service      `optional:"true"`
 	Core       entitlement.Service `optional:"true"`
 	fx.In
-	Groups *application.ClassGroups
-	Access access.Service `optional:"true"`
+	Groups    *application.ClassGroups
+	Rollovers *application.Rollovers
+	Flags     *flag.Store    `optional:"true"`
+	Access    access.Service `optional:"true"`
 }
 
 func newHTTP(in routeInputs) *http.Groups {
@@ -119,6 +155,8 @@ func newHTTP(in routeInputs) *http.Groups {
 		Use:        in.Groups,
 		Access:     in.Access,
 		Core:       in.Core,
+		Rollovers:  in.Rollovers,
+		Flags:      in.Flags,
 		Enrolments: application.Enrolments{Store: in.Enrolments, People: in.People},
 	}
 }
@@ -187,7 +225,7 @@ func (s *service) ClassGroupsLedBy(ctx context.Context, staff value.ID, on value
 	}
 	ids := []value.ID{}
 	for _, g := range state.Groups {
-		if h, ok := g.Homeroom(on); ok && *h.StaffID == staff && !g.Archived {
+		if h, ok := g.Homeroom(on); ok && *h.StaffID == staff && !g.Archived && !state.Over(g, on) {
 			ids = append(ids, g.ID)
 		}
 	}

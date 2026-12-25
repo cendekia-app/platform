@@ -113,6 +113,20 @@ type Service interface {
 	CompletenessCounts(ctx context.Context) (Completeness, error)
 }
 
+// Graduation is one pupil's graduation decided by the unit's year rollover.
+type Graduation = application.Graduation
+
+// RolloverStudent is the little a year rollover needs of a student.
+type RolloverStudent = application.RolloverStudent
+
+// Rollover serves roster's year rollover inside its transaction (0028).
+type Rollover interface {
+	// StudentsForRollover lists the unit's active students, or the named ones whatever their status, by name.
+	StudentsForRollover(ctx context.Context, tx pgx.Tx, ids []StudentID) ([]RolloverStudent, error)
+	// GraduateStudents records each graduation like the ordinary operation and returns the status entries in order.
+	GraduateStudents(ctx context.Context, tx pgx.Tx, in []Graduation) ([]value.ID, error)
+}
+
 // EvidenceRegistry registers references to evidence already held by the scoped unit.
 // Only trusted intake adapters receive this port. No document contents enter people.
 type EvidenceRegistry interface {

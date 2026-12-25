@@ -11001,10 +11001,12 @@ paths:
             format: uuid
             maxLength: 36
             type: string
-        - explode: false
+        - description: proposed also lists reliefs whose revocation waits for a decision.
+          explode: false
           in: query
           name: status
           schema:
+            description: proposed also lists reliefs whose revocation waits for a decision.
             enum:
               - proposed
               - approved

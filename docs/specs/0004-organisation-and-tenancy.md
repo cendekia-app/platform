@@ -827,6 +827,16 @@ references to the provisioned controller's protected archive.
 Authorised administration stores the rule for a unit, issuer evidence, applicable jurisdiction, dates, receipt
 capacity and classification. The operator cannot approve its own unit rule. Missing or unknown rule fails closed.
 
+| operationId           | Method and path                                                   | Permission                                             | Problems                                                                     |
+| --------------------- | ----------------------------------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `listFeeAuthorities`  | GET /console/units/{unitId}/fee-authorities                       | `org.fee_authority.read` (console)                     | —                                                                            |
+| `proposeFeeAuthority` | POST /console/units/{unitId}/fee-authorities                      | `org.fee_authority.propose` (console)                  | `fee-authority-pending`                                                      |
+| `decideFeeAuthority`  | POST /console/units/{unitId}/fee-authorities/{authorityId}/decide | `org.fee_authority.decide` (console, not the proposer) | `same-person-refused`, `fee-authority-decided`, `fee-authority-approval-off` |
+
+`fee_authority` keeps every revision; the school's accounts may only read it. A public unit never holds a compulsory fee
+kind, and a private one only together with an approved relief scheme. Approval stays off for real units
+(`org.fee_authority_approval`) until Fariz decides who may issue the rule.
+
 #### Release v0.3.0, for 0020
 
 **Verified machine collection scope.** `WithVerifiedCollectionScope(ctx context.Context, attestation VerifiedCollectionBinding, work func(context.Context) error) error`.
@@ -861,6 +871,8 @@ implementing up to five-minute download. It shares stored file ownership with 00
 keys from the caller. The regular 15-minute `DownloadURL` stays unchanged.
 
 #### Release v0.5.0, for 0028
+
+Superseded by the rewritten [0028](0028-year-rollover.md), whose Contract section is what is built.
 
 **Rollover stream.** `RolloverStream(ctx context.Context, tx pgx.Tx, id UnitID) (RolloverStream, error)` returns the approved registry
 route (`sekolah`, `madrasah`, `pesantren`), institutional identifier references, registered track eligibility and
@@ -1215,3 +1227,6 @@ Given valid-looking NPSN and NSM whose issuer records identify different schools
 - 5 December 2026: declared full data layouts (organisation hierarchy, issuer history and signatory evidence).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0019, 0020, 0021, 0024, 0028).
+
+- 24 December 2026, awaiting Fariz's review: declared the console operations and the `fee_authority` table behind the fee
+  authority read for 0019.

@@ -99,6 +99,7 @@ func affectedEnrolments(ctx context.Context, tx pgx.Tx, p people.StudentStatusCh
 	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (e.id) e.id,p.class_group_id,
  (SELECT min(f.effective_from) FROM placement f WHERE (f.unit_id,f.enrolment_id)=(e.unit_id,e.id)),e.ended_on
  FROM enrolment e JOIN semester s ON (s.unit_id,s.id)=(e.unit_id,e.semester_id)
+ JOIN school_year y ON (y.unit_id,y.id)=(s.unit_id,s.school_year_id) AND y.status<>'closed'
  JOIN placement p ON (p.unit_id,p.enrolment_id)=(e.unit_id,e.id)
  WHERE e.unit_id=tenancy.current_unit() AND e.student_id=$1 AND s.ends_on>=$2
  AND (($3::uuid IS NULL AND e.status='active') OR (e.status='ended' AND e.ended_by_entry_id=$3))

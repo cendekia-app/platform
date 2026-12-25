@@ -1,0 +1,372 @@
+import type { FeeBillPreview, FeeBillRun, FeePlan } from "@cendekia/api-client/finance";
+import { formatIsoDate, formatRupiah } from "@cendekia/i18n";
+import { m } from "@cendekia/i18n/messages";
+import { Button } from "@cendekia/ui/components/button";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
+import { Field } from "@cendekia/ui/components/field";
+import { Notice } from "@cendekia/ui/components/notice";
+import { Progress } from "@cendekia/ui/components/progress";
+import { Segmented } from "@cendekia/ui/components/segmented";
+import { Select } from "@cendekia/ui/components/select";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@cendekia/ui/components/sheet";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { errorMessage, FormError } from "~/api/errors";
+import { ListState } from "~/components/directory/directory-card";
+import { Facts } from "~/components/display/fact-list";
+import { Failure } from "~/components/forms/form-sheet";
+import { useCommand } from "~/components/forms/use-command";
+
+import { activePlans, classGroups, issueRun, previewRun, resumeRun } from "../hooks/fees-api";
+import { currentPeriod, dayText, dueOf, periodsOf, periodText } from "../model/periods";
+import { CheckList } from "./check-list";
+
+type Choice = {
+  plan: FeePlan;
+  period: string;
+  classes: string[] | undefined;
+  dueOn: string | undefined;
+};
+type Checked = { choice: Choice; preview: FeeBillPreview };
+
+function choose(plan: FeePlan, today: string, period = currentPeriod(plan, today) ?? ""): Choice {
+  return { plan, period, classes: undefined, dueOn: undefined };
+}
+
+/** Bills a whole period in two steps: choose, then see who will and will not be billed before anything is issued. */
+export function IssueSheet({
+  unit,
+  onIssued,
+  onClose,
+}: {
+  unit: string;
+  onIssued: () => void;
+  onClose: () => void;
+}) {
+  const [today] = useState(() => formatIsoDate(new Date()));
+  const [choice, setChoice] = useState<Choice>();
+  const [checked, setChecked] = useState<Checked>();
+  const [run, setRun] = useState<FeeBillRun>();
+  const query = useQuery({
+    queryKey: ["fees", unit, "active-plans"],
+    queryFn: () => activePlans(unit),
+    gcTime: 0,
+  });
+  const first = query.data?.[0];
+  const now = choice ?? (first && choose(first, today));
+  const check = useCommand<Choice, Checked>({
+    send: async (key, { plan, period, classes, dueOn }) => {
+      if (classes?.length === 0) throw new FormError(m.fee_run_classes_pick());
+      const preview = await previewRun(unit, key, {
+        feePlanId: plan.id,
+        occurrence: period,
+        scopeMode: classes ? "class_groups" : "plan_eligible",
+        classGroupIds: classes,
+        dueOn,
+      });
+      return { choice: { plan, period, classes, dueOn }, preview };
+    },
+    done: setChecked,
+  });
+  const issue = useCommand<Checked, FeeBillRun>({
+    send: (key, { choice: { plan, period }, preview }) =>
+      issueRun(unit, key, {
+        feePlanId: plan.id,
+        occurrence: period,
+        previewId: preview.previewId,
+        previewDigest: preview.previewDigest,
+      }),
+    done: settle,
+  });
+  const resume = useCommand<FeeBillRun, FeeBillRun>({
+    send: (key, stopped) => resumeRun(unit, key, stopped),
+    done: settle,
+  });
+  function settle(result: FeeBillRun) {
+    if (result.status !== "completed") {
+      setRun(result);
+      return;
+    }
+    toast.success(m.fee_run_done({ count: result.issuedCount }));
+    onIssued();
+  }
+  const busy = check.busy || issue.busy || resume.busy;
+  const set = (patch: Partial<Choice>) => {
+    if (!now) return;
+    check.changed();
+    setChoice({ ...now, ...patch });
+  };
+  return (
+    <Sheet open onOpenChange={(visible) => !visible && !busy && onClose()}>
+      <SheetContent width="lg" aria-describedby={undefined}>
+        <SheetHeader>
+          <SheetTitle>{m.fee_invoice_issue()}</SheetTitle>
+        </SheetHeader>
+        <SheetBody>
+          {run ? (
+            <Paused run={run} failure={resume.failure} />
+          ) : checked ? (
+            <Preview {...checked} failure={issue.failure} />
+          ) : (
+            <ListState
+              query={query}
+              explain={errorMessage}
+              empty={
+                query.data?.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{m.fee_run_no_plan()}</p>
+                ) : undefined
+              }
+            >
+              {(plans) =>
+                now && (
+                  <fieldset disabled={busy} className="flex min-w-0 flex-col gap-5">
+                    <Choose
+                      unit={unit}
+                      plans={plans}
+                      choice={now}
+                      today={today}
+                      set={set}
+                      pick={(plan) => {
+                        check.changed();
+                        setChoice(choose(plan, today));
+                      }}
+                    />
+                    <Failure text={check.failure} />
+                  </fieldset>
+                )
+              }
+            </ListState>
+          )}
+        </SheetBody>
+        <SheetFooter>
+          {run ? (
+            <Button
+              className="sm:ml-auto"
+              variant="primary"
+              loading={resume.busy}
+              onClick={() => resume.run(run)}
+            >
+              {m.fee_run_resume()}
+            </Button>
+          ) : checked ? (
+            <>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => {
+                  issue.changed();
+                  setChecked(undefined);
+                }}
+              >
+                {m.fee_run_back()}
+              </Button>
+              <Button
+                className="sm:ml-auto"
+                variant="primary"
+                disabled={!checked.preview.totalEligibleCount}
+                loading={issue.busy}
+                onClick={() => issue.run(checked)}
+              >
+                {m.fee_run_submit({ count: checked.preview.totalEligibleCount })}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" disabled={busy} onClick={onClose}>
+                {m.period_cancel()}
+              </Button>
+              <Button
+                className="sm:ml-auto"
+                variant="primary"
+                disabled={!now}
+                loading={check.busy}
+                onClick={() => now && check.run(now)}
+              >
+                {m.fee_run_check()}
+              </Button>
+            </>
+          )}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Choose({
+  unit,
+  plans,
+  choice,
+  today,
+  set,
+  pick,
+}: {
+  unit: string;
+  plans: FeePlan[];
+  choice: Choice;
+  today: string;
+  set: (patch: Partial<Choice>) => void;
+  pick: (plan: FeePlan) => void;
+}) {
+  const { plan, period, classes, dueOn } = choice;
+  const groups = useQuery({
+    queryKey: ["fees", unit, "classes", plan.schoolYearId],
+    queryFn: () => classGroups(unit, plan.schoolYearId),
+    enabled: classes !== undefined,
+  });
+  // Until a day is chosen the server settles it: the schedule, or the first day the books are open for.
+  const scheduled = dueOf(plan, period) ?? today;
+  const levels = plan.targetScope?.gradeLevelIds;
+  const periods = periodsOf(plan);
+  return (
+    <>
+      <Field label={m.fee_type()}>
+        <Select
+          value={plan.id}
+          onValueChange={(id) => {
+            const next = plans.find((row) => row.id === id);
+            if (next) pick(next);
+          }}
+          options={plans.map(({ id, title, amount }) => ({
+            value: id,
+            label: title,
+            hint: formatRupiah(amount),
+          }))}
+        />
+      </Field>
+      {periods.length > 1 && (
+        <Field label={m.fee_period()}>
+          <Select
+            value={period}
+            onValueChange={(to) => set({ ...choose(plan, today, to), classes })}
+            options={periods.map((value) => ({ value, label: periodText(value) }))}
+          />
+        </Field>
+      )}
+      <Field label={m.fee_due()}>
+        <DatePicker
+          value={dueOn ?? (scheduled < today ? today : scheduled)}
+          onChange={(day) => set({ dueOn: day })}
+          min={scheduled < today ? today : scheduled}
+        />
+      </Field>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium">{m.fee_run_who()}</span>
+        <Segmented
+          fill
+          label={m.fee_run_who()}
+          value={classes ? "classes" : "plan"}
+          onChange={(to) => set({ classes: to === "classes" ? [] : undefined })}
+          options={[
+            { value: "plan", label: m.fee_run_plan() },
+            { value: "classes", label: m.fee_run_classes() },
+          ]}
+        />
+      </div>
+      {classes && (
+        <ListState query={groups} explain={errorMessage}>
+          {(rows) => (
+            <CheckList
+              label={m.fee_run_classes()}
+              options={rows
+                .filter((row) => !row.archived && (!levels || levels.includes(row.gradeLevelId)))
+                .map(({ id, name }) => ({ value: id, label: name }))}
+              value={classes}
+              onChange={(next) => set({ classes: next })}
+            />
+          )}
+        </ListState>
+      )}
+    </>
+  );
+}
+
+function Preview({ choice, preview, failure }: Checked & { failure: string | undefined }) {
+  const billed = preview.rows.filter(({ rowStatus }) => rowStatus === "eligible");
+  const skipped = [
+    { label: m.fee_run_already(), count: preview.alreadyBilledCount },
+    { label: m.fee_run_not_eligible(), count: preview.notEligibleCount },
+    { label: m.fee_run_refused(), count: preview.processingRefusedCount },
+  ].filter(({ count }) => count > 0);
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-1 rounded-lg bg-subtle p-4">
+        <span className="text-sm text-muted-foreground">
+          {choice.plan.title}
+          {choice.period !== "once" && `, ${periodText(choice.period)}`}
+        </span>
+        <strong className="text-2xl font-semibold tabular">
+          {formatRupiah(preview.totalNetAmount)}
+        </strong>
+        <span className="text-sm">
+          {preview.totalEligibleCount
+            ? m.fee_run_ready({ count: preview.totalEligibleCount })
+            : m.fee_run_none()}
+        </span>
+      </div>
+      <Facts items={[{ label: m.fee_due(), value: dayText(preview.dueOn) }]} className="-my-2.5" />
+      {skipped.length > 0 && (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-sm font-semibold">{m.fee_run_skipped()}</h3>
+          <Facts
+            items={skipped.map(({ label, count }) => ({
+              label,
+              value: m.fee_run_count({ count }),
+            }))}
+          />
+        </section>
+      )}
+      {preview.processingRefusedCount > 0 && (
+        <Notice tone="warning" title={m.fee_run_refused_next()} />
+      )}
+      {billed.length > 0 && (
+        <details className="group rounded-lg border">
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium outline-none focus-visible:shadow-focus">
+            {m.fee_run_show()}
+          </summary>
+          <ul className="max-h-80 divide-y overflow-y-auto border-t text-sm">
+            {billed.map((row) => (
+              <li key={row.studentId} className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="min-w-0 truncate">{row.studentDisplay ?? "–"}</span>
+                <span className="flex shrink-0 flex-col items-end tabular">
+                  <span className="font-medium">{formatRupiah(row.netAmount ?? 0)}</span>
+                  {Boolean(row.reliefAmount) && (
+                    <span className="text-xs text-muted-foreground">
+                      {m.fee_relief_amount()} {formatRupiah(row.reliefAmount ?? 0)}
+                    </span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <Failure text={failure} />
+    </div>
+  );
+}
+
+function Paused({ run, failure }: { run: FeeBillRun; failure: string | undefined }) {
+  const label = m.fee_run_working({ done: run.issuedCount, total: run.totalEligibleCount });
+  return (
+    <div className="flex flex-col gap-4">
+      <Notice tone="warning" title={m.fee_run_paused()} />
+      <p aria-live="polite" className="text-sm font-medium">
+        {label}
+      </p>
+      <Progress
+        aria-label={label}
+        value={(run.issuedCount / Math.max(run.totalEligibleCount, 1)) * 100}
+      />
+      <Failure text={failure} />
+    </div>
+  );
+}

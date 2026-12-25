@@ -125,3 +125,21 @@ test("one notice is in force today, later ones wait and the rest were replaced",
     first: "past",
   });
 });
+
+test("a new fee rule waits beside the approved one, and a stopped one leaves nothing current", async (t) => {
+  const { sortRules } = await load(t, "/src/features/fee-rules/model.ts");
+  const rule = (status, revision) => ({ status, revision });
+  const rules = [rule("proposed", 3), rule("rejected", 2), rule("approved", 1)];
+  const { waiting, current, past } = sortRules(rules);
+  assert.deepEqual([waiting, current, past], [rules[0], rules[2], [rules[1]]]);
+  assert.equal(sortRules([rule("revoked", 2), rule("approved", 1)]).current, undefined);
+});
+
+test("an approved fee rule allows nothing outside the dates of its decree", async (t) => {
+  const { standing } = await load(t, "/src/features/fee-rules/model.ts");
+  const rule = { status: "approved", validFrom: "2026-07-01", validThrough: "2027-06-30" };
+  const words = ["2026-06-30", "2026-07-01", "2027-06-30", "2027-07-01"].map(
+    (day) => standing(rule, day).label,
+  );
+  assert.deepEqual(words, ["Belum mulai", "Berlaku", "Berlaku", "Masa berlaku habis"]);
+});

@@ -1325,6 +1325,8 @@ Register a source for each of `student`, `guardian` and `staff`. Apply current s
 
 #### Release v0.5.0, for 0028
 
+Superseded by the rewritten [0028](0028-year-rollover.md), whose Contract section is what is built.
+
 **Rollover cohort, staff and graduations.** `RolloverCohort(ctx context.Context, tx pgx.Tx, from, through value.Date, ids []StudentID) ([]RolloverStatus, error)`
 returns the active population at `through` union requested IDs with source placements, including scoped
 status history revisions and effective dates. IDs from any other unit fail closed. Pagination of the full
