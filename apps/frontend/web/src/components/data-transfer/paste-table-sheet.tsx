@@ -10,7 +10,7 @@ import { FormDialog } from "~/components/forms/form-sheet";
 
 const largest = 1024 * 1024;
 
-/** What a pasted table of pupils holds. */
+/** What a pasted table holds. */
 export type TableFound<T> = {
   /** What to bring in; undefined when nothing is new. */
   value?: T;
@@ -22,12 +22,13 @@ export type TableFound<T> = {
   skipped?: string;
 };
 
-/** Takes a table of pupils from a file or the clipboard and shows what it read. Nothing is saved here. */
+/** Takes a table from a file or the clipboard and shows what it read. Nothing is saved here. */
 export function PasteTableSheet<T>({
   title,
   example,
   hint,
   fileHint = m.exm_import_file_plain(),
+  submit = m.exm_import_do(),
   noHeader,
   read,
   onBring,
@@ -38,6 +39,7 @@ export function PasteTableSheet<T>({
   hint: string;
   /** Which files it takes, when they come from more than a spreadsheet. */
   fileHint?: string;
+  submit?: string;
   noHeader: string;
   /** Undefined when the header is missing. */
   read: (text: string) => TableFound<T> | undefined;
@@ -50,7 +52,7 @@ export function PasteTableSheet<T>({
   return (
     <FormDialog
       title={title}
-      submit={m.exm_import_do()}
+      submit={submit}
       send={async () => {
         if (!found) throw new FormError(noHeader);
         if (found.value === undefined) throw new FormError(m.exm_import_nothing());

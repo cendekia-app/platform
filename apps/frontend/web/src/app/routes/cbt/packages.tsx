@@ -1,12 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { PapersPage } from "~/features/exams";
-import { useCanWrite, useScopeUnit } from "~/features/shell";
+import { useCanWrite, useIsReleased, useScopeUnit } from "~/features/shell";
 
 const path = "/cbt/packages";
 function PapersRoute() {
   const paper = useCanWrite(path, "exam.paper.update");
   const result = useCanWrite(path, "exam.result.update");
-  return <PapersPage unit={useScopeUnit()} can={{ paper, result }} />;
+  const accounts = useIsReleased("access.student_accounts");
+  const screens = useIsReleased("exam.screen_exams") && accounts;
+  const locks = useIsReleased("exam.locked_browser");
+  return <PapersPage unit={useScopeUnit()} can={{ paper, result, screens, locks }} />;
 }
 export const Route = createFileRoute("/cbt/packages")({ component: PapersRoute });

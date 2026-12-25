@@ -23,6 +23,7 @@ import { useState } from "react";
 import { errorMessage } from "~/api/errors";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { ListState } from "~/components/directory/directory-card";
+import { plainWords } from "~/lib/rich-text";
 
 import { examApi, keys } from "../hooks/exam-api";
 import { advice, levelName } from "../model/analysis";
@@ -101,7 +102,7 @@ export function AnalysisView({ unit, paper }: { unit: string; paper: ExamPaper }
                 onClick: () => setOpen(item),
                 cells: [
                   <span key="text" className="line-clamp-2">
-                    {item.number}. {paper.items[item.number - 1]?.question.text}
+                    {item.number}. {plainWords(paper.items[item.number - 1]?.question.text ?? "")}
                   </span>,
                   percent(item.earned),
                   levelName(item.level),

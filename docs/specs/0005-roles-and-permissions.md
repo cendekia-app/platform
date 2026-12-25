@@ -638,6 +638,27 @@ These grants activate only with the requesting release and its feature and scope
 | `affairs.club.update` | Release v0.7.0, for 0042 | Y | — | — | own | own | Y | — | — | Clubs they coach |
 | `affairs.counselling.read` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
 | `affairs.counselling.update` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
+| `library.book.read` | Release v0.7.0, for 0044 | Y | — | — | Y | Y | Y | — | — | Library catalogue and lending rules |
+| `library.book.update` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
+| `library.rules.update` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
+| `library.loan.read` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
+| `library.loan.update` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
+| `hr.employee.read` | Release v0.8.0, for 0045 | Y | — | — | — | — | Y | — | — | Terms of employment and contracts of staff |
+| `hr.employee.update` | Release v0.8.0, for 0045 | Y | — | — | — | — | Y | — | — | Terms of employment and contracts of staff |
+| `hr.leave.read` | Release v0.8.0, for 0045 | Y | own | own | own | own | Y | — | — | Others see only their own leave |
+| `hr.leave.create` | Release v0.8.0, for 0045 | Y | own | own | own | own | own | — | — | Only the operator records leave for somebody else |
+| `hr.leave.approve` | Release v0.8.0, for 0045 | own | — | — | — | — | Y | — | — | Operator: leave of the principal only, as the foundation decided |
+| `hr.leave_rule.update` | Release v0.8.0, for 0045 | — | — | — | — | — | Y | — | — | Days of annual leave |
+| `payroll.setup.read` | Release v0.8.0, for 0046 | — | Y | — | — | — | Y | — | — | How staff are paid, and the rates |
+| `payroll.setup.update` | Release v0.8.0, for 0046 | — | Y | — | — | — | — | — | — | How staff are paid, and the rates |
+| `payroll.run.read` | Release v0.8.0, for 0046 | — | Y | — | — | — | Y | — | — | Pay of everybody, by month |
+| `payroll.run.update` | Release v0.8.0, for 0046 | — | Y | — | — | — | — | — | — | Prepare, submit and pay a month |
+| `payroll.run.approve` | Release v0.8.0, for 0046 | — | — | — | — | — | Y | — | — | Never by who prepared it |
+| `payroll.payslip.read` | Release v0.8.0, for 0046 | own | own | own | own | own | own | — | — | Only their own payslips |
+| `learning.child_work.read` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | A guardian and a student for their own record (0047) |
+| `learning.child_work.submit` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | Only the student (0047) |
+| `exam.student_exam.read` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | Only the student (0047) |
+| `exam.student_exam.take` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | Only the student (0047) |
 | `administration.letter.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Outgoing and incoming letters |
 | `administration.letter.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Drafts and incoming letters |
 | `administration.letter.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Returns, numbers or voids a letter |

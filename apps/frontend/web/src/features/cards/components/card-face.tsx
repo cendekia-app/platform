@@ -3,14 +3,16 @@ import { m } from "@cendekia/i18n/messages";
 import { useMemo } from "react";
 
 import { PrintJob } from "~/components/documents/paper";
+import { printedCode } from "~/lib/card-code";
+import { qrPath } from "~/lib/qr-path";
 
-import { qrPath, sheetsOf, type HolderKind } from "../model/card";
+import { sheetsOf, type HolderKind } from "../model/card";
 
 export type Printed = { code: string; kind: HolderKind; name: string; number?: string };
 
 /** One card at its real size, 85.6 by 54 mm. It names no class, so it lasts until the holder leaves. */
 function CardFace({ card, school }: { card: Printed; school: UnitProfile }) {
-  const { size, path } = useMemo(() => qrPath(card.code), [card.code]);
+  const { size, path } = useMemo(() => qrPath(printedCode(card.code)), [card.code]);
   const student = card.kind === "student";
   return (
     <section className="doc-card">

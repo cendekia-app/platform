@@ -90,3 +90,30 @@ test("a question whose key is missing says so", () => {
 test("text without numbers holds no question", () => {
   expect(readQuestions("Kerjakan dengan jujur.\nA. ya")).toEqual([]);
 });
+
+it("reads an Arabic exam with its own numbers and letters", () => {
+  const [first, second] = readQuestions(
+    [
+      "١. أين الكتاب؟",
+      "أ. في البيت",
+      "ب. على المكتب",
+      "Kunci: ب",
+      "٢. ما هذا؟",
+      "أ. قلم  ب. كتاب",
+    ].join("\n"),
+  );
+  expect(first).toMatchObject({
+    kind: "choice",
+    text: "أين الكتاب؟",
+    options: [
+      { text: "في البيت", correct: false },
+      { text: "على المكتب", correct: true },
+    ],
+  });
+  expect(second).toMatchObject({ options: [{ text: "قلم" }, { text: "كتاب" }] });
+});
+
+it("keeps marks, formulas and tables of pasted questions", () => {
+  const [one] = readQuestions("1. **Hitung** \\(\\frac{1}{2}\\)\nx\ty\n1\t2\nKunci: 3");
+  expect(one?.text).toBe("**Hitung** \\(\\frac{1}{2}\\)\nx\ty\n1\t2");
+});

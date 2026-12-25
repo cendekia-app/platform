@@ -96,6 +96,7 @@ const pupils = demoClassPupils()
       absent: away,
       complete: true,
       answers: away ? [] : given,
+      texts: [],
       ...(away ? {} : { mark: Math.round((earned / maxPoints) * 100) }),
     };
   });

@@ -168,6 +168,10 @@ func NewService(pool *pgxpool.Pool) Service {
 	examFields(fields)
 	learningFields(fields)
 	affairsFields(fields)
+	administrationFields(fields)
+	libraryFields(fields)
+	hrFields(fields)
+	payrollFields(fields)
 	preschoolFields(fields)
 	tahfizhFields(fields)
 	boardingFields(fields)
@@ -262,7 +266,10 @@ func examFields(fields map[string][]string) {
 	fields["exam.paper.update"] = []string{"questions", "minutes", "shared"}
 	fields["exam.paper.finalize"] = []string{"status", "questions"}
 	fields["exam.paper.reopen"] = []string{"status"}
-	fields["exam.sitting.create"] = []string{"heldOn"}
+	fields["exam.sitting.create"] = []string{"heldOn", "onScreen", "guard"}
+	fields["exam.sitting.update"] = []string{"heldOn", "onScreen", "guard"}
+	fields["exam.sitting.release"] = nil
+	fields["exam.sitting.extend"] = []string{"minutes"}
 	fields["exam.sitting.answer"] = []string{"pupils", "answers"}
 	fields["exam.sitting.send"] = []string{"pupils"}
 }
@@ -272,8 +279,8 @@ func learningFields(fields map[string][]string) {
 	fields["learning.plan.create"] = []string{"shared"}
 	fields["learning.plan.update"] = []string{"shared", "archived"}
 	fields["learning.schedule.update"] = []string{"meetings", "planned"}
-	fields["learning.assignment.create"] = []string{"classes", "dueOn"}
-	fields["learning.assignment.update"] = []string{"dueOn", "scored"}
+	fields["learning.assignment.create"] = []string{"classes", "dueOn", "onScreen"}
+	fields["learning.assignment.update"] = []string{"dueOn", "scored", "onScreen"}
 	fields["learning.assignment.record"] = []string{"pupils"}
 	fields["learning.assignment.send"] = []string{"pupils"}
 }
@@ -290,6 +297,51 @@ func affairsFields(fields map[string][]string) {
 	fields["affairs.club.update"] = []string{"archived"}
 	fields["affairs.club.members"] = []string{"members"}
 	fields["affairs.club.meeting"] = []string{"day", "members"}
+}
+
+// administrationFields keeps kinds, counts and states; names, texts, numbers and marks stay out.
+func administrationFields(fields map[string][]string) {
+	fields["administration.letter.create"] = []string{"kind"}
+	fields["administration.graduation.create"] = []string{"pupils"}
+	for _, op := range []string{"update", "submit", "return", "issue", "void", "diplomas"} {
+		fields["administration.letter."+op] = []string{"status"}
+		fields["administration.graduation."+op] = []string{"status", "pupils"}
+	}
+}
+
+// libraryFields keeps counts, days and states. Who reads what stays out.
+func libraryFields(fields map[string][]string) {
+	fields["library.book.create"] = []string{"copies"}
+	fields["library.book.update"] = []string{"copies", "lendable"}
+	fields["library.book.import"] = []string{"books", "copies", "skipped"}
+	fields["library.copy.update"] = []string{"status"}
+	fields["library.rules.update"] = []string{"pupilBooks", "pupilDays", "staffBooks", "staffDays"}
+	fields["library.loan.create"] = []string{"dueOn", "againstRules"}
+	fields["library.loan.renew"] = []string{"dueOn"}
+	fields["library.loan.end"] = []string{"status"}
+}
+
+// hrFields keeps states and days. What kind of leave somebody takes can be about their health, so it stays out.
+func hrFields(fields map[string][]string) {
+	fields["hr.employment.update"] = []string{"status"}
+	for _, op := range []string{"create", "update", "end"} {
+		fields["hr.contract."+op] = []string{"kind", "startsOn", "endsOn"}
+	}
+	for _, op := range []string{"create", "decide", "withdraw"} {
+		fields["hr.leave."+op] = []string{"status", "startsOn", "endsOn", "days"}
+	}
+	fields["hr.leave_rule.update"] = []string{"annualDays", "afterMonths"}
+}
+
+// payrollFields keeps months, states and counts. No amount of a person enters the trail.
+func payrollFields(fields map[string][]string) {
+	fields["payroll.component.create"] = []string{"kind"}
+	fields["payroll.component.update"] = []string{"archived"}
+	fields["payroll.setup.update"] = []string{"components"}
+	fields["payroll.rate.update"] = []string{"month"}
+	for _, op := range []string{"create", "rebuild", "adjust", "submit", "decide", "pay"} {
+		fields["payroll.run."+op] = []string{"month", "status"}
+	}
 }
 
 // preschoolFields keeps counts, days and ways; names of collectors, notes and observations stay out of the trail.

@@ -4,6 +4,8 @@ import { m } from "@cendekia/i18n/messages";
 import type { ReactNode } from "react";
 
 import { Letterhead, Paper } from "~/components/documents/paper";
+import { Picture } from "~/components/questions/files";
+import { Line as Written, Words } from "~/components/questions/words";
 
 import { passageSpan } from "../model/print";
 import { hasKey, keyWords, kindName, letter, matchesOf } from "../model/question";
@@ -60,7 +62,7 @@ export function QuestionPaper(props: SheetProps) {
       {paper.instructions && (
         <section className="mt-3">
           <h3 className="font-bold">{m.exm_instructions()}</h3>
-          <p className="whitespace-pre-line">{paper.instructions}</p>
+          <Words text={paper.instructions} />
         </section>
       )}
       <ol className="mt-4 flex flex-col gap-4">
@@ -70,7 +72,11 @@ export function QuestionPaper(props: SheetProps) {
             <div className="flex break-inside-avoid gap-2">
               <span className="w-7 shrink-0">{item.number}.</span>
               <div className="min-w-0 flex-1">
-                <p className="whitespace-pre-line">{item.question.text}</p>
+                <Words text={item.question.text} />
+                {item.question.picture && (
+                  <Picture media={item.question.picture} className="mt-2 max-h-64" />
+                )}
+                {item.question.audio && <p className="mt-1 italic">{m.exm_sound_played()}</p>}
                 <Asked question={item.question} />
               </div>
             </div>
@@ -85,6 +91,7 @@ export function QuestionPaper(props: SheetProps) {
 function Passage({ items, index }: { items: readonly ExamItem[]; index: number }) {
   const span = passageSpan(items, index);
   if (!span) return null;
+  const picture = items[index]?.question.passagePicture;
   return (
     <div className="mb-3">
       <p className="font-bold">
@@ -92,7 +99,8 @@ function Passage({ items, index }: { items: readonly ExamItem[]; index: number }
           ? m.exm_passage_one({ number: span.from })
           : m.exm_passage_many(span)}
       </p>
-      <p className="whitespace-pre-line">{items[index]?.question.passage}</p>
+      <Words text={items[index]?.question.passage ?? ""} />
+      {picture && <Picture media={picture} className="mt-2 max-h-72" />}
     </div>
   );
 }
@@ -102,10 +110,11 @@ function Asked({ question: { kind, options } }: { question: ExamQuestion }) {
   if (kind === "statement")
     return (
       <Ruled head={[m.exm_statement(), m.exm_true(), m.exm_false()]}>
-        {options.map(({ text }, i) => (
+        {options.map(({ text, picture }, i) => (
           <tr key={i}>
             <td className={cell}>
-              {i + 1}. {text}
+              {i + 1}. <Written text={text} />
+              {picture && <Picture media={picture} className="max-h-32" />}
             </td>
             <td className={`${cell} w-20 text-center`}>{tick}</td>
             <td className={`${cell} w-20 text-center`}>{tick}</td>
@@ -117,13 +126,14 @@ function Asked({ question: { kind, options } }: { question: ExamQuestion }) {
     const matches = matchesOf(options);
     return (
       <Ruled head={[m.exm_left_side(), m.exm_right_side()]}>
-        {options.map(({ text }, i) => (
+        {options.map(({ text, picture }, i) => (
           <tr key={i}>
             <td className={`${cell} w-1/2`}>
-              {i + 1}. {text}
+              {i + 1}. <Written text={text} />
+              {picture && <Picture media={picture} className="max-h-32" />}
             </td>
             <td className={cell}>
-              {letter(i)}. {matches[i]}
+              {letter(i)}. <Written text={matches[i] ?? ""} />
             </td>
           </tr>
         ))}
@@ -134,10 +144,13 @@ function Asked({ question: { kind, options } }: { question: ExamQuestion }) {
     <>
       {kind === "multiple" && <p className="italic">{m.exm_choose_all()}</p>}
       <ol className="mt-1">
-        {options.map(({ text }, i) => (
+        {options.map(({ text, picture }, i) => (
           <li key={i} className="flex gap-2">
             <span className="w-5 shrink-0">{letter(i)}.</span>
-            <span className="min-w-0 whitespace-pre-line">{text}</span>
+            <div className="min-w-0">
+              {text && <Words text={text} />}
+              {picture && <Picture media={picture} className="max-h-32" />}
+            </div>
           </li>
         ))}
       </ol>
@@ -238,10 +251,12 @@ export function KeyPaper(props: SheetProps) {
           <tr key={number} className="break-inside-avoid">
             <td className={`${cell} text-center`}>{number}</td>
             <td className={cell}>{kindName(question.kind)}</td>
-            <td className={cell}>{question.kind === "essay" ? "–" : keyWords(question)}</td>
+            <td className={cell}>
+              {question.kind === "essay" ? "–" : <Written text={keyWords(question)} />}
+            </td>
             <td className={`${cell} text-center`}>{most}</td>
-            <td className={`${cell} w-2/5 whitespace-pre-line`}>
-              {question.kind === "short" ? "" : question.guide}
+            <td className={`${cell} w-2/5`}>
+              {question.kind === "short" ? "" : <Words text={question.guide} />}
             </td>
           </tr>
         ))}

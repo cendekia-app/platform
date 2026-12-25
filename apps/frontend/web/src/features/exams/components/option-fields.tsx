@@ -6,7 +6,11 @@ import { Input } from "@cendekia/ui/components/input";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
 
+import { Line } from "~/components/questions/words";
+import { isRich } from "~/lib/rich-text";
+
 import { emptyOption, letter, linesOf, type Kind } from "../model/question";
+import { MediaButton, MediaField } from "./media-field";
 
 /** The lines under a question: options with their key, statements to judge, or pairs. */
 export function OptionFields({
@@ -44,6 +48,7 @@ export function OptionFields({
             <Input
               className="min-w-36 flex-1"
               aria-label={m.exm_line({ name })}
+              dir="auto"
               maxLength={1000}
               value={option.text}
               onChange={(event) => set(index, { text: event.target.value })}
@@ -53,6 +58,7 @@ export function OptionFields({
                 className="order-1 min-w-28 max-sm:ms-7 max-sm:basis-2/3 sm:order-none sm:flex-1"
                 aria-label={m.exm_line_match({ name })}
                 placeholder={m.exm_line_match_hint()}
+                dir="auto"
                 maxLength={200}
                 value={option.match ?? ""}
                 onChange={(event) => set(index, { match: event.target.value })}
@@ -70,6 +76,10 @@ export function OptionFields({
                 ]}
               />
             )}
+            <MediaButton
+              label={m.exm_line_picture({ name })}
+              onAdd={(picture) => set(index, { picture })}
+            />
             <Button
               variant="ghost"
               size="icon"
@@ -79,6 +89,19 @@ export function OptionFields({
             >
               <TrashIcon aria-hidden />
             </Button>
+            {isRich(option.text) && (
+              <p className="order-2 basis-full ps-7">
+                <Line text={option.text} />
+              </p>
+            )}
+            {option.picture && (
+              <div className="order-2 basis-full ps-7">
+                <MediaField
+                  media={option.picture}
+                  onChange={(picture) => set(index, { picture })}
+                />
+              </div>
+            )}
           </div>
         );
       })}

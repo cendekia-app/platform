@@ -1,0 +1,52 @@
+/**
+ * Keys of this browser that nobody can read out, not even this page: the browser only uses them. They live in IndexedDB,
+ * and as long as the page where a browser has none, such as a private window.
+ */
+type Kept = CryptoKey | CryptoKeyPair;
+
+const shelf = "keys";
+const pageOnly = new Map<string, Kept>();
+
+const asked = <T>(request: IDBRequest<T>) =>
+  new Promise<T>((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("IndexedDB"));
+  });
+
+async function store(mode: IDBTransactionMode) {
+  const opening = indexedDB.open("cendekia", 1);
+  opening.onupgradeneeded = () => opening.result.createObjectStore(shelf);
+  const base = await asked(opening);
+  const transaction = base.transaction(shelf, mode);
+  transaction.oncomplete = () => base.close();
+  return transaction.objectStore(shelf);
+}
+
+/** Returns the key of this name, made on first use. Two calls at once get the same one. */
+export async function keptKey<T extends Kept>(name: string, make: () => Promise<T>): Promise<T> {
+  const known = pageOnly.get(name);
+  if (known) return known as T;
+  const made = await make();
+  let key: Kept = made;
+  try {
+    const keys = await store("readwrite");
+    const before = await asked<Kept | undefined>(keys.get(name));
+    if (before) key = before;
+    else await asked(keys.put(made, name));
+  } catch {
+    /* Without IndexedDB the key lives as long as the page. */
+  }
+  const first = pageOnly.get(name) ?? key;
+  pageOnly.set(name, first);
+  return first as T;
+}
+
+/** What was locked with these keys can never be opened again. */
+export async function forgetKeys() {
+  pageOnly.clear();
+  try {
+    await asked((await store("readwrite")).clear());
+  } catch {
+    /* There was nothing to forget. */
+  }
+}

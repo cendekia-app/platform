@@ -13,6 +13,7 @@ import { useState } from "react";
 import { errorMessage } from "~/api/errors";
 import { ListState, Pager } from "~/components/directory/directory-card";
 import { LeaveGuard } from "~/components/flow/leave-guard";
+import { QuestionFiles } from "~/components/questions/files";
 import { PickUnit } from "~/components/states/pick-unit";
 import { useUnitParameter } from "~/hooks";
 import { useHeld } from "~/hooks/use-held";
@@ -43,7 +44,7 @@ export function PapersPage({ unit: scope, can }: Props) {
   if (!unit) return <PickUnit title={m.exm_papers()} />;
   const shared = { unit, lessons, can };
   return (
-    <>
+    <QuestionFiles key={unit} scope={unit} load={(file) => examApi.file(unit, file)}>
       <LeaveGuard
         active={!!page.held}
         moved={page.moved}
@@ -74,7 +75,7 @@ export function PapersPage({ unit: scope, can }: Props) {
       ) : (
         <Papers key={unit} {...shared} onOpen={(id) => void ask({ ujian: id })} />
       )}
-    </>
+    </QuestionFiles>
   );
 }
 

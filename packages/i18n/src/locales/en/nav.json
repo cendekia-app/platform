@@ -109,7 +109,6 @@
   "nav_e_diploma": "e-Diploma",
   "nav_early_warnings": "Early Warnings",
   "nav_education_report": "Education Report",
-  "nav_employment_contracts": "Employment Contracts",
   "nav_exam_schedule": "Exam Schedule",
   "nav_exams": "Exams",
   "nav_exits": "Exits",
@@ -185,7 +184,6 @@
   "nav_partnership": "Partnership",
   "nav_partnerships": "Partnerships",
   "nav_passbook": "Passbook",
-  "nav_pay_components": "Pay Components",
   "nav_payments": "Payments",
   "nav_payroll": "Payroll",
   "nav_payroll_runs": "Payroll Runs",
@@ -295,5 +293,6 @@
   "nav_vocational": "Vocational",
   "nav_vocational_placements": "Internships",
   "nav_vocational_partners": "Partners",
-  "nav_vocational_tests": "Competency Tests"
+  "nav_vocational_tests": "Competency Tests",
+  "nav_pay_setup": "Pay Setup"
 }

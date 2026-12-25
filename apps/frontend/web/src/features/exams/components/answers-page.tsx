@@ -6,9 +6,10 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
+import { Segmented } from "@cendekia/ui/components/segmented";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { ArrowUpTrayIcon } from "@heroicons/react/20/solid";
-import { PaperPlaneTiltIcon } from "@phosphor-icons/react";
+import { PaperPlaneTiltIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
@@ -20,17 +21,23 @@ import { BackTitle } from "~/components/page/back-title";
 import { LoadingPage } from "~/components/page/loading-page";
 import type { Lessons } from "~/hooks/use-lessons";
 import { useMediaQuery } from "~/hooks/use-media-query";
+import { useUnitZone } from "~/hooks/use-unit-zone";
 
 import { examApi, keys } from "../hooks/exam-api";
 import { useAnswers, type Answers } from "../hooks/use-answers";
 import { missingCount } from "../model/answers";
 import { answerTable } from "../model/export";
 import { sittingState, type ExamAccess } from "../model/paper";
+import { textItems } from "../model/progress";
+import { AlikeView } from "./alike-view";
 import { AnswerList } from "./answer-list";
 import { AnswerTable } from "./answer-table";
-import { SittingBadge } from "./class-list";
+import { ScreenTag, SittingBadge } from "./class-list";
 import { ImportSheet } from "./import-sheet";
+import { ProgressView } from "./progress-view";
 import { SendSheet } from "./send-sheet";
+import { ArrangeForm } from "./sitting-form";
+import { TextsView } from "./texts-view";
 
 type Props = {
   unit: string;
@@ -57,11 +64,17 @@ export function AnswersPage(props: Props) {
   );
 }
 
-type Asking = "import" | "send" | "short" | "discard";
+type Asking = "import" | "send" | "short" | "discard" | "arrange";
+type View = "progress" | "answers" | "texts" | "alike";
 
 function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamSitting }) {
   const answers = useAnswers(unit, sitting);
   const [asking, ask] = useState<Asking>();
+  const zone = useUnitZone(unit);
+  const { screen } = sitting;
+  const [view, setView] = useState<View>(() =>
+    screen && Date.now() < Date.parse(screen.closesAt) ? "progress" : "answers",
+  );
   const { paper, items: pupils } = sitting;
   const editable = can.result && sitting.mine;
   const dirty = answers.work.changes > 0;
@@ -73,12 +86,15 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
 
   const missing = pupils.filter(({ complete }) => !complete).length;
   const close = () => ask(undefined);
-  const send = editable && pupils.length > 0 && !(sitting.sentAt && sitting.sentCurrent) && (
-    <Button variant="primary" disabled={dirty} onClick={() => ask(missing ? "short" : "send")}>
-      <PaperPlaneTiltIcon aria-hidden />
-      {sitting.sentAt ? m.exm_send_again() : m.exm_send()}
-    </Button>
-  );
+  const send = editable &&
+    view !== "progress" &&
+    pupils.length > 0 &&
+    !(sitting.sentAt && sitting.sentCurrent) && (
+      <Button variant="primary" disabled={dirty} onClick={() => ask(missing ? "short" : "send")}>
+        <PaperPlaneTiltIcon aria-hidden />
+        {sitting.sentAt ? m.exm_send_again() : m.exm_send()}
+      </Button>
+    );
   return (
     <Page className="wrap-anywhere">
       <PageHeader
@@ -90,15 +106,22 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
         meta={[
           <SittingBadge key="state" state={sittingState(sitting)} />,
           formatDate(new Date(sitting.heldOn)),
-        ]}
+          screen && <ScreenTag key="screen" />,
+        ].filter(Boolean)}
         actions={
           <>
             {editable && sitting.started === 0 && !dirty && (
-              <Button variant="ghost" onClick={() => ask("discard")}>
-                {m.exm_take_back()}
-              </Button>
+              <>
+                <Button variant="ghost" onClick={() => ask("discard")}>
+                  {m.exm_take_back()}
+                </Button>
+                <Button onClick={() => ask("arrange")}>
+                  <PencilSimpleIcon aria-hidden />
+                  {m.exm_arrange()}
+                </Button>
+              </>
             )}
-            {editable && (
+            {editable && !screen && (
               <Button onClick={() => ask("import")}>
                 <ArrowUpTrayIcon aria-hidden />
                 {m.kit_import()}
@@ -113,7 +136,38 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
         }
       />
       <Block className="flex flex-1 flex-col gap-3">
-        <Entry sitting={sitting} answers={answers} editable={editable} />
+        {screen && (
+          <Segmented
+            className="self-start"
+            label={m.exm_views()}
+            value={view}
+            onChange={(next) => {
+              setView(next);
+              // Pupils go on while the page is open; what a teacher typed is never replaced.
+              if (!dirty) answers.reload();
+            }}
+            options={[
+              { value: "progress", label: m.exm_view_progress() },
+              { value: "answers", label: m.exm_answers() },
+              ...(textItems(sitting).length
+                ? [{ value: "texts" as const, label: m.exm_view_texts() }]
+                : []),
+              ...(can.result ? [{ value: "alike" as const, label: m.exm_view_alike() }] : []),
+            ]}
+          />
+        )}
+        {screen && view === "progress" && (
+          <ProgressView
+            {...{ unit, screen, zone, editable }}
+            sitting={sitting.id}
+            started={sitting.started}
+            onMoved={() => !dirty && answers.reload()}
+            onExtended={answers.reload}
+          />
+        )}
+        {(!screen || view === "answers") && <Entry {...{ sitting, answers, editable }} />}
+        {screen && view === "texts" && <TextsView {...{ sitting, answers, editable }} />}
+        {screen && view === "alike" && <AlikeView sitting={sitting} />}
         {editable && dirty && <SaveBar work={answers.work} action={m.exm_answers_save()} />}
       </Block>
       {send && !dirty && <ActionDock>{send}</ActionDock>}
@@ -125,6 +179,23 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
             close();
           }}
           onClose={close}
+        />
+      )}
+      {asking === "arrange" && (
+        <ArrangeForm
+          {...{ unit, zone, sitting }}
+          screens={can.screens}
+          locks={can.locks}
+          onSaved={(next) => {
+            answers.replace(next);
+            setView(next.screen ? "progress" : "answers");
+            close();
+            toast.success(m.exm_arranged());
+          }}
+          onClose={() => {
+            close();
+            answers.reload();
+          }}
         />
       )}
       {asking === "short" && (

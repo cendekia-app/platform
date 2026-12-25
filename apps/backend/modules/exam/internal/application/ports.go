@@ -39,6 +39,10 @@ type School interface {
 	// Pupils lists a class by name.
 	Pupils(ctx context.Context, class value.ID, on value.Date) ([]Pupil, error)
 	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
+	// OnScreen refuses a unit whose pupils cannot take an exam on screen.
+	OnScreen(ctx context.Context) error
+	// LockedBrowser refuses a unit that does not use one.
+	LockedBrowser(ctx context.Context) error
 	// Send returns how many marks the grade book took.
 	Send(ctx context.Context, m Marks) (int, error)
 	// Seen records that the caller read these pupils' answers.
@@ -90,6 +94,11 @@ type Session interface {
 	QuestionsByKey(ctx context.Context, author value.ID, key string) ([]d.Question, error)
 	SaveQuestion(ctx context.Context, q d.Question) error
 
+	// AddFile keeps the ID the file already has when the author sent the same bytes before.
+	AddFile(ctx context.Context, author value.ID, f *d.File) error
+	File(ctx context.Context, id value.ID) (d.File, error)
+	FileTypes(ctx context.Context, ids []value.ID) (map[value.ID]string, error)
+
 	// Papers come without their items.
 	Papers(ctx context.Context, f PaperFilter) ([]d.Paper, error)
 	AddPaper(ctx context.Context, p d.Paper, key string) (bool, error)
@@ -110,6 +119,15 @@ type Session interface {
 	SaveSitting(ctx context.Context, s *d.Sitting) error
 	Results(ctx context.Context, sitting value.ID) (map[value.ID]d.Result, error)
 	SaveResults(ctx context.Context, sitting value.ID, changes []PupilAnswers) error
+	// Seats lists who took the exam on screen, with their answers when asked for.
+	Seats(ctx context.Context, sitting value.ID, answers bool) (map[value.ID]d.Seat, error)
+	// Extend moves the end of a pupil by minutes from the later of now and their end, and opens what was handed in.
+	Extend(ctx context.Context, sitting, student value.ID, minutes int32) error
+	// Release reports false when the exam of the pupil is not locked.
+	Release(ctx context.Context, sitting, student value.ID) (bool, error)
+	// Events of one pupil, the newest first.
+	Events(ctx context.Context, sitting, student value.ID) ([]d.SeatEvent, error)
+	SaveMarks(ctx context.Context, sitting value.ID, marks map[value.ID]int32) error
 	Record(ctx context.Context, c Change) error
 }
 
@@ -118,8 +136,9 @@ type Store interface {
 }
 
 type Service struct {
-	School School
-	Store  Store
+	School  School
+	Store   Store
+	Browser d.LockedBrowser
 }
 
 // teaches lists the subjects the caller teaches now.

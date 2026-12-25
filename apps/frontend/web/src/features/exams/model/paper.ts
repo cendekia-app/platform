@@ -1,7 +1,7 @@
 import type { ExamItem, ExamPaper, ExamPick, ExamSittingLine } from "@cendekia/api-client/exam";
 
-/** Whether the person may write exams, and record results. */
-export type ExamAccess = { paper: boolean; result: boolean };
+/** Whether the person may write exams and record results, and whether pupils may take exams on screen. */
+export type ExamAccess = { paper: boolean; result: boolean; screens: boolean; locks: boolean };
 
 export type Direction = "up" | "down";
 

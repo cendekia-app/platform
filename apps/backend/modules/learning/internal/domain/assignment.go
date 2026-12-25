@@ -3,6 +3,7 @@ package domain
 import (
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
@@ -21,6 +22,7 @@ type Assignment struct {
 	Title, Topic, Instructions    string
 	GivenOn, DueOn                value.Date
 	Scored                        bool
+	OnScreen                      bool // pupils may hand in on screen
 	CreatedAt                     time.Time
 	Version                       int32
 	SentVersion                   *int32
@@ -50,11 +52,50 @@ type Work struct {
 	Student value.ID
 	State   string
 	Score   *int32
+	Note    string // for the pupil
+}
+
+const (
+	longestAnswer = 10000
+	longestNote   = 500
+)
+
+// Answer is the text a pupil handed in on screen.
+type Answer struct {
+	Text string
+	At   time.Time
+}
+
+func NewAnswer(text string, at time.Time) (Answer, error) {
+	text = strings.TrimSpace(strings.ReplaceAll(text, "\r\n", "\n"))
+	switch {
+	case text == "":
+		return Answer{}, &FieldError{"body.text", "Tulis jawabannya dulu"}
+	case utf8.RuneCountInString(text) > longestAnswer:
+		return Answer{}, &FieldError{"body.text", "Jawaban paling panjang 10.000 huruf"}
+	}
+	return Answer{Text: text, At: at}, nil
+}
+
+// Standing is what the teacher recorded or, before that, what follows from the work that came in on screen.
+func (a Assignment) Standing(w Work, sent *Answer) Work {
+	if w.State != "" || sent == nil {
+		return w
+	}
+	w.State = HandedIn
+	if value.DayOf(sent.At).After(a.DueOn) {
+		w.State = Late
+	}
+	return w
 }
 
 // Accept checks a record against the assignment.
 func (a Assignment) Accept(w Work) error {
 	switch {
+	case w.Note != "" && w.State == "":
+		return &FieldError{"body.items", "Pilih status pengumpulan untuk murid yang diberi catatan"}
+	case utf8.RuneCountInString(w.Note) > longestNote:
+		return &FieldError{"body.items", "Catatan paling panjang 500 huruf"}
 	case w.Score == nil:
 		return nil
 	case !a.Scored:

@@ -36,6 +36,7 @@ import {
   type ChildPlanAnswer,
   listChildPlans,
 } from "@cendekia/api-client/inclusive";
+import { handInAssignment, listChildAssignments } from "@cendekia/api-client/learning";
 import {
   createChildCollector,
   getChildPickup,
@@ -307,6 +308,20 @@ export const childReportCardsQuery = (child: string) =>
         return result.data;
       }),
   });
+
+export const childTasksQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "tasks"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildAssignments(about(child));
+        if (result.status !== 200) throw new Error("listChildAssignments");
+        return result.data;
+      }),
+  });
+
+export const handIn = (child: string, task: string, text: string) =>
+  ok(handInAssignment(task, { text }, about(child)));
 
 /** Asks again while the page is open, so an answer appears without a reload. */
 const askAgain = 30_000;

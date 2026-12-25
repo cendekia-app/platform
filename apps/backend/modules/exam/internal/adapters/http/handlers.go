@@ -29,6 +29,12 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrState:         app.Refusal(409, "exam-state", "Status ujian sudah berubah"),
 	domain.ErrEmpty:         app.Refusal(422, "exam-empty", "Tambahkan soal lebih dulu"),
 	domain.ErrHasAnswers:    app.Refusal(409, "exam-has-answers", "Jawaban murid sudah dicatat"),
+	domain.ErrCode:          app.Refusal(422, "exam-code", "Kode ujian tidak cocok"),
+	domain.ErrClosed:        app.Refusal(409, "exam-closed", "Ujian ini sedang tidak dibuka"),
+	domain.ErrBrowser:       app.Refusal(409, "exam-browser", "Ujian ini hanya bisa dikerjakan di Safe Exam Browser"),
+	domain.ErrHeld:          app.Refusal(409, "exam-held", "Ujian dikunci. Panggil guru untuk melanjutkan"),
+	domain.ErrMoved:         app.Refusal(409, "exam-moved", "Ujian ini dilanjutkan di perangkat lain"),
+	domain.ErrDevice:        app.Refusal(422, "exam-device", "Perangkat ini tidak bisa dikenali. Muat ulang halaman"),
 	domain.ErrKeyReused:     app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
 	grading.ErrLocked:       app.Refusal(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
 	grading.ErrReportLocked: app.Refusal(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
@@ -127,6 +133,28 @@ func (h Handler) addQuestions(ctx context.Context, in *addQuestionsInput) (*app.
 		return nil, err
 	}
 	return app.Created(out, replay), nil
+}
+
+func (h Handler) addFile(ctx context.Context, in *addFileInput) (*app.CreatedBody[ExamFileLine], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	file, err := h.service.AddFile(ctx, in.Body.Data)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Created(ExamFileLine{ID: file.ID, MediaType: file.Type}, false), nil
+}
+
+func (h Handler) getFile(ctx context.Context, in *filePath) (*app.PrivateBody[ExamFile], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	file, err := h.service.File(ctx, in.File)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Private(ExamFile{ExamFileLine: ExamFileLine{ID: file.ID, MediaType: file.Type}, Data: file.Bytes}), nil
 }
 
 func (h Handler) saveQuestion(ctx context.Context, in *saveQuestionInput) (*app.PrivateBody[ExamQuestion], error) {
@@ -241,7 +269,7 @@ func (h Handler) addSitting(ctx context.Context, in *addSittingInput) (*app.Crea
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	s, replay, err := h.service.AddSitting(ctx, in.ID, in.Body.TeachingID, in.Body.SemesterID, in.Body.HeldOn)
+	s, replay, err := h.service.AddSitting(ctx, domain.Sitting{Paper: in.ID, Teaching: in.Body.TeachingID, Semester: in.Body.SemesterID, HeldOn: in.Body.HeldOn, Screen: in.Body.onScreen()})
 	if err != nil {
 		return nil, problem(err)
 	}
@@ -257,6 +285,65 @@ func (h Handler) getSitting(ctx context.Context, in *SittingPath) (*app.PrivateB
 		return nil, problem(err)
 	}
 	return app.Private(sittingBody(s)), nil
+}
+
+func (h Handler) arrange(ctx context.Context, in *arrangeInput) (*app.PrivateBody[ExamSitting], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	s, err := h.service.Arrange(ctx, in.ID, in.Version(), in.Body.HeldOn, in.Body.onScreen())
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Private(sittingBody(s)), nil
+}
+
+func (h Handler) progress(ctx context.Context, in *SittingPath) (*app.PrivateBody[ExamProgress], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	s, err := h.service.Progress(ctx, in.ID)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Private(progressBody(s)), nil
+}
+
+func (h Handler) extend(ctx context.Context, in *extendInput) (*app.PrivateBody[ExamProgress], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	s, err := h.service.Extend(ctx, in.ID, in.Version(), in.Body.StudentID, in.Body.Minutes)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Private(progressBody(s)), nil
+}
+
+func (h Handler) release(ctx context.Context, in *releaseInput) (*app.PrivateBody[ExamProgress], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	s, err := h.service.Release(ctx, in.ID, in.Body.StudentID)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Private(progressBody(s)), nil
+}
+
+func (h Handler) events(ctx context.Context, in *seatInput) (*app.PrivateBody[ExamSeatEvents], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	found, err := h.service.Events(ctx, in.ID, in.Student)
+	if err != nil {
+		return nil, problem(err)
+	}
+	out := ExamSeatEvents{Items: make([]ExamSeatEvent, len(found))}
+	for i, e := range found {
+		out.Items[i] = ExamSeatEvent{ID: e.ID, Kind: e.Kind, Seconds: e.Seconds, HappenedAt: e.HappenedAt}
+	}
+	return app.Private(out), nil
 }
 
 func (h Handler) discardSitting(ctx context.Context, in *moveSittingInput) (*noContent, error) {
@@ -307,4 +394,15 @@ func (h Handler) analysis(ctx context.Context, in *analysisInput) (*app.PrivateB
 		return nil, problem(err)
 	}
 	return app.Private(analysisBody(f)), nil
+}
+
+func (h Handler) browserFile(ctx context.Context, _ *struct{}) (*app.PrivateBody[ExamBrowserFile], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	file, err := h.service.BrowserFile(ctx)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Private(ExamBrowserFile{File: file}), nil
 }

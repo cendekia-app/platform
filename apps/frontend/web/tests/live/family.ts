@@ -105,3 +105,41 @@ export async function openMail(browser: Browser, role: Role, email: string, widt
   const { link } = (await answer.json()) as { link: string };
   return { page, link };
 }
+
+/** Every pupil of the seeded school is born on this day. */
+const born = "04032016";
+
+/** The student has their account: the office notes the consent when it is missing and invites them. */
+export async function letStudentIn(browser: Browser, role: Role, child: string, width: number) {
+  const unit = school().units[0];
+  const office = await asRole(browser, "operator", { width: 1280 });
+  office.setDefaultTimeout(15_000);
+  const main = office.getByRole("main");
+  const card = office.locator('[data-slot="card"]').filter({ hasText: "Akun siswa" });
+  const open = async () => {
+    await office.goto(`/people-data/students?unit=${unit}`);
+    await main.getByRole("textbox").first().fill(child);
+    await main.getByRole("button", { name: new RegExp(child) }).click();
+  };
+  await open();
+  const consent = card.getByRole("link", { name: "Catat persetujuan" });
+  const invite = card.getByRole("button", { name: "Undang siswa" });
+  await expect(consent.or(invite)).toBeVisible();
+  if (await consent.isVisible()) {
+    await consent.click();
+    await recordConsent(office, child, "Akun siswa");
+    await open();
+  }
+  await invite.click();
+  const email = `${role}@example.test`;
+  await office.getByRole("dialog").getByLabel("Email siswa").fill(email);
+  await office.getByRole("dialog").getByRole("button", { name: "Kirim undangan" }).click();
+  await expect(card).toContainText("Menunggu");
+  await office.context().close();
+  const { page, link } = await openMail(browser, role, email, width);
+  await page.goto(link);
+  await page.getByLabel("Tanggal lahir").pressSequentially(born);
+  await page.getByRole("button", { name: "Buka data saya" }).click();
+  await expect(page).toHaveURL(/\/my-children$/);
+  return page;
+}

@@ -172,7 +172,7 @@ func (s *Service) change(ctx context.Context, id value.ID, version int32, action
 		if err := tx.SaveGraduation(ctx, g); err != nil {
 			return err
 		}
-		return tx.Record(ctx, Change{Action: "administration.graduation." + action, Target: graduationTarget, ID: id, Fields: map[string]any{"state": string(g.State), "pupils": len(g.Pupils)}})
+		return tx.Record(ctx, Change{Action: "administration.graduation." + action, Target: graduationTarget, ID: id, Fields: map[string]any{"status": string(g.State), "pupils": len(g.Pupils)}})
 	}); err != nil {
 		return g, err
 	}

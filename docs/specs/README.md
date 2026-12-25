@@ -50,6 +50,11 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0041   | [Lesson plans, materials and assignments](0041-lesson-plans-and-assignments.md)                | v0.7.0         | EP-46                      | Adopted  |
 | 0042   | [Student affairs](0042-student-affairs.md)                                                     | v0.7.0         | EP-47                      | Adopted  |
 | 0043   | [School administration](0043-school-administration.md)                                         | v0.7.0         | EP-48                      | Adopted  |
+| 0044   | [School library](0044-school-library.md)                                                       | v0.7.0         | EP-49                      | Adopted  |
+| 0045   | [HR: employment records, contracts and leave](0045-hr-staff-records-and-leave.md)              | v0.8.0         | EP-55                      | Adopted  |
+| 0046   | [Payroll: monthly pay, PPh 21, BPJS and payslips](0046-payroll.md)                             | v0.8.0         | EP-56                      | Adopted  |
+| 0047   | [Assignments and exams on screen](0047-assignments-and-exams-on-screen.md)                     | v0.7.0         | EP-45, EP-46               | Adopted  |
+| 0048   | [The exam room and exam integrity](0048-exam-room-and-exam-integrity.md)                       | v0.7.0         | EP-45                      | Adopted  |
 | 0050   | [School data copy](0050-school-data-copy.md)                                                   | v0.3.0         | EP-34                      | Adopted  |
 | 0051   | [Subscription invoices](0051-subscription-invoices.md)                                         | v0.3.0         | EP-25                      | Adopted  |
 | 0052   | [A school signs up](0052-school-sign-up.md)                                                    | v0.3.0         | EP-24                      | Adopted  |

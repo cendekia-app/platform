@@ -19,8 +19,11 @@ import { demoFoundationHandlers } from "./demo/foundation";
 import { demoGovernanceHandlers } from "./demo/governance";
 import { demoGradingHandlers } from "./demo/grading";
 import { demoGuardianHandlers } from "./demo/guardians";
+import { demoHrHandlers } from "./demo/hr";
 import { demoLearningHandlers } from "./demo/learning";
+import { demoLibraryHandlers } from "./demo/library";
 import { demoPayoutHandlers } from "./demo/payouts";
+import { demoPayrollHandlers } from "./demo/payroll";
 import { demoPrivacyHandlers } from "./demo/privacy";
 import { demoProfileHandlers } from "./demo/profile";
 import { demoQualityHandlers } from "./demo/quality";
@@ -50,6 +53,9 @@ export const handlers = [
   ...demoAdministrationHandlers,
   ...demoAffairsHandlers,
   ...demoLearningHandlers,
+  ...demoLibraryHandlers,
+  ...demoHrHandlers,
+  ...demoPayrollHandlers,
   ...demoGuardianHandlers,
   ...demoStudentHandlers,
   ...demoProfileHandlers,

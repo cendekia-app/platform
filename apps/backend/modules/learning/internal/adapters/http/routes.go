@@ -1,4 +1,4 @@
-// Package http binds lesson plans and assignments to unit-scoped requests.
+// Package http binds lesson plans and assignments to requests of a unit and of a family.
 package http
 
 import (
@@ -10,10 +10,15 @@ import (
 )
 
 // Handler serves lesson plans and assignments. It has no service until the module has a database.
-type Handler struct{ service *application.Service }
+type Handler struct {
+	service *application.Service
+	family  *application.Family
+}
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service) Handler { return Handler{service: s} }
+func NewHandler(s *application.Service, f *application.Family) Handler {
+	return Handler{service: s, family: f}
+}
 
 type PlanPath struct {
 	ID value.ID `path:"planId" format:"uuid" maxLength:"36" doc:"Lesson plan ID."`
@@ -96,6 +101,7 @@ func body(what string) *huma.RequestBody { return &huma.RequestBody{Description:
 func (h Handler) contracts(c app.Contracts) {
 	h.planContracts(c)
 	h.assignmentContracts(c)
+	h.familyContracts(c)
 }
 
 func (h Handler) planContracts(c app.Contracts) {
@@ -135,7 +141,7 @@ func (h Handler) assignmentContracts(c app.Contracts) {
 	}, h.getAssignment)
 	app.Handle[saveAssignmentInput, app.PrivateBody[Assignment]](c, "unit", "learning.assignment.update", huma.Operation{
 		OperationID: "updateAssignment", Method: "PUT", Path: one, Summary: "Change an assignment", RequestBody: body("The whole text."),
-		Description: "An assignment with scores stays scored." + always + ", version-conflict, learning-has-work.", Errors: []int{409, 412, 428},
+		Description: "An assignment with scores stays scored, and one with work from the screen stays on screen." + always + ", version-conflict, learning-has-work.", Errors: []int{409, 412, 428},
 	}, h.saveAssignment)
 	app.Handle[moveAssignmentInput, noContent](c, "unit", "learning.assignment.update", huma.Operation{
 		OperationID: "discardAssignment", Method: "POST", Path: one + "/discard", Summary: "Take an assignment back", DefaultStatus: 204,

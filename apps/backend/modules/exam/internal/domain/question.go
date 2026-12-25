@@ -24,13 +24,17 @@ type Option struct {
 	Text    string `json:"text"`
 	Correct bool   `json:"correct,omitempty"`
 	Match   string `json:"match,omitempty"`
+	Picture *Media `json:"picture,omitempty"`
 }
 
 // Content is what a pupil reads together with its key.
 type Content struct {
-	Passage string   `json:"passage,omitempty"`
-	Text    string   `json:"text"`
-	Options []Option `json:"options,omitempty"`
+	Passage        string   `json:"passage,omitempty"`
+	PassagePicture *Media   `json:"passagePicture,omitempty"`
+	Text           string   `json:"text"`
+	Picture        *Media   `json:"picture,omitempty"`
+	Audio          *Media   `json:"audio,omitempty"`
+	Options        []Option `json:"options,omitempty"`
 	// Guide is the answer of a short question, how to mark an essay, or why the key is right.
 	Guide string `json:"guide,omitempty"`
 }
@@ -63,11 +67,19 @@ func (q Question) Clean() (Question, error) {
 	if c.Text == "" {
 		return q, &FieldError{"text", "Isi pertanyaannya"}
 	}
+	for field, x := range map[string]*Media{"passage": c.PassagePicture, "text": c.Picture, "audio": c.Audio} {
+		if err := x.clean(field); err != nil {
+			return q, err
+		}
+	}
 	var options []Option // nil without options, as it is read back
 	right := 0
 	for _, o := range c.Options {
 		o.Text, o.Match = text(o.Text), line(o.Match)
-		if o.Text == "" {
+		if err := o.Picture.clean("options"); err != nil {
+			return q, err
+		}
+		if o.Text == "" && o.Picture == nil {
 			return q, &FieldError{"options", "Isi setiap pilihan atau pernyataan"}
 		}
 		if q.Kind != Match {
@@ -112,7 +124,12 @@ func checkChoice(kind string, options []Option, right int) error {
 		return &FieldError{"options", "Tandai satu jawaban benar"}
 	case right == 0:
 		return &FieldError{"options", "Tandai jawaban yang benar"}
-	case repeats(options, func(o Option) string { return o.Text }):
+	case repeats(options, func(o Option) string {
+		if o.Picture != nil {
+			return o.Text + "\n" + o.Picture.File.String()
+		}
+		return o.Text
+	}):
 		return &FieldError{"options", "Ada pilihan yang sama"}
 	}
 	return nil

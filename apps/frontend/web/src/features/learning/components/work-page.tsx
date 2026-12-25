@@ -5,6 +5,7 @@ import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
+import { Tag } from "@cendekia/ui/components/tag";
 import { ArrowUpTrayIcon } from "@heroicons/react/20/solid";
 import { PaperPlaneTiltIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
@@ -31,6 +32,7 @@ type Props = {
   unit: string;
   id: string;
   canWrite: boolean;
+  screens: boolean;
   onDirty: (dirty: boolean) => void;
   onBack: () => void;
 };
@@ -58,7 +60,14 @@ export function WorkPage(props: Props) {
 
 type Asking = "edit" | "import" | "send" | "short" | "discard";
 
-function Work({ unit, assignment, canWrite, onDirty, onBack }: Props & { assignment: Assignment }) {
+function Work({
+  unit,
+  assignment,
+  canWrite,
+  screens,
+  onDirty,
+  onBack,
+}: Props & { assignment: Assignment }) {
   const work = useWork(unit, assignment);
   const [asking, ask] = useState<Asking>();
   const { title, topic, instructions, classGroupName, dueOn, items, scored } = assignment;
@@ -102,7 +111,8 @@ function Work({ unit, assignment, canWrite, onDirty, onBack }: Props & { assignm
         meta={[
           <AssignmentState key="state" line={assignment} />,
           m.lrn_due({ day: formatDate(new Date(dueOn)) }),
-        ]}
+          assignment.onScreen && <Tag key="screen">{m.exm_screen()}</Tag>,
+        ].filter(Boolean)}
         actions={
           <>
             {editable && untouched && !dirty && (
@@ -146,6 +156,7 @@ function Work({ unit, assignment, canWrite, onDirty, onBack }: Props & { assignm
           title={m.lrn_work_edit()}
           submit={m.lrn_work_edit_save()}
           text={assignment}
+          screens={screens}
           send={(_, text) => learningApi.saveAssignment(unit, assignment, text)}
           onSaved={saved}
           onClose={() => {

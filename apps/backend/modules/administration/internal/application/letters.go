@@ -146,7 +146,7 @@ func (s *Service) changeLetter(ctx context.Context, me Person, id value.ID, vers
 		if err := tx.SaveLetter(ctx, l); err != nil {
 			return err
 		}
-		return tx.Record(ctx, Change{Action: "administration.letter." + action, Target: letterTarget, ID: id, Fields: map[string]any{"state": string(l.State)}})
+		return tx.Record(ctx, Change{Action: "administration.letter." + action, Target: letterTarget, ID: id, Fields: map[string]any{"status": string(l.State)}})
 	})
 	if err != nil {
 		return l, err

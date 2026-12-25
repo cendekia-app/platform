@@ -6,6 +6,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card, CardFooter } from "@cendekia/ui/components/card";
 import { DataList } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Tag } from "@cendekia/ui/components/tag";
 import { PlusIcon, UsersThreeIcon } from "@phosphor-icons/react";
 
 import { sittingState, type SittingState } from "../model/paper";
@@ -21,6 +22,8 @@ export function SittingBadge({ state }: { state: SittingState }) {
   const { tone, label } = states[state];
   return <Badge tone={tone}>{label()}</Badge>;
 }
+
+export const ScreenTag = () => <Tag>{m.exm_screen()}</Tag>;
 
 /** The classes that take the exam; each opens its answers. */
 export function ClassList({
@@ -55,7 +58,10 @@ export function ClassList({
           key: sitting.id,
           onClick: () => onOpen(sitting.id),
           cells: [
-            sitting.classGroupName,
+            <span key="class" className="flex min-w-0 flex-wrap items-center gap-2">
+              {sitting.classGroupName}
+              {sitting.screen && <ScreenTag />}
+            </span>,
             formatDate(new Date(sitting.heldOn)),
             m.exm_pupils({ count: formatNumber(sitting.started) }),
             <SittingBadge key="state" state={sittingState(sitting)} />,

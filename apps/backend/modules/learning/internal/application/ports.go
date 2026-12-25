@@ -40,6 +40,8 @@ type School interface {
 	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
 	// Send returns how many marks the grade book took.
 	Send(ctx context.Context, m Marks) (int, error)
+	// OnScreen refuses a unit whose pupils cannot hand in on screen.
+	OnScreen(ctx context.Context) error
 	// Seen records that the caller read these pupils' work.
 	Seen(ctx context.Context, operation, target string, pupils []value.ID) error
 }
@@ -110,6 +112,8 @@ type Session interface {
 	SaveAssignment(ctx context.Context, a *d.Assignment) error
 	RemoveAssignment(ctx context.Context, id value.ID) error
 	Work(ctx context.Context, assignment value.ID) (map[value.ID]d.Work, error)
+	// Answers lists what pupils handed in on screen.
+	Answers(ctx context.Context, assignment value.ID) (map[value.ID]d.Answer, error)
 	// SaveWork replaces the records of these pupils; an empty state removes one.
 	SaveWork(ctx context.Context, assignment value.ID, rows []d.Work) error
 	Record(ctx context.Context, c Change) error

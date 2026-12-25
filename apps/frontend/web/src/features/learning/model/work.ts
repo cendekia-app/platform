@@ -20,14 +20,15 @@ const names: Record<State, () => string> = {
 export const states = Object.keys(names) as State[];
 export const stateName = (state: State) => names[state]();
 
-/** What the teacher sees for one pupil: the state and the score as typed. */
-export type Draft = { state?: State; score: string };
+/** What the teacher sees for one pupil: the state, and the score and the note as typed. */
+export type Draft = { state?: State; score: string; note?: string };
 /** Only pupils whose record differs from what is saved. */
 export type Drafts = Readonly<Record<string, Draft>>;
 
-const saved = ({ state, score }: AssignmentPupil): Draft => ({
+const saved = ({ state, score, note }: AssignmentPupil): Draft => ({
   ...(state ? { state } : {}),
   score: score === undefined ? "" : String(score),
+  ...(note ? { note } : {}),
 });
 export const shown = (pupil: AssignmentPupil, drafts: Drafts) =>
   drafts[pupil.studentId] ?? saved(pupil);
@@ -35,24 +36,27 @@ export const shown = (pupil: AssignmentPupil, drafts: Drafts) =>
 function put(drafts: Drafts, pupil: AssignmentPupil, next: Draft): Drafts {
   const now = saved(pupil);
   const { [pupil.studentId]: _, ...others } = drafts;
-  return now.state === next.state && now.score === next.score
-    ? others
-    : { ...others, [pupil.studentId]: next };
+  const same = now.state === next.state && now.score === next.score && now.note === next.note;
+  return same ? others : { ...others, [pupil.studentId]: next };
 }
 
-/** A pupil without a record, or who is excused, has no score. */
-export const setState = (drafts: Drafts, pupil: AssignmentPupil, state: State | undefined) =>
-  put(
-    drafts,
-    pupil,
-    state ? { state, score: state === "excused" ? "" : shown(pupil, drafts).score } : { score: "" },
-  );
+/** A pupil without a record has nothing else, and one who is excused has no score. */
+export const setState = (drafts: Drafts, pupil: AssignmentPupil, state: State | undefined) => {
+  const now = shown(pupil, drafts);
+  const score = state === "excused" ? "" : now.score;
+  return put(drafts, pupil, state ? { ...now, state, score } : { score: "" });
+};
 
 /** A score means that the work came in, unless the teacher said otherwise. */
 export const setScore = (drafts: Drafts, pupil: AssignmentPupil, score: string) => {
   const now = shown(pupil, drafts);
   const state = now.state ?? (score ? "handed_in" : undefined);
-  return put(drafts, pupil, { ...(state ? { state } : {}), score });
+  return put(drafts, pupil, { ...now, ...(state ? { state } : {}), score });
+};
+
+export const setNote = (drafts: Drafts, pupil: AssignmentPupil, text: string) => {
+  const { note: _, ...now } = shown(pupil, drafts);
+  return put(drafts, pupil, { ...now, ...(text ? { note: text } : {}) });
 };
 
 /** Everybody without a record handed it in; the exceptions stay. */
@@ -68,10 +72,11 @@ export const isOpen = ({ state, score }: Draft, scored: boolean) =>
   !state || (scored && score === "" && (state === "handed_in" || state === "late"));
 
 export const toChanges = (drafts: Drafts): AssignmentWork => ({
-  items: Object.entries(drafts).map(([studentId, { state, score }]) => ({
+  items: Object.entries(drafts).map(([studentId, { state, score, note }]) => ({
     studentId,
     ...(state ? { state } : {}),
     ...(score === "" ? {} : { score: Number(score) }),
+    ...(note ? { note } : {}),
   })),
 });
 

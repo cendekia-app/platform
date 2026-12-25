@@ -7,6 +7,7 @@ import { useRef, type KeyboardEvent } from "react";
 
 import type { Answers } from "../hooks/use-answers";
 import { isAbsent, isFull, readAnswer, shown, type Draft } from "../model/answers";
+import { canType, isWorking } from "../model/progress";
 import { hasKey, perLine } from "../model/question";
 
 export type EntryProps = {
@@ -69,6 +70,11 @@ export function AnswerTable({ items, pupils, answers, editable }: EntryProps) {
             {pupils.map((pupil, row) => {
               const draft = answers.drafts[pupil.studentId];
               const away = isAbsent(pupil, draft);
+              const instead = away
+                ? m.exm_absent()
+                : isWorking(pupil)
+                  ? m.exm_state_working()
+                  : undefined;
               return (
                 <tr key={pupil.studentId} className="*:border-b *:px-1 *:py-1.5 last:*:border-b-0">
                   <th
@@ -81,20 +87,21 @@ export function AnswerTable({ items, pupils, answers, editable }: EntryProps) {
                     <Checkbox
                       className="mx-auto"
                       aria-label={m.exm_present_of({ name: pupil.name })}
-                      disabled={!editable}
+                      disabled={!editable || !!pupil.seat}
                       checked={!away}
                       onCheckedChange={(here) => answers.absent(pupil, here !== true)}
                     />
                   </td>
-                  {away ? (
+                  {instead ? (
                     <td colSpan={items.length} className="text-muted-foreground">
-                      {m.exm_absent()}
+                      {instead}
                     </td>
                   ) : (
                     items.map((item, column) => (
                       <td key={item.number} className="text-center">
                         <AnswerCell
-                          {...{ item, pupil, draft, editable }}
+                          {...{ item, pupil, draft }}
+                          editable={editable && canType(item, pupil)}
                           cell={`${row}:${column}`}
                           onKeyDown={(event) => move(event, row, column)}
                           onType={(text) => {
