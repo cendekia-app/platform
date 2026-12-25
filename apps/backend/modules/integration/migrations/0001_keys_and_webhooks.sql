@@ -154,12 +154,12 @@ CREATE POLICY webhook_delivery_old ON webhook_delivery FOR DELETE TO cendekia_in
 CREATE POLICY api_call_worker ON api_call FOR SELECT TO cendekia_integration_worker USING (true);
 CREATE POLICY api_call_old ON api_call FOR DELETE TO cendekia_integration_worker USING (called_at < now() - interval '30 days');
 -- +goose StatementBegin
-CREATE FUNCTION due_deliveries(moment timestamptz, most integer) RETURNS TABLE (unit_id uuid, id uuid) LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, pg_temp AS $$
-    SELECT x.unit_id, x.id FROM integration.webhook w CROSS JOIN LATERAL (
+CREATE FUNCTION due_deliveries(moment timestamptz, busy uuid[], most integer) RETURNS TABLE (unit_id uuid, webhook_id uuid, id uuid) LANGUAGE sql STABLE
+SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+    SELECT x.unit_id, w.id, x.id FROM integration.webhook w CROSS JOIN LATERAL (
         SELECT v.unit_id, v.id, v.next_at FROM integration.webhook_delivery v
         WHERE v.webhook_id = w.id AND v.outcome = 'pending' AND v.next_at <= moment ORDER BY v.next_at, v.id LIMIT 1
-    ) x WHERE w.is_on ORDER BY x.next_at LIMIT most
+    ) x WHERE w.is_on AND w.id <> ALL (busy) ORDER BY x.next_at LIMIT most
 $$;
 -- +goose StatementEnd
 -- +goose StatementBegin
@@ -168,14 +168,14 @@ CREATE FUNCTION prune() RETURNS void LANGUAGE sql SECURITY DEFINER SET search_pa
     DELETE FROM integration.api_call WHERE called_at < now() - interval '30 days';
 $$;
 -- +goose StatementEnd
-ALTER FUNCTION due_deliveries(timestamptz, integer) OWNER TO cendekia_integration_worker;
+ALTER FUNCTION due_deliveries(timestamptz, uuid[], integer) OWNER TO cendekia_integration_worker;
 ALTER FUNCTION prune() OWNER TO cendekia_integration_worker;
-REVOKE ALL ON FUNCTION due_deliveries(timestamptz, integer), prune() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION due_deliveries(timestamptz, integer), prune() TO cendekia_relay;
+REVOKE ALL ON FUNCTION due_deliveries(timestamptz, uuid[], integer), prune() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION due_deliveries(timestamptz, uuid[], integer), prune() TO cendekia_relay;
 
 -- +goose Down
 DROP FUNCTION prune();
-DROP FUNCTION due_deliveries(timestamptz, integer);
+DROP FUNCTION due_deliveries(timestamptz, uuid[], integer);
 DROP TABLE inbox, webhook_delivery, webhook, api_call, api_key;
 DROP FUNCTION asked_digest();
 REVOKE USAGE ON SCHEMA integration FROM cendekia_app, cendekia_integration, cendekia_relay, cendekia_integration_worker;

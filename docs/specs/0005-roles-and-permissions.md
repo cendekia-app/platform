@@ -742,6 +742,14 @@ These grants activate only with the requesting release and its feature and scope
 | `vocational.competency.update` | Release v1.0.0, for 0066 | Y | — | — | — | — | — | — | — | |
 | `vocational.progress.read` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Guardian and student roles only: own child or oneself (0066) |
 | `vocational.journal.update` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Student role only: oneself (0066) |
+| `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
+| `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
+| `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |
+| `integration.key.revoke` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | |
+| `integration.webhook.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Addresses and their last messages |
+| `integration.webhook.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | |
+| `integration.webhook.update` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | Start, stop and test |
+| `integration.open.read` | Release v0.8.0, for 0058 | — | — | — | — | — | — | — | — | Whoever holds a key of the school, without an account |
 
 ## Contract
 
@@ -1474,3 +1482,4 @@ Shows: UX-001, UX-002, UX-003
 - 24 December 2026: rows for the question bank and exams on paper (0040). The office reads no questions or keys.
 - 24 December 2026: rows for lesson plans and assignments (0041). The office reads neither.
 - 24 December 2026: rows for student affairs (0042). Counselling notes need the position `counselor`; the office, the principal and the foundation read none.
+- 26 December 2026: rows for keys and webhooks (0058). The office asks for a key, the principal approves it.

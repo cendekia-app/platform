@@ -33,6 +33,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/integration"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
@@ -152,7 +153,7 @@ func serveAPI(t *testing.T, d *testpg.Database, idp identity) http.Handler {
 	var h http.Handler
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, files.providers(), app.Handler(&h)))
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), settings(d.WorkerURL), logger()), modules.All, provider,
-		auth.Worker, notify.Worker, finance.Worker, app.Work))
+		auth.Worker, notify.Worker, finance.Worker, integration.Worker, app.Work))
 	return files.serve(h)
 }
 

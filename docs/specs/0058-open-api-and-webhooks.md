@@ -37,9 +37,10 @@ list twice and without giving anyone a staff account. The principal knows who re
 - FR-004: When a request carries a valid live key, integration shall answer from the records of the key's school, only for the data the key was given.
 - FR-005: A test key needs no approval, reads no record of any school and answers with a fixed sample school, so that a developer can build before the principal decides.
 - FR-006: Integration shall keep of each request the time, the key, the operation, the answer's status and how long it took, for 30 days. The operator
-  and the principal can read this.
+  and the principal can read this. A request refused for its rate is not kept, and when the line cannot be written the request is not answered.
 - FR-007: When an operator adds an address for messages, integration shall show the signing secret once and send a message there for every event the operator chose.
-- FR-008: A message shall name the event and the IDs only. The receiver reads the rest with a key.
+- FR-008: A message shall name the event and the IDs only. The receiver reads the rest with a key. An import of a whole list sends no messages; the
+  receiver reads the lists after it.
 - FR-009: If an address does not answer with a 2xx status within 10 seconds, then integration shall try again after 1 and 5 minutes, half an hour, and 2, 6, 12 and 24 hours. After the
   last failure it stops the address, and the operator sees why.
 - FR-010: The operator can send a test message, read the last deliveries, and start or stop an address.
@@ -106,6 +107,9 @@ The open operations take the key in the header `X-API-Key`: `cdk_live_…` or `c
 | `student.class_changed`  | `studentId`, `classGroupId` |
 | `webhook.test`           | nothing                     |
 
+`student.status_changed` also tells that a student moved to another school. `classGroupId` is absent when the student left the class and has no other.
+Messages to one address leave one at a time, in no promised order: the receiver reads how things are now.
+
 A message is `{"id", "type", "createdAt", "data"}` with the headers `webhook-id`, `webhook-timestamp` and `webhook-signature`.
 
 ### Errors
@@ -120,6 +124,7 @@ A message is `{"id", "type", "createdAt", "data"}` with the headers `webhook-id`
 | `address-forbidden` | 422    | Alamat ini tidak bisa dipakai                  | BR-003                                |
 | `integration-full`  | 409    | Jumlahnya sudah mencapai batas                 | more than 20 live keys or 5 addresses |
 | `webhook-stopped`   | 409    | Alamat ini sedang berhenti                     | testing a stopped address             |
+| `not-found`         | 404    | Data tidak ditemukan                           | also for a class of another school    |
 | `rate-limited`      | 429    | Terlalu banyak permintaan. Coba lagi sebentar. | NFR-002                               |
 
 ## Data

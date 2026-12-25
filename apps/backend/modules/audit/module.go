@@ -172,6 +172,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	affairsFields(fields)
 	administrationFields(fields)
 	libraryFields(fields)
+	integrationFields(fields)
 	hrFields(fields)
 	payrollFields(fields)
 	preschoolFields(fields)
@@ -321,6 +322,15 @@ func libraryFields(fields map[string][]string) {
 	fields["library.loan.create"] = []string{"dueOn", "againstRules"}
 	fields["library.loan.renew"] = []string{"dueOn"}
 	fields["library.loan.end"] = []string{"status"}
+}
+
+// integrationFields keeps who may read what, until when and why, so that a school can account for it. No secret enters the trail.
+func integrationFields(fields map[string][]string) {
+	fields["integration.key.create"] = []string{"receiver", "purpose", "data", "test", "expiresOn"}
+	fields["integration.key.approve"] = []string{"state"}
+	fields["integration.key.revoke"] = []string{"state"}
+	fields["integration.webhook.create"] = []string{"address", "events"}
+	fields["integration.webhook.update"] = []string{"on"}
 }
 
 // hrFields keeps states and days. What kind of leave somebody takes can be about their health, so it stays out.

@@ -88,7 +88,7 @@ type Switch interface {
 }
 
 // Due is a delivery whose time has come, with its school.
-type Due struct{ Unit, ID value.ID }
+type Due struct{ Unit, Webhook, ID value.ID }
 
 // Parcel is a claimed delivery with everything needed to send it.
 type Parcel struct {
@@ -99,8 +99,8 @@ type Parcel struct {
 
 // Outbox keeps the messages that wait.
 type Outbox interface {
-	// Due returns at most one delivery per webhook, the oldest, so that a slow address holds up only itself (BR-004).
-	Due(ctx context.Context, now time.Time, limit int) ([]Due, error)
+	// Due returns at most one delivery per webhook, the oldest, and none of the busy webhooks.
+	Due(ctx context.Context, now time.Time, busy []value.ID, limit int) ([]Due, error)
 	// Claim hides a delivery from other workers until the time given. It returns ErrNotFound when another one was first.
 	Claim(ctx context.Context, due Due, now, until time.Time) (Parcel, error)
 	// Settle stores the answer. A delivery that failed for good stops its webhook.

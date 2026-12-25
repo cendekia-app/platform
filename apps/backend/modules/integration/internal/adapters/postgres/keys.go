@@ -79,13 +79,13 @@ func (s session) Calls(ctx context.Context, key value.ID) ([]d.Call, error) {
 // Keyring reads a key as cendekia_integration, which sees the one with the digest and no other.
 type Keyring struct{ Store }
 
-const bearerScope = `SELECT set_config('app.unit_id','',true),set_config('app.unit_ids','',true),set_config('app.foundation_id','',true),
+const digestScope = `SELECT set_config('app.unit_id','',true),set_config('app.unit_ids','',true),set_config('app.foundation_id','',true),
  set_config('app.tenant_foundation_id','',true),set_config('app.integration_key',$1,true),set_config('role','cendekia_integration',true)`
 
 func (r Keyring) Find(ctx context.Context, digest d.Digest) (d.Key, error) {
 	var key d.Key
 	err := pgx.BeginFunc(ctx, r.Pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, bearerScope, hex.EncodeToString(digest[:])); err != nil {
+		if _, err := tx.Exec(ctx, digestScope, hex.EncodeToString(digest[:])); err != nil {
 			return db.Doing("scope key", err)
 		}
 		var err error

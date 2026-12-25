@@ -32,6 +32,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/hr"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 	"github.com/cendekia-app/platform/apps/backend/modules/inclusive"
+	"github.com/cendekia-app/platform/apps/backend/modules/integration"
 	"github.com/cendekia-app/platform/apps/backend/modules/learning"
 	"github.com/cendekia-app/platform/apps/backend/modules/library"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
@@ -68,6 +69,7 @@ var Catalog = []app.Unit{
 	document.Module,
 	billing.Module,
 	search.Module,
+	integration.Module,
 	finance.Module,
 	academic.Module,
 	attendance.Module,

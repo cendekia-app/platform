@@ -607,4 +607,12 @@ var matrix = []Grant{
 	{Permission: "vocational.competency.update", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}},
 	{Permission: "vocational.progress.read", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Guardian and student roles only: own child or oneself (0066)"},
 	{Permission: "vocational.journal.update", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Student role only: oneself (0066)"},
+	{Permission: "integration.key.read", Spec: "0058", Release: "v0.8.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Keys and what they read"},
+	{Permission: "integration.key.create", Spec: "0058", Release: "v0.8.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "maker"},
+	{Permission: "integration.key.approve", Spec: "0058", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "holder-not (checker)"},
+	{Permission: "integration.key.revoke", Spec: "0058", Release: "v0.8.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
+	{Permission: "integration.webhook.read", Spec: "0058", Release: "v0.8.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Addresses and their last messages"},
+	{Permission: "integration.webhook.create", Spec: "0058", Release: "v0.8.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}},
+	{Permission: "integration.webhook.update", Spec: "0058", Release: "v0.8.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Start, stop and test"},
+	{Permission: "integration.open.read", Spec: "0058", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Whoever holds a key of the school, without an account"},
 }

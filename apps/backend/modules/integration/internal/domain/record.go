@@ -1,6 +1,11 @@
 package domain
 
-import "github.com/cendekia-app/platform/apps/backend/kernel/value"
+import (
+	"cmp"
+	"strings"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+)
 
 // The records the open API shows. They are types of their own, so a change inside the app never changes the open API (BR-006).
 type (
@@ -38,4 +43,9 @@ func (p Period) Check() error {
 		return &FieldError{"query.to", "Pilih tanggal akhir setelah tanggal awal, paling lama satu tahun"}
 	}
 	return nil
+}
+
+// ByName orders students for a list.
+func ByName(a, b Student) int {
+	return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.ID.String(), b.ID.String()))
 }

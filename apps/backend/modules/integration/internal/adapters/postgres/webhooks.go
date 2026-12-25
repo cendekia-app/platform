@@ -14,10 +14,11 @@ import (
 	d "github.com/cendekia-app/platform/apps/backend/modules/integration/internal/domain"
 )
 
-const webhookColumns = `id,address,events,is_on,failed,created_at`
+const webhookColumns = `id,address,events,is_on,failed,EXISTS (SELECT FROM integration.webhook_delivery v
+ WHERE v.unit_id=webhook.unit_id AND v.webhook_id=webhook.id AND v.outcome='pending' AND v.attempts>0),created_at`
 
 func webhookFields(w *d.Webhook) []any {
-	return []any{&w.ID, &w.Address, &w.Events, &w.On, &w.Failed, &w.CreatedAt}
+	return []any{&w.ID, &w.Address, &w.Events, &w.On, &w.Failed, &w.Retrying, &w.CreatedAt}
 }
 
 func scanWebhook(row pgx.CollectableRow) (d.Webhook, error) {
@@ -99,8 +100,8 @@ func (o Outbox) Enqueue(ctx context.Context, handler string, e event.Event, x d.
 	})
 }
 
-func (o Outbox) Due(ctx context.Context, now time.Time, limit int) ([]a.Due, error) {
-	rows, err := o.Pool.Query(ctx, `SELECT unit_id,id FROM integration.due_deliveries($1,$2)`, now, limit)
+func (o Outbox) Due(ctx context.Context, now time.Time, busy []value.ID, limit int) ([]a.Due, error) {
+	rows, err := o.Pool.Query(ctx, `SELECT unit_id,webhook_id,id FROM integration.due_deliveries($1,$2,$3)`, now, busy, limit)
 	if err != nil {
 		return nil, db.Doing("find due deliveries", err)
 	}

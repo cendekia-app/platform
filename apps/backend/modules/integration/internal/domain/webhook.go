@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/netip"
 	"net/url"
 	"slices"
@@ -40,6 +41,7 @@ type Webhook struct {
 	Events    []EventType
 	On        bool
 	Failed    bool // stopped by itself after the last try (FR-009)
+	Retrying  bool // a message failed and waits for its next try
 	CreatedAt time.Time
 }
 
@@ -79,12 +81,13 @@ func CheckAddress(address string) error {
 
 // closedNetworks are the special ranges that netip does not already call private, loopback, link-local or multicast.
 var closedNetworks = func() []netip.Prefix {
-	var out []netip.Prefix
-	for _, p := range []string{
+	texts := []string{
 		"0.0.0.0/8", "100.64.0.0/10", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4",
 		"64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20", "5f00::/16", "fec0::/10",
-	} {
-		out = append(out, netip.MustParsePrefix(p))
+	}
+	out := make([]netip.Prefix, len(texts))
+	for i, p := range texts {
+		out[i] = netip.MustParsePrefix(p)
 	}
 	return out
 }()
@@ -119,6 +122,15 @@ type Delivery struct {
 	NextAt      time.Time // while pending
 }
 
+// AboutStudent is a message that names a student, and the class the student is in now if the message is about that (FR-008).
+func AboutStudent(kind EventType, at time.Time, student value.ID, class *value.ID) Delivery {
+	data, _ := json.Marshal(struct { //nolint:errchkjson // two IDs
+		StudentID    value.ID  `json:"studentId"`
+		ClassGroupID *value.ID `json:"classGroupId,omitempty"`
+	}{student, class})
+	return Delivery{Type: kind, CreatedAt: at, Data: data, Outcome: Pending, NextAt: at}
+}
+
 // waits are the pauses before each further try (FR-009).
 var waits = [...]time.Duration{time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour, 6 * time.Hour, 12 * time.Hour, 24 * time.Hour}
 
@@ -142,12 +154,16 @@ func (x Delivery) MessageID() string { return "msg_" + strings.ReplaceAll(x.ID.S
 
 // Body is the message as it is signed and sent.
 func (x Delivery) Body() ([]byte, error) {
-	return json.Marshal(struct {
+	raw, err := json.Marshal(struct {
 		ID        string          `json:"id"`
 		Type      EventType       `json:"type"`
 		CreatedAt time.Time       `json:"createdAt"`
 		Data      json.RawMessage `json:"data"`
 	}{x.MessageID(), x.Type, x.CreatedAt.UTC().Truncate(time.Second), x.Data})
+	if err != nil {
+		return nil, fmt.Errorf("write message: %w", err)
+	}
+	return raw, nil
 }
 
 // Sign returns the webhook-signature header of Standard Webhooks.

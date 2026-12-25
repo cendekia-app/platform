@@ -1,0 +1,2211 @@
+# Generated from the Go code by `api openapi`. Do not edit.
+components:
+  schemas:
+    ApiCall:
+      additionalProperties: false
+      description: One request with a key.
+      properties:
+        at:
+          format: date-time
+          type: string
+        milliseconds:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        operation:
+          maxLength: 60
+          pattern: ^[A-Za-z]+$
+          type: string
+        status:
+          format: int32
+          maximum: 599
+          minimum: 100
+          type: integer
+      required:
+        - at
+        - operation
+        - status
+        - milliseconds
+      type: object
+    ApiCallList:
+      additionalProperties: false
+      description: The last requests with a key.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ApiCall"
+          maxItems: 100
+          type: array
+      required:
+        - items
+      type: object
+    ApiKey:
+      additionalProperties: false
+      description: A key as the school sees it, without the key itself.
+      properties:
+        approvedAt:
+          format: date-time
+          type: string
+        approvedBy:
+          description: Empty while nobody approved it.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        askedAt:
+          format: date-time
+          type: string
+        askedBy:
+          description: Empty for somebody without a staff record.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        data:
+          description: "classes: the school, its classes and school days. students: name, school number and status per class. attendance: days away per student."
+          items:
+            enum:
+              - classes
+              - students
+              - attendance
+            maxLength: 10
+            type: string
+          maxItems: 3
+          minItems: 1
+          type: array
+        endedAt:
+          description: When somebody ended the key or refused the request.
+          format: date-time
+          type: string
+        expiresOn:
+          description: The last day it works, at most 366 days from today.
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        lastUsedOn:
+          format: date
+          maxLength: 10
+          type: string
+        mine:
+          description: The reader asked for it and so cannot approve it.
+          type: boolean
+        purpose:
+          description: What the data is for.
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        receiver:
+          description: The organisation or system that reads.
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        state:
+          enum:
+            - waiting
+            - active
+            - expired
+            - ended
+          maxLength: 7
+          type: string
+        tail:
+          description: The last characters, to recognise the key by.
+          maxLength: 4
+          pattern: ^[A-Za-z0-9_-]{4}$
+          type: string
+        test:
+          description: A test key reads a made-up school and needs no approval.
+          type: boolean
+      required:
+        - id
+        - tail
+        - state
+        - mine
+        - askedBy
+        - askedAt
+        - approvedBy
+        - receiver
+        - purpose
+        - data
+        - test
+        - expiresOn
+      type: object
+    ApiKeyList:
+      additionalProperties: false
+      description: The keys of a school.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/ApiKey"
+          maxItems: 200
+          type: array
+      required:
+        - items
+      type: object
+    IssuedApiKey:
+      additionalProperties: false
+      description: A new key.
+      properties:
+        key:
+          $ref: "#/components/schemas/ApiKey"
+        secret:
+          description: The key itself. Nobody can read it again.
+          maxLength: 52
+          pattern: ^cdk_(live|test)_[A-Za-z0-9_-]{43}$
+          type: string
+      required:
+        - key
+        - secret
+      type: object
+    IssuedWebhook:
+      additionalProperties: false
+      description: A new address with its signing secret.
+      properties:
+        secret:
+          description: The secret that signs every message.
+          maxLength: 50
+          pattern: ^whsec_[A-Za-z0-9+/=]{44}$
+          type: string
+        webhook:
+          $ref: "#/components/schemas/Webhook"
+      required:
+        - webhook
+        - secret
+      type: object
+    NewApiKey:
+      additionalProperties: false
+      description: A request for a key.
+      properties:
+        data:
+          description: "classes: the school, its classes and school days. students: name, school number and status per class. attendance: days away per student."
+          items:
+            enum:
+              - classes
+              - students
+              - attendance
+            maxLength: 10
+            type: string
+          maxItems: 3
+          minItems: 1
+          type: array
+        expiresOn:
+          description: The last day it works, at most 366 days from today.
+          format: date
+          maxLength: 10
+          type: string
+        purpose:
+          description: What the data is for.
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        receiver:
+          description: The organisation or system that reads.
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        test:
+          description: A test key reads a made-up school and needs no approval.
+          type: boolean
+      required:
+        - receiver
+        - purpose
+        - data
+        - test
+        - expiresOn
+      type: object
+    NewWebhook:
+      additionalProperties: false
+      description: An address and the events it wants.
+      properties:
+        address:
+          description: A public https address on the standard port.
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00-\x20]*$
+          type: string
+        events:
+          items:
+            enum:
+              - student.created
+              - student.status_changed
+              - student.class_changed
+            maxLength: 22
+            type: string
+          maxItems: 3
+          minItems: 1
+          type: array
+      required:
+        - address
+        - events
+      type: object
+    OpenAbsence:
+      additionalProperties: false
+      description: The days away of a student.
+      properties:
+        complete:
+          description: Every school day of the period so far has a register.
+          type: boolean
+        excused:
+          format: int32
+          maximum: 367
+          minimum: 0
+          type: integer
+        sick:
+          format: int32
+          maximum: 367
+          minimum: 0
+          type: integer
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        unexcused:
+          format: int32
+          maximum: 367
+          minimum: 0
+          type: integer
+      required:
+        - studentId
+        - sick
+        - excused
+        - unexcused
+        - complete
+      type: object
+    OpenAbsenceList:
+      additionalProperties: false
+      description: Days away per student.
+      properties:
+        items:
+          description: Only students with a register in the period.
+          items:
+            $ref: "#/components/schemas/OpenAbsence"
+          maxItems: 500
+          type: array
+      required:
+        - items
+      type: object
+    OpenClassGroup:
+      additionalProperties: false
+      description: A class.
+      properties:
+        grade:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
+        - grade
+      type: object
+    OpenClassGroupList:
+      additionalProperties: false
+      description: The classes of this school year.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/OpenClassGroup"
+          maxItems: 500
+          type: array
+      required:
+        - items
+      type: object
+    OpenSchool:
+      additionalProperties: false
+      description: The school of a key.
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        level:
+          description: The kind of school, such as sd, mts or pkbm.
+          maxLength: 20
+          pattern: ^[a-z0-9_]*$
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        npsn:
+          description: The national school number, empty when the school has none.
+          maxLength: 8
+          pattern: ^[0-9A-Z]*$
+          type: string
+        schoolYear:
+          description: Empty between two school years.
+          maxLength: 9
+          pattern: ^([0-9]{4}/[0-9]{4})?$
+          type: string
+        semester:
+          description: 0 between two semesters.
+          format: int32
+          maximum: 2
+          minimum: 0
+          type: integer
+        timeZone:
+          description: IANA name.
+          maxLength: 40
+          pattern: ^[A-Za-z_/]+$
+          type: string
+      required:
+        - id
+        - name
+        - level
+        - npsn
+        - timeZone
+        - schoolYear
+        - semester
+      type: object
+    OpenSchoolDays:
+      additionalProperties: false
+      description: The days the school is open.
+      properties:
+        confirmed:
+          description: The school has confirmed its calendar. Until then the days are a guess.
+          type: boolean
+        days:
+          items:
+            format: date
+            maxLength: 10
+            type: string
+          maxItems: 367
+          type: array
+      required:
+        - confirmed
+        - days
+      type: object
+    OpenStudent:
+      additionalProperties: false
+      description: A student.
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        nis:
+          description: The school's own number, empty when it gave none.
+          maxLength: 30
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        status:
+          enum:
+            - active
+            - transferred_out
+            - graduated
+            - withdrawn
+          maxLength: 15
+          type: string
+      required:
+        - id
+        - name
+        - nis
+        - status
+      type: object
+    OpenStudentList:
+      additionalProperties: false
+      description: The students of a class today, by name.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/OpenStudent"
+          maxItems: 500
+          type: array
+      required:
+        - items
+      type: object
+    ProblemDetail:
+      additionalProperties: false
+      description: Why one request field was rejected, and where it is.
+      properties:
+        location:
+          examples:
+            - body.lines[0].amount
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        message:
+          examples:
+            - expected number >= 1
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - message
+      type: object
+    ProblemDetails:
+      additionalProperties: false
+      description: "An RFC 9457 problem: what went wrong, for the user (title) and for the developer (detail)."
+      properties:
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
+    Webhook:
+      additionalProperties: false
+      description: An address that gets messages.
+      properties:
+        address:
+          description: A public https address on the standard port.
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00-\x20]*$
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        events:
+          items:
+            enum:
+              - student.created
+              - student.status_changed
+              - student.class_changed
+            maxLength: 22
+            type: string
+          maxItems: 3
+          minItems: 1
+          type: array
+        failed:
+          description: Stopped by itself after the last try of a message failed.
+          type: boolean
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        "on":
+          type: boolean
+        retrying:
+          description: A message failed and waits for its next try.
+          type: boolean
+      required:
+        - id
+        - "on"
+        - failed
+        - retrying
+        - createdAt
+        - address
+        - events
+      type: object
+    WebhookDelivery:
+      additionalProperties: false
+      description: One message to one address.
+      properties:
+        attempts:
+          format: int32
+          maximum: 8
+          minimum: 0
+          type: integer
+        createdAt:
+          format: date-time
+          type: string
+        event:
+          enum:
+            - student.created
+            - student.status_changed
+            - student.class_changed
+            - webhook.test
+          maxLength: 22
+          type: string
+        id:
+          description: The ID the receiver sees.
+          maxLength: 36
+          pattern: ^msg_[0-9a-f]{32}$
+          type: string
+        nextAt:
+          description: The next try, while pending.
+          format: date-time
+          type: string
+        outcome:
+          enum:
+            - pending
+            - delivered
+            - failed
+          maxLength: 9
+          type: string
+        status:
+          description: The last HTTP status, 0 without an answer.
+          format: int32
+          maximum: 999
+          minimum: 0
+          type: integer
+      required:
+        - id
+        - event
+        - createdAt
+        - outcome
+        - attempts
+        - status
+      type: object
+    WebhookDeliveryList:
+      additionalProperties: false
+      description: The last messages to an address.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/WebhookDelivery"
+          maxItems: 50
+          type: array
+      required:
+        - items
+      type: object
+    WebhookList:
+      additionalProperties: false
+      description: The addresses of a school.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Webhook"
+          maxItems: 5
+          type: array
+      required:
+        - items
+      type: object
+    WebhookSwitch:
+      additionalProperties: false
+      description: Whether messages go out.
+      properties:
+        "on":
+          type: boolean
+      required:
+        - "on"
+      type: object
+  securitySchemes:
+    clerk:
+      bearerFormat: JWT
+      description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
+      scheme: bearer
+      type: http
+    openKey:
+      description: A key a school made for one receiver. It reads that school only.
+      in: header
+      name: X-API-Key
+      type: apiKey
+info:
+  description: The keys and webhooks of a school, and the open API those keys read.
+  title: Cendekia Integration API
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /keys:
+    get:
+      description: "Newest first, without the keys themselves. Problems: integration-off, integration-unavailable."
+      operationId: listApiKeys
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeyList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the keys of the school
+      tags:
+        - integration
+      x-permission: integration.key.read
+      x-scope: unit
+    post:
+      description: "Shows the key once. A live key works after somebody else approved it. A retry returns a new key for the same request. Problems: integration-off, integration-unavailable, integration-full, idempotency-key-reused."
+      operationId: createApiKey
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewApiKey"
+        description: Who reads what, why and until when.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedApiKey"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ask for a key
+      tags:
+        - integration
+      x-permission: integration.key.create
+      x-scope: unit
+  /keys/{keyId}/approve:
+    post:
+      description: "Not for the person who asked for it. Problems: integration-off, integration-unavailable, key-state, same-person, not-found."
+      operationId: approveApiKey
+      parameters:
+        - description: Key ID.
+          in: path
+          name: keyId
+          required: true
+          schema:
+            description: Key ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKey"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Let a key work
+      tags:
+        - integration
+      x-permission: integration.key.approve
+      x-scope: unit
+  /keys/{keyId}/calls:
+    get:
+      description: "The last 100 requests of 30 days, newest first, without what was read. Problems: integration-off, integration-unavailable, not-found."
+      operationId: listApiCalls
+      parameters:
+        - description: Key ID.
+          in: path
+          name: keyId
+          required: true
+          schema:
+            description: Key ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiCallList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read what a key did
+      tags:
+        - integration
+      x-permission: integration.key.read
+      x-scope: unit
+  /keys/{keyId}/revoke:
+    post:
+      description: "The next request with it is refused, for good. Problems: integration-off, integration-unavailable, key-state, not-found."
+      operationId: revokeApiKey
+      parameters:
+        - description: Key ID.
+          in: path
+          name: keyId
+          required: true
+          schema:
+            description: Key ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKey"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: End a key or refuse a request
+      tags:
+        - integration
+      x-permission: integration.key.revoke
+      x-scope: unit
+  /open/class-groups:
+    get:
+      description: "Of this school year, in the school's order. Problems: key-invalid, key-lacks-data, rate-limited, integration-unavailable."
+      operationId: listOpenClassGroups
+      parameters:
+        - description: The key of a school.
+          in: header
+          name: X-API-Key
+          schema:
+            description: The key of a school.
+            maxLength: 200
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenClassGroupList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - openKey: []
+      summary: List the classes
+      tags:
+        - integration
+      x-permission: integration.open.read
+      x-public: true
+      x-scope: global
+  /open/class-groups/{classGroupId}/absences:
+    get:
+      description: "In a period, for one class. Problems: key-invalid, key-lacks-data, rate-limited, integration-unavailable."
+      operationId: listOpenAbsences
+      parameters:
+        - description: The key of a school.
+          in: header
+          name: X-API-Key
+          schema:
+            description: The key of a school.
+            maxLength: 200
+            type: string
+        - description: Class ID. A class of another school is not found.
+          in: path
+          name: classGroupId
+          required: true
+          schema:
+            description: Class ID. A class of another school is not found.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: First day.
+          explode: false
+          in: query
+          name: from
+          required: true
+          schema:
+            description: First day.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Last day, at most 366 days later.
+          explode: false
+          in: query
+          name: to
+          required: true
+          schema:
+            description: Last day, at most 366 days later.
+            format: date
+            maxLength: 10
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenAbsenceList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - openKey: []
+      summary: Count days away per student
+      tags:
+        - integration
+      x-permission: integration.open.read
+      x-public: true
+      x-scope: global
+  /open/class-groups/{classGroupId}/students:
+    get:
+      description: "Who is in the class today. Problems: key-invalid, key-lacks-data, rate-limited, integration-unavailable."
+      operationId: listOpenStudents
+      parameters:
+        - description: The key of a school.
+          in: header
+          name: X-API-Key
+          schema:
+            description: The key of a school.
+            maxLength: 200
+            type: string
+        - description: Class ID. A class of another school is not found.
+          in: path
+          name: classGroupId
+          required: true
+          schema:
+            description: Class ID. A class of another school is not found.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenStudentList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - openKey: []
+      summary: List the students of a class
+      tags:
+        - integration
+      x-permission: integration.open.read
+      x-public: true
+      x-scope: global
+  /open/school:
+    get:
+      description: "Its name, kind and current semester. Problems: key-invalid, key-lacks-data, rate-limited, integration-unavailable."
+      operationId: readOpenSchool
+      parameters:
+        - description: The key of a school.
+          in: header
+          name: X-API-Key
+          schema:
+            description: The key of a school.
+            maxLength: 200
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenSchool"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - openKey: []
+      summary: Read the school of a key
+      tags:
+        - integration
+      x-permission: integration.open.read
+      x-public: true
+      x-scope: global
+  /open/school-days:
+    get:
+      description: "Weekends and holidays are left out. Problems: key-invalid, key-lacks-data, rate-limited, integration-unavailable."
+      operationId: listOpenSchoolDays
+      parameters:
+        - description: The key of a school.
+          in: header
+          name: X-API-Key
+          schema:
+            description: The key of a school.
+            maxLength: 200
+            type: string
+        - description: First day.
+          explode: false
+          in: query
+          name: from
+          required: true
+          schema:
+            description: First day.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Last day, at most 366 days later.
+          explode: false
+          in: query
+          name: to
+          required: true
+          schema:
+            description: Last day, at most 366 days later.
+            format: date
+            maxLength: 10
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenSchoolDays"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - openKey: []
+      summary: List the school days of a period
+      tags:
+        - integration
+      x-permission: integration.open.read
+      x-public: true
+      x-scope: global
+  /webhooks:
+    get:
+      description: "Newest first. Problems: integration-off, integration-unavailable."
+      operationId: listWebhooks
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the addresses that get messages
+      tags:
+        - integration
+      x-permission: integration.webhook.read
+      x-scope: unit
+    post:
+      description: "Shows the signing secret once. Problems: integration-off, integration-unavailable, integration-full, idempotency-key-reused, address-forbidden."
+      operationId: createWebhook
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewWebhook"
+        description: The address and the events it wants.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedWebhook"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Add an address
+      tags:
+        - integration
+      x-permission: integration.webhook.create
+      x-scope: unit
+  /webhooks/{webhookId}/deliveries:
+    get:
+      description: "The last 50 of 30 days, newest first. Problems: integration-off, integration-unavailable, not-found."
+      operationId: listWebhookDeliveries
+      parameters:
+        - description: Webhook ID.
+          in: path
+          name: webhookId
+          required: true
+          schema:
+            description: Webhook ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookDeliveryList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the last messages
+      tags:
+        - integration
+      x-permission: integration.webhook.read
+      x-scope: unit
+  /webhooks/{webhookId}/switch:
+    post:
+      description: "Messages that waited go when it starts again. Problems: integration-off, integration-unavailable, not-found."
+      operationId: switchWebhook
+      parameters:
+        - description: Webhook ID.
+          in: path
+          name: webhookId
+          required: true
+          schema:
+            description: Webhook ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookSwitch"
+        description: Whether messages go out.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Webhook"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Start or stop an address
+      tags:
+        - integration
+      x-permission: integration.webhook.update
+      x-scope: unit
+  /webhooks/{webhookId}/test:
+    post:
+      description: "It is tried once. Problems: integration-off, integration-unavailable, webhook-stopped, not-found."
+      operationId: testWebhook
+      parameters:
+        - description: Webhook ID.
+          in: path
+          name: webhookId
+          required: true
+          schema:
+            description: Webhook ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookDelivery"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Send a message without data
+      tags:
+        - integration
+      x-permission: integration.webhook.update
+      x-scope: unit
+servers:
+  - url: /api/v1/integration
+tags:
+  - description: Open API and webhooks.
+    name: integration
