@@ -41,7 +41,8 @@ statements in the form Indonesian nonprofits use, and can compare what was plann
 
 - FR-001: When a treasurer opens the books, accounting shall ask for the first month of the year and the first day, and create the
   default accounts and the funds `Umum` (free) and `BOS` (restricted).
-- FR-002: A treasurer may add, rename and archive accounts and funds. An account keeps its kind once it has an entry. An account that
+- FR-002: A treasurer may add, rename and archive accounts and funds. An account keeps its kind once it has an entry, and never moves to or
+  from cash, opening balance, release or money between units, because closed months are worked out from those lines. An account that
   finance fills cannot be archived.
 - FR-003: The opening balance is one entry on the day before the books begin. Accounting adds what is left over in each fund to
   the opening net assets, and refuses accounts that finance fills, because their balance is known.
@@ -174,3 +175,4 @@ not fit it, so accounting keeps entries only and computes every balance from the
 
 - 2026-12-25: First version.
 - 2026-12-25: Added BR-007 while building the ledger screen.
+- 2026-12-25: FR-002 names the lines that a used account cannot leave.

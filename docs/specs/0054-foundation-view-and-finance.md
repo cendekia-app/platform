@@ -63,6 +63,7 @@ counted once. The foundation's office keeps its own books, asks schools for thei
   is due each month and records the transfer from it. The office sees what each school sent. A share is worked out by the school, because
   the office does not read its fees.
 - FR-026: The office may stop a contribution after a month that no school paid beyond, or take back one that nobody paid.
+  Money that the office refused still counts until the school cancels it. A school cannot pay a month that has not begun.
 - FR-024: Every write shall be audited in the same transaction, without amounts.
 
 ## Business Rules
@@ -147,3 +148,4 @@ one account on each.
 - 2026-12-25: Transfers and contributions moved from consolidation to accounting, so that a transfer and its entry are written together.
   A refusal no longer cancels the sender's entry by itself, because the receiver may not write in the sender's books. Added FR-025 and
   FR-026.
+- 2026-12-25: FR-026 says what refused money and later months mean. Offices are not counted as schools (FR-002).

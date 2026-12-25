@@ -33,12 +33,23 @@ func Together(parts []Statement) (total Statement, unmatched value.Rupiah) {
 
 func (s *Statement) eliminate() value.Rupiah {
 	in, out := s.Activities[FromUnits], s.Activities[ToUnits].Free
-	matched := max(0, min(in.Free+in.Restricted, out))
-	free := min(matched, max(0, in.Free))
+	matched := shared(in.Free+in.Restricted, out)
+	free := shared(matched, in.Free)
 	restricted := matched - free
 	s.Activities[FromUnits] = Columns{Free: in.Free - free, Restricted: in.Restricted - restricted}
 	s.Activities[ToUnits] = Columns{Free: out - matched}
 	// The sender gave free money and the receiver holds it for one purpose. Inside the foundation that is a restriction, not a gift.
 	s.Released -= restricted
 	return out - in.Free - in.Restricted
+}
+
+// shared is the part that two amounts have in common. Both are negative in a month that only takes transfers back.
+func shared(a, b value.Rupiah) value.Rupiah {
+	switch {
+	case a > 0 && b > 0:
+		return min(a, b)
+	case a < 0 && b < 0:
+		return max(a, b)
+	}
+	return 0
 }

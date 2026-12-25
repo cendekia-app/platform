@@ -46,7 +46,7 @@ export function SchoolsTable({
               </Badge>
             )}
           </span>,
-          formatNumber(unit.pupils),
+          unit.level === "office" ? none : formatNumber(unit.pupils),
           attendance(unit),
           money(unit.savings),
           money(unit.fees?.received),

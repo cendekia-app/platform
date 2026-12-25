@@ -1,5 +1,7 @@
 package domain
 
+import "slices"
+
 // Kind is one of the five classes of accounts.
 type Kind string
 
@@ -115,3 +117,9 @@ func (k Kind) Debit() bool { return k == Asset || k == Expense }
 
 // Planned tells whether a budget has an amount for the kind.
 func (k Kind) Planned() bool { return k == Income || k == Expense }
+
+// counted tells whether other figures are worked out from the line: cash flows, net assets, and what units paid each other. Moving a
+// used account there or away would change months that are closed.
+func (l Line) counted() bool {
+	return slices.Contains([]Line{Cash, Opening, Release, FromUnits, ToUnits}, l)
+}
