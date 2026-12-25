@@ -15,7 +15,7 @@ type coverageStore struct {
 	locks map[value.ID]value.Date
 }
 
-func (c coverageStore) ReportClose(ctx context.Context, _ value.Date) (application.ReportClose, error) {
+func (c coverageStore) ReportClose(ctx context.Context, _ value.Date, _ value.ID) (application.ReportClose, error) {
 	s, _ := tenancy.From(ctx)
 	d, ok := c.locks[s.Unit]
 	if !ok {

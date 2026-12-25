@@ -145,6 +145,31 @@ it("retains the settlement draft when the open list loses its row", async () => 
   expect(await screen.findByLabelText(m.cash_amount())).toHaveValue("10.000");
   expect(screen.getByText(m.cash_retry())).toBeVisible();
 });
+it("shows awaiting-count wording instead of zero when a staff balance is omitted", async () => {
+  api.listCustodyAccounts.mockResolvedValue(
+    page([{ id: "b", kind: "staff", label: "Kas petugas", status: "active" }]),
+  );
+  show(<CustodyPage unit="school" grants={{ ...grants, staffBalances: true }} />);
+  expect(await screen.findByText(m.savings_movement_pending())).toBeVisible();
+  expect(screen.queryByText(formatRupiah(0))).toBeNull();
+});
+
+it("shows awaiting-count wording instead of zero when a disputed task amount is omitted", async () => {
+  api.listSavingsTasks.mockResolvedValue(
+    page([
+      {
+        kind: "handover_disputed",
+        targetId: "h1",
+        businessDate: "2026-07-20",
+        since: "2026-07-20T07:00:00Z",
+      },
+    ]),
+  );
+  show(<SavingsTasks unit="school" allowed />);
+  expect(await screen.findByText(m.savings_movement_pending())).toBeVisible();
+  expect(screen.queryByText(formatRupiah(0))).toBeNull();
+});
+
 it("tracks a holder submission and groups counted class receipts without student details", async () => {
   const receipt = {
     issuedOn: "2026-07-20",

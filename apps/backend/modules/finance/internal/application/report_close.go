@@ -78,7 +78,11 @@ func (r Reports) Reconciliation(ctx context.Context, on value.Date, q ReportQuer
 	if on.After(value.Today(r.Clock)) {
 		return empty, ErrReportPeriod
 	}
-	c, err := r.Store.ReportClose(ctx, on)
+	counter, err := CounterStaff(ctx, r.Access, r.Roles)
+	if err != nil {
+		return empty, fmt.Errorf("reconciliation counter: %w", err)
+	}
+	c, err := r.Store.ReportClose(ctx, on, counter)
 	if err != nil {
 		return empty, fmt.Errorf("locked balances: %w", err)
 	}

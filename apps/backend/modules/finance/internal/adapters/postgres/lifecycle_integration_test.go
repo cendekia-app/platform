@@ -21,6 +21,7 @@ import (
 )
 
 func TestEnrolmentLifecycle(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, owner, _ := setup(t, 0)
 	scope, _ := tenancy.From(ctx)
 	student := value.NewID()
@@ -89,6 +90,7 @@ func TestEnrolmentLifecycle(t *testing.T) {
 }
 
 func TestAccountUnitIsolation(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, owner, _ := setup(t, 0)
 	scope, _ := tenancy.From(ctx)
 	student := value.NewID()
@@ -117,6 +119,7 @@ func TestAccountUnitIsolation(t *testing.T) {
 }
 
 func TestLifecycleReturnsLinkedAccounts(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, _, _ := setup(t, 0)
 	student := value.NewID()
 	day := value.Today(value.SystemClock{})
@@ -138,6 +141,7 @@ func TestLifecycleReturnsLinkedAccounts(t *testing.T) {
 }
 
 func TestEnrolmentPreservesLegacyAccount(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, owner, ids := setup(t, 1)
 	scope, _ := tenancy.From(ctx)
 	legacy, err := r.Account(ctx, ids[0])
@@ -164,6 +168,7 @@ func TestEnrolmentPreservesLegacyAccount(t *testing.T) {
 }
 
 func TestLifecycleMigrationPreservesBalances(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	if err := db.Migrate(ctx, d.OwnerURL, tenancy.Schema, tenancy.Migrations()); err != nil {

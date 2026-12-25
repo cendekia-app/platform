@@ -196,7 +196,7 @@ function unitRules(now: () => Date, newId: () => string) {
       pendingChangeId: own.find((c) => c.status === "proposed")?.id,
     };
   }
-  const find = (key: string) => read(defaults.find((p) => p.key === key)!);
+  const find = (key: string) => read(defaults.find((p) => p.key === key));
 
   function add(draft: Draft, by: string) {
     const policy = find(draft.key);

@@ -245,3 +245,16 @@ func TestAuthorizerSharedConsolePermission(t *testing.T) {
 		}
 	}
 }
+
+func TestDeferredReadBypassesWarmRole(t *testing.T) {
+	repo := &fakeMemberships{access: map[string]application.Access{"treasurer": member(false, domain.Treasurer)}}
+	az := application.NewAuthorizer(repo, nil, time.Minute, testClock, false)
+	ctx := inUnit("treasurer", value.NewID(), true)
+	if err := az.Authorize(ctx, "finance.deposit.read"); err != nil {
+		t.Fatal(err)
+	}
+	repo.access["treasurer"] = member(false)
+	if err := az.Authorize(authz.FreshReads(ctx), "finance.deposit.read"); !errors.Is(err, authz.ErrForbidden) {
+		t.Fatal("revoked reader retained access")
+	}
+}

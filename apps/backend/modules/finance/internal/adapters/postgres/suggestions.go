@@ -19,7 +19,11 @@ func (s PendingStore) Suggestions(ctx context.Context, q domain.Selection) (doma
 		if err != nil {
 			return err
 		}
-		suggestions, err := x.history(ctx, members, q.Account != (value.ID{}))
+		counter, err := s.counter(ctx, x.access)
+		if err != nil {
+			return err
+		}
+		suggestions, err := x.history(ctx, members, q.Account != (value.ID{}), counter, value.Today(s.Repo.clock))
 		if err != nil {
 			return err
 		}
@@ -36,13 +40,14 @@ func (s PendingStore) Suggestions(ctx context.Context, q domain.Selection) (doma
 }
 
 // percentile_disc selects the lower middle amount without averaging rupiah.
-const historySQL = `
+var historySQL = `
 WITH eligible AS (
  SELECT l.account_id,l.amount,l.id,d.posted_on,d.class_group_id
  FROM effective_deposit_line l JOIN deposit d ON (d.unit_id,d.id)=(l.unit_id,l.deposit_id)
  WHERE l.amount>0 AND (l.account_id=ANY($1::uuid[]) OR d.class_group_id=$2)
  AND d.posted_on <= $3::date AND extract(isodow FROM d.posted_on)=extract(isodow FROM $3::date)
  AND NOT EXISTS (SELECT FROM ledger_journal j WHERE j.reversal_of=l.journal_id)
+ AND NOT ` + lineHiddenFromCounter("l.id", "$4", "$5") + `
 ), prior AS (
  SELECT *,row_number() OVER (PARTITION BY account_id ORDER BY posted_on DESC,id DESC) AS rn
  FROM eligible WHERE posted_on<$3
@@ -62,7 +67,7 @@ SELECT a.account_id,coalesce(p.median,f.median,0),coalesce(t.total,0),
 FROM unnest($1::uuid[]) a(account_id) CROSS JOIN fallback f
 LEFT JOIN personal p USING(account_id) LEFT JOIN today t USING(account_id)`
 
-func (x session) history(ctx context.Context, members []domain.Candidate, teller bool) (map[value.ID]domain.Suggestion, error) {
+func (x session) history(ctx context.Context, members []domain.Candidate, teller bool, counter value.ID, today value.Date) (map[value.ID]domain.Suggestion, error) {
 	ids := make([]value.ID, len(members))
 	result := make(map[value.ID]domain.Suggestion, len(members))
 	for i, m := range members {
@@ -73,7 +78,7 @@ func (x session) history(ctx context.Context, members []domain.Candidate, teller
 	if !teller {
 		fallback = &x.class
 	}
-	rows, err := x.tx.Query(ctx, historySQL, ids, fallback, x.on)
+	rows, err := x.tx.Query(ctx, historySQL, ids, fallback, x.on, optionalID(counter), today)
 	if err != nil {
 		return nil, fmt.Errorf("query deposit history: %w", err)
 	}

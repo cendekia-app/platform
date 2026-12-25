@@ -24,7 +24,9 @@ func (h *Savings) WithReads(r *application.AccountReads) *Savings { h.reads = r;
 
 func viewBody(a application.AccountView) SavingsAccount {
 	body := accountBody(a.Account)
-	body.PendingAmount = &a.Pending
+	if !a.PendingHidden {
+		body.PendingAmount = &a.Pending
+	}
 	body.StudentName = &a.Name
 	if a.Class != (value.ID{}) {
 		body.ClassGroupID = &a.Class

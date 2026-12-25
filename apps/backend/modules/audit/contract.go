@@ -30,8 +30,17 @@ type Entry struct {
 	Note       string // at most 500 characters, no personal data
 }
 
+// ExportDetails carries the source schema only. Filter values never enter the audit trail.
+type ExportDetails struct {
+	Format      string   `json:"format"`
+	Filters     []string `json:"filters"`
+	Columns     []string `json:"columns"`
+	QueryLength *int     `json:"queryLength,omitempty"`
+}
+
 // Read is one read of a child's sensitive data.
 type Read struct {
+	Export         *ExportDetails
 	Operation      string     // operationId, e.g. "getStudent"
 	Purpose        string     // view, export, print, support
 	TargetType     string     // module.resource

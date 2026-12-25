@@ -18,6 +18,8 @@ import { Select } from "@cendekia/ui/components/select";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { pinLockedText, unitZoneQuery } from "~/lib/pin-lock";
+
 import { useRequestList } from "../hooks/use-request-list";
 import { ListState } from "./controls";
 
@@ -90,13 +92,12 @@ function Decision({ unit, row, withdrawal }: Props) {
       await submit(row.id, { guardianId, pin, channel: "teller_pin" }, { headers });
       await client.invalidateQueries({ queryKey: ["cash", unit] });
     } catch (error) {
-      setFailure(
-        error instanceof ApiError
-          ? error.status === 429
-            ? m.withdrawal_pin_locked_hint()
-            : error.title
-          : m.error_unexpected(),
-      );
+      if (error instanceof ApiError && error.lockedUntil) {
+        const zone = await client.fetchQuery(unitZoneQuery(unit)).catch(() => "Asia/Jakarta");
+        setFailure(pinLockedText(error.lockedUntil, zone));
+      } else {
+        setFailure(error instanceof ApiError ? error.title : m.error_unexpected());
+      }
     } finally {
       setBusy(false);
     }

@@ -55,7 +55,7 @@ function state(p: Policy) {
   if (news.length) return news.join(" · ");
   return p.isDefault
     ? m.policy_since_default()
-    : m.settings_since({ date: schoolDay(p.effectiveFrom!) });
+    : m.settings_since({ date: schoolDay(p.effectiveFrom) });
 }
 
 function valueCell(p: Policy) {
