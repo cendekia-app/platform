@@ -516,9 +516,10 @@ components:
     InternshipAssessment:
       additionalProperties: false
       properties:
-        attitude:
+        absent:
+          description: Days away without a word. The journal holds the days sick or excused.
           format: int32
-          maximum: 100
+          maximum: 400
           minimum: 0
           type: integer
         certificate:
@@ -526,11 +527,12 @@ components:
           maxLength: 100
           pattern: ^[^\x00-\x1f]*$
           type: string
-        knowledge:
-          format: int32
-          maximum: 100
-          minimum: 0
-          type: integer
+        goals:
+          items:
+            $ref: "#/components/schemas/InternshipGoal"
+          maxItems: 8
+          minItems: 1
+          type: array
         mentor:
           description: Who assessed the pupil at the partner.
           maxLength: 120
@@ -545,11 +547,6 @@ components:
           format: date
           maxLength: 10
           type: string
-        skill:
-          format: int32
-          maximum: 100
-          minimum: 0
-          type: integer
         version:
           format: int32
           maximum: 2147483647
@@ -557,9 +554,8 @@ components:
           type: integer
       required:
         - version
-        - attitude
-        - knowledge
-        - skill
+        - goals
+        - absent
         - mentor
         - "on"
         - note
@@ -568,9 +564,10 @@ components:
     InternshipAssessmentForm:
       additionalProperties: false
       properties:
-        attitude:
+        absent:
+          description: Days away without a word. The journal holds the days sick or excused.
           format: int32
-          maximum: 100
+          maximum: 400
           minimum: 0
           type: integer
         certificate:
@@ -578,11 +575,12 @@ components:
           maxLength: 100
           pattern: ^[^\x00-\x1f]*$
           type: string
-        knowledge:
-          format: int32
-          maximum: 100
-          minimum: 0
-          type: integer
+        goals:
+          items:
+            $ref: "#/components/schemas/InternshipGoal"
+          maxItems: 8
+          minItems: 1
+          type: array
         mentor:
           description: Who assessed the pupil at the partner.
           maxLength: 120
@@ -597,15 +595,9 @@ components:
           format: date
           maxLength: 10
           type: string
-        skill:
-          format: int32
-          maximum: 100
-          minimum: 0
-          type: integer
       required:
-        - attitude
-        - knowledge
-        - skill
+        - goals
+        - absent
         - mentor
         - "on"
         - note
@@ -681,6 +673,30 @@ components:
         - day
         - version
       type: object
+    InternshipGoal:
+      additionalProperties: false
+      properties:
+        description:
+          description: What the pupil masters, and what needs work.
+          maxLength: 500
+          pattern: ^[^\x00]*$
+          type: string
+        score:
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+        text:
+          description: What the pupil had to learn at the partner.
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - text
+        - score
+        - description
+      type: object
     InternshipReadings:
       additionalProperties: false
       properties:
@@ -719,11 +735,13 @@ components:
           pattern: ^[^\x00-\x1f]*$
           type: string
         kind:
+          description: School is a unit of the school itself, such as a teaching factory. It needs no agreement.
           enum:
             - business
             - industry
             - state_company
             - government
+            - school
             - other
           type: string
         name:
@@ -1078,11 +1096,13 @@ components:
           maxLength: 36
           type: string
         kind:
+          description: School is a unit of the school itself, such as a teaching factory. It needs no agreement.
           enum:
             - business
             - industry
             - state_company
             - government
+            - school
             - other
           type: string
         name:
@@ -1250,6 +1270,11 @@ components:
           maxLength: 300
           pattern: ^[^\x00]*$
           type: string
+        class:
+          description: On the last day. Empty outside a class.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         consent:
           description: The partner agreed in writing to online work. Needed unless the mode is onsite.
           type: boolean
@@ -1272,6 +1297,14 @@ components:
           items:
             $ref: "#/components/schemas/PlacementVisit"
           maxItems: 1000
+          type: array
+        goals:
+          description: "What the mentor assesses: the goals last used at this partner, or those of the ministry's mark sheet."
+          items:
+            maxLength: 300
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+          maxItems: 8
           type: array
         id:
           format: uuid
@@ -1304,6 +1337,11 @@ components:
           type: string
         needs:
           $ref: "#/components/schemas/PlacementNeeds"
+        nisn:
+          description: Empty when the school does not know it.
+          maxLength: 10
+          pattern: ^[0-9]*$
+          type: string
         partner:
           maxLength: 160
           pattern: ^[^\x00-\x1f]*$
@@ -1354,6 +1392,9 @@ components:
         - mine
         - journal
         - followed
+        - goals
+        - nisn
+        - class
         - today
         - id
         - studentId

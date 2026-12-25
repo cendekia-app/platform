@@ -14,9 +14,9 @@ import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { Facts } from "~/components/display/fact-list";
+import { InternshipMarks } from "~/components/display/internship-marks";
 import { shortDay, shortPlainDay } from "~/lib/day-text";
 import {
-  assessmentFacts,
   entryStatuses,
   markFacts,
   outcomes,
@@ -135,7 +135,7 @@ const Internship = ({ internship, today }: { internship: ChildInternship; today:
       {internship.assessment && (
         <section>
           <h3 className="font-medium">{m.pkl_assessment()}</h3>
-          <Facts items={assessmentFacts(internship.assessment)} />
+          <InternshipMarks assessment={internship.assessment} journal={internship.journal} />
         </section>
       )}
       {internship.followed.length > 0 && (

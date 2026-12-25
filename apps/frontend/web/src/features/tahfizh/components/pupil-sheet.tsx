@@ -26,8 +26,8 @@ import { plainDay } from "~/lib/day-text";
 import { keys, tahfizhApi } from "../hooks/tahfizh-api";
 import { ExamSheet } from "./exam-sheet";
 import { GoalSheet } from "./goal-sheet";
-import { PaperSheet } from "./paper-sheet";
 import { DepositList, ExamList, type Voidable } from "./record-lists";
+import { ReportSheet } from "./report-sheet";
 
 type Asked = "exam" | "goal" | "paper" | Voidable;
 type Props = { unit: string; student: { id: string; name: string }; onClose: () => void };
@@ -140,7 +140,7 @@ function Asking({
 }) {
   if (asked === "goal")
     return <GoalSheet unit={unit} pupil={pupil} onSaved={settle} onClose={close} />;
-  if (asked === "paper") return <PaperSheet unit={unit} pupil={pupil} onClose={close} />;
+  if (asked === "paper") return <ReportSheet unit={unit} pupil={pupil} onClose={close} />;
   if (asked === "exam")
     return (
       <ExamSheet

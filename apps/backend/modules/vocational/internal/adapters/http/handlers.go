@@ -167,7 +167,7 @@ func (h Handler) setAssessment(ctx context.Context, in *assessmentInput) (*noCon
 		return nil, errNoDatabase
 	}
 	b := in.Body
-	return done(h.service.SetAssessment(ctx, in.ID, domain.Assessment{Attitude: b.Attitude, Knowledge: b.Knowledge, Skill: b.Skill, Mentor: b.Mentor, On: b.On, Note: b.Note, Certificate: b.Certificate, Version: in.Version()}))
+	return done(h.service.SetAssessment(ctx, in.ID, domain.Assessment{Goals: each(b.Goals, func(g InternshipGoal) domain.Goal { return domain.Goal(g) }), Absent: b.Absent, Mentor: b.Mentor, On: b.On, Note: b.Note, Certificate: b.Certificate, Version: in.Version()}))
 }
 
 func (h Handler) tests(ctx context.Context, _ *struct{}) (*app.PrivateBody[CompetencyTests], error) {

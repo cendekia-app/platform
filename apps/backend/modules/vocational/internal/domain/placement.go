@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -133,13 +134,31 @@ func (p Placement) Monitor(v Visit, today value.Date) (Visit, error) {
 	return v, nil
 }
 
-// Assessment is what the partner's mentor thinks of the pupil.
+// Goal is one learning goal of the internship, with what the workplace made of it.
+type Goal struct {
+	Text        string `json:"text"`
+	Score       int32  `json:"score"`
+	Description string `json:"description"`
+}
+
+// StandardGoals are those of the ministry's mark sheet for the subject PKL (guide of 2024, appendix 5). A school
+// writes its own when the work at a partner asks for it.
+var StandardGoals = []string{
+	"Menerapkan soft skills yang dibutuhkan dalam dunia kerja",
+	"Menerapkan norma, POS, dan K3LH yang ada pada dunia kerja",
+	"Menerapkan kompetensi teknis yang sudah dipelajari di sekolah atau baru dipelajari di dunia kerja",
+	"Memahami alur bisnis dunia kerja tempat PKL",
+}
+
+// Assessment is what the partner's mentor thinks of the pupil. Absent counts the days without a word; the journal
+// knows the days a pupil was sick or excused.
 type Assessment struct {
-	Attitude, Knowledge, Skill int32
-	Mentor                     string
-	On                         value.Date
-	Note, Certificate          string
-	Version                    int32
+	Goals             []Goal
+	Absent            int32
+	Mentor            string
+	On                value.Date
+	Note, Certificate string
+	Version           int32
 }
 
 // Assess checks an assessment against the last day (FR-009).
@@ -156,6 +175,17 @@ func (p Placement) Assess(a Assessment, today value.Date) (Assessment, error) {
 	}
 	if a.On.Before(p.Starts) || a.On.After(today) {
 		return a, &FieldError{"body.on", "Hari penilaian harus setelah PKL mulai dan paling lambat hari ini"}
+	}
+	if p.Starts.AddDays(int(a.Absent)).After(p.Ends.AddDays(1)) {
+		return a, &FieldError{"body.absent", "Lebih banyak dari hari selama masa PKL"}
+	}
+	seen := make(map[string]bool, len(a.Goals))
+	for i, g := range a.Goals {
+		g.Text, g.Description = oneLine(g.Text), strings.TrimSpace(g.Description)
+		if g.Text == "" || seen[g.Text] {
+			return a, &FieldError{fmt.Sprintf("body.goals[%d].text", i), "Isi tujuan yang belum ada di daftar"}
+		}
+		seen[g.Text], a.Goals[i] = true, g
 	}
 	return a, nil
 }

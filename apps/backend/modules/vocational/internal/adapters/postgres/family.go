@@ -20,7 +20,7 @@ func (s Store) WithinFamily(ctx context.Context, fn func(a.FamilySession) error)
 
 func (s session) ChildPlacements(ctx context.Context) ([]a.ChildPlacement, error) {
 	out, err := db.List(ctx, s.tx, "read placements of a child", `SELECT id,supervisor_id,mentor,starts_on,ends_on,mode,partner,kind,address,contact,
- coalesce(attitude,0),coalesce(knowledge,0),coalesce(skill,0),coalesce(assessed_by,''),coalesce(assessed_on,ends_on),coalesce(note,''),coalesce(certificate,''),coalesce(assessment_version,0) FROM vocational.family_placements()`, nil, scanChildPlacement)
+ coalesce(goals,'[]'),coalesce(absent,0),coalesce(assessed_by,''),coalesce(assessed_on,ends_on),coalesce(note,''),coalesce(certificate,''),coalesce(assessment_version,0) FROM vocational.family_placements()`, nil, scanChildPlacement)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +55,7 @@ func scanChildPlacement(row pgx.CollectableRow) (a.ChildPlacement, error) {
 	var p a.ChildPlacement
 	x := &p.Assessment
 	err := row.Scan(&p.ID, &p.Supervisor, &p.Mentor, &p.Starts, &p.Ends, &p.Mode, &p.Partner.Name, &p.Partner.Kind, &p.Partner.Address, &p.Partner.Contact,
-		&x.Attitude, &x.Knowledge, &x.Skill, &x.Mentor, &x.On, &x.Note, &x.Certificate, &x.Version)
+		&x.Goals, &x.Absent, &x.Mentor, &x.On, &x.Note, &x.Certificate, &x.Version)
 	p.Assessed = x.Version > 0
 	return p, db.Doing("scan placement of a child", err)
 }

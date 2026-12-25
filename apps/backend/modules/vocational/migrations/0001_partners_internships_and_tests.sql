@@ -3,7 +3,7 @@ CREATE TABLE partner (
     id              uuid PRIMARY KEY,
     unit_id         uuid NOT NULL DEFAULT tenancy.current_unit(),
     name            text NOT NULL CHECK (length(name) BETWEEN 1 AND 160),
-    kind            text NOT NULL CHECK (kind IN ('business', 'industry', 'state_company', 'government', 'other')),
+    kind            text NOT NULL CHECK (kind IN ('business', 'industry', 'state_company', 'government', 'school', 'other')),
     address         text NOT NULL DEFAULT '' CHECK (length(address) <= 300),
     contact         text NOT NULL DEFAULT '' CHECK (length(contact) <= 160),
     agreement       text NOT NULL DEFAULT '' CHECK (length(agreement) <= 100),
@@ -85,9 +85,8 @@ CREATE TABLE visit (
 CREATE TABLE assessment (
     unit_id      uuid NOT NULL DEFAULT tenancy.current_unit(),
     placement_id uuid NOT NULL,
-    attitude     integer NOT NULL CHECK (attitude BETWEEN 0 AND 100),
-    knowledge    integer NOT NULL CHECK (knowledge BETWEEN 0 AND 100),
-    skill        integer NOT NULL CHECK (skill BETWEEN 0 AND 100),
+    goals        jsonb NOT NULL CHECK (jsonb_typeof(goals) = 'array' AND jsonb_array_length(goals) BETWEEN 1 AND 8),
+    absent       integer NOT NULL CHECK (absent >= 0),
     mentor       text NOT NULL CHECK (length(mentor) BETWEEN 1 AND 120),
     assessed_on  date NOT NULL,
     note         text NOT NULL DEFAULT '' CHECK (length(note) <= 1000),
@@ -172,18 +171,18 @@ GRANT UPDATE (name, kind, address, contact, agreement, agreement_until, archived
 GRANT UPDATE (title, description, how, until, closed, version) ON vacancy TO cendekia_app;
 GRANT UPDATE (supervisor_id, mentor, ends_on, mode, consent, version, cancelled_by, cancelled_at, reason) ON placement TO cendekia_app;
 GRANT UPDATE (way, note, recorded_by, recorded_at) ON visit TO cendekia_app;
-GRANT UPDATE (attitude, knowledge, skill, mentor, assessed_on, note, certificate, version, recorded_by, recorded_at) ON assessment TO cendekia_app;
+GRANT UPDATE (goals, absent, mentor, assessed_on, note, certificate, version, recorded_by, recorded_at) ON assessment TO cendekia_app;
 GRANT UPDATE (scheme, pattern, body, examiner, place, held_on, version, cancelled_by, cancelled_at, reason) ON test TO cendekia_app;
 GRANT UPDATE (outcome, score, certificate, recorded_by, recorded_at), DELETE ON participant TO cendekia_app;
 
 -- A guardian or a pupil gets answers about the child of the request, never the tables: nobody else at the partner, no
 -- agreement and nothing that was cancelled.
 CREATE FUNCTION family_placements() RETURNS TABLE (id uuid, supervisor_id uuid, mentor text, starts_on date, ends_on date, mode text, partner text, kind text, address text, contact text,
-    attitude integer, knowledge integer, skill integer, assessed_by text, assessed_on date, note text, certificate text, assessment_version integer)
+    goals jsonb, absent integer, assessed_by text, assessed_on date, note text, certificate text, assessment_version integer)
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = vocational, pg_temp
     AS $$
 SELECT p.id, p.supervisor_id, p.mentor, p.starts_on, p.ends_on, p.mode, w.name, w.kind, w.address, w.contact,
-    a.attitude, a.knowledge, a.skill, a.mentor, a.assessed_on, a.note, a.certificate, a.version
+    a.goals, a.absent, a.mentor, a.assessed_on, a.note, a.certificate, a.version
 FROM vocational.placement p JOIN vocational.partner w ON (w.unit_id, w.id) = (p.unit_id, p.partner_id)
     LEFT JOIN vocational.assessment a ON (a.unit_id, a.placement_id) = (p.unit_id, p.id)
 WHERE p.unit_id = (SELECT tenancy.family_unit()) AND p.student_id = (SELECT tenancy.family_child()) AND p.cancelled_at IS NULL

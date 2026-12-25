@@ -6,6 +6,7 @@ import type {
 } from "@cendekia/api-client/vocational";
 import { describe, expect, test } from "vitest";
 
+import { lengthHint, lengthText } from "./length";
 import { pickedFrom, pickMore, refusedPupil } from "./picked";
 import { changesIn, draftOf, resultsOf, withOutcome } from "./results";
 import {
@@ -93,14 +94,25 @@ test("a partner takes pupils until the last day of its agreement", () => {
     partner({ id: "m2", agreementUntil: "2027-02-09" }),
     partner({ id: "m3", archived: true }),
     partner({ id: "m4", agreementUntil: undefined }),
+    partner({ id: "m5", agreementUntil: undefined, kind: "school" }),
   ];
-  expect(openPartners(all, today).map(({ id }) => id)).toEqual(["m1"]);
+  expect(openPartners(all, today).map(({ id }) => id)).toEqual(["m1", "m5"]);
   expect(all.map((one) => partnerStanding(one, today).name())).toEqual([
     "Berlaku",
     "Tanpa perjanjian",
     "Diarsipkan",
     "Tanpa perjanjian",
+    "Milik sekolah",
   ]);
+});
+
+test("the length of an internship counts its last day, and says when class XII needs more", () => {
+  const starts = "2027-01-04";
+  expect(lengthText({ starts, ends: starts })).toBe("1 hari");
+  expect(lengthText({ starts, ends: "2027-01-10" })).toBe("1 minggu");
+  expect(lengthHint({ starts, ends: "" })).toBeUndefined();
+  expect(lengthHint({ starts, ends: "2027-04-24" })).toContain("15 minggu. Kelas XII");
+  expect(lengthHint({ starts, ends: "2027-04-25" })).toBe("16 minggu");
 });
 
 test("a vacancy is open through its last day", () => {

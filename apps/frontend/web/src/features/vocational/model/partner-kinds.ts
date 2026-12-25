@@ -6,5 +6,6 @@ export const partnerKinds: Record<VocationalPartner["kind"], () => string> = {
   industry: m.voc_kind_industry,
   state_company: m.voc_kind_state_company,
   government: m.voc_kind_government,
+  school: m.voc_kind_school,
   other: m.voc_kind_other,
 };

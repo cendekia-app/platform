@@ -65,12 +65,12 @@ func assessmentBody(a domain.Assessment) *InternshipAssessment {
 	if a.Version == 0 {
 		return nil
 	}
-	return &InternshipAssessment{InternshipAssessmentForm: InternshipAssessmentForm{Attitude: a.Attitude, Knowledge: a.Knowledge, Skill: a.Skill, Mentor: a.Mentor, On: a.On, Note: a.Note, Certificate: a.Certificate}, Version: a.Version}
+	return &InternshipAssessment{InternshipAssessmentForm: InternshipAssessmentForm{Goals: each(a.Goals, func(g domain.Goal) InternshipGoal { return InternshipGoal(g) }), Absent: a.Absent, Mentor: a.Mentor, On: a.On, Note: a.Note, Certificate: a.Certificate}, Version: a.Version}
 }
 
 func placementPageBody(p application.PlacementPage) VocationalPlacementPage {
 	return VocationalPlacementPage{VocationalPlacement: placementBody(p.PlacementLine), Address: p.Partner.Address, Contact: p.Partner.Contact, Mine: p.Mine,
-		Journal: each(p.Journal, entryBody), Followed: each(p.Visits, visitBody), Assessment: assessmentBody(p.Assessment), Today: p.Today}
+		Journal: each(p.Journal, entryBody), Followed: each(p.Visits, visitBody), Assessment: assessmentBody(p.Assessment), Goals: p.Goals, NISN: p.Card.NISN, Class: p.Card.Class, Today: p.Today}
 }
 
 func (f CompetencyTestForm) test(id value.ID, version int32) domain.Test {

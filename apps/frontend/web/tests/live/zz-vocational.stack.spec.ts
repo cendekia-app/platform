@@ -71,7 +71,26 @@ for (const { width, group, guardian: guardianRole, student: studentRole } of jou
       return page;
     };
 
-    // The office adds a partner. Without an agreement nobody can be placed there.
+    // Opens a paper, looks at it, and keeps the pages the printer gets.
+    const print = async (page: Page, name: string, file: string) => {
+      await button(page, name).click();
+      await expect(dialog(page).getByRole("article")).toBeVisible();
+      await look(page, file);
+      await page.evaluate(() => {
+        window.print = () => undefined;
+      });
+      await send(page, "Cetak");
+      await expect(page.locator(".doc-print")).toBeAttached();
+      const pdf = await page.pdf({
+        path: process.env.CDK_LIVE_SHOTS && `${process.env.CDK_LIVE_SHOTS}/${file}-${width}.pdf`,
+        preferCSSPageSize: true,
+      });
+      expect(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+      await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+      await send(page, "Kembali");
+    };
+
+    // The office adds a partner. Without an agreement nobody can be placed there, except at a unit of the school.
     const office = await as("smk_operator");
     await office.goto(`/vocational/partners?unit=${unit}`);
     if (width === 360) await look(office, "belum-ada-mitra");
@@ -91,6 +110,15 @@ for (const { width, group, guardian: guardianRole, student: studentRole } of jou
       await send(office, "Batal");
       await office.goto(`/vocational/partners?unit=${unit}`);
     }
+    await button(office, "Tambah mitra").first().click();
+    await dialog(office).getByLabel("Nama mitra").fill(`Teaching factory ${width}`);
+    await choose(office, "Jenis mitra", "Unit usaha sekolah");
+    await expect(dialog(office).getByLabel("Nomor perjanjian kerja sama")).toHaveCount(0);
+    await look(office, "unit-sekolah");
+    await send(office, "Simpan mitra");
+    await expect(button(office, new RegExp(`Teaching factory ${width}`)).first()).toContainText(
+      "Milik sekolah",
+    );
     await row.click();
     await dialog(office).getByLabel("Nomor perjanjian kerja sama").fill(`PKS/${width}/2026`);
     await pickDay(office, "Perjanjian sampai", "last");
@@ -193,16 +221,36 @@ for (const { width, group, guardian: guardianRole, student: studentRole } of jou
     await look(teacher, "catat-pemantauan");
     await send(teacher, "Simpan pemantauan");
     await expect(main(teacher)).toContainText("memakai alat pelindung");
+    await print(teacher, "Cetak lembar kosong", "lembar-kosong");
+    await print(teacher, "Cetak jurnal", "jurnal");
+
+    // The school puts its own goal in place of the last one of the ministry, then copies the scores.
     await button(teacher, "Catat penilaian").click();
-    await dialog(teacher).getByLabel("Sikap").fill("90");
-    await dialog(teacher).getByLabel("Pengetahuan").fill("82");
-    await dialog(teacher).getByLabel("Keterampilan").fill("88");
+    await look(teacher, "nilai-kosong", true);
+    await send(teacher, "Ubah tujuan");
+    const goal = "Merawat rem dan sistem kemudi sepeda motor sesuai prosedur bengkel";
+    await dialog(teacher).getByLabel("Tujuan 4").fill(goal);
+    for (const [index, score] of ["90", "82", "88", "79"].entries()) {
+      await dialog(teacher).getByLabel("Nilai", { exact: true }).nth(index).fill(score);
+    }
+    await dialog(teacher)
+      .getByRole("group", { name: goal })
+      .getByLabel("Deskripsi")
+      .fill("Runtut, perlu lebih teliti saat menyetel rem.");
+    await look(teacher, "ubah-tujuan", true);
+    await send(teacher, "Lanjut");
+    await dialog(teacher).getByLabel("Hari tanpa keterangan").fill("0");
     await dialog(teacher).getByLabel("Nomor sertifikat").fill(`PKL-${width}`);
-    await look(teacher, "catat-penilaian");
+    await look(teacher, "penilai");
+    await send(teacher, "Lanjut");
+    await expect(dialog(teacher)).toContainText("Sakit 0, izin 0, tanpa keterangan 0");
+    await look(teacher, "periksa-penilaian");
     await send(teacher, "Simpan penilaian");
     await expect(main(teacher)).toContainText(`PKL-${width}`);
     await expect(main(teacher)).toContainText("Sudah dinilai");
+    await expect(main(teacher)).toContainText(goal);
     await look(teacher, "penempatan-dinilai", true);
+    await print(teacher, "Cetak daftar nilai", "daftar-nilai");
     await teacher.context().close();
 
     // A competency test: the pupil is competent, the friend stayed away.
@@ -282,6 +330,7 @@ for (const { width, group, guardian: guardianRole, student: studentRole } of jou
     await expect(dialog(guardian)).toContainText("memeriksa rem");
     await expect(dialog(guardian)).toContainText("memakai alat pelindung");
     await expect(dialog(guardian)).toContainText(`PKL-${width}`);
+    await expect(dialog(guardian)).toContainText("perlu lebih teliti saat menyetel rem");
     await look(guardian, "portal-pkl-rincian");
     await nobodyElse(guardian, child.name);
     await guardian.context().close();

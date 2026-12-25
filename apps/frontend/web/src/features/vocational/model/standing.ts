@@ -66,19 +66,20 @@ export const unreadOf = ({
 }: Pick<VocationalPlacementPage, "journal">): InternshipEntryMark[] =>
   journal.filter(({ read }) => !read).map(({ day, version }) => ({ day, version }));
 
-const agreementLasts = ({ agreementUntil }: VocationalPartner, on: string) =>
-  agreementUntil !== undefined && agreementUntil >= on;
+/** A unit of the school itself needs no agreement. */
+const takesPupils = ({ kind, agreementUntil }: VocationalPartner, on: string) =>
+  kind === "school" || (agreementUntil !== undefined && agreementUntil >= on);
 
 export function partnerStanding(partner: VocationalPartner, today: string): Standing {
   if (partner.archived) return { name: m.voc_archived, tone: "neutral" };
-  return agreementLasts(partner, today)
-    ? { name: m.voc_agreement_valid, tone: "success" }
+  return takesPupils(partner, today)
+    ? { name: partner.kind === "school" ? m.voc_own_unit : m.voc_agreement_valid, tone: "success" }
     : { name: m.voc_agreement_none, tone: "warning" };
 }
 
 /** Partners that may receive pupils from today on. */
 export const openPartners = (partners: readonly VocationalPartner[], today: string) =>
-  partners.filter((partner) => !partner.archived && agreementLasts(partner, today));
+  partners.filter((partner) => !partner.archived && takesPupils(partner, today));
 
 export const vacancyStanding = ({ closed, until }: VocationalVacancy, today: string): Standing =>
   closed || until < today

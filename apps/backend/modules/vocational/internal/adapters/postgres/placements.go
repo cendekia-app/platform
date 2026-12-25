@@ -92,7 +92,7 @@ func (s session) SaveVisit(ctx context.Context, placement value.ID, v d.Visit, b
 }
 
 func (s session) Assessment(ctx context.Context, placement value.ID) (d.Assessment, error) {
-	rows, err := db.List(ctx, s.tx, "read assessment", `SELECT attitude,knowledge,skill,mentor,assessed_on,note,certificate,version FROM vocational.assessment WHERE unit_id=tenancy.current_unit() AND placement_id=$1`,
+	rows, err := db.List(ctx, s.tx, "read assessment", `SELECT goals,absent,mentor,assessed_on,note,certificate,version FROM vocational.assessment WHERE unit_id=tenancy.current_unit() AND placement_id=$1`,
 		[]any{placement}, pgx.RowToStructByPos[d.Assessment])
 	if err != nil || len(rows) == 0 {
 		return d.Assessment{}, err
@@ -100,10 +100,16 @@ func (s session) Assessment(ctx context.Context, placement value.ID) (d.Assessme
 	return rows[0], nil
 }
 
+func (s session) GoalsAt(ctx context.Context, partner value.ID) ([]string, error) {
+	return db.List(ctx, s.tx, "read goals at a partner", `SELECT g.goal->>'text' FROM (SELECT x.goals FROM vocational.assessment x JOIN vocational.placement p ON (p.unit_id,p.id)=(x.unit_id,x.placement_id)
+ WHERE x.unit_id=tenancy.current_unit() AND p.partner_id=$1 ORDER BY x.recorded_at DESC LIMIT 1) last, jsonb_array_elements(last.goals) WITH ORDINALITY g(goal,place) ORDER BY g.place`,
+		[]any{partner}, pgx.RowTo[string])
+}
+
 func (s session) SaveAssessment(ctx context.Context, placement value.ID, x d.Assessment, by value.ID, at time.Time) error {
-	n, err := s.tx.Run(ctx, "save assessment", `INSERT INTO vocational.assessment AS x(placement_id,attitude,knowledge,skill,mentor,assessed_on,note,certificate,version,recorded_by,recorded_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
- ON CONFLICT (unit_id,placement_id) DO UPDATE SET attitude=$2,knowledge=$3,skill=$4,mentor=$5,assessed_on=$6,note=$7,certificate=$8,version=$9,recorded_by=$10,recorded_at=$11 WHERE x.version=$9-1`,
-		placement, x.Attitude, x.Knowledge, x.Skill, x.Mentor, x.On, x.Note, x.Certificate, x.Version, by, at)
+	n, err := s.tx.Run(ctx, "save assessment", `INSERT INTO vocational.assessment AS x(placement_id,goals,absent,mentor,assessed_on,note,certificate,version,recorded_by,recorded_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+ ON CONFLICT (unit_id,placement_id) DO UPDATE SET goals=$2,absent=$3,mentor=$4,assessed_on=$5,note=$6,certificate=$7,version=$8,recorded_by=$9,recorded_at=$10 WHERE x.version=$8-1`,
+		placement, x.Goals, x.Absent, x.Mentor, x.On, x.Note, x.Certificate, x.Version, by, at)
 	if err != nil || n > 0 {
 		return err
 	}

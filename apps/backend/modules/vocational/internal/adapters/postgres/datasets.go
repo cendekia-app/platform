@@ -31,8 +31,9 @@ FROM vocational.placement WHERE unit_id = tenancy.current_unit() ORDER BY starts
 		},
 		{
 			Name: "penilaian-pkl", Title: "Penilaian PKL", Tables: []string{"vocational.assessment"},
-			SQL: `SELECT placement_id AS "ID PKL", attitude AS "Sikap", knowledge AS "Pengetahuan", skill AS "Keterampilan", mentor AS "Penilai", assessed_on AS "Tanggal", note AS "Catatan", certificate AS "Nomor sertifikat"
-FROM vocational.assessment WHERE unit_id = tenancy.current_unit() ORDER BY placement_id`,
+			SQL: `SELECT placement_id AS "ID PKL", g.goal->>'text' AS "Tujuan", (g.goal->>'score')::integer AS "Skor", g.goal->>'description' AS "Deskripsi", absent AS "Hari tanpa keterangan", mentor AS "Penilai", assessed_on AS "Tanggal",
+ note AS "Catatan", certificate AS "Nomor sertifikat"
+FROM vocational.assessment, jsonb_array_elements(goals) WITH ORDINALITY g(goal, place) WHERE unit_id = tenancy.current_unit() ORDER BY placement_id, g.place`,
 		},
 		{
 			Name: "uji-kompetensi", Title: "Uji kompetensi", Tables: []string{"vocational.test"},

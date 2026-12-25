@@ -2,7 +2,7 @@ import type {
   CompetencyMark,
   CompetencyMarkOutcome,
   CompetencyTestPattern,
-  InternshipAssessment,
+  InternshipEntry,
   InternshipEntryStatus,
   PlacementVisitWay,
   VocationalPlacementMode,
@@ -47,17 +47,20 @@ export const outcomes: Record<CompetencyMarkOutcome, Named> = {
 export const periodText = ({ starts, ends }: { starts: string; ends: string }) =>
   `${shortPlainDay(starts)} – ${shortPlainDay(ends)}`;
 
-export const assessmentFacts = (assessment: InternshipAssessment) => [
-  { label: m.pkl_attitude(), value: formatNumber(assessment.attitude) },
-  { label: m.pkl_knowledge(), value: formatNumber(assessment.knowledge) },
-  { label: m.pkl_skill(), value: formatNumber(assessment.skill) },
-  { label: m.pkl_assessor(), value: assessment.mentor },
-  { label: m.pkl_assessed_on(), value: shortPlainDay(assessment.on) },
-  ...(assessment.certificate
-    ? [{ label: m.pkl_certificate(), value: assessment.certificate }]
-    : []),
-  ...(assessment.note ? [{ label: m.pkl_note(), value: assessment.note }] : []),
-];
+/** The days a pupil wrote down as sick or excused. */
+export const daysOff = (journal: readonly InternshipEntry[]) => ({
+  sick: journal.filter(({ status }) => status === "sick").length,
+  excused: journal.filter(({ status }) => status === "excused").length,
+});
+
+export function daysOffText(journal: readonly InternshipEntry[], absent: number) {
+  const { sick, excused } = daysOff(journal);
+  return m.pkl_days_off_of({
+    sick: formatNumber(sick),
+    excused: formatNumber(excused),
+    absent: formatNumber(absent),
+  });
+}
 
 export const markFacts = ({ score, certificate }: CompetencyMark) => [
   ...(score === undefined ? [] : [{ label: m.pkl_score(), value: formatNumber(score) }]),
