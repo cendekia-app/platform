@@ -91,7 +91,7 @@ function Moment({
   onClock: (clock: string) => void;
 }) {
   return (
-    <div className="grid grid-cols-[1fr_8rem] gap-3">
+    <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
       <Field label={day.label} error={errors[day.name]}>
         <DatePicker name={day.name} value={day.value} min={min} max={max} onChange={onDay} />
       </Field>

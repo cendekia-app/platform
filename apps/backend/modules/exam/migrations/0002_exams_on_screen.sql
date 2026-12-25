@@ -151,7 +151,7 @@ BEGIN
     IF now() < s.opens_at OR now() >= s.closes_at THEN
         RETURN 'closed';
     END IF;
-    IF s.code IS DISTINCT FROM upper(btrim(typed)) THEN
+    IF s.code IS DISTINCT FROM upper(replace(typed, ' ', '')) THEN
         RETURN 'code';
     END IF;
     INSERT INTO exam.seat (unit_id, sitting_id, student_id, started_at, ends_at, seed)

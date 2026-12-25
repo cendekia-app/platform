@@ -30,7 +30,7 @@ export const RowText = ({
   <>
     <span className="min-w-0 flex-1">
       <span className="block font-medium wrap-anywhere">{title}</span>
-      <span className="line-clamp-1 text-sm text-muted-foreground">{about}</span>
+      <span className="line-clamp-2 text-sm text-muted-foreground">{about}</span>
     </span>
     {badge}
     <CaretRightIcon aria-hidden className="shrink-0 text-muted-foreground" />

@@ -162,7 +162,7 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 		}
 		return out
 	}
-	room := start("murid", "a1", strings.ToLower(code))
+	room := start("murid", "a1", " "+strings.ToLower(code[:3]+" "+code[3:])) // as it stands on the board
 	if e := room["exam"].(map[string]any); e["state"] != "running" || e["secondsLeft"].(float64) < 1700 || e["secondsLeft"].(float64) > 1800 {
 		t.Errorf("after the start %v", e)
 	}

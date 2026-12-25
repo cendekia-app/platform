@@ -36,7 +36,7 @@ export function ListState<T>({
         <Skeleton className="h-12" />
       </SkeletonGroup>
     );
-  return empty ?? children(query.data);
+  return empty || children(query.data);
 }
 
 /** "Sebelumnya" and "Berikutnya" at the foot of a list card; nothing when the list fits on one page. */
