@@ -98,7 +98,11 @@ function Standings({ unit, group }: { unit: string; group: Group }) {
     gcTime: 0,
   });
   const pupil = query.data?.pupils.find(({ studentId }) => studentId === opened?.pupil);
-  const close = () => open(undefined);
+  const close = () => {
+    open(undefined);
+    // What a pupil knew before is a rare, single record: kept, it would hide today's deposits.
+    if (kind === "earlier") setKind("new");
+  };
   const settle = (text: string) => {
     void client.invalidateQueries({ queryKey: keys.progress(unit) });
     toast.success(text);

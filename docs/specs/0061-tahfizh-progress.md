@@ -108,7 +108,7 @@ surahs in Arabic.
   surah and verse where the last new deposit ended.
 - UX-002: The thirty juz are small bars with their number, ten in a row, and a line below says the same in words.
 - UX-004: A whole juz is one choice in the deposit form, for revision and for what a pupil knew before.
-- UX-005: `Hafalan` and `Membaca` are the first choice in the deposit form, and the form keeps it for the next pupil. A
+- UX-005: `Hafalan` and `Membaca` are the first choice in the deposit form, and the form keeps it for the next pupil, but never `Sudah hafal`. A
   school without books, whose pupils nobody heard reading, sees no reading column.
 - UX-006: The teacher marks pupils in the list and sets one goal for them.
 - UX-003: The marks are `Lancar`, `Kurang lancar` and `Ulang`. The word `Ulang` says that the verses do not count.

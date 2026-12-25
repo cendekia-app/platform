@@ -62,7 +62,7 @@ export function DepositSheet({
 }: {
   unit: string;
   pupil: PupilTahfizh;
-  /** Kept by the page: a teacher hears one kind from pupil after pupil. */
+  /** Kept by the page for the next pupil, except `earlier`. */
   kind: Kind;
   onKind: (kind: Kind) => void;
   onSaved: () => void;
