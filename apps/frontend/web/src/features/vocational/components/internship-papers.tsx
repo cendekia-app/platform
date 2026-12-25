@@ -88,7 +88,7 @@ function Marks({ page }: { page: VocationalPlacementPage }) {
             <td className={paperCell}>{index + 1}</td>
             <td className={paperCell}>
               {text}
-              {!assessment && <Room />}
+              {!assessment && <div className="h-4" />}
             </td>
             <td className={paperCell}>{score === undefined ? "" : formatNumber(score)}</td>
             <td className={`${paperCell} whitespace-pre-line`}>{description}</td>
@@ -97,32 +97,31 @@ function Marks({ page }: { page: VocationalPlacementPage }) {
         <tr className="break-inside-avoid">
           <td className={paperCell} colSpan={4}>
             <p className="font-bold">{m.pkl_note()}</p>
-            {assessment ? (
-              <p className="whitespace-pre-line">{assessment.note || "–"}</p>
-            ) : (
-              <Room />
-            )}
+            <p className="min-h-8 whitespace-pre-line">{assessment?.note}</p>
           </td>
         </tr>
       </PaperTable>
-      <PaperTable
-        title={m.pkl_days_off()}
-        head={[m.pkl_sick(), m.pkl_excused(), m.voc_paper_absent()]}
-      >
-        <tr className="break-inside-avoid">
-          <td className={paperCell}>{days(sick)}</td>
-          <td className={paperCell}>{days(excused)}</td>
-          <td className={paperCell}>{days(assessment?.absent ?? 0)}</td>
-        </tr>
-      </PaperTable>
-      <Signatures>
-        <PaperSign on="" role={m.voc_supervisor()} name={supervisor} />
-        <PaperSign
-          on={assessment ? plainDay(assessment.on) : m.voc_paper_day_blank()}
-          role={m.voc_paper_mentor()}
-          name={assessment?.mentor ?? page.mentor}
-        />
-      </Signatures>
+      {/* A signature never stands alone on a page. */}
+      <div className="break-inside-avoid">
+        <PaperTable
+          title={m.pkl_days_off()}
+          head={[m.pkl_sick(), m.pkl_excused(), m.voc_paper_absent()]}
+        >
+          <tr className="break-inside-avoid">
+            <td className={paperCell}>{days(sick)}</td>
+            <td className={paperCell}>{days(excused)}</td>
+            <td className={paperCell}>{days(assessment?.absent ?? 0)}</td>
+          </tr>
+        </PaperTable>
+        <Signatures>
+          <PaperSign on="" role={m.voc_supervisor()} name={supervisor} />
+          <PaperSign
+            on={assessment ? plainDay(assessment.on) : m.voc_paper_day_blank()}
+            role={m.voc_paper_mentor()}
+            name={assessment?.mentor ?? page.mentor}
+          />
+        </Signatures>
+      </div>
     </>
   );
 }
@@ -158,7 +157,9 @@ function Journal({ page }: { page: VocationalPlacementPage }) {
           </tr>
         ))}
       </PaperTable>
-      <p className="doc-text-small mt-2">{m.voc_paper_remark_hint()}</p>
+      <p className="doc-text-small mt-2 break-before-avoid break-after-avoid">
+        {m.voc_paper_remark_hint()}
+      </p>
       <Signatures>
         <PaperSign role={m.voc_supervisor()} name={page.supervisor} />
         <PaperSign role={m.voc_paper_mentor()} name={page.mentor} />
@@ -167,7 +168,6 @@ function Journal({ page }: { page: VocationalPlacementPage }) {
   );
 }
 
-const Room = () => <div className="h-10" />;
 const Signatures = ({ children }: { children: ReactNode }) => (
   <footer className="mt-8 grid break-inside-avoid grid-cols-2 gap-10 text-center">
     {children}

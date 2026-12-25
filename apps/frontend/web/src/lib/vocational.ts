@@ -45,7 +45,7 @@ export const outcomes: Record<CompetencyMarkOutcome, Named> = {
 };
 
 export const periodText = ({ starts, ends }: { starts: string; ends: string }) =>
-  `${shortPlainDay(starts)} – ${shortPlainDay(ends)}`;
+  starts === ends ? shortPlainDay(starts) : `${shortPlainDay(starts)} – ${shortPlainDay(ends)}`;
 
 /** The days a pupil wrote down as sick or excused. */
 export const daysOff = (journal: readonly InternshipEntry[]) => ({
