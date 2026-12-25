@@ -8,23 +8,46 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
 )
 
+type ExamMedia struct {
+	FileID value.ID `json:"fileId" format:"uuid" maxLength:"36"`
+	Alt    string   `json:"alt" minLength:"1" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$" doc:"What it shows or says, for who cannot see or hear it. It should not give the answer away."`
+}
+
 type ExamOption struct {
-	Text    string `json:"text" minLength:"1" maxLength:"1000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"An answer to choose, a statement to judge, or the left side of a pair."`
-	Correct bool   `json:"correct" doc:"The key of a choice, or a statement that is true."`
-	Match   string `json:"match,omitempty" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$" doc:"The right side of a pair, only for match."`
+	Text    string     `json:"text" maxLength:"1000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"An answer to choose, a statement to judge, or the left side of a pair."`
+	Correct bool       `json:"correct" doc:"The key of a choice, or a statement that is true."`
+	Match   string     `json:"match,omitempty" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$" doc:"The right side of a pair, only for match."`
+	Picture *ExamMedia `json:"picture,omitempty" doc:"With one, the text may be empty."`
 }
 
 type ExamQuestionForm struct {
-	SubjectID value.ID     `json:"subjectId" format:"uuid" maxLength:"36"`
-	Grade     string       `json:"grade" minLength:"1" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$" doc:"Grade level name."`
-	Topic     string       `json:"topic" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
-	Indicator string       `json:"indicator" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$" doc:"What the question shows a pupil can do, for the blueprint."`
-	Kind      string       `json:"kind" enum:"choice,multiple,statement,match,short,essay" maxLength:"9"`
-	Passage   string       `json:"passage" maxLength:"6000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"A text the question is about."`
-	Text      string       `json:"text" minLength:"1" maxLength:"4000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
-	Options   []ExamOption `json:"options" maxItems:"10"`
-	Guide     string       `json:"guide" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"The answer of a short question, how to mark an essay, or why the key is right."`
-	Shared    bool         `json:"shared" doc:"Other teachers of the subject may read and use it."`
+	SubjectID      value.ID     `json:"subjectId" format:"uuid" maxLength:"36"`
+	Grade          string       `json:"grade" minLength:"1" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$" doc:"Grade level name."`
+	Topic          string       `json:"topic" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	Indicator      string       `json:"indicator" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$" doc:"What the question shows a pupil can do, for the blueprint."`
+	Kind           string       `json:"kind" enum:"choice,multiple,statement,match,short,essay" maxLength:"9"`
+	Passage        string       `json:"passage" maxLength:"6000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"A text the question is about."`
+	PassagePicture *ExamMedia   `json:"passagePicture,omitempty"`
+	Text           string       `json:"text" minLength:"1" maxLength:"4000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	Picture        *ExamMedia   `json:"picture,omitempty"`
+	Audio          *ExamMedia   `json:"audio,omitempty" doc:"A sound to listen to."`
+	Options        []ExamOption `json:"options" maxItems:"10"`
+	Guide          string       `json:"guide" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"The answer of a short question, how to mark an essay, or why the key is right."`
+	Shared         bool         `json:"shared" doc:"Other teachers of the subject may read and use it."`
+}
+
+type ExamFileUpload struct {
+	Data []byte `json:"data" minLength:"1" maxLength:"5600000" format:"byte" contentEncoding:"base64" doc:"A PNG, JPEG or WebP picture up to 1 MB, or an MP3, M4A, OGG or WAV sound up to 4 MB."`
+}
+
+type ExamFileLine struct {
+	ID        value.ID `json:"id" format:"uuid" maxLength:"36"`
+	MediaType string   `json:"mediaType" maxLength:"20" pattern:"^[a-z0-9/]*$"`
+}
+
+type ExamFile struct {
+	ExamFileLine
+	Data []byte `json:"data" maxLength:"5600000" format:"byte" contentEncoding:"base64"`
 }
 
 type ExamQuestionUpdate struct {
@@ -83,7 +106,7 @@ type ExamScreen struct {
 }
 
 type ExamBrowserFile struct {
-	File []byte `json:"file" maxLength:"20000" doc:"A .seb file."`
+	File []byte `json:"file" maxLength:"20000" format:"byte" contentEncoding:"base64" doc:"A .seb file."`
 }
 
 type ExamSittingLine struct {
@@ -154,6 +177,7 @@ type ExamSeat struct {
 	Signals    int32      `json:"signals" minimum:"0" maximum:"999" doc:"What else happened, such as pasted text or another device."`
 	Connected  bool       `json:"connected" doc:"The device was heard from within the last minute."`
 	HeldAt     *time.Time `json:"heldAt,omitempty" format:"date-time" maxLength:"35" doc:"Locked since then, until a teacher lets the pupil go on."`
+	Trace      int32      `json:"trace" minimum:"0" maximum:"2147483647" doc:"Makes the hidden mark on the screen of this pupil, to find whose screen a leaked picture shows."`
 }
 
 type ExamSeatRelease struct {
@@ -271,11 +295,25 @@ type ExamAnalysis struct {
 	Items   []ExamItemFacts `json:"items" maxItems:"100"`
 }
 
+func (x *ExamMedia) media() *domain.Media {
+	if x == nil {
+		return nil
+	}
+	return &domain.Media{File: x.FileID, Alt: x.Alt}
+}
+
+func mediaBody(x *domain.Media) *ExamMedia {
+	if x == nil {
+		return nil
+	}
+	return &ExamMedia{FileID: x.File, Alt: x.Alt}
+}
+
 func question(f ExamQuestionForm) domain.Question {
 	q := domain.Question{Subject: f.SubjectID, Grade: f.Grade, Topic: f.Topic, Indicator: f.Indicator, Kind: f.Kind, Shared: f.Shared,
-		Content: domain.Content{Passage: f.Passage, Text: f.Text, Guide: f.Guide, Options: make([]domain.Option, len(f.Options))}}
+		Content: domain.Content{Passage: f.Passage, PassagePicture: f.PassagePicture.media(), Text: f.Text, Picture: f.Picture.media(), Audio: f.Audio.media(), Guide: f.Guide, Options: make([]domain.Option, len(f.Options))}}
 	for i, o := range f.Options {
-		q.Content.Options[i] = domain.Option(o)
+		q.Content.Options[i] = domain.Option{Text: o.Text, Correct: o.Correct, Match: o.Match, Picture: o.Picture.media()}
 	}
 	return q
 }
@@ -292,9 +330,9 @@ func (n names) of(id value.ID) *string {
 func questionBody(q domain.Question, me value.ID, by names) ExamQuestion {
 	c := q.Content
 	out := ExamQuestion{ID: q.ID, Key: q.Key(), Archived: q.Archived, Mine: q.Author == me && me != (value.ID{}), AuthorName: by.of(q.Author), Version: q.Version,
-		ExamQuestionForm: ExamQuestionForm{SubjectID: q.Subject, Grade: q.Grade, Topic: q.Topic, Indicator: q.Indicator, Kind: q.Kind, Passage: c.Passage, Text: c.Text, Guide: c.Guide, Shared: q.Shared, Options: make([]ExamOption, len(c.Options))}}
+		ExamQuestionForm: ExamQuestionForm{SubjectID: q.Subject, Grade: q.Grade, Topic: q.Topic, Indicator: q.Indicator, Kind: q.Kind, Passage: c.Passage, PassagePicture: mediaBody(c.PassagePicture), Text: c.Text, Picture: mediaBody(c.Picture), Audio: mediaBody(c.Audio), Guide: c.Guide, Shared: q.Shared, Options: make([]ExamOption, len(c.Options))}}
 	for i, o := range c.Options {
-		out.Options[i] = ExamOption(o)
+		out.Options[i] = ExamOption{Text: o.Text, Correct: o.Correct, Match: o.Match, Picture: mediaBody(o.Picture)}
 	}
 	return out
 }
@@ -323,18 +361,18 @@ func (f ExamArrangement) onScreen() *domain.Screen {
 	return &domain.Screen{Opens: f.Screen.OpensAt, Closes: f.Screen.ClosesAt, Shuffled: f.Screen.Shuffled, Guard: f.Screen.Guard}
 }
 
-func seatBody(s *domain.Seat) *ExamSeat {
+func seatBody(sitting value.ID, s *domain.Seat) *ExamSeat {
 	if s == nil {
 		return nil
 	}
-	return &ExamSeat{StartedAt: s.StartedAt, EndsAt: s.EndsAt, FinishedAt: s.FinishedAt, Over: s.Over, Away: s.Away, Signals: s.Signals, Connected: s.Connected, HeldAt: s.HeldAt}
+	return &ExamSeat{StartedAt: s.StartedAt, EndsAt: s.EndsAt, FinishedAt: s.FinishedAt, Over: s.Over, Away: s.Away, Signals: s.Signals, Connected: s.Connected, HeldAt: s.HeldAt, Trace: domain.Trace(sitting, s.Seed)}
 }
 
 func progressBody(s application.AnswerSheet) ExamProgress {
 	out := ExamProgress{ExamSittingLine: sittingLine(s.SittingLine), Title: s.Paper.Title, Minutes: s.Paper.Minutes, Questions: int32(len(s.Paper.Items)), Items: make([]ExamSeatProgress, len(s.Rows))} //nolint:gosec // At most 100 items.
 	out.Started = 0
 	for i, r := range s.Rows {
-		p := ExamSeatProgress{StudentID: r.Pupil.ID, Name: r.Pupil.Name, Absent: r.Result.Absent, Seat: seatBody(r.Seat)}
+		p := ExamSeatProgress{StudentID: r.Pupil.ID, Name: r.Pupil.Name, Absent: r.Result.Absent, Seat: seatBody(s.ID, r.Seat)}
 		if r.Seat != nil {
 			out.Started++
 			p.Absent, p.Answered = false, r.Seat.Answered
@@ -366,7 +404,7 @@ func paperBody(p application.PaperSheet, by names) ExamPaper {
 func sittingBody(s application.AnswerSheet) ExamSitting {
 	out := ExamSitting{ExamSittingLine: sittingLine(s.SittingLine), Paper: paperBody(application.PaperSheet{Paper: s.Paper}, nil), Items: make([]ExamPupil, len(s.Rows))}
 	for i, r := range s.Rows {
-		p := ExamPupil{StudentID: r.Pupil.ID, Name: r.Pupil.Name, NIS: r.Pupil.NIS, Absent: r.Result.Absent, Complete: r.Done, Mark: r.Mark, Answers: []ExamAnswer{}, Texts: []ExamText{}, Seat: seatBody(r.Seat)}
+		p := ExamPupil{StudentID: r.Pupil.ID, Name: r.Pupil.Name, NIS: r.Pupil.NIS, Absent: r.Result.Absent, Complete: r.Done, Mark: r.Mark, Answers: []ExamAnswer{}, Texts: []ExamText{}, Seat: seatBody(s.ID, r.Seat)}
 		for n, item := range s.Paper.Items {
 			if x, ok := r.Result.Responses[item.ID]; ok {
 				p.Answers = append(p.Answers, ExamAnswer{Number: int32(n) + 1, Answer: x.Answer, Points: x.Points}) //nolint:gosec // At most 100 items.

@@ -26,7 +26,7 @@ export function Passage({
       // Scrolls by itself, so a keyboard has to be able to reach it.
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
-      className="min-w-0 overflow-y-auto border-b bg-card px-4 pb-4 outline-none focus-visible:shadow-focus max-lg:max-h-[40dvh] lg:px-6 @3xl:border-r @3xl:border-b-0 @3xl:pb-6"
+      className="min-w-0 overflow-y-auto border-b bg-card px-4 pb-4 outline-none focus-visible:shadow-focus max-md:max-h-[40dvh] md:border-r md:border-b-0 md:pb-6 lg:px-6"
     >
       <div className="sticky top-0 z-1 flex min-h-14 items-center justify-between gap-3 bg-card py-2">
         <h2 className="text-sm font-semibold">{m.exr_reading()}</h2>

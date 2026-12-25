@@ -20,7 +20,7 @@ export function ReviewView({
   return (
     <section
       aria-labelledby="exam-review"
-      className="min-h-0 flex-1 px-4 py-6 lg:overflow-y-auto lg:px-6"
+      className="min-h-0 flex-1 px-4 py-6 md:overflow-y-auto lg:px-6"
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
         <div>

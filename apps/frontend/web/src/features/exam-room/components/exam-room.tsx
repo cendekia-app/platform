@@ -17,7 +17,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { FormError } from "~/api/errors";
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { useNow } from "~/hooks/use-now";
-import { saveExamDraft } from "~/lib/exam-drafts";
+import { type ExamDraft, saveExamDraft } from "~/lib/exam-drafts";
 
 import { finishExam } from "../hooks/room-api";
 import { useClosedClipboard } from "../hooks/use-closed-clipboard";
@@ -25,17 +25,20 @@ import { useExamAnswers, type ExamAnswers } from "../hooks/use-exam-answers";
 import { usePresence } from "../hooks/use-presence";
 import { isText, openNumbers } from "../model/answer";
 import { secondsUntil } from "../model/clock";
+import { HiddenMark } from "./hidden-mark";
 import { NumberGrid, NumberLegend } from "./number-grid";
 import { QuestionPane } from "./question-pane";
 import { ReviewView } from "./review-view";
 import { RoomBar, type TextSize } from "./room-bar";
-import { RoomCover, Watermark } from "./room-cover";
+import { RoomCover } from "./room-cover";
 
 /** One question at a time, with the time left, what is saved, and a way to every other question. */
 export function ExamRoom({
   child,
   exam,
   questions,
+  trace,
+  draft,
   deadline,
   onLook,
   onFinished,
@@ -43,12 +46,16 @@ export function ExamRoom({
   child: string;
   exam: StudentExam;
   questions: readonly StudentExamQuestion[];
+  /** Makes the hidden mark of this student. */
+  trace: number;
+  /** What this device still kept from before. */
+  draft: ExamDraft;
   deadline: number;
   /** Asks the server where the exam stands. */
   onLook: () => void;
   onFinished: (exam: StudentExam) => void;
 }) {
-  const work = useExamAnswers(child, exam.id, questions);
+  const work = useExamAnswers(child, exam.id, questions, draft);
   const presence = usePresence({ child, exam, deadline, onLook });
   const clipboard = useClosedClipboard(presence);
   const left = secondsUntil(deadline, useNow(1000));
@@ -83,7 +90,7 @@ export function ExamRoom({
   return (
     <div
       className={cn(
-        "flex min-h-dvh flex-col bg-canvas text-foreground lg:h-dvh lg:overflow-hidden",
+        "flex min-h-dvh flex-col bg-canvas text-foreground md:h-dvh md:overflow-hidden",
         guarded && "select-none print:hidden",
       )}
       {...clipboard.props}
@@ -95,7 +102,7 @@ export function ExamRoom({
         </main>
       ) : (
         <>
-          {guarded && <Watermark child={child} />}
+          {guarded && <HiddenMark trace={trace} />}
           <div className="flex min-h-0 flex-1">
             <main className="@container flex min-w-0 flex-1 flex-col">
               {over && (
@@ -174,7 +181,7 @@ export function ExamRoom({
             <DialogHeader>
               <DialogTitle>{m.exr_grid()}</DialogTitle>
             </DialogHeader>
-            <DialogBody>
+            <DialogBody className="flex flex-col gap-5">
               <NumberLegend total={total} open={open.length} unsure={work.unsure.length} />
               <NumberGrid {...map} />
               <Button className="min-h-11" onClick={() => show(total)}>
@@ -198,7 +205,7 @@ export function ExamRoom({
           action={m.exr_hand_in()}
           send={finish}
           onDone={(next) => {
-            saveExamDraft(child, exam.id);
+            void saveExamDraft(child, exam.id);
             onFinished(next);
           }}
           onClose={() => ask(undefined)}

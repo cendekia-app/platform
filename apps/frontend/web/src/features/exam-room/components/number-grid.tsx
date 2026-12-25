@@ -40,7 +40,7 @@ export function NumberGrid({
               className={cn(
                 "relative grid h-11 w-full place-items-center rounded-md text-sm font-semibold tabular shadow-control outline-none focus-visible:shadow-focus",
                 answered ? "bg-primary text-primary-foreground" : "bg-card",
-                i === index && "outline-2 outline-offset-2 outline-primary",
+                i === index && "ring-2 ring-primary ring-offset-2 ring-offset-card",
               )}
             >
               {i + 1}

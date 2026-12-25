@@ -56,7 +56,7 @@ export function QuestionPane({
     }
   }
   return (
-    <div className={cn("grid min-h-0 flex-1 max-lg:content-start", passage && "@3xl:grid-cols-2")}>
+    <div className={cn("grid min-h-0 flex-1 max-md:content-start", passage && "md:grid-cols-2")}>
       {passage && (
         <Passage
           {...{ size }}
@@ -69,12 +69,12 @@ export function QuestionPane({
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
       <section
         aria-labelledby="exam-question"
-        className="min-w-0 px-4 pb-8 lg:overflow-y-auto lg:px-6"
+        className="min-w-0 px-4 pb-8 md:overflow-y-auto lg:px-6"
         onKeyDown={press}
       >
         <div className={cn("mx-auto w-full", !passage && "max-w-3xl")}>
           <div className="mb-4 flex min-h-14 flex-wrap items-center justify-between gap-x-3 border-b py-2">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1 basis-40">
               <h2
                 id="exam-question"
                 ref={focus}

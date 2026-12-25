@@ -1,7 +1,7 @@
 import type { ExamSitting } from "@cendekia/api-client/exam";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { DataList } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { UsersIcon } from "@phosphor-icons/react";
@@ -13,7 +13,10 @@ export function AlikeView({ sitting }: { sitting: ExamSitting }) {
   const pairs = alike(sitting);
   return (
     <Card>
-      <CardHeader title={m.exm_alike()} description={m.exm_alike_about()} />
+      <CardHeader title={m.exm_alike()} />
+      <CardBody>
+        <p className="text-sm text-muted-foreground">{m.exm_alike_about()}</p>
+      </CardBody>
       {pairs.length ? (
         <DataList
           columns={[

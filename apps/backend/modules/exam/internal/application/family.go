@@ -66,9 +66,7 @@ type Asked struct {
 	Item    value.ID
 	Points  int32
 	Kind    string
-	Passage string
-	Text    string
-	Options []string
+	Content d.Content // without key, guide and pairs
 	Matches []string
 	Letters []string
 	Answer  string
@@ -76,7 +74,7 @@ type Asked struct {
 
 // question is enough of the question to read an answer.
 func (a Asked) question() d.Question {
-	return d.Question{Kind: a.Kind, Content: d.Content{Options: make([]d.Option, len(a.Options))}}
+	return d.Question{Kind: a.Kind, Content: d.Content{Options: make([]d.Option, len(a.Content.Options))}}
 }
 
 // PupilSchool answers what a pupil's request needs from other modules.
@@ -95,6 +93,8 @@ type PupilSession interface {
 	Start(ctx context.Context, sitting, device value.ID, code string) (string, error)
 	// Questions are empty unless the pupil is working on the exam. A zero item means all of them.
 	Questions(ctx context.Context, sitting, device, item value.ID) ([]Asked, error)
+	// File is ErrNotFound unless the pupil is working on an exam that shows it.
+	File(ctx context.Context, sitting, device, id value.ID) (d.File, error)
 	Answer(ctx context.Context, sitting, item value.ID, answer string) error
 	Presence(ctx context.Context, sitting, device value.ID, events []Happened) (Presence, error)
 	// Finish reports false when the exam is over or goes on elsewhere.
@@ -231,8 +231,8 @@ func arrangeFor(exam PupilExam, asked []Asked) []Asked {
 	}
 	for at, from := range order {
 		q := asked[from]
-		options := q.Options
-		q.Options, q.Letters = make([]string, len(options)), make([]string, len(options))
+		options := q.Content.Options
+		q.Content.Options, q.Letters = make([]d.Option, len(options)), make([]string, len(options))
 		places := make([]int, len(options))
 		for i := range places {
 			places[i] = i
@@ -241,11 +241,24 @@ func arrangeFor(exam PupilExam, asked []Asked) []Asked {
 			places = d.Order(exam.Seed, from+1, len(options))
 		}
 		for i, p := range places {
-			q.Options[i], q.Letters[i] = options[p], letters[p:p+1]
+			q.Content.Options[i], q.Letters[i] = options[p], letters[p:p+1]
 		}
 		out[at] = q
 	}
 	return out
+}
+
+// File hands out a picture or a sound of the exam the pupil is taking.
+func (r *Room) File(ctx context.Context, sitting, device, id value.ID) (d.File, error) {
+	if err := r.School.Open(ctx); err != nil {
+		return d.File{}, err
+	}
+	var out d.File
+	err := r.Store.WithinFamily(ctx, func(tx PupilSession) (e error) {
+		out, e = tx.File(ctx, sitting, device, id)
+		return e
+	})
+	return out, err
 }
 
 // Answer keeps the last answer to one question.

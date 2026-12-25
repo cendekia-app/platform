@@ -1,7 +1,7 @@
 import type { StudentExamQuestion } from "@cendekia/api-client/exam";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { readExamDraft, saveExamDraft } from "~/lib/exam-drafts";
+import { type ExamDraft, saveExamDraft } from "~/lib/exam-drafts";
 
 import { given, isText, toggle } from "../model/answer";
 import { createOutbox } from "../model/outbox";
@@ -18,8 +18,8 @@ export function useExamAnswers(
   child: string,
   exam: string,
   questions: readonly StudentExamQuestion[],
+  draft: ExamDraft,
 ) {
-  const [draft] = useState(() => readExamDraft(child, exam));
   const [answers, setAnswers] = useState<Readonly<Record<string, string>>>(() =>
     Object.fromEntries(questions.map((one) => [one.id, draft.waiting[one.id] ?? given(one)])),
   );
@@ -33,10 +33,9 @@ export function useExamAnswers(
     }),
   );
   const { waiting, stuck, refused } = useSyncExternalStore(box.subscribe, box.state);
-  useEffect(
-    () => saveExamDraft(child, exam, { waiting, unsure, struck, marked }),
-    [child, exam, waiting, unsure, struck, marked],
-  );
+  useEffect(() => {
+    void saveExamDraft(child, exam, { waiting, unsure, struck, marked });
+  }, [child, exam, waiting, unsure, struck, marked]);
   useEffect(() => {
     const send = () => void box.flush();
     send();

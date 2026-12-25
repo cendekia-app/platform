@@ -20,6 +20,7 @@ var (
 	ErrHeld        = errors.New("exam: locked until a teacher lets the pupil go on")
 	ErrMoved       = errors.New("exam: goes on at another device")
 	ErrBrowser     = errors.New("exam: only starts in the locked browser")
+	ErrDevice      = errors.New("exam: the device does not prove its key")
 	ErrKeyReused   = errors.New("exam: key was used for something else")
 	ErrUnavailable = errors.New("exam: source unavailable")
 )

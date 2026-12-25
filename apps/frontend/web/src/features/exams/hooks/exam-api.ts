@@ -44,6 +44,7 @@ import {
 } from "@cendekia/api-client/exam";
 
 import { json, ok } from "~/api/desk-requests";
+import { fromBase64 } from "~/lib/bytes";
 
 type Ref = { id: string; version: number };
 
@@ -110,7 +111,7 @@ export const examApi = {
     ok<ExamProgress>(releaseExamSeat(sitting.id, { studentId }, at(unit, sitting))),
   browserFile: async (unit: string) => {
     const { file } = await ok<ExamBrowserFile>(getExamBrowserFile(json(unit)));
-    return new Blob([Uint8Array.from(atob(file), (sign) => sign.charCodeAt(0))], {
+    return new Blob([fromBase64(file)], {
       type: "application/seb",
     });
   },

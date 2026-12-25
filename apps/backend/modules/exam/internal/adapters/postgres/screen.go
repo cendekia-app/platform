@@ -17,14 +17,14 @@ func (s session) Seats(ctx context.Context, sitting value.ID, answers bool) (map
 	rows, err := db.List(ctx, s.tx, "read seats", `SELECT t.student_id,t.started_at,t.ends_at,t.finished_at,NOT exam.seat_open(t.ends_at,t.finished_at),
  greatest(0,ceil(extract(epoch FROM t.ends_at-now())))::int,t.away,
  (SELECT count(*)::int FROM exam.seat_event v WHERE (v.unit_id,v.sitting_id,v.student_id)=(t.unit_id,t.sitting_id,t.student_id) AND v.kind NOT IN ('left','windowed','held','released')),
- coalesce(t.seen_at>now()-interval '1 minute',false),t.held_at,
+ coalesce(t.seen_at>now()-interval '1 minute',false),t.held_at,t.seed,
  (count(*) FILTER (WHERE w.answer NOT IN ('','-')))::int,
  CASE WHEN $2 THEN coalesce(jsonb_object_agg(w.item_id,w.answer) FILTER (WHERE w.item_id IS NOT NULL),'{}') ELSE '{}' END
  FROM exam.seat t LEFT JOIN exam.screen_answer w ON (w.unit_id,w.sitting_id,w.student_id)=(t.unit_id,t.sitting_id,t.student_id)
  WHERE t.unit_id=`+db.ReadableUnit+` AND t.sitting_id=$1 GROUP BY t.unit_id,t.sitting_id,t.student_id`, []any{sitting, answers},
 		func(row pgx.CollectableRow) (d.Seat, error) {
 			var x d.Seat
-			return x, db.Doing("scan seat", row.Scan(&x.Student, &x.StartedAt, &x.EndsAt, &x.FinishedAt, &x.Over, &x.SecondsLeft, &x.Away, &x.Signals, &x.Connected, &x.HeldAt, &x.Answered, &x.Answers))
+			return x, db.Doing("scan seat", row.Scan(&x.Student, &x.StartedAt, &x.EndsAt, &x.FinishedAt, &x.Over, &x.SecondsLeft, &x.Away, &x.Signals, &x.Connected, &x.HeldAt, &x.Seed, &x.Answered, &x.Answers))
 		})
 	out := make(map[value.ID]d.Seat, len(rows))
 	for _, x := range rows {
@@ -97,11 +97,17 @@ func (s pupilSession) Questions(ctx context.Context, sitting, device, item value
 	if item != (value.ID{}) {
 		only = &item
 	}
-	return db.List(ctx, s.tx, "read questions of a pupil", `SELECT item_id,points,kind,passage,body,options,matches,answer FROM exam.family_questions($1,$2,$3)`, []any{sitting, only, device},
+	return db.List(ctx, s.tx, "read questions of a pupil", `SELECT item_id,points,kind,content,matches,answer FROM exam.family_questions($1,$2,$3)`, []any{sitting, only, device},
 		func(row pgx.CollectableRow) (a.Asked, error) {
 			var q a.Asked
-			return q, db.Doing("scan question of a pupil", row.Scan(&q.Item, &q.Points, &q.Kind, &q.Passage, &q.Text, &q.Options, &q.Matches, &q.Answer))
+			return q, db.Doing("scan question of a pupil", row.Scan(&q.Item, &q.Points, &q.Kind, &q.Content, &q.Matches, &q.Answer))
 		})
+}
+
+func (s pupilSession) File(ctx context.Context, sitting, device, id value.ID) (d.File, error) {
+	out := d.File{ID: id}
+	err := s.tx.QueryRow(ctx, `SELECT media_type,bytes FROM exam.family_file($1,$2,$3)`, sitting, id, device).Scan(&out.Type, &out.Bytes)
+	return out, found("read file of a pupil", err)
 }
 
 func (s pupilSession) Answer(ctx context.Context, sitting, item value.ID, answer string) error {

@@ -43,6 +43,16 @@ const see = (page: Page, state: "hidden" | "visible") =>
     document.dispatchEvent(new Event("visibilitychange"));
   }, state);
 
+/** A window that fills the screen cannot take another size, so only the page still believes that it does. */
+const windowed = (page: Page) =>
+  page.evaluate(async () => {
+    const root = document.documentElement;
+    // The second time the stand-in from the first is already there.
+    if (!document.fullscreenElement || Object.hasOwn(document, "fullscreenElement")) return;
+    Object.defineProperty(document, "fullscreenElement", { value: root, configurable: true });
+    await document.exitFullscreen().catch(() => {});
+  });
+
 /** A final paper with every kind of question, as the paper journey leaves one behind. */
 async function writePaper(teacher: Page, subjectId: string, title: string) {
   const rest = { subjectId, grade: "4", shared: false };
@@ -181,7 +191,10 @@ for (const { width, role, index } of [
         await student.getByRole("button", { name: "Coret pilihan A" }).click();
         await student.getByRole("radio", { name: "2/4" }).click();
         await shot("05-bacaan", student);
-        if (width === 1280) await gallery(student, width, "ruang-bacaan");
+        if (width === 1280) {
+          await windowed(student);
+          await gallery(student, width, "ruang-bacaan");
+        }
       }
       if (at === 1)
         for (const right of ["3/4", "2/3"])
@@ -213,7 +226,10 @@ for (const { width, role, index } of [
     const lost = await answer();
     await expect(student.getByText(/Koneksi terputus/)).toBeVisible();
     await shot(`06-terputus-${questions[lost]?.kind}`, student);
-    if (width === 1280) await gallery(student, width, "ruang-ujian");
+    if (width === 1280) {
+      await windowed(student);
+      await gallery(student, width, "ruang-ujian");
+    }
     await student.context().setOffline(false);
     await expect(saved).toBeVisible({ timeout: 15_000 });
     await student.getByRole("button", { name: "Ragu-ragu", exact: true }).click();
@@ -229,7 +245,10 @@ for (const { width, role, index } of [
       await expect(student.getByText(/Soal ditutup sementara|Ujian terkunci/)).toBeVisible();
       if (times === 2) {
         await shot("07-ditutup", student);
-        if (width === 1280) await gallery(student, width, "soal-ditutup");
+        if (width === 1280) {
+          await windowed(student);
+          await gallery(student, width, "soal-ditutup");
+        }
       }
       // The same event within three seconds counts once.
       await student.waitForTimeout(3100);
@@ -264,7 +283,10 @@ for (const { width, role, index } of [
     await review.click();
     await expect(student.getByText(/2 soal belum lengkap/)).toBeVisible();
     await shot("08-periksa", student);
-    if (width === 1280) await gallery(student, width, "periksa-jawaban");
+    if (width === 1280) {
+      await windowed(student);
+      await gallery(student, width, "periksa-jawaban");
+    }
     await student.getByRole("button", { name: "Kumpulkan" }).click();
     const ask = student.getByRole("alertdialog");
     await expect(ask).toContainText("2 soal belum lengkap, yaitu nomor 5, 6");
@@ -300,12 +322,11 @@ for (const { width, role, index } of [
     await ask.getByRole("button", { name: "Kumpulkan" }).click();
     await expect(student.getByText("Ujian selesai.")).toBeVisible();
 
+    // Only the texts need the teacher; what has a key is marked, and the others were not there.
+    await expect(button(new RegExp(child.name))).toContainText("Selesai", { timeout: 15_000 });
     await main.getByRole("tab", { name: "Kemiripan" }).click();
     await expect(main.getByText("Belum bisa dibandingkan")).toBeVisible();
     await shot("11-kemiripan");
-
-    // Only the texts need the teacher; what has a key is marked, and the others were not there.
-    await expect(button(new RegExp(child.name))).toContainText("Selesai", { timeout: 15_000 });
     await main.getByRole("tab", { name: "Nilai uraian" }).click();
     const points = main.getByRole("textbox", { name: new RegExp(child.name) });
     await expect(main.getByText("2/4", { exact: true })).toBeVisible();

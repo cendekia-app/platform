@@ -65,6 +65,7 @@ type Seat struct {
 	Signals           int32 // what else happened that a teacher may want to look at
 	Connected         bool  // heard from within the last minute
 	HeldAt            *time.Time
+	Seed              int32
 	Answers           map[value.ID]string
 }
 

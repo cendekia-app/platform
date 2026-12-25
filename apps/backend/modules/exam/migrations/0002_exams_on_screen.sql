@@ -261,13 +261,17 @@ END
 $$;
 -- +goose StatementEnd
 
--- The questions as they are printed, for a pupil with an open seat, on the device that counts: never the key, the guide, the indicator or a pair.
-CREATE FUNCTION family_questions(sitting uuid, only_item uuid, by_device uuid) RETURNS TABLE (item_id uuid, points smallint, kind text, passage text,
-        body text, options text[], matches text[], answer text)
+-- The questions as they are printed, for a pupil with an open seat, on the device that counts. Every field is named here, so
+-- the key, the guide, the indicator and the pairs never leave.
+CREATE FUNCTION family_questions(sitting uuid, only_item uuid, by_device uuid) RETURNS TABLE (item_id uuid, points smallint, kind text,
+        content jsonb, matches text[], answer text)
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = exam, pg_temp
     AS $$
-SELECT i.id, i.points, i.frozen->>'kind', coalesce(i.frozen->'content'->>'passage', ''), i.frozen->'content'->>'text',
-    ARRAY(SELECT o.line->>'text' FROM jsonb_array_elements(i.frozen->'content'->'options') WITH ORDINALITY AS o(line, n) ORDER BY o.n),
+SELECT i.id, i.points, i.frozen->>'kind',
+    jsonb_build_object('passage', i.frozen->'content'->'passage', 'passagePicture', i.frozen->'content'->'passagePicture',
+        'text', i.frozen->'content'->'text', 'picture', i.frozen->'content'->'picture', 'audio', i.frozen->'content'->'audio',
+        'options', (SELECT jsonb_agg(jsonb_build_object('text', o.line->'text', 'picture', o.line->'picture') ORDER BY o.n)
+            FROM jsonb_array_elements(i.frozen->'content'->'options') WITH ORDINALITY AS o(line, n))),
     ARRAY(SELECT o->>'match' FROM jsonb_array_elements(i.frozen->'content'->'options') AS o
         WHERE i.frozen->>'kind' = 'match' ORDER BY (o->>'match') COLLATE "C"),
     coalesce(a.answer, '')

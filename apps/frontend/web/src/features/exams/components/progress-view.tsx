@@ -2,10 +2,13 @@ import type { ExamProgress, ExamScreen, ExamSeatProgress } from "@cendekia/api-c
 import { formatDateTime, formatNumber, formatTime, type TimeZone } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
+import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody } from "@cendekia/ui/components/card";
 import { DataList } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Notice } from "@cendekia/ui/components/notice";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
+import { ImageIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -24,6 +27,7 @@ import {
   workStates,
   type WorkState,
 } from "../model/progress";
+import { LeakDialog } from "./leak-dialog";
 import { SeatDialog } from "./seat-dialog";
 
 /** Asks again while the page is open, so a teacher sees who starts and who finishes. */
@@ -56,6 +60,8 @@ export function ProgressView({
     gcTime: 0,
   });
   const [open, setOpen] = useState<string>();
+  const [tracing, trace] = useState(false);
+  const held = query.data?.items.filter((one) => workState(one) === "held") ?? [];
   const pupil = query.data?.items.find(({ studentId }) => studentId === open);
   const close = () => {
     setOpen(undefined);
@@ -63,6 +69,19 @@ export function ProgressView({
   };
   return (
     <>
+      {held.length > 0 && (
+        <Notice
+          tone="warning"
+          title={m.exm_held_waiting({ count: formatNumber(held.length) })}
+          action={
+            editable && (
+              <Button className="min-h-11" onClick={() => setOpen(held[0]?.studentId)}>
+                {m.exm_held_look()}
+              </Button>
+            )
+          }
+        />
+      )}
       <CodeCard screen={query.data?.screen ?? screen} zone={zone} />
       <Card>
         <ListState
@@ -75,6 +94,15 @@ export function ProgressView({
           )}
         </ListState>
       </Card>
+      {editable && screen.guard !== "none" && (
+        <Button variant="ghost" className="min-h-11 self-start" onClick={() => trace(true)}>
+          <ImageIcon aria-hidden />
+          {m.exm_leak()}
+        </Button>
+      )}
+      {tracing && query.data && (
+        <LeakDialog pupils={query.data.items} onClose={() => trace(false)} />
+      )}
       {query.data && pupil && (
         <SeatDialog
           {...{ unit, pupil }}

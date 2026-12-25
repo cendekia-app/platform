@@ -15,6 +15,14 @@ func Datasets() []export.Dataset {
 FROM exam.question WHERE unit_id = tenancy.current_unit() AND shared ORDER BY id`,
 		},
 		{
+			Name: "berkas-soal", Title: "Gambar dan suara soal", Tables: []string{"exam.file"},
+			SQL: `SELECT f.id AS "ID berkas", f.author_id AS "ID pembuat", f.media_type AS "Jenis", encode(f.bytes,'base64') AS "Isi (base64)", f.created_at AS "Dibuat pada"
+FROM exam.file f WHERE f.unit_id = tenancy.current_unit() AND (
+    EXISTS (SELECT 1 FROM exam.question q WHERE q.unit_id = f.unit_id AND q.shared AND q.content::text LIKE '%' || f.id::text || '%')
+    OR EXISTS (SELECT 1 FROM exam.paper_item i JOIN exam.paper p ON p.unit_id = i.unit_id AND p.id = i.paper_id
+        WHERE i.unit_id = f.unit_id AND p.status = 'final' AND i.frozen::text LIKE '%' || f.id::text || '%')) ORDER BY f.id`,
+		},
+		{
 			Name: "naskah-ujian", Title: "Naskah ujian", Tables: []string{"exam.paper"},
 			SQL: `SELECT id AS "ID naskah", author_id AS "ID pembuat", subject_id AS "ID mapel", grade AS "Tingkat", title AS "Judul", minutes AS "Waktu (menit)", instructions AS "Petunjuk", status AS "Status", created_at AS "Dibuat pada"
 FROM exam.paper WHERE unit_id = tenancy.current_unit() AND (shared OR status = 'final') ORDER BY id`,

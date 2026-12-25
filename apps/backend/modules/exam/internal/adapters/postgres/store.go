@@ -223,10 +223,7 @@ func (s session) Sitting(ctx context.Context, id value.ID, lock bool) (d.Sitting
 	}
 	var out d.Sitting
 	err := s.tx.QueryRow(ctx, query, id).Scan(sittingInto(&out)...)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return out, d.ErrNotFound
-	}
-	return out, db.Doing("read sitting", err)
+	return out, found("read sitting", err)
 }
 
 // screenColumns are empty for a sitting on paper.

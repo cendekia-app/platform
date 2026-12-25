@@ -1,4 +1,4 @@
-import type { StudentExam, StudentExamRoom } from "@cendekia/api-client/exam";
+import type { StudentExam } from "@cendekia/api-client/exam";
 import { formatDateTime, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -16,12 +16,12 @@ import { deviceZone } from "~/lib/zoned-time";
 
 import { enterFullScreen, leaveFullScreen } from "../hooks/full-screen";
 import { inLockedBrowser, loadedHere, lockedBrowserProof } from "../hooks/locked-browser";
-import { startExam } from "../hooks/room-api";
+import { type OpenRoom, startExam } from "../hooks/room-api";
 
 type Props = {
   child: string;
   exam: StudentExam;
-  onStarted: (room: StudentExamRoom) => Promise<void>;
+  onStarted: (room: OpenRoom) => Promise<void>;
 };
 
 /** What a student sees before and after an exam: its rules and the way in, or how it ended. */
@@ -83,6 +83,7 @@ function Rules({ exam: { guard, held } }: Pick<Props, "exam">) {
         <li>{m.exr_guarded_screen()}</li>
         <li>{m.exr_guarded_leave()}</li>
         <li>{m.exr_guarded_copy()}</li>
+        <li>{m.exr_guarded_mark()}</li>
         <li>{m.exr_guarded_seen()}</li>
       </ul>
     </section>
@@ -112,7 +113,10 @@ function factsOf({ state, mark, minutes, questions, opensAt, closesAt, ...exam }
 }
 
 function Ending({ child, exam: { id, state, mark } }: Pick<Props, "child" | "exam">) {
-  const [left] = useState(() => Object.keys(readExamDraft(child, id).waiting).length);
+  const [left, count] = useState(0);
+  useEffect(() => {
+    void readExamDraft(child, id).then(({ waiting }) => count(Object.keys(waiting).length));
+  }, [child, id]);
   if (state === "closed") return <p className="text-sm">{m.exr_closed()}</p>;
   return (
     <div className="flex flex-col gap-1 text-sm">

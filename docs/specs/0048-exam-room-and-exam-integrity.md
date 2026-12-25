@@ -62,7 +62,7 @@ cheating is harder and is seen while it happens. A person always decides what an
 - FR-006: When a student goes on at another device or tab, exam shall close the first one. Where the exam is guarded, it
   shall also lock until a teacher releases it.
 - FR-007: While an exam is guarded, the web shall ask for the full screen where the browser has one, cover the questions
-  whenever the page is not in front, show the student's name faintly across the page, and stop copying, printing and
+  whenever the page is not in front, put the hidden mark of FR-018 over the page, and stop copying, printing and
   pasting text from elsewhere.
 - FR-008: When a student leaves the page, opens another window, tries to copy or paste, gets at least 40 signs into an
   answer at once, or uses a second screen, exam shall keep the kind and the time, and for departures how long they took.
@@ -82,6 +82,31 @@ cheating is harder and is seen while it happens. A person always decides what an
 - FR-015: When a student starts such an exam, exam shall refuse it unless the browser proves with its config key that it
   shows this page under those settings.
 
+### Encryption and the hidden mark
+
+- FR-016: When a browser tab starts an exam, it shall make a key that the browser never gives away, and sign every start,
+  answer, report and hand-in with it. Exam shall refuse what is not signed, and knows the device by that key, so a copied
+  session or a program outside the page cannot answer for the student.
+- FR-017: exam shall seal the questions, pictures and sounds for the page that asks, with a key that lives as long as the
+  page. What travels, what a proxy or a log keeps, and what the browser stores holds no readable question. What a student
+  has not sent yet is kept encrypted on the device, and its key is gone after signing out.
+- FR-018: While an exam is guarded, the web shall cover the page with a pattern that no eye sees and that is different
+  for every student. When a teacher picks a screenshot, the web shall name the student of the class whose screen it shows,
+  say that it is of another class, or say that it finds nothing. The picture is not sent anywhere. The door tells students
+  that their screen carries the mark.
+
+### Questions with more than plain letters
+
+- FR-020: exam shall keep a picture with a reading, a question and an option, and a sound with a question. Each has words
+  that say what it holds. An option may be only a picture.
+- FR-021: exam shall take PNG, JPEG and WebP up to 1 MB and MP3, M4A, OGG and WAV up to 4 MB, judged by their bytes.
+- FR-022: When a student asks for a picture or a sound, exam shall give it only while they work on an exam that shows it,
+  on the device that counts, and sealed as in FR-017.
+- FR-023: The web shall show each paragraph from the side its script starts, with a type and line height that fit Arabic
+  with vowel signs, Javanese, Sundanese, Balinese, Chinese, Japanese and Korean, in the bank, on paper and in the room.
+- FR-024: The web shall show formulas with fractions, powers, roots and signs, tables, and bold, italic and underlined
+  words, written as light marks in the text, with buttons for who does not know them.
+
 ### Afterwards
 
 - FR-013: When a teacher opens the similarity of a class, the web shall name pairs who gave the same wrong answers far
@@ -96,6 +121,7 @@ cheating is harder and is seen while it happens. A person always decides what an
 - BR-003: For FR-013, chance per question is how often two wrong answers in the class are equal, with one more for every
   option. A pair is named when the chance of at least so many equal mistakes, over all pairs, is below one in a hundred
   (Bonferroni), and at least five mistakes are equal. The limits 10, 5 and one in a hundred are choices of this spec.
+- BR-005: The hidden mark is a reason to talk, like an event: somebody else may have held the device.
 - BR-004: An exam keeps at most 500 events per student.
 
 ## User Experience
@@ -115,8 +141,14 @@ cheating is harder and is seen while it happens. A person always decides what an
 | `releaseExamSeat`       | POST /exam/sittings/{sittingId}/release                 | `exam.result.update`     | unit  | `not-found`, `exam-state` | FR-011        |
 | `listExamSeatEvents`    | GET /exam/sittings/{sittingId}/seats/{studentId}/events | `exam.result.read`       | unit  | `not-found`               | FR-010        |
 
-`reportStudentPresence` replaces `reportStudentAway` of 0047. Starting, answering and handing in carry the `device`, and
-gain the errors `exam-held` and `exam-moved`. The screen of a sitting gains `guard`.
+`reportStudentPresence` replaces `reportStudentAway` of 0047. Starting, answering, reporting and handing in carry the
+public `key` of the device and a `signature`, and gain the errors `exam-device`, `exam-held` and `exam-moved`. The screen of a sitting gains `guard`.
+
+`startStudentExam` returns `sealed` instead of the questions. `openStudentExamFile` (POST
+/exam/family/exams/{sittingId}/files/{fileId}/open, `exam.student_exam.take`, child) returns one file, sealed.
+`createExamFile` (POST /exam/files, `exam.question.update`) and `getExamFile` (GET /exam/files/{fileId},
+`exam.question.read`) are for teachers. The signed words and the sealing are described in the contract: ECDSA and ECDH on
+P-256, HKDF with SHA-256 and AES-256-GCM, all in the standard library of Go and in every browser.
 
 `getExamBrowserFile` (GET /exam/locked-browser, `exam.result.read`, unit) returns the settings file, covers FR-014.
 `startStudentExam` gains `proof` and the error `exam-browser`. The flag `exam.locked_browser` is off by default. It stays
@@ -124,26 +156,34 @@ off until somebody opened the file in the real browser on Windows and macOS: her
 
 ## Data
 
-| Table             | Change or content                                                         |
-| ----------------- | ------------------------------------------------------------------------- |
-| `exam.sitting`    | Gains `guard`                                                             |
-| `exam.seat`       | Gains `device`, `seen_at`, `held_at`                                      |
-| `exam.seat_event` | Kind, time and length of an event. No text. The family role reads nothing |
+| Table             | Change or content                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------- |
+| `exam.sitting`    | Gains `guard`                                                                                           |
+| `exam.seat`       | Gains `device`, `seen_at`, `held_at`                                                                    |
+| `exam.seat_event` | Kind, time and length of an event. No text. The family role reads nothing                               |
+| `exam.file`       | A picture or sound: its kind and bytes. Never changed. The family role reads it only through a function |
+
+Files are small and few, so they live in the database: one backup, one rule for who reads them, no second provider. When
+the table passes 5 GB, moving the bytes to object storage changes only the adapter. The size is a choice of this spec.
 
 ## Threat model
 
-| Risk                                                  | Control                                                                                        |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| The code is sent to somebody outside the room         | It changes every five minutes                                                                  |
-| Somebody else works in the same account               | One device; a second one locks the exam                                                        |
-| A student searches for answers in another tab or app  | Cover, events, and a lock by the database at the third departure                               |
-| A student changes the page so that it reports nothing | The teacher sees who is not connected; a page that lies stays possible, so rooms need a person |
-| A program fills in an answer                          | Noted as text that came in at once; typing it over stays possible                              |
-| Questions are photographed                            | The name across the page; shuffled questions; not prevented                                    |
-| A student releases themself                           | A policy lets only a teacher clear the lock, tested as the family role                         |
-| The proof of the locked browser is worked out by hand | Possible for whoever has the file; it raises the bar, and the teacher stays in the room        |
-| An event is taken as proof                            | Words, no verdict, no effect on the mark                                                       |
-| Watching children goes too far                        | Only during the exam, only kinds and times, told before the start, seen by who may mark        |
+| Risk                                                   | Control                                                                                        |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| The code is sent to somebody outside the room          | It changes every five minutes                                                                  |
+| Somebody else works in the same account                | One device; a second one locks the exam                                                        |
+| A student searches for answers in another tab or app   | Cover, events, and a lock by the database at the third departure                               |
+| A student changes the page so that it reports nothing  | The teacher sees who is not connected; a page that lies stays possible, so rooms need a person |
+| A program fills in an answer                           | Noted as text that came in at once; typing it over stays possible                              |
+| Questions leave the room as a screenshot               | The hidden mark names the screen; shuffled questions; not prevented                            |
+| Questions are photographed with a second phone         | Not prevented, and the mark is rarely readable in a photo                                      |
+| Questions are read from the network or the storage     | Sealed for one page; drafts encrypted                                                          |
+| A copied session or script answers for a student       | A signature with a key that cannot leave the browser                                           |
+| A program on the student's own computer reads the page | Not prevented: what a person can read, their computer can read. Safe Exam Browser helps        |
+| A student releases themself                            | A policy lets only a teacher clear the lock, tested as the family role                         |
+| The proof of the locked browser is worked out by hand  | Possible for whoever has the file; it raises the bar, and the teacher stays in the room        |
+| An event is taken as proof                             | Words, no verdict, no effect on the mark                                                       |
+| Watching children goes too far                         | Only during the exam, only kinds and times, told before the start, seen by who may mark        |
 
 ## Acceptance Criteria
 
@@ -157,6 +197,13 @@ off until somebody opened the file in the real browser on Windows and macOS: her
 - AC-006 (UX-001 to UX-004): on the live stack a guarded exam is given, started, left three times, released and handed
   in, at 360 and 1280 px.
 
+- AC-007 (FR-016, FR-017): a changed answer, a signature for another question and another device are refused; the answer
+  to a start holds no readable question; a draft in the storage holds none and does not open for another student.
+- AC-008 (FR-018): from made-up screens in light and dark, at 1366, 1536 and 360 px wide, as PNG, as JPEG of quality 70 and
+  75, made smaller and cut, the search names the right student of 40 and never one for a screen without a mark.
+- AC-009 (FR-020 to FR-022): a picture goes from the bank into a sealed exam; before the start, after handing in, on another
+  device and for a classmate it does not exist.
+
 ## Open Questions
 
 - For Fariz with a lawyer: may a school note these events about children under the consent text of 0038, and for how long
@@ -169,3 +216,6 @@ off until somebody opened the file in the real browser on Windows and macOS: her
 ## Changes
 
 - 2026-12-25: written and adopted for build after Fariz asked for a better exam room and current protection.
+- 2026-12-25, later: Fariz asked for an invisible mark instead of the name, for encryption, and for questions in other
+  scripts with pictures. FR-016 to FR-024 were added. Measured for AC-008: 24 of 24 marked screens named right, none of 6
+  without a mark, with a pattern of 2 steps out of 255.

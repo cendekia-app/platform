@@ -4,7 +4,16 @@ package integration
 
 import (
 	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/ecdh"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/hkdf"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http/httptest"
 	"slices"
@@ -110,15 +119,118 @@ func (w screenWorld) screenExam() (at, code string) {
 	return "/exam/sittings/" + w.id(given).String(), given["screen"].(map[string]any)["code"].(string)
 }
 
-// Two screens. The first one is what the pupils of these tests sit at.
-const (
-	firstDevice  = "0198f000-0000-7000-8000-000000000001"
-	secondDevice = "0198f000-0000-7000-8000-000000000002"
-	atFirst      = `{"device":"` + firstDevice + `"}`
-)
+// tab is a browser tab with the keys it never gives away.
+type tab struct {
+	sign *ecdsa.PrivateKey
+	seal *ecdh.PrivateKey
+}
 
-func startAt(device, code string) string {
-	return fmt.Sprintf(`{"device":"%s","code":"%s"}`, device, code)
+func newTab(t *testing.T) tab {
+	t.Helper()
+	sign, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seal, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tab{sign, seal}
+}
+
+func b64(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
+
+func (x tab) public() []byte {
+	out, err := x.sign.PublicKey.Bytes()
+	if err != nil {
+		panic(err)
+	}
+	return out
+}
+
+// signs returns the first fields of a body in which the tab does something with an exam.
+func (x tab) signs(operation, at string, words ...string) string {
+	sitting := at[strings.LastIndex(at, "/")+1:]
+	sum := sha256.Sum256([]byte(strings.Join(append([]string{"cendekia-exam-1", operation, sitting}, words...), "\n")))
+	r, s, err := ecdsa.Sign(rand.Reader, x.sign, sum[:])
+	if err != nil {
+		panic(err)
+	}
+	return fmt.Sprintf(`"key":"%s","signature":"%s"`, b64(x.public()), b64(append(r.FillBytes(make([]byte, 32)), s.FillBytes(make([]byte, 32))...)))
+}
+
+func (x tab) start(at, code, proof string) string {
+	seal := b64(x.seal.PublicKey().Bytes())
+	return fmt.Sprintf(`{%s,"seal":"%s","code":"%s","proof":"%s"}`, x.signs("start", at, seal, code, proof), seal, code, proof)
+}
+
+func (x tab) answer(at, item, text string) string {
+	return fmt.Sprintf(`{%s,"answer":"%s"}`, x.signs("answer", at, item, text), text)
+}
+
+// noticed says that something happened; no seconds while it lasts.
+func (x tab) noticed(at, id, kind, seconds string) string {
+	field := ""
+	if seconds != "" {
+		field = `,"seconds":` + seconds
+	}
+	return fmt.Sprintf(`{%s,"events":[{"id":"%s","kind":"%s"%s,"ago":0}]}`, x.signs("presence", at, id, kind, seconds), id, kind, field)
+}
+
+func (x tab) finish(at string) string { return "{" + x.signs("finish", at) + "}" }
+
+func (x tab) file(at, id string) string {
+	seal := b64(x.seal.PublicKey().Bytes())
+	return fmt.Sprintf(`{%s,"seal":"%s"}`, x.signs("file", at, id, seal), seal)
+}
+
+// opens reads what the server sealed for the tab.
+func (x tab) opens(t *testing.T, at string, sealed any) []byte {
+	t.Helper()
+	field := func(name string) []byte {
+		out, err := base64.StdEncoding.DecodeString(sealed.(map[string]any)[name].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	theirs, err := ecdh.P256().NewPublicKey(field("key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared, err := x.seal.ECDH(theirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := hkdf.Key(sha256.New, shared, nil, "cendekia-exam-seal-1", 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	box, err := cipher.NewGCMWithRandomNonce(block)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := box.Open(nil, nil, field("data"), []byte(at[strings.LastIndex(at, "/")+1:]))
+	if err != nil {
+		t.Fatalf("the sealed answer does not open: %v", err)
+	}
+	return plain
+}
+
+// sheet is what the page shows after a start: the exam and its questions.
+func (x tab) sheet(t *testing.T, at string, room map[string]any) (map[string]any, string) {
+	t.Helper()
+	plain := x.opens(t, at, room["sealed"])
+	out := map[string]any{}
+	if err := json.Unmarshal(plain, &out); err != nil {
+		t.Fatal(err)
+	}
+	out["exam"] = room["exam"]
+	return out, string(plain)
 }
 
 func ownExam(sitting string) string {
@@ -131,7 +243,7 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 	w := newScreenWorld(t)
 	must := w.must
 	at, code := w.screenExam()
-	mine := ownExam(at)
+	mine, here := ownExam(at), newTab(t)
 
 	// Before the start there is a title and nothing else, for the pupils of the class only.
 	list := w.child("murid", "a1", "GET", studentExams, "")
@@ -140,8 +252,8 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 		t.Errorf("before the start: %s", list.Body)
 	}
 	wantProblem(t, w.child("ibu", "a1", "GET", studentExams, ""), 403, "forbidden")
-	wantProblem(t, w.child("ibu", "a1", "POST", mine+"/start", startAt(firstDevice, code)), 403, "forbidden")
-	wantProblem(t, w.child("murid", "a1", "POST", mine+"/start", startAt(firstDevice, "SALAH2")), 422, "exam-code")
+	wantProblem(t, w.child("ibu", "a1", "POST", mine+"/start", here.start(at, code, "")), 403, "forbidden")
+	wantProblem(t, w.child("murid", "a1", "POST", mine+"/start", here.start(at, "SALAH2", "")), 422, "exam-code")
 	if n := w.count(`SELECT count(*) FROM exam.seat`); n != 0 {
 		t.Fatalf("%d pupils started without the code", n)
 	}
@@ -154,7 +266,7 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 		return n
 	}
 	id := strings.TrimPrefix(at, "/exam/sittings/")
-	if n := hidden(true, `SELECT count(*)::int FROM exam.family_questions($1,NULL,$2)`, id, firstDevice); n != 0 {
+	if n := hidden(true, `SELECT count(*)::int FROM exam.family_questions($1,NULL,$2)`, id, value.NewID()); n != 0 {
 		t.Errorf("the database hands out %d questions before the start", n)
 	}
 	for _, table := range []string{"question", "paper", "paper_item", "sitting", "response"} {
@@ -166,11 +278,14 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 	// The start hands out the questions without a key, and a second one goes on at the same place.
 	start := func(user, name, typed string) map[string]any {
 		t.Helper()
-		rec := w.child(user, name, "POST", mine+"/start", startAt(firstDevice, typed))
-		out := must(rec, 200)
+		rec := w.child(user, name, "POST", mine+"/start", here.start(at, typed, ""))
+		if room := must(rec, 200); strings.Contains(rec.Body.String(), "Setengah") || room["questions"] != nil {
+			t.Errorf("the questions travel in the open: %s", rec.Body)
+		}
+		out, text := here.sheet(t, at, must(rec, 200))
 		for _, secret := range []string{"correct", "RAHASIA", "guide", "indicator", code, `"key"`} {
-			if strings.Contains(rec.Body.String(), secret) {
-				t.Errorf("a pupil reads %q: %s", secret, rec.Body)
+			if strings.Contains(text, secret) {
+				t.Errorf("a pupil reads %q: %s", secret, text)
 			}
 		}
 		return out
@@ -193,7 +308,7 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 		}
 	}
 	answer := func(user, name, kind, text string) *httptest.ResponseRecorder {
-		return w.child(user, name, "PUT", mine+"/answers/"+item[kind], fmt.Sprintf(`{"device":"%s","answer":"%s"}`, firstDevice, text))
+		return w.child(user, name, "PUT", mine+"/answers/"+item[kind], here.answer(at, item[kind], text))
 	}
 	wantProblem(t, answer("teman", "a2", "choice", "A"), 409, "exam-closed") // has not started
 	must(answer("murid", "a1", "choice", "B"), 204)
@@ -202,8 +317,12 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 	must(answer("murid", "a1", "match", "AB"), 204)
 	must(answer("murid", "a1", "essay", "Karena dua bagian sama besar"), 204)
 	wantProblem(t, answer("murid", "a1", "choice", "D"), 422, "validation-failed")
-	wantProblem(t, w.child("murid", "a1", "PUT", mine+"/answers/"+value.NewID().String(), `{"device":"`+firstDevice+`","answer":"A"}`), 404, "not-found")
-	must(w.child("murid", "a1", "POST", mine+"/presence", fmt.Sprintf(`{"device":"%s","events":[{"id":"%s","kind":"left","ago":3}]}`, firstDevice, value.NewID())), 200)
+	other := value.NewID().String()
+	wantProblem(t, w.child("murid", "a1", "PUT", mine+"/answers/"+other, here.answer(at, other, "A")), 404, "not-found")
+	// A signature counts for one answer to one question, so neither can be changed on the way.
+	wantProblem(t, w.child("murid", "a1", "PUT", mine+"/answers/"+item["choice"], strings.Replace(here.answer(at, item["choice"], "A"), `"answer":"A"`, `"answer":"B"`, 1)), 422, "exam-device")
+	wantProblem(t, w.child("murid", "a1", "PUT", mine+"/answers/"+item["choice"], here.answer(at, item["essay"], "A")), 422, "exam-device")
+	must(w.child("murid", "a1", "POST", mine+"/presence", here.noticed(at, value.NewID().String(), "left", "")), 200)
 	again := start("murid", "a1", "")
 	var second []string
 	for _, q := range rows(again, "questions") {
@@ -231,12 +350,12 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 	wantProblem(t, w.sends("PUT", at, `{"heldOn":"2027-02-12"}`, 1), 409, "exam-has-answers")
 	wantProblem(t, w.sends("POST", at+"/discard", "", 1), 409, "exam-has-answers")
 
-	if done := must(w.child("murid", "a1", "POST", mine+"/finish", atFirst), 200); done["state"] != "finished" || done["mark"] != nil {
+	if done := must(w.child("murid", "a1", "POST", mine+"/finish", here.finish(at)), 200); done["state"] != "finished" || done["mark"] != nil {
 		t.Errorf("after handing in %v", done)
 	}
-	must(w.child("murid", "a1", "POST", mine+"/finish", atFirst), 200)
+	must(w.child("murid", "a1", "POST", mine+"/finish", here.finish(at)), 200)
 	wantProblem(t, answer("murid", "a1", "choice", "B"), 409, "exam-closed")
-	wantProblem(t, w.child("murid", "a1", "POST", mine+"/start", startAt(firstDevice, code)), 409, "exam-closed")
+	wantProblem(t, w.child("murid", "a1", "POST", mine+"/start", here.start(at, code, "")), 409, "exam-closed")
 
 	// Marked as on paper: 4 for the choice, 1 of 2 statements, 2 pairs; the essay is the teacher's.
 	pupil := func(out map[string]any, name string) map[string]any {
@@ -260,7 +379,7 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 	wantProblem(t, w.sends("POST", at+"/extra-time", fmt.Sprintf(`{"studentId":"%s","minutes":10}`, w.students["a2"]), 2), 412, "version-conflict")
 	start("teman", "a2", "")
 	must(answer("teman", "a2", "choice", "A"), 204)
-	must(w.child("teman", "a2", "POST", mine+"/finish", atFirst), 200)
+	must(w.child("teman", "a2", "POST", mine+"/finish", here.finish(at)), 200)
 	marks := must(w.sends("GET", at, "", 0), 200)
 	if a, b := pupil(marks, "a1")["mark"], pupil(marks, "a2")["mark"]; a != float64(80) || b != float64(40) {
 		t.Errorf("marks %v and %v, want 80 (4+1+2+1 of 10) and 40", a, b)
@@ -290,8 +409,8 @@ func TestExamTimeIsKeptByTheDatabase(t *testing.T) {
 	w := newScreenWorld(t)
 	must := w.must
 	at, code := w.screenExam()
-	mine, id := ownExam(at), strings.TrimPrefix(at, "/exam/sittings/")
-	typed := startAt(firstDevice, code)
+	mine, id, here := ownExam(at), strings.TrimPrefix(at, "/exam/sittings/"), newTab(t)
+	typed := here.start(at, code, "")
 
 	w.exec(`UPDATE exam.sitting SET opens_at=now()+interval '1 hour',closes_at=now()+interval '2 hours'`)
 	wantProblem(t, w.child("murid", "a1", "POST", mine+"/start", typed), 409, "exam-closed")
@@ -301,7 +420,8 @@ func TestExamTimeIsKeptByTheDatabase(t *testing.T) {
 	if left := room["exam"].(map[string]any)["secondsLeft"].(float64); left > 600 {
 		t.Errorf("%v seconds left, but the exam closes in 10 minutes", left)
 	}
-	first := rows(room, "questions")[0]["id"].(string)
+	sheet, _ := here.sheet(t, at, room)
+	first := rows(sheet, "questions")[0]["id"].(string)
 	put := func(name string) error {
 		return w.inFamily(name, true, func(tx pgx.Tx) error {
 			_, err := tx.Exec(t.Context(), `INSERT INTO exam.screen_answer(unit_id,sitting_id,student_id,item_id,answer,saved_at) VALUES(tenancy.family_unit(),$1,$2,$3,'A',now())
@@ -324,10 +444,10 @@ func TestExamTimeIsKeptByTheDatabase(t *testing.T) {
 		t.Error("the database took an answer after the end")
 	}
 	save := func(user, name string) *httptest.ResponseRecorder {
-		return w.child(user, name, "PUT", mine+"/answers/"+first, `{"device":"`+firstDevice+`","answer":""}`)
+		return w.child(user, name, "PUT", mine+"/answers/"+first, here.answer(at, first, ""))
 	}
 	wantProblem(t, save("murid", "a1"), 409, "exam-closed")
-	if now := must(w.child("murid", "a1", "POST", mine+"/presence", `{"device":"`+firstDevice+`","events":[]}`), 200); now["standing"] != "over" {
+	if now := must(w.child("murid", "a1", "POST", mine+"/presence", "{"+here.signs("presence", at)+`,"events":[]}`), 200); now["standing"] != "over" {
 		t.Errorf("after the end the device hears %v", now)
 	}
 
@@ -353,7 +473,7 @@ func TestGuardedExamLocks(t *testing.T) {
 	w := newScreenWorld(t)
 	must := w.must
 	at, plain := w.screenExam()
-	mine := ownExam(at)
+	mine, firstDevice, secondDevice := ownExam(at), newTab(t), newTab(t)
 	w.exec(`UPDATE exam.sitting SET guard='focus'`)
 	screen := func() map[string]any {
 		return must(w.sends("GET", at+"/progress", "", 0), 200)["screen"].(map[string]any)
@@ -362,8 +482,8 @@ func TestGuardedExamLocks(t *testing.T) {
 	if screen()["guard"] != "focus" || code == plain {
 		t.Fatalf("a guarded exam shows %v", screen())
 	}
-	begin := func(device, typed string) *httptest.ResponseRecorder {
-		return w.child("murid", "a1", "POST", mine+"/start", startAt(device, typed))
+	begin := func(device tab, typed string) *httptest.ResponseRecorder {
+		return w.child("murid", "a1", "POST", mine+"/start", device.start(at, typed, ""))
 	}
 	wantProblem(t, begin(firstDevice, plain), 422, "exam-code")
 	old := func(minutes int) (out string) {
@@ -377,13 +497,14 @@ func TestGuardedExamLocks(t *testing.T) {
 	if e := room["exam"].(map[string]any); e["guard"] != "focus" || e["held"] != false {
 		t.Errorf("the pupil hears %v", e)
 	}
-	first := rows(room, "questions")[0]["id"].(string)
-	save := func(device string) *httptest.ResponseRecorder {
-		return w.child("murid", "a1", "PUT", mine+"/answers/"+first, fmt.Sprintf(`{"device":"%s","answer":""}`, device))
+	sheet, _ := firstDevice.sheet(t, at, room)
+	first := rows(sheet, "questions")[0]["id"].(string)
+	save := func(device tab) *httptest.ResponseRecorder {
+		return w.child("murid", "a1", "PUT", mine+"/answers/"+first, device.answer(at, first, ""))
 	}
-	report := func(device, id, kind, seconds string) map[string]any {
+	report := func(device tab, id, kind, seconds string) map[string]any {
 		t.Helper()
-		return must(w.child("murid", "a1", "POST", mine+"/presence", fmt.Sprintf(`{"device":"%s","events":[{"id":"%s","kind":"%s"%s,"ago":0}]}`, device, id, kind, seconds)), 200)
+		return must(w.child("murid", "a1", "POST", mine+"/presence", device.noticed(at, id, kind, seconds)), 200)
 	}
 	release := func() *httptest.ResponseRecorder {
 		return w.sends("POST", at+"/release", fmt.Sprintf(`{"studentId":"%s"}`, w.students["a1"]), 0)
@@ -394,7 +515,7 @@ func TestGuardedExamLocks(t *testing.T) {
 	// The same departure sent twice counts once; copying is noted and locks nothing; the third departure locks.
 	one := value.NewID().String()
 	report(firstDevice, one, "left", "")
-	if now := report(firstDevice, one, "left", `,"seconds":7`); now["leaves"] != float64(1) || now["standing"] != "working" {
+	if now := report(firstDevice, one, "left", "7"); now["leaves"] != float64(1) || now["standing"] != "working" {
 		t.Errorf("after one departure %v", now)
 	}
 	report(firstDevice, value.NewID().String(), "copied", "")
@@ -440,7 +561,7 @@ func TestGuardedExamLocks(t *testing.T) {
 	if now := report(firstDevice, value.NewID().String(), "left", ""); now["standing"] != "moved" {
 		t.Errorf("the first device hears %v", now)
 	}
-	wantProblem(t, w.child("murid", "a1", "POST", mine+"/finish", atFirst), 409, "exam-moved")
+	wantProblem(t, w.child("murid", "a1", "POST", mine+"/finish", firstDevice.finish(at)), 409, "exam-moved")
 	must(release(), 200)
 	must(begin(secondDevice, ""), 200)
 	must(save(secondDevice), 204)
@@ -476,13 +597,75 @@ func TestLockedBrowserExam(t *testing.T) {
 	w.exec(`UPDATE exam.sitting SET guard='locked'`)
 	code := w.must(w.sends("GET", at+"/progress", "", 0), 200)["screen"].(map[string]any)["code"].(string)
 	start := func(proof string) *httptest.ResponseRecorder {
-		return w.child("murid", "a1", "POST", ownExam(at)+"/start", fmt.Sprintf(`{"device":"%s","code":"%s","proof":"%s"}`, firstDevice, code, proof))
+		return w.child("murid", "a1", "POST", ownExam(at)+"/start", newTab(t).start(at, code, proof))
 	}
 	wantProblem(t, start(""), 409, "exam-browser")
 	wantProblem(t, start(strings.Repeat("a", 64)), 409, "exam-browser")
 	if n := w.count(`SELECT count(*) FROM exam.seat`); n != 0 {
 		t.Errorf("%d seats after refused starts", n)
 	}
+}
+
+// FR-020 to FR-024 of spec 0048: a picture goes from the bank into a sealed exam, and to nobody who is not taking it.
+func TestExamShowsPictures(t *testing.T) {
+	t.Parallel()
+	w := newScreenWorld(t)
+	must, here := w.must, newTab(t)
+	png := append([]byte("\x89PNG\r\n\x1a\n"), "gambar segitiga"...)
+	send := func(data []byte) *httptest.ResponseRecorder {
+		return w.sends("POST", "/exam/files", fmt.Sprintf(`{"data":"%s"}`, b64(data)), 0)
+	}
+	wantProblem(t, send([]byte("<svg onload=alert(1)>")), 422, "validation-failed")
+	file := must(send(png), 201)["id"].(string)
+	if again := must(send(png), 201)["id"]; again != file {
+		t.Errorf("the same picture is kept twice: %v and %v", file, again)
+	}
+	if got := must(w.sends("GET", "/exam/files/"+file, "", 0), 200); got["mediaType"] != "image/png" || got["data"] != b64(png) {
+		t.Errorf("the teacher gets %v", got)
+	}
+
+	subject := ""
+	if err := w.db.Owner.QueryRow(t.Context(), `SELECT id::text FROM academic.subject WHERE code='MTK'`).Scan(&subject); err != nil {
+		t.Fatal(err)
+	}
+	options := func(id string) string {
+		return fmt.Sprintf(`{"text":"","correct":true,"picture":{"fileId":"%s","alt":"Segitiga"}},{"text":"مثلث","correct":false}`, id)
+	}
+	wantProblem(t, w.sends("POST", "/exam/questions", `{"items":[`+asked(subject, "choice", "Mana segitiga?", options(value.NewID().String()), false)+`]}`, 0), 422, "validation-failed")
+	question := rows(must(w.sends("POST", "/exam/questions", `{"items":[`+asked(subject, "choice", "Mana segitiga?", options(file), false)+`]}`, 0), 201), "items")[0]
+	loose := must(send(append(png, '2')), 201)["id"].(string) // in no exam
+
+	at, code := w.screenExam()
+	mine := ownExam(at)
+	w.exec(`UPDATE exam.paper_item SET frozen=(SELECT jsonb_build_object('kind',kind,'content',content) FROM exam.question WHERE id=$1) WHERE position=1`, question["id"])
+	open := func(user, name, id string, x tab) *httptest.ResponseRecorder {
+		return w.child(user, name, "POST", mine+"/files/"+id+"/open", x.file(at, id))
+	}
+	wantProblem(t, open("murid", "a1", file, here), 404, "not-found") // not started
+	sheet, _ := here.sheet(t, at, must(w.child("murid", "a1", "POST", mine+"/start", here.start(at, code, "")), 200))
+	shown := false
+	for _, q := range rows(sheet, "questions") {
+		for _, o := range rows(q, "options") {
+			if p, ok := o["picture"].(map[string]any); ok {
+				shown = p["fileId"] == file && p["alt"] == "Segitiga"
+			}
+		}
+	}
+	if !shown {
+		t.Errorf("the option has no picture: %v", sheet)
+	}
+	res := open("murid", "a1", file, here)
+	if got := here.opens(t, at, must(res, 200)["sealed"]); !bytes.Equal(got, png) {
+		t.Errorf("the pupil opens %q", got)
+	}
+	wantProblem(t, open("murid", "a1", loose, here), 404, "not-found")
+	wantProblem(t, open("murid", "a1", file, newTab(t)), 404, "not-found") // another device
+	wantProblem(t, open("teman", "a2", file, here), 404, "not-found")      // a classmate who has not started
+	if err := w.inFamily("a1", true, func(tx pgx.Tx) error { _, err := tx.Exec(t.Context(), `SELECT * FROM exam.file`); return err }); err == nil {
+		t.Error("a family reads exam.file")
+	}
+	must(w.child("murid", "a1", "POST", mine+"/finish", here.finish(at)), 200)
+	wantProblem(t, open("murid", "a1", file, here), 404, "not-found")
 }
 
 // AC-001, AC-002 and AC-008: work handed in on screen.

@@ -1,6 +1,7 @@
 import {
   type finishStudentExam,
   listStudentExams,
+  type openStudentExamFile,
   reportStudentPresence,
   saveStudentAnswer,
   startStudentExam,
@@ -12,6 +13,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
+
+import { toBase64 } from "~/lib/bytes";
+import { readExamDraft } from "~/lib/exam-drafts";
 
 import { ExamRoomPage } from "./exam-room-page";
 
@@ -27,6 +31,7 @@ vi.mock("@cendekia/api-client/access", () => ({
 }));
 vi.mock("@cendekia/api-client/exam", () => ({
   finishStudentExam: vi.fn<typeof finishStudentExam>(),
+  openStudentExamFile: vi.fn<typeof openStudentExamFile>(),
   listStudentExams: vi.fn<typeof listStudentExams>(),
   reportStudentPresence: vi.fn<typeof reportStudentPresence>(),
   saveStudentAnswer: vi.fn<typeof saveStudentAnswer>(),
@@ -72,10 +77,48 @@ const kinds = () =>
     .mocked(reportStudentPresence)
     .mock.calls.flatMap(([, { events }]) => events.map((e) => e.kind));
 
+/** Seals the questions as the server does (exam/internal/domain/device.go). */
+async function sealFor(page: string) {
+  const agree = { name: "ECDH", namedCurve: "P-256" };
+  const raw = Uint8Array.from(atob(page), (sign) => sign.charCodeAt(0));
+  const mine = await crypto.subtle.generateKey(agree, true, ["deriveBits"]);
+  const theirs = await crypto.subtle.importKey("raw", raw, agree, false, []);
+  const shared = await crypto.subtle.deriveBits(
+    { name: "ECDH", public: theirs },
+    mine.privateKey,
+    256,
+  );
+  const text = new TextEncoder();
+  const key = await crypto.subtle.deriveKey(
+    {
+      name: "HKDF",
+      hash: "SHA-256",
+      salt: new Uint8Array(32),
+      info: text.encode("cendekia-exam-seal-1"),
+    },
+    await crypto.subtle.importKey("raw", shared, "HKDF", false, ["deriveKey"]),
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt"],
+  );
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv, additionalData: text.encode("e1") },
+    key,
+    text.encode(JSON.stringify({ questions, trace: 7 })),
+  );
+  return {
+    key: toBase64(await crypto.subtle.exportKey("raw", mine.publicKey)),
+    data: toBase64(iv) + toBase64(data),
+  };
+}
+
 async function enter(guard: StudentExam["guard"] = "focus") {
   const running = { ...exam, guard, state: "running" as const };
   vi.mocked(listStudentExams).mockResolvedValue(ok({ items: [{ ...exam, guard }] }));
-  vi.mocked(startStudentExam).mockResolvedValue(ok({ exam: running, questions }));
+  vi.mocked(startStudentExam).mockImplementation(async (_, { seal }) =>
+    ok({ exam: running, sealed: await sealFor(seal) }),
+  );
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ExamRoomPage child="c1" id="e1" />
@@ -103,18 +146,27 @@ beforeEach(() => {
   says("working");
 });
 
-it("picks by the letter on the screen, and sends the letter of the paper with this device", async () => {
+it("picks by the letter on the screen, and sends the letter of the paper, signed by this tab", async () => {
   await enter();
   fireEvent.keyDown(screen.getByRole("radio", { name: /Dua/ }), { key: "a" });
-  const device = sessionStorage.getItem("exam-device");
-  await waitFor(() =>
-    expect(saveStudentAnswer).toHaveBeenCalledWith(
-      "e1",
-      first,
-      { answer: "C", device },
-      expect.anything(),
-    ),
+  await waitFor(() => expect(saveStudentAnswer).toHaveBeenCalled());
+  const [sent] = vi.mocked(saveStudentAnswer).mock.calls;
+  if (!sent) throw new Error("nothing sent");
+  const [, question, { answer, key, signature }] = sent;
+  expect([question, answer]).toEqual([first, "C"]);
+  expect(key).toBe(vi.mocked(startStudentExam).mock.calls[0]?.[1].key);
+  const bytes = (text: string) => Uint8Array.from(atob(text), (sign) => sign.charCodeAt(0));
+  const tab = await crypto.subtle.importKey(
+    "raw",
+    bytes(key),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false,
+    ["verify"],
   );
+  const signed = new TextEncoder().encode(`cendekia-exam-1\nanswer\ne1\n${first}\nC`);
+  expect(
+    await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, tab, bytes(signature), signed),
+  ).toBe(true);
 });
 
 it("crosses out an option and marks a sentence without answering", async () => {
@@ -129,7 +181,7 @@ it("crosses out an option and marks a sentence without answering", async () => {
     "true",
   );
   expect(saveStudentAnswer).not.toHaveBeenCalled();
-  expect(localStorage.getItem('exam:v1:["c1","e1"]')).toContain(`"struck":{"${first}":"A"}`);
+  expect(await readExamDraft("c1", "e1")).toMatchObject({ struck: { [first]: "A" } });
 });
 
 it("looks back at every number before handing in", async () => {

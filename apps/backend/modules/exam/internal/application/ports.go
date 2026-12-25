@@ -94,6 +94,11 @@ type Session interface {
 	QuestionsByKey(ctx context.Context, author value.ID, key string) ([]d.Question, error)
 	SaveQuestion(ctx context.Context, q d.Question) error
 
+	// AddFile keeps the ID the file already has when the author sent the same bytes before.
+	AddFile(ctx context.Context, author value.ID, f *d.File) error
+	File(ctx context.Context, id value.ID) (d.File, error)
+	FileTypes(ctx context.Context, ids []value.ID) (map[value.ID]string, error)
+
 	// Papers come without their items.
 	Papers(ctx context.Context, f PaperFilter) ([]d.Paper, error)
 	AddPaper(ctx context.Context, p d.Paper, key string) (bool, error)

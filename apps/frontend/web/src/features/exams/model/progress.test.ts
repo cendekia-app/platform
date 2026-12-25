@@ -7,6 +7,7 @@ const seat: ExamSeat = {
   away: 0,
   signals: 0,
   connected: true,
+  trace: 1,
   over: false,
   startedAt: "2027-02-10T01:00:00Z",
   endsAt: "2027-02-10T02:00:00Z",

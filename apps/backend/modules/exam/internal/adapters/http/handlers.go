@@ -34,6 +34,7 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrBrowser:       app.Refusal(409, "exam-browser", "Ujian ini hanya bisa dikerjakan di Safe Exam Browser"),
 	domain.ErrHeld:          app.Refusal(409, "exam-held", "Ujian dikunci. Panggil guru untuk melanjutkan"),
 	domain.ErrMoved:         app.Refusal(409, "exam-moved", "Ujian ini dilanjutkan di perangkat lain"),
+	domain.ErrDevice:        app.Refusal(422, "exam-device", "Perangkat ini tidak bisa dikenali. Muat ulang halaman"),
 	domain.ErrKeyReused:     app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
 	grading.ErrLocked:       app.Refusal(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
 	grading.ErrReportLocked: app.Refusal(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
@@ -132,6 +133,28 @@ func (h Handler) addQuestions(ctx context.Context, in *addQuestionsInput) (*app.
 		return nil, err
 	}
 	return app.Created(out, replay), nil
+}
+
+func (h Handler) addFile(ctx context.Context, in *addFileInput) (*app.CreatedBody[ExamFileLine], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	file, err := h.service.AddFile(ctx, in.Body.Data)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Created(ExamFileLine{ID: file.ID, MediaType: file.Type}, false), nil
+}
+
+func (h Handler) getFile(ctx context.Context, in *filePath) (*app.PrivateBody[ExamFile], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	file, err := h.service.File(ctx, in.File)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Private(ExamFile{ExamFileLine: ExamFileLine{ID: file.ID, MediaType: file.Type}, Data: file.Bytes}), nil
 }
 
 func (h Handler) saveQuestion(ctx context.Context, in *saveQuestionInput) (*app.PrivateBody[ExamQuestion], error) {

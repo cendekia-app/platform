@@ -45,6 +45,12 @@ type (
 		app.OnceKey
 		Body ExamQuestionBatch
 	}
+	addFileInput struct {
+		Body ExamFileUpload
+	}
+	filePath struct {
+		File value.ID `path:"fileId" format:"uuid" maxLength:"36" doc:"File ID."`
+	}
 	saveQuestionInput struct {
 		QuestionPath
 		app.ReadVersion
@@ -115,12 +121,15 @@ const (
 	changed  = ", version-conflict"
 	paperAt  = "/papers/{paperId}"
 	sittedAt = "/sittings/{sittingId}"
+
+	mostUpload = 6 << 20
 )
 
 func body(what string) *huma.RequestBody { return &huma.RequestBody{Description: what} }
 
 func (h Handler) contracts(c app.Contracts) {
 	h.questionContracts(c)
+	h.fileContracts(c)
 	h.paperContracts(c)
 	h.sittingContracts(c)
 	h.screenContracts(c)
@@ -139,6 +148,16 @@ func (h Handler) questionContracts(c app.Contracts) {
 		OperationID: "updateExamQuestion", Method: "PUT", Path: "/questions/{questionId}", Summary: "Change, share or archive a question", RequestBody: body("The whole question."),
 		Description: "Final exams keep the question they were printed with." + always + changed + ", exam-subject-invalid.", Errors: []int{409, 412, 428},
 	}, h.saveQuestion)
+}
+
+func (h Handler) fileContracts(c app.Contracts) {
+	app.Handle[addFileInput, app.CreatedBody[ExamFileLine]](c, "unit", "exam.question.update", huma.Operation{
+		OperationID: "createExamFile", Method: "POST", Path: "/files", Summary: "Add a picture or a sound for questions", DefaultStatus: 201, RequestBody: body("The file."), MaxBodyBytes: mostUpload,
+		Description: "Sending the same file again returns the first one." + always + ".", Errors: []int{409, 413},
+	}, h.addFile)
+	app.Handle[filePath, app.PrivateBody[ExamFile]](c, "unit", "exam.question.read", huma.Operation{
+		OperationID: "getExamFile", Method: "GET", Path: "/files/{fileId}", Summary: "Get a picture or a sound of a question", Description: "It never changes." + always + ".", Errors: []int{409},
+	}, h.getFile)
 }
 
 func (h Handler) paperContracts(c app.Contracts) {
