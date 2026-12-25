@@ -2693,7 +2693,8 @@ export const sections: readonly Section[] = [
         label: m.nav_api,
         icon: CodeIcon,
         route: "/integration/api",
-        permission: "setting.api_client",
+        permission: "integration.key",
+        flag: "integration.api",
         lenses: ["kelola"],
       },
       {

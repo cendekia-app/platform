@@ -1176,6 +1176,7 @@ paths:
           schema:
             description: The key of a school.
             maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
             type: string
       responses:
         "200":
@@ -1265,6 +1266,7 @@ paths:
           schema:
             description: The key of a school.
             maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
             type: string
         - description: Class ID. A class of another school is not found.
           in: path
@@ -1383,6 +1385,7 @@ paths:
           schema:
             description: The key of a school.
             maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
             type: string
         - description: Class ID. A class of another school is not found.
           in: path
@@ -1481,6 +1484,7 @@ paths:
           schema:
             description: The key of a school.
             maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
             type: string
       responses:
         "200":
@@ -1570,6 +1574,7 @@ paths:
           schema:
             description: The key of a school.
             maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
             type: string
         - description: First day.
           explode: false

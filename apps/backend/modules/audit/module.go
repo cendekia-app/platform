@@ -327,8 +327,8 @@ func libraryFields(fields map[string][]string) {
 // integrationFields keeps who may read what, until when and why, so that a school can account for it. No secret enters the trail.
 func integrationFields(fields map[string][]string) {
 	fields["integration.key.create"] = []string{"receiver", "purpose", "data", "test", "expiresOn"}
-	fields["integration.key.approve"] = []string{"state"}
-	fields["integration.key.revoke"] = []string{"state"}
+	fields["integration.key.approve"] = []string{"status"}
+	fields["integration.key.revoke"] = []string{"status"}
 	fields["integration.webhook.create"] = []string{"address", "events"}
 	fields["integration.webhook.update"] = []string{"on"}
 }

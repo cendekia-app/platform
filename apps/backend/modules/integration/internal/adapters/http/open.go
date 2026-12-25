@@ -69,7 +69,7 @@ func (OpenAbsenceList) SchemaDescription() string    { return "Days away per stu
 
 // ApiKeyHeader is not required, so that a request without a key gets the same answer as one with a wrong key (NFR-003).
 type ApiKeyHeader struct { //nolint:revive // Huma reads an embedded struct only when it is exported
-	Token string `header:"X-API-Key" maxLength:"200" doc:"The key of a school."`
+	Token string `header:"X-API-Key" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"The key of a school."`
 }
 
 func (h *ApiKeyHeader) token() string { return h.Token }

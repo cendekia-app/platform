@@ -11,6 +11,7 @@ import { feeTopics } from "~/features/fees";
 import { answersToCheck, findingsToAnswer, policiesToRead } from "~/features/governance";
 import { reportsToHandIn, reportsToPublish, returnedBooks } from "~/features/grading";
 import { leavesToDecide } from "~/features/hr";
+import { keysToApprove } from "~/features/integration";
 import { paysToApprove } from "~/features/payroll";
 import { incomingTransfers } from "~/features/people";
 import { openRequests } from "~/features/privacy";
@@ -133,6 +134,7 @@ export function useSchoolTopics(): WaitingTopic[] {
   const cards = "/assessment/report-cards";
   const admission = "/admissions/waves";
   const privacy = "/integration/privacy";
+  const api = "/integration/api";
   const offersAttendance = useIsOffered(attendance);
   const marksClass = useCanWrite(attendance, "attendance.register.create");
   const leadsClass = useLeadsClass();
@@ -142,6 +144,8 @@ export function useSchoolTopics(): WaitingTopic[] {
   const letters = "/administration/letters";
   const graduation = "/administration/graduation";
   const handsIn = useCanWrite(cards, "grading.report_card.submit");
+  const offersApi = useIsOffered(api);
+  const approvesKeys = useCanDecide(api, "integration.key.approve");
   return [
     {
       key: ["attendance", "registers"],
@@ -253,6 +257,14 @@ export function useSchoolTopics(): WaitingTopic[] {
       waiting: m.waiting_requests,
       to: privacy,
       load: openRequests,
+    },
+    {
+      key: ["integration", "keys"],
+      shown: offersApi && approvesKeys,
+      label: m.nav_api,
+      waiting: m.waiting_api_keys,
+      to: api,
+      load: keysToApprove,
     },
   ];
 }

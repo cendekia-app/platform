@@ -156,7 +156,7 @@ func (s *Service) decide(ctx context.Context, id value.ID, action string, step f
 		if err := x.SaveKey(ctx, key); err != nil {
 			return err
 		}
-		return x.Record(ctx, Change{Action: action, Target: keyTarget, ID: id, Fields: map[string]any{"state": key.StateOn(by.Today)}})
+		return x.Record(ctx, Change{Action: action, Target: keyTarget, ID: id, Fields: map[string]any{"status": key.StateOn(by.Today)}})
 	}); err != nil {
 		return KeyView{}, err
 	}

@@ -100,6 +100,7 @@ import { Route as InstitutionStructureRouteImport } from "./routes/institution/s
 import { Route as InstitutionSubjectsRouteImport } from "./routes/institution/subjects";
 import { Route as InstitutionTeachingRouteImport } from "./routes/institution/teaching";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
+import { Route as IntegrationApiRouteImport } from "./routes/integration/api";
 import { Route as IntegrationPrivacyRouteImport } from "./routes/integration/privacy";
 import { Route as LibraryCatalogRouteImport } from "./routes/library/catalog";
 import { Route as LibraryCirculationRouteImport } from "./routes/library/circulation";
@@ -625,6 +626,11 @@ const InstitutionUnitsRoute = InstitutionUnitsRouteImport.update({
   path: "/institution/units",
   getParentRoute: () => rootRouteImport,
 } as any);
+const IntegrationApiRoute = IntegrationApiRouteImport.update({
+  id: "/integration/api",
+  path: "/integration/api",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const IntegrationPrivacyRoute = IntegrationPrivacyRouteImport.update({
   id: "/integration/privacy",
   path: "/integration/privacy",
@@ -1016,6 +1022,7 @@ export interface FileRoutesByFullPath {
   "/institution/subjects": typeof InstitutionSubjectsRoute;
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/integration/api": typeof IntegrationApiRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
   "/library/catalog": typeof LibraryCatalogRoute;
   "/library/circulation": typeof LibraryCirculationRoute;
@@ -1168,6 +1175,7 @@ export interface FileRoutesByTo {
   "/institution/subjects": typeof InstitutionSubjectsRoute;
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/integration/api": typeof IntegrationApiRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
   "/library/catalog": typeof LibraryCatalogRoute;
   "/library/circulation": typeof LibraryCirculationRoute;
@@ -1321,6 +1329,7 @@ export interface FileRoutesById {
   "/institution/subjects": typeof InstitutionSubjectsRoute;
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/integration/api": typeof IntegrationApiRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
   "/library/catalog": typeof LibraryCatalogRoute;
   "/library/circulation": typeof LibraryCirculationRoute;
@@ -1475,6 +1484,7 @@ export interface FileRouteTypes {
     | "/institution/subjects"
     | "/institution/teaching"
     | "/institution/units"
+    | "/integration/api"
     | "/integration/privacy"
     | "/library/catalog"
     | "/library/circulation"
@@ -1627,6 +1637,7 @@ export interface FileRouteTypes {
     | "/institution/subjects"
     | "/institution/teaching"
     | "/institution/units"
+    | "/integration/api"
     | "/integration/privacy"
     | "/library/catalog"
     | "/library/circulation"
@@ -1779,6 +1790,7 @@ export interface FileRouteTypes {
     | "/institution/subjects"
     | "/institution/teaching"
     | "/institution/units"
+    | "/integration/api"
     | "/integration/privacy"
     | "/library/catalog"
     | "/library/circulation"
@@ -1932,6 +1944,7 @@ export interface RootRouteChildren {
   InstitutionSubjectsRoute: typeof InstitutionSubjectsRoute;
   InstitutionTeachingRoute: typeof InstitutionTeachingRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
+  IntegrationApiRoute: typeof IntegrationApiRoute;
   IntegrationPrivacyRoute: typeof IntegrationPrivacyRoute;
   LibraryCatalogRoute: typeof LibraryCatalogRoute;
   LibraryCirculationRoute: typeof LibraryCirculationRoute;
@@ -2632,6 +2645,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof InstitutionUnitsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/integration/api": {
+      id: "/integration/api";
+      path: "/integration/api";
+      fullPath: "/integration/api";
+      preLoaderRoute: typeof IntegrationApiRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/integration/privacy": {
       id: "/integration/privacy";
       path: "/integration/privacy";
@@ -3140,6 +3160,7 @@ const rootRouteChildren: RootRouteChildren = {
   InstitutionSubjectsRoute: InstitutionSubjectsRoute,
   InstitutionTeachingRoute: InstitutionTeachingRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
+  IntegrationApiRoute: IntegrationApiRoute,
   IntegrationPrivacyRoute: IntegrationPrivacyRoute,
   LibraryCatalogRoute: LibraryCatalogRoute,
   LibraryCirculationRoute: LibraryCirculationRoute,

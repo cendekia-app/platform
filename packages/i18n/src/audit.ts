@@ -315,6 +315,11 @@ const sentences: Words = {
   "grading.report_card.submit": m.audit_action_report_submit,
   "grading.report_card.publish": m.audit_action_report_publish,
   "grading.report_card.return": m.audit_action_report_return,
+  "integration.key.create": m.audit_action_integration_key_create,
+  "integration.key.approve": m.audit_action_integration_key_approve,
+  "integration.key.revoke": m.audit_action_integration_key_revoke,
+  "integration.webhook.create": m.audit_action_integration_webhook_create,
+  "integration.webhook.update": m.audit_action_integration_webhook_update,
   "admission.application.convert": m.audit_action_admission_convert,
   "admission.application.review": m.audit_action_admission_review,
   "admission.intake.publish": m.audit_action_admission_intake_publish,
@@ -446,6 +451,13 @@ const fields: Words = {
   afterMonths: m.audit_field_after_months,
   month: m.audit_field_month,
   components: m.audit_field_components,
+  receiver: m.audit_field_recipient,
+  purpose: m.audit_field_purpose,
+  data: m.audit_field_data,
+  test: m.audit_field_test,
+  expiresOn: m.audit_field_expires_on,
+  events: m.audit_field_events,
+  on: m.audit_field_enabled,
 };
 const states: Words = {
   active: m.audit_state_active,
@@ -489,6 +501,16 @@ const states: Words = {
   available: m.audit_state_available,
 };
 
+/** Codes kept in lists: the data of an API key and the events of an address. */
+const listed: Words = {
+  classes: m.api_data_classes,
+  students: m.api_data_students,
+  attendance: m.api_data_attendance,
+  "student.created": m.api_event_created,
+  "student.status_changed": m.api_event_status,
+  "student.class_changed": m.api_event_class,
+};
+
 // People, classes and schools are added, not made.
 const added = /^(access|org|people|roster)\./;
 
@@ -522,10 +544,16 @@ export function valueText(field: string, value: unknown): string {
   if (value === false || value === "false") return m.console_no();
   if (typeof value === "number")
     return /amount$/i.test(field) ? formatRupiah(value) : String(value);
+  if (Array.isArray(value)) return listText(value);
   if (typeof value !== "string") return JSON.stringify(value);
   if (day.test(value)) return formatDate(new Date(`${value}T12:00:00+07:00`));
   if (moment.test(value)) return formatDateTime(new Date(value));
   // An internal ID says nothing to a reader, only that the record points at another one now.
   if (id.test(value)) return m.audit_value_reference();
   return ((field === "status" || field === "from") && states[value]?.()) || value;
+}
+
+function listText(values: unknown[]) {
+  const names = values.map((value) => listed[String(value)]?.());
+  return names.every((name) => name !== undefined) ? names.join(", ") : JSON.stringify(values);
 }
