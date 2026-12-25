@@ -6,7 +6,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { shortDay } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
 import { entryStatuses } from "~/lib/vocational";
@@ -32,7 +32,7 @@ export function JournalSheet({
   const [status, setStatus] = useState<InternshipEntryStatus>(entryOf(day)?.status ?? "present");
   const written = entryOf(day);
   return (
-    <FormSheet
+    <FormDialog
       title={m.pkl_journal_write()}
       description={partner}
       submit={m.pkl_journal_save()}
@@ -89,6 +89,6 @@ export function JournalSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

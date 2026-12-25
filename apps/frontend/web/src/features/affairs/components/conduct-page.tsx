@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { errorMessage } from "~/api/errors";
 import { ListState, Pager } from "~/components/directory/directory-card";
 import { MissingDialog } from "~/components/forms/ask-dialog";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { PickUnit } from "~/components/states/pick-unit";
 import { usePages } from "~/hooks/use-pages";
 import { formText } from "~/lib/form-text";
@@ -216,7 +216,7 @@ function FindSheet({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.aff_record()}
       submit={m.aff_record_open()}
       send={(_, form) => Promise.resolve(formText(form, "studentId"))}
@@ -226,6 +226,6 @@ function FindSheet({
       {(errors, changed) => (
         <PupilField unit={unit} onlyOpen error={errors.studentId} onChange={changed} />
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

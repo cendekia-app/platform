@@ -21,7 +21,7 @@ import { useState } from "react";
 
 import { Facts } from "~/components/display/fact-list";
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { attendedText, certificateKinds, creditText } from "~/lib/course";
 import { shortPlainDay } from "~/lib/day-text";
 
@@ -218,7 +218,7 @@ function Step({
       return <CertificateSheet certificate={asked.certificate} onClose={back} />;
     case "withdraw":
       return (
-        <ReasonSheet
+        <ReasonDialog
           title={m.crs_withdraw()}
           about={m.crs_withdraw_about({ number: asked.certificate.number })}
           action={m.crs_withdraw()}

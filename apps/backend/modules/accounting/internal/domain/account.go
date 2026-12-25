@@ -148,58 +148,68 @@ func (c Chart) Holder(k ledger.Kind) (Account, bool) {
 // OpeningAccount takes the difference of an opening balance.
 func (c Chart) OpeningAccount() (Account, bool) { return c.Holder(ledger.KindOpeningBalance) }
 
+var startingAccounts = []struct {
+	code, name string
+	line       Line
+	locked     bool
+	filled     []ledger.Kind
+}{
+	{"1110", "Kas biaya sekolah", Cash, false, []ledger.Kind{ledger.KindFeeCash, ledger.KindContributionCash}},
+	{"1120", "Bank biaya sekolah", Cash, false, []ledger.Kind{ledger.KindFeeBank, ledger.KindContributionBank}},
+	{"1130", "Kas kecil", Cash, false, nil},
+	{"1140", "Bank BOS", Cash, false, nil},
+	{"1150", "Kas tabungan murid", Cash, true, []ledger.Kind{ledger.KindCustodyCash}},
+	{"1160", "Bank tabungan murid", Cash, true, []ledger.Kind{ledger.KindBank}},
+	{"1210", "Piutang biaya sekolah", Receivable, true, []ledger.Kind{ledger.KindFeeReceivable}},
+	{"1220", "Piutang pegawai", Receivable, true, []ledger.Kind{ledger.KindStaffReceivable}},
+	{"1310", "Perlengkapan", OtherCurrent, false, nil},
+	{"1320", "Biaya dibayar di muka", OtherCurrent, false, nil},
+	{"1410", "Investasi jangka pendek", ShortInvestment, false, nil},
+	{"1510", "Tanah", Fixed, false, nil},
+	{"1520", "Gedung", Fixed, false, nil},
+	{"1530", "Peralatan dan mebel", Fixed, false, nil},
+	{"1540", "Kendaraan", Fixed, false, nil},
+	{"1590", "Akumulasi penyusutan", Fixed, false, nil},
+	{"1610", "Investasi jangka panjang", Investment, false, nil},
+	{"2110", "Utang usaha", Payable, false, nil},
+	{"2120", "Utang dari potongan tabungan", Payable, true, []ledger.Kind{ledger.KindPayableRecipient}},
+	{"2130", "Selisih kas belum dijelaskan", Payable, true, []ledger.Kind{ledger.KindSuspense}},
+	{"2140", "Setoran tabungan belum dihitung", Payable, true, []ledger.Kind{ledger.KindDepositClearing}},
+	{"2150", "Pembayaran biaya belum dicatat ulang", Payable, true, []ledger.Kind{ledger.KindFeeUnallocated}},
+	{"2210", "Pendapatan diterima di muka", Deferred, false, nil},
+	{"2310", "Tabungan murid", Savings, true, []ledger.Kind{ledger.KindStudentSavings}},
+	{"2410", "Utang bank jangka panjang", LongPayable, false, nil},
+	{"2510", "Kewajiban imbalan kerja", Benefits, false, nil},
+	{"3110", "Saldo awal aset neto", Opening, false, []ledger.Kind{ledger.KindOpeningBalance}},
+	{"3210", "Pelepasan pembatasan", Release, false, nil},
+	{"4110", "Uang sekolah", Service, false, []ledger.Kind{ledger.KindFeeIncome}},
+	{"4120", "Infak dan sumbangan", Donation, false, []ledger.Kind{ledger.KindContributionIncome}},
+	{"4130", "Dana BOS", Donation, false, nil},
+	{"4140", "Bantuan pemerintah lain", Donation, false, nil},
+	{"4210", "Pendapatan bunga", InvestmentGain, false, nil},
+	{"4310", "Penerimaan dari lembaga lain", FromUnits, false, nil},
+	{"4910", "Pendapatan lain", OtherIncome, false, nil},
+	{"5110", "Gaji guru dan pegawai", Salaries, false, nil},
+	{"5120", "Honor dan tunjangan", Salaries, false, nil},
+	{"5210", "Jasa profesional", Professional, false, nil},
+	{"5310", "Alat tulis dan perlengkapan", Administrative, false, nil},
+	{"5320", "Listrik, air, dan internet", Administrative, false, nil},
+	{"5330", "Pemeliharaan", Administrative, false, nil},
+	{"5340", "Kegiatan murid", Administrative, false, nil},
+	{"5350", "Buku dan bahan ajar", Administrative, false, nil},
+	{"5410", "Penyusutan", Depreciation, false, nil},
+	{"5510", "Bunga pinjaman", Interest, false, nil},
+	{"5810", "Penyaluran ke lembaga lain", ToUnits, false, nil},
+	{"5910", "Beban lain", OtherExpense, false, nil},
+}
+
 // DefaultChart is what a school starts with. There is no official chart for private schools, so names are those a treasurer
 // uses and every account may be renamed.
 func DefaultChart() Chart {
 	var c Chart
-	add := func(code, name string, line Line, locked bool, filled ...ledger.Kind) {
-		c.Accounts = append(c.Accounts, Account{ID: value.NewID(), AccountText: AccountText{Code: code, Name: name, Line: line}, Filled: filled, Locked: locked, Version: 1})
+	for _, a := range startingAccounts {
+		c.Accounts = append(c.Accounts, Account{ID: value.NewID(), AccountText: AccountText{Code: a.code, Name: a.name, Line: a.line}, Filled: a.filled, Locked: a.locked, Version: 1})
 	}
-	add("1110", "Kas biaya sekolah", Cash, false, ledger.KindFeeCash, ledger.KindContributionCash)
-	add("1120", "Bank biaya sekolah", Cash, false, ledger.KindFeeBank, ledger.KindContributionBank)
-	add("1130", "Kas kecil", Cash, false)
-	add("1140", "Bank BOS", Cash, false)
-	add("1150", "Kas tabungan murid", Cash, true, ledger.KindCustodyCash)
-	add("1160", "Bank tabungan murid", Cash, true, ledger.KindBank)
-	add("1210", "Piutang biaya sekolah", Receivable, true, ledger.KindFeeReceivable)
-	add("1220", "Piutang pegawai", Receivable, true, ledger.KindStaffReceivable)
-	add("1310", "Perlengkapan", OtherCurrent, false)
-	add("1320", "Biaya dibayar di muka", OtherCurrent, false)
-	add("1410", "Investasi jangka pendek", ShortInvestment, false)
-	add("1510", "Tanah", Fixed, false)
-	add("1520", "Gedung", Fixed, false)
-	add("1530", "Peralatan dan mebel", Fixed, false)
-	add("1540", "Kendaraan", Fixed, false)
-	add("1590", "Akumulasi penyusutan", Fixed, false)
-	add("1610", "Investasi jangka panjang", Investment, false)
-	add("2110", "Utang usaha", Payable, false)
-	add("2120", "Utang dari potongan tabungan", Payable, true, ledger.KindPayableRecipient)
-	add("2130", "Selisih kas belum dijelaskan", Payable, true, ledger.KindSuspense)
-	add("2140", "Setoran tabungan belum dihitung", Payable, true, ledger.KindDepositClearing)
-	add("2150", "Pembayaran biaya belum dicatat ulang", Payable, true, ledger.KindFeeUnallocated)
-	add("2210", "Pendapatan diterima di muka", Deferred, false)
-	add("2310", "Tabungan murid", Savings, true, ledger.KindStudentSavings)
-	add("2410", "Utang bank jangka panjang", LongPayable, false)
-	add("2510", "Kewajiban imbalan kerja", Benefits, false)
-	add("3110", "Saldo awal aset neto", Opening, false, ledger.KindOpeningBalance)
-	add("3210", "Pelepasan pembatasan", Release, false)
-	add("4110", "Uang sekolah", Service, false, ledger.KindFeeIncome)
-	add("4120", "Infak dan sumbangan", Donation, false, ledger.KindContributionIncome)
-	add("4130", "Dana BOS", Donation, false)
-	add("4140", "Bantuan pemerintah lain", Donation, false)
-	add("4210", "Pendapatan bunga", InvestmentGain, false)
-	add("4910", "Pendapatan lain", OtherIncome, false)
-	add("5110", "Gaji guru dan pegawai", Salaries, false)
-	add("5120", "Honor dan tunjangan", Salaries, false)
-	add("5210", "Jasa profesional", Professional, false)
-	add("5310", "Alat tulis dan perlengkapan", Administrative, false)
-	add("5320", "Listrik, air, dan internet", Administrative, false)
-	add("5330", "Pemeliharaan", Administrative, false)
-	add("5340", "Kegiatan murid", Administrative, false)
-	add("5350", "Buku dan bahan ajar", Administrative, false)
-	add("5410", "Penyusutan", Depreciation, false)
-	add("5510", "Bunga pinjaman", Interest, false)
-	add("5910", "Beban lain", OtherExpense, false)
 	c.Funds = []Fund{
 		{ID: value.NewID(), FundText: FundText{Name: "Umum"}, General: true, Version: 1},
 		{ID: value.NewID(), FundText: FundText{Name: "BOS"}, Restricted: true, Version: 1},

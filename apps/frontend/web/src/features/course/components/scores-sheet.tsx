@@ -4,7 +4,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { courseApi } from "../hooks/course-api";
 import { scoresOf } from "../model/forms";
@@ -25,7 +25,7 @@ export function ScoresSheet({
 }) {
   const now = new Map(learner.scores.map(({ materialId, score }) => [materialId, score]));
   return (
-    <FormSheet
+    <FormDialog
       title={m.crs_scores_set()}
       description={`${learner.name}. ${m.crs_scores_hint({ pass: formatNumber(programme.pass) })}`}
       submit={m.crs_scores_save()}
@@ -49,6 +49,6 @@ export function ScoresSheet({
           </Field>
         ))
       }
-    </FormSheet>
+    </FormDialog>
   );
 }

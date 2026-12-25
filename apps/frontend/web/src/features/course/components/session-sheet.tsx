@@ -19,7 +19,7 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
 import { Failure } from "~/components/forms/form-sheet";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { TapChoice } from "~/components/forms/tap-choice";
 import { useCommand } from "~/components/forms/use-command";
 import { meetingModes, meetingTime, presences } from "~/lib/course";
@@ -49,7 +49,7 @@ export function SessionSheet({ unit, id, can, onSaved, onClose }: Props) {
   const session = query.data;
   if (cancelling)
     return (
-      <ReasonSheet
+      <ReasonDialog
         title={m.crs_session_cancel()}
         about={m.crs_session_cancel_about()}
         action={m.crs_session_cancel()}

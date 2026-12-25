@@ -73,6 +73,9 @@ import { Route as FamilySchoolAttendanceRouteImport } from "./routes/family-scho
 import { Route as FamilySchoolReportCardRouteImport } from "./routes/family-school/report-card";
 import { Route as FamilySchoolScheduleRouteImport } from "./routes/family-school/schedule";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
+import { Route as FoundationFinanceFinanceRouteImport } from "./routes/foundation-finance/finance";
+import { Route as FoundationFinanceSavingsRouteImport } from "./routes/foundation-finance/savings";
+import { Route as FoundationOrgInstitutionsRouteImport } from "./routes/foundation-org/institutions";
 import { Route as InclusiveAccommodationsRouteImport } from "./routes/inclusive/accommodations";
 import { Route as InclusivePlansRouteImport } from "./routes/inclusive/plans";
 import { Route as InclusiveSupportTeachersRouteImport } from "./routes/inclusive/support-teachers";
@@ -458,6 +461,24 @@ const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
   path: "/finance/savings",
   getParentRoute: () => rootRouteImport,
 } as any);
+const FoundationFinanceFinanceRoute =
+  FoundationFinanceFinanceRouteImport.update({
+    id: "/foundation-finance/finance",
+    path: "/foundation-finance/finance",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const FoundationFinanceSavingsRoute =
+  FoundationFinanceSavingsRouteImport.update({
+    id: "/foundation-finance/savings",
+    path: "/foundation-finance/savings",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const FoundationOrgInstitutionsRoute =
+  FoundationOrgInstitutionsRouteImport.update({
+    id: "/foundation-org/institutions",
+    path: "/foundation-org/institutions",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 const InclusiveAccommodationsRoute = InclusiveAccommodationsRouteImport.update({
   id: "/inclusive/accommodations",
   path: "/inclusive/accommodations",
@@ -828,6 +849,9 @@ export interface FileRoutesByFullPath {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
+  "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
   "/inclusive/plans": typeof InclusivePlansRoute;
   "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
@@ -954,6 +978,9 @@ export interface FileRoutesByTo {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
+  "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
   "/inclusive/plans": typeof InclusivePlansRoute;
   "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
@@ -1081,6 +1108,9 @@ export interface FileRoutesById {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
+  "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
   "/inclusive/plans": typeof InclusivePlansRoute;
   "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
@@ -1209,6 +1239,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/foundation-finance/finance"
+    | "/foundation-finance/savings"
+    | "/foundation-org/institutions"
     | "/inclusive/accommodations"
     | "/inclusive/plans"
     | "/inclusive/support-teachers"
@@ -1335,6 +1368,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/foundation-finance/finance"
+    | "/foundation-finance/savings"
+    | "/foundation-org/institutions"
     | "/inclusive/accommodations"
     | "/inclusive/plans"
     | "/inclusive/support-teachers"
@@ -1461,6 +1497,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/foundation-finance/finance"
+    | "/foundation-finance/savings"
+    | "/foundation-org/institutions"
     | "/inclusive/accommodations"
     | "/inclusive/plans"
     | "/inclusive/support-teachers"
@@ -1588,6 +1627,9 @@ export interface RootRouteChildren {
   FamilySchoolReportCardRoute: typeof FamilySchoolReportCardRoute;
   FamilySchoolScheduleRoute: typeof FamilySchoolScheduleRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
+  FoundationFinanceFinanceRoute: typeof FoundationFinanceFinanceRoute;
+  FoundationFinanceSavingsRoute: typeof FoundationFinanceSavingsRoute;
+  FoundationOrgInstitutionsRoute: typeof FoundationOrgInstitutionsRoute;
   InclusiveAccommodationsRoute: typeof InclusiveAccommodationsRoute;
   InclusivePlansRoute: typeof InclusivePlansRoute;
   InclusiveSupportTeachersRoute: typeof InclusiveSupportTeachersRoute;
@@ -2100,6 +2142,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof FinanceSavingsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/foundation-finance/finance": {
+      id: "/foundation-finance/finance";
+      path: "/foundation-finance/finance";
+      fullPath: "/foundation-finance/finance";
+      preLoaderRoute: typeof FoundationFinanceFinanceRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-finance/savings": {
+      id: "/foundation-finance/savings";
+      path: "/foundation-finance/savings";
+      fullPath: "/foundation-finance/savings";
+      preLoaderRoute: typeof FoundationFinanceSavingsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-org/institutions": {
+      id: "/foundation-org/institutions";
+      path: "/foundation-org/institutions";
+      fullPath: "/foundation-org/institutions";
+      preLoaderRoute: typeof FoundationOrgInstitutionsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/inclusive/accommodations": {
       id: "/inclusive/accommodations";
       path: "/inclusive/accommodations";
@@ -2588,6 +2651,9 @@ const rootRouteChildren: RootRouteChildren = {
   FamilySchoolReportCardRoute: FamilySchoolReportCardRoute,
   FamilySchoolScheduleRoute: FamilySchoolScheduleRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
+  FoundationFinanceFinanceRoute: FoundationFinanceFinanceRoute,
+  FoundationFinanceSavingsRoute: FoundationFinanceSavingsRoute,
+  FoundationOrgInstitutionsRoute: FoundationOrgInstitutionsRoute,
   InclusiveAccommodationsRoute: InclusiveAccommodationsRoute,
   InclusivePlansRoute: InclusivePlansRoute,
   InclusiveSupportTeachersRoute: InclusiveSupportTeachersRoute,

@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { shortPlainDay } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
 
@@ -37,7 +37,7 @@ export function PlaceSheet({
   });
   const open = openPartners(partners.data?.items ?? [], today);
   return (
-    <FormSheet
+    <FormDialog
       title={m.voc_place()}
       submit={m.voc_place()}
       wide
@@ -116,6 +116,6 @@ export function PlaceSheet({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

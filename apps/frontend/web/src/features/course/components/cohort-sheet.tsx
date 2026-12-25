@@ -9,7 +9,7 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { programmeKinds } from "~/lib/course";
 import { formText } from "~/lib/form-text";
 
@@ -47,7 +47,7 @@ export function CohortSheet({
   };
   const title = cohort ? m.crs_cohort_change() : m.crs_cohort_new();
   return (
-    <FormSheet title={title} submit={title} send={save} onSaved={onSaved} onClose={onClose}>
+    <FormDialog title={title} submit={title} send={save} onSaved={onSaved} onClose={onClose}>
       {(errors, changed) => (
         <>
           {!cohort && <ProgrammeField unit={unit} error={errors.programmeId} onChange={changed} />}
@@ -98,7 +98,7 @@ export function CohortSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

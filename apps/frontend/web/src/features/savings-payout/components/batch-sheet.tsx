@@ -27,7 +27,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Facts, type Fact } from "~/components/display/fact-list";
-import { Failure, FormSheet } from "~/components/forms/form-sheet";
+import { Failure, FormDialog } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
@@ -57,7 +57,7 @@ export function BatchSheet({ unit, batch, can, onSaved, onClose }: Props) {
   };
   if (asking === "return" || asking === "cancel")
     return (
-      <ReasonSheet
+      <ReasonDialog
         unit={unit}
         batch={batch}
         kind={asking}
@@ -209,7 +209,7 @@ function classLine(row: PayoutClass, status: PayoutBatch["status"]): string {
   });
 }
 
-function ReasonSheet({
+function ReasonDialog({
   unit,
   batch,
   kind,
@@ -218,7 +218,7 @@ function ReasonSheet({
 }: Pick<Props, "unit" | "batch" | "onSaved" | "onClose"> & { kind: "return" | "cancel" }) {
   const back = kind === "return";
   return (
-    <FormSheet
+    <FormDialog
       title={back ? m.payout_send_back_title() : m.payout_cancel_title()}
       description={back ? m.payout_send_back_about() : m.payout_cancel_about()}
       submit={back ? m.payout_send_back() : m.payout_cancel()}
@@ -241,7 +241,7 @@ function ReasonSheet({
           />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

@@ -4,17 +4,17 @@ import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { XIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -45,12 +45,12 @@ export function TopUpFormSheet({ unit, onClose }: { unit: string; onClose: () =>
     else onClose();
   };
   return (
-    <Sheet open onOpenChange={(open) => !open && close()}>
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle>{m.prepaid_request()}</SheetTitle>
-          <SheetDescription>{m.prepaid_request_desc()}</SheetDescription>
-        </SheetHeader>
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{m.prepaid_request()}</DialogTitle>
+          <DialogDescription>{m.prepaid_request_desc()}</DialogDescription>
+        </DialogHeader>
         <form
           className="contents"
           onSubmit={(event) => {
@@ -62,7 +62,7 @@ export function TopUpFormSheet({ unit, onClose }: { unit: string; onClose: () =>
             );
           }}
         >
-          <SheetBody className="flex flex-col gap-4">
+          <DialogBody className="flex flex-col gap-4">
             {sent ? (
               <FlowTrail
                 done={m.prepaid_request_sent({ reference: sent.reference })}
@@ -80,8 +80,8 @@ export function TopUpFormSheet({ unit, onClose }: { unit: string; onClose: () =>
               </fieldset>
             )}
             <CashWriteState write={write} />
-          </SheetBody>
-          <SheetFooter>
+          </DialogBody>
+          <DialogFooter>
             {sent ? (
               <Button variant="primary" className="sm:ml-auto" onClick={onClose}>
                 {m.withdrawal_done_close()}
@@ -96,16 +96,16 @@ export function TopUpFormSheet({ unit, onClose }: { unit: string; onClose: () =>
                 {m.prepaid_request_submit()}
               </Button>
             )}
-          </SheetFooter>
+          </DialogFooter>
         </form>
-      </SheetContent>
+      </DialogContent>
       <DiscardDialog
         body={m.prepaid_request_discard()}
         open={leaving}
         onOpenChange={setLeaving}
         onDiscard={onClose}
       />
-    </Sheet>
+    </Dialog>
   );
 }
 
@@ -132,12 +132,12 @@ export function TopUpSheet({
     );
   };
   return (
-    <Sheet open onOpenChange={(open) => !open && !write.busy && onClose()}>
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle>{m.prepaid_requests()}</SheetTitle>
-        </SheetHeader>
-        <SheetBody className="@container flex flex-col gap-4">
+    <Dialog open onOpenChange={(open) => !open && !write.busy && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{m.prepaid_requests()}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="@container flex flex-col gap-4">
           <Badge tone="warning" className="self-start">
             {m.prepaid_pending()}
           </Badge>
@@ -155,9 +155,9 @@ export function TopUpSheet({
           />
           <FlowTrail done={m.prepaid_pending()} next={m.prepaid_sent()} />
           <CashWriteState write={write} />
-        </SheetBody>
+        </DialogBody>
         {canCancel && (
-          <SheetFooter>
+          <DialogFooter>
             {confirming && (
               <Button variant="ghost" disabled={write.busy} onClick={() => setConfirming(false)}>
                 {m.prepaid_cancel_keep()}
@@ -172,9 +172,9 @@ export function TopUpSheet({
               <XIcon aria-hidden />
               {confirming ? m.prepaid_cancel_confirm() : m.prepaid_cancel_action()}
             </Button>
-          </SheetFooter>
+          </DialogFooter>
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

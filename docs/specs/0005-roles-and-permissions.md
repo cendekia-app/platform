@@ -673,6 +673,8 @@ These grants activate only with the requesting release and its feature and scope
 | `accounting.month.reopen` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | The last closed month, with a reason |
 | `accounting.budget.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | While it is a draft |
 | `accounting.budget.approve` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | Approves a budget or opens it again |
+| `consolidation.overview.read` | Release v0.8.0, for 0054 | — | — | — | — | — | — | Y | — | Foundation scope: totals of every unit |
+| `accounting.foundation_report.read` | Release v0.8.0, for 0054 | — | — | — | — | — | — | Y | — | Foundation scope: statements added up |
 | `course.programme.update` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
 | `course.accreditation.update` | Release v1.0.0, for 0065 | — | — | — | — | — | Y | — | — | |
 | `course.cohort.read` | Release v1.0.0, for 0065 | Y | — | — | own | own | Y | — | — | Groups in which they have a session |

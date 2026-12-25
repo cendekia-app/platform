@@ -6,11 +6,19 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { apiRepositories } from "~/api/repositories";
 import { LatestAnnouncements } from "~/features/announcements";
-import { FoundationHome, SchoolHome } from "~/features/dashboards";
+import { DashboardHeader, FoundationHome, SchoolHome } from "~/features/dashboards";
+import { FoundationToday } from "~/features/foundation";
 import { CashStatus, LiveReports, LedgerStatus } from "~/features/reports";
-import { useHomeContext, useIsOffered, useReadPermission, useScopeUnit } from "~/features/shell";
+import {
+  useHomeContext,
+  useIsOffered,
+  useReadPermission,
+  useScopeFoundation,
+  useScopeUnit,
+} from "~/features/shell";
 import { useRepositories } from "~/providers/repositories";
 
+import { useOpenSchool } from "./-for-foundation";
 import { Waiting } from "./-waiting";
 import { useApprovalTopics } from "./-waiting-topics";
 
@@ -22,6 +30,8 @@ export const Route = createFileRoute("/")({
 function Home() {
   const live = useRepositories() === apiRepositories;
   const unit = useScopeUnit();
+  const foundation = useScopeFoundation();
+  const openSchool = useOpenSchool();
   const offered = useIsOffered("/messaging/announcements");
   const reads = useReadPermission("communication.announcement.read");
   const approvals = useApprovalTopics();
@@ -41,7 +51,20 @@ function Home() {
       {offered && reads && <LatestAnnouncements unit={unit} />}
     </>
   );
-  if (home?.foundationTier && live) return <LiveReports board canExport={false} />;
+  if (home?.foundationTier && live) {
+    // Until a school joins the overview, the board reads the savings report it had before.
+    const savings = <LiveReports board canExport={false} />;
+    return foundation ? (
+      <FoundationToday
+        foundation={foundation}
+        header={<DashboardHeader person={home.person} />}
+        fallback={savings}
+        onOpen={openSchool}
+      />
+    ) : (
+      savings
+    );
+  }
   if (!home?.leads)
     return (
       <Page>

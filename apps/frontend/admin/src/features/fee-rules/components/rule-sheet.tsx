@@ -13,7 +13,7 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
 import { DetailSheet, Section } from "~/components/detail-sheet";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { matchOptions } from "~/lib/console-api";
 
 import { dayText, feeKinds, sortRules, standing } from "../model";
@@ -118,7 +118,7 @@ export function RuleSheet({
       )}
       {step === "new" && <RuleForm unit={unit} last={latest} onClose={close} />}
       {step && step !== "new" && target && (
-        <FormSheet
+        <FormDialog
           title={steps[step].title()}
           description={steps[step].hint()}
           submit={steps[step].title()}
@@ -143,7 +143,7 @@ export function RuleSheet({
               />
             </Field>
           )}
-        </FormSheet>
+        </FormDialog>
       )}
     </DetailSheet>
   );

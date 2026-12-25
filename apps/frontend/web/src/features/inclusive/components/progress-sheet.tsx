@@ -5,7 +5,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 import { goalLevels } from "~/lib/learning-plan";
 
@@ -27,7 +27,7 @@ export function ProgressSheet({
 }) {
   const [level, setLevel] = useState<GoalProgressForm["level"]>("partly");
   return (
-    <FormSheet
+    <FormDialog
       title={m.inc_note()}
       description={goal.aim}
       submit={m.inc_note()}
@@ -59,6 +59,6 @@ export function ProgressSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -2,17 +2,17 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { useState } from "react";
 
 import type { Handover, Manual } from "../model/handover-repository";
@@ -44,15 +44,15 @@ export function CountSheet({
           ? 3
           : 2;
   return (
-    <Sheet open onOpenChange={close}>
-      <SheetContent width="lg" className="wrap-anywhere">
-        <SheetHeader>
-          <SheetTitle>{m.handover_title({ code: row.code })}</SheetTitle>
-          <SheetDescription>
+    <Dialog open onOpenChange={close}>
+      <DialogContent size="lg" className="wrap-anywhere">
+        <DialogHeader>
+          <DialogTitle>{m.handover_title({ code: row.code })}</DialogTitle>
+          <DialogDescription>
             {row.teacher}, {date}, {row.at}
-          </SheetDescription>
-        </SheetHeader>
-        <SheetBody className="flex flex-col gap-5 text-sm">
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-5 text-sm">
           <div className="flex items-center gap-3">
             <Avatar name={row.teacher} size="lg" />
             <div>
@@ -121,22 +121,22 @@ export function CountSheet({
               )}
             </div>
           )}
-        </SheetBody>
-      </SheetContent>
-    </Sheet>
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
   );
 }
 
 export function ManualSheet({ close, add }: { close: () => void; add: (input: Manual) => void }) {
   const [amount, setAmount] = useState(0);
   return (
-    <Sheet open onOpenChange={close}>
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle>{m.handover_manual()}</SheetTitle>
-          <SheetDescription>{m.handover_demo()}</SheetDescription>
-        </SheetHeader>
-        <SheetBody>
+    <Dialog open onOpenChange={close}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{m.handover_manual()}</DialogTitle>
+          <DialogDescription>{m.handover_demo()}</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
           <form
             className="grid gap-3 text-sm"
             onSubmit={(e) => {
@@ -173,9 +173,9 @@ export function ManualSheet({ close, add }: { close: () => void; add: (input: Ma
               {m.handover_add()}
             </Button>
           </form>
-        </SheetBody>
-      </SheetContent>
-    </Sheet>
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
   );
 }
 

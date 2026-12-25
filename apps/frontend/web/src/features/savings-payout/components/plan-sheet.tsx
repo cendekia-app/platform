@@ -10,7 +10,7 @@ import { useState } from "react";
 import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { CheckList } from "~/components/forms/check-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { payoutApi } from "../hooks/payout-api";
@@ -38,7 +38,7 @@ export function PlanSheet({
   const busy = busyClasses(batches);
   const free = classes.data?.filter(({ id }) => !busy.has(id)) ?? [];
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={m.payout_plan()}
       description={m.payout_plan_about()}
@@ -110,6 +110,6 @@ export function PlanSheet({
           </>
         );
       }}
-    </FormSheet>
+    </FormDialog>
   );
 }

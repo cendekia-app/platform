@@ -10,7 +10,7 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { FormError } from "~/api/errors";
 import type { Lesson, Place } from "~/api/lessons";
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { PlaceFields } from "~/components/forms/place-fields";
 import { formText } from "~/lib/form-text";
 
@@ -65,7 +65,7 @@ export function PasteSheet({
   }
 
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={m.exm_paste()}
       submit={
@@ -142,6 +142,6 @@ export function PasteSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

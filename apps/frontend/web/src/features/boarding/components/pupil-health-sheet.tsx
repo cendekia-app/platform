@@ -16,8 +16,8 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { momentText } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
 import { outcomeLine } from "~/lib/health-visit";
@@ -55,7 +55,7 @@ export function PupilHealthSheet({
     return <NoteSheet unit={unit} pupil={query.data} onSaved={settle} onClose={back} />;
   if (typeof asked === "object")
     return (
-      <ReasonSheet
+      <ReasonDialog
         title={m.hps_void()}
         about={m.hps_void_about()}
         action={m.hps_void()}
@@ -158,7 +158,7 @@ function NoteSheet({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.hps_note_change()}
       description={pupil.studentName}
       submit={m.hps_note_change()}
@@ -173,6 +173,6 @@ function NoteSheet({
           <Textarea name="note" rows={5} maxLength={1000} defaultValue={pupil.note} />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

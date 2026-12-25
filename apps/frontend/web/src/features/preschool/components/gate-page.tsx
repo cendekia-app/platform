@@ -20,7 +20,7 @@ import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { longDay } from "~/lib/day-text";
 
 import { keys, preschoolApi } from "../hooks/preschool-api";
@@ -165,7 +165,7 @@ function GateDay({ unit, group, day, today, can, gate }: Props & { gate: ClassGa
         />
       )}
       {typeof asking === "object" && "void" in asking && (
-        <ReasonSheet
+        <ReasonDialog
           title={asking.void.kind === "pickup" ? m.gate_void_pickup() : m.gate_void_arrival()}
           about={`${asking.name}. ${m.gate_void_about()}`}
           action={asking.void.kind === "pickup" ? m.gate_void_pickup() : m.gate_void_arrival()}

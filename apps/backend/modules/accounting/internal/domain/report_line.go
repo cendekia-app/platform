@@ -26,6 +26,7 @@ const (
 	ForAssets      Flow = "assets"
 	ForInvestments Flow = "investments"
 	ForLoans       Flow = "loans"
+	BetweenUnits   Flow = "units"
 )
 
 // Line is where an account appears in the statements. It fixes the kind of the account and what a cash movement against it
@@ -50,12 +51,14 @@ const (
 	Service         Line = "service"
 	InvestmentGain  Line = "investment_income"
 	OtherIncome     Line = "other_income"
+	FromUnits       Line = "from_units" // other units of the same foundation (0054)
 	Salaries        Line = "salaries"
 	Professional    Line = "professional"
 	Administrative  Line = "administrative"
 	Depreciation    Line = "depreciation"
 	Interest        Line = "interest"
 	OtherExpense    Line = "other_expense"
+	ToUnits         Line = "to_units"
 )
 
 // ReportLine describes a Line.
@@ -85,12 +88,14 @@ func ReportLines() []ReportLine {
 		{Service, Income, FromPupils},
 		{InvestmentGain, Income, FromReturns},
 		{OtherIncome, Income, FromOther},
+		{FromUnits, Income, BetweenUnits},
 		{Salaries, Expense, ToStaff},
 		{Professional, Expense, ToSuppliers},
 		{Administrative, Expense, ToSuppliers},
 		{Depreciation, Expense, ToSuppliers},
 		{Interest, Expense, ForInterest},
 		{OtherExpense, Expense, ToSuppliers},
+		{ToUnits, Expense, BetweenUnits},
 	}
 }
 

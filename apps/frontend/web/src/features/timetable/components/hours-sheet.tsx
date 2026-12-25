@@ -10,7 +10,7 @@ import { PlusIcon, XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { dayName, weekdays } from "~/lib/week";
 
 import { timetableApi } from "../hooks/timetable-api";
@@ -41,7 +41,7 @@ export function HoursSheet({
     .filter((day) => !draft.days.includes(day) && chosen.includes(day));
   const lesson = plan.parts.findLast(({ label }) => label === undefined)?.minutes ?? 40;
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={draft.days.length ? m.tt_edit_hours() : m.tt_set_hours()}
       submit={m.sub_save()}
@@ -180,6 +180,6 @@ export function HoursSheet({
           </>
         );
       }}
-    </FormSheet>
+    </FormDialog>
   );
 }

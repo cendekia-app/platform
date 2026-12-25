@@ -19,7 +19,7 @@ import { useState } from "react";
 
 import { CheckField } from "~/components/check-field";
 import { DetailSheet, Section } from "~/components/detail-sheet";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { UnitField } from "~/components/record-fields";
 import { matchOptions, ok, readOptions, writeOptions } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
@@ -143,7 +143,7 @@ function ChangeForm({
             ? m.console_turn_on()
             : m.console_flag_school_add();
   return (
-    <FormSheet
+    <FormDialog
       title={title}
       description={value?.unitId ? nameOf(value.unitId) : flag.description}
       submit={title}
@@ -176,7 +176,7 @@ function ChangeForm({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

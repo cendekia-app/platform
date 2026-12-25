@@ -11,7 +11,7 @@ import { toast } from "sonner";
 
 import { LearningPlan } from "~/components/display/learning-plan";
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { shortPlainDay } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
 
@@ -52,7 +52,7 @@ export function ChildLearningPlans({ child }: { child: string }) {
         />
       )}
       {asked && !asked.agree && (
-        <FormSheet
+        <FormDialog
           title={m.lpl_talk()}
           description={m.lpl_talk_about()}
           submit={m.lpl_talk_send()}
@@ -67,7 +67,7 @@ export function ChildLearningPlans({ child }: { child: string }) {
               <Textarea name="note" required maxLength={500} />
             </Field>
           )}
-        </FormSheet>
+        </FormDialog>
       )}
     </>
   );

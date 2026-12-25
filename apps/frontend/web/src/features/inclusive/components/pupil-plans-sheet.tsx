@@ -24,7 +24,7 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { LearningPlan } from "~/components/display/learning-plan";
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { momentText, shortPlainDay } from "~/lib/day-text";
 
 import { inclusiveApi, keys } from "../hooks/inclusive-api";
@@ -308,7 +308,7 @@ function Step({
       );
     case "end":
       return (
-        <ReasonSheet
+        <ReasonDialog
           title={asked.plan.state === "agreed" ? m.inc_end() : m.inc_drop()}
           about={asked.plan.state === "agreed" ? m.inc_end_about() : m.inc_drop_about()}
           action={asked.plan.state === "agreed" ? m.inc_end() : m.inc_drop()}
@@ -330,7 +330,7 @@ function Step({
       );
     case "void":
       return (
-        <ReasonSheet
+        <ReasonDialog
           title={m.hps_void()}
           about={m.inc_void_about()}
           action={m.hps_void()}

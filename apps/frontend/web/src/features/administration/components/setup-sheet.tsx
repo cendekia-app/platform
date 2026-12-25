@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { errorMessage, FormError } from "~/api/errors";
 import { CheckList } from "~/components/forms/check-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { useSchoolYear } from "~/hooks/use-school-year";
 
 import { keys, officeApi } from "../hooks/office-api";
@@ -42,7 +42,7 @@ export function SetupSheet({
   const chosen = offered.filter(({ id }) => wanted.includes(id)).map(({ id }) => id);
   const failure = years.query.error ?? classes.error;
   return (
-    <FormSheet
+    <FormDialog
       title={one ? m.ofc_setup_edit() : m.ofc_graduation_add()}
       submit={one ? m.ofc_save() : m.ofc_graduation_start()}
       send={async (key) => {
@@ -93,6 +93,6 @@ export function SetupSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

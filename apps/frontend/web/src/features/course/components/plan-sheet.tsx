@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { errorMessage, FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { TapChoice } from "~/components/forms/tap-choice";
 import { meetingModes } from "~/lib/course";
 import { formText } from "~/lib/form-text";
@@ -38,7 +38,7 @@ export function PlanSheet({
   const staff = useQuery({ queryKey: keys.staff(unit), queryFn: () => courseApi.staff(unit) });
   const [mode, setMode] = useState<CourseSessionMode | undefined>("face_to_face");
   return (
-    <FormSheet
+    <FormDialog
       title={m.crs_plan()}
       description={cohort.name}
       submit={m.crs_plan()}
@@ -133,6 +133,6 @@ export function PlanSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -41,3 +41,23 @@ GROUP BY r.position ORDER BY r.position`, from, to, scope.Unit).Query(func(rows 
 	}
 	return days, nil
 }
+
+// Headcount counts pupils who study now and people with a position on the day. Someone with two positions counts once.
+func (s *StudentStore) Headcount(ctx context.Context, on value.Date) (application.Heads, error) {
+	var out application.Heads
+	scope, ok := tenancy.From(ctx)
+	if !ok || scope.Unit == (value.ID{}) {
+		return out, tenancy.ErrForbidden
+	}
+	err := db.InTenantBatch(ctx, s.pool, func(b *pgx.Batch) {
+		b.Queue(`SELECT (SELECT count(*) FROM student WHERE unit_id = $1 AND status = 'active'),
+ (SELECT count(DISTINCT staff_id) FROM staff_assignment WHERE unit_id = $1 AND starts_on <= $2 AND (ends_on IS NULL OR ends_on >= $2))`,
+			scope.Unit, on).QueryRow(func(row pgx.Row) error {
+			return row.Scan(&out.Students, &out.Staff) //nolint:wrapcheck // Headcount says what was read.
+		})
+	})
+	if err != nil {
+		return out, fmt.Errorf("count people: %w", err)
+	}
+	return out, nil
+}

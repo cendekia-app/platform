@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { keys, subjectsApi } from "../hooks/subjects-api";
 import { postsOf, toItems, type Posts } from "../model/subject";
@@ -43,7 +43,7 @@ export function TeachingSheet({
   });
   const subjects = (choices.data?.subjects ?? []).filter(({ archived }) => !archived);
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={m.tch_sheet({ name: row.classGroupName })}
       description={m.tch_sheet_about()}
@@ -114,6 +114,6 @@ export function TeachingSheet({
           )}
         </ListState>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

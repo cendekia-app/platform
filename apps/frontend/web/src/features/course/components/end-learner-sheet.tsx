@@ -4,7 +4,7 @@ import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { courseApi } from "../hooks/course-api";
@@ -24,7 +24,7 @@ export function EndLearnerSheet({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.crs_learner_end()}
       description={learner.name}
       submit={m.crs_learner_end()}
@@ -60,6 +60,6 @@ export function EndLearnerSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

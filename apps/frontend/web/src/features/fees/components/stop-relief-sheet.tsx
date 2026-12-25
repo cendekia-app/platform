@@ -6,7 +6,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { askToStop } from "../hooks/fees-api";
 import { reference } from "../model/payment";
@@ -36,7 +36,7 @@ export function StopReliefSheet({
   );
   const next = periods.find((period) => period > month) ?? periods.at(-1);
   return (
-    <FormSheet
+    <FormDialog
       title={m.fee_relief_stop_title()}
       description={relief.studentDisplay}
       submit={m.fee_send()}
@@ -74,6 +74,6 @@ export function StopReliefSheet({
           <EvidenceField error={errors.evidence} />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -9,7 +9,7 @@ import { useState } from "react";
 import { FormError } from "~/api/errors";
 import type { Lesson } from "~/api/lessons";
 import { dayWithin } from "~/api/semesters";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { useSemester } from "~/hooks/use-semester";
 
 import { examApi } from "../hooks/exam-api";
@@ -44,7 +44,7 @@ export function SittingForm({
     return examApi.addSitting(unit, key, paper.id, { teachingId, semesterId: semester.id, heldOn });
   }
   return (
-    <FormSheet
+    <FormDialog
       title={m.exm_give()}
       submit={m.exm_give()}
       send={give}
@@ -79,6 +79,6 @@ export function SittingForm({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

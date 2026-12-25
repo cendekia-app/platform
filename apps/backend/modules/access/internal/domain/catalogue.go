@@ -160,7 +160,7 @@ var unbuilt = []string{
 }
 
 // builtSpecs are the later specs whose operations exist.
-var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0053", "0060", "0061", "0063", "0064", "0065", "0066"}
+var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0053", "0054", "0060", "0061", "0063", "0064", "0065", "0066"}
 
 // builtRows are the rows whose operations exist while the rest of their spec does not: a school links a guardian to a
 // sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) before the

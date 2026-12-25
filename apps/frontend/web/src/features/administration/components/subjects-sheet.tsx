@@ -6,7 +6,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { ArrowUpIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { officeApi } from "../hooks/office-api";
 import { toForm, withSubjects, type SubjectLine } from "../model/marks";
@@ -30,7 +30,7 @@ export function SubjectsSheet({
     g.subjects.length ? g.subjects.map((name, from) => ({ key: name, name, from })) : [blank()],
   );
   return (
-    <FormSheet
+    <FormDialog
       title={m.ofc_subjects()}
       description={m.ofc_subjects_about()}
       submit={m.ofc_save()}
@@ -105,6 +105,6 @@ export function SubjectsSheet({
           </div>
         );
       }}
-    </FormSheet>
+    </FormDialog>
   );
 }

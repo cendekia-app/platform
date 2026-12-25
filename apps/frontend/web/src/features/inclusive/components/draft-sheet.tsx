@@ -6,7 +6,7 @@ import { SearchSelect } from "@cendekia/ui/components/search-select";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 import { addDays } from "~/lib/week";
 
@@ -39,7 +39,7 @@ export function DraftSheet({
   const [helps, setHelps] = useState(start.helps);
   const [begins, setBegins] = useState(start.begins);
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={known?.draft ? m.inc_change() : m.inc_new()}
       description={known?.student.name ?? m.inc_new_hint()}
@@ -145,6 +145,6 @@ export function DraftSheet({
           </div>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

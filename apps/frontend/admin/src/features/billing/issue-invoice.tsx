@@ -13,7 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Section } from "~/components/detail-sheet";
-import { type FormErrors, FormSheet, text } from "~/components/form-sheet";
+import { type FormErrors, FormDialog, text } from "~/components/form-dialog";
 import { billableMonths } from "~/lib/billable-months";
 import { changeError, ok, readOptions, Refusal, writeOptions } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
@@ -35,7 +35,7 @@ export function IssueInvoice({ onClose }: { onClose: () => void }) {
     gcTime: 0,
   });
   return (
-    <FormSheet
+    <FormDialog
       title={m.sub_inv_make()}
       description={m.sub_inv_make_hint()}
       submit={m.sub_inv_issue()}
@@ -81,7 +81,7 @@ export function IssueInvoice({ onClose }: { onClose: () => void }) {
           <Preview query={preview} />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

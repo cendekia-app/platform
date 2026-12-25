@@ -3,7 +3,7 @@ import { m } from "@cendekia/i18n/messages";
 import { useState } from "react";
 
 import { BookFields, type BookKind } from "~/components/forms/book-fields";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { learningApi } from "../hooks/learning-api";
@@ -22,7 +22,7 @@ export function SendSheet({
 }) {
   const [kind, setKind] = useState<BookKind>("topic");
   return (
-    <FormSheet
+    <FormDialog
       title={m.exm_send()}
       description={m.lrn_send_about({ title: assignment.title })}
       submit={m.exm_send()}
@@ -42,6 +42,6 @@ export function SendSheet({
           }}
         />
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

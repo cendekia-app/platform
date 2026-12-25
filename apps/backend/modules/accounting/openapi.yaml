@@ -132,12 +132,14 @@ components:
             - service
             - investment_income
             - other_income
+            - from_units
             - salaries
             - professional
             - administrative
             - depreciation
             - interest
             - other_expense
+            - to_units
           type: string
         locked:
           description: Only finance posts here.
@@ -149,6 +151,7 @@ components:
           type: string
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -192,12 +195,14 @@ components:
             - service
             - investment_income
             - other_income
+            - from_units
             - salaries
             - professional
             - administrative
             - depreciation
             - interest
             - other_expense
+            - to_units
           type: string
         name:
           maxLength: 100
@@ -239,6 +244,7 @@ components:
           type: string
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
         year:
@@ -284,6 +290,7 @@ components:
           type: string
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -439,6 +446,7 @@ components:
           type: boolean
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -523,6 +531,8 @@ components:
             - 1
             - 7
           format: int32
+          maximum: 7
+          minimum: 1
           type: integer
         since:
           description: First day of the first month.
@@ -567,6 +577,7 @@ components:
             - assets
             - investments
             - loans
+            - units
           type: string
       required:
         - flow
@@ -688,6 +699,28 @@ components:
           description: The same period a year earlier, when the books were open.
       required:
         - current
+      type: object
+    FoundationStatements:
+      additionalProperties: false
+      properties:
+        total:
+          $ref: "#/components/schemas/FinancialStatement"
+          description: Without what the units paid each other.
+        units:
+          items:
+            $ref: "#/components/schemas/UnitStatement"
+          maxItems: 200
+          type: array
+        unmatched:
+          description: Sent to other units and not recorded there, or the other way round when negative.
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+      required:
+        - total
+        - unmatched
+        - units
       type: object
     FundColumns:
       additionalProperties: false
@@ -875,6 +908,34 @@ components:
       required:
         - accountId
         - amount
+      type: object
+    UnitStatement:
+      additionalProperties: false
+      properties:
+        closedThrough:
+          description: Last day that can no longer change.
+          format: date
+          maxLength: 10
+          type: string
+        level:
+          maxLength: 20
+          pattern: ^[a-z_]+$
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        statement:
+          $ref: "#/components/schemas/FinancialStatement"
+          description: Absent when the unit kept no books in the period.
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - unitId
+        - name
+        - level
       type: object
     VersionConflictProblem:
       additionalProperties: false
@@ -2730,6 +2791,116 @@ paths:
         - accounting
       x-permission: accounting.book.read
       x-scope: unit
+  /foundation/statements:
+    get:
+      description: "Each unit beside the total, without what they paid each other. Problems: period-invalid, accounting-unavailable."
+      operationId: getFoundationStatements
+      parameters:
+        - description: Foundation whose permitted units are added up.
+          in: header
+          name: X-Foundation-ID
+          required: true
+          schema:
+            description: Foundation whose permitted units are added up.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: First day.
+          explode: false
+          in: query
+          name: from
+          required: true
+          schema:
+            description: First day.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Last day.
+          explode: false
+          in: query
+          name: to
+          required: true
+          schema:
+            description: Last day.
+            format: date
+            maxLength: 10
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationStatements"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Add up the statements of a foundation
+      tags:
+        - accounting
+      x-permission: accounting.foundation_report.read
+      x-scope: foundation
   /funds:
     post:
       description: "Problems: accounting-off, accounting-unavailable, books-missing, idempotency-key-reused, fund-name-taken."

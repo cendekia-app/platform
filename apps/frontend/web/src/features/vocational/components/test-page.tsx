@@ -15,7 +15,7 @@ import { toast } from "sonner";
 
 import { isClientError } from "~/api/errors";
 import { Facts } from "~/components/display/fact-list";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { SaveBar } from "~/components/forms/save-bar";
 import { TapChoice } from "~/components/forms/tap-choice";
 import { BackTitle } from "~/components/page/back-title";
@@ -121,7 +121,7 @@ function OpenTest({ unit, test, canManage, onBack }: Props & { test: CompetencyT
         />
       )}
       {asked === "cancel" && (
-        <ReasonSheet
+        <ReasonDialog
           title={m.voc_test_cancel()}
           about={m.voc_test_cancel_about()}
           action={m.voc_test_cancel()}

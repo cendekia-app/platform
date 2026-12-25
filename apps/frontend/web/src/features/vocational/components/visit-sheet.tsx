@@ -9,7 +9,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { Select } from "@cendekia/ui/components/select";
 import { Textarea } from "@cendekia/ui/components/textarea";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { shortDay } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
 import { visitWays } from "~/lib/vocational";
@@ -35,7 +35,7 @@ export function VisitSheet({
   const { id, starts, ends, today, name } = placement;
   const last = ends < today ? ends : today;
   return (
-    <FormSheet
+    <FormDialog
       title={m.voc_visit_record()}
       description={visit ? `${name}, ${shortDay(visit.day)}` : name}
       submit={m.voc_visit_save()}
@@ -77,6 +77,6 @@ export function VisitSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -7,7 +7,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { vocationalApi } from "../hooks/vocational-api";
@@ -31,7 +31,7 @@ export function PartnerSheet({
   const [agreement, agree] = useState(partner?.agreement ?? "");
   const agreed = agreement.trim() !== "";
   return (
-    <FormSheet
+    <FormDialog
       title={partner ? m.voc_partner_change() : m.voc_partner_add()}
       submit={m.voc_partner_save()}
       send={(_, form) => {
@@ -111,6 +111,6 @@ export function PartnerSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -3,16 +3,16 @@ import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
-import { Field } from "@cendekia/ui/components/field";
 import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
+import { Field } from "@cendekia/ui/components/field";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useQueryClient } from "@tanstack/react-query";
 import { type SyntheticEvent, useId, useState } from "react";
@@ -67,13 +67,13 @@ export function LeaveSheet({
   };
   const { firstDay, lastDay } = notice;
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle>{m.leave_send()}</SheetTitle>
-          <SheetDescription>{m.leave_send_hint()}</SheetDescription>
-        </SheetHeader>
-        <SheetBody>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{m.leave_send()}</DialogTitle>
+          <DialogDescription>{m.leave_send_hint()}</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
           <form id={form} onSubmit={submit} className="flex flex-col gap-5">
             <Field label={m.leave_kind()}>
               <ChoiceGroup
@@ -116,8 +116,8 @@ export function LeaveSheet({
               />
             </Field>
           </form>
-        </SheetBody>
-        <SheetFooter>
+        </DialogBody>
+        <DialogFooter>
           <Button
             type="submit"
             form={form}
@@ -128,8 +128,8 @@ export function LeaveSheet({
           >
             {m.leave_send()}
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

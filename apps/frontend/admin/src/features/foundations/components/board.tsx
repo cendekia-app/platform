@@ -15,7 +15,7 @@ import { Block } from "@cendekia/ui/components/page";
 import { useState } from "react";
 
 import { ConfirmAction } from "~/components/confirm-action";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { RecordList } from "~/components/record-list";
 import { ok, readOptions, writeOptions } from "~/lib/console-api";
 import { usePages } from "~/lib/use-pages";
@@ -144,7 +144,7 @@ export function Board({ foundation }: { foundation: string }) {
 
 function InviteForm({ foundation, onClose }: { foundation: string; onClose: () => void }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_board_invite()}
       description={m.console_board_invite_hint()}
       submit={m.console_invite_send()}
@@ -161,6 +161,6 @@ function InviteForm({ foundation, onClose }: { foundation: string; onClose: () =
           <Input name="email" type="email" required maxLength={254} />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

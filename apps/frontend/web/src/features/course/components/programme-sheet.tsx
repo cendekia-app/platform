@@ -8,7 +8,7 @@ import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { programmeKinds } from "~/lib/course";
 import { formText } from "~/lib/form-text";
 
@@ -41,7 +41,7 @@ export function ProgrammeSheet({
   const [archived, archive] = useState(programme?.archived ?? false);
   const title = programme ? m.crs_programme_change() : m.crs_programme_new();
   return (
-    <FormSheet
+    <FormDialog
       title={title}
       submit={m.crs_programme_save()}
       send={(_, form) =>
@@ -129,7 +129,7 @@ export function ProgrammeSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

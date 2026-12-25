@@ -1,6 +1,7 @@
 import { ApiError } from "@cendekia/api-client";
 import { getMyAccess } from "@cendekia/api-client/access";
 import { getMyAccount } from "@cendekia/api-client/auth";
+import { getFoundationOverview } from "@cendekia/api-client/consolidation";
 import { listUnitEntitlements, listUnitFlags } from "@cendekia/api-client/entitlement";
 import {
   countUnreadNotifications,
@@ -61,6 +62,24 @@ export const shellApi: ShellRepository = {
       entitlements,
       flags,
       access: { ...access.data, readOnly: access.data.readOnly || core?.state !== "active" },
+    };
+  },
+  async getFoundationContext(foundation, unit) {
+    const [access, overview] = await Promise.all([
+      getMyAccess(scoped(unit)),
+      getFoundationOverview({ headers: { "X-Foundation-ID": foundation } }).catch(
+        (error: unknown) => {
+          if (error instanceof ApiError && error.status < 500) return null; // no unit has the module
+          throw error;
+        },
+      ),
+    ]);
+    if (access.status !== 200) throw new Error("Access unavailable");
+    const shown = overview?.status === 200 && overview.data.units.length > 0;
+    return {
+      entitlements: shown ? [{ module: "consolidation", state: "active" }] : [],
+      flags: [{ key: "consolidation.foundation", enabled: shown }],
+      access: { ...access.data, readOnly: true },
     };
   },
   async getNotices(unit, cursor) {
@@ -142,6 +161,8 @@ export const authenticatedShell: ShellRepository = {
     return {
       accountId: account.id,
       foundation: memberships[0]?.foundationName ?? null,
+      foundationId: memberships.find((row) => row.roles.includes("foundation_board"))?.unit
+        .foundationId,
       acrossUnits:
         account.kind === "board" &&
         memberships.some((row) => row.roles.includes("foundation_board")),

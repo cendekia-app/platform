@@ -7,7 +7,7 @@ import { PlusIcon } from "@heroicons/react/20/solid";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { recordContribution } from "../hooks/fees-api";
 import type { Access } from "../model/access";
@@ -70,7 +70,7 @@ function ContributionForm({
   const [amount, setAmount] = useState(0);
   const [source, setSource] = useState(startSource);
   return (
-    <FormSheet
+    <FormDialog
       title={m.fee_contribution_new()}
       description={m.fee_contribution_note()}
       submit={m.fee_contribution_save()}
@@ -95,6 +95,6 @@ function ContributionForm({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

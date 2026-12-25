@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { admissionApi, keys } from "../hooks/admission-api";
 import { day } from "../model/intake";
@@ -52,7 +52,7 @@ export function EnrolSheet({
     setLeft(new Set([...left, ...wrong.map(({ applicationId }) => applicationId)]));
   };
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={m.adm_enrol()}
       description={m.adm_enrol_about()}
@@ -137,6 +137,6 @@ export function EnrolSheet({
           </ListState>
         );
       }}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -58,6 +58,8 @@ vi.mock("@cendekia/api-client/entitlement", () => ({
 vi.mock("@cendekia/api-client/access", () => ({
   getMyAccess: access,
 }));
+const overview = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
+vi.mock("@cendekia/api-client/consolidation", () => ({ getFoundationOverview: overview }));
 
 const schoolAccess = {
   status: 200,
@@ -186,4 +188,31 @@ it("uses the teller's actual grants to show deposits and omit day closing", asyn
   expect(
     canAct("finance.deposit.create", "kelola", { access: context.access, state: "active" }),
   ).toBe(true);
+});
+
+it("opens the pages of Yayasan once a school is in the overview, and never for writing", async () => {
+  access.mockResolvedValue({
+    status: 200,
+    data: {
+      unitId: "a",
+      roles: ["foundation_board"],
+      readOnly: false,
+      permissions: [{ key: "consolidation.overview.read", relation: "all" }],
+    },
+  });
+  const pages = async () => {
+    const context = await shellApi.getFoundationContext!("f", "a");
+    expect(context.access.readOnly).toBe(true);
+    return navigationFor(context).flatMap((system) =>
+      system.groups.flatMap((group) => group.items.map((item) => item.route)),
+    );
+  };
+  overview.mockResolvedValueOnce({ status: 200, data: { units: [{ unitId: "a" }] } });
+  expect(await pages()).toContain("/foundation-org/institutions");
+  overview.mockResolvedValueOnce({ status: 200, data: { units: [] } });
+  expect(await pages()).not.toContain("/foundation-org/institutions");
+  overview.mockRejectedValueOnce(new ApiError(403, ""));
+  expect(await pages()).not.toContain("/foundation-org/institutions");
+  overview.mockRejectedValueOnce(new ApiError(503, ""));
+  await expect(pages()).rejects.toMatchObject({ status: 503 });
 });

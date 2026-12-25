@@ -16,7 +16,7 @@ import { useState } from "react";
 import { CheckField } from "~/components/check-field";
 import { ConfirmAction } from "~/components/confirm-action";
 import { DetailSheet, Section } from "~/components/detail-sheet";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { moment, MomentField } from "~/components/moment-field";
 import { ChoiceField } from "~/components/record-fields";
 import { matchOptions, writeOptions } from "~/lib/console-api";
@@ -173,7 +173,7 @@ function NoticeRow({ notice, onSend }: { notice: IncidentNotice; onSend: () => v
 function EditIncident({ incident, onClose }: { incident: Incident; onClose: () => void }) {
   const [controller, setController] = useState(false);
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_incident_edit()}
       onClose={onClose}
       send={(form) => {
@@ -217,6 +217,6 @@ function EditIncident({ incident, onClose }: { incident: Incident; onClose: () =
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -8,7 +8,7 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { vocationalApi } from "../hooks/vocational-api";
@@ -31,7 +31,7 @@ export function VacancySheet({
 }) {
   const [closed, close] = useState(vacancy?.closed ?? false);
   return (
-    <FormSheet
+    <FormDialog
       title={vacancy ? m.voc_vacancy_change() : m.voc_vacancy_add()}
       description={m.voc_vacancy_hint()}
       submit={vacancy ? m.voc_vacancy_save() : m.voc_vacancy_add()}
@@ -110,6 +110,6 @@ export function VacancySheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

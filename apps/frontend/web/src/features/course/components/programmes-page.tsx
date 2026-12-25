@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { PickUnit } from "~/components/states/pick-unit";
 import { programmeKinds } from "~/lib/course";
 import { plainDay } from "~/lib/day-text";
@@ -181,7 +181,7 @@ function AccreditationSheet({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.crs_accredit()}
       submit={m.crs_accredit()}
       send={(_, form) =>
@@ -210,6 +210,6 @@ function AccreditationSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

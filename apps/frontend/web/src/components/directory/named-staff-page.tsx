@@ -12,7 +12,7 @@ import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { ListState } from "./directory-card";
@@ -149,7 +149,7 @@ function AddPerson({
 }) {
   const staff = useQuery({ queryKey: staffKey, queryFn: staffOf });
   return (
-    <FormSheet
+    <FormDialog
       title={words.add}
       description={words.noneHint}
       submit={words.add}
@@ -178,6 +178,6 @@ function AddPerson({
           )}
         </ListState>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

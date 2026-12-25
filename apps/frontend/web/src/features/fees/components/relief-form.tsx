@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { PersonPicker, type Found } from "~/components/directory/person-picker";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { activePlans, findStudents, proposeRelief } from "../hooks/fees-api";
 import { reference } from "../model/payment";
@@ -50,7 +50,7 @@ export function ReliefForm({
   const from = range.from ?? (plan && currentPeriod(plan, today));
   const through = range.through ?? periods.at(-1);
   return (
-    <FormSheet
+    <FormDialog
       title={m.fee_relief_new()}
       description={m.fee_relief_note()}
       submit={m.fee_send()}
@@ -168,7 +168,7 @@ export function ReliefForm({
           )}
         </ListState>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

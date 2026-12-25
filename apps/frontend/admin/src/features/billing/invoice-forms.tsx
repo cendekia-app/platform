@@ -12,7 +12,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { readOptions, writeOptions } from "~/lib/console-api";
 
 import { integer } from "./common";
@@ -24,7 +24,7 @@ export function RecordPayment({ invoice, onClose }: Props) {
   const [today] = useState(() => formatIsoDate(new Date()));
   const left = invoice.total - invoice.paid;
   return (
-    <FormSheet
+    <FormDialog
       title={m.sub_inv_record()}
       description={m.sub_inv_record_hint({ left: formatRupiah(left) })}
       confirm={(form) =>
@@ -72,7 +72,7 @@ export function RecordPayment({ invoice, onClose }: Props) {
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 
@@ -88,7 +88,7 @@ function ReasonSheet({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={title}
       description={description}
       submit={title}
@@ -100,7 +100,7 @@ function ReasonSheet({
           <Textarea name="reason" required minLength={10} maxLength={500} />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

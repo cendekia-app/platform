@@ -5,7 +5,7 @@ import { Segmented } from "@cendekia/ui/components/segmented";
 import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { booksApi } from "../hooks/books-api";
 import { bookYearOf, monthName, monthOf, monthsBetween, moveMonth } from "../model/months";
@@ -34,7 +34,7 @@ export function StartSheet({
   const yearStart = `${bookYearOf({ firstMonth, since: today }, today)}-0${firstMonth}`;
   const month = picked ?? yearStart;
   return (
-    <FormSheet
+    <FormDialog
       title={m.acc_open()}
       description={m.acc_open_about()}
       submit={m.acc_open()}
@@ -70,6 +70,6 @@ export function StartSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

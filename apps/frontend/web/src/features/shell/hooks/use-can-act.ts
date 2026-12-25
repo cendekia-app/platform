@@ -87,6 +87,12 @@ export function useIsOffered(route: string) {
   return access === "open" || access === "forbidden";
 }
 
+/** The foundation whose units are read together, while no single unit is in view. */
+export function useScopeFoundation() {
+  const { scope, workspace } = useShell();
+  return scope?.kind === "foundation" ? (workspace?.foundationId ?? null) : null;
+}
+
 /** Resolved scope, including the default unit when the URL omitted it. */
 export function useScopeUnit() {
   const { scope } = useShell();

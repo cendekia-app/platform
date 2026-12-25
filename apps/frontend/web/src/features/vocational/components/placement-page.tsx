@@ -25,7 +25,7 @@ import { toast } from "sonner";
 
 import { Facts } from "~/components/display/fact-list";
 import { Failure } from "~/components/forms/form-sheet";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { useCommand } from "~/components/forms/use-command";
 import { BackTitle } from "~/components/page/back-title";
 import { LoadingPage } from "~/components/page/loading-page";
@@ -181,7 +181,7 @@ function OpenPlacement({ unit, page, can, onBack }: Props & { page: VocationalPl
         />
       )}
       {asked?.sheet === "cancel" && (
-        <ReasonSheet
+        <ReasonDialog
           title={m.voc_placement_cancel()}
           about={m.voc_placement_cancel_about({ name })}
           action={m.voc_placement_cancel()}

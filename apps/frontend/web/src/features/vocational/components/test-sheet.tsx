@@ -6,7 +6,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 import { testPatterns } from "~/lib/vocational";
 
@@ -32,7 +32,7 @@ export function TestSheet({
 }) {
   const [picked, pick] = useState(() => pickedFrom(test?.sitters));
   return (
-    <FormSheet
+    <FormDialog
       title={test ? m.voc_test_change() : m.voc_test_add()}
       submit={m.voc_test_save()}
       wide
@@ -118,6 +118,6 @@ export function TestSheet({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

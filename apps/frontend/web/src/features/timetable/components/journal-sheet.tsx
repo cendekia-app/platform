@@ -6,7 +6,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { timetableApi } from "../hooks/timetable-api";
@@ -31,7 +31,7 @@ export function JournalSheet({
   const { entry } = lesson;
   const [outcome, setOutcome] = useState<Outcome>(entry?.outcome ?? "taught");
   return (
-    <FormSheet
+    <FormDialog
       title={`${lesson.classGroupName} · ${lesson.subjectName}`}
       description={formatDate(new Date(`${lesson.day}T00:00:00Z`), { weekday: true })}
       submit={m.jrn_save()}
@@ -81,6 +81,6 @@ export function JournalSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

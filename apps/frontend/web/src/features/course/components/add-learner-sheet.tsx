@@ -5,7 +5,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { useState } from "react";
 
 import { type Found, PersonPicker } from "~/components/directory/person-picker";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { courseApi } from "../hooks/course-api";
@@ -27,7 +27,7 @@ export function AddLearnerSheet({
   const [person, pick] = useState<Found>();
   const first = cohort.starts > today ? cohort.starts : today;
   return (
-    <FormSheet
+    <FormDialog
       title={m.crs_learner_add()}
       description={m.crs_learner_add_hint()}
       submit={m.crs_learner_add()}
@@ -69,6 +69,6 @@ export function AddLearnerSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

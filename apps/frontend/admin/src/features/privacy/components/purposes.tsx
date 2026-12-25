@@ -20,7 +20,7 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
 import { ConfirmAction } from "~/components/confirm-action";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { RecordList } from "~/components/record-list";
 import { TwoLine } from "~/components/two-line";
 import { ok, readOptions, writeOptions } from "~/lib/console-api";
@@ -83,7 +83,7 @@ export function Purposes({ foundation }: { foundation: string }) {
 
 function PurposeForm({ foundation, onClose }: { foundation: string; onClose: () => void }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_purpose_new()}
       description={m.console_purpose_new_hint()}
       saved={m.console_purpose_saved()}
@@ -143,6 +143,6 @@ function PurposeForm({ foundation, onClose }: { foundation: string; onClose: () 
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

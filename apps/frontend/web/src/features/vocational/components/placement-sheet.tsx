@@ -3,7 +3,7 @@ import { m } from "@cendekia/i18n/messages";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { vocationalApi } from "../hooks/vocational-api";
@@ -23,7 +23,7 @@ export function PlacementSheet({
 }) {
   const { starts, ends, today, name } = placement;
   return (
-    <FormSheet
+    <FormDialog
       title={m.voc_placement_change()}
       description={name}
       submit={m.voc_placement_change()}
@@ -51,6 +51,6 @@ export function PlacementSheet({
           <TermsFields unit={unit} now={placement} errors={errors} onChange={changed} />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

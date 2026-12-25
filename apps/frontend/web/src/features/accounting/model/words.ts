@@ -25,12 +25,14 @@ export const lineLabel: Record<BookAccountLine, () => string> = {
   service: m.acc_line_service,
   investment_income: m.acc_line_investment_income,
   other_income: m.acc_line_other_income,
+  from_units: m.acc_line_from_units,
   salaries: m.acc_line_salaries,
   professional: m.acc_line_professional,
   administrative: m.acc_line_administrative,
   depreciation: m.acc_line_depreciation,
   interest: m.acc_line_interest,
   other_expense: m.acc_line_other_expense,
+  to_units: m.acc_line_to_units,
 };
 export const lines = Object.keys(lineLabel) as BookAccountLine[];
 
@@ -46,6 +48,7 @@ export const flowLabel: Record<CashFlowLineFlow, () => string> = {
   assets: m.acc_flow_assets,
   investments: m.acc_flow_investments,
   loans: m.acc_flow_loans,
+  units: m.acc_flow_units,
 };
 
 export const kindLabel: Record<BookAccount["kind"], () => string> = {

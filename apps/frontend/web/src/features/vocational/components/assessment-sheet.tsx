@@ -5,7 +5,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Textarea } from "@cendekia/ui/components/textarea";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { vocationalApi } from "../hooks/vocational-api";
@@ -31,7 +31,7 @@ export function AssessmentSheet({
   const { assessment: now, starts, today, name, mentor } = placement;
   const number = (form: FormData, field: string) => Number(formText(form, field));
   return (
-    <FormSheet
+    <FormDialog
       title={m.voc_assess()}
       description={m.voc_assess_hint({ name })}
       submit={m.voc_assess_save()}
@@ -99,6 +99,6 @@ export function AssessmentSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

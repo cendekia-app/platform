@@ -5,7 +5,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { GuardianWordFields, type WordVia } from "~/components/forms/guardian-word-fields";
 import { formText } from "~/lib/form-text";
 
@@ -28,7 +28,7 @@ export function AnswerSheet({
   const [agreed, setAgreed] = useState(true);
   const [via, setVia] = useState<WordVia>("in_person");
   return (
-    <FormSheet
+    <FormDialog
       title={m.inc_answer()}
       description={m.inc_answer_hint()}
       submit={m.inc_answer_save()}
@@ -73,6 +73,6 @@ export function AnswerSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

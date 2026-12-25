@@ -8,7 +8,7 @@ import { Segmented } from "@cendekia/ui/components/segmented";
 import { useState } from "react";
 
 import { FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { affairsApi } from "../hooks/affairs-api";
@@ -38,7 +38,7 @@ export function MeetingSheet({
   const [today] = useState(() => formatIsoDate(new Date()));
   const [marks, mark] = useState(() => marksOf(club, meeting));
   return (
-    <FormSheet
+    <FormDialog
       title={
         meeting ? m.aff_meeting_of({ day: formatDate(new Date(meeting.day)) }) : m.aff_meeting_add()
       }
@@ -99,6 +99,6 @@ export function MeetingSheet({
           </ul>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
