@@ -140,7 +140,7 @@ function Strikable({
       {onStrike && (
         <Button
           variant="ghost"
-          className="h-auto min-h-11 w-11 px-0 aria-pressed:shadow-none"
+          className="h-auto min-h-11 w-11 px-0"
           aria-pressed={struck}
           aria-label={struck ? m.exr_strike_undo({ letter }) : m.exr_strike_one({ letter })}
           onClick={onStrike}

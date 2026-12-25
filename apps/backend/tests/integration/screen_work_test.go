@@ -295,8 +295,9 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 		t.Errorf("after the start %v", e)
 	}
 	item := map[string]string{} // by kind
-	var order []string
-	for _, q := range rows(room, "questions") {
+	asked := rows(room, "questions")
+	order := make([]string, 0, len(asked))
+	for _, q := range asked {
 		item[q["kind"].(string)] = q["id"].(string)
 		order = append(order, q["id"].(string))
 		if q["kind"] == "choice" {
@@ -324,8 +325,9 @@ func TestStudentTakesAnExamOnScreen(t *testing.T) {
 	wantProblem(t, w.child("murid", "a1", "PUT", mine+"/answers/"+item["choice"], here.answer(at, item["essay"], "A")), 422, "exam-device")
 	must(w.child("murid", "a1", "POST", mine+"/presence", here.noticed(at, value.NewID().String(), "left", "")), 200)
 	again := start("murid", "a1", "")
-	var second []string
-	for _, q := range rows(again, "questions") {
+	asked = rows(again, "questions")
+	second := make([]string, 0, len(asked))
+	for _, q := range asked {
 		second = append(second, q["id"].(string))
 		if q["kind"] == "choice" && q["answer"] != "A" {
 			t.Errorf("the answer did not come back: %v", q)
@@ -567,8 +569,9 @@ func TestGuardedExamLocks(t *testing.T) {
 	must(save(secondDevice), 204)
 
 	events := at + "/seats/" + w.students["a1"].String() + "/events"
-	kinds := []string{}
-	for _, e := range rows(must(w.sends("GET", events, "", 0), 200), "items") {
+	happened := rows(must(w.sends("GET", events, "", 0), 200), "items")
+	kinds := make([]string, 0, len(happened))
+	for _, e := range happened {
 		kinds = append(kinds, e["kind"].(string))
 	}
 	if want := []string{"released", "moved", "left", "released", "held", "left", "windowed", "copied", "left"}; !slices.Equal(kinds, want) {

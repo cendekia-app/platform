@@ -85,7 +85,7 @@ export function QuestionPane({
           className={cn("min-w-0 px-4 pb-8 md:px-6 lg:px-8", reading && "md:overflow-y-auto")}
           onKeyDown={press}
         >
-          <div className="mb-5 flex min-h-16 flex-wrap items-center justify-between gap-x-3 border-b py-3">
+          <div className="mb-5 flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b py-3">
             <div className="min-w-0 flex-1 basis-40">
               <h2
                 id="exam-question"
@@ -101,7 +101,7 @@ export function QuestionPane({
               {canStrike(kind) && (
                 <Button
                   variant="ghost"
-                  className="min-h-11 aria-pressed:shadow-none"
+                  className="min-h-11"
                   aria-pressed={striking}
                   onClick={() => setStriking(!striking)}
                 >
@@ -111,7 +111,7 @@ export function QuestionPane({
               )}
               <Button
                 variant="ghost"
-                className="min-h-11 aria-pressed:bg-warning-soft aria-pressed:text-warning-ink aria-pressed:shadow-none"
+                className="min-h-11 aria-pressed:bg-warning-soft aria-pressed:text-warning-ink"
                 aria-pressed={unsure}
                 onClick={() => work.doubt(id)}
               >

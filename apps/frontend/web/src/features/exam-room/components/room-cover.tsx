@@ -44,7 +44,7 @@ export function RoomCover({
 }
 
 /** Only the teacher can open it again; the page notices by itself when that happens. */
-export const HeldNotice = () => (
+const HeldNotice = () => (
   <Notice icon={LockKeyIcon} title={m.exr_held()} about={m.exr_held_about()} />
 );
 

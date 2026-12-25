@@ -183,7 +183,7 @@ function Board({
     }))
     .filter(({ state, count }) => count || state !== "held");
   return (
-    <Card className="grid overflow-hidden md:grid-cols-2">
+    <Card sheetClassName="grid md:grid-cols-2">
       <div className="flex flex-col items-start gap-1 border-b bg-subtle p-5 md:border-r md:border-b-0 md:p-6">
         <p className="text-sm text-muted-foreground">{m.exm_code()}</p>
         <p className="text-4xl font-semibold tracking-widest tabular">{code}</p>

@@ -41,7 +41,6 @@ const questions = [
     options: [],
   },
 ];
-const key = '"key"|"guide"|"indicator"|"correct"';
 
 /** Where a text has marks of its own, a part of it as a student reads it. */
 const shown = [undefined, undefined, undefined, undefined, undefined, "ثم اكتب معناها"];
@@ -203,8 +202,9 @@ for (const { width, role, index } of [
     const started = student.waitForResponse((one) => one.url().endsWith("/start"));
     await student.getByRole("button", { name: "Mulai ujian" }).click();
     const room = await (await started).text();
-    expect(room).toContain("2/4");
-    expect(room).not.toMatch(new RegExp(key));
+    // On the way the questions are sealed for this page alone.
+    expect(room).toContain('"sealed"');
+    expect(room).not.toMatch(/Pecahan|loyang|diarsir|اقرأ|"guide"|"indicator"|"correct"/);
     await expect(student.getByText("Soal 1 dari 6")).toBeVisible();
     // The mark against leaks is not to be seen, so no name lies over the questions.
     await expect(student.getByText(child.name)).toHaveCount(0);

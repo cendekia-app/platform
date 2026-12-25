@@ -49,7 +49,15 @@ const tags = { bold: "strong", italic: "em", underline: "u" } as const;
 
 const drawPiece = (piece: Piece, i: number): ReactNode => {
   if (piece.is === "formula")
-    return <Fragment key={i}>{createElement("math", null, drawn(piece.formula))}</Fragment>;
+    return (
+      <Fragment key={i}>
+        {createElement(
+          "math",
+          { displaystyle: "true", className: "text-[1.15em]" },
+          drawn(piece.formula),
+        )}
+      </Fragment>
+    );
   if (piece.is !== "words") {
     const Tag = tags[piece.is];
     return <Tag key={i}>{piece.pieces.map(drawPiece)}</Tag>;

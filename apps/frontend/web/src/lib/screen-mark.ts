@@ -1,7 +1,8 @@
 /**
- * A mark in the background of an exam that nobody sees: squares that are lighter or darker by two steps out of 255. Half of
- * them are the same on every screen, so a screenshot can be lined up; the other half belong to one student. It survives a
- * screenshot, cropping, scaling and the compression of a chat. It does not survive a photo of a screen, and says so.
+ * A mark in the background of an exam that nobody sees: squares that differ by one step out of 255, the least a screen
+ * can show. Half of them are the same on every screen, so a screenshot can be lined up; the other half belong to one
+ * student. It survives a screenshot, cropping, scaling and mostly the compression of a chat. It does not survive a photo
+ * of a screen.
  */
 const across = 32;
 const square = 16;
@@ -30,8 +31,11 @@ function markCells(trace: number) {
   return own.map((sign, cell) => (isShared(cell) ? (sharedSigns[cell] ?? 0) : sign));
 }
 
-/** Two steps out of 255. One is lost in the dark once a chat has compressed the picture. */
-const strength = 2;
+/**
+ * One step out of 255. Two would survive every chat, but show as faint squares on an empty page. With one, a dark screen
+ * that a chat compressed hard may not be recognised; it is then nobody's, never somebody else's.
+ */
+const strength = 1;
 
 /** The pattern as pixels of 32 by 32 squares, black or white and nearly transparent, for light and dark screens alike. */
 export function markPixels(trace: number) {

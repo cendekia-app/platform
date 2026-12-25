@@ -204,7 +204,8 @@ the table passes 5 GB, moving the bytes to object storage changes only the adapt
 - AC-007 (FR-016, FR-017): a changed answer, a signature for another question and another device are refused; the answer
   to a start holds no readable question; a draft in the storage holds none and does not open for another student.
 - AC-008 (FR-018): from made-up screens in light and dark, at 1366, 1536 and 360 px wide, as PNG, as JPEG of quality 70 and
-  75, made smaller and cut, the search names the right student of 40 and never one for a screen without a mark.
+  75, made smaller and cut, the search names the right student of 40 for every light screen and for a dark one that no
+  chat compressed, and never a wrong one.
 - AC-009 (FR-020 to FR-022): a picture goes from the bank into a sealed exam; before the start, after handing in, on another
   device and for a classmate it does not exist.
 - AC-010 (FR-023, FR-024): on the live stack an Arabic question reads from the right, a formula is drawn as one, and a
@@ -226,3 +227,6 @@ the table passes 5 GB, moving the bytes to object storage changes only the adapt
 - 2026-12-25, later: Fariz asked for an invisible mark instead of the name, for encryption, and for questions in other
   scripts with pictures. FR-016 to FR-024 were added. Measured for AC-008: 24 of 24 marked screens named right, none of 6
   without a mark, with a pattern of 2 steps out of 255.
+- 2026-12-25, evening: the mark went from 2 steps to 1, because squares could be made out on an empty page. Measured
+  again: 22 of 24 marked screens named right and 2 not recognised (dark, JPEG of quality 70), none named wrong, none of
+  6 without a mark named. The room, its door and the teacher's page were drawn again (UX-006, UX-007).

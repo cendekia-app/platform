@@ -39,7 +39,7 @@ export function Passage({
         {text && (
           <Button
             variant="ghost"
-            className="-mr-2 min-h-11 aria-pressed:shadow-none"
+            className="-mr-2 min-h-11"
             aria-pressed={marking}
             onClick={() => setMarking(!marking)}
           >
