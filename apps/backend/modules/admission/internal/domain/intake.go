@@ -74,6 +74,7 @@ type Intake struct {
 	Opened, Closed   *Person
 	Counts           Counts
 	WaitingSelection bool
+	Moves            []SeatMove // only when one wave is read
 }
 
 // Counts are the applications of a wave by where they stand today.

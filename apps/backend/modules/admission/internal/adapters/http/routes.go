@@ -98,6 +98,11 @@ type (
 		IfMatch
 		Body Offer
 	}
+	moveSeatsInput struct {
+		WavePath
+		IfMatch
+		Body SeatMoveRequest
+	}
 	enrolInput struct {
 		WavePath
 		IfMatch
@@ -136,6 +141,7 @@ func (h Handler) contracts(c app.Contracts) {
 	h.stepContracts(c)
 	h.reRegistrationContracts(c)
 	h.centralContracts(c)
+	h.sharedFormContracts(c)
 }
 
 func (h Handler) intakeContracts(c app.Contracts) {
@@ -161,6 +167,10 @@ func (h Handler) intakeContracts(c app.Contracts) {
 		OperationID: "closeIntake", Method: "POST", Path: "/intakes/{intakeId}/close", Summary: "Close registration of a wave",
 		Description: "Offers and reserves carry on." + always + changed + ", intake-state.", Errors: []int{409, 412, 428},
 	}, h.closeIntake)
+	app.Handle[moveSeatsInput, result[Intake]](c, "unit", "admission.intake.publish", huma.Operation{
+		OperationID: "moveSeats", Method: "POST", Path: "/intakes/{intakeId}/seats", Summary: "Move free seats to another track", DefaultStatus: 200, RequestBody: body("The other track, the seats and the reason."),
+		Description: "Changes both tracks together. A proposal that waits for either of them is stale after it." + always + changed + ", intake-state, no-seat-to-move.", Errors: []int{409, 412, 428},
+	}, h.moveSeats)
 }
 
 func (h Handler) applicationContracts(c app.Contracts) {

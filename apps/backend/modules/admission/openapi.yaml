@@ -981,6 +981,21 @@ components:
         - fields
         - answers
       type: object
+    FormShare:
+      additionalProperties: false
+      description: Whether the schools can choose the form.
+      properties:
+        schoolId:
+          description: The school of the wave.
+          format: uuid
+          maxLength: 36
+          type: string
+        shared:
+          type: boolean
+      required:
+        - schoolId
+        - shared
+      type: object
     FormStatement:
       additionalProperties: false
       description: A text a guardian agrees to.
@@ -1282,6 +1297,12 @@ components:
           maxLength: 9
           pattern: ^[0-9]{4}/[0-9]{4}$
           type: string
+        seatMoves:
+          description: Seats that came from or went to another track, newest first. Only when one wave is read.
+          items:
+            $ref: "#/components/schemas/SeatMove"
+          maxItems: 100
+          type: array
         seats:
           format: int32
           maximum: 2000
@@ -3044,6 +3065,57 @@ components:
         - kind
         - label
       type: object
+    SeatMove:
+      additionalProperties: false
+      description: Free seats that changed track.
+      properties:
+        by:
+          $ref: "#/components/schemas/Handled"
+        reason:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        seats:
+          description: Below zero when they left this track.
+          format: int32
+          maximum: 2000
+          minimum: -2000
+          type: integer
+        track:
+          description: The other track.
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - seats
+        - track
+        - reason
+        - by
+      type: object
+    SeatMoveRequest:
+      additionalProperties: false
+      description: Free seats for another track.
+      properties:
+        reason:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        seats:
+          format: int32
+          maximum: 2000
+          minimum: 1
+          type: integer
+        toIntakeId:
+          description: Another track of the same wave.
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - toIntakeId
+        - seats
+        - reason
+      type: object
     Selection:
       additionalProperties: false
       description: A proposal to decide a wave, and its outcome.
@@ -3471,6 +3543,145 @@ components:
         - endsAt
         - place
         - room
+      type: object
+    SharedForm:
+      additionalProperties: false
+      description: A form that the schools of a foundation can start from.
+      properties:
+        documents:
+          items:
+            enum:
+              - birth_certificate
+              - family_card
+              - guardian_identity
+              - report_card
+              - graduation_letter
+              - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
+            maxLength: 20
+            type: string
+          maxItems: 22
+          type: array
+        form:
+          $ref: "#/components/schemas/FormPlan"
+          description: Empty means only the child and the guardian.
+        gradeLevel:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          description: The wave the form belongs to.
+          format: uuid
+          maxLength: 36
+          type: string
+        information:
+          description: What families read about the wave, such as costs and contact.
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        language:
+          description: Of the questions.
+          enum:
+            - id
+            - en
+          maxLength: 2
+          type: string
+        laterDocuments:
+          description: Papers asked once the family has a seat.
+          items:
+            enum:
+              - birth_certificate
+              - family_card
+              - guardian_identity
+              - report_card
+              - graduation_letter
+              - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
+            maxLength: 20
+            type: string
+          maxItems: 22
+          type: array
+        name:
+          maxLength: 80
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        schoolId:
+          format: uuid
+          maxLength: 36
+          type: string
+        schoolName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        schoolYear:
+          maxLength: 9
+          pattern: ^[0-9]{4}/[0-9]{4}$
+          type: string
+        shared:
+          description: The schools of the foundation can choose it. Always true outside the office.
+          type: boolean
+        steps:
+          description: What a child goes through before the decision, in this order.
+          items:
+            $ref: "#/components/schemas/SelectionStep"
+          maxItems: 7
+          type: array
+        track:
+          description: Name of the track. Waves with one name, year and grade level stand together.
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - schoolId
+        - schoolName
+        - name
+        - schoolYear
+        - gradeLevel
+        - documents
+        - shared
+      type: object
+    SharedForms:
+      additionalProperties: false
+      description: Forms by school.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/SharedForm"
+          maxItems: 2000
+          type: array
+      required:
+        - items
       type: object
     StatementChoice:
       additionalProperties: false
@@ -7313,6 +7524,145 @@ paths:
         - admission
       x-permission: admission.intake.publish
       x-scope: unit
+  /intakes/{intakeId}/seats:
+    post:
+      description: "Changes both tracks together. A proposal that waits for either of them is stale after it. Problems: admission-off, admission-no-staff-record, admission-unavailable, version-conflict, intake-state, no-seat-to-move."
+      operationId: moveSeats
+      parameters:
+        - description: Wave ID.
+          in: path
+          name: intakeId
+          required: true
+          schema:
+            description: Wave ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeatMoveRequest"
+        description: The other track, the seats and the reason.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Intake"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Move free seats to another track
+      tags:
+        - admission
+      x-permission: admission.intake.publish
+      x-scope: unit
   /intakes/{intakeId}/selection:
     get:
       description: "With every application it ranks. The read is audited. Problems: admission-off, admission-no-staff-record, admission-unavailable."
@@ -10625,6 +10975,220 @@ paths:
       tags:
         - admission
       x-permission: admission.application.review
+      x-scope: unit
+  /shared-forms:
+    get:
+      description: "Empty while the school takes no part in central admissions. In the office of the foundation it lists every form that can be shared. Problems: admission-unavailable."
+      operationId: listSharedForms
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedForms"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the forms the foundation shares
+      tags:
+        - admission
+      x-permission: admission.intake.read
+      x-scope: unit
+  /shared-forms/{intakeId}:
+    put:
+      description: "Only in the office of a foundation, for a wave that has opened. Forms that schools already made from it stay. Problems: central-off, admission-unavailable, admission-no-staff-record, not-the-office."
+      operationId: shareForm
+      parameters:
+        - description: Wave ID.
+          in: path
+          name: intakeId
+          required: true
+          schema:
+            description: Wave ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FormShare"
+        description: The school and whether its form is shared.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SharedForms"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Share the form of a wave, or stop sharing it
+      tags:
+        - admission
+      x-permission: admission.central_page.update
       x-scope: unit
   /submissions/{submissionId}:
     get:

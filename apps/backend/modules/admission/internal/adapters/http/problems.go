@@ -45,6 +45,7 @@ var problems = []struct {
 	{domain.ErrWaiting, 409, "selection-waiting", "Masih ada usulan yang menunggu keputusan"},
 	{domain.ErrStale, 409, "selection-stale", "Data pendaftar berubah. Susun ulang urutannya."},
 	{domain.ErrNoFreeSeat, 409, "no-free-seat", "Belum ada kursi kosong"},
+	{domain.ErrNoSeatToMove, 409, "no-seat-to-move", "Tidak ada kursi kosong yang bisa dipindahkan"},
 	{domain.ErrNoReserve, 409, "no-reserve", "Tidak ada cadangan yang menunggu"},
 	{domain.ErrNoPage, 404, "page-not-found", "Halaman pendaftaran tidak ditemukan"},
 	{domain.ErrNoOwn, 404, "own-application-not-found", "Kode pendaftaran tidak cocok"},

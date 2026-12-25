@@ -81,6 +81,15 @@ FROM admission.onward WHERE unit_id = tenancy.current_unit() ORDER BY sent_at, i
 			SQL: `SELECT address AS "Alamat", name AS "Nama", published AS "Dibuka" FROM admission.central_page WHERE unit_id = tenancy.current_unit()`,
 		},
 		{
+			Name: "formulir-bersama", Title: "Formulir yang dibagikan yayasan", Tables: []string{"admission.shared_form"},
+			SQL: `SELECT school_id AS "ID sekolah", intake_id AS "ID gelombang", shared_staff AS "ID pegawai", shared_at AS "Dibagikan pada" FROM admission.shared_form WHERE unit_id = tenancy.current_unit() ORDER BY shared_at, intake_id`,
+		},
+		{
+			Name: "pindah-kursi", Title: "Kursi yang pindah jalur", Tables: []string{"admission.seat_move"},
+			SQL: `SELECT id AS "ID", from_intake_id AS "Dari ID gelombang", to_intake_id AS "Ke ID gelombang", seats AS "Kursi", reason AS "Alasan", moved_staff AS "ID pegawai", moved_at AS "Dipindahkan pada"
+FROM admission.seat_move WHERE unit_id = tenancy.current_unit() ORDER BY moved_at, id`,
+		},
+		{
 			Name: "riwayat-pendaftar", Title: "Riwayat pendaftar", Tables: []string{"admission.application_event"},
 			SQL: `SELECT id AS "ID", application_id AS "ID pendaftar", from_status AS "Status lama", to_status AS "Status baru", reason AS "Alasan", at AS "Dicatat pada"
 FROM admission.application_event WHERE unit_id = tenancy.current_unit() ORDER BY at, id`,

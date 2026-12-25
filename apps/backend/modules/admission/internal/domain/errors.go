@@ -35,6 +35,7 @@ var (
 	ErrSessionFull    = errors.New("admission: the session is full")
 	ErrHasResult      = errors.New("admission: the step has a result")
 	ErrSessionUsed    = errors.New("admission: children are placed in the session")
+	ErrNoSeatToMove   = errors.New("admission: no free seat to move")
 	ErrNoReserve      = errors.New("admission: no reserve waits")
 )
 

@@ -78,6 +78,22 @@ func (s session) SaveCentralPage(ctx context.Context, p d.FoundationPage) error 
 	return err
 }
 
+func (s session) SharedForms(ctx context.Context) ([]value.ID, error) {
+	rows, err := s.tx.Query(ctx, `SELECT intake_id FROM admission.shared_form WHERE unit_id=tenancy.current_unit() ORDER BY shared_at DESC LIMIT 200`)
+	if err != nil {
+		return nil, failed("list shared forms", err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[value.ID])
+	return out, failed("list shared forms", err)
+}
+
+func (s session) ShareForm(ctx context.Context, school, intake value.ID, by d.Person, shared bool) error {
+	if !shared {
+		return s.exec(ctx, "stop sharing form", `DELETE FROM admission.shared_form WHERE unit_id=tenancy.current_unit() AND intake_id=$1`, intake)
+	}
+	return s.exec(ctx, "share form", `INSERT INTO admission.shared_form(school_id,intake_id,shared_by,shared_staff,shared_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, school, intake, by.Account, by.Staff, by.At)
+}
+
 // Standings reads no name, phone or score of the other school (0057/BR-003).
 func (s Store) Standings(ctx context.Context, submissions []value.ID) (map[value.ID]d.Standing, error) {
 	out := make(map[value.ID]d.Standing, len(submissions))

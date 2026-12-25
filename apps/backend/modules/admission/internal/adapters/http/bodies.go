@@ -52,7 +52,22 @@ type Intake struct {
 	Made             Handled      `json:"made"`
 	Opened           *Handled     `json:"opened,omitempty"`
 	Closed           *Handled     `json:"closed,omitempty"`
+	SeatMoves        []SeatMove   `json:"seatMoves,omitempty" maxItems:"100" doc:"Seats that came from or went to another track, newest first. Only when one wave is read."`
 	Version          int32        `json:"version" minimum:"1" maximum:"2147483647"`
+}
+
+// SeatMove is free seats that changed track.
+type SeatMove struct {
+	Seats  int32   `json:"seats" minimum:"-2000" maximum:"2000" doc:"Below zero when they left this track."`
+	Track  string  `json:"track" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$" doc:"The other track."`
+	Reason string  `json:"reason" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	By     Handled `json:"by"`
+}
+
+type SeatMoveRequest struct {
+	ToIntakeID value.ID `json:"toIntakeId" format:"uuid" maxLength:"36" doc:"Another track of the same wave."`
+	Seats      int32    `json:"seats" minimum:"1" maximum:"2000"`
+	Reason     string   `json:"reason" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 }
 
 type Intakes struct {
@@ -215,6 +230,8 @@ type AdmittedResult struct {
 func (Handled) SchemaDescription() string           { return "Who did it and when." }
 func (IntakeCounts) SchemaDescription() string      { return "Applications by where they stand today." }
 func (Intake) SchemaDescription() string            { return "A wave with its seats and counts." }
+func (SeatMove) SchemaDescription() string          { return "Free seats that changed track." }
+func (SeatMoveRequest) SchemaDescription() string   { return "Free seats for another track." }
 func (WaveForm) SchemaDescription() string          { return "The form of a wave." }
 func (Intakes) SchemaDescription() string           { return "The unit's waves, newest first." }
 func (IntakePlan) SchemaDescription() string        { return "A wave as the operator prepares it." }
@@ -282,11 +299,18 @@ func (s staff) maybe(p *domain.Person) *Handled {
 
 func intakeBody(i domain.Intake, today value.Date, s staff) Intake {
 	c := i.Counts
+	moves := make([]SeatMove, len(i.Moves))
+	for n, m := range i.Moves {
+		moves[n] = SeatMove{Seats: m.Seats, Track: m.Track, Reason: m.Reason, By: s.did(m.By)}
+		if m.From == i.ID {
+			moves[n].Seats = -m.Seats
+		}
+	}
 	return Intake{
 		ID: i.ID, Name: i.Name, SchoolYearID: i.Year.ID, SchoolYearName: i.Year.Name, GradeLevelID: i.Year.Grade, GradeLevelName: i.Year.GradeName,
 		OpensOn: i.OpensOn, EndsOn: i.EndsOn, Seats: i.Seats, FreeSeats: i.Free(), OwnPupils: i.Audience == domain.OwnPupils, Order: string(i.Order), Documents: i.Documents, Status: string(i.Status),
 		WaveForm: waveForm(i), TakesApplicants: i.Accepts(today) == nil, WaitingSelection: i.WaitingSelection,
-		Counts: IntakeCounts(c), Made: s.did(i.Made), Opened: s.maybe(i.Opened), Closed: s.maybe(i.Closed), Version: i.Version,
+		Counts: IntakeCounts(c), Made: s.did(i.Made), Opened: s.maybe(i.Opened), Closed: s.maybe(i.Closed), SeatMoves: moves, Version: i.Version,
 	}
 }
 

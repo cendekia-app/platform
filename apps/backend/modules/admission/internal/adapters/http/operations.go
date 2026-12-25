@@ -13,7 +13,11 @@ func (h Handler) intake(ctx context.Context, i domain.Intake, err error) (*resul
 	if err != nil {
 		return nil, problem(err)
 	}
-	s, err := h.staff(ctx, &i.Made, i.Opened, i.Closed)
+	people := []*domain.Person{&i.Made, i.Opened, i.Closed}
+	for n := range i.Moves {
+		people = append(people, &i.Moves[n].By)
+	}
+	s, err := h.staff(ctx, people...)
 	if err != nil {
 		return nil, problem(err)
 	}
@@ -124,6 +128,14 @@ func (h Handler) closeIntake(ctx context.Context, in *moveIntakeInput) (*result[
 		return nil, errNoDatabase
 	}
 	i, err := h.service.CloseIntake(ctx, in.ID, version(in.Match))
+	return h.intake(ctx, i, err)
+}
+
+func (h Handler) moveSeats(ctx context.Context, in *moveSeatsInput) (*result[Intake], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	i, err := h.service.MoveSeats(ctx, in.ID, version(in.Match), in.Body.ToIntakeID, in.Body.Seats, in.Body.Reason)
 	return h.intake(ctx, i, err)
 }
 

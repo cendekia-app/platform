@@ -91,7 +91,7 @@ type Session interface {
 	Submissions
 	AnswerBook
 	StepBook
-	// Intakes lists waves with their counts, newest first. A zero ID lists them all.
+	// Intakes lists waves with their counts, newest first. A zero ID lists them all; one wave comes with its seat moves.
 	Intakes(ctx context.Context, id value.ID, today value.Date) ([]d.Intake, error)
 	// Hold locks a wave until the transaction ends and returns it as it stands.
 	Hold(ctx context.Context, id value.ID, today value.Date) (d.Intake, error)
@@ -99,6 +99,7 @@ type Session interface {
 	Replay(ctx context.Context, table string, account value.ID, key, hash string) (*value.ID, error)
 	AddIntake(ctx context.Context, i d.Intake, key, hash string) error
 	SaveIntake(ctx context.Context, i d.Intake) error
+	AddSeatMove(ctx context.Context, m d.SeatMove) error
 
 	// Applications lists the applications of a wave without phone or history.
 	Applications(ctx context.Context, f Filter) ([]d.Application, error)

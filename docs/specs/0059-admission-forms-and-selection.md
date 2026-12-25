@@ -75,10 +75,10 @@ Pages were opened on 25 December 2026 unless noted.
   re-registration.
 - FR-007: When the principal opens the wave, its form, papers, steps and statements shall not change after that. The office may copy an
   earlier wave with everything but its days.
-- FR-008: When the office of a foundation shares the form of a wave, the other schools of the foundation may choose it as their start. A
-  shared form carries no answers.
+- FR-008: When the office of a foundation shares the form of a wave that has opened, the other schools of the foundation may choose it as
+  their start. A shared form carries no answers and not the text for families, which names the costs and contacts of that school.
 - FR-009: A wave shall have a text for families, for example costs and contact, and a language, Indonesian or English, in which the
-  questions stand.
+  questions stand. When the language is English, the pages of the family and the printed sheets of that wave shall be in English.
 
 ### Filling in
 
@@ -91,7 +91,8 @@ Pages were opened on 25 December 2026 unless noted.
   agreement to each statement of the wave. Agreement keeps the text's version and the time. For a child registered at the
   counter without a code, the office enters the later part and records who agreed. An agreement once given stays. The office sees how many
   answers, papers and statements a child still owes, and may make the child a pupil before all of it is there.
-- FR-013: Admission shall print the empty form of a wave, and a filled one for one child.
+- FR-013: Admission shall print the empty form of a wave, and a filled one for one child. The filled one leaves out health, income and
+  document numbers, because paper lies about in an office.
 
 ### Selection
 
@@ -184,7 +185,7 @@ Base `/api/v1`. Writes follow 0024 and 0039.
 | `saveSensitiveBiodataPart` | `PUT /people/students/{studentId}/sensitive-biodata/{part}`         | `people.sensitive_biodata.update`   |
 | `getFormCatalogue`         | `GET /admission/form-catalogue`                                     | `admission.intake.read`             |
 | `listSharedForms`          | `GET /admission/shared-forms`                                       | `admission.intake.read`             |
-| `shareForm`                | `PUT /admission/intakes/{intakeId}/shared-form`                     | `admission.central_page.update`     |
+| `shareForm`                | `PUT /admission/shared-forms/{intakeId}`                            | `admission.central_page.update`     |
 | `getApplicationAnswers`    | `GET /admission/applications/{applicationId}/answers`               | `admission.application.read`        |
 | `saveApplicationAnswers`   | `PUT /admission/applications/{applicationId}/answers/{part}`        | `admission.application.review`      |
 | `getSubmissionAnswers`     | `GET /admission/submissions/{submissionId}/answers`                 | `admission.application.read`        |
@@ -233,7 +234,8 @@ Reading answers leaves the sensitive parts out and marks them `hidden`. `sensiti
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `people.student_biodata` | One sealed part per pupil, with version                                                                                                                                |
 | `admission.intake`       | Gains track, form with its statements, steps, language and information. The form is checked by the domain and by size here                                             |
-| `admission.shared_form`  | A form of a foundation, kept by its office                                                                                                                             |
+| `admission.shared_form`  | Which opened wave of which school the office of a foundation shares, and who shared it                                                                                 |
+| `admission.seat_move`    | Seats that went from one track to another, the reason, who moved them and when                                                                                         |
 | `admission.answer`       | One sealed part of what a family wrote. It belongs to the online form, or to an application made at the counter; an application made of an online form reads that form |
 | `admission.application`  | Gains the day it was decided, which stands on the letter                                                                                                               |
 | `admission.agreement`    | Which statement, a digest of its text, who agreed and when                                                                                                             |

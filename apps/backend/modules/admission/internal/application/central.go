@@ -52,6 +52,9 @@ type OnwardSession interface {
 	AddOnward(ctx context.Context, o d.Onward) (bool, error)
 	CentralPage(ctx context.Context) (d.FoundationPage, error)
 	SaveCentralPage(ctx context.Context, p d.FoundationPage) error
+	// SharedForms are the waves whose form the scoped office shares.
+	SharedForms(ctx context.Context) ([]value.ID, error)
+	ShareForm(ctx context.Context, school, intake value.ID, by d.Person, shared bool) error
 	Record(ctx context.Context, c Change) error
 }
 
@@ -597,10 +600,7 @@ func (c *Central) Overview(ctx context.Context) ([]SchoolIntakes, error) {
 	out := []SchoolIntakes{}
 	since := c.Office.today().AddDays(-overviewDays)
 	err = tenancy.EachUnit(ctx, func(ctx context.Context, unit value.ID) error {
-		if err := c.Office.School.Central(ctx, unit); err != nil {
-			if errors.Is(err, d.ErrCentralOff) {
-				return nil
-			}
+		if on, err := c.takesPart(ctx, unit); err != nil || !on {
 			return err
 		}
 		one := SchoolIntakes{School: Peer{unit, names[unit]}}

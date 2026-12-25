@@ -123,7 +123,11 @@ func (s session) Intakes(ctx context.Context, id value.ID, today value.Date) ([]
 		return nil, failed("list intakes", err)
 	}
 	out, err := pgx.CollectRows(rows, scanIntake)
-	return out, failed("list intakes", err)
+	if err != nil || id == (value.ID{}) || len(out) == 0 {
+		return out, failed("list intakes", err)
+	}
+	out[0].Moves, err = s.seatMoves(ctx, id)
+	return out, err
 }
 
 func (s session) Hold(ctx context.Context, id value.ID, today value.Date) (d.Intake, error) {
