@@ -16,9 +16,12 @@ const columns: DataColumn[] = [
 /** Sessions by day, with how full they are and how many results are in. */
 export function SessionList({
   sessions,
+  waves = false,
   onOpen,
 }: {
   sessions: readonly SelectionSession[];
+  /** Names the wave: an examiner may hold the same step of two waves on one day. */
+  waves?: boolean;
   onOpen: (id: string) => void;
 }) {
   return (
@@ -31,6 +34,11 @@ export function SessionList({
           <span key="when" className="min-w-0">
             <span className="block truncate">{stepName(session.step)}</span>
             <span className="block font-normal text-muted-foreground">{sessionTime(session)}</span>
+            {waves && (
+              <span className="block truncate font-normal text-muted-foreground">
+                {session.intakeName}
+              </span>
+            )}
           </span>,
           session.place,
           session.examinerName ?? "-",

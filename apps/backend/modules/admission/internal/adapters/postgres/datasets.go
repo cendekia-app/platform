@@ -38,7 +38,7 @@ FROM admission.intake WHERE unit_id = tenancy.current_unit() ORDER BY opens_on, 
 			Open: openPhone(contacts),
 			SQL: `SELECT id AS "ID pendaftar", intake_id AS "ID gelombang", number AS "Nomor", status AS "Status", child_name AS "Nama anak", gender AS "Jenis kelamin", birth_place AS "Tempat lahir", birth_date AS "Tanggal lahir", nisn AS "NISN",
  previous_school AS "Sekolah asal", guardian_name AS "Nama wali", relationship AS "Hubungan", int2send(phone_key_version) || phone_ciphertext AS "No. HP wali", documents_seen AS "Berkas yang diperiksa", score AS "Nilai seleksi", steps_settled AS "Tahap yang selesai",
- reserve_place AS "Urutan cadangan", offer_until AS "Batas daftar ulang", decided_on AS "Diputuskan pada", student_id AS "ID siswa", made_at AS "Didaftarkan pada", applied_at AS "Mendaftar online pada", erased_at AS "Data pribadi dihapus pada"
+ reserve_place AS "Urutan cadangan", offer_until AS "Batas ambil kursi", decided_on AS "Diputuskan pada", student_id AS "ID siswa", made_at AS "Didaftarkan pada", applied_at AS "Mendaftar online pada", erased_at AS "Data pribadi dihapus pada"
 FROM admission.application WHERE unit_id = tenancy.current_unit() ORDER BY intake_id, number, id`,
 		},
 		{

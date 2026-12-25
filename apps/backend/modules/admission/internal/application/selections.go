@@ -74,7 +74,7 @@ func (s *Service) Propose(ctx context.Context, intake value.ID, version int32, p
 			return err
 		}
 		if p.OfferUntil.Before(s.today()) {
-			return &d.FieldError{Field: "body.offerUntil", Message: "Batas daftar ulang sudah lewat"}
+			return &d.FieldError{Field: "body.offerUntil", Message: "Batas ambil kursi sudah lewat"}
 		}
 		all, err := s.all(ctx, q, i.ID)
 		if err != nil {
@@ -190,7 +190,7 @@ func (s *Service) OfferNext(ctx context.Context, intake value.ID, version int32,
 			return d.ErrNoFreeSeat
 		}
 		if until.Before(s.today()) {
-			return &d.FieldError{Field: "body.offerUntil", Message: "Batas daftar ulang sudah lewat"}
+			return &d.FieldError{Field: "body.offerUntil", Message: "Batas ambil kursi sudah lewat"}
 		}
 		all, err := s.all(ctx, q, i.ID)
 		if err != nil {

@@ -58,6 +58,7 @@ export function ReRegistration({
       {papers.length > 0 && <SeenPapers papers={papers} wave={wave} row={row} />}
       {statements.length > 0 && (
         <StatementList
+          className="mt-2"
           rows={statements.map((statement, at) => {
             const agreed = row.agreements.find((one) => one.statement === at + 1);
             return {

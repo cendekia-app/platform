@@ -55,7 +55,11 @@ export function StepDialog<T>({
   useEffect(() => {
     if (opened.current === at) return;
     opened.current = at;
-    parts.current[at]?.focus();
+    const part = parts.current[at];
+    part?.focus({ preventScroll: true });
+    // Every step shares one scroll area as tall as the longest step.
+    const body = part?.closest('[data-slot="dialog-body"]');
+    if (body) body.scrollTop = 0;
   }, [at]);
   const changed = () => {
     touch(true);

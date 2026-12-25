@@ -165,16 +165,16 @@ for (const width of [360, 1280]) {
 
     // The teacher sees two sessions and nothing else of the intake, and goes from one child to the next.
     await teacher.goto(`/admissions/my-sessions?unit=${unit}`);
-    await expect(main(teacher).getByRole("button", { name: /Baca Al-Qur'an/ })).toBeVisible();
+    const mine = (step: string) =>
+      main(teacher).getByRole("button", { name: new RegExp(`${step}.*${wave}`) });
+    await expect(mine("Baca Al-Qur'an")).toBeVisible();
     await shot(teacher, width, "11-jadwal-guru");
     await gallery(teacher, width, "jadwal-guru");
     const hidden = await teacher.request.get(`/api/v1/admission/intakes/${id}/applications`, {
       headers,
     });
     expect(hidden.status()).toBe(403);
-    await main(teacher)
-      .getByRole("button", { name: /Baca Al-Qur'an/ })
-      .click();
+    await mine("Baca Al-Qur'an").click();
     const exam = dialog(teacher);
     await shot(teacher, width, "12-daftar-anak");
     await exam.getByRole("button", { name: new RegExp(one) }).click();
@@ -189,9 +189,7 @@ for (const width of [360, 1280]) {
     await expect(exam.getByText("Nilai 90")).toBeVisible();
     await shot(teacher, width, "14-hasil");
     await exam.getByRole("button", { name: "Tutup" }).click();
-    await main(teacher)
-      .getByRole("button", { name: /Tes tertulis/ })
-      .click();
+    await mine("Tes tertulis").click();
     await exam.getByRole("button", { name: new RegExp(one) }).click();
     await exam.getByRole("textbox", { name: "Nilai" }).fill("80");
     await exam.getByRole("button", { name: "Simpan" }).click();

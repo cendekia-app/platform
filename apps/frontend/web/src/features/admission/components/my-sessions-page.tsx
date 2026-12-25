@@ -46,7 +46,7 @@ function Mine({ unit, canRecord }: { unit: string; canRecord: boolean }) {
               ) : undefined
             }
           >
-            {(sessions) => <SessionList sessions={sessions} onOpen={open} />}
+            {(sessions) => <SessionList waves sessions={sessions} onOpen={open} />}
           </ListState>
         </Card>
       </Block>

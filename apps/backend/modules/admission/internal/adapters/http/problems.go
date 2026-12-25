@@ -39,7 +39,7 @@ var problems = []struct {
 	{domain.ErrHasResult, 409, "step-has-result", "Tahap ini sudah ada hasilnya"},
 	{domain.ErrDuplicate, 409, "application-duplicate", "Anak ini sudah terdaftar untuk tahun ajaran ini"},
 	{domain.ErrState, 409, "application-state", "Status pendaftar sudah berubah"},
-	{domain.ErrOfferExpired, 409, "offer-expired", "Batas daftar ulang sudah lewat"},
+	{domain.ErrOfferExpired, 409, "offer-expired", "Batas ambil kursi sudah lewat"},
 	{domain.ErrNothingReady, 422, "selection-empty", "Belum ada pendaftar yang siap diputuskan"},
 	{domain.ErrTooEarly, 409, "selection-early", "Tunggu sampai pendaftaran ditutup"},
 	{domain.ErrWaiting, 409, "selection-waiting", "Masih ada usulan yang menunggu keputusan"},

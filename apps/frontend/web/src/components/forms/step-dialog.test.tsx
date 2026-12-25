@@ -64,6 +64,15 @@ describe("StepDialog", () => {
     expect(screen.queryByRole("textbox", { name: "Nama biaya" })).toBeNull();
   });
 
+  it("opens each step at its top", () => {
+    open();
+    const body = document.querySelector('[data-slot="dialog-body"]')!;
+    body.scrollTop = 200;
+    fill("Nama biaya", "SPP");
+    press("Lanjut");
+    expect(body.scrollTop).toBe(0);
+  });
+
   it("keeps answers when going back and sends all of them once, after the review", async () => {
     const { send, onSaved } = open();
     fill("Nama biaya", "SPP");

@@ -1,5 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { cn } from "@cendekia/ui/lib/utils";
 import { CheckCircleIcon } from "@phosphor-icons/react";
 
 import { Window } from "~/components/forms/answer-parts";
@@ -7,9 +8,9 @@ import { Window } from "~/components/forms/answer-parts";
 type Row = { number: number; title: string; agreed?: string | undefined; read: () => void };
 
 /** The statements of a school: which one the guardian agreed to, and the words behind it. */
-export function StatementList({ rows }: { rows: readonly Row[] }) {
+export function StatementList({ rows, className }: { rows: readonly Row[]; className?: string }) {
   return (
-    <ul aria-label={m.adm_statements()} className="flex flex-col divide-y text-sm">
+    <ul aria-label={m.adm_statements()} className={cn("flex flex-col divide-y text-sm", className)}>
       {rows.map(({ number, title, agreed, read }) => (
         <li key={number} className="flex min-h-14 items-center gap-3 py-2">
           <div className="min-w-0 flex-1">
