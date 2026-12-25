@@ -14,6 +14,10 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@cendekia/api-client/finance", () => api);
 
+vi.mock("@cendekia/api-client/auth", () => ({
+  getMyAccount: async () => ({ status: 200, data: { account: { staffId: "me" } } }),
+}));
+
 vi.mock("@cendekia/api-client/people", () => ({
   getStaff: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
@@ -112,6 +116,26 @@ it("leaves only resolution after the business date", async () => {
   expect(screen.queryByText(m.closing_count_recount())).toBeNull();
   expect(screen.queryByText(m.cash_correct())).toBeNull();
 });
+
+it.each(["createdBy", "holderStaffId"])("hides count and resolution from the %s", async (field) => {
+  open(true, { ...row, status: "disputed", businessDate: "2026-07-20", [field]: "me" });
+  expect(await screen.findByText("Petugas contoh")).toBeVisible();
+  await waitFor(() => {
+    expect(screen.queryByText(m.closing_count_recount())).toBeNull();
+    expect(screen.queryByText(m.cash_resolve())).toBeNull();
+  });
+});
+
+it.each(["createdBy", "holderStaffId"])(
+  "hides blind count on an open envelope from the %s",
+  async (field) => {
+    open(true, { ...row, status: "open", businessDate: "2026-07-20", [field]: "me" });
+    expect(await screen.findByText("Petugas contoh")).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: m.handover_compare() })).toBeNull(),
+    );
+  },
+);
 
 it("sends once and rereads status before releasing a repeated 503", async () => {
   open(true);

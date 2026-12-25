@@ -72,6 +72,13 @@ type GuardianMatch struct {
 	ExpiresAt   pgtype.Timestamptz
 }
 
+type GuardianMatchAttempt struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	SubjectDigest []byte
+	CreatedAt     pgtype.Timestamptz
+}
+
 type GuardianPin struct {
 	GuardianID     uuid.UUID
 	UnitID         uuid.UUID
@@ -94,12 +101,13 @@ type GuardianPinAttempt struct {
 }
 
 type Idempotency struct {
-	UnitID      uuid.UUID
-	Key         string
-	RequestHash []byte
-	StatusCode  int16
-	Response    []byte
-	CreatedAt   pgtype.Timestamptz
+	UnitID           uuid.UUID
+	Key              string
+	RequestHash      []byte
+	StatusCode       int16
+	Response         []byte
+	CreatedAt        pgtype.Timestamptz
+	GuardianResponse []byte
 }
 
 type IdentifierCandidate struct {

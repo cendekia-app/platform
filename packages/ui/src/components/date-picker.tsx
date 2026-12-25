@@ -42,7 +42,7 @@ export function DatePicker({
     <Popover open={open} onOpenChange={setOpen}>
       <div
         className={cn(
-          "group relative flex h-9 items-center rounded-sm bg-card text-sm shadow-control transition-shadow focus-within:shadow-focus",
+          "group relative flex h-9 items-center rounded-sm bg-card text-sm shadow-control transition-shadow focus-within:shadow-focus pointer-coarse:h-11",
           size === "lg" && "h-10",
           open && "shadow-focus",
           invalid

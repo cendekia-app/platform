@@ -21,7 +21,7 @@ func (r Rupiah) Positive() error {
 	return nil
 }
 
-// String formats the amount the Indonesian way, for example "Rp1.250.000".
+// String formats the amount the Indonesian way, for example "Rp 1.250.000".
 func (r Rupiah) String() string {
 	sign := ""
 	// Negate in uint64: -math.MinInt64 does not fit in int64.
@@ -38,5 +38,5 @@ func (r Rupiah) String() string {
 		}
 		b.WriteRune(d)
 	}
-	return sign + "Rp" + b.String()
+	return sign + "Rp " + b.String()
 }

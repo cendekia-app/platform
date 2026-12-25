@@ -61,12 +61,11 @@ func (a *staffTrail) Record(ctx context.Context, tx pgx.Tx, e audit.Entry) error
 }
 
 func TestStaffHTTP(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 2, PeopleDigestKey: randomKey(), PeopleEncryptionKeyV1: randomKey()}
 	log := slog.New(slog.DiscardHandler)
-	if err := fx.New(app.Kernel(t.Context(), cfg, log), people.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, people.Module)
 	cfg.DatabaseURL = d.AppURL
 	mi, mts, foundation := value.NewID(), value.NewID(), value.NewID()
 	current := mi

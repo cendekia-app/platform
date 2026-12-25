@@ -27,10 +27,7 @@ func testConfig(url string) config.Config {
 // as `api migrate` does.
 func migrate(t *testing.T, ownerURL string, modules ...fx.Option) {
 	t.Helper()
-	a := fx.New(app.Kernel(t.Context(), testConfig(ownerURL), slog.New(slog.DiscardHandler)), fx.Options(modules...), app.Migrate)
-	if err := a.Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, ownerURL, modules...)
 }
 
 // testSubject names the signed-in subject of a test request; testAuth stands

@@ -29,7 +29,7 @@ test("an existing placeholder uses its own page title", async ({ page }) => {
 
 test("refused and unknown pages do not disclose a route in the tab title", async ({ page }) => {
   await page.goto("/finance/savings");
-  await expect(page.getByText("403", { exact: true })).toBeVisible();
+  await expect(page.getByText("404", { exact: true })).toBeVisible();
   await expect(page).toHaveTitle("Cendekia");
 
   await page.goto("/jalan-tidak-dikenal");

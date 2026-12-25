@@ -497,6 +497,9 @@
 @layer base {
   * {
     border-color: var(--border);
+    /* Plus Jakarta Sans draws a 0.17em space, so words run together. Set on every element: an inherited em is fixed
+       at the parent's size. */
+    word-spacing: 0.08em;
   }
   html {
     -webkit-text-size-adjust: 100%;

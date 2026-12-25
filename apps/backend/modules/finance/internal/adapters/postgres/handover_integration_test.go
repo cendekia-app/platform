@@ -106,6 +106,7 @@ func (x cashFixture) submit0(t *testing.T) domain.Handover {
 	return h
 }
 func TestHandoverCorrection(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.submit(t)
 	if _, _, err := x.store.ChangeHandover(x.ctx, x.holder, domain.HandoverCommand{Action: "create", Key: "again", Cash: x.cash}); !errors.Is(err, domain.ErrAlreadyOpen) {
@@ -209,6 +210,7 @@ func assertCashIsolation(t *testing.T, x cashFixture, table string) {
 }
 
 func TestHandoverRaces(t *testing.T) {
+	t.Parallel()
 	for _, second := range []string{"count", "cancel"} {
 		t.Run(second, func(t *testing.T) {
 			x := cashSetup(t)
@@ -249,6 +251,7 @@ func TestHandoverRaces(t *testing.T) {
 }
 
 func TestHandoverSubmitAndRecount(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	type outcome struct {
 		h   domain.Handover
@@ -282,6 +285,7 @@ func TestHandoverSubmitAndRecount(t *testing.T) {
 }
 
 func TestHandoverCancelAndRetry(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.submit(t)
 	c := domain.HandoverCommand{Action: "cancel", ID: h.ID, Version: 1}
@@ -311,6 +315,7 @@ func TestHandoverCancelAndRetry(t *testing.T) {
 
 // AC-017: a line that is not part of the handover is refused and posts nothing.
 func TestHandoverCorrectionRefusesForeignLine(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.submit(t)
 	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", Key: "short", ID: h.ID, Amount: 5000, Version: h.Version})
@@ -360,6 +365,7 @@ func (x cashFixture) pendingOf(t *testing.T) value.Rupiah {
 // A corrected or credited line is read at its current amount, and the money under an open count is not shown
 // (FR-007, BR-002).
 func TestHandoverPendingReads(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	if got := x.pendingOf(t); got != 15000 {
 		t.Fatalf("pending before handover %d", got)
@@ -394,6 +400,7 @@ func TestHandoverPendingReads(t *testing.T) {
 
 // Seeded rounds of deposit, count, correction in both directions and closure keep every rupiah accounted for.
 func TestCustodyConservation(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	rng := rand.New(rand.NewPCG(7, 11))
 	line := x.line
@@ -434,6 +441,7 @@ func TestCustodyConservation(t *testing.T) {
 }
 
 func TestHandoverUpwardCorrection(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.submit(t)
 	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", Key: "over", ID: h.ID, Amount: 12000, Version: h.Version})
@@ -453,6 +461,7 @@ func TestHandoverUpwardCorrection(t *testing.T) {
 
 // A count and a correction on the same version: one wins, the other must read the handover again.
 func TestHandoverCountRacesCorrection(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.submit(t)
 	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", Key: "short", ID: h.ID, Amount: 5000, Version: h.Version})
@@ -482,6 +491,7 @@ func TestHandoverCountRacesCorrection(t *testing.T) {
 
 // Two requests with one key run once; the second reads the first's answer.
 func TestHandoverSameKeyRunsOnce(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	type outcome struct {
 		h      domain.Handover
@@ -507,6 +517,7 @@ func TestHandoverSameKeyRunsOnce(t *testing.T) {
 
 // Without entitlement, audit, clearance or the flag, a write is refused and nothing is posted.
 func TestHandoverFailsClosed(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	create := domain.HandoverCommand{Action: "create", Key: "k", Cash: x.cash}
 	for name, mutate := range map[string]func(*postgres.CashStore){
@@ -536,6 +547,7 @@ func TestHandoverFailsClosed(t *testing.T) {
 
 // BR-001 at the store: the holder never counts their own handover, even as treasurer.
 func TestHandoverHolderCannotCount(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	x.holder.Treasurer = true
 	h := x.submit(t)
@@ -550,6 +562,7 @@ func TestHandoverHolderCannotCount(t *testing.T) {
 
 // A count that cannot move the cash leaves the handover open and writes nothing.
 func TestHandoverShortCustodyStaysOpen(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.submit(t)
 	// Move most of the cash out of the holder's custody by a journal of its own.
@@ -586,6 +599,7 @@ func TestHandoverShortCustodyStaysOpen(t *testing.T) {
 
 // A treasurer cancels any open handover; another collector cannot.
 func TestHandoverTreasurerCancels(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.submit(t)
 	other := domain.CashActor{Staff: value.NewID(), Collector: true}
@@ -599,6 +613,7 @@ func TestHandoverTreasurerCancels(t *testing.T) {
 
 // Each credit event carries the amount of its own chunk of lines, so the events add up to the credit.
 func TestHandoverCreditEventsPerChunk(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	for i := range 200 {
 		x.deposit(t, fmt.Sprintf("many-%d", i), 100)
@@ -619,6 +634,7 @@ func TestHandoverCreditEventsPerChunk(t *testing.T) {
 }
 
 func TestHandoverRestrictedCredit(t *testing.T) {
+	t.Parallel()
 	for _, status := range []string{"frozen", "closed"} {
 		t.Run(status, func(t *testing.T) {
 			x := cashSetup(t)
@@ -647,6 +663,7 @@ func TestHandoverRestrictedCredit(t *testing.T) {
 	}
 }
 func TestHandoverOriginalCap(t *testing.T) {
+	t.Parallel()
 	x := cashSetup(t)
 	h := x.submit(t)
 	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "count", Version: h.Version, Amount: 20000})
@@ -658,4 +675,43 @@ func TestHandoverOriginalCap(t *testing.T) {
 		t.Fatalf("above original: %v", err)
 	}
 	x.conserved(t, "refused correction")
+}
+
+func TestHandoverDisputedOutboxHasNoAmounts(t *testing.T) {
+	t.Parallel()
+	x := cashSetup(t)
+	h := x.submit(t)
+	h, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "dispute", Version: h.Version, Amount: 10000})
+	if err != nil || h.State != "disputed" {
+		t.Fatalf("dispute: %+v %v", h, err)
+	}
+	var leaked bool
+	err = x.owner.QueryRow(x.ctx, `SELECT payload ? 'expected_amount' OR payload ? 'counted_amount'
+ FROM finance.outbox WHERE name='finance.handover_disputed' AND payload->>'handover_id'=$1`, h.ID.String()).Scan(&leaked)
+	if err != nil {
+		t.Fatalf("read outbox: %v", err)
+	}
+	if leaked {
+		t.Fatal("finance.handover_disputed outbox payload leaked expected_amount or counted_amount")
+	}
+}
+
+func TestHandoverCreatorCannotResolve(t *testing.T) {
+	t.Parallel()
+	x := cashSetup(t)
+	creator := domain.CashActor{Staff: value.NewID(), Treasurer: true}
+	h, _, err := x.store.ChangeHandover(x.ctx, creator, domain.HandoverCommand{Action: "create", Key: "by-creator", Cash: x.cash})
+	if err != nil || h.Creator != creator.Staff {
+		t.Fatalf("submit by creator: %+v %v", h, err)
+	}
+	h, _, err = x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", ID: h.ID, Key: "short", Version: h.Version, Amount: 10000})
+	if err != nil || h.State != "disputed" {
+		t.Fatalf("count: %+v %v", h, err)
+	}
+	if _, _, err := x.store.ChangeHandover(x.ctx, creator, domain.HandoverCommand{Action: "resolve", ID: h.ID, Key: "creator-resolve", Version: h.Version, Note: "Selisih sudah diperiksa"}); !errors.Is(err, domain.ErrSelfCount) {
+		t.Fatalf("creator resolved own handover: %v, want %v", err, domain.ErrSelfCount)
+	}
+	if h, _, err = x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "resolve", ID: h.ID, Key: "other-resolve", Version: h.Version, Note: "Selisih sudah diperiksa"}); err != nil || h.State != "closed_short" {
+		t.Fatalf("independent treasurer resolve: %+v %v", h, err)
+	}
 }

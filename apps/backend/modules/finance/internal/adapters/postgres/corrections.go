@@ -11,6 +11,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
 const correctionFields = `SELECT c.id,c.deposit_line_id,l.account_id,c.original_amount,c.corrected_amount,c.reason,c.status,c.requested_by,c.requested_at,c.decided_by,c.decided_at,c.decision_reason,c.reversal_journal_id,c.replacement_line_id,c.receipt_id,c.version
@@ -35,7 +36,9 @@ func (s CashStore) Corrections(ctx context.Context, q application.RequestQuery) 
  AND (coalesce(cardinality($3::text[]),0)=0 OR c.status=ANY($3))
  AND ($4='' OR c.id<nullif($4,'')::uuid)
  AND ($5::uuid='00000000-0000-0000-0000-000000000000' OR c.id=$5)
- ORDER BY c.id DESC LIMIT $6`, q.Scope.All, q.Scope.ClassGroups, q.Status, q.Cursor, q.ID, q.Limit+1)
+ AND NOT `+lineHiddenFromCounter("c.deposit_line_id", "$7", "$8")+`
+ AND (c.replacement_line_id IS NULL OR NOT `+lineHiddenFromCounter("c.replacement_line_id", "$7", "$8")+`)
+ ORDER BY c.id DESC LIMIT $6`, q.Scope.All, q.Scope.ClassGroups, q.Status, q.Cursor, q.ID, q.Limit+1, optionalID(q.Counter), value.Today(s.Repo.clock))
 		if err != nil {
 			return requestFailure("corrections", err)
 		}
@@ -121,11 +124,21 @@ func (x *cashTx) proposeCorrection(ctx context.Context, c application.Correction
 	if !c.Scope.All && !slices.Contains(c.Scope.ClassGroups, l.Class) {
 		return domain.ErrCashMissing
 	}
+	var hidden bool
+	if err := x.QueryRow(ctx, `SELECT `+lineHiddenFromCounter("$1::uuid", "$2", "$3"), c.Line, optionalID(x.actor.Staff), value.Today(x.store.Repo.clock)).Scan(&hidden); err != nil {
+		return requestFailure("corrections", err)
+	}
+	if hidden {
+		return application.ErrLineBusy
+	}
 	if l.Status != "pending" && l.Status != "credited" {
 		return application.ErrReversed
 	}
 	if c.Amount != nil && *c.Amount == l.Amount || c.Amount == nil && l.Amount == 0 {
 		return application.ErrInvalidCorrection
+	}
+	if err := x.checkCorrectionLimit(ctx, l, c.Amount); err != nil {
+		return err
 	}
 	tag, err := x.Exec(ctx, `INSERT INTO deposit_correction(id,deposit_line_id,original_amount,corrected_amount,reason,requested_by,requested_at) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`, c.ID, c.Line, l.Amount, c.Amount, c.Reason, x.actor.Staff, x.store.Repo.clock.Now())
 	if err != nil {
@@ -156,6 +169,13 @@ func (x *cashTx) decideCorrection(ctx context.Context, r application.DepositCorr
 	case "cancel":
 		r.Status = "cancelled"
 	case "reject":
+		var hidden bool
+		if err := x.QueryRow(ctx, `SELECT `+lineHiddenFromCounter("$1::uuid", "$2", "$3"), r.DepositLineID, optionalID(x.actor.Staff), value.Today(x.store.Repo.clock)).Scan(&hidden); err != nil {
+			return requestFailure("corrections", err)
+		}
+		if hidden {
+			return application.ErrLineBusy
+		}
 		r.Status = "rejected"
 	default:
 		return domain.ErrForbidden
@@ -171,6 +191,9 @@ func (x *cashTx) applyCorrection(ctx context.Context, r application.DepositCorre
 	}
 	target, delta, err := line.adjustment(r.CorrectedAmount)
 	if err != nil {
+		return err
+	}
+	if err := x.checkCorrectionLimit(ctx, line, r.CorrectedAmount); err != nil {
 		return err
 	}
 	if x.store.Numbers == nil {
@@ -207,6 +230,25 @@ func (x *cashTx) applyCorrection(ctx context.Context, r application.DepositCorre
 		return requestFailure("corrections", err)
 	}
 	return x.store.Repo.publish(ctx, x.Tx, domain.DepositCorrected, domain.DepositCorrectedV1{SchemaVersion: 1, UnitID: x.unit, CorrectionID: r.ID, DepositLineID: r.DepositLineID, AccountID: r.AccountID, StudentID: line.Student, OldAmount: line.Amount, NewAmount: target, BalanceAfter: balance, CorrectedBy: x.actor.Staff, BusinessDate: x.day})
+}
+
+// Pending corrections create a replacement line. Only cancellations and reductions
+// of already credited deposits avoid posting a new or increased amount.
+func (x *cashTx) checkCorrectionLimit(ctx context.Context, line correctionLine, target *value.Rupiah) error {
+	if target == nil || (line.Status == "credited" && *target <= line.Amount) {
+		return nil
+	}
+	if x.store.Settings == nil {
+		return domain.ErrUnavailable
+	}
+	var limit setting.AmountLimit
+	if err := x.store.Settings.Policy(ctx, "finance.deposit_line_max_amount", x.day, &limit); err != nil {
+		return requestFailure("corrections", err)
+	}
+	if !limit.NoLimit && *target > limit.Amount {
+		return application.ErrDepositLimit
+	}
+	return nil
 }
 
 func (x *cashTx) adjustCredit(ctx context.Context, id, student value.ID, delta value.Rupiah) (value.ID, error) {

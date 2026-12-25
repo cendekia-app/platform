@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 
 import type { Repositories } from "~/api/repositories";
+import { AppVersion } from "~/components/app-version";
 import { invitation } from "~/entry-invitation";
 import { clearDrafts } from "~/lib/deposit-draft";
 import { env } from "~/lib/env";
@@ -20,6 +21,7 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
         <p className="font-semibold text-primary">Cendekia</p>
         <h1 className="text-2xl font-semibold">{title}</h1>
         {children}
+        <AppVersion />
       </section>
     </main>
   );

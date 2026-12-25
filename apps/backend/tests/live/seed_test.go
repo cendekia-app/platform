@@ -294,6 +294,8 @@ func (s seeder) openAccounts(out school) {
 func (s seeder) openingBalances(out school) {
 	s.t.Helper()
 	unit, teller, treasurer := out.units[0], out.accounts["teller"], out.accounts["treasurer"]
+	change := s.create(out.accounts["operator"], unit, "/setting/policy-changes", fmt.Sprintf(`{"key":"finance.collection_channels","value":{"choices":["collective","teller"]},"effectiveFrom":%q,"reason":"Setoran langsung di loket"}`, value.Today(value.SystemClock{}).String()))
+	s.post(out.accounts["principal"], unit, "/setting/policy-changes/"+change.String()+"/approve", "{}")
 	var total int
 	for i, st := range out.students["4B"] {
 		amount := 50000 * (i + 1)

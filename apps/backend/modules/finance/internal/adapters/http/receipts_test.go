@@ -160,13 +160,13 @@ func TestDepositReceiptsPDF(t *testing.T) {
 		}
 	}
 	res := get(deposit)
-	for _, want := range []string{"Menunggu dihitung bendahara", "Rp9.000", "(7A)"} {
+	for _, want := range []string{"Menunggu dihitung bendahara", "Rp 9.000", "(7A)"} {
 		if !bytes.Contains(res.Body.Bytes(), []byte(want)) {
 			t.Errorf("missing %q", want)
 		}
 	}
 	if body := res.Body.Bytes(); res.Code != http.StatusOK || res.Header().Get("Content-Type") != "application/pdf" || !bytes.HasPrefix(body, []byte("%PDF-1.4")) ||
-		!bytes.Contains(body, []byte("Aisyah Putri")) || !bytes.Contains(body, []byte("Rp5.000")) || bytes.Contains(body, []byte("SALINAN")) {
+		!bytes.Contains(body, []byte("Aisyah Putri")) || !bytes.Contains(body, []byte("Rp 5.000")) || bytes.Contains(body, []byte("SALINAN")) {
 		t.Fatalf("first print: %d %s %.80q", res.Code, res.Header().Get("Content-Type"), body)
 	}
 	if res = get(deposit); res.Code != http.StatusOK || !bytes.Contains(res.Body.Bytes(), []byte("SALINAN")) {

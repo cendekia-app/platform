@@ -26,6 +26,7 @@ type Middleware func(http.Handler) http.Handler
 type Options struct {
 	Unit        string
 	Version     string
+	Commit      string
 	Timeout     time.Duration
 	CORSOrigins []string
 	Log         *slog.Logger
@@ -54,7 +55,7 @@ func NewRouter(o Options) *Router {
 		WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "unit": o.Unit})
 	})
 	root.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
-		WriteJSON(w, http.StatusOK, map[string]string{"version": o.Version, "unit": o.Unit})
+		WriteJSON(w, http.StatusOK, map[string]string{"version": o.Version, "commit": o.Commit, "unit": o.Unit})
 	})
 	root.Handle("/api/", chain(api, o.APIMiddleware...))
 

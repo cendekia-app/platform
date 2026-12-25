@@ -100,6 +100,7 @@ func (p failingPIN) VerifyGuardianPINFor(context.Context, value.ID, string, peop
 // TestDeskPINFailures covers AC-010 and AC-029: a refused PIN keeps the request pending and leaves an audited failure
 // that never holds the PIN.
 func TestDeskPINFailures(t *testing.T) {
+	t.Parallel()
 	x := deskSetup(t)
 	log := &auditLog{}
 	x.store.Audit = log
@@ -162,6 +163,7 @@ func TestDeskPINFailures(t *testing.T) {
 
 // TestDeskPurposeDeactivated covers the second half of AC-016.
 func TestDeskPurposeDeactivated(t *testing.T) {
+	t.Parallel()
 	x := deskSetup(t)
 	p := x.purpose(t)
 	b, err := x.store.CreateBatch(x.ctx, x.counter, application.BatchCommand{Key: "batch", PurposeID: p.ID, Amount: 5000, AccountIDs: []value.ID{x.account}})
@@ -195,8 +197,6 @@ func (s withdrawalSettings) Policy(_ context.Context, key string, _ value.Date, 
 		*out.(*bool) = s.enabled
 	case "finance.withdrawal_max_amount":
 		*out.(*setting.AmountLimit) = setting.AmountLimit{Amount: s.limit}
-	default:
-		return setting.ErrNotImplemented
 	}
 	return nil
 }
@@ -204,6 +204,7 @@ func (s withdrawalSettings) Policy(_ context.Context, key string, _ value.Date, 
 // TestWithdrawalRules covers AC-021: the unit's limit and switch hold at the request and again at the desk, a closed
 // account is refused, and the teller's custody never goes below zero.
 func TestWithdrawalRules(t *testing.T) {
+	t.Parallel()
 	x := deskSetup(t)
 	x.store.Settings = withdrawalSettings{enabled: true, limit: 6000}
 	if _, err := x.withdraw("above", 6001); !errors.Is(err, application.ErrWithdrawalLimit) {
@@ -248,6 +249,7 @@ func TestWithdrawalRules(t *testing.T) {
 // TestDebitExpiry covers AC-018 and AC-023: a late approval is refused before the job runs, and the job on the worker's
 // login closes both kinds. Only a deduction has an expiry event.
 func TestDebitExpiry(t *testing.T) {
+	t.Parallel()
 	x := deskSetup(t)
 	p := x.purpose(t)
 	b, err := x.store.CreateBatch(x.ctx, x.counter, application.BatchCommand{Key: "batch", PurposeID: p.ID, Amount: 5000, AccountIDs: []value.ID{x.account}})
@@ -303,6 +305,7 @@ func TestDebitExpiry(t *testing.T) {
 // TestDebitsNeverOverdraw covers AC-032 on the real ledger: whatever order requests and decisions come in, no account
 // drops below zero, every journal sums to zero and every posted debit has its guardian's approval.
 func TestDebitsNeverOverdraw(t *testing.T) {
+	t.Parallel()
 	x := deskSetup(t)
 	p := x.purpose(t)
 	step := 0

@@ -76,8 +76,13 @@ function Accounts({ unit, grants }: { unit: string; grants: Grants }) {
               )}
               {a.status === "closed" && <span>{m.savings_accounts_status_closed()}</span>}
             </div>
-            {a.balance !== undefined && (a.kind !== "staff" || grants.staffBalances) && (
-              <span className="tabular">{formatRupiah(a.balance)}</span>
+            {a.kind === "staff" && grants.staffBalances && a.balance === undefined ? (
+              <span className="text-sm text-muted-foreground">{m.savings_movement_pending()}</span>
+            ) : (
+              a.balance !== undefined &&
+              (a.kind !== "staff" || grants.staffBalances) && (
+                <span className="tabular">{formatRupiah(a.balance)}</span>
+              )
             )}
             {grants.handover && a.kind === "staff" && a.status === "active" && (
               <Button

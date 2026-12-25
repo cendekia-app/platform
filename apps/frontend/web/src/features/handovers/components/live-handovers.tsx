@@ -19,7 +19,7 @@ import { useCashRows } from "~/hooks/use-cash-write";
 import { useLiveHandovers } from "~/hooks/use-live-handovers";
 import { cashDifference } from "~/lib/cash-difference";
 
-import { useHandoverChange } from "../hooks/use-live-handovers";
+import { useHandoverChange, useMyStaffId } from "../hooks/use-live-handovers";
 
 export type Actions = { canAct: boolean; canCorrect?: boolean; canResolve?: boolean };
 
@@ -77,6 +77,13 @@ function canCount(row: Handover, current: boolean) {
   return row.status === "open" || (row.status === "disputed" && current);
 }
 
+// The server refuses the holder and the creator for counting and resolving;
+// keep both actions hidden until the signed-in staff ID is known.
+function useOwnHandover(unit: string, row: Handover) {
+  const { staffId, ready } = useMyStaffId(unit);
+  return !ready || (!!staffId && (staffId === row.createdBy || staffId === row.holderStaffId));
+}
+
 function Envelope({
   unit,
   row,
@@ -98,13 +105,14 @@ function Envelope({
   const disputed = row.status === "disputed";
   const current = row.businessDate === today;
   const showDispute = disputed && !recount;
+  const own = useOwnHandover(unit, row);
   return (
     <Card className="min-w-0 gap-3 p-4 wrap-anywhere">
       <h2 className="font-semibold">{row.holderName ?? m.cash_ref({ id: row.id })}</h2>
       <p>{formatDate(new Date(row.businessDate))}</p>
       {showDispute && <Dispute row={row} />}
       <fieldset disabled={write.busy} className="grid min-w-0 gap-4">
-        {actions.canAct && canCount(row, current) && (
+        {actions.canAct && canCount(row, current) && !own && (
           <BlindHandover
             disputed={disputed}
             recount={recount}
@@ -115,7 +123,7 @@ function Envelope({
         {showDispute && current && actions.canCorrect && !!row.correctionLines?.length && (
           <Correction lines={row.correctionLines} submit={write.submit} disabled={write.busy} />
         )}
-        {showDispute && actions.canResolve && (
+        {showDispute && actions.canResolve && !own && (
           <form
             className="grid gap-3"
             onSubmit={(e) => {

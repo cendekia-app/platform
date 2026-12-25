@@ -5,7 +5,6 @@ package postgres_test
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"os"
 	"sync"
 	"testing"
@@ -13,10 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"go.uber.org/fx"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/app"
-	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
@@ -50,10 +46,7 @@ func setup(t *testing.T) (*application.SchoolYears, *pgxpool.Pool) {
 func migrate(t *testing.T) (*pgxpool.Pool, *pgxpool.Pool) {
 	t.Helper()
 	d := pg.NewDatabase(t)
-	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 1}
-	if err := fx.New(app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), roster.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, roster.Module)
 	pc, err := pgxpool.ParseConfig(d.AppURL)
 	if err != nil {
 		t.Fatal(err)
