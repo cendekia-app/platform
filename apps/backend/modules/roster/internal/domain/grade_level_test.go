@@ -27,7 +27,8 @@ func TestDefaultGrades(t *testing.T) {
 		"sd": {"1", "2", "3", "4", "5", "6"}, "mi": {"1", "2", "3", "4", "5", "6"},
 		"smp": {"7", "8", "9"}, "mts": {"7", "8", "9"},
 		"sma": {"10", "11", "12"}, "ma": {"10", "11", "12"},
-		"smk":       {"10", "11", "12", "13"},
+		"smk":     {"10", "11", "12", "13"},
+		"mdt_ula": {"1", "2", "3", "4"}, "mdt_wustha": {"1", "2"}, "mdt_ulya": {"1", "2"},
 		"pesantren": nil, "unknown": nil,
 	}
 	for level, want := range cases {

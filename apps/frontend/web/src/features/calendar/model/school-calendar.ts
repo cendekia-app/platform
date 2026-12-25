@@ -1,8 +1,10 @@
 import type { SchoolEvent, SchoolYear } from "@cendekia/api-client/roster";
+import { formatHijriMonth } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { isDate, longDate, monthGrid, MONTHS, parts, shift } from "@cendekia/ui/lib/calendar";
 
 import { dateRanges } from "~/lib/day-ranges";
+import type { HijriOf } from "~/lib/hijri";
 
 /** What a line on the calendar is about. Only events are written here; the rest comes from where it is decided. */
 export type EntryKind = SchoolEvent["kind"] | "holiday" | "term";
@@ -92,6 +94,16 @@ export const monthSpan = (month: Month) => ({
   from: `${month}-01`,
   through: shift(`${moveMonth(month, 1)}-01`, { days: -1 }),
 });
+
+/** "Jumadil Akhir 1448 H dan Rajab 1448 H": the Hijri months a month touches, or nothing when none is shown. */
+export function hijriMonths(month: Month, hijriOf: HijriOf) {
+  const { from, through } = monthSpan(month);
+  const names = [from, through].flatMap((day) => {
+    const date = hijriOf(day);
+    return date ? [formatHijriMonth(date)] : [];
+  });
+  return [...new Set(names)].join(m.cal_hijri_and());
+}
 
 /** The weeks that show a month, Monday first, without a last week that holds none of its days. */
 export function weeksOf(month: Month) {

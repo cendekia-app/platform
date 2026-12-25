@@ -1,10 +1,10 @@
 // Package domain holds the organisation tree's rules.
 package domain
 
-// Levels are the unit levels built first (TK–SMA and their madrasah
-// equivalents). Other unit types follow later. The unit table's level CHECK
-// constraint lists the same values.
-var Levels = []string{"tk", "ra", "sd", "mi", "smp", "mts", "sma", "ma", "smk", "pesantren"}
+// Levels are the unit levels: TK to SMA with their madrasah equivalents,
+// pesantren, and the three levels of madrasah diniyah takmiliyah (0062). The
+// unit table's level CHECK constraint lists the same values.
+var Levels = []string{"tk", "ra", "sd", "mi", "smp", "mts", "sma", "ma", "smk", "pesantren", "mdt_ula", "mdt_wustha", "mdt_ulya"}
 
 // LevelInfo is what a client needs to show a level.
 type LevelInfo struct {
@@ -26,4 +26,7 @@ var LevelInfos = []LevelInfo{
 	{"ma", "MA", "kemenag"},
 	{"smk", "SMK", "kemendikdasmen"},
 	{"pesantren", "Pesantren", "kemenag"},
+	{"mdt_ula", "MDT Ula", "kemenag"},
+	{"mdt_wustha", "MDT Wustha", "kemenag"},
+	{"mdt_ulya", "MDT Ulya", "kemenag"},
 }

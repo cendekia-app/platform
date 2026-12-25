@@ -174,6 +174,12 @@ type Workforce interface {
 	StaffOn(ctx context.Context, on value.Date) ([]StaffInfo, error)
 }
 
+// Genders answers how students are recorded, for a dormitory that is for boys or for girls (0063).
+type Genders interface {
+	// Genders answers at most 500 students with male or female and leaves out one outside the scoped unit.
+	Genders(ctx context.Context, ids []StudentID) (map[StudentID]string, error)
+}
+
 // Graduation is one pupil's graduation decided by the unit's year rollover.
 type Graduation = application.Graduation
 

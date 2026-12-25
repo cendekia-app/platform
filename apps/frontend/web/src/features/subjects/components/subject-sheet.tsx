@@ -38,6 +38,7 @@ export function SubjectSheet({
       send={(_, form) => {
         const body = {
           name: formText(form, "name"),
+          nameArabic: formText(form, "nameArabic"),
           category: formText(form, "category") as SubjectCategory,
           reporting,
           position: Number(formText(form, "position")),
@@ -59,6 +60,20 @@ export function SubjectSheet({
               maxLength={100}
               placeholder={m.sub_name_example()}
               defaultValue={subject?.name}
+            />
+          </Field>
+          <Field
+            label={m.sub_name_arabic()}
+            hint={m.sub_name_arabic_hint()}
+            error={errors.nameArabic}
+            optional
+          >
+            <Input
+              name="nameArabic"
+              lang="ar"
+              dir="rtl"
+              maxLength={100}
+              defaultValue={subject?.nameArabic}
             />
           </Field>
           <div className="grid gap-5 sm:grid-cols-2">

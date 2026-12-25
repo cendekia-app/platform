@@ -1,5 +1,4 @@
 import type { PublishedPlan } from "@cendekia/api-client/billing";
-import { LEVELS, levelInfo } from "@cendekia/core/organization";
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -17,11 +16,9 @@ import {
   TrashIcon,
 } from "@phosphor-icons/react";
 
-import { type Draft, type DraftUnit, maxUnits, newUnit } from "../model/draft";
+import { type Draft, type DraftUnit, levelOptions, maxUnits, newUnit } from "../model/draft";
 import { EstimateCard } from "./estimate-card";
 import { StudentsInput } from "./students-input";
-
-const levelOptions = LEVELS.map((value) => ({ value, label: levelInfo(value).label }));
 
 /** Prices before anything else: how many students, which plan, what it costs. */
 export function EstimateStep({

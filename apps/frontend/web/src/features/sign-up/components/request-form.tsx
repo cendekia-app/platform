@@ -1,5 +1,4 @@
 import type { PublishedPlan, Signup } from "@cendekia/api-client/billing";
-import { LEVELS, levelInfo } from "@cendekia/core/organization";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
@@ -24,12 +23,19 @@ import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 
 import { signUpApi } from "../hooks/sign-up-api";
-import { type Draft, type DraftUnit, hasNsm, maxUnits, newUnit, requestOf } from "../model/draft";
+import {
+  type Draft,
+  type DraftUnit,
+  hasNsm,
+  levelOptions,
+  maxUnits,
+  newUnit,
+  requestOf,
+} from "../model/draft";
 import { needs } from "../model/needs";
 import { EstimateCard } from "./estimate-card";
 import { StudentsInput } from "./students-input";
 
-const levelOptions = LEVELS.map((value) => ({ value, label: levelInfo(value).label }));
 const typed = (form: FormData, name: string) => {
   const value = form.get(name);
   return typeof value === "string" ? value : "";

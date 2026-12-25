@@ -35,10 +35,11 @@ func (in *StartMatch) Resolve(_ huma.Context) []error {
 }
 
 type SubjectForm struct {
-	Name      string `json:"name" minLength:"2" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	Category  string `json:"category" enum:"general,religion,elective,local" maxLength:"8"`
-	Reporting string `json:"reporting" enum:"score,narrative" maxLength:"9" doc:"Whether a report shows a score or only a description."`
-	Position  int32  `json:"position" minimum:"1" maximum:"200" doc:"Place in reports."`
+	Name       string `json:"name" minLength:"2" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	NameArabic string `json:"nameArabic,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"The name in Arabic script, printed under the name on a report card."`
+	Category   string `json:"category" enum:"general,religion,elective,local" maxLength:"8"`
+	Reporting  string `json:"reporting" enum:"score,narrative" maxLength:"9" doc:"Whether a report shows a score or only a description."`
+	Position   int32  `json:"position" minimum:"1" maximum:"200" doc:"Place in reports."`
 }
 
 type NewSubject struct {
@@ -208,11 +209,11 @@ func version(match string) int32 {
 }
 
 func subjectBody(s domain.Subject) Subject {
-	return Subject{ID: s.ID, Code: s.Code, SubjectForm: SubjectForm{Name: s.Name, Category: s.Category, Reporting: s.Reporting, Position: s.Position}, Archived: s.Archived, Version: s.Version}
+	return Subject{ID: s.ID, Code: s.Code, SubjectForm: SubjectForm{Name: s.Name, NameArabic: s.NameArabic, Category: s.Category, Reporting: s.Reporting, Position: s.Position}, Archived: s.Archived, Version: s.Version}
 }
 
 func subjectOf(f SubjectForm) domain.Subject {
-	return domain.Subject{Name: f.Name, Category: f.Category, Reporting: f.Reporting, Position: f.Position}
+	return domain.Subject{Name: f.Name, NameArabic: f.NameArabic, Category: f.Category, Reporting: f.Reporting, Position: f.Position}
 }
 
 func subjects(rows []domain.Subject, err error) (*result[Subjects], error) {

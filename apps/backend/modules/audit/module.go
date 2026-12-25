@@ -171,6 +171,9 @@ func NewService(pool *pgxpool.Pool) Service {
 	administrationFields(fields)
 	libraryFields(fields)
 	hrFields(fields)
+	preschoolFields(fields)
+	tahfizhFields(fields)
+	boardingFields(fields)
 	communicationFields(fields)
 	peopleFields(fields)
 	rosterFields(fields)
@@ -321,6 +324,39 @@ func hrFields(fields map[string][]string) {
 		fields["hr.leave."+op] = []string{"status", "startsOn", "endsOn", "days"}
 	}
 	fields["hr.leave_rule.update"] = []string{"annualDays", "afterMonths"}
+}
+
+// preschoolFields keeps counts, days and ways; names of collectors, notes and observations stay out of the trail.
+func preschoolFields(fields map[string][]string) {
+	fields["preschool.arrival.create"] = []string{"pupils"}
+	fields["preschool.pickup.create"] = []string{"byGuardian"}
+	fields["preschool.gate_record.void"] = []string{"kind"}
+	fields["preschool.collector.create"] = []string{"firstDay", "lastDay", "via"}
+	fields["preschool.diary.update"] = []string{"day", "sent"}
+	fields["preschool.observation.create"] = []string{"aspects"}
+	fields["preschool.observation.update"] = []string{"aspects"}
+	fields["preschool.observation.discard"] = []string{"aspects"}
+}
+
+// tahfizhFields keeps counts, kinds and results; names of circles and notes stay out of the trail.
+func tahfizhFields(fields map[string][]string) {
+	fields["tahfizh.halaqah.create"] = []string{"pupils", "archived"}
+	fields["tahfizh.halaqah.update"] = []string{"pupils", "archived"}
+	fields["tahfizh.deposit.create"] = []string{"kind"}
+	fields["tahfizh.exam.create"] = []string{"passed"}
+	fields["tahfizh.goal.update"] = []string{"juz"}
+}
+
+// boardingFields keeps counts, kinds and who goes along; names, reasons and health data stay out of the trail.
+func boardingFields(fields map[string][]string) {
+	fields["boarding.dormitory.create"] = []string{"rooms", "archived"}
+	fields["boarding.dormitory.update"] = []string{"rooms", "archived"}
+	fields["boarding.resident.update"] = []string{"resident"}
+	fields["boarding.leave.create"] = []string{"kind", "company"}
+	for _, state := range []string{"approved", "refused", "cancelled", "outside", "returned"} {
+		fields["boarding.leave."+state] = []string{"kind"}
+	}
+	fields["boarding.health_keeper.update"] = []string{"keepers"}
 }
 
 // actor reads who acts from ctx: tenancy.ActorFrom, else the signed-in subject as staff. Console scope is a console

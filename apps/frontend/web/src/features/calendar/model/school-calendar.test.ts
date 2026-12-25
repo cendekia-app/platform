@@ -1,10 +1,13 @@
 import type { SchoolEvent, SchoolYear } from "@cendekia/api-client/roster";
 import { expect, it } from "vitest";
 
+import { hijriBy } from "~/lib/hijri";
+
 import {
   fromEvents,
   fromHolidays,
   fromYears,
+  hijriMonths,
   isMonth,
   monthSpan,
   monthTitle,
@@ -75,4 +78,11 @@ it("refuses a month that does not exist", () => {
     false,
     false,
   ]);
+});
+
+it("names the Hijri months a month touches", () => {
+  expect(hijriMonths("2026-12", hijriBy("official"))).toBe("Jumadil Akhir 1448 H dan Rajab 1448 H");
+  expect(hijriMonths("2026-12", hijriBy("hidden"))).toBe("");
+  // The list ends inside January 2028: only what is known shows.
+  expect(hijriMonths("2028-01", hijriBy("official"))).toBe("Syakban 1449 H");
 });

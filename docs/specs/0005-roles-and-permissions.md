@@ -615,6 +615,16 @@ These grants activate only with the requesting release and its feature and scope
 | `learning.plan.update` | Release v0.7.0, for 0041 | — | — | — | own | own | — | — | — | Own only |
 | `learning.assignment.read` | Release v0.7.0, for 0041 | — | — | — | own | own | Y | — | — | Classes in which they teach the subject |
 | `learning.assignment.update` | Release v0.7.0, for 0041 | — | — | — | own | own | — | — | — | Classes in which they teach the subject |
+| `preschool.gate_record.read` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads |
+| `preschool.gate_record.create` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads |
+| `preschool.gate_record.void` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads; same day |
+| `preschool.collector.read` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads; a guardian reads those of their own child (0060) |
+| `preschool.collector.create` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads, on the word of a verified guardian; a guardian for their own child (0060) |
+| `preschool.collector.withdraw` | Release v0.6.0, for 0060 | Y | — | — | own | — | Y | — | — | Class it leads; any verified guardian of the child (0060) |
+| `preschool.diary.read` | Release v0.6.0, for 0060 | — | — | — | own | — | Y | — | — | Class it leads; a guardian reads sent days of their own child (0060) |
+| `preschool.diary.update` | Release v0.6.0, for 0060 | — | — | — | own | — | — | — | — | Class it leads |
+| `preschool.observation.read` | Release v0.6.0, for 0060 | — | — | — | own | — | Y | — | — | Class it leads |
+| `preschool.observation.update` | Release v0.6.0, for 0060 | — | — | — | own | — | — | — | — | Class it leads; changes only their own |
 | `affairs.pupil.read` | Release v0.7.0, for 0042 | Y | — | — | Y | Y | Y | — | — | Names of classes and pupils, to choose from |
 | `affairs.policy.read` | Release v0.7.0, for 0042 | Y | — | — | Y | Y | Y | — | — | School rules |
 | `affairs.policy.update` | Release v0.7.0, for 0042 | Y | — | — | — | — | Y | — | — | School rules |
@@ -645,6 +655,29 @@ These grants activate only with the requesting release and its feature and scope
 | `administration.graduation.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Every pupil of the graduating classes |
 | `administration.graduation.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Decisions, marks and diploma numbers |
 | `administration.graduation.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Issues or reopens a graduation |
+| `tahfizh.halaqah.read` | Release v0.6.0, for 0061 | Y | — | — | own | own | Y | — | — | Circles they teach |
+| `tahfizh.halaqah.update` | Release v0.6.0, for 0061 | Y | — | — | — | — | Y | — | — | |
+| `tahfizh.progress.read` | Release v0.6.0, for 0061 | — | — | — | own | own | Y | — | — | Circles they teach; also the class it leads; a guardian and a student for their own record (0061) |
+| `tahfizh.progress.update` | Release v0.6.0, for 0061 | — | — | — | own | own | Y | — | — | Circles they teach |
+| `boarding.dormitory.read` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of; a guardian and a student for their own room (0063) |
+| `boarding.dormitory.update` | Release v0.6.0, for 0063 | Y | — | — | — | — | Y | — | — | |
+| `boarding.resident.update` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of |
+| `boarding.leave.read` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of; a guardian for their own child (0063) |
+| `boarding.leave.create` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of; a guardian for their own child (0063) |
+| `boarding.leave.update` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of |
+| `boarding.leave.cancel` | Release v0.6.0, for 0063 | Y | — | — | own | own | Y | — | — | Dormitories they take care of; a guardian for their own child (0063) |
+| `boarding.leave.approve` | Release v0.6.0, for 0063 | — | — | — | own | own | Y | — | — | Dormitories they take care of |
+| `boarding.health_keeper.read` | Release v0.6.0, for 0063 | — | — | — | — | — | Y | — | — | |
+| `boarding.health_keeper.update` | Release v0.6.0, for 0063 | — | — | — | — | — | Y | — | — | |
+| `boarding.health_record.read` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only; a guardian for their own child (0063) |
+| `boarding.health_record.update` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only |
+| `accounting.book.read` | Release v0.8.0, for 0053 | — | Y | — | — | — | Y | Y | — | Journal, ledgers, statements and budget |
+| `accounting.book.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Opens the books; accounts and funds |
+| `accounting.entry.create` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Records and cancels entries |
+| `accounting.month.close` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | After finance locked the month |
+| `accounting.month.reopen` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | The last closed month, with a reason |
+| `accounting.budget.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | While it is a draft |
+| `accounting.budget.approve` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | Approves a budget or opens it again |
 
 ## Contract
 

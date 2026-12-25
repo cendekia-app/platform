@@ -12,6 +12,7 @@ import {
 } from "@cendekia/api-client/notify";
 import { listMyUnits } from "@cendekia/api-client/org";
 import { getStaff } from "@cendekia/api-client/people";
+import { levelInfo } from "@cendekia/core/organization";
 
 import { allPages } from "~/api/all-pages";
 
@@ -147,7 +148,7 @@ export const authenticatedShell: ShellRepository = {
       units: memberships.map(({ unit }) => ({
         id: unit.id,
         name: unit.name,
-        level: unit.level.toUpperCase(),
+        level: levelInfo(unit.level).label,
       })),
       person: me.data.displayName ?? null,
       trial: null,

@@ -45,8 +45,8 @@ func TestPolicyChangesUnderMakerChecker(t *testing.T) {
 	principal, second := w.principal("kepala"), w.principal("wakil")
 
 	list := w.must(w.call(treasurer, "GET", "/setting/policies", ""), 200)["items"].([]any)
-	if len(list) != 21 {
-		t.Fatalf("listed %d keys, want finance's twelve, attendance's four, communication's four and people's one: %v", len(list), list)
+	if len(list) != 22 {
+		t.Fatalf("listed %d keys, want finance's twelve, attendance's four, communication's four, people's one and roster's one: %v", len(list), list)
 	}
 	policy := func(key string) map[string]any {
 		t.Helper()

@@ -41,6 +41,7 @@ Al = "Al"
 teh = "teh"
 mata = "mata"
 lokal = "lokal"
+profesional = "profesional"
 # Column abbreviations in permission matrices (treasurer) and diagram node IDs (worker).
 tre = "tre"
 WRK = "WRK"

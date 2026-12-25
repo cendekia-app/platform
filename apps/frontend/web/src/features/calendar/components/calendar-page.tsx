@@ -1,5 +1,5 @@
 import type { SchoolEvent } from "@cendekia/api-client/roster";
-import { formatIsoDate } from "@cendekia/i18n";
+import { formatHijri, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
@@ -17,10 +17,12 @@ import { toast } from "sonner";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { PageMessage } from "~/components/states/page-message";
+import { useHijri } from "~/hooks/use-hijri";
 import { useNow } from "~/hooks/use-now";
 
 import { eventsKey, useCalendar } from "../hooks/calendar-api";
 import {
+  hijriMonths,
   isMonth,
   monthOf,
   monthSpan,
@@ -66,6 +68,8 @@ function SchoolCalendar({ unit, can }: { unit: string; can: Can }) {
   const client = useQueryClient();
   const today = formatIsoDate(useNow());
   const { day, month, toMonth, toDay } = useShownDays(today);
+  const hijriOf = useHijri(unit);
+  const pickedHijri = day && hijriOf(day);
   const [open, setOpen] = useState<"new" | SchoolEvent>();
   const grid = weeksOf(month).flat();
   const calendar = useCalendar(unit, grid[0]!.date, grid.at(-1)!.date);
@@ -91,7 +95,7 @@ function SchoolCalendar({ unit, can }: { unit: string; can: Can }) {
       />
       <Block className="grid items-start gap-3 @4xl:grid-cols-[minmax(0,1fr)_20rem]">
         <Card>
-          <MonthBar month={month} onMove={toMonth} />
+          <MonthBar month={month} hijri={hijriMonths(month, hijriOf)} onMove={toMonth} />
           <div className="@container px-2 pb-2 sm:px-4 sm:pb-4">
             <MonthGrid
               month={month}
@@ -99,6 +103,7 @@ function SchoolCalendar({ unit, can }: { unit: string; can: Can }) {
               weekdays={calendar.data?.weekdays ?? []}
               today={today}
               picked={day}
+              hijriOf={hijriOf}
               onPick={(date) => toDay(date === day ? null : date)}
             />
           </div>
@@ -107,6 +112,11 @@ function SchoolCalendar({ unit, can }: { unit: string; can: Can }) {
           <div className="flex min-h-14 items-center gap-2 border-b px-4 py-2">
             <h2 aria-live="polite" className="flex-1 font-semibold">
               {day ? longDate(day) : monthTitle(month)}
+              {pickedHijri && (
+                <span className="block text-sm font-normal text-muted-foreground">
+                  {formatHijri(pickedHijri)}
+                </span>
+              )}
             </h2>
             {day && (
               <Button variant="ghost" onClick={() => toDay(null)}>
@@ -169,11 +179,21 @@ function SchoolCalendar({ unit, can }: { unit: string; can: Can }) {
   );
 }
 
-function MonthBar({ month, onMove }: { month: Month; onMove: (month: Month | null) => void }) {
+function MonthBar({
+  month,
+  hijri,
+  onMove,
+}: {
+  month: Month;
+  /** The Hijri months it touches, empty when the school shows none. */
+  hijri: string;
+  onMove: (month: Month | null) => void;
+}) {
   return (
     <div className="flex items-center gap-1 p-4">
       <h2 aria-live="polite" className="flex-1 text-lg font-semibold">
         {monthTitle(month)}
+        {hijri && <span className="block text-sm font-normal text-muted-foreground">{hijri}</span>}
       </h2>
       <Button onClick={() => onMove(null)}>{m.cal_today()}</Button>
       <Button

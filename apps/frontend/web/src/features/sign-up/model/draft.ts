@@ -1,7 +1,7 @@
-import type {
-  Signup,
-  SignupRequest,
-  SignupRequestModulesItem,
+import {
+  type Signup,
+  type SignupRequest,
+  type SignupRequestModulesItem,
   SignupUnitLevel,
 } from "@cendekia/api-client/billing";
 import { levelInfo } from "@cendekia/core/organization";
@@ -28,6 +28,12 @@ export type Draft = {
 };
 
 export const maxUnits = 10;
+
+/** What a school can sign up as. The contract decides: a level that joins the product later is not on sale by itself. */
+export const levelOptions = Object.values(SignupUnitLevel).map((value) => ({
+  value,
+  label: levelInfo(value).label,
+}));
 const place = "cendekia.sign-up";
 
 export const newUnit = (): DraftUnit => ({

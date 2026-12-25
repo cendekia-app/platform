@@ -1,7 +1,10 @@
+import { formatHijri } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { longDate, parts, shift, WEEKDAYS, weekday } from "@cendekia/ui/lib/calendar";
 import { cn } from "@cendekia/ui/lib/utils";
 import { type KeyboardEvent, useRef } from "react";
+
+import type { HijriOf } from "~/lib/hijri";
 
 import { weeksOf, within, type Entry, type Month } from "../model/school-calendar";
 import { kindLook } from "./entry-kind";
@@ -16,6 +19,7 @@ export function MonthGrid({
   weekdays,
   today,
   picked,
+  hijriOf,
   onPick,
 }: {
   month: Month;
@@ -24,6 +28,7 @@ export function MonthGrid({
   weekdays: readonly number[];
   today: string;
   picked: string | null;
+  hijriOf: HijriOf;
   onPick: (day: string) => void;
 }) {
   const table = useRef<HTMLTableElement>(null);
@@ -60,6 +65,7 @@ export function MonthGrid({
                   schoolDay={!weekdays.length || weekdays.includes(weekday(date) + 1)}
                   today={date === today}
                   picked={date === picked}
+                  hijri={hijriOf(date)}
                   tabIndex={date === entrance ? 0 : -1}
                   onKeyDown={(event) => move(event, date)}
                   onClick={() => onPick(date)}
@@ -80,6 +86,7 @@ function Day({
   schoolDay,
   today,
   picked,
+  hijri,
   ...button
 }: {
   date: string;
@@ -88,21 +95,19 @@ function Day({
   schoolDay: boolean;
   today: boolean;
   picked: boolean;
+  hijri: ReturnType<HijriOf>;
   tabIndex: number;
   onKeyDown: (event: KeyboardEvent) => void;
   onClick: () => void;
 }) {
   const off = entries.some(({ kind }) => kind === "holiday");
   const over = entries.length - LINES;
+  const name = [longDate(date), hijri && formatHijri(hijri)].filter(Boolean).join(", ");
   return (
     <button
       type="button"
       data-day={date}
-      aria-label={
-        entries.length
-          ? m.cal_day_label({ date: longDate(date), count: entries.length })
-          : longDate(date)
-      }
+      aria-label={entries.length ? m.cal_day_label({ date: name, count: entries.length }) : name}
       aria-current={today ? "date" : undefined}
       aria-pressed={picked}
       className={cn(
@@ -114,14 +119,21 @@ function Day({
     >
       <span
         className={cn(
-          "grid size-7 place-items-center rounded-full text-sm tabular",
-          !schoolDay && "text-muted-foreground",
-          off && "font-medium text-destructive-ink",
+          "flex items-center justify-between gap-1 @max-lg:flex-col @max-lg:gap-0",
           faded && "opacity-45",
-          today && "bg-primary font-semibold text-primary-foreground opacity-100",
         )}
       >
-        {parts(date).d}
+        <span
+          className={cn(
+            "grid size-7 place-items-center rounded-full text-sm tabular",
+            !schoolDay && "text-muted-foreground",
+            off && "font-medium text-destructive-ink",
+            today && "bg-primary font-semibold text-primary-foreground",
+          )}
+        >
+          {parts(date).d}
+        </span>
+        {hijri && <HijriDay day={hijri.day} />}
       </span>
       <span aria-hidden className={cn("flex gap-0.5 @lg:hidden", faded && "opacity-45")}>
         {entries.slice(0, LINES).map(({ key, kind }) => (
@@ -149,3 +161,8 @@ function Day({
     </button>
   );
 }
+
+/** The day of the Hijri month, small beside the day people plan by. */
+const HijriDay = ({ day }: { day: number }) => (
+  <span className="text-xs leading-none text-muted-foreground tabular">{day}</span>
+);

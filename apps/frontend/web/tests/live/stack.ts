@@ -12,6 +12,14 @@ export interface School {
   >;
   /** Two units of another foundation whose school year ended yesterday, one per screen width. */
   closing: [string, string];
+  /** A kindergarten of its own foundation, with the classes TK A and TK B. */
+  preschool: string;
+  /** An MI of its own foundation, with the classes MI 5 and MI 6. */
+  madrasah: string;
+  /** An MDT Ula of its own foundation, with the classes Ula 1 and Ula 2. */
+  diniyah: string;
+  /** A pesantren of its own foundation, with the classes Wustha 1 and Wustha 2 and no dormitory. */
+  pesantren: string;
   guardianPin: string;
 }
 
@@ -35,7 +43,26 @@ export type Role =
   | "second_student"
   | "applicant"
   | "second_applicant"
-  | "visitor";
+  | "visitor"
+  | "tk_operator"
+  | "tk_teacher"
+  | "tk_guardian"
+  | "tk_second_guardian"
+  | "mi_operator"
+  | "mi_teacher"
+  | "mi_guardian"
+  | "mi_second_guardian"
+  | "mdt_operator"
+  | "mdt_teacher"
+  | "mdt_principal"
+  | "mdt_guardian"
+  | "mdt_second_guardian"
+  | "psn_operator"
+  | "psn_caretaker"
+  | "psn_keeper"
+  | "psn_principal"
+  | "psn_guardian"
+  | "psn_second_guardian";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

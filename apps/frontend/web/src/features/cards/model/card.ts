@@ -1,5 +1,4 @@
 import type { IdentityCard } from "@cendekia/api-client/people";
-import type { SchoolYear } from "@cendekia/api-client/roster";
 import { m } from "@cendekia/i18n/messages";
 
 export type HolderKind = IdentityCard["holderKind"];
@@ -39,12 +38,3 @@ export const cardState = (card?: IdentityCard) => {
       }
     : { tone: "success" as const, label: m.card_active() };
 };
-
-/** The semester that is on, or the first of the running year. */
-export function currentSemester(years: readonly SchoolYear[], today: string) {
-  const year = years.find(({ status }) => status === "active");
-  const semester =
-    year?.semesters.find(({ startsOn, endsOn }) => startsOn <= today && today <= endsOn) ??
-    year?.semesters[0];
-  return year && semester ? { yearId: year.id, semesterId: semester.id } : undefined;
-}

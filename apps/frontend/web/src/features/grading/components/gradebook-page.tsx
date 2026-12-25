@@ -3,6 +3,7 @@ import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { parseAsString, useQueryStates } from "nuqs";
+import type { ReactNode } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
@@ -26,12 +27,15 @@ export function GradebookPage({
   unit: scope,
   teaches,
   can,
+  beside,
   onPlan,
 }: {
   unit: string | null;
   /** Whether the person fills in scores themselves. */
   teaches: boolean;
   can: ScoreAccess;
+  /** What another module knows of a pupil in a semester, shown beside a narrative. */
+  beside?: BesideIn;
   /** Opens who teaches what, for those who may set it. */
   onPlan?: () => void;
 }) {
@@ -63,6 +67,7 @@ export function GradebookPage({
           unit={unit}
           teaches={teaches}
           can={can}
+          beside={beside}
           asked={{ semester, rombel, mapel }}
           onGo={(next) => void ask(next)}
           onDirty={page.hold}
@@ -75,12 +80,14 @@ export function GradebookPage({
   );
 }
 
+type BesideIn = (unit: string, pupil: string, semester: string) => ReactNode;
 type Asked = { semester: string | null; rombel: string | null; mapel: string | null };
 
 function Scores({
   unit,
   teaches,
   can,
+  beside,
   asked,
   onGo,
   onDirty,
@@ -89,6 +96,7 @@ function Scores({
   unit: string;
   teaches: boolean;
   can: ScoreAccess;
+  beside?: BesideIn;
   asked: Asked;
   onGo: (next: Partial<Asked>) => void;
   onDirty: (dirty: boolean) => void;
@@ -103,6 +111,7 @@ function Scores({
         semester={semester}
         teaching={asked.mapel}
         can={can}
+        beside={beside && ((pupil) => beside(unit, pupil, semester.id))}
         onDirty={onDirty}
         onBack={() => onGo({ mapel: null })}
       />

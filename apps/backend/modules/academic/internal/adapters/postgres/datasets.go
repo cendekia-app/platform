@@ -9,7 +9,7 @@ func Datasets() []export.Dataset {
 	return []export.Dataset{
 		{
 			Name: "mata-pelajaran", Title: "Mata pelajaran", Tables: []string{"academic.subject"},
-			SQL: `SELECT id AS "ID mapel", code AS "Kode", name AS "Nama", category AS "Kelompok", reporting AS "Penulisan di rapor", position AS "Urutan", archived_at AS "Diarsipkan pada"
+			SQL: `SELECT id AS "ID mapel", code AS "Kode", name AS "Nama", name_ar AS "Nama Arab", category AS "Kelompok", reporting AS "Penulisan di rapor", position AS "Urutan", archived_at AS "Diarsipkan pada"
 FROM academic.subject WHERE unit_id = tenancy.current_unit() ORDER BY position, id`,
 		},
 		{

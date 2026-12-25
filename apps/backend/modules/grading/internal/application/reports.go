@@ -34,6 +34,8 @@ type ReportSheet struct {
 	Books  []BookLine
 	Pupils []ReportPupil
 	Mine   bool
+	// Diniyah asks for the three words of an MDT report book (0062).
+	Diniyah bool
 }
 
 func reportOf(reports map[value.ID]d.Report, class, semester value.ID) d.Report {
@@ -129,6 +131,7 @@ func (s *Service) class(ctx context.Context, class, semester value.ID, permissio
 	if w.head, err = s.School.Letterhead(ctx, term.On); err != nil {
 		return w, err
 	}
+	w.sheet.Diniyah = d.Diniyah(w.head.Level)
 	if h := c.Homeroom; h != nil {
 		names, err := s.School.StaffNames(ctx, []value.ID{*h})
 		if err != nil {
@@ -294,7 +297,7 @@ func (s *Service) SubmitReport(ctx context.Context, class, semester value.ID, ve
 		}
 		short := &d.IncompleteError{Subjects: sheet.Subjects - sheet.HandedIn}
 		for _, p := range sheet.Pupils {
-			if !p.Entry.Counted() {
+			if !p.Entry.Counted() || sheet.Diniyah && !p.Entry.Given() {
 				short.Pupils++
 			}
 		}
@@ -370,6 +373,30 @@ func equal(a, b d.CardContent) (bool, error) {
 	return bytes.Equal(x, y), nil
 }
 
+// cardSubjects is one subject as it stands on the card of each pupil of a class.
+func cardSubjects(line BookLine, pupils []Row, diniyah bool) []d.CardSubject {
+	finals, out := make([]*int32, len(pupils)), make([]d.CardSubject, len(pupils))
+	for i, row := range pupils {
+		text := row.Text
+		if text == "" {
+			text = row.Composed
+		}
+		finals[i] = row.Final
+		out[i] = d.CardSubject{Name: line.Teaching.Subject, NameArabic: line.Teaching.SubjectArabic, Category: line.Teaching.Category, Reporting: line.Teaching.Reporting, Score: row.Final, Description: text}
+	}
+	if !diniyah {
+		return out
+	}
+	average := d.ClassAverage(finals)
+	for i, final := range finals {
+		out[i].ClassAverage = average
+		if final != nil {
+			out[i].Letter = d.Letter(*final, line.Book.Plan.Passing)
+		}
+	}
+	return out
+}
+
 // compose builds the card of every pupil from the scores and entries as they stand.
 func (w *classWork) compose(ctx context.Context, tx Session) ([]d.Card, error) {
 	sheet, head := &w.sheet, w.head
@@ -383,23 +410,23 @@ func (w *classWork) compose(ctx context.Context, tx Session) ([]d.Card, error) {
 			}
 		}
 		all, _ := rows(w.teaching[i], line.Book, w.pupils, r)
-		for n, row := range all {
-			text := row.Text
-			if text == "" {
-				text = row.Composed
-			}
-			subjects[n] = append(subjects[n], d.CardSubject{Name: line.Teaching.Subject, Category: line.Teaching.Category, Reporting: line.Teaching.Reporting, Score: row.Final, Description: text})
+		for n, subject := range cardSubjects(line, all, sheet.Diniyah) {
+			subjects[n] = append(subjects[n], subject)
 		}
 	}
 	cards := make([]d.Card, len(w.pupils))
 	for i, p := range sheet.Pupils {
 		e := p.Entry
+		if !sheet.Diniyah {
+			e.Manners = d.Manners{}
+		}
 		cards[i] = d.Card{Student: p.Pupil.ID, Semester: sheet.Term.ID, Class: sheet.Class.ID, Content: d.CardContent{
 			SchoolName: head.Name, SchoolNumber: head.Number, Address: head.Address, Place: head.Place, Principal: head.Principal, PrincipalID: head.PrincipalID, Homeroom: w.homeroom, HomeroomID: w.homeroomID,
 			Name: p.Pupil.Name, NIS: p.Pupil.NIS, NISN: p.Pupil.NISN,
 			ClassName: sheet.Class.Name, Phase: d.Phase(head.Level, sheet.Class.Grade), SchoolYear: sheet.Term.YearName, Semester: sheet.Term.Number,
 			Subjects: append([]d.CardSubject{}, subjects[i]...), Cocurricular: e.Cocurricular, Activities: append([]d.Activity{}, e.Activities...),
 			Sick: count(e.Sick), Excused: count(e.Excused), Unexcused: count(e.Unexcused), Note: e.Note, Height: d.Tenths(e.Height), Weight: d.Tenths(e.Weight),
+			Diniyah: sheet.Diniyah, Manners: e.Manners,
 		}}
 	}
 	return cards, nil
