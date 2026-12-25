@@ -7,12 +7,13 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormDialog } from "~/components/forms/form-sheet";
+import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
 import { shortPlainDay } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
+import { workModes } from "~/lib/vocational";
 
 import { keys, vocationalApi } from "../hooks/vocational-api";
-import { pickedFrom } from "../model/picked";
+import { namesOf, pickedFrom } from "../model/picked";
 import { openPartners } from "../model/standing";
 import { PupilsField, sendPupils } from "./pupils-field";
 import { TermsFields, termsOf } from "./terms-fields";
@@ -35,27 +36,14 @@ export function PlaceSheet({
     queryKey: keys.partners(unit),
     queryFn: () => vocationalApi.partners(unit),
   });
+  const staff = useQuery({ queryKey: keys.staff(unit), queryFn: () => vocationalApi.staff(unit) });
   const open = openPartners(partners.data?.items ?? [], today);
-  return (
-    <FormDialog
-      title={m.voc_place()}
-      submit={m.voc_place()}
-      wide
-      send={(_, form) =>
-        sendPupils(picked, (studentIds) =>
-          vocationalApi.place(unit, {
-            ...termsOf(form),
-            partnerId: formText(form, "partnerId"),
-            starts,
-            ends: formText(form, "ends"),
-            studentIds,
-          }),
-        )
-      }
-      onSaved={onSaved}
-      onClose={onClose}
-    >
-      {(errors, changed) => (
+  const steps: FormStep[] = [
+    {
+      key: "partner",
+      label: m.voc_step_partner(),
+      missing: () => (open.length === 0 ? m.voc_partner_first() : undefined),
+      fields: (errors, changed) => (
         <>
           <ListState
             query={partners}
@@ -106,16 +94,67 @@ export function PlaceSheet({
               />
             </Field>
           </div>
-          <TermsFields unit={unit} errors={errors} onChange={changed} />
-          <PupilsField
-            {...{ unit, today, picked }}
-            onPick={(next) => {
-              pick(next);
-              changed();
-            }}
-          />
         </>
-      )}
-    </FormDialog>
+      ),
+    },
+    {
+      key: "terms",
+      label: m.voc_step_guides(),
+      fields: (errors, changed) => <TermsFields unit={unit} errors={errors} onChange={changed} />,
+    },
+    {
+      key: "pupils",
+      label: m.lvo_pupil(),
+      missing: () => (picked.ids.length === 0 ? m.aff_choose_some() : undefined),
+      fields: (_, changed) => (
+        <PupilsField
+          {...{ unit, today, picked }}
+          onPick={(next) => {
+            pick(next);
+            changed();
+          }}
+        />
+      ),
+    },
+  ];
+  return (
+    <StepDialog
+      title={m.voc_place()}
+      submit={m.voc_place()}
+      steps={steps}
+      review={(form) => {
+        const { supervisorId, mentor, mode } = termsOf(form);
+        return [
+          {
+            label: m.voc_partner(),
+            value: open.find(({ id }) => id === formText(form, "partnerId"))?.name,
+          },
+          {
+            label: m.voc_period(),
+            value: `${shortPlainDay(starts)} – ${shortPlainDay(formText(form, "ends"))}`,
+          },
+          {
+            label: m.voc_supervisor(),
+            value: staff.data?.find(({ id }) => id === supervisorId)?.fullName,
+          },
+          { label: m.pkl_mentor(), value: mentor },
+          { label: m.pkl_mode(), value: workModes[mode]() },
+          { label: m.lvo_pupil(), value: namesOf(picked) },
+        ];
+      }}
+      send={(_, form) =>
+        sendPupils(picked, (studentIds) =>
+          vocationalApi.place(unit, {
+            ...termsOf(form),
+            partnerId: formText(form, "partnerId"),
+            starts,
+            ends: formText(form, "ends"),
+            studentIds,
+          }),
+        )
+      }
+      onSaved={onSaved}
+      onClose={onClose}
+    />
   );
 }

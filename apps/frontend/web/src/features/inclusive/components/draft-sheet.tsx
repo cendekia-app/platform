@@ -6,7 +6,8 @@ import { SearchSelect } from "@cendekia/ui/components/search-select";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormDialog } from "~/components/forms/form-sheet";
+import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
+import { shortPlainDay } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
 import { addDays } from "~/lib/week";
 
@@ -38,22 +39,11 @@ export function DraftSheet({
   const [goals, setGoals] = useState(start.goals);
   const [helps, setHelps] = useState(start.helps);
   const [begins, setBegins] = useState(start.begins);
-  return (
-    <FormDialog
-      wide
-      title={known?.draft ? m.inc_change() : m.inc_new()}
-      description={known?.student.name ?? m.inc_new_hint()}
-      submit={m.inc_save()}
-      send={async (_, form) => {
-        const student = known?.student.id ?? formText(form, "studentId");
-        const draft = draftOf(form, goals, helps);
-        await inclusiveApi.save(unit, student, known?.draft?.version ?? 0, draft);
-        return student;
-      }}
-      onSaved={onSaved}
-      onClose={onClose}
-    >
-      {(errors, changed) => (
+  const steps: FormStep[] = [
+    {
+      key: "needs",
+      label: m.inc_step_needs(),
+      fields: (errors, changed) => (
         <>
           {"pupils" in subject && (
             <Field label={m.lvo_pupil()} error={errors.studentId}>
@@ -104,6 +94,14 @@ export function DraftSheet({
               defaultValue={start.needs}
             />
           </Field>
+        </>
+      ),
+    },
+    {
+      key: "goals",
+      label: m.lpl_goals(),
+      fields: (_, changed) => (
+        <>
           <GoalFields
             rows={goals}
             onChange={(next) => {
@@ -111,6 +109,14 @@ export function DraftSheet({
               changed();
             }}
           />
+        </>
+      ),
+    },
+    {
+      key: "helps",
+      label: m.inc_step_helps(),
+      fields: (errors, changed) => (
+        <>
           <HelpFields
             rows={helps}
             onChange={(next) => {
@@ -144,7 +150,43 @@ export function DraftSheet({
             </Field>
           </div>
         </>
-      )}
-    </FormDialog>
+      ),
+    },
+  ];
+  return (
+    <StepDialog
+      title={known?.draft ? m.inc_change() : m.inc_new()}
+      description={known?.student.name ?? m.inc_new_hint()}
+      submit={m.inc_save()}
+      steps={steps}
+      review={(form) => {
+        const draft = draftOf(form, goals, helps);
+        const pupil =
+          known?.student.name ??
+          ("pupils" in subject &&
+            subject.pupils.find(({ studentId }) => studentId === formText(form, "studentId"))
+              ?.studentName);
+        return [
+          { label: m.lvo_pupil(), value: pupil },
+          { label: m.lpl_assessed(), value: shortPlainDay(draft.assessedOn) },
+          { label: m.lpl_needs(), value: draft.needs || "–" },
+          { label: m.lpl_goals(), value: draft.goals.map(({ aim }) => aim).join("; ") || "–" },
+          {
+            label: m.lpl_helps(),
+            value: draft.accommodations.map(({ detail }) => detail).join("; ") || "–",
+          },
+          { label: m.lpl_begins(), value: shortPlainDay(draft.begins) },
+          { label: m.lpl_review(), value: shortPlainDay(draft.review) },
+        ];
+      }}
+      send={async (_, form) => {
+        const student = known?.student.id ?? formText(form, "studentId");
+        const draft = draftOf(form, goals, helps);
+        await inclusiveApi.save(unit, student, known?.draft?.version ?? 0, draft);
+        return student;
+      }}
+      onSaved={onSaved}
+      onClose={onClose}
+    />
   );
 }

@@ -6,12 +6,13 @@ import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
-import { FormDialog } from "~/components/forms/form-sheet";
+import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
+import { shortPlainDay } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
 import { testPatterns } from "~/lib/vocational";
 
 import { vocationalApi } from "../hooks/vocational-api";
-import { pickedFrom } from "../model/picked";
+import { namesOf, pickedFrom } from "../model/picked";
 import { PupilsField, sendPupils } from "./pupils-field";
 
 const patterns = Object.entries(testPatterns).map(([value, label]) => ({ value, label: label() }));
@@ -31,32 +32,11 @@ export function TestSheet({
   onClose: () => void;
 }) {
   const [picked, pick] = useState(() => pickedFrom(test?.sitters));
-  return (
-    <FormDialog
-      title={test ? m.voc_test_change() : m.voc_test_add()}
-      submit={m.voc_test_save()}
-      wide
-      send={(_, form) =>
-        sendPupils(picked, (studentIds) =>
-          vocationalApi.saveTest(
-            unit,
-            {
-              scheme: formText(form, "scheme"),
-              pattern: formText(form, "pattern") as CompetencyTestPattern,
-              body: formText(form, "body"),
-              examiner: formText(form, "examiner"),
-              place: formText(form, "place"),
-              on: formText(form, "on"),
-              studentIds,
-            },
-            test,
-          ),
-        )
-      }
-      onSaved={onSaved}
-      onClose={onClose}
-    >
-      {(errors, changed) => (
+  const steps: FormStep[] = [
+    {
+      key: "test",
+      label: m.voc_test(),
+      fields: (errors, changed) => (
         <>
           <Field label={m.voc_scheme()} error={errors.scheme}>
             <Input
@@ -109,15 +89,62 @@ export function TestSheet({
           <Field label={m.pkl_test_place()} error={errors.place}>
             <Input name="place" maxLength={160} defaultValue={test?.place} />
           </Field>
-          <PupilsField
-            {...{ unit, today, picked }}
-            onPick={(next) => {
-              pick(next);
-              changed();
-            }}
-          />
         </>
-      )}
-    </FormDialog>
+      ),
+    },
+    {
+      key: "sitters",
+      label: m.voc_sitters(),
+      missing: () => (picked.ids.length === 0 ? m.aff_choose_some() : undefined),
+      fields: (_, changed) => (
+        <PupilsField
+          {...{ unit, today, picked }}
+          onPick={(next) => {
+            pick(next);
+            changed();
+          }}
+        />
+      ),
+    },
+  ];
+  return (
+    <StepDialog
+      title={test ? m.voc_test_change() : m.voc_test_add()}
+      submit={m.voc_test_save()}
+      steps={steps}
+      review={(form) => [
+        { label: m.voc_scheme(), value: formText(form, "scheme") },
+        {
+          label: m.pkl_pattern(),
+          value: testPatterns[formText(form, "pattern") as CompetencyTestPattern](),
+        },
+        { label: m.voc_test_day(), value: shortPlainDay(formText(form, "on")) },
+        { label: m.pkl_test_body(), value: formText(form, "body") },
+        { label: m.voc_examiner(), value: formText(form, "examiner") },
+        ...(formText(form, "place")
+          ? [{ label: m.pkl_test_place(), value: formText(form, "place") }]
+          : []),
+        { label: m.voc_sitters(), value: namesOf(picked) },
+      ]}
+      send={(_, form) =>
+        sendPupils(picked, (studentIds) =>
+          vocationalApi.saveTest(
+            unit,
+            {
+              scheme: formText(form, "scheme"),
+              pattern: formText(form, "pattern") as CompetencyTestPattern,
+              body: formText(form, "body"),
+              examiner: formText(form, "examiner"),
+              place: formText(form, "place"),
+              on: formText(form, "on"),
+              studentIds,
+            },
+            test,
+          ),
+        )
+      }
+      onSaved={onSaved}
+      onClose={onClose}
+    />
   );
 }

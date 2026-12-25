@@ -23,6 +23,9 @@ export const pickMore = (
   ]),
 });
 
+/** Everybody picked, for the last look before sending. */
+export const namesOf = ({ ids, names }: Picked) => ids.map((id) => names.get(id)).join(", ");
+
 /** The server refuses a list by the place of one pupil in it; a person needs the name. */
 export function refusedPupil(
   { errors, title }: Pick<ApiError, "errors" | "title">,

@@ -26,7 +26,14 @@ export function StepTrail({
         const now = i === current;
         const reachable = i <= current;
         return (
-          <li key={s.key} className="flex min-w-0 flex-1 items-center gap-2 last:flex-none">
+          <li
+            key={s.key}
+            // The step at hand takes the width of its name first; the others share what is left.
+            className={cn(
+              "flex min-w-0 items-center gap-2 last:flex-none",
+              now ? "flex-auto" : "flex-1",
+            )}
+          >
             <button
               type="button"
               disabled={!reachable}

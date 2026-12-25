@@ -115,10 +115,14 @@ for (const { width, group, guardian: guardianRole, student: studentRole } of jou
       await find(office, "Mitra", partner);
       await pickDay(office, "Hari pertama", "today");
       await pickDay(office, "Hari terakhir", "today");
+      await send(office, "Lanjut");
       await find(office, "Guru pembimbing", "Agus");
       await dialog(office).getByLabel("Pembimbing dari mitra").fill("Joko Contoh");
+      await send(office, "Lanjut");
       await tick(office, group, names);
       await look?.();
+      await send(office, "Lanjut");
+      for (const name of names) await expect(dialog(office)).toContainText(name);
       await send(office, "Tempatkan murid");
     };
     await place([child.name, friend.name], () => look(office, "tempatkan-murid", true));
@@ -128,7 +132,8 @@ for (const { width, group, guardian: guardianRole, student: studentRole } of jou
       `${child.name}: Murid ini sudah punya tempat PKL`,
     );
     await shot(office, "sudah-ditempatkan");
-    await send(office, "Batal");
+    await dialog(office).press("Escape");
+    await office.getByRole("alertdialog").getByRole("button", { name: "Buang isian" }).click();
     await look(office, "pkl", true);
 
     // The friend changes places: the office cancels, and the reason stays.
@@ -209,8 +214,10 @@ for (const { width, group, guardian: guardianRole, student: studentRole } of jou
     await pickDay(office, "Tanggal uji", "today");
     await dialog(office).getByLabel("Lembaga penguji").fill("LSP Contoh Otomotif");
     await dialog(office).getByLabel("Penguji", { exact: true }).fill("Dewi Contoh");
+    await send(office, "Lanjut");
     await tick(office, group, [child.name, friend.name]);
     await look(office, "rencanakan-uji", true);
+    await send(office, "Lanjut");
     await send(office, "Simpan rencana");
     await expect(main(office)).toContainText("Perlu hasil");
     const result = (name: string, outcome: string) =>
