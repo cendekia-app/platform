@@ -12,7 +12,7 @@ import { Link } from "@tanstack/react-router";
 
 import { checkText } from "../model/checks";
 
-const inClasses: RolloverCheck["code"][] = new Set([
+const inClasses = new Set<RolloverCheck["code"]>([
   "teacher_invalid",
   "over_capacity",
   "class_invalid",
