@@ -6,6 +6,7 @@ import { AbsenceAlert } from "./absence-alert";
 import { ChildAnnouncements } from "./child-announcements";
 import { ChildAttendance } from "./child-attendance";
 import { ChildBoarding } from "./child-boarding";
+import { ChildCourses } from "./child-courses";
 import { ChildDiary } from "./child-diary";
 import { ChildHealth } from "./child-health";
 import { ChildLearningPlans } from "./child-learning-plans";
@@ -48,6 +49,7 @@ export function ChildPage({ child }: { child: MyChild }) {
       <ChildBoarding child={child.id} self={child.self} />
       {!child.self && <ChildHealth child={child.id} />}
       {!child.self && <ChildLearningPlans child={child.id} />}
+      <ChildCourses child={child.id} />
       <ChildMemorisation child={child.id} />
       <ChildReportCards child={child.id} />
       <ChildAnnouncements child={child.id} />

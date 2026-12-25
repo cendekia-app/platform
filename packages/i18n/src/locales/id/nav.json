@@ -292,5 +292,9 @@
   "nav_work": "Kerja",
   "nav_fee_contributions": "Sumbangan",
   "nav_fee_cash": "Kas Biaya Sekolah",
-  "nav_payouts": "Pembagian Tabungan"
+  "nav_payouts": "Pembagian Tabungan",
+  "nav_course": "Kursus",
+  "nav_course_cohorts": "Kelompok Belajar",
+  "nav_course_programmes": "Program",
+  "nav_course_sessions": "Sesi"
 }

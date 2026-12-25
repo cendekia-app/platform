@@ -20,6 +20,7 @@ import {
   openChildAnnouncement,
   sendTeacherMessage,
 } from "@cendekia/api-client/communication";
+import { listChildCourses } from "@cendekia/api-client/course";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
 import {
@@ -220,6 +221,17 @@ export const childLearningPlansQuery = (child: string) =>
 
 export const answerLearningPlan = (child: string, plan: string, answer: ChildPlanAnswer) =>
   answerChildPlan(plan, answer, about(child));
+
+export const childCoursesQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "courses"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildCourses(about(child));
+        if (result.status !== 200) throw new Error("listChildCourses");
+        return result.data.items.length > 0 ? result.data : { absent: "" };
+      }),
+  });
 
 export const childReportCardsQuery = (child: string) =>
   queryOptions({

@@ -20,6 +20,7 @@ import {
   openChildAnnouncement,
   sendTeacherMessage,
 } from "@cendekia/api-client/communication";
+import { listChildCourses } from "@cendekia/api-client/course";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
 import { answerChildPlan, listChildPlans } from "@cendekia/api-client/inclusive";
@@ -55,6 +56,9 @@ vi.mock("@cendekia/api-client/communication", () => ({
   markTeacherMessagesSeen: vi.fn<typeof markTeacherMessagesSeen>(),
   openChildAnnouncement: vi.fn<typeof openChildAnnouncement>(),
   sendTeacherMessage: vi.fn<typeof sendTeacherMessage>(),
+}));
+vi.mock("@cendekia/api-client/course", () => ({
+  listChildCourses: vi.fn<typeof listChildCourses>(),
 }));
 vi.mock("@cendekia/api-client/finance", () => ({
   getChildSavings: vi.fn<typeof getChildSavings>(),
@@ -140,6 +144,9 @@ beforeEach(() => {
   const noBoarding = new ApiError(403, "Layanan asrama belum dibuka untuk sekolah ini");
   vi.mocked(listChildPlans).mockRejectedValue(
     new ApiError(403, "Layanan inklusif belum dibuka untuk sekolah ini"),
+  );
+  vi.mocked(listChildCourses).mockRejectedValue(
+    new ApiError(403, "Layanan kursus belum dibuka untuk sekolah ini"),
   );
   vi.mocked(getChildBoarding).mockRejectedValue(noBoarding);
   vi.mocked(listChildHealthVisits).mockRejectedValue(noBoarding);
@@ -375,10 +382,20 @@ it("leaves out the packs that the school of a child does not have", async () => 
     "Asrama",
     "Pos kesehatan",
     "Rencana belajar",
+    "Kursus dan kesetaraan",
   ])
     expect(screen.queryByRole("region", { name })).toBeNull();
 });
 
+const lesson = (id: string, on: string) => ({
+  id,
+  day: on,
+  begins: "08:00",
+  minutes: 90,
+  mode: "face_to_face" as const,
+  topic: "",
+  place: "Ruang jahit",
+});
 const permit = {
   id: "p1",
   name: "Bibi Contoh",
@@ -622,4 +639,42 @@ it("shows a learning plan and sends it back with what the guardian wants to talk
       expect.anything(),
     ),
   );
+});
+
+it("shows a learner the next session, attendance, scores and the certificate of a course", async () => {
+  vi.mocked(listChildCourses).mockResolvedValue(
+    ok({
+      today: "2027-01-11",
+      items: [
+        {
+          id: "k1",
+          cohortName: "Menjahit pagi",
+          programmeName: "Menjahit Dasar",
+          kind: "skill" as const,
+          pass: 70,
+          share: 80,
+          joined: "2027-01-04",
+          progress: { held: 1, attended: 1 },
+          materials: [{ name: "Membuat pola", score: 85 }, { name: "Menjahit rok" }],
+          sessions: [
+            { ...lesson("t1", "2027-01-04"), status: "present" as const },
+            lesson("t2", "2027-01-18"),
+          ],
+        },
+      ],
+    }),
+  );
+  open({ ...child, self: true });
+  await screen.findByRole("region", { name: "Kursus dan kesetaraan" });
+  const row = part("Kursus dan kesetaraan").getByRole("button", { name: /Menjahit Dasar/ });
+  expect(row).toHaveTextContent("Berikutnya Senin, 18 Jan 2027, 08.00–09.30");
+  fireEvent.click(row);
+  const sheet = await screen.findByRole("dialog");
+  expect(sheet).toHaveTextContent("1 dari 1 sesi");
+  expect(sheet).toHaveTextContent("Membuat pola85");
+  expect(within(sheet).getByRole("region", { name: "Sesi berikutnya" })).toHaveTextContent(
+    "18 Jan",
+  );
+  expect(sheet).not.toHaveTextContent("Bersertifikat");
+  expect(sheet).not.toHaveTextContent("uji kesetaraan");
 });

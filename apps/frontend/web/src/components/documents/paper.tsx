@@ -10,8 +10,8 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-/** A4 at 96 dots an inch: 210 mm. */
-const sheetWidth = (210 / 25.4) * 96;
+/** A4 at 96 dots an inch: 210 mm, or 297 mm lying down. */
+const dots = (millimetres: number) => (millimetres / 25.4) * 96;
 
 /** One A4 sheet in the school's print type. */
 export function Paper({ children }: { children: ReactNode }) {
@@ -57,7 +57,16 @@ const Watermark = ({ className }: { className?: string }) => (
 );
 
 /** Shows a sheet as it prints, made smaller as a whole where the screen is narrower than the paper. */
-export function PaperPreview({ draft, children }: { draft?: boolean; children: ReactNode }) {
+export function PaperPreview({
+  draft,
+  landscape = false,
+  children,
+}: {
+  draft?: boolean;
+  landscape?: boolean;
+  children: ReactNode;
+}) {
+  const sheetWidth = dots(landscape ? 297 : 210);
   const frame = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   useEffect(() => {
@@ -68,7 +77,7 @@ export function PaperPreview({ draft, children }: { draft?: boolean; children: R
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [sheetWidth]);
   return (
     <div ref={frame} className="flex w-full justify-center overflow-hidden">
       <div
