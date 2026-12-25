@@ -5690,8 +5690,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
-      security:
-        - {}
+      security: []
       summary: Read a foundation's public page
       tags:
         - admission
@@ -10254,8 +10253,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
-      security:
-        - {}
+      security: []
       summary: Read a school's public page
       tags:
         - admission
@@ -10375,8 +10373,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
-      security:
-        - {}
+      security: []
       summary: Start a family's form
       tags:
         - admission

@@ -155,7 +155,7 @@ func declareApplicationCode(api huma.API) {
 
 var (
 	withCode   = []map[string][]string{{applicationCode: {}}}
-	withNobody = []map[string][]string{{}} // OpenAPI's way to say that anybody may call it
+	withNobody = []map[string][]string{} // anybody may call it
 )
 
 // public registers an operation for people without an account. It runs only while the caller's address is under limit.
