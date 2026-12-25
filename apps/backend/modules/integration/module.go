@@ -43,6 +43,7 @@ const Name = "integration"
 // Module is the integration module. Everything it serves stays behind Flag.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "attendance", "audit", "org", "people", "roster"}},
 	fx.Provide(fx.Private, newService, newReader, http.NewHandler),
+	fx.Provide(newCourier),
 	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideRoutes(http.Handler.Routes),
 	app.ProvideMigrations(Name, migrations),
@@ -336,16 +337,27 @@ func queue[T any](in sources, name string, message func(T, time.Time) *domain.De
 	})
 }
 
+// courier is what the worker runs. The module makes it, because its pool exists only inside the module.
+type courier struct {
+	outbox postgres.Outbox
+	sender application.Sender
+}
+
+func newCourier(in sources, pool *pgxpool.Pool) courier {
+	outbox := postgres.Outbox{Store: postgres.Store{Pool: pool, Audit: in.Audit}}
+	return courier{outbox, application.Sender{
+		Outbox: outbox, Carrier: messaging.New(domain.PublicAddress, nil), Secrets: secrets{in.Vault}, Switch: schoolSwitch{in.Flags}, Clock: in.Clock,
+	}}
+}
+
 // Worker sends the messages that wait and removes what is older than 30 days.
-var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, in sources) {
-	outbox := postgres.Outbox{Store: in.store()}
-	sender := application.Sender{Outbox: outbox, Carrier: messaging.New(domain.PublicAddress, nil), Secrets: secrets{in.Vault}, Switch: schoolSwitch{in.Flags}, Clock: in.Clock}
+var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, c courier) {
 	failed := func(err error) { log.Error("webhook worker failed", "err", err) }
 	run, cancel := context.WithCancel(context.Background())
 	var work sync.WaitGroup
 	lc.Append(fx.Hook{OnStart: func(context.Context) error {
-		work.Go(func() { sender.Run(run, pause, failed) })
-		work.Go(func() { tidy(run, outbox, failed) })
+		work.Go(func() { c.sender.Run(run, pause, failed) })
+		work.Go(func() { tidy(run, c.outbox, failed) })
 		return nil
 	}, OnStop: func(context.Context) error {
 		cancel()

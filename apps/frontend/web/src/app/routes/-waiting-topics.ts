@@ -133,8 +133,6 @@ export function useSchoolTopics(): WaitingTopic[] {
   const books = "/assessment/gradebook";
   const cards = "/assessment/report-cards";
   const admission = "/admissions/waves";
-  const privacy = "/integration/privacy";
-  const api = "/integration/api";
   const offersAttendance = useIsOffered(attendance);
   const marksClass = useCanWrite(attendance, "attendance.register.create");
   const leadsClass = useLeadsClass();
@@ -144,8 +142,6 @@ export function useSchoolTopics(): WaitingTopic[] {
   const letters = "/administration/letters";
   const graduation = "/administration/graduation";
   const handsIn = useCanWrite(cards, "grading.report_card.submit");
-  const offersApi = useIsOffered(api);
-  const approvesKeys = useCanDecide(api, "integration.key.approve");
   return [
     {
       key: ["attendance", "registers"],
@@ -243,6 +239,16 @@ export function useSchoolTopics(): WaitingTopic[] {
       to: admission,
       load: toEnrol,
     },
+  ];
+}
+
+/** Decisions about records that leave the school or come into it. */
+export function useRecordTopics(): WaitingTopic[] {
+  const privacy = "/integration/privacy";
+  const api = "/integration/api";
+  const offersApi = useIsOffered(api);
+  const approvesKeys = useCanDecide(api, "integration.key.approve");
+  return [
     {
       key: ["transfers", "incoming"],
       shown: useCanAct("/data-quality/transfers", "people.transfer.accept"),

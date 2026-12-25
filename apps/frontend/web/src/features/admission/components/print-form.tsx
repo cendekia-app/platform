@@ -128,8 +128,9 @@ const papersOf = (
     </section>
   );
 
+/** Never alone on a page: a signature belongs under what is signed. */
 const signature = () => (
-  <div className="mt-8 ml-auto w-1/2 break-inside-avoid">
+  <div className="mt-8 ml-auto w-1/2 break-before-avoid break-inside-avoid">
     <p>{m.adm_sheet_place_date()}</p>
     <div className="doc-sign-space" />
     <p className="doc-rule border-t pt-1">{m.adm_sheet_signature()}</p>
@@ -204,7 +205,7 @@ function formBody(
           {statements.map(({ title, text }, at) => {
             const agreed = row?.agreements.find(({ statement }) => statement === at + 1);
             return (
-              <section key={title}>
+              <section key={title} className="break-inside-avoid">
                 {heading(title)}
                 <p className="mt-2 whitespace-pre-line">{text}</p>
                 <p className="mt-2">

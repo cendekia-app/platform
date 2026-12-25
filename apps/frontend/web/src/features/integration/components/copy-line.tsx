@@ -7,14 +7,15 @@ import { toast } from "sonner";
 /** A text for another program: shown whole, selected with one press, copied with one button. */
 export function CopyLine({ text, label }: { text: string; label: string }) {
   const [refused, setRefused] = useState(false);
-  const copy = () =>
-    navigator.clipboard.writeText(text).then(
-      () => {
-        setRefused(false);
-        toast.success(m.api_copied());
-      },
-      () => setRefused(true),
-    );
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setRefused(false);
+      toast.success(m.api_copied());
+    } catch {
+      setRefused(true);
+    }
+  };
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-start gap-3 rounded-lg bg-subtle p-3">

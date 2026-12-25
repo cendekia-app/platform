@@ -43,21 +43,13 @@ export function lastUse({ lastUsedOn, test }: ApiKey) {
   return test ? "–" : m.api_never_used();
 }
 
-export function keyStanding(key: ApiKey): Standing {
-  switch (key.state) {
-    case "waiting":
-      return { label: m.api_key_waiting(), tone: "warning" };
-    case "active":
-      return { label: m.api_key_active(), tone: "success" };
-    case "expired":
-      return { label: m.api_key_expired(), tone: "neutral" };
-    case "ended":
-      // A request that was refused or taken back never worked.
-      return {
-        label: key.test || key.approvedAt ? m.api_key_ended() : m.api_key_cancelled(),
-        tone: "neutral",
-      };
-  }
+export function keyStanding({ state, test, approvedAt }: ApiKey): Standing {
+  if (state === "waiting") return { label: m.api_key_waiting(), tone: "warning" };
+  if (state === "active") return { label: m.api_key_active(), tone: "success" };
+  if (state === "expired") return { label: m.api_key_expired(), tone: "neutral" };
+  // A request that was refused or taken back never worked.
+  const worked = test || !!approvedAt;
+  return { label: worked ? m.api_key_ended() : m.api_key_cancelled(), tone: "neutral" };
 }
 
 export function webhookStanding({ on, failed, retrying }: Webhook): Standing {
