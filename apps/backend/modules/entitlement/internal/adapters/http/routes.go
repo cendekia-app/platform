@@ -143,7 +143,7 @@ func registerUnit(c app.Contracts, a *application.Access, h *handlers, keys map[
 	}, func(ctx context.Context, in *Page100) (*result[UnitEntitlementList], error) {
 		rows, on, err := a.Calendar(ctx)
 		if err != nil {
-			return nil, app.Problem(503, "Hak modul belum bisa dimuat", nil)
+			return nil, app.Failure(503, "Hak modul belum bisa dimuat", err)
 		}
 		limit := int(in.Limit)
 		if limit == 0 {

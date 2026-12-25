@@ -7,6 +7,8 @@ describe("audit words", () => {
     expect(actionName("org.unit.move")).toBe("Memindahkan sekolah");
     expect(actionName("finance.deposit.create")).toBe("Membuat setoran");
     expect(actionName("people.student.create")).toBe("Menambah murid");
+    expect(actionName("finance.fee_bill_run.issue")).toBe("Menerbitkan tagihan");
+    expect(actionName("org.fee_authority.decide")).toBe("Memutuskan izin memungut biaya");
     expect(actionName("org.unknown.create")).toBe("org.unknown.create");
   });
 

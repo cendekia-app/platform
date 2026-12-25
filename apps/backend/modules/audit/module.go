@@ -163,6 +163,9 @@ func NewService(pool *pgxpool.Pool) Service {
 		}
 	}
 	fields["importer.import.commit"] = commit
+	for _, op := range []string{"create", "decide", "submit", "return", "lock"} {
+		fields["roster.rollover."+op] = []string{"sourceYearId", "targetYearId", "status"}
+	}
 	fields["roster.semester.update"] = []string{"startsOn", "endsOn"}
 	for _, op := range []string{"create", "update", "archive"} {
 		fields["roster.grade_level."+op] = []string{"code", "label", "position", "archived"}

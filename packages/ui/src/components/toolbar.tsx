@@ -16,7 +16,7 @@ type ToolbarStatus<T extends string> = {
 /**
  * Work-list toolbar: optional segmented status tabs on the left, with search and filters on the right; without
  * tabs, search and filters start on the left. Actions sit on the right. Every control is 36 px so the row reads as one line on wide screens. On narrow ones the search box takes its
- * own full-width row and the filters and actions wrap under it.
+ * own full-width row and the filters and actions wrap under it, and the actions share the full width.
  */
 export function Toolbar<T extends string = string>({
   search,
@@ -106,7 +106,7 @@ export function Toolbar<T extends string = string>({
             </div>
           )}
           {actions && (
-            <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
+            <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2 @max-lg:w-full @max-lg:*:data-[slot=button]:grow">
               {actions}
             </div>
           )}

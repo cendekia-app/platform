@@ -102,7 +102,7 @@ func documentProblem(err error) error {
 	if errors.As(accountProblem(err), &problem) {
 		return problem
 	}
-	return app.Problem(503, "Layanan tabungan belum tersedia", nil)
+	return app.Failure(503, "Layanan tabungan belum tersedia", err)
 }
 
 func cardResponse(c domain.IssuedCard, err error) (*result[SavingsCard], error) {

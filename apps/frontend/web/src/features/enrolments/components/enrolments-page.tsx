@@ -13,18 +13,20 @@ import { Card } from "@cendekia/ui/components/card";
 import { DataList, NameCell, type DataColumn } from "@cendekia/ui/components/data-list";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
-import { UserPlusIcon } from "@phosphor-icons/react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { ArrowBendUpRightIcon, UserPlusIcon } from "@phosphor-icons/react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { DirectoryCard, ListState } from "~/components/directory/directory-card";
-import { usePrivateList } from "~/components/directory/use-private-list";
+import { usePrivateList, type PrivateList } from "~/components/directory/use-private-list";
 import { PageMessage } from "~/components/states/page-message";
 
 import { api } from "../hooks/enrolments-api";
+import { carryOverOpen } from "../model/carry-over";
 import { problem } from "../model/problem";
 import { AddStudent } from "./add-student";
+import { CarryOver } from "./carry-over";
 import { EnrolmentSheet } from "./enrolment-sheet";
 
 type Access = { create: boolean; move: boolean };
@@ -102,24 +104,28 @@ function Terms({ unit, create, move }: Access & { unit: string }) {
   const open = current.year.status !== "closed";
   return (
     <Roster
-      key={current.term.id}
+      key={current.year.id}
       unit={unit}
       term={current.term}
       groups={groups.data}
       create={create && open}
       move={move && open}
-      termFilter={
+      carry={create && carryOverOpen(current.year, current.term, today)}
+      termFilter={(restart) => (
         <Select
           aria-label={m.enrol_term()}
           className="w-56"
           value={current.term.id}
-          onValueChange={select}
+          onValueChange={(id) => {
+            select(id);
+            restart();
+          }}
           options={terms.map(({ year, term }) => ({
             value: term.id,
             label: m.enrol_option({ year: year.name, number: term.number }),
           }))}
         />
-      }
+      )}
     />
   );
 }
@@ -143,24 +149,15 @@ const statusOptions = () => [
   { value: "ended", label: m.enrol_ended() },
 ];
 
-function Roster({
-  unit,
-  term,
-  groups,
-  create,
-  move,
-  termFilter,
-}: Access & { unit: string; term: Semester; groups: ClassGroup[]; termFilter: ReactNode }) {
-  const list = usePrivateList();
+/** One page of the semester's pupils, narrowed by class, status and search. */
+function useRoster(unit: string, semesterId: string, list: PrivateList) {
   const [group, setGroup] = useState<string>(any);
   const [status, setStatus] = useState<string>(any);
-  const [adding, add] = useState(false);
-  const [viewing, view] = useState<Enrolment>();
   const query = useQuery({
-    queryKey: ["enrolments", unit, term.id, group, status, list.token],
+    queryKey: ["enrolments", unit, semesterId, group, status, list.token],
     queryFn: () =>
       api.list(unit, {
-        semesterId: term.id,
+        semesterId,
         classGroupId: group === any ? undefined : group,
         status: status === any ? undefined : (status as ListEnrolmentsStatus),
         q: list.term || undefined,
@@ -169,14 +166,43 @@ function Roster({
     placeholderData: keepPreviousData,
     gcTime: 0,
   });
+  return { query, group, setGroup, status, setStatus };
+}
+
+function Roster({
+  unit,
+  term,
+  groups,
+  create,
+  move,
+  carry,
+  termFilter,
+}: Access & {
+  unit: string;
+  term: Semester;
+  groups: ClassGroup[];
+  /** Pupils of semester 1 may be carried into this one. */
+  carry: boolean;
+  /** The semester choice; changing it starts the list again from its first page. */
+  termFilter: (restart: () => void) => ReactNode;
+}) {
+  const cache = useQueryClient();
+  const list = usePrivateList();
+  const { query, group, setGroup, status, setStatus } = useRoster(unit, term.id, list);
+  const [adding, add] = useState(false);
+  const [carrying, carryOn] = useState(false);
+  const [viewing, view] = useState<Enrolment>();
   const names = new Map(groups.map((row) => [row.id, row.name]));
   const openGroups = groups.filter((row) => !row.archived);
   const filtered = !!list.term || group !== any || status !== any;
+  const nobody = query.data?.items.length === 0 && !filtered;
   const action = create && openGroups.length > 0 && (
-    <Button variant="primary" onClick={() => add(true)}>
-      <UserPlusIcon aria-hidden />
-      {m.enrol_add()}
-    </Button>
+    <RosterActions
+      carry={carry}
+      nobody={nobody}
+      onCarry={() => carryOn(true)}
+      onAdd={() => add(true)}
+    />
   );
   return (
     <Frame action={action}>
@@ -187,36 +213,26 @@ function Roster({
         explain={problem}
         filters={
           <>
-            {termFilter}
-            <Select
-              aria-label={m.enrol_class()}
-              className="w-40"
-              value={group}
-              onValueChange={(value) => {
+            {termFilter(list.restart)}
+            <RosterFilters
+              groups={groups}
+              group={group}
+              status={status}
+              onGroup={(value) => {
                 setGroup(value);
                 list.restart();
               }}
-              options={classOptions(groups)}
-            />
-            <Select
-              aria-label={m.enrol_status()}
-              className="w-40"
-              value={status}
-              onValueChange={(value) => {
+              onStatus={(value) => {
                 setStatus(value);
                 list.restart();
               }}
-              options={statusOptions()}
             />
           </>
         }
         empty={
           filtered
             ? { title: m.enrol_empty() }
-            : {
-                title: m.enrol_nobody(),
-                description: openGroups.length ? m.enrol_nobody_next() : m.enrol_none(),
-              }
+            : nobodyYet(carry, openGroups.length > 0, () => carryOn(true))
         }
       >
         {(items) => (
@@ -242,6 +258,20 @@ function Roster({
           }}
         />
       )}
+      {carrying && (
+        <CarryOver
+          unit={unit}
+          term={term}
+          close={(placed) => {
+            carryOn(false);
+            if (placed === undefined) return;
+            toast.success(
+              placed ? m.roll_next_semester_done({ n: placed }) : m.roll_next_semester_none(),
+            );
+            void cache.invalidateQueries({ queryKey: ["enrolments", unit] });
+          }}
+        />
+      )}
       {viewing && (
         <EnrolmentSheet
           unit={unit}
@@ -261,6 +291,87 @@ function Roster({
     </Frame>
   );
 }
+
+function RosterFilters({
+  groups,
+  group,
+  status,
+  onGroup,
+  onStatus,
+}: {
+  groups: ClassGroup[];
+  group: string;
+  status: string;
+  onGroup: (value: string) => void;
+  onStatus: (value: string) => void;
+}) {
+  return (
+    <>
+      <Select
+        aria-label={m.enrol_class()}
+        className="w-40"
+        value={group}
+        onValueChange={onGroup}
+        options={classOptions(groups)}
+      />
+      <Select
+        aria-label={m.enrol_status()}
+        className="w-40"
+        value={status}
+        onValueChange={onStatus}
+        options={statusOptions()}
+      />
+    </>
+  );
+}
+
+/** Adding a pupil leads, except in an empty semester that can take over the last one. */
+function RosterActions({
+  carry,
+  nobody,
+  onCarry,
+  onAdd,
+}: {
+  carry: boolean;
+  nobody: boolean;
+  onCarry: () => void;
+  onAdd: () => void;
+}) {
+  return (
+    <>
+      {carry && !nobody && <CarryButton variant="secondary" onClick={onCarry} />}
+      <Button variant={carry && nobody ? "secondary" : "primary"} onClick={onAdd}>
+        <UserPlusIcon aria-hidden />
+        {m.enrol_add()}
+      </Button>
+    </>
+  );
+}
+
+function CarryButton({
+  variant,
+  onClick,
+}: {
+  variant: "primary" | "secondary";
+  onClick: () => void;
+}) {
+  return (
+    <Button variant={variant} onClick={onClick}>
+      <ArrowBendUpRightIcon aria-hidden />
+      {m.roll_next_semester()}
+    </Button>
+  );
+}
+
+const nobodyYet = (carry: boolean, hasClasses: boolean, onCarry: () => void) => ({
+  title: m.enrol_nobody(),
+  description: carry
+    ? m.roll_next_semester_empty()
+    : hasClasses
+      ? m.enrol_nobody_next()
+      : m.enrol_none(),
+  action: carry && <CarryButton variant="primary" onClick={onCarry} />,
+});
 
 const cells = (row: Enrolment, group = "-") => [
   <NameCell key="name" name={row.studentName} />,

@@ -10,12 +10,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	_ "github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 )
 
 // An unexpected failure tells the caller nothing about the server; its kind goes to the log.
@@ -72,5 +74,32 @@ func TestCancelledRequestIsNotLoggedAsFailure(t *testing.T) {
 	mux.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodGet, "/slow", nil))
 	if logs.Len() != 0 {
 		t.Fatalf("logged a cancelled request: %s", logs.String())
+	}
+}
+
+// A module answers an error it did not expect with its own title. The kind of failure still reaches the log.
+func TestFailureIsLogged(t *testing.T) {
+	var logs bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+
+	h, err := app.NewHandler(app.HandlerIn{Log: slog.New(slog.DiscardHandler), Config: config.Config{Env: config.Local, ReqTimeout: time.Second}, Routes: []app.Routes{{Module: "people", Register: func(api huma.API) {
+		huma.Register(api, huma.Operation{OperationID: "listThings", Method: http.MethodGet, Path: "/things"},
+			func(context.Context, *struct{}) (*struct{}, error) {
+				return nil, app.Failure(http.StatusServiceUnavailable, "Layanan belum tersedia",
+					fmt.Errorf("list Budi: %w", &pgconn.PgError{Code: "42501", Message: "permission denied for table plan"}))
+			})
+	}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/people/things", nil))
+	if body := w.Body.String(); w.Code != http.StatusServiceUnavailable || strings.Contains(body, "Budi") || strings.Contains(body, "42501") {
+		t.Fatalf("%d %s", w.Code, body)
+	}
+	if log := logs.String(); !strings.Contains(log, "operation=listThings") || !strings.Contains(log, "sqlstate=42501") || strings.Contains(log, "Budi") {
+		t.Fatalf("log: %s", log)
 	}
 }

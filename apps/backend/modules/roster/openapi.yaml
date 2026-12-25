@@ -169,6 +169,19 @@ components:
       required:
         - items
       type: object
+    ContinuedSemester:
+      additionalProperties: false
+      description: How many pupils were carried into the second semester.
+      properties:
+        placed:
+          description: Pupils placed by this request.
+          format: int32
+          maximum: 1000000
+          minimum: 0
+          type: integer
+      required:
+        - placed
+      type: object
     CreateClassGroupRequest:
       additionalProperties: false
       description: A class group (rombel) of a school year with its homeroom teacher.
@@ -266,6 +279,68 @@ components:
         - startsOn
         - endsOn
         - semesters
+      type: object
+    CreateYearRolloverRequest:
+      additionalProperties: false
+      description: The school year to close.
+      properties:
+        sourceYearId:
+          description: The active school year.
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - sourceYearId
+      type: object
+    DecideYearRolloverRequest:
+      additionalProperties: false
+      description: One decision for a whole class or for chosen pupils. It applies to all of them or to none.
+      properties:
+        decisionReference:
+          description: Number of the school's decision, for repeat and graduate.
+          maxLength: 100
+          pattern: ^[A-Za-z0-9][A-Za-z0-9 _.:/-]{0,99}$
+          type: string
+        graduatesOn:
+          description: Graduation date, for graduate.
+          format: date
+          maxLength: 10
+          type: string
+        outcome:
+          enum:
+            - promote
+            - repeat
+            - graduate
+          type: string
+        reason:
+          description: Only for repeat.
+          enum:
+            - school_decision
+            - continued_learning
+            - attendance
+          type: string
+        sourceClassGroupId:
+          description: Every pupil of this class. Leave out studentIds.
+          format: uuid
+          maxLength: 36
+          type: string
+        studentIds:
+          description: Only these pupils.
+          items:
+            format: uuid
+            maxLength: 36
+            type: string
+          maxItems: 200
+          minItems: 1
+          type: array
+          uniqueItems: true
+        targetClassGroupId:
+          description: Class in the next year, for promote and repeat.
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - outcome
       type: object
     EnrolStudentRequest:
       additionalProperties: false
@@ -496,6 +571,23 @@ components:
       required:
         - items
       type: object
+    LockYearRolloverRequest:
+      additionalProperties: false
+      description: The principal's approval to close the year and open the next.
+      properties:
+        acknowledgeWarnings:
+          description: The principal has read every warning.
+          type: boolean
+        approvalReference:
+          description: Number of the principal's decision.
+          maxLength: 100
+          minLength: 1
+          pattern: ^[A-Za-z0-9][A-Za-z0-9 _.:/-]{0,99}$
+          type: string
+      required:
+        - approvalReference
+        - acknowledgeWarnings
+      type: object
     MoveEnrolmentRequest:
       additionalProperties: false
       description: Moves the student to another class group of the same year, keeping history.
@@ -652,6 +744,190 @@ components:
         - type
         - title
         - status
+      type: object
+    RolloverCheck:
+      additionalProperties: false
+      description: Something that blocks the plan or that the principal must acknowledge.
+      properties:
+        code:
+          enum:
+            - undecided
+            - class_invalid
+            - teacher_invalid
+            - over_capacity
+            - graduates_savings
+            - unpaid_fees
+          type: string
+        count:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+        severity:
+          enum:
+            - blocker
+            - warning
+          type: string
+        totalAmount:
+          description: Whole rupiah, only for readers of the unit's money.
+          format: int64
+          maximum: 9000000000000000
+          minimum: 0
+          type: integer
+      required:
+        - code
+        - severity
+        - count
+      type: object
+    RolloverClass:
+      additionalProperties: false
+      description: One class of the closing year and what was decided for its pupils.
+      properties:
+        classGroupId:
+          description: Absent for pupils without a class.
+          format: uuid
+          maxLength: 36
+          type: string
+        gradeLevelId:
+          format: uuid
+          maxLength: 36
+          type: string
+        graduated:
+          format: int32
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        mayGraduate:
+          type: boolean
+        name:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        promoted:
+          format: int32
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        pupils:
+          format: int32
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        repeated:
+          format: int32
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        targets:
+          items:
+            $ref: "#/components/schemas/RolloverTarget"
+          maxItems: 200
+          type: array
+        undecided:
+          format: int32
+          maximum: 1000000
+          minimum: 0
+          type: integer
+      required:
+        - name
+        - mayGraduate
+        - pupils
+        - promoted
+        - repeated
+        - graduated
+        - undecided
+        - targets
+      type: object
+    RolloverStudent:
+      additionalProperties: false
+      description: One pupil and the decision for them.
+      properties:
+        decisionReference:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        graduatesOn:
+          format: date
+          maxLength: 10
+          type: string
+        outcome:
+          description: Absent until decided.
+          enum:
+            - promote
+            - repeat
+            - graduate
+          type: string
+        reason:
+          enum:
+            - school_decision
+            - continued_learning
+            - attendance
+          type: string
+        sourceClassGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+        studentNis:
+          maxLength: 20
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        targetClassGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        targetName:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+      required:
+        - studentId
+        - studentName
+      type: object
+    RolloverStudentPage:
+      additionalProperties: false
+      description: Pupils of the plan by name, then ID.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/RolloverStudent"
+          maxItems: 200
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - items
+      type: object
+    RolloverTarget:
+      additionalProperties: false
+      description: Where some of a class's pupils go.
+      properties:
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        count:
+          format: int32
+          maximum: 1000000
+          minimum: 1
+          type: integer
+        name:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f\x7f]+$
+          type: string
+      required:
+        - classGroupId
+        - name
+        - count
       type: object
     SchoolYear:
       additionalProperties: false
@@ -894,6 +1170,129 @@ components:
         - title
         - status
         - currentVersion
+      type: object
+    YearRollover:
+      additionalProperties: false
+      description: A unit's move from the active school year to the next.
+      properties:
+        checks:
+          items:
+            $ref: "#/components/schemas/RolloverCheck"
+          maxItems: 20
+          type: array
+        classes:
+          items:
+            $ref: "#/components/schemas/RolloverClass"
+          maxItems: 200
+          type: array
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        lockedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        opensAt:
+          description: Earliest moment the principal may open the year. Absent until the first submission.
+          format: date-time
+          maxLength: 40
+          type: string
+        secondPerson:
+          description: The caller neither changed nor submitted this plan.
+          type: boolean
+        sourceYearId:
+          format: uuid
+          maxLength: 36
+          type: string
+        sourceYearName:
+          maxLength: 9
+          pattern: ^[0-9]{4}/[0-9]{4}$
+          type: string
+        stale:
+          description: Something changed after submission, so the plan must be submitted again.
+          type: boolean
+        startsOn:
+          description: First day of the next year.
+          format: date
+          maxLength: 10
+          type: string
+        status:
+          enum:
+            - draft
+            - submitted
+            - locked
+          type: string
+        targetYearId:
+          format: uuid
+          maxLength: 36
+          type: string
+        targetYearName:
+          maxLength: 9
+          pattern: ^[0-9]{4}/[0-9]{4}$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - status
+        - stale
+        - sourceYearId
+        - targetYearId
+        - sourceYearName
+        - targetYearName
+        - startsOn
+        - secondPerson
+        - classes
+        - checks
+        - version
+      type: object
+    YearRolloverPage:
+      additionalProperties: false
+      description: The unit's plans, newest first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/YearRolloverSummary"
+          maxItems: 200
+          type: array
+      required:
+        - items
+      type: object
+    YearRolloverSummary:
+      additionalProperties: false
+      description: One plan in the unit's list.
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        lockedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        sourceYearId:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - draft
+            - submitted
+            - locked
+          type: string
+        targetYearId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - id
+        - status
+        - sourceYearId
+        - targetYearId
       type: object
   securitySchemes:
     clerk:
@@ -3658,6 +4057,120 @@ paths:
         - roster
       x-permission: roster.school_year.update
       x-scope: unit
+  /semesters/{semesterId}/continue:
+    post:
+      description: "Places everyone who finished semester 1 in the same class. Repeating it adds only pupils who are still missing. Problems: semester-not-continuable, school-year-closed."
+      operationId: continueSemester
+      parameters:
+        - description: Semester ID.
+          in: path
+          name: semesterId
+          required: true
+          schema:
+            description: Semester ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContinuedSemester"
+          description: OK
+          headers:
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Continue into the second semester
+      tags:
+        - roster
+      x-permission: roster.enrolment.create
+      x-scope: unit
   /students/{studentId}/class-history:
     get:
       description: Newest effective date first, then ID.
@@ -3768,6 +4281,914 @@ paths:
       tags:
         - roster
       x-permission: roster.enrolment.read
+      x-scope: unit
+  /year-rollovers:
+    get:
+      description: Newest plan first.
+      operationId: listYearRollovers
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearRolloverPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List year rollovers
+      tags:
+        - roster
+      x-permission: roster.rollover.read
+      x-scope: unit
+    post:
+      description: "Uses or creates the next year, copies its classes and proposes a class for every pupil. Problems: rollover-exists, rollover-year-conflict."
+      operationId: createYearRollover
+      parameters:
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateYearRolloverRequest"
+        description: The year to close.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearRollover"
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Prepare the next school year
+      tags:
+        - roster
+      x-permission: roster.rollover.create
+      x-scope: unit
+  /year-rollovers/{rolloverId}:
+    get:
+      description: The plan, its classes and its open checks as they stand now.
+      operationId: getYearRollover
+      parameters:
+        - description: Rollover plan ID.
+          in: path
+          name: rolloverId
+          required: true
+          schema:
+            description: Rollover plan ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearRollover"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get year rollover
+      tags:
+        - roster
+      x-permission: roster.rollover.read
+      x-scope: unit
+  /year-rollovers/{rolloverId}/decisions:
+    post:
+      description: "A submitted plan returns to draft. Problems: rollover-locked, rollover-decision-invalid."
+      operationId: decideYearRollover
+      parameters:
+        - description: Rollover plan ID.
+          in: path
+          name: rolloverId
+          required: true
+          schema:
+            description: Rollover plan ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecideYearRolloverRequest"
+        description: The decision.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearRollover"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Decide for a class or for pupils
+      tags:
+        - roster
+      x-permission: roster.rollover.update
+      x-scope: unit
+  /year-rollovers/{rolloverId}/lock:
+    post:
+      description: "Closes the source year, records graduations and places every pupil, all at once. Problems: rollover-not-submitted, rollover-stale, rollover-blocked, rollover-too-early, same-person-refused."
+      operationId: lockYearRollover
+      parameters:
+        - description: Rollover plan ID.
+          in: path
+          name: rolloverId
+          required: true
+          schema:
+            description: Rollover plan ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LockYearRolloverRequest"
+        description: The principal's approval.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearRollover"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Open the next school year
+      tags:
+        - roster
+      x-permission: roster.rollover.lock
+      x-scope: unit
+  /year-rollovers/{rolloverId}/return:
+    post:
+      description: "Hands the plan back to the operator. Problems: rollover-not-submitted."
+      operationId: returnYearRollover
+      parameters:
+        - description: Rollover plan ID.
+          in: path
+          name: rolloverId
+          required: true
+          schema:
+            description: Rollover plan ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearRollover"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Return year rollover
+      tags:
+        - roster
+      x-permission: roster.rollover.rollback
+      x-scope: unit
+  /year-rollovers/{rolloverId}/students:
+    get:
+      description: Ordered by name and ID.
+      operationId: listYearRolloverStudents
+      parameters:
+        - description: Rollover plan ID.
+          in: path
+          name: rolloverId
+          required: true
+          schema:
+            description: Rollover plan ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            description: Maximum records per page.
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - description: Opaque token returned by the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token returned by the previous page.
+            maxLength: 200
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Search by name.
+          explode: false
+          in: query
+          name: q
+          schema:
+            description: Search by name.
+            maxLength: 100
+            minLength: 2
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+        - description: Only pupils of this class.
+          explode: false
+          in: query
+          name: sourceClassGroupId
+          schema:
+            description: Only pupils of this class.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Only pupils without a class this year.
+          explode: false
+          in: query
+          name: unplaced
+          schema:
+            default: false
+            description: Only pupils without a class this year.
+            type: boolean
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RolloverStudentPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the pupils of a year rollover
+      tags:
+        - roster
+      x-permission: roster.rollover.read
+      x-scope: unit
+  /year-rollovers/{rolloverId}/submit:
+    post:
+      description: "Asks the principal to open the year. Problems: rollover-locked, rollover-blocked."
+      operationId: submitYearRollover
+      parameters:
+        - description: Rollover plan ID.
+          in: path
+          name: rolloverId
+          required: true
+          schema:
+            description: Rollover plan ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearRollover"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Submit year rollover
+      tags:
+        - roster
+      x-permission: roster.rollover.preview
       x-scope: unit
 servers:
   - url: /api/v1/roster

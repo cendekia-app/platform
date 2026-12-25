@@ -185,6 +185,7 @@ function seed(): Policy[] {
       },
     ),
     money("finance.withdrawals_enabled", "boolean", { boolean: true }),
+    { ...free("people.nis_auto_number", "boolean", { boolean: false }), module: "people" },
   ];
 }
 

@@ -1680,3 +1680,5 @@ Given a held signed slip and a temporary export, when the link expires and the u
 - 6 December 2026: declared contracts requested by later specs (0017, 0018, 0019, 0021, 0022, 0023, 0024, 0025).
 
 - 24 December 2026, awaiting Fariz's review: added `listFoundationConsentPurposes`, because the console could close a purpose but never list them, and `notice-not-printable`, because a published notice cannot change and the school must be able to print it.
+
+- 24 December 2026, awaiting Fariz's review: exposed `ChildProcessing.CheckChildProcessing(ctx, tx, student, purpose)` for 0019. A purpose is allowed when at least one guardian with verified authority agreed and none refused or withdrew.

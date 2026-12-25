@@ -170,7 +170,7 @@ func (f *feeTx) listPlans(ctx context.Context) (any, error) {
 		if e != nil {
 			return nil, e
 		}
-		rows, e := f.tx.Query(ctx, reliefSelect+` WHERE ($1::uuid IS NULL OR plan_id=$1) AND ($2::text='' OR status=$2) AND ($3::uuid IS NULL OR id<$3) AND ($4::uuid IS NULL OR student_id=$4) ORDER BY id DESC LIMIT $5`, optionalFeeID(q.FeePlanID), q.Status, optionalFeeID(cursor), optionalFeeID(q.StudentID), q.Limit+1)
+		rows, e := f.tx.Query(ctx, reliefSelect+` WHERE ($1::uuid IS NULL OR plan_id=$1) AND ($2::text='' OR status=$2 OR $2='proposed' AND revocation->>'Status'='proposed') AND ($3::uuid IS NULL OR id<$3) AND ($4::uuid IS NULL OR student_id=$4) ORDER BY id DESC LIMIT $5`, optionalFeeID(q.FeePlanID), q.Status, optionalFeeID(cursor), optionalFeeID(q.StudentID), q.Limit+1)
 		if e != nil {
 			return nil, feeStorageError("list plans", e)
 		}
