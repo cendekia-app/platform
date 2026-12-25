@@ -95,6 +95,8 @@ const LEVEL_DIGIT: Record<UnitScenario["level"], number> = {
   mdt_ula: 5,
   mdt_wustha: 5,
   mdt_ulya: 5,
+  pkbm: 6,
+  lkp: 6,
 };
 
 /** Opening savings: up to three past deposits per pupil, each a multiple of Rp5.000 up to Rp100.000. */

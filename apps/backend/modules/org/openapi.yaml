@@ -143,6 +143,8 @@ components:
             - mdt_ula
             - mdt_wustha
             - mdt_ulya
+            - pkbm
+            - lkp
           type: string
         name:
           maxLength: 200
@@ -798,6 +800,8 @@ components:
             - mdt_ula
             - mdt_wustha
             - mdt_ulya
+            - pkbm
+            - lkp
           type: string
         label:
           description: Short name schools use, e.g. MTs.
@@ -918,6 +922,8 @@ components:
             - mdt_ula
             - mdt_wustha
             - mdt_ulya
+            - pkbm
+            - lkp
           type: string
         name:
           maxLength: 200

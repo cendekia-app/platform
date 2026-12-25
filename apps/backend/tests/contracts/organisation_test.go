@@ -218,7 +218,7 @@ func TestUnitLevels(t *testing.T) {
 	for _, l := range page.Items {
 		codes = append(codes, l.Code)
 	}
-	if code != 200 || page.NextCursor != nil || !slices.Equal(codes, []string{"tk", "ra", "sd", "mi", "smp", "mts", "sma", "ma", "smk", "pesantren", "mdt_ula", "mdt_wustha", "mdt_ulya"}) {
+	if code != 200 || page.NextCursor != nil || !slices.Equal(codes, []string{"tk", "ra", "sd", "mi", "smp", "mts", "sma", "ma", "smk", "pesantren", "mdt_ula", "mdt_wustha", "mdt_ulya", "pkbm", "lkp"}) {
 		t.Fatalf("levels: %d %+v", code, page)
 	}
 	if m := page.Items[5]; m.Label != "MTs" || m.Ministry != "kemenag" {
@@ -229,10 +229,10 @@ func TestUnitLevels(t *testing.T) {
 		t.Fatalf("first page: %d %+v", code, first)
 	}
 	code, rest := levels(t, "?limit=50&cursor="+*first.NextCursor)
-	if code != 200 || len(rest.Items) != 9 || rest.Items[0].Code != "smp" || rest.NextCursor != nil {
+	if code != 200 || len(rest.Items) != 11 || rest.Items[0].Code != "smp" || rest.NextCursor != nil {
 		t.Fatalf("second page: %d %+v", code, rest)
 	}
-	for _, q := range []string{"?limit=51", "?cursor=x", "?cursor=0", "?cursor=13"} {
+	for _, q := range []string{"?limit=51", "?cursor=x", "?cursor=0", "?cursor=15"} {
 		if code, _ := levels(t, q); code != 422 {
 			t.Errorf("%s: %d, want 422", q, code)
 		}

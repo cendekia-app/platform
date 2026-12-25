@@ -5,7 +5,7 @@ Owner: Fariz
 Lane: 2
 Release: v1.0.0
 Epics: EP-66, EP-67
-Modules: course, access, roster, people, audit, apps/frontend/web
+Modules: course, access, org, roster, people, audit, apps/frontend/web
 Depends on: 0005 (permissions), 0009 (audit), 0036 (guardian accounts), 0038 (student accounts), 0050 (school copy)
 Updated: 2026-12-25
 
@@ -49,6 +49,10 @@ learner sees how far they are, and the office gives a certificate to those who f
   C), 1 to 30 materials, the lowest passing score and the lowest share of sessions a learner attends. A programme can be
   archived, and then opens no new group.
 - FR-002: When the principal records the accreditation of the provider, course shall keep its number and last day.
+
+- FR-015: When the foundation adds a school, org shall offer two more levels: `pkbm` with grades 1 to 12, and `lkp` without
+  grades. An `lkp` still keeps classes, so attendance and guardians work as elsewhere. Neither level can be chosen at
+  self-service sign-up until it has a price.
 
 ### Groups and learners
 
