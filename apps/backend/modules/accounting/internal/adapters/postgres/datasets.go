@@ -34,5 +34,16 @@ WHERE l.unit_id = tenancy.current_unit() ORDER BY e.id, l.position`,
 FROM accounting.budget b LEFT JOIN accounting.budget_line l ON (l.unit_id, l.year) = (b.unit_id, b.year)
 LEFT JOIN accounting.account a ON (a.unit_id, a.id) = (l.unit_id, l.account_id) WHERE b.unit_id = tenancy.current_unit() ORDER BY b.year, a.code`,
 		},
+		{
+			Name: "iuran-yayasan", Title: "Iuran yayasan", Tables: []string{"accounting.contribution"},
+			SQL: `SELECT id AS "ID iuran", unit_id AS "ID kantor yayasan", school_id AS "ID sekolah", name AS "Nama", amount AS "Nominal", share / 100.0 AS "Persen dari biaya masuk", first_month AS "Bulan pertama", last_month AS "Bulan terakhir"
+FROM accounting.contribution WHERE tenancy.current_unit() IN (unit_id, school_id) ORDER BY id`,
+		},
+		{
+			Name: "transfer-antarlembaga", Title: "Transfer antarlembaga", Tables: []string{"accounting.unit_transfer"},
+			SQL: `SELECT id AS "ID transfer", unit_id AS "ID pengirim", receiver_id AS "ID penerima", day AS "Tanggal kirim", amount AS "Nominal", memo AS "Keterangan", proof AS "Nomor bukti", contribution_id AS "ID iuran", month AS "Bulan iuran",
+ state AS "Status", received_on AS "Tanggal terima", reason AS "Alasan ditolak", CASE WHEN unit_id = tenancy.current_unit() THEN entry_id ELSE received_entry_id END AS "ID jurnal"
+FROM accounting.unit_transfer WHERE tenancy.current_unit() IN (unit_id, receiver_id) ORDER BY id`,
+		},
 	}
 }

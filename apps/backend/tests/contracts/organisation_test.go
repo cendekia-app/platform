@@ -218,7 +218,7 @@ func TestUnitLevels(t *testing.T) {
 	for _, l := range page.Items {
 		codes = append(codes, l.Code)
 	}
-	if code != 200 || page.NextCursor != nil || !slices.Equal(codes, []string{"tk", "ra", "sd", "mi", "smp", "mts", "sma", "ma", "smk", "pesantren", "mdt_ula", "mdt_wustha", "mdt_ulya"}) {
+	if code != 200 || page.NextCursor != nil || !slices.Equal(codes, []string{"tk", "ra", "sd", "mi", "smp", "mts", "sma", "ma", "smk", "pesantren", "mdt_ula", "mdt_wustha", "mdt_ulya", "office"}) {
 		t.Fatalf("levels: %d %+v", code, page)
 	}
 	if m := page.Items[5]; m.Label != "MTs" || m.Ministry != "kemenag" {

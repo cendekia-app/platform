@@ -33,7 +33,7 @@ func (s *Service) Foundation(ctx context.Context, from, to value.Date) (Group, e
 	if from.After(to) || to.After(from.AddDays(366)) {
 		return out, d.ErrPeriod
 	}
-	names, err := s.Units.Readable(ctx)
+	names, err := s.Units.OfFoundation(ctx)
 	if err != nil {
 		return out, err
 	}

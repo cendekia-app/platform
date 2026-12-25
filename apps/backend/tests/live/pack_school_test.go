@@ -37,15 +37,16 @@ type packClass struct {
 // packed is what a pack adds its own records to.
 type packed struct {
 	seeder
-	operator, unit, year value.ID
-	teacher              value.ID // the staff record
-	classes              []value.ID
+	foundation, operator, unit, year value.ID
+	teacher                          value.ID // the staff record
+	classes                          []value.ID
 }
 
 func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, out *school, p packSchool) packed {
 	t.Helper()
 	made := packed{seeder: seeder{t, api, idp}, unit: value.NewID(), year: value.NewID()}
 	foundation, institution, unit, semester := value.NewID(), value.NewID(), made.unit, value.NewID()
+	made.foundation = foundation
 	today := value.Today(value.SystemClock{})
 	start, end := today.AddDays(-120), today.AddDays(120)
 	b := &pgx.Batch{}

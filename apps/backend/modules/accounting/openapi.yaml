@@ -583,6 +583,161 @@ components:
         - flow
         - amount
       type: object
+    Contribution:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        firstMonth:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        lastMonth:
+          format: date
+          maxLength: 10
+          type: string
+        months:
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/ContributionMonth"
+          maxItems: 12
+          type: array
+        name:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        other:
+          $ref: "#/components/schemas/UnitOfFoundation"
+        out:
+          description: This unit pays it.
+          type: boolean
+        share:
+          format: int32
+          maximum: 10000
+          minimum: 0
+          type: integer
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - out
+        - other
+        - name
+        - amount
+        - share
+        - firstMonth
+        - months
+        - version
+      type: object
+    ContributionEnd:
+      additionalProperties: false
+      properties:
+        lastMonth:
+          description: First day of the last month.
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - lastMonth
+      type: object
+    ContributionForm:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Fixed amount for each month. Zero when a share is asked.
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        firstMonth:
+          description: First day of the first month.
+          format: date
+          maxLength: 10
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        schoolId:
+          format: uuid
+          maxLength: 36
+          type: string
+        share:
+          description: Share of fees received in the month, in hundredths of a percent. Zero when the amount is fixed.
+          format: int32
+          maximum: 10000
+          minimum: 0
+          type: integer
+      required:
+        - schoolId
+        - name
+        - amount
+        - share
+        - firstMonth
+      type: object
+    ContributionList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Contribution"
+          maxItems: 500
+          type: array
+        schools:
+          description: Whom this unit may ask. Empty when it is not the office.
+          items:
+            $ref: "#/components/schemas/UnitOfFoundation"
+          maxItems: 500
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - schools
+        - today
+      type: object
+    ContributionMonth:
+      additionalProperties: false
+      properties:
+        due:
+          description: "Absent for the office when a share is asked: only the school reads its fees."
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        month:
+          format: date
+          maxLength: 10
+          type: string
+        received:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        sent:
+          description: What the school sent, received or not yet.
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+      required:
+        - month
+        - sent
+        - received
+      type: object
     FinanceJournal:
       additionalProperties: false
       properties:
@@ -795,6 +950,22 @@ components:
       required:
         - through
       type: object
+    PaidMonth:
+      additionalProperties: false
+      properties:
+        contributionId:
+          format: uuid
+          maxLength: 36
+          type: string
+        month:
+          description: First day of the month.
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - contributionId
+        - month
+      type: object
     PlannedAmount:
       additionalProperties: false
       properties:
@@ -909,6 +1080,21 @@ components:
         - accountId
         - amount
       type: object
+    UnitOfFoundation:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
+      type: object
     UnitStatement:
       additionalProperties: false
       properties:
@@ -936,6 +1122,170 @@ components:
         - unitId
         - name
         - level
+      type: object
+    UnitTransfer:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        memo:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        other:
+          $ref: "#/components/schemas/UnitOfFoundation"
+        out:
+          description: This unit sent it.
+          type: boolean
+        pays:
+          $ref: "#/components/schemas/PaidMonth"
+        paysName:
+          description: Name of the contribution. Empty when it pays none.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        proof:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        reason:
+          description: Why it was refused. Empty otherwise.
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        receivedOn:
+          format: date
+          maxLength: 10
+          type: string
+        state:
+          enum:
+            - sent
+            - received
+            - refused
+            - cancelled
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        waiting:
+          description: This unit has to act.
+          type: boolean
+      required:
+        - id
+        - out
+        - other
+        - day
+        - amount
+        - memo
+        - proof
+        - paysName
+        - state
+        - waiting
+        - reason
+        - version
+      type: object
+    UnitTransferForm:
+      additionalProperties: false
+      properties:
+        accountId:
+          description: Cash or bank account the money left.
+          format: uuid
+          maxLength: 36
+          type: string
+        amount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        fundId:
+          format: uuid
+          maxLength: 36
+          type: string
+        memo:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        pays:
+          $ref: "#/components/schemas/PaidMonth"
+          description: The contribution it pays.
+        proof:
+          description: Reference of the bank or number of the receipt.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        toUnitId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - toUnitId
+        - day
+        - amount
+        - memo
+        - proof
+        - accountId
+        - fundId
+      type: object
+    UnitTransferList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/UnitTransfer"
+          maxItems: 100
+          type: array
+        nextCursor:
+          format: uuid
+          maxLength: 36
+          type: string
+        units:
+          description: Units that money can go to.
+          items:
+            $ref: "#/components/schemas/UnitOfFoundation"
+          maxItems: 500
+          type: array
+      required:
+        - items
+        - units
+      type: object
+    UnitTransferReceipt:
+      additionalProperties: false
+      properties:
+        accountId:
+          description: Cash or bank account the money came to.
+          format: uuid
+          maxLength: 36
+          type: string
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        fundId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - day
+        - accountId
+        - fundId
       type: object
     VersionConflictProblem:
       additionalProperties: false
@@ -2296,6 +2646,347 @@ paths:
         - accounting
       x-permission: accounting.month.reopen
       x-scope: unit
+  /contributions:
+    get:
+      description: "What a school pays, or what the office asks, with the last twelve months. Problems: accounting-off, accounting-unavailable."
+      operationId: listContributions
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContributionList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List monthly contributions to the foundation
+      tags:
+        - accounting
+      x-permission: accounting.book.read
+      x-scope: unit
+    post:
+      description: "Only the office of a foundation asks. Problems: accounting-off, accounting-unavailable, idempotency-key-reused, office-only."
+      operationId: createContribution
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContributionForm"
+        description: A fixed amount or a share of fees received.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contribution"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ask a school for a monthly contribution
+      tags:
+        - accounting
+      x-permission: accounting.book.update
+      x-scope: unit
+  /contributions/{contributionId}/end:
+    post:
+      description: "The month before the first one takes the request back. Problems: accounting-off, accounting-unavailable, version-conflict, office-only."
+      operationId: endContribution
+      parameters:
+        - description: Contribution ID.
+          in: path
+          name: contributionId
+          required: true
+          schema:
+            description: Contribution ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContributionEnd"
+        description: The last month.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Contribution"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Stop a contribution after a month
+      tags:
+        - accounting
+      x-permission: accounting.book.update
+      x-scope: unit
   /entries:
     get:
       description: "Newest first. The opening balance stands on the day before the books. Problems: accounting-off, accounting-unavailable, books-missing."
@@ -2555,7 +3246,7 @@ paths:
       x-scope: unit
   /entries/{entryId}/reverse:
     post:
-      description: "Adds its mirror, on the same day or today when that month is closed. Problems: accounting-off, accounting-unavailable, books-missing, idempotency-key-reused, entry-reversed, month-closed."
+      description: "Adds its mirror, on the same day or today when that month is closed. Problems: accounting-off, accounting-unavailable, books-missing, idempotency-key-reused, entry-reversed, entry-of-transfer, month-closed."
       operationId: reverseJournalEntry
       parameters:
         - description: Entry ID.
@@ -3262,6 +3953,640 @@ paths:
       tags:
         - accounting
       x-permission: accounting.book.read
+      x-scope: unit
+  /transfers:
+    get:
+      description: "Newest first. Problems: accounting-off, accounting-unavailable."
+      operationId: listUnitTransfers
+      parameters:
+        - description: "Only those the unit has to act on: received money to confirm and transfers that were refused."
+          explode: false
+          in: query
+          name: waiting
+          schema:
+            description: "Only those the unit has to act on: received money to confirm and transfers that were refused."
+            type: boolean
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 30
+            description: Maximum records per page.
+            format: int64
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: Token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Token from the previous page.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitTransferList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List money sent to and received from units of the foundation
+      tags:
+        - accounting
+      x-permission: accounting.book.read
+      x-scope: unit
+    post:
+      description: "Adds the entry of the sender. The receiver confirms it for their own books. Problems: accounting-off, accounting-unavailable, books-missing, idempotency-key-reused, month-closed, unit-account-missing."
+      operationId: sendUnitTransfer
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitTransferForm"
+        description: The transfer and the account it left.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitTransfer"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record money sent to another unit
+      tags:
+        - accounting
+      x-permission: accounting.entry.create
+      x-scope: unit
+  /transfers/{transferId}/receive:
+    post:
+      description: "Adds the entry of the receiver. Problems: accounting-off, accounting-unavailable, books-missing, version-conflict, transfer-moved, month-closed, unit-account-missing."
+      operationId: receiveUnitTransfer
+      parameters:
+        - description: Transfer ID.
+          in: path
+          name: transferId
+          required: true
+          schema:
+            description: Transfer ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitTransferReceipt"
+        description: The day and the account it came to.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitTransfer"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Confirm that the money came
+      tags:
+        - accounting
+      x-permission: accounting.entry.create
+      x-scope: unit
+  /transfers/{transferId}/refuse:
+    post:
+      description: "The sender then cancels the transfer. Problems: accounting-off, accounting-unavailable, books-missing, version-conflict, transfer-moved."
+      operationId: refuseUnitTransfer
+      parameters:
+        - description: Transfer ID.
+          in: path
+          name: transferId
+          required: true
+          schema:
+            description: Transfer ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookReason"
+        description: Why.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitTransfer"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Say that the money did not come
+      tags:
+        - accounting
+      x-permission: accounting.entry.create
+      x-scope: unit
+  /transfers/{transferId}/take-back:
+    post:
+      description: "The sender cancels a transfer that is not received. The receiver takes back an answer. The entry of the unit gets its mirror. Problems: accounting-off, accounting-unavailable, books-missing, version-conflict, transfer-moved, month-closed."
+      operationId: takeBackUnitTransfer
+      parameters:
+        - description: Transfer ID.
+          in: path
+          name: transferId
+          required: true
+          schema:
+            description: Transfer ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookReason"
+        description: Why.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitTransfer"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Undo what this unit did
+      tags:
+        - accounting
+      x-permission: accounting.entry.create
       x-scope: unit
 servers:
   - url: /api/v1/accounting

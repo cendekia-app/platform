@@ -24,6 +24,12 @@ type FundPath struct {
 type EntryPath struct {
 	ID value.ID `path:"entryId" format:"uuid" maxLength:"36" doc:"Entry ID."`
 }
+type TransferPath struct {
+	ID value.ID `path:"transferId" format:"uuid" maxLength:"36" doc:"Transfer ID."`
+}
+type ContributionPath struct {
+	ID value.ID `path:"contributionId" format:"uuid" maxLength:"36" doc:"Contribution ID."`
+}
 type YearPath struct {
 	Year int32 `path:"year" minimum:"2000" maximum:"9998" doc:"Calendar year in which the year of the books starts."`
 }
@@ -93,6 +99,34 @@ type (
 		app.ReadVersion
 		Body BudgetForm
 	}
+	listTransfersInput struct {
+		Waiting bool     `query:"waiting" doc:"Only those the unit has to act on: received money to confirm and transfers that were refused."`
+		Limit   int      `query:"limit" minimum:"1" maximum:"100" default:"30" doc:"Maximum records per page."`
+		Cursor  value.ID `query:"cursor" format:"uuid" maxLength:"36" doc:"Token from the previous page."`
+	}
+	sendTransferInput struct {
+		app.OnceKey
+		Body UnitTransferForm
+	}
+	receiveTransferInput struct {
+		TransferPath
+		app.ReadVersion
+		Body UnitTransferReceipt
+	}
+	answerTransferInput struct {
+		TransferPath
+		app.ReadVersion
+		Body BookReason
+	}
+	addContributionInput struct {
+		app.OnceKey
+		Body ContributionForm
+	}
+	endContributionInput struct {
+		ContributionPath
+		app.ReadVersion
+		Body ContributionEnd
+	}
 	moveBudgetInput struct {
 		YearPath
 		app.ReadVersion
@@ -135,6 +169,7 @@ func (h Handler) contracts(c app.Contracts) {
 	h.bookContracts(c)
 	h.entryContracts(c)
 	h.reportContracts(c)
+	h.transferContracts(c)
 }
 
 func (h Handler) bookContracts(c app.Contracts) {
@@ -181,7 +216,7 @@ func (h Handler) entryContracts(c app.Contracts) {
 	}, h.addEntry)
 	app.Handle[reverseEntryInput, app.CreatedBody[BookEntry]](c, "unit", recordEntry, huma.Operation{
 		OperationID: "reverseJournalEntry", Method: "POST", Path: "/entries/{entryId}/reverse", Summary: "Cancel an entry", DefaultStatus: 201, RequestBody: form("Why."), Errors: conflict,
-		Description: "Adds its mirror, on the same day or today when that month is closed. " + creates + ", entry-reversed, month-closed.",
+		Description: "Adds its mirror, on the same day or today when that month is closed. " + creates + ", entry-reversed, entry-of-transfer, month-closed.",
 	}, h.reverseEntry)
 	app.Handle[Between, app.PrivateBody[FinanceJournal]](c, "unit", readBooks, huma.Operation{
 		OperationID: "listFinanceJournal", Method: "GET", Path: "/finance-entries", Summary: "List what finance posted", Description: "One entry per day and kind of transaction, read from finance. " + periods + ".",
@@ -210,4 +245,37 @@ func (h Handler) reportContracts(c app.Contracts) {
 	app.Handle[moveBudgetInput, app.PrivateBody[BookBudget]](c, "unit", approveBudget, huma.Operation{
 		OperationID: "reopenBookBudget", Method: "POST", Path: oneBudget + "/reopen", Summary: "Let the treasurer change an approved budget", DefaultStatus: 200, Errors: conflicts, Description: changes + ", period-invalid, budget-draft.",
 	}, h.reopenBudget)
+}
+
+func (h Handler) transferContracts(c app.Contracts) {
+	app.Handle[listTransfersInput, app.PrivateBody[UnitTransferList]](c, "unit", readBooks, huma.Operation{
+		OperationID: "listUnitTransfers", Method: "GET", Path: "/transfers", Summary: "List money sent to and received from units of the foundation", Description: "Newest first. " + off + ".",
+	}, h.transfers)
+	app.Handle[sendTransferInput, app.CreatedBody[UnitTransfer]](c, "unit", recordEntry, huma.Operation{
+		OperationID: "sendUnitTransfer", Method: "POST", Path: "/transfers", Summary: "Record money sent to another unit", DefaultStatus: 201, RequestBody: form("The transfer and the account it left."), Errors: conflict,
+		Description: "Adds the entry of the sender. The receiver confirms it for their own books. " + creates + ", month-closed, unit-account-missing.",
+	}, h.sendTransfer)
+	app.Handle[receiveTransferInput, app.PrivateBody[UnitTransfer]](c, "unit", recordEntry, huma.Operation{
+		OperationID: "receiveUnitTransfer", Method: "POST", Path: "/transfers/{transferId}/receive", Summary: "Confirm that the money came", DefaultStatus: 200, RequestBody: form("The day and the account it came to."), Errors: conflicts,
+		Description: "Adds the entry of the receiver. " + changes + ", transfer-moved, month-closed, unit-account-missing.",
+	}, h.receiveTransfer)
+	app.Handle[answerTransferInput, app.PrivateBody[UnitTransfer]](c, "unit", recordEntry, huma.Operation{
+		OperationID: "refuseUnitTransfer", Method: "POST", Path: "/transfers/{transferId}/refuse", Summary: "Say that the money did not come", DefaultStatus: 200, RequestBody: form("Why."), Errors: conflicts,
+		Description: "The sender then cancels the transfer. " + changes + ", transfer-moved.",
+	}, h.refuseTransfer)
+	app.Handle[answerTransferInput, app.PrivateBody[UnitTransfer]](c, "unit", recordEntry, huma.Operation{
+		OperationID: "takeBackUnitTransfer", Method: "POST", Path: "/transfers/{transferId}/take-back", Summary: "Undo what this unit did", DefaultStatus: 200, RequestBody: form("Why."), Errors: conflicts,
+		Description: "The sender cancels a transfer that is not received. The receiver takes back an answer. The entry of the unit gets its mirror. " + changes + ", transfer-moved, month-closed.",
+	}, h.takeBackTransfer)
+	app.Handle[struct{}, app.PrivateBody[ContributionList]](c, "unit", readBooks, huma.Operation{
+		OperationID: "listContributions", Method: "GET", Path: "/contributions", Summary: "List monthly contributions to the foundation", Description: "What a school pays, or what the office asks, with the last twelve months. " + off + ".",
+	}, h.contributions)
+	app.Handle[addContributionInput, app.CreatedBody[Contribution]](c, "unit", writeBooks, huma.Operation{
+		OperationID: "createContribution", Method: "POST", Path: "/contributions", Summary: "Ask a school for a monthly contribution", DefaultStatus: 201, RequestBody: form("A fixed amount or a share of fees received."), Errors: conflict,
+		Description: "Only the office of a foundation asks. " + off + ", idempotency-key-reused, office-only.",
+	}, h.addContribution)
+	app.Handle[endContributionInput, app.PrivateBody[Contribution]](c, "unit", writeBooks, huma.Operation{
+		OperationID: "endContribution", Method: "POST", Path: "/contributions/{contributionId}/end", Summary: "Stop a contribution after a month", DefaultStatus: 200, RequestBody: form("The last month."), Errors: conflicts,
+		Description: "The month before the first one takes the request back. " + off + ", version-conflict, office-only.",
+	}, h.endContribution)
 }
