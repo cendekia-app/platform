@@ -74,7 +74,6 @@ function Runs({
               <DataList
                 columns={[
                   { label: m.pay_period(), main: true },
-                  { label: m.pay_state(), width: "w-44" },
                   { label: m.pay_staff(), width: "w-24", align: "right", hide: "@xl" },
                   { label: m.pay_net(), width: "w-36", align: "right", strong: true },
                 ]}
@@ -82,10 +81,10 @@ function Runs({
                   key: run.id,
                   onClick: () => onOpen(run.id),
                   cells: [
-                    monthName(run.month),
-                    <Badge key="state" tone={stateTone[run.state]}>
-                      {stateLabel[run.state]()}
-                    </Badge>,
+                    <span key="month" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {monthName(run.month)}
+                      <Badge tone={stateTone[run.state]}>{stateLabel[run.state]()}</Badge>
+                    </span>,
                     formatNumber(run.people),
                     formatRupiah(run.net),
                   ],

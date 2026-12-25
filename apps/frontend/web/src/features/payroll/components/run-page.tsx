@@ -15,6 +15,8 @@ import {
   HandCoinsIcon,
   PaperPlaneTiltIcon,
   PrinterIcon,
+  ReceiptIcon,
+  ShieldCheckIcon,
 } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -96,9 +98,14 @@ function Opened({
       <Notices run={run} approver={can.approve} />
       <KpiStrip
         items={[
-          { label: m.pay_net(), value: <Figure value={run.net} />, foot: <People run={run} /> },
-          { label: m.pay_tax(), value: <Figure value={run.tax} /> },
-          { label: m.pay_bpjs(), value: <Figure value={run.contributions} /> },
+          {
+            label: m.pay_net(),
+            value: <Figure value={run.net} />,
+            icon: netIcon,
+            foot: <People run={run} />,
+          },
+          { label: m.pay_tax(), value: <Figure value={run.tax} />, icon: taxIcon },
+          { label: m.pay_bpjs(), value: <Figure value={run.contributions} />, icon: bpjsIcon },
         ]}
       />
       <Slips run={run} onOpen={(slip) => ask({ slip })} onPrint={() => print(run.slips)} />
@@ -142,8 +149,11 @@ function Opened({
   );
 }
 
+const netIcon = <HandCoinsIcon />;
+const taxIcon = <ReceiptIcon />;
+const bpjsIcon = <ShieldCheckIcon />;
 const Figure = ({ value }: { value: number }) => (
-  <span className="text-xl font-semibold tabular">{formatRupiah(value)}</span>
+  <span className="text-lg font-semibold whitespace-nowrap tabular">{formatRupiah(value)}</span>
 );
 const People = ({ run }: { run: PayRun }) => (
   <span className="text-xs text-muted-foreground">

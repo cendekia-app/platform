@@ -134,7 +134,7 @@ function Setup({
                 <DataList
                   columns={[
                     { label: m.pay_component_name(), main: true },
-                    { label: m.pay_kind(), width: "w-52", strong: true },
+                    { label: m.pay_kind(), width: "w-40", strong: true },
                   ]}
                   rows={items.map((one) => ({
                     key: one.id,
