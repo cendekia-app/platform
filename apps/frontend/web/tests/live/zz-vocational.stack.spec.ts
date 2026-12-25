@@ -230,7 +230,7 @@ for (const { width, group, guardian: guardianRole, student: studentRole } of jou
     await look(teacher, "nilai-kosong", true);
     await send(teacher, "Ubah tujuan");
     const goal = "Merawat rem dan sistem kemudi sepeda motor sesuai prosedur bengkel";
-    await dialog(teacher).getByLabel("Tujuan 4").fill(goal);
+    await dialog(teacher).getByRole("textbox", { name: "Tujuan 4" }).fill(goal);
     for (const [index, score] of ["90", "82", "88", "79"].entries()) {
       await dialog(teacher).getByLabel("Nilai", { exact: true }).nth(index).fill(score);
     }
