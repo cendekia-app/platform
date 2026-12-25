@@ -20,6 +20,8 @@ type School interface {
 	Seen(ctx context.Context, operation, kind string, records []value.ID) error
 	// Online returns ErrOff when a unit does not take families online.
 	Online(ctx context.Context, unit value.ID) error
+	// Central returns ErrCentralOff when a unit takes no part in the admissions of its foundation (0057).
+	Central(ctx context.Context, unit value.ID) error
 	// UnitName is the name of the caller's school.
 	UnitName(ctx context.Context) (string, error)
 }

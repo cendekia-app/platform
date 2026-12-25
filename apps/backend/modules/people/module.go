@@ -58,7 +58,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newCards, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)), fx.As(new(Genders)), fx.As(new(Headcount)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)), fx.As(new(Genders)), fx.As(new(Headcount)), fx.As(new(Leavers)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -336,6 +336,14 @@ func (s *service) Genders(ctx context.Context, ids []StudentID) (map[StudentID]s
 		out[r.ID] = r.Gender
 	}
 	return out, nil
+}
+
+// Leavers implements the contract of the same name.
+func (s *service) Leavers(ctx context.Context, ids []StudentID, guardian GuardianID) (map[StudentID]Leaver, error) {
+	if len(ids) > 500 {
+		return nil, errors.New("people: at most 500 students")
+	}
+	return s.store.Leavers(ctx, ids, guardian)
 }
 
 func (s *service) Guardian(ctx context.Context, id GuardianID) (GuardianInfo, error) {

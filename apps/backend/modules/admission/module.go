@@ -1,5 +1,6 @@
 // Package admission owns admissions (SPMB): the front office intake with its waves, applications, the decision about a
-// wave and the hand-over of accepted applicants to people. Families apply online (0039).
+// wave and the hand-over of accepted applicants to people. Families apply online (0039), and the schools of a foundation take
+// in each other's pupils (0057).
 package admission
 
 import (
@@ -36,11 +37,13 @@ const Name = "admission"
 const (
 	officeFlag = "admission.office"
 	onlineFlag = "admission.online"
+	// centralFlag lets a school take part in the admissions of its foundation (0057).
+	centralFlag = "admission.central"
 )
 
-// Module is the admission module. Everything it serves stays behind the flags admission.office and admission.online.
+// Module is the admission module. Everything it serves stays behind the flags admission.office, admission.online and admission.central.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "org", "people", "roster", "audit", "entitlement"}},
-	fx.Provide(fx.Private, newService, newFamilies, http.NewHandler),
+	fx.Provide(fx.Private, newService, newFamilies, newCentral, http.NewHandler),
 	app.ProvideRoutes(http.Handler.Routes),
 	fx.Provide(fx.Annotate(postgres.Datasets, fx.ParamTags(`optional:"true"`), fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),
@@ -62,7 +65,7 @@ func newService(in storage, owners sources, clock value.Clock) *application.Serv
 	if in.Pool == nil {
 		return nil
 	}
-	out := &application.Service{Clock: clock, Store: in.store(), School: school{sources: owners, clock: clock, audit: in.Audit}}
+	out := &application.Service{Clock: clock, Store: in.store(), School: unitFacts{sources: owners, clock: clock, audit: in.Audit}}
 	if in.Files != nil {
 		out.Photos = postgres.Photos{Files: in.Files}
 	}
@@ -81,6 +84,23 @@ func newFamilies(in storage, office *application.Service) *application.Families 
 	return &application.Families{Store: postgres.Families{Store: in.store(), Files: in.Files}, Office: office}
 }
 
+// newCentral returns nil without a database, like newService.
+func newCentral(in storage, owners neighbours, office *application.Service, families *application.Families) *application.Central {
+	if office == nil {
+		return nil
+	}
+	return &application.Central{Office: office, Families: families, Store: in.store(), Foundation: foundation{units: owners.Org, peers: owners.Peers}, Pupils: pupils{records: owners.Leavers, people: owners.People}}
+}
+
+// neighbours are the modules that know the other schools and the pupils.
+type neighbours struct {
+	fx.In
+	Org     org.Service           `optional:"true"`
+	Peers   org.TransferDirectory `optional:"true"`
+	People  people.Service        `optional:"true"`
+	Leavers people.Leavers        `optional:"true"`
+}
+
 // sources are the modules that own the facts. Each is optional, so the contract builds without them.
 type sources struct {
 	fx.In
@@ -91,14 +111,14 @@ type sources struct {
 	Org    org.Service        `optional:"true"`
 }
 
-type school struct {
+type unitFacts struct {
 	sources
 	clock value.Clock
 	audit audit.Service
 }
 
 // Caller returns the signed-in staff member once the unit uses admission.
-func (s school) Caller(ctx context.Context) (domain.Person, error) {
+func (s unitFacts) Caller(ctx context.Context) (domain.Person, error) {
 	var by domain.Person
 	scope, ok := tenancy.From(ctx)
 	if !ok || s.Flags == nil {
@@ -126,7 +146,7 @@ func (s school) Caller(ctx context.Context) (domain.Person, error) {
 }
 
 // Online returns ErrOff unless the unit runs its intake here and takes families online.
-func (s school) Online(ctx context.Context, unit value.ID) error {
+func (s unitFacts) Online(ctx context.Context, unit value.ID) error {
 	if s.Flags == nil {
 		return domain.ErrOff
 	}
@@ -142,7 +162,22 @@ func (s school) Online(ctx context.Context, unit value.ID) error {
 	return nil
 }
 
-func (s school) UnitName(ctx context.Context) (string, error) {
+// Central returns ErrCentralOff unless the unit takes part in the admissions of its foundation.
+func (s unitFacts) Central(ctx context.Context, unit value.ID) error {
+	if s.Flags == nil {
+		return domain.ErrCentralOff
+	}
+	on, err := s.Flags.Enabled(ctx, centralFlag, unit, false)
+	if err != nil {
+		return fmt.Errorf("read central admission flag: %w", err)
+	}
+	if !on {
+		return domain.ErrCentralOff
+	}
+	return nil
+}
+
+func (s unitFacts) UnitName(ctx context.Context) (string, error) {
 	scope, ok := tenancy.From(ctx)
 	if !ok || s.Org == nil {
 		return "", domain.ErrUnavailable
@@ -154,7 +189,7 @@ func (s school) UnitName(ctx context.Context) (string, error) {
 	return unit.Name, nil
 }
 
-func (s school) Year(ctx context.Context, year, grade value.ID) (domain.Year, error) {
+func (s unitFacts) Year(ctx context.Context, year, grade value.ID) (domain.Year, error) {
 	y, err := s.Years.IntakeYear(ctx, year, grade, value.Today(s.clock))
 	if errors.Is(err, roster.ErrNotFound) {
 		return domain.Year{}, &domain.FieldError{Field: "body.gradeLevelId", Message: "Pilih tahun ajaran dan tingkat kelas dari daftar"}
@@ -165,7 +200,7 @@ func (s school) Year(ctx context.Context, year, grade value.ID) (domain.Year, er
 	return domain.Year{ID: year, Name: y.Name, Ended: y.Ended, Grade: grade, GradeName: y.GradeName, FirstGrade: y.FirstGrade}, nil
 }
 
-func (s school) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error) {
+func (s unitFacts) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error) {
 	if len(staff) == 0 {
 		return map[value.ID]string{}, nil
 	}
@@ -176,7 +211,7 @@ func (s school) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]
 	return names, nil
 }
 
-func (s school) Seen(ctx context.Context, operation, kind string, records []value.ID) error {
+func (s unitFacts) Seen(ctx context.Context, operation, kind string, records []value.ID) error {
 	if len(records) == 0 {
 		return nil
 	}
@@ -187,6 +222,102 @@ func (s school) Seen(ctx context.Context, operation, kind string, records []valu
 		return fmt.Errorf("record admission read: %w", err)
 	}
 	return nil
+}
+
+// foundation names the schools around one of them.
+type foundation struct {
+	units org.Service
+	peers org.TransferDirectory
+}
+
+func (f foundation) Beside(ctx context.Context) ([]application.Peer, error) {
+	if f.peers == nil {
+		return nil, domain.ErrUnavailable
+	}
+	rows, err := f.peers.TransferUnits(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list schools of the foundation: %w", err)
+	}
+	out := make([]application.Peer, len(rows))
+	for n, r := range rows {
+		out[n] = application.Peer{ID: r.ID, Name: r.Name}
+	}
+	return out, nil
+}
+
+func (f foundation) IsOffice(ctx context.Context) (bool, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || f.units == nil {
+		return false, domain.ErrUnavailable
+	}
+	unit, err := f.units.Unit(ctx, scope.Unit)
+	if err != nil {
+		return false, fmt.Errorf("read unit: %w", err)
+	}
+	return unit.Level == org.OfficeLevel, nil
+}
+
+func (f foundation) Names(ctx context.Context) (map[value.ID]string, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || f.units == nil {
+		return nil, domain.ErrUnavailable
+	}
+	rows, err := f.units.Units(ctx, scope.Units)
+	if err != nil {
+		return nil, fmt.Errorf("name schools: %w", err)
+	}
+	out := make(map[value.ID]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.Name
+	}
+	return out, nil
+}
+
+// pupils reads the pupils of one school.
+type pupils struct {
+	records people.Leavers
+	people  people.Service
+}
+
+func (p pupils) Leavers(ctx context.Context, students []value.ID, guardian value.ID) (map[value.ID]application.Leaver, error) {
+	if p.records == nil {
+		return nil, domain.ErrUnavailable
+	}
+	rows, err := p.records.Leavers(ctx, students, guardian)
+	if err != nil {
+		return nil, fmt.Errorf("read pupils: %w", err)
+	}
+	out := make(map[value.ID]application.Leaver, len(rows))
+	for id, r := range rows {
+		out[id] = application.Leaver{
+			Active:   r.Active,
+			Child:    domain.Child{Name: r.Name, Gender: r.Gender, BirthDate: r.BornOn, BirthPlace: r.BirthPlace, NISN: r.NISN},
+			Guardian: domain.Guardian{Name: r.Guardian, Relationship: r.Relationship, Phone: r.Phone},
+		}
+	}
+	return out, nil
+}
+
+// maxNamed is what people names in one call.
+const maxNamed = 500
+
+func (p pupils) Names(ctx context.Context, students []value.ID) (map[value.ID]string, error) {
+	if p.people == nil {
+		return nil, domain.ErrUnavailable
+	}
+	out := make(map[value.ID]string, len(students))
+	for len(students) > 0 {
+		n := min(len(students), maxNamed)
+		rows, err := p.people.StudentsByIDs(ctx, students[:n])
+		if err != nil {
+			return nil, fmt.Errorf("name pupils: %w", err)
+		}
+		for _, r := range rows {
+			out[r.ID] = r.FullName
+		}
+		students = students[n:]
+	}
+	return out, nil
 }
 
 // EraseApplications runs 0024/FR-013 and 0039/FR-011 with the reconcile login: it erases the details of children a closed wave did not turn

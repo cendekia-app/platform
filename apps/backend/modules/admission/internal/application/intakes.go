@@ -18,6 +18,7 @@ type Plan struct {
 	OpensOn, EndsOn value.Date
 	Seats           int32
 	Order           d.Order
+	Audience        d.Audience
 	Documents       []string
 }
 
@@ -31,7 +32,7 @@ func fingerprint(v any) (string, error) {
 }
 
 func (p Plan) apply(i *d.Intake, year d.Year) {
-	i.Name, i.Year, i.OpensOn, i.EndsOn, i.Seats, i.Order, i.Documents = p.Name, year, p.OpensOn, p.EndsOn, p.Seats, p.Order, p.Documents
+	i.Name, i.Year, i.OpensOn, i.EndsOn, i.Seats, i.Order, i.Audience, i.Documents = p.Name, year, p.OpensOn, p.EndsOn, p.Seats, p.Order, p.Audience, p.Documents
 }
 
 // Intakes lists the unit's waves, newest first. A zero ID lists them all.
@@ -78,7 +79,7 @@ func (s *Service) CreateIntake(ctx context.Context, p Plan, key string) (d.Intak
 			return err
 		}
 		p.apply(&i, year)
-		if err := i.Check(s.today()); err != nil {
+		if err := s.check(ctx, q, &i); err != nil {
 			return err
 		}
 		if err := q.AddIntake(ctx, i, key, hash); err != nil {
@@ -87,6 +88,25 @@ func (s *Service) CreateIntake(ctx context.Context, p Plan, key string) (d.Intak
 		return q.Record(ctx, intakeChange("admission.intake.create", i))
 	})
 	return i, replayed, err
+}
+
+// check refuses a wave that cannot run. A wave for own pupils needs a school that takes part in central admissions (0057/BR-005).
+func (s *Service) check(ctx context.Context, q Session, i *d.Intake) error {
+	if err := i.Check(s.today()); err != nil || i.Audience == d.Everyone {
+		return err
+	}
+	unit, err := unitOf(ctx)
+	if err != nil {
+		return err
+	}
+	if err := s.School.Central(ctx, unit); err != nil {
+		return err
+	}
+	page, err := q.Portal(ctx)
+	if err == nil && page.Address == "" {
+		err = &d.FieldError{Field: "body.audience", Message: "Simpan alamat halaman pendaftaran sekolah dulu"}
+	}
+	return err
 }
 
 func one(rows []d.Intake, err error) (d.Intake, error) {
@@ -101,7 +121,7 @@ func one(rows []d.Intake, err error) (d.Intake, error) {
 
 func intakeChange(action string, i d.Intake) Change {
 	return Change{Action: action, Target: "admission.intake", ID: i.ID, Fields: map[string]any{
-		"status": i.Status, "seats": i.Seats, "order": i.Order, "opensOn": i.OpensOn, "endsOn": i.EndsOn,
+		"status": i.Status, "seats": i.Seats, "order": i.Order, "audience": i.Audience, "opensOn": i.OpensOn, "endsOn": i.EndsOn,
 	}}
 }
 
@@ -143,7 +163,7 @@ func (s *Service) UpdateIntake(ctx context.Context, id value.ID, version int32, 
 		}
 		p.apply(i, year)
 		i.Made = by // whoever wrote the wave last cannot open it (BR-002)
-		if err := i.Check(s.today()); err != nil {
+		if err := s.check(ctx, q, i); err != nil {
 			return err
 		}
 		return q.Record(ctx, intakeChange("admission.intake.update", *i))

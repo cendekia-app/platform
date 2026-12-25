@@ -29,6 +29,7 @@ const wave = (more: Partial<Intake> = {}): Intake => ({
   endsOn: "2027-02-10",
   seats: 10,
   freeSeats: 10,
+  ownPupils: false,
   order: "registered",
   documents: [],
   status: "open",

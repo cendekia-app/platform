@@ -33,8 +33,10 @@ type FamilyStore interface {
 	Page(ctx context.Context, address string) (d.Portal, []d.Intake, error)
 	// Waiting counts the undecided submissions of a wave.
 	Waiting(ctx context.Context, unit, intake value.ID) (int, error)
-	// Send saves a submission under a new code. The same request again only gets the new code.
-	Send(ctx context.Context, unit value.ID, s d.Submission, code, request d.Digest) error
+	// Send saves a submission under a new code and returns its ID. The same request again only gets the new code.
+	Send(ctx context.Context, unit value.ID, s d.Submission, code, request d.Digest) (value.ID, error)
+	// FoundationPage returns the published page of a foundation, or ErrNoPage.
+	FoundationPage(ctx context.Context, address string) (d.FoundationPage, error)
 	// Own holds the submission of a code while fn works on it, or returns ErrNoOwn.
 	Own(ctx context.Context, code d.Digest, fn func(Own, OwnWork) error) error
 }
@@ -105,7 +107,8 @@ func (f *Families) Send(ctx context.Context, address string, intake value.ID, fo
 		return "", s, err
 	}
 	code, digest := d.NewCode()
-	return code, s, f.Store.Send(ctx, portal.Unit, s, digest, sha256.Sum256([]byte(hash)))
+	_, err = f.Store.Send(ctx, portal.Unit, s, digest, sha256.Sum256([]byte(hash)))
+	return code, s, err
 }
 
 // own runs fn on the submission of a code while its unit takes families online.

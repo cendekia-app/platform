@@ -2192,7 +2192,7 @@ export const sections: readonly Section[] = [
         route: "/quality/self-eval",
         permission: "quality.evaluation",
         flag: "quality.leadership",
-        lenses: ["kelola"],
+        lenses: ["kelola", "pantau"],
       },
       {
         key: "supervision",

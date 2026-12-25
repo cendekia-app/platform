@@ -12,12 +12,13 @@ import (
 type Handler struct {
 	service  *application.Service
 	families *application.Families
+	central  *application.Central
 	limits   limits
 }
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service, f *application.Families) Handler {
-	return Handler{service: s, families: f, limits: newLimits()}
+func NewHandler(s *application.Service, f *application.Families, c *application.Central) Handler {
+	return Handler{service: s, families: f, central: c, limits: newLimits()}
 }
 
 type Key struct {
@@ -131,6 +132,7 @@ func (h Handler) contracts(c app.Contracts) {
 	h.selectionContracts(c)
 	h.submissionContracts(c)
 	h.familyContracts(c)
+	h.centralContracts(c)
 }
 
 func (h Handler) intakeContracts(c app.Contracts) {

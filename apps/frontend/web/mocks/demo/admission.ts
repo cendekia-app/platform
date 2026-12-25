@@ -51,6 +51,7 @@ function wave(id: string, name: string, more: Partial<Wave>): Wave {
     opensOn: isoDay(-24),
     endsOn: isoDay(20),
     seats: 28,
+    ownPupils: false,
     order: "registered",
     documents: ["birth_certificate", "family_card", "guardian_identity"],
     status: "open",
