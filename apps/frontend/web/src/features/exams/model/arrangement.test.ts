@@ -24,7 +24,7 @@ it("sends the clock of the school and reads it back", () => {
     closesDay: "2027-02-11",
     closes: "10:00",
     shuffled: false,
-    guarded: true,
+    guard: "focus" as const,
   };
   const sent = toArrangement(when, 60, zone);
   expect(sent.screen).toEqual({

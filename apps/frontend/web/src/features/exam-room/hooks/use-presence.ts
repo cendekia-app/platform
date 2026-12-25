@@ -29,10 +29,12 @@ export function usePresence({
   onLook: () => void;
 }) {
   const guarded = exam.guard !== "none";
+  /** The locked browser fills the screen by itself. */
+  const full = exam.guard === "focus";
   const [log] = useState(createEventLog);
   const [standing, stand] = useState<StudentExamPresence["standing"]>("working");
   const [leaves, count] = useState(0);
-  const [covered, cover] = useState(() => guarded && needsFullScreen());
+  const [covered, cover] = useState(() => full && needsFullScreen());
   const gone = useRef<{ id: string; kind: "left" | "windowed"; at: number }>(undefined);
   const soon = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -63,7 +65,7 @@ export function usePresence({
   const look = useEffectEvent(() => {
     const hidden = document.visibilityState === "hidden";
     const outside = guarded && !document.hasFocus();
-    cover(guarded && (hidden || outside || needsFullScreen()));
+    cover(guarded && (hidden || outside || (full && needsFullScreen())));
     clearTimeout(soon.current);
     if (hidden) return leave("left");
     if (outside) {

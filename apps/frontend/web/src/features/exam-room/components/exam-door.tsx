@@ -7,7 +7,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Notice } from "@cendekia/ui/components/notice";
 import { ExamIcon, ShieldCheckIcon } from "@phosphor-icons/react";
-import { useState, type SyntheticEvent } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 
 import { Facts, type Fact } from "~/components/display/fact-list";
 import { useCommand } from "~/components/forms/use-command";
@@ -15,6 +15,7 @@ import { readExamDraft } from "~/lib/exam-drafts";
 import { deviceZone } from "~/lib/zoned-time";
 
 import { enterFullScreen, leaveFullScreen } from "../hooks/full-screen";
+import { inLockedBrowser, loadedHere, lockedBrowserProof } from "../hooks/locked-browser";
 import { startExam } from "../hooks/room-api";
 
 type Props = {
@@ -25,6 +26,10 @@ type Props = {
 
 /** What a student sees before and after an exam: its rules and the way in, or how it ended. */
 export function ExamDoor({ child, exam, onStarted }: Props) {
+  const reload = exam.guard === "locked" && inLockedBrowser() && !loadedHere();
+  useEffect(() => {
+    if (reload) location.reload();
+  }, [reload]);
   const { title, subjectName, state, instructions } = exam;
   return (
     <Card>
@@ -41,8 +46,18 @@ export function ExamDoor({ child, exam, onStarted }: Props) {
         ) : (
           <Ending child={child} exam={exam} />
         )}
-        {(state === "open" || state === "running") && (
-          <Start child={child} exam={exam} onStarted={onStarted} />
+        {(state === "open" || state === "running") &&
+          (exam.guard === "locked" && !inLockedBrowser() ? (
+            <Notice tone="warning" title={m.exr_browser()}>
+              {m.exr_browser_about()}
+            </Notice>
+          ) : (
+            <Start child={child} exam={exam} onStarted={onStarted} />
+          ))}
+        {(state === "finished" || state === "closed") && inLockedBrowser() && (
+          <Button asChild className="min-h-11">
+            <a href="/my-children?seb=quit">{m.exr_browser_quit()}</a>
+          </Button>
         )}
       </CardBody>
     </Card>
@@ -115,11 +130,15 @@ function Ending({ child, exam: { id, state, mark } }: Pick<Props, "child" | "exa
 function Start({ child, exam, onStarted }: Props) {
   const [code, setCode] = useState("");
   const command = useCommand({
-    send: (_, typed: string) =>
-      startExam(child, exam.id, typed).catch((error: unknown) => {
+    send: async (_, typed: string) => {
+      try {
+        const proof = exam.guard === "locked" ? await lockedBrowserProof() : "";
+        return await startExam(child, exam.id, typed, proof);
+      } catch (error) {
         leaveFullScreen();
         throw error;
-      }),
+      }
+    },
     done: (room) => void onStarted(room),
   });
   const again = exam.state === "running";
@@ -127,7 +146,7 @@ function Start({ child, exam, onStarted }: Props) {
     event.preventDefault();
     if (!again && !code.trim()) return;
     // The browser only allows it as part of this press, so it cannot wait for the server.
-    if (exam.guard !== "none") void enterFullScreen();
+    if (exam.guard === "focus") void enterFullScreen();
     command.run(code);
   };
   return (

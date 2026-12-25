@@ -7,6 +7,7 @@ import {
   extendExamTime,
   finalizeExamPaper,
   getExamAnalysis,
+  getExamBrowserFile,
   getExamPaper,
   getExamProgress,
   getExamSitting,
@@ -23,6 +24,7 @@ import {
   type ExamAnalysis,
   type ExamAnswerChanges,
   type ExamArrangement,
+  type ExamBrowserFile,
   type ExamExtraTime,
   type ExamPaper,
   type ExamPaperForm,
@@ -106,6 +108,12 @@ export const examApi = {
     ok<ExamProgress>(extendExamTime(sitting.id, body, at(unit, sitting))),
   release: (unit: string, sitting: Ref, studentId: string) =>
     ok<ExamProgress>(releaseExamSeat(sitting.id, { studentId }, at(unit, sitting))),
+  browserFile: async (unit: string) => {
+    const { file } = await ok<ExamBrowserFile>(getExamBrowserFile(json(unit)));
+    return new Blob([Uint8Array.from(atob(file), (sign) => sign.charCodeAt(0))], {
+      type: "application/seb",
+    });
+  },
   events: (unit: string, id: string, student: string) =>
     ok<ExamSeatEvents>(listExamSeatEvents(id, student, json(unit))),
   discardSitting: (unit: string, sitting: Ref) => discardExamSitting(sitting.id, at(unit, sitting)),

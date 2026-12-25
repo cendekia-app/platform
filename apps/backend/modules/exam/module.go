@@ -10,12 +10,14 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/grading"
 )
 
@@ -36,8 +38,13 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 
 type storage struct {
 	fx.In
-	Pool  *pgxpool.Pool `optional:"true"`
-	Audit audit.Service `optional:"true"`
+	Pool   *pgxpool.Pool `optional:"true"`
+	Audit  audit.Service `optional:"true"`
+	Config config.Config
+}
+
+func (in storage) browser() domain.LockedBrowser {
+	return domain.LockedBrowser{Portal: config.SchoolOrigin(in.Config)}
 }
 
 // newService returns nil without a database, so the contract builds alone and its operations answer 501.
@@ -45,7 +52,7 @@ func newService(in storage, room grading.Classroom) *application.Service {
 	if in.Pool == nil {
 		return nil
 	}
-	return &application.Service{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: school{room}}
+	return &application.Service{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: school{room}, Browser: in.browser()}
 }
 
 // newRoom returns nil without a database, like newService.
@@ -53,13 +60,17 @@ func newRoom(in storage, class grading.Classroom) *application.Room {
 	if in.Pool == nil {
 		return nil
 	}
-	return &application.Room{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: pupilSchool{class}}
+	return &application.Room{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: pupilSchool{class}, Browser: in.browser()}
 }
 
 type school struct{ grading.Classroom }
 
 func (s school) OnScreen(ctx context.Context) error {
 	return s.Open(ctx, PaperFlag, ScreenFlag, studentAccounts)
+}
+
+func (s school) LockedBrowser(ctx context.Context) error {
+	return s.Open(ctx, PaperFlag, ScreenFlag, BrowserFlag)
 }
 
 // Caller refuses a unit without exams.

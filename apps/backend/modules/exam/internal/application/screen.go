@@ -17,6 +17,11 @@ func (s *Service) arrange(ctx context.Context, row *d.Sitting, code string) erro
 	if err := s.School.OnScreen(ctx); err != nil {
 		return err
 	}
+	if row.Screen.Guard == d.Locked {
+		if err := s.School.LockedBrowser(ctx); err != nil {
+			return err
+		}
+	}
 	row.HeldOn, row.Screen.Code = value.DayOf(row.Screen.Opens), code
 	if code != "" {
 		return nil
@@ -165,4 +170,19 @@ func (s *Service) Events(ctx context.Context, id, student value.ID) ([]d.SeatEve
 		return nil, err
 	}
 	return out, s.School.Seen(ctx, "listExamSeatEvents", "people.student", []value.ID{student})
+}
+
+// BrowserFile is the settings file a school opens on its computers. It holds no secret and is the same for every exam.
+func (s *Service) BrowserFile(ctx context.Context) ([]byte, error) {
+	if _, err := s.School.Caller(ctx, ReadResults); err != nil {
+		return nil, err
+	}
+	if err := s.School.LockedBrowser(ctx); err != nil {
+		return nil, err
+	}
+	file, err := s.Browser.File()
+	if err != nil {
+		return nil, fmt.Errorf("make browser file: %w", err)
+	}
+	return file, nil
 }

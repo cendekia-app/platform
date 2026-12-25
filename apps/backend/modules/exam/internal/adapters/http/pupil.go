@@ -25,7 +25,7 @@ type StudentExam struct {
 	SecondsLeft  int32      `json:"secondsLeft" minimum:"0" maximum:"10000000" doc:"While running. The device counts down from it, whatever its own clock says."`
 	EndsAt       *time.Time `json:"endsAt,omitempty" format:"date-time" maxLength:"35" doc:"Present after a start."`
 	FinishedAt   *time.Time `json:"finishedAt,omitempty" format:"date-time" maxLength:"35" doc:"When the pupil handed in."`
-	Guard        string     `json:"guard" enum:"none,focus" maxLength:"6" doc:"focus: the exam wants the full screen and locks when the pupil keeps leaving it."`
+	Guard        string     `json:"guard" enum:"none,focus,locked" maxLength:"6" doc:"focus: the exam wants the full screen and locks when the pupil keeps leaving it. locked: it also starts only in Safe Exam Browser."`
 	Held         bool       `json:"held" doc:"Locked until a teacher lets the pupil go on."`
 	Mark         *int32     `json:"mark,omitempty" minimum:"0" maximum:"100" doc:"Once the teacher sent the marks to the grade book."`
 }
@@ -57,7 +57,8 @@ type StudentExamRoom struct {
 
 type StudentExamStart struct {
 	StudentExamDevice
-	Code string `json:"code" maxLength:"20" pattern:"^[A-Za-z0-9 ]*$" doc:"What the teacher announced. It may be empty when the pupil goes on."`
+	Code  string `json:"code" maxLength:"20" pattern:"^[A-Za-z0-9 ]*$" doc:"What the teacher announced. It may be empty when the pupil goes on."`
+	Proof string `json:"proof,omitempty" maxLength:"64" pattern:"^[0-9A-Fa-f]*$" doc:"For a locked exam: the configKey that Safe Exam Browser gives the page of this exam."`
 }
 
 // StudentExamDevice ties an exam to one screen at a time.
@@ -135,6 +136,9 @@ func (h Handler) screenContracts(c app.Contracts) {
 	app.Handle[seatInput, app.PrivateBody[ExamSeatEvents]](c, "unit", "exam.result.read", huma.Operation{
 		OperationID: "listExamSeatEvents", Method: "GET", Path: sittedAt + "/seats/{studentId}/events", Summary: "Read what happened around the exam of one pupil", Description: "No text and no picture, only what happened and when. The read is audited." + always + ".", Errors: []int{409},
 	}, h.events)
+	app.Handle[struct{}, app.PrivateBody[ExamBrowserFile]](c, "unit", "exam.result.read", huma.Operation{
+		OperationID: "getExamBrowserFile", Method: "GET", Path: "/locked-browser", Summary: "Get the settings file of Safe Exam Browser", Description: "To open on the computers of the school. The same for every exam." + always + ".", Errors: []int{409},
+	}, h.browserFile)
 }
 
 func (h Handler) pupilContracts(c app.Contracts) {
@@ -150,7 +154,7 @@ func (h Handler) pupilContracts(c app.Contracts) {
 	}, h.studentExams)
 	app.Handle[startInput, app.PrivateBody[StudentExamRoom]](c, app.ChildScope, taking, huma.Operation{
 		OperationID: "startStudentExam", Method: "POST", Path: one + "/start", Summary: "Begin an exam, or go on with it", DefaultStatus: 200, RequestBody: body("The code."),
-		Description: "The time runs from the first start. Later ones, on any device, return the same questions, the answers and the time left." + own + ", exam-code, exam-held, exam-closed.", Errors: []int{409},
+		Description: "The time runs from the first start. Later ones, on any device, return the same questions, the answers and the time left." + own + ", exam-code, exam-browser, exam-held, exam-closed.", Errors: []int{409},
 	}, h.startExam)
 	app.Handle[answerInput, noContent](c, app.ChildScope, taking, huma.Operation{
 		OperationID: "saveStudentAnswer", Method: "PUT", Path: one + "/answers/{itemId}", Summary: "Save the answer to one question", DefaultStatus: 204, RequestBody: body("The whole answer."),
@@ -194,7 +198,7 @@ func (h Handler) startExam(ctx context.Context, in *startInput) (*app.PrivateBod
 	if h.room == nil {
 		return nil, errNoDatabase
 	}
-	exam, asked, err := h.room.Start(ctx, in.ID, in.Body.Device, in.Body.Code)
+	exam, asked, err := h.room.Start(ctx, in.ID, in.Body.Device, in.Body.Code, in.Body.Proof)
 	if err != nil {
 		return nil, problem(err)
 	}

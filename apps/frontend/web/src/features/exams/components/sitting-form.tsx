@@ -13,25 +13,29 @@ import { useSemester } from "~/hooks/use-semester";
 
 import { examApi } from "../hooks/exam-api";
 import { closing, firstWhen, fits, toArrangement, whenOf, type When } from "../model/arrangement";
-import { GuardFields, WhenFields } from "./when-fields";
+import { GuardFields, guards, WhenFields } from "./when-fields";
 
 type Shared = {
   unit: string;
   zone: TimeZone;
   /** Whether pupils may take exams on screen. */
   screens: boolean;
+  /** Whether the school uses Safe Exam Browser. */
+  locks: boolean;
   onSaved: (sitting: ExamSitting) => void;
   onClose: () => void;
 };
 
 /** The time of an exam, and on screen also how it is guarded. */
 function whenSteps({
+  unit,
   when,
   minutes,
   screens,
+  locks,
   zone,
   onChange,
-}: Pick<Shared, "screens" | "zone"> & {
+}: Pick<Shared, "unit" | "screens" | "locks" | "zone"> & {
   when: When;
   minutes: number;
   onChange: (when: When) => void;
@@ -57,7 +61,7 @@ function whenSteps({
     {
       key: "guard",
       label: m.exm_guard(),
-      fields: (_, changed) => <GuardFields when={when} onChange={change(changed)} />,
+      fields: (_, changed) => <GuardFields {...{ unit, when, locks }} onChange={change(changed)} />,
     },
   ];
 }
@@ -69,7 +73,7 @@ function whenLines(when: When, minutes: number) {
   return [
     { label: m.exm_opens(), value: `${day(when.day)}, ${when.opens}` },
     { label: m.exm_closes(), value: `${day(end.day)}, ${end.clock}` },
-    { label: m.exm_guard(), value: when.guarded ? m.exm_guard_focus() : m.exm_guard_none() },
+    { label: m.exm_guard(), value: guards[when.guard]() },
     { label: m.exm_shuffled(), value: when.shuffled ? m.exm_yes() : m.exm_no() },
   ];
 }
@@ -79,6 +83,7 @@ export function SittingForm({
   unit,
   zone,
   screens,
+  locks,
   paper,
   lessons,
   onSaved,
@@ -130,7 +135,15 @@ export function SittingForm({
             </Field>
           ),
         },
-        ...whenSteps({ when, screens, zone, minutes: paper.minutes, onChange: setWhen }),
+        ...whenSteps({
+          unit,
+          when,
+          screens,
+          locks,
+          zone,
+          minutes: paper.minutes,
+          onChange: setWhen,
+        }),
       ]}
       review={() => [
         { label: m.exm_class(), value: chosenClass },
@@ -148,6 +161,7 @@ export function ArrangeForm({
   unit,
   zone,
   screens,
+  locks,
   sitting,
   onSaved,
   onClose,
@@ -158,7 +172,7 @@ export function ArrangeForm({
     <StepDialog
       title={m.exm_arrange()}
       submit={m.exm_arrange_save()}
-      steps={whenSteps({ when, screens, zone, minutes, onChange: setWhen })}
+      steps={whenSteps({ unit, when, screens, locks, zone, minutes, onChange: setWhen })}
       review={() => whenLines(when, minutes)}
       send={async () => examApi.arrange(unit, sitting, toArrangement(when, minutes, zone))}
       onSaved={onSaved}

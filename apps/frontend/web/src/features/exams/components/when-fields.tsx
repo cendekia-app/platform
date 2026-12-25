@@ -1,14 +1,25 @@
 import { m } from "@cendekia/i18n/messages";
+import { Button } from "@cendekia/ui/components/button";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { DownloadSimpleIcon } from "@phosphor-icons/react";
 
 import { Check } from "~/components/forms/check";
-import type { FormErrors } from "~/components/forms/form-sheet";
+import { Failure, type FormErrors } from "~/components/forms/form-sheet";
+import { useCommand } from "~/components/forms/use-command";
+import { saveFile } from "~/lib/spreadsheet";
 import { addDays } from "~/lib/week";
 
-import { closing, type When } from "../model/arrangement";
+import { examApi } from "../hooks/exam-api";
+import { closing, type Guard, type When } from "../model/arrangement";
+
+export const guards: Record<Guard, () => string> = {
+  none: m.exm_guard_none,
+  focus: m.exm_guard_focus,
+  locked: m.exm_guard_locked,
+};
 
 /** The server keeps an exam open for at most two weeks. */
 const longestOpen = 14;
@@ -68,28 +79,67 @@ export function WhenFields({
 }
 
 /** How far an exam on screen protects itself. */
-export function GuardFields({ when, onChange }: { when: When; onChange: (when: When) => void }) {
+export function GuardFields({
+  unit,
+  when,
+  locks,
+  onChange,
+}: {
+  unit: string;
+  when: When;
+  /** Whether the school uses Safe Exam Browser. */
+  locks: boolean;
+  onChange: (when: When) => void;
+}) {
+  const choices = [
+    { value: "focus", about: m.exm_guard_focus_about() },
+    ...(locks || when.guard === "locked"
+      ? [{ value: "locked", about: m.exm_guard_locked_about() } as const]
+      : []),
+    { value: "none", about: m.exm_guard_none_about() },
+  ] as const;
   return (
     <>
       <Field label={m.exm_guard()}>
         <ChoiceGroup
-          value={when.guarded ? "focus" : "none"}
-          onValueChange={(value) => onChange({ ...when, guarded: value === "focus" })}
+          value={when.guard}
+          onValueChange={(value) => {
+            const next = choices.find((one) => one.value === value);
+            if (next) onChange({ ...when, guard: next.value });
+          }}
         >
-          <ChoiceItem value="focus">
-            <Choice title={m.exm_guard_focus()} about={m.exm_guard_focus_about()} />
-          </ChoiceItem>
-          <ChoiceItem value="none">
-            <Choice title={m.exm_guard_none()} about={m.exm_guard_none_about()} />
-          </ChoiceItem>
+          {choices.map(({ value, about }) => (
+            <ChoiceItem key={value} value={value}>
+              <Choice title={guards[value]()} about={about} />
+            </ChoiceItem>
+          ))}
         </ChoiceGroup>
       </Field>
+      {when.guard === "locked" && <BrowserFile unit={unit} />}
       <Check
         label={m.exm_shuffled()}
         checked={when.shuffled}
         onChange={(shuffled) => onChange({ ...when, shuffled })}
       />
     </>
+  );
+}
+
+/** The computers need it once; it is the same for every exam. */
+function BrowserFile({ unit }: { unit: string }) {
+  const command = useCommand<void, Blob>({
+    send: () => examApi.browserFile(unit),
+    done: (file) => saveFile(file, "ujian-cendekia.seb"),
+  });
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-lg bg-subtle p-4 text-sm">
+      <p className="text-muted-foreground">{m.exm_browser_file_about()}</p>
+      <Button type="button" loading={command.busy} onClick={() => command.run()}>
+        <DownloadSimpleIcon aria-hidden />
+        {m.exm_browser_file()}
+      </Button>
+      <Failure text={command.failure} />
+    </div>
   );
 }
 

@@ -6,5 +6,8 @@ const (
 	// ScreenFlag lets pupils with an account of their own take those exams on screen (0047).
 	ScreenFlag = "exam.screen_exams"
 
+	// BrowserFlag lets a teacher ask for Safe Exam Browser as well (0048).
+	BrowserFlag = "exam.locked_browser"
+
 	studentAccounts = "access.student_accounts"
 )

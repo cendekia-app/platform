@@ -115,6 +115,17 @@ components:
       required:
         - heldOn
       type: object
+    ExamBrowserFile:
+      additionalProperties: false
+      properties:
+        file:
+          contentEncoding: base64
+          description: A .seb file.
+          maxLength: 20000
+          type: string
+      required:
+        - file
+      type: object
     ExamExtraTime:
       additionalProperties: false
       properties:
@@ -1013,10 +1024,11 @@ components:
           type: string
         guard:
           default: none
-          description: "focus: full screen, a code that changes, and an exam that locks when a pupil keeps leaving it."
+          description: "focus: full screen, a code that changes, and an exam that locks when a pupil keeps leaving it. locked: also only in Safe Exam Browser, where the school uses it."
           enum:
             - none
             - focus
+            - locked
           maxLength: 6
           type: string
         opensAt:
@@ -1043,10 +1055,11 @@ components:
           type: string
         guard:
           default: none
-          description: "focus: full screen, a code that changes, and an exam that locks when a pupil keeps leaving it."
+          description: "focus: full screen, a code that changes, and an exam that locks when a pupil keeps leaving it. locked: also only in Safe Exam Browser, where the school uses it."
           enum:
             - none
             - focus
+            - locked
           maxLength: 6
           type: string
         opensAt:
@@ -1445,10 +1458,11 @@ components:
           maxLength: 35
           type: string
         guard:
-          description: "focus: the exam wants the full screen and locks when the pupil keeps leaving it."
+          description: "focus: the exam wants the full screen and locks when the pupil keeps leaving it. locked: it also starts only in Safe Exam Browser."
           enum:
             - none
             - focus
+            - locked
           maxLength: 6
           type: string
         held:
@@ -1729,6 +1743,11 @@ components:
           description: Made by the browser tab. The one that started or went on last counts.
           format: uuid
           maxLength: 36
+          type: string
+        proof:
+          description: "For a locked exam: the configKey that Safe Exam Browser gives the page of this exam."
+          maxLength: 64
+          pattern: ^[0-9A-Fa-f]*$
           type: string
       required:
         - code
@@ -2216,7 +2235,7 @@ paths:
       x-scope: child
   /family/exams/{sittingId}/start:
     post:
-      description: "The time runs from the first start. Later ones, on any device, return the same questions, the answers and the time left. Only the pupil's own account. Problems: child-not-found, exam-off, exam-code, exam-held, exam-closed."
+      description: "The time runs from the first start. Later ones, on any device, return the same questions, the answers and the time left. Only the pupil's own account. Problems: child-not-found, exam-off, exam-code, exam-browser, exam-held, exam-closed."
       operationId: startStudentExam
       parameters:
         - description: "Sitting ID: an exam given to a class."
@@ -2326,6 +2345,102 @@ paths:
         - exam
       x-permission: exam.student_exam.take
       x-scope: child
+  /locked-browser:
+    get:
+      description: "To open on the computers of the school. The same for every exam. Problems: exam-off, exam-no-staff-record, exam-unavailable."
+      operationId: getExamBrowserFile
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamBrowserFile"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get the settings file of Safe Exam Browser
+      tags:
+        - exam
+      x-permission: exam.result.read
+      x-scope: unit
   /papers:
     get:
       description: "The caller's own and the final ones shared for a subject they teach, newest first. A principal reads all. Problems: exam-off, exam-no-staff-record, exam-unavailable."

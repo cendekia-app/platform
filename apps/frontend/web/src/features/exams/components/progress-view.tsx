@@ -126,7 +126,7 @@ function CodeCard({ screen, zone }: { screen: ExamScreen; zone: TimeZone }) {
           <p className="text-4xl font-semibold tracking-widest tabular">
             {code.slice(0, 3)} {code.slice(3)}
           </p>
-          {guard === "focus" && (
+          {guard !== "none" && (
             <p className="text-sm text-muted-foreground">{m.exm_code_changes()}</p>
           )}
         </div>

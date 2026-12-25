@@ -31,6 +31,7 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrHasAnswers:    app.Refusal(409, "exam-has-answers", "Jawaban murid sudah dicatat"),
 	domain.ErrCode:          app.Refusal(422, "exam-code", "Kode ujian tidak cocok"),
 	domain.ErrClosed:        app.Refusal(409, "exam-closed", "Ujian ini sedang tidak dibuka"),
+	domain.ErrBrowser:       app.Refusal(409, "exam-browser", "Ujian ini hanya bisa dikerjakan di Safe Exam Browser"),
 	domain.ErrHeld:          app.Refusal(409, "exam-held", "Ujian dikunci. Panggil guru untuk melanjutkan"),
 	domain.ErrMoved:         app.Refusal(409, "exam-moved", "Ujian ini dilanjutkan di perangkat lain"),
 	domain.ErrKeyReused:     app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
@@ -370,4 +371,15 @@ func (h Handler) analysis(ctx context.Context, in *analysisInput) (*app.PrivateB
 		return nil, problem(err)
 	}
 	return app.Private(analysisBody(f)), nil
+}
+
+func (h Handler) browserFile(ctx context.Context, _ *struct{}) (*app.PrivateBody[ExamBrowserFile], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	file, err := h.service.BrowserFile(ctx)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Private(ExamBrowserFile{File: file}), nil
 }

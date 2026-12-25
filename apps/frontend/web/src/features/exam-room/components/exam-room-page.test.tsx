@@ -182,3 +182,31 @@ it("only counts departures where the exam is not guarded", async () => {
   expect(screen.getByText("Berapa kue Ani?")).toBeVisible();
   expect(kinds()).toEqual([]);
 });
+
+it("starts a locked exam only in the locked browser, with its proof", async () => {
+  const locked = { ...exam, guard: "locked" as const };
+  vi.mocked(listStudentExams).mockResolvedValue(ok({ items: [locked] }));
+  const open = () =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ExamRoomPage child="c1" id="e1" />
+      </QueryClientProvider>,
+    );
+  const elsewhere = open();
+  expect(await screen.findByText("Buka ujian ini di Safe Exam Browser.")).toBeVisible();
+  expect(screen.queryByLabelText("Kode ujian")).toBeNull();
+  elsewhere.unmount();
+
+  vi.stubGlobal("SafeExamBrowser", { security: { configKey: "abc123" } });
+  open();
+  fireEvent.change(await screen.findByLabelText("Kode ujian"), { target: { value: "ABC234" } });
+  press("Mulai ujian");
+  await waitFor(() =>
+    expect(startStudentExam).toHaveBeenCalledWith(
+      "e1",
+      expect.objectContaining({ proof: "abc123", code: "ABC234" }),
+      expect.anything(),
+    ),
+  );
+  vi.unstubAllGlobals();
+});

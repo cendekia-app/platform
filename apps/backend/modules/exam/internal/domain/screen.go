@@ -24,6 +24,7 @@ type Screen struct {
 const (
 	Unguarded = "none"
 	Focus     = "focus"
+	Locked    = "locked" // Focus, and only in the locked browser
 )
 
 // Check refuses hours in which a pupil cannot finish.

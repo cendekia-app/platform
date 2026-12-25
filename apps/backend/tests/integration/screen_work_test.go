@@ -3,6 +3,8 @@
 package integration
 
 import (
+	"bytes"
+	"encoding/base64"
 	"fmt"
 	"net/http/httptest"
 	"slices"
@@ -456,6 +458,30 @@ func TestGuardedExamLocks(t *testing.T) {
 	}
 	if n := w.count(`SELECT count(*) FROM audit.entry WHERE action='exam.sitting.release'`); n != 2 {
 		t.Errorf("%d releases audited, want 2", n)
+	}
+}
+
+// FR-014 and FR-015 of spec 0048: the settings file, and an exam that asks for the locked browser.
+func TestLockedBrowserExam(t *testing.T) {
+	t.Parallel()
+	w := newScreenWorld(t)
+	at, _ := w.screenExam()
+	wantProblem(t, w.sends("GET", "/exam/locked-browser", "", 0), 403, "exam-off")
+	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('exam.locked_browser',$1,true)`, w.unit)
+	w.openDoor()
+	packed, err := base64.StdEncoding.DecodeString(w.must(w.sends("GET", "/exam/locked-browser", "", 0), 200)["file"].(string))
+	if err != nil || !bytes.HasPrefix(packed, []byte{0x1f, 0x8b}) {
+		t.Fatalf("not a packed file: %v", err)
+	}
+	w.exec(`UPDATE exam.sitting SET guard='locked'`)
+	code := w.must(w.sends("GET", at+"/progress", "", 0), 200)["screen"].(map[string]any)["code"].(string)
+	start := func(proof string) *httptest.ResponseRecorder {
+		return w.child("murid", "a1", "POST", ownExam(at)+"/start", fmt.Sprintf(`{"device":"%s","code":"%s","proof":"%s"}`, firstDevice, code, proof))
+	}
+	wantProblem(t, start(""), 409, "exam-browser")
+	wantProblem(t, start(strings.Repeat("a", 64)), 409, "exam-browser")
+	if n := w.count(`SELECT count(*) FROM exam.seat`); n != 0 {
+		t.Errorf("%d seats after refused starts", n)
 	}
 }
 

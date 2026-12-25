@@ -180,6 +180,7 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
         <ArrangeForm
           {...{ unit, zone, sitting }}
           screens={can.screens}
+          locks={can.locks}
           onSaved={(next) => {
             answers.replace(next);
             setView(next.screen ? "progress" : "answers");

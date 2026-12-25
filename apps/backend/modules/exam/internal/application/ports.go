@@ -41,6 +41,8 @@ type School interface {
 	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
 	// OnScreen refuses a unit whose pupils cannot take an exam on screen.
 	OnScreen(ctx context.Context) error
+	// LockedBrowser refuses a unit that does not use one.
+	LockedBrowser(ctx context.Context) error
 	// Send returns how many marks the grade book took.
 	Send(ctx context.Context, m Marks) (int, error)
 	// Seen records that the caller read these pupils' answers.
@@ -129,8 +131,9 @@ type Store interface {
 }
 
 type Service struct {
-	School School
-	Store  Store
+	School  School
+	Store   Store
+	Browser d.LockedBrowser
 }
 
 // teaches lists the subjects the caller teaches now.

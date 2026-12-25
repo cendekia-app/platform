@@ -1,7 +1,9 @@
-import type { ExamArrangement, ExamSittingLine } from "@cendekia/api-client/exam";
+import type { ExamArrangement, ExamScreenForm, ExamSittingLine } from "@cendekia/api-client/exam";
 import { formatIsoDate, type TimeZone } from "@cendekia/i18n";
 
 import { clockOf, instantOf } from "~/lib/zoned-time";
+
+export type Guard = NonNullable<ExamScreenForm["guard"]>;
 
 /** When a class takes an exam, as it is filled in. Without its own closing time the exam closes soon after its end. */
 export type When = {
@@ -11,7 +13,7 @@ export type When = {
   closesDay?: string;
   closes?: string;
   shuffled: boolean;
-  guarded: boolean;
+  guard: Guard;
 };
 
 /** Minutes between the end of the first pupil and closing, for those who start late. */
@@ -23,7 +25,7 @@ export const firstWhen = (day: string): When => ({
   day,
   opens: "07:30",
   shuffled: true,
-  guarded: true,
+  guard: "focus",
 });
 
 export function whenOf(
@@ -39,7 +41,7 @@ export function whenOf(
     closesDay: dayOf(screen.closesAt),
     closes: clockOf(screen.closesAt, zone),
     shuffled: screen.shuffled,
-    guarded: (screen.guard ?? "none") !== "none",
+    guard: screen.guard ?? "none",
   };
 }
 
@@ -63,7 +65,7 @@ export function toArrangement(when: When, minutes: number, zone: TimeZone): Exam
       opensAt: instantOf(when.day, when.opens, zone),
       closesAt: instantOf(end.day, end.clock, zone),
       shuffled: when.shuffled,
-      guard: when.guarded ? "focus" : "none",
+      guard: when.guard,
     },
   };
 }

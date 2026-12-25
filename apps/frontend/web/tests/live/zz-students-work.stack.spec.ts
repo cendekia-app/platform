@@ -5,10 +5,15 @@ import { call, openMaths } from "./lessons";
 import { asRole, type Role, school } from "./stack";
 
 const option = (text: string, correct = false, match?: string) => ({ text, correct, match });
+const reading = [
+  "Ibu memotong satu loyang bolu menjadi empat bagian yang sama besar. Ani memakan dua potong. Budi memakan satu potong, lalu menyimpan sisanya untuk Ayah.",
+  "Di sekolah, Bu Guru menggambar lingkaran yang dibagi dua. Satu bagiannya diarsir. Murid diminta mencari gambar lain yang bagian terarsirnya sama besar.",
+].join("\n\n");
 const questions = [
   {
     kind: "choice",
     text: "Pecahan yang senilai dengan 1/2 adalah ....",
+    passage: reading,
     options: [option("2/4", true), option("2/3"), option("3/4"), option("1/4")],
   },
   {
@@ -30,6 +35,13 @@ const questions = [
   { kind: "essay", text: "Jelaskan cara membandingkan 2/3 dan 3/4.", options: [] },
 ];
 const key = '"key"|"guide"|"indicator"|"correct"';
+
+/** The browser of a test never loses the screen by itself, so the page is told that it did. */
+const see = (page: Page, state: "hidden" | "visible") =>
+  page.evaluate((now) => {
+    Object.defineProperty(document, "visibilityState", { value: now, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
 
 /** A final paper with every kind of question, as the paper journey leaves one behind. */
 async function writePaper(teacher: Page, subjectId: string, title: string) {
@@ -97,14 +109,27 @@ for (const { width, role, index } of [
     await page.goto(`/cbt/packages?unit=${unit}`);
     await button(new RegExp(title)).click();
     await button("Berikan ke rombel").first().click();
+    const onward = sheet.getByRole("button", { name: "Lanjut" });
     await sheet.getByRole("radio", { name: "4B" }).click();
+    await onward.click();
     await sheet.getByRole("checkbox", { name: "Dikerjakan di layar" }).click();
     await sheet.getByLabel("Jam buka").fill("00:00");
     await sheet.getByLabel("Jam tutup").fill("00:30");
-    await sheet.getByRole("button", { name: "Berikan ke rombel" }).click();
+    await onward.click();
     await expect(sheet.getByRole("alert")).toContainText("paling singkat 60 menit");
     await sheet.getByLabel("Jam tutup").fill("23:59");
-    await shot("01-berikan");
+    await shot("01-waktu");
+    await onward.click();
+    await expect(sheet.getByRole("radio", { name: /Mode fokus Layar penuh/ })).toBeChecked();
+    await sheet.getByRole("radio", { name: /Safe Exam Browser/ }).click();
+    const download = page.waitForEvent("download");
+    await sheet.getByRole("button", { name: "Unduh berkas pengaturan" }).click();
+    expect((await download).suggestedFilename()).toBe("ujian-cendekia.seb");
+    await shot("01-pengamanan");
+    if (width === 1280) await gallery(page, width, "pengamanan");
+    await sheet.getByRole("radio", { name: /Mode fokus Layar penuh/ }).click();
+    await onward.click();
+    await shot("01-periksa");
     await sheet.getByRole("button", { name: "Berikan ke rombel" }).click();
     await expect(main.getByRole("heading", { name: `${title}, 4B` })).toBeVisible();
     const code = (await main.getByText(/^[A-Z0-9]{3} [A-Z0-9]{3}$/).innerText()).trim();
@@ -142,10 +167,22 @@ for (const { width, role, index } of [
     // Every question is answered by what it says: the order is this student's own.
     const saved = student.getByText("Semua jawaban tersimpan");
     const next = student.getByRole("button", { name: "Berikutnya" });
+    /** On a phone the numbers open from the bar at the bottom; a wide screen always shows them. */
+    const numbers = async () => {
+      if (width < 1024) await student.getByRole("button", { name: "Daftar soal" }).click();
+    };
     const answer = async () => {
       const text = await student.getByRole("main").innerText();
       const at = questions.findIndex((one) => text.includes(one.text));
-      if (at === 0) await student.getByRole("radio", { name: "2/4" }).click();
+      if (at === 0) {
+        await student.getByRole("button", { name: "Tandai" }).click();
+        await student.getByRole("button", { name: /Ani memakan dua potong/ }).click();
+        await student.getByRole("button", { name: "Coret pilihan", exact: true }).click();
+        await student.getByRole("button", { name: "Coret pilihan A" }).click();
+        await student.getByRole("radio", { name: "2/4" }).click();
+        await shot("05-bacaan", student);
+        if (width === 1280) await gallery(student, width, "ruang-bacaan");
+      }
       if (at === 1)
         for (const right of ["3/4", "2/3"])
           await student.getByRole("checkbox", { name: right }).click();
@@ -179,32 +216,67 @@ for (const { width, role, index } of [
     if (width === 1280) await gallery(student, width, "ruang-ujian");
     await student.context().setOffline(false);
     await expect(saved).toBeVisible({ timeout: 15_000 });
-    await student.getByRole("button", { name: "Ragu-ragu" }).click();
+    await student.getByRole("button", { name: "Ragu-ragu", exact: true }).click();
     await next.click();
 
     // The teacher sees them work; the page of the student is opened again and goes on.
     await expect(button(new RegExp(child.name))).toContainText("Mengerjakan", { timeout: 15_000 });
     await shot("07-mengerjakan");
+
+    // Leaving the exam covers it, and the third time locks it until the teacher opens it again.
+    for (let times = 1; times <= 3; times++) {
+      await see(student, "hidden");
+      await expect(student.getByText(/Soal ditutup sementara|Ujian terkunci/)).toBeVisible();
+      if (times === 2) {
+        await shot("07-ditutup", student);
+        if (width === 1280) await gallery(student, width, "soal-ditutup");
+      }
+      // The same event within three seconds counts once.
+      await student.waitForTimeout(3100);
+      await see(student, "visible");
+    }
+    await expect(student.getByText("Ujian terkunci.")).toBeVisible();
+    await expect(student.getByText(/Soal \d dari 6/)).toHaveCount(0);
+    await shot("07-terkunci", student);
+    const row = button(new RegExp(child.name));
+    await expect(row).toContainText("Terkunci", { timeout: 15_000 });
+    await shot("07-guru-terkunci");
+    await row.click();
+    await expect(sheet.getByText(/Pindah dari halaman ujian, \d+ detik/).first()).toBeVisible();
+    await shot("07-kejadian");
+    if (width === 1280) await gallery(page, width, "kejadian");
+    await sheet.getByRole("button", { name: "Buka kunci" }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(student.getByText(/Soal \d dari 6/)).toBeVisible({ timeout: 15_000 });
+
     await student.reload();
     await student.getByRole("button", { name: "Lanjutkan ujian" }).click();
-    await student.getByRole("button", { name: "Daftar soal" }).click();
+    await expect(student.getByText("Soal 1 dari 6")).toBeVisible();
+    await numbers();
     await expect(student.getByRole("button", { name: /sudah dijawab/ })).toHaveCount(4);
     await expect(
       student.getByRole("button", { name: "Nomor 4, sudah dijawab, Ragu-ragu" }),
     ).toBeVisible();
     await shot("08-daftar-soal", student);
-    await student.getByRole("button", { name: "Kumpulkan" }).last().click();
+    if (width < 1024) await student.keyboard.press("Escape");
+    for (let i = 0; i < 5; i++) await next.click();
+    const review = student.getByRole("button", { name: "Periksa jawaban" });
+    await review.click();
+    await expect(student.getByText(/2 soal belum lengkap/)).toBeVisible();
+    await shot("08-periksa", student);
+    if (width === 1280) await gallery(student, width, "periksa-jawaban");
+    await student.getByRole("button", { name: "Kumpulkan" }).click();
     const ask = student.getByRole("alertdialog");
     await expect(ask).toContainText("2 soal belum lengkap, yaitu nomor 5, 6");
     await shot("09-belum-lengkap", student);
     await ask.getByRole("button", { name: "Batal" }).click();
-    await student.getByRole("button", { name: "Daftar soal" }).click();
     await student.getByRole("button", { name: /^Nomor 5/ }).click();
     const fifth = await answer();
     await shot(`05-soal-${questions[fifth]?.kind}`, student);
     await student.getByRole("button", { name: "Berikutnya" }).click();
     const sixth = await answer();
     await shot(`05-soal-${questions[sixth]?.kind}`, student);
+    await review.click();
     await student.getByRole("button", { name: "Kumpulkan" }).click();
     await expect(ask).toContainText("Semua soal sudah dijawab");
     await ask.getByRole("button", { name: "Kumpulkan" }).click();
@@ -220,11 +292,17 @@ for (const { width, role, index } of [
     await expect(button(new RegExp(child.name))).toContainText("Mengerjakan");
     await student.reload();
     await student.getByRole("button", { name: "Lanjutkan ujian" }).click();
-    await student.getByRole("button", { name: "Daftar soal" }).click();
+    await expect(student.getByText("Soal 1 dari 6")).toBeVisible();
+    for (let i = 0; i < 5; i++) await next.click();
+    await review.click();
     await expect(student.getByRole("button", { name: /sudah dijawab/ })).toHaveCount(6);
-    await student.getByRole("button", { name: "Kumpulkan" }).last().click();
+    await student.getByRole("button", { name: "Kumpulkan" }).click();
     await ask.getByRole("button", { name: "Kumpulkan" }).click();
     await expect(student.getByText("Ujian selesai.")).toBeVisible();
+
+    await main.getByRole("tab", { name: "Kemiripan" }).click();
+    await expect(main.getByText("Belum bisa dibandingkan")).toBeVisible();
+    await shot("11-kemiripan");
 
     // Only the texts need the teacher; what has a key is marked, and the others were not there.
     await expect(button(new RegExp(child.name))).toContainText("Selesai", { timeout: 15_000 });

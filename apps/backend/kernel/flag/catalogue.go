@@ -61,6 +61,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "importer.school_copy", Module: "importer", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "The school downloads its own copy of all its data"},
 		{Key: "exam.paper_exams", Module: "exam", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Question bank and exams on paper"},
 		{Key: "exam.screen_exams", Module: "exam", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Students take exams on screen"},
+		{Key: "exam.locked_browser", Module: "exam", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Exams that only start in Safe Exam Browser"},
 		{Key: "learning.class_work", Module: "learning", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Lesson plans, materials and assignments"},
 		{Key: "learning.online_work", Module: "learning", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Students hand in assignments on screen"},
 		{Key: "preschool.daily_care", Module: "preschool", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Pickup, daily notes and observations of a kindergarten"},

@@ -74,12 +74,16 @@ type ExamScreenForm struct {
 	OpensAt  time.Time `json:"opensAt" format:"date-time" maxLength:"35" doc:"Its day is the day of the exam."`
 	ClosesAt time.Time `json:"closesAt" format:"date-time" maxLength:"35" doc:"At least the minutes of the exam later, and at most 14 days."`
 	Shuffled bool      `json:"shuffled" doc:"Each pupil gets the questions and options in another order."`
-	Guard    string    `json:"guard,omitempty" enum:"none,focus" default:"none" maxLength:"6" doc:"focus: full screen, a code that changes, and an exam that locks when a pupil keeps leaving it."`
+	Guard    string    `json:"guard,omitempty" enum:"none,focus,locked" default:"none" maxLength:"6" doc:"focus: full screen, a code that changes, and an exam that locks when a pupil keeps leaving it. locked: also only in Safe Exam Browser, where the school uses it."`
 }
 
 type ExamScreen struct {
 	ExamScreenForm
 	Code string `json:"code" maxLength:"6" pattern:"^[A-HJKMNP-Z2-9]{6}$" doc:"Announced in the room. Pupils type it to begin. In a guarded exam it changes every five minutes."`
+}
+
+type ExamBrowserFile struct {
+	File []byte `json:"file" maxLength:"20000" doc:"A .seb file."`
 }
 
 type ExamSittingLine struct {

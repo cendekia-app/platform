@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
 )
@@ -107,8 +108,9 @@ type PupilStore interface {
 
 // Room is where a pupil takes exams.
 type Room struct {
-	School PupilSchool
-	Store  PupilStore
+	School  PupilSchool
+	Store   PupilStore
+	Browser d.LockedBrowser
 }
 
 // Exams lists what is open, coming and done.
@@ -157,8 +159,9 @@ func find(ctx context.Context, tx PupilSession, sitting value.ID) (PupilExam, er
 
 var refused = map[string]error{"missing": d.ErrNotFound, "code": d.ErrCode, "closed": d.ErrClosed}
 
-// Start begins the time of the pupil and hands out the questions. Asking again goes on where the pupil was.
-func (r *Room) Start(ctx context.Context, sitting, device value.ID, code string) (PupilExam, []Asked, error) {
+// Start begins the time of the pupil and hands out the questions. Asking again goes on where the pupil was. A locked exam
+// also needs the proof of the locked browser.
+func (r *Room) Start(ctx context.Context, sitting, device value.ID, code, proof string) (PupilExam, []Asked, error) {
 	var exam PupilExam
 	var asked []Asked
 	if err := r.School.Open(ctx); err != nil {
@@ -166,6 +169,13 @@ func (r *Room) Start(ctx context.Context, sitting, device value.ID, code string)
 	}
 	held := false
 	err := r.Store.WithinFamily(ctx, func(tx PupilSession) error {
+		known, err := find(ctx, tx, sitting)
+		if err != nil {
+			return err
+		}
+		if known.Guard == d.Locked && !r.proves(ctx, sitting, proof) {
+			return d.ErrBrowser
+		}
 		how, err := tx.Start(ctx, sitting, device, code)
 		if err != nil {
 			return err
@@ -199,6 +209,11 @@ func (r *Room) Start(ctx context.Context, sitting, device value.ID, code string)
 	names, err := r.School.Subjects(ctx, []value.ID{exam.Teaching})
 	exam.Subject = names[exam.Teaching]
 	return exam, arrangeFor(exam, asked), err
+}
+
+func (r *Room) proves(ctx context.Context, sitting value.ID, proof string) bool {
+	pupil, ok := tenancy.PupilFrom(ctx)
+	return ok && r.Browser.Proves(r.Browser.Room(pupil.ID.String(), sitting.String()), proof)
 }
 
 const letters = "ABCDEFGHIJ"

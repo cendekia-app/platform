@@ -41,8 +41,8 @@ function device() {
 }
 const unstored = crypto.randomUUID();
 
-export const startExam = (child: string, exam: string, code: string) =>
-  ok<StudentExamRoom>(startStudentExam(exam, { code, device: device() }, about(child)));
+export const startExam = (child: string, exam: string, code: string, proof: string) =>
+  ok<StudentExamRoom>(startStudentExam(exam, { code, proof, device: device() }, about(child)));
 
 export const finishExam = (child: string, exam: string) =>
   ok<StudentExam>(finishStudentExam(exam, { device: device() }, about(child)));

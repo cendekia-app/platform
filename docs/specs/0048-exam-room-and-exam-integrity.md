@@ -75,6 +75,13 @@ cheating is harder and is seen while it happens. A person always decides what an
 - FR-012: Before a student starts, the web shall say what is guarded, what the teacher sees, and that no camera,
   microphone or other screen is recorded.
 
+### The locked browser
+
+- FR-014: Where a school uses Safe Exam Browser, exam shall give it one settings file, and a teacher may ask for that
+  browser per exam. Everything of the guard also holds there, except asking for the full screen.
+- FR-015: When a student starts such an exam, exam shall refuse it unless the browser proves with its config key that it
+  shows this page under those settings.
+
 ### Afterwards
 
 - FR-013: When a teacher opens the similarity of a class, the web shall name pairs who gave the same wrong answers far
@@ -83,7 +90,8 @@ cheating is harder and is seen while it happens. A person always decides what an
 
 ## Business Rules
 
-- BR-001: A departure shorter than one second, such as a notification, is not counted.
+- BR-001: Losing the focus for less than a second, such as to a notification, is not counted. The same kind of event
+  within three seconds counts once.
 - BR-002: Extra time, releasing and marks stay with the teacher. Nothing in this spec changes a mark by itself.
 - BR-003: For FR-013, chance per question is how often two wrong answers in the class are equal, with one more for every
   option. A pair is named when the chance of at least so many equal mistakes, over all pairs, is below one in a hundred
@@ -110,6 +118,10 @@ cheating is harder and is seen while it happens. A person always decides what an
 `reportStudentPresence` replaces `reportStudentAway` of 0047. Starting, answering and handing in carry the `device`, and
 gain the errors `exam-held` and `exam-moved`. The screen of a sitting gains `guard`.
 
+`getExamBrowserFile` (GET /exam/locked-browser, `exam.result.read`, unit) returns the settings file, covers FR-014.
+`startStudentExam` gains `proof` and the error `exam-browser`. The flag `exam.locked_browser` is off by default. It stays
+off until somebody opened the file in the real browser on Windows and macOS: here only its form and its key are tested.
+
 ## Data
 
 | Table             | Change or content                                                         |
@@ -129,6 +141,7 @@ gain the errors `exam-held` and `exam-moved`. The screen of a sitting gains `gua
 | A program fills in an answer                          | Noted as text that came in at once; typing it over stays possible                              |
 | Questions are photographed                            | The name across the page; shuffled questions; not prevented                                    |
 | A student releases themself                           | A policy lets only a teacher clear the lock, tested as the family role                         |
+| The proof of the locked browser is worked out by hand | Possible for whoever has the file; it raises the bar, and the teacher stays in the room        |
 | An event is taken as proof                            | Words, no verdict, no effect on the mark                                                       |
 | Watching children goes too far                        | Only during the exam, only kinds and times, told before the start, seen by who may mark        |
 
@@ -150,6 +163,7 @@ gain the errors `exam-held` and `exam-moved`. The screen of a sitting gains `gua
   are they kept? Built as: like the marks, until a rule exists.
 - For Fariz: camera proctoring needs children's biometric data, a provider and a person who checks each case. Built as:
   not at all, and advised against for schools.
+- For Fariz: open the settings file in Safe Exam Browser on a real computer before the flag goes on. Built as: off.
 - For Fariz: is an Android app that locks the phone worth building? It is the only real lock for most students here.
 
 ## Changes

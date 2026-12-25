@@ -134,6 +134,7 @@ function Exam({ unit, paper, lessons, can, onClass, onBack }: Props & { paper: E
       <Asked
         {...{ unit, paper, lessons, asking, draft }}
         screens={can.screens}
+        locks={can.locks}
         onClose={() => ask(undefined)}
         onGiven={(sitting) => {
           draft.reload();
@@ -183,6 +184,7 @@ function Asked({
   paper,
   lessons,
   screens,
+  locks,
   asking,
   draft,
   onClose,
@@ -193,6 +195,7 @@ function Asked({
   paper: ExamPaper;
   lessons: Lessons;
   screens: boolean;
+  locks: boolean;
   asking: Asking | undefined;
   draft: ReturnType<typeof usePaper>;
   onClose: () => void;
@@ -226,7 +229,7 @@ function Asked({
     case "class":
       return (
         <SittingForm
-          {...{ unit, zone, screens, paper }}
+          {...{ unit, zone, screens, locks, paper }}
           lessons={lessons.mine}
           onSaved={({ id }) => onGiven(id)}
           onClose={onClose}
