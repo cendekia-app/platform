@@ -24,6 +24,9 @@ const press = (page: Page, key: string, values?: Record<string, string>) =>
     .first()
     .click();
 
+const rupiah = (value: number) =>
+  new RegExp(`Rp\\s?${value.toLocaleString("id-ID").replaceAll(".", "\\.")}`);
+
 for (const [width, wrong, right] of [
   [360, 81_000, 18_000],
   [1280, 92_000, 29_000],
@@ -36,8 +39,6 @@ for (const [width, wrong, right] of [
     const unit = units[0];
     const student = students["4A"]?.[4];
     if (!student) throw new Error("4A has no such student");
-    const rupiah = (value: number) =>
-      new RegExp(`Rp\\s?${value.toLocaleString("id-ID").replaceAll(".", "\\.")}`);
 
     const shotsDir = process.env.CDK_LIVE_SHOTS;
     let step = 0;

@@ -22,9 +22,10 @@ it.each([
   expect(paymentProblem({ ...ready, ...patch })?.field ?? null).toBe(field),
 );
 
+const row = (purposeId: string, amount: number, status: PurposePayment["status"]) =>
+  ({ purposeId, amount, status }) as PurposePayment;
+
 it("adds up only what still waits for the same purpose", () => {
-  const row = (purposeId: string, amount: number, status: PurposePayment["status"]) =>
-    ({ purposeId, amount, status }) as PurposePayment;
   const rows = [row("p", 5_000, "pending"), row("p", 7_000, "paid"), row("q", 9_000, "pending")];
   expect(waitingFor(rows, "p")).toBe(5_000);
 });

@@ -133,6 +133,15 @@ const columns: DataColumn[] = [
 ];
 
 const any = "all";
+const classOptions = (groups: ClassGroup[]) => [
+  { value: any, label: m.enrol_all_classes() },
+  ...groups.map((row) => ({ value: row.id, label: row.name })),
+];
+const statusOptions = () => [
+  { value: any, label: m.enrol_all_statuses() },
+  { value: "active", label: m.enrol_active() },
+  { value: "ended", label: m.enrol_ended() },
+];
 
 function Roster({
   unit,
@@ -187,10 +196,7 @@ function Roster({
                 setGroup(value);
                 list.restart();
               }}
-              options={[
-                { value: any, label: m.enrol_all_classes() },
-                ...groups.map((row) => ({ value: row.id, label: row.name })),
-              ]}
+              options={classOptions(groups)}
             />
             <Select
               aria-label={m.enrol_status()}
@@ -200,11 +206,7 @@ function Roster({
                 setStatus(value);
                 list.restart();
               }}
-              options={[
-                { value: any, label: m.enrol_all_statuses() },
-                { value: "active", label: m.enrol_active() },
-                { value: "ended", label: m.enrol_ended() },
-              ]}
+              options={statusOptions()}
             />
           </>
         }

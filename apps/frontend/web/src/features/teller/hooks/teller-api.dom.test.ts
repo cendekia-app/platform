@@ -36,16 +36,18 @@ const suggestions = (
     return HttpResponse.json(answer(q));
   });
 
-describe("tellerApi.students", () => {
-  const account = (id: string, name: string) => ({
-    id,
-    studentId: `s-${id}`,
-    studentName: name,
-    classGroupId: CLASS,
-    status: "active",
-    balance: 50_000,
-  });
+const account = (id: string, name: string) => ({
+  id,
+  studentId: `s-${id}`,
+  studentName: name,
+  classGroupId: CLASS,
+  status: "active",
+  balance: 50_000,
+});
 
+const refused = () => problem(403, "forbidden", "Anda tidak punya akses");
+
+describe("tellerApi.students", () => {
   it("reads every page of the unit's accounts and names each class", async () => {
     server.use(
       http.get("*/savings/accounts", ({ request }) => {
@@ -70,7 +72,6 @@ describe("tellerApi.students", () => {
   });
 
   it("still lists students when the roster is refused, and rejects when the accounts are", async () => {
-    const refused = () => problem(403, "forbidden", "Anda tidak punya akses");
     server.use(
       http.get("*/savings/accounts", () => HttpResponse.json({ items: [account("a1", "Aisyah")] })),
       http.get("*/class-groups", refused),

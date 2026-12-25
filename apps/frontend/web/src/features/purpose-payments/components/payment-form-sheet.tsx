@@ -17,8 +17,8 @@ import {
 } from "@cendekia/ui/components/sheet";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { DiscardDialog } from "~/components/desk/discard-dialog";
@@ -76,7 +76,7 @@ export function PaymentFormSheet({ unit, payments, onClose, onRecorded }: Props)
   const full: PaymentDraft = {
     ...draft,
     purpose: purposes.data?.find((item) => item.id === draft.purposeId),
-    sourceId: draft.sourceId || (sources.data?.length === 1 ? (sources.data[0]?.id ?? "") : ""),
+    sourceId: draft.sourceId || onlySource(sources.data),
   };
   const problem = paymentProblem(full);
   const dirty = !!draft.purposeId || draft.amount > 0 || !!draft.recipient || !!draft.reference;
@@ -118,36 +118,20 @@ export function PaymentFormSheet({ unit, payments, onClose, onRecorded }: Props)
           <SheetDescription>{m.purpose_payment_dialog_desc()}</SheetDescription>
         </SheetHeader>
         <SheetBody>
-          {purposes.isPending || sources.isPending ? (
-            <SkeletonGroup>
-              <Skeleton className="h-10" />
-              <Skeleton className="h-10" />
-              <Skeleton className="h-10" />
-            </SkeletonGroup>
-          ) : purposes.isError || sources.isError ? (
-            <ErrorState
-              onRetry={() => {
-                void purposes.refetch();
-                void sources.refetch();
-              }}
-            />
-          ) : empty ? (
-            <EmptyState
-              title={m.purpose_payment_none_held()}
-              description={m.purpose_payment_none_held_next()}
-            />
-          ) : (
-            <fieldset ref={form} disabled={write.busy} className="flex min-w-0 flex-col gap-4">
-              <Fields
-                draft={full}
-                purposes={purposes.data}
-                sources={sources.data}
-                waiting={full.purpose ? waitingFor(payments, full.purpose.id) : 0}
-                problem={problem && (tried || problem.code === "exceeds") ? problem : null}
-                onChange={(patch) => setDraft((value) => ({ ...value, ...patch }))}
-              />
-            </fieldset>
-          )}
+          <Loaded purposes={purposes} sources={sources}>
+            {(purposeRows, sourceRows) => (
+              <fieldset ref={form} disabled={write.busy} className="flex min-w-0 flex-col gap-4">
+                <Fields
+                  draft={full}
+                  purposes={purposeRows}
+                  sources={sourceRows}
+                  waiting={full.purpose ? waitingFor(payments, full.purpose.id) : 0}
+                  problem={problem && (tried || problem.code === "exceeds") ? problem : null}
+                  onChange={(patch) => setDraft((value) => ({ ...value, ...patch }))}
+                />
+              </fieldset>
+            )}
+          </Loaded>
           <CashWriteState write={write} />
         </SheetBody>
         <SheetFooter>
@@ -175,6 +159,47 @@ export function PaymentFormSheet({ unit, payments, onClose, onRecorded }: Props)
       />
     </Sheet>
   );
+}
+
+/** With one place the money can come from, there is nothing to choose. */
+const onlySource = (sources: PaymentSource[] | undefined) =>
+  sources?.length === 1 ? (sources[0]?.id ?? "") : "";
+
+/** Waits for the purposes and the places money is paid from, and says so when no purpose holds money. */
+function Loaded({
+  purposes,
+  sources,
+  children,
+}: {
+  purposes: UseQueryResult<PayablePurpose[]>;
+  sources: UseQueryResult<PaymentSource[]>;
+  children: (purposes: PayablePurpose[], sources: PaymentSource[]) => ReactNode;
+}) {
+  if (purposes.isPending || sources.isPending)
+    return (
+      <SkeletonGroup>
+        <Skeleton className="h-10" />
+        <Skeleton className="h-10" />
+        <Skeleton className="h-10" />
+      </SkeletonGroup>
+    );
+  if (purposes.isError || sources.isError)
+    return (
+      <ErrorState
+        onRetry={() => {
+          void purposes.refetch();
+          void sources.refetch();
+        }}
+      />
+    );
+  if (!purposes.data.length)
+    return (
+      <EmptyState
+        title={m.purpose_payment_none_held()}
+        description={m.purpose_payment_none_held_next()}
+      />
+    );
+  return children(purposes.data, sources.data);
 }
 
 const missing: Record<PaymentField, () => string> = {

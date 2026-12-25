@@ -43,10 +43,11 @@ export const tellerApi: TellerDepositRepository = {
     ]);
     return accounts
       .filter((account) => account.studentName)
-      .map((account) => ({
-        ...studentOf(account),
-        className: classes.get(account.classGroupId ?? "") ?? null,
-      }));
+      .map((account) =>
+        Object.assign(studentOf(account), {
+          className: classes.get(account.classGroupId ?? "") ?? null,
+        }),
+      );
   },
   async usual(accountId, unit) {
     // Asked for one account, never for a class: a treasurer may serve any class.

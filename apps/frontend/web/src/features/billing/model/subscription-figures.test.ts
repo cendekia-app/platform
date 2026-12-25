@@ -12,6 +12,12 @@ const agreement = {
 };
 const quota = { agreementId: "a", limit: 300, agreementEndsOn: "2027-12-15" };
 
+const row = (title: string, state: "active" | "read_only" | "not_active") => ({
+  module: title.toLowerCase(),
+  title,
+  state,
+});
+
 describe("subscription figures", () => {
   it.each([
     ["2026-12-15", 365, 0],
@@ -28,11 +34,6 @@ describe("subscription figures", () => {
     expect(quotaOf({ agreement, quota: counted })).toMatchObject({ over: 12, left: 0, used: 100 });
   });
   it("lists usable modules first", () => {
-    const row = (title: string, state: "active" | "read_only" | "not_active") => ({
-      module: title.toLowerCase(),
-      title,
-      state,
-    });
     expect(
       byState([
         row("Absensi", "not_active"),

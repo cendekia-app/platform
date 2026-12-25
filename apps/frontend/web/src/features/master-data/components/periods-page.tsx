@@ -230,47 +230,7 @@ export function PeriodsPage({ unit, can }: { unit: string | null; can: Permissio
               </ListState>
             </Card>
             {can.readGrades && (
-              <Card>
-                <CardHeader
-                  title={m.period_grades()}
-                  actions={
-                    can.grade &&
-                    query.data && (
-                      <Button
-                        size="icon"
-                        aria-label={m.period_add_grade()}
-                        onClick={() => act(m.period_add_grade(), { kind: "grade" })}
-                      >
-                        <PlusIcon aria-hidden />
-                      </Button>
-                    )
-                  }
-                />
-                <ListState
-                  query={query}
-                  explain={problem}
-                  empty={
-                    query.data?.grades.length === 0 ? (
-                      <EmptyState
-                        title={m.period_no_grade()}
-                        description={can.grade ? m.period_seed_hint() : undefined}
-                        action={
-                          can.grade && (
-                            <Button
-                              loading={save.isPending}
-                              onClick={() => act(m.period_seed(), { kind: "seed" })}
-                            >
-                              {m.period_seed()}
-                            </Button>
-                          )
-                        }
-                      />
-                    ) : undefined
-                  }
-                >
-                  {(data) => <Grades data={data} can={can} act={act} />}
-                </ListState>
-              </Card>
+              <GradesCard query={query} can={can} act={act} seeding={save.isPending} />
             )}
           </>
         )}
@@ -278,65 +238,148 @@ export function PeriodsPage({ unit, can }: { unit: string | null; can: Permissio
       {add && <ActionDock>{add}</ActionDock>}
       <Dialog open={!!editor} onOpenChange={(open) => !open && close()}>
         {editor && (
-          <DialogContent aria-describedby={undefined}>
-            <DialogHeader>
-              <DialogTitle>{editor.title}</DialogTitle>
-            </DialogHeader>
-            <DialogBody>
-              <form
-                className="flex flex-col gap-4"
-                id="period-editor"
-                noValidate
-                onChange={() => {
-                  clear();
-                  keyRef.current = crypto.randomUUID();
-                  setError("");
-                }}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!check(e.currentTarget)) return;
-                  const change = parsePeriod(
-                    editor.draft,
-                    new FormData(e.currentTarget),
-                    keyRef.current,
-                  );
-                  if (typeof change === "string") setError(parseProblem[change]());
-                  else if (!save.isPending) save.mutate(change);
-                }}
-              >
-                {fields(editor.draft, errors)}
-                {error && <Notice tone="danger" title={error} />}
-              </form>
-            </DialogBody>
-            <DialogFooter>
-              <Button variant="ghost" disabled={save.isPending} onClick={close}>
-                {m.period_cancel()}
-              </Button>
-              <Button
-                variant={editor.draft.kind === "archive" ? "danger" : "primary"}
-                className="sm:ml-auto"
-                type="submit"
-                form="period-editor"
-                loading={save.isPending}
-              >
-                {editor.draft.kind === "activate"
-                  ? m.period_confirm_activate()
-                  : editor.draft.kind === "archive"
-                    ? m.period_confirm_archive()
-                    : m.period_save()}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
+          <EditorForm
+            editor={editor}
+            error={error}
+            errors={errors}
+            pending={save.isPending}
+            close={close}
+            onChange={() => {
+              clear();
+              keyRef.current = crypto.randomUUID();
+              setError("");
+            }}
+            onSubmit={(form) => {
+              if (!check(form)) return;
+              const change = parsePeriod(editor.draft, new FormData(form), keyRef.current);
+              if (typeof change === "string") setError(parseProblem[change]());
+              else if (!save.isPending) save.mutate(change);
+            }}
+          />
         )}
       </Dialog>
     </Page>
   );
 }
 
+type Act = (title: string, draft: Editor) => void;
+
+function GradesCard({
+  query,
+  can,
+  act,
+  seeding,
+}: {
+  query: ReturnType<typeof usePeriods>["query"];
+  can: Permissions;
+  act: Act;
+  seeding: boolean;
+}) {
+  return (
+    <Card>
+      <CardHeader
+        title={m.period_grades()}
+        actions={
+          can.grade &&
+          query.data && (
+            <Button
+              size="icon"
+              aria-label={m.period_add_grade()}
+              onClick={() => act(m.period_add_grade(), { kind: "grade" })}
+            >
+              <PlusIcon aria-hidden />
+            </Button>
+          )
+        }
+      />
+      <ListState
+        query={query}
+        explain={problem}
+        empty={
+          query.data?.grades.length === 0 ? (
+            <EmptyState
+              title={m.period_no_grade()}
+              description={can.grade ? m.period_seed_hint() : undefined}
+              action={
+                can.grade && (
+                  <Button loading={seeding} onClick={() => act(m.period_seed(), { kind: "seed" })}>
+                    {m.period_seed()}
+                  </Button>
+                )
+              }
+            />
+          ) : undefined
+        }
+      >
+        {(data) => <Grades data={data} can={can} act={act} />}
+      </ListState>
+    </Card>
+  );
+}
+
+function EditorForm({
+  editor,
+  error,
+  errors,
+  pending,
+  close,
+  onChange,
+  onSubmit,
+}: {
+  editor: { title: string; draft: Editor };
+  error: string;
+  errors: Errors;
+  pending: boolean;
+  close: () => void;
+  onChange: () => void;
+  onSubmit: (form: HTMLFormElement) => void;
+}) {
+  return (
+    <DialogContent aria-describedby={undefined}>
+      <DialogHeader>
+        <DialogTitle>{editor.title}</DialogTitle>
+      </DialogHeader>
+      <DialogBody>
+        <form
+          className="flex flex-col gap-4"
+          id="period-editor"
+          noValidate
+          onChange={onChange}
+          onSubmit={(event) => {
+            event.preventDefault();
+            onSubmit(event.currentTarget);
+          }}
+        >
+          {fields(editor.draft, errors)}
+          {error && <Notice tone="danger" title={error} />}
+        </form>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="ghost" disabled={pending} onClick={close}>
+          {m.period_cancel()}
+        </Button>
+        <Button
+          variant={editor.draft.kind === "archive" ? "danger" : "primary"}
+          className="sm:ml-auto"
+          type="submit"
+          form="period-editor"
+          loading={pending}
+        >
+          {editor.draft.kind === "activate"
+            ? m.period_confirm_activate()
+            : editor.draft.kind === "archive"
+              ? m.period_confirm_archive()
+              : m.period_save()}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  );
+}
+
 type SectionProps = {
   data: CalendarData;
   can: Permissions;
-  act: (title: string, draft: Editor) => void;
+  act: Act;
 };
 
 const yearStatus = {

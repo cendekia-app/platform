@@ -8,10 +8,10 @@ vi.mock("sonner", () => ({ toast: { error: told } }));
 const reported = vi.hoisted(() => vi.fn<() => void>());
 vi.mock("~/lib/reporter", () => ({ reporter: { capture: reported } }));
 
-const fail = (error: Error) =>
+const fail = (reason: Error) =>
   queryClient
     .getMutationCache()
-    .build(queryClient, { mutationFn: () => Promise.reject(error) })
+    .build(queryClient, { mutationFn: () => Promise.reject(reason) })
     .execute(undefined)
     .catch(() => undefined);
 

@@ -166,28 +166,46 @@ export function StaffEditor(props: Props) {
             </fieldset>
           </form>
         </SheetBody>
-        <SheetFooter>
-          <Button
-            variant="ghost"
-            disabled={save.isPending}
-            onClick={() => (action ? select(undefined) : close(false))}
-          >
-            {action ? m.student_back() : m.period_cancel()}
-          </Button>
-          {submit && (
-            <Button
-              variant={action?.kind === "end" ? "danger" : "primary"}
-              className="sm:ml-auto"
-              type="submit"
-              form="staff-editor"
-              loading={save.isPending}
-            >
-              {submitLabel(editor, match, action)}
-            </Button>
-          )}
-        </SheetFooter>
+        <Footer
+          action={action}
+          pending={save.isPending}
+          back={() => (action ? select(undefined) : close(false))}
+          submit={submit ? submitLabel(editor, match, action) : undefined}
+        />
       </SheetContent>
     </Sheet>
+  );
+}
+
+function Footer({
+  action,
+  pending,
+  back,
+  submit,
+}: {
+  action: Action | undefined;
+  pending: boolean;
+  back: () => void;
+  /** Absent when there is nothing to send. */
+  submit: string | undefined;
+}) {
+  return (
+    <SheetFooter>
+      <Button variant="ghost" disabled={pending} onClick={back}>
+        {action ? m.student_back() : m.period_cancel()}
+      </Button>
+      {submit && (
+        <Button
+          variant={action?.kind === "end" ? "danger" : "primary"}
+          className="sm:ml-auto"
+          type="submit"
+          form="staff-editor"
+          loading={pending}
+        >
+          {submit}
+        </Button>
+      )}
+    </SheetFooter>
   );
 }
 

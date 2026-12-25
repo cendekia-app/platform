@@ -53,7 +53,6 @@ export function ImagePicker({
   };
   const { over, target } = useFileTarget((files) => pick(files[0]), busy);
   const shown = busy && picked ? picked : value;
-  const image = cn("size-full", shape === "round" ? "object-cover" : "object-contain p-2");
 
   return (
     <div data-slot="image-picker" className="flex min-w-0 items-center gap-4" {...target}>
@@ -70,29 +69,8 @@ export function ImagePicker({
           busy && "pointer-events-none",
         )}
       >
-        {shown instanceof File ? (
-          <FileImage file={shown} alt={alt} className={image} />
-        ) : shown ? (
-          <img src={shown} alt={alt} referrerPolicy="no-referrer" className={image} />
-        ) : (
-          <PhotoIcon
-            aria-hidden
-            className={cn("size-6", over ? "text-primary-ink" : "text-faint-foreground")}
-          />
-        )}
-        {shown && !busy && (
-          <span
-            aria-hidden
-            className={cn(
-              "absolute inset-0 grid place-items-center bg-foreground/10 opacity-0 transition-opacity duration-150 pointer-fine:group-hover/frame:opacity-100",
-              over && "opacity-100",
-            )}
-          >
-            <span className="grid size-8 place-items-center rounded-full bg-card shadow-raised">
-              <ArrowUpTrayIcon className="size-4" />
-            </span>
-          </span>
-        )}
+        <Picture shown={shown} alt={alt} round={shape === "round"} over={over} />
+        {shown && !busy && <ReplaceSign over={over} />}
         {busy && (
           <span aria-hidden className="absolute inset-0 grid place-items-center bg-card/75">
             <Spinner />
@@ -123,18 +101,64 @@ export function ImagePicker({
             </Button>
           )}
         </div>
-        <p
-          id={note}
-          role={error ? "alert" : undefined}
-          className={cn(
-            "flex items-start gap-1.5 text-sm",
-            error ? "text-destructive-ink" : "text-muted-foreground",
-          )}
-        >
-          {error && <WarningCircleIcon aria-hidden className="mt-0.5 size-4 shrink-0" />}
-          {error || hint}
-        </p>
+        <Note id={note} hint={hint} error={error} />
       </div>
     </div>
+  );
+}
+
+/** The chosen file, the saved picture, or the sign that one can go here. */
+function Picture({
+  shown,
+  alt,
+  round,
+  over,
+}: {
+  shown: File | ImagePickerProps["value"];
+  alt: string;
+  round: boolean;
+  over: boolean;
+}) {
+  const image = cn("size-full", round ? "object-cover" : "object-contain p-2");
+  if (shown instanceof File) return <FileImage file={shown} alt={alt} className={image} />;
+  if (shown) return <img src={shown} alt={alt} referrerPolicy="no-referrer" className={image} />;
+  return (
+    <PhotoIcon
+      aria-hidden
+      className={cn("size-6", over ? "text-primary-ink" : "text-faint-foreground")}
+    />
+  );
+}
+
+/** Shows on hover and while a file is held above the picture that it can be replaced. */
+function ReplaceSign({ over }: { over: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "absolute inset-0 grid place-items-center bg-foreground/10 opacity-0 transition-opacity duration-150 pointer-fine:group-hover/frame:opacity-100",
+        over && "opacity-100",
+      )}
+    >
+      <span className="grid size-8 place-items-center rounded-full bg-card shadow-raised">
+        <ArrowUpTrayIcon className="size-4" />
+      </span>
+    </span>
+  );
+}
+
+function Note({ id, hint, error }: { id: string } & Pick<ImagePickerProps, "hint" | "error">) {
+  return (
+    <p
+      id={id}
+      role={error ? "alert" : undefined}
+      className={cn(
+        "flex items-start gap-1.5 text-sm",
+        error ? "text-destructive-ink" : "text-muted-foreground",
+      )}
+    >
+      {error && <WarningCircleIcon aria-hidden className="mt-0.5 size-4 shrink-0" />}
+      {error || hint}
+    </p>
   );
 }

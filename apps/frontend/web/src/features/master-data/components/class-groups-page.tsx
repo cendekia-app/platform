@@ -107,13 +107,20 @@ export function ClassGroupsPage({ unit, can }: { unit: string | null; can: Permi
   );
 }
 
+const isOpen = (year: { status: string } | undefined) => !!year && year.status !== "closed";
+
+/** Says what a school still needs before its first class, to those who can add one. */
+function NoGroups({ start }: { start: boolean }) {
+  return <EmptyState title={m.group_empty()} description={start ? m.group_start() : undefined} />;
+}
+
 function Groups({ unit, can }: { unit: string; can: Permissions }) {
   const { options, years, year, groups, grades, teachers, teacher, setSelection } = useStructure(
     unit,
     can.staff,
   );
   const { editor, open, form } = useEditor(unit);
-  const editable = !!year && year.status !== "closed" && can.staff;
+  const editable = isOpen(year) && can.staff;
   const openGrades = grades.filter((grade) => !grade.archived);
   const ready = openGrades.length > 0 && teachers.length > 0;
   const add = editable && can.create && ready && (
@@ -156,12 +163,7 @@ function Groups({ unit, can }: { unit: string; can: Permissions }) {
                 query={groups}
                 explain={groupProblem}
                 empty={
-                  groups.data?.length === 0 ? (
-                    <EmptyState
-                      title={m.group_empty()}
-                      description={editable && !ready ? m.group_start() : undefined}
-                    />
-                  ) : undefined
+                  groups.data?.length === 0 ? <NoGroups start={editable && !ready} /> : undefined
                 }
               >
                 {(rows) => (

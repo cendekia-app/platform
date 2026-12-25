@@ -20,6 +20,8 @@ import { useRepositories } from "~/providers/repositories";
 /** Radix Select keeps "" for no choice, so "every" has a value of its own. */
 const every = "every";
 const keysOf = <T extends object>(value: T) => Object.keys(value) as (keyof T)[];
+const pick = <T extends object>(names: T, value: string) =>
+  keysOf(names).find((key) => key === value);
 const serviceOptions = () => [
   { value: every, label: m.prepaid_all_services() },
   ...keysOf(serviceNames).map((value) => ({ value, label: serviceNames[value] })),
@@ -45,47 +47,13 @@ export function CreditEntries({ unit }: { unit: string }) {
   });
   const change = (patch: ListCreditEntriesParams) =>
     setFilters((current) => ({ ...current, ...patch }));
-  const pick = <T extends object>(names: T, value: string) =>
-    keysOf(names).find((key) => key === value);
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
   const filtered = Object.values(filters).some(Boolean);
   return (
     <Block>
       <Card>
         <CardHeader title={m.prepaid_history()} />
-        <div className="grid grid-cols-2 gap-2 border-b px-5 py-3 @3xl:grid-cols-4">
-          <Select
-            aria-label={m.prepaid_service()}
-            options={serviceOptions()}
-            value={filters.feature ?? every}
-            onValueChange={(value) => change({ feature: pick(serviceNames, value) })}
-          />
-          <Select
-            aria-label={m.prepaid_kind()}
-            options={kindOptions()}
-            value={filters.kind ?? every}
-            onValueChange={(value) => change({ kind: pick(entryNames, value) })}
-          />
-          <DatePicker
-            label={m.prepaid_from()}
-            placeholder={m.prepaid_from()}
-            clearable
-            today={today}
-            max={filters.to ?? today}
-            value={filters.from ?? ""}
-            onChange={(from) => change({ from: from || undefined })}
-          />
-          <DatePicker
-            label={m.prepaid_to()}
-            placeholder={m.prepaid_to()}
-            clearable
-            today={today}
-            min={filters.from}
-            max={today}
-            value={filters.to ?? ""}
-            onChange={(to) => change({ to: to || undefined })}
-          />
-        </div>
+        <Filters filters={filters} today={today} change={change} />
         {query.isPending && (
           <SkeletonGroup className="flex flex-col gap-3 p-5">
             <Skeleton className="h-11" />
@@ -137,5 +105,51 @@ export function CreditEntries({ unit }: { unit: string }) {
         )}
       </Card>
     </Block>
+  );
+}
+
+function Filters({
+  filters,
+  today,
+  change,
+}: {
+  filters: ListCreditEntriesParams;
+  today: string;
+  change: (patch: ListCreditEntriesParams) => void;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2 border-b px-5 py-3 @3xl:grid-cols-4">
+      <Select
+        aria-label={m.prepaid_service()}
+        options={serviceOptions()}
+        value={filters.feature ?? every}
+        onValueChange={(value) => change({ feature: pick(serviceNames, value) })}
+      />
+      <Select
+        aria-label={m.prepaid_kind()}
+        options={kindOptions()}
+        value={filters.kind ?? every}
+        onValueChange={(value) => change({ kind: pick(entryNames, value) })}
+      />
+      <DatePicker
+        label={m.prepaid_from()}
+        placeholder={m.prepaid_from()}
+        clearable
+        today={today}
+        max={filters.to ?? today}
+        value={filters.from ?? ""}
+        onChange={(from) => change({ from: from || undefined })}
+      />
+      <DatePicker
+        label={m.prepaid_to()}
+        placeholder={m.prepaid_to()}
+        clearable
+        today={today}
+        min={filters.from}
+        max={today}
+        value={filters.to ?? ""}
+        onChange={(to) => change({ to: to || undefined })}
+      />
+    </div>
   );
 }

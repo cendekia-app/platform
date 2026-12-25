@@ -77,17 +77,7 @@ function School({ unit, can }: Props) {
                 description={data.foundationName}
               />
               <CardBody>
-                <FactGrid
-                  items={[
-                    { label: "NPSN", value: data.unit.npsn || "-" },
-                    { label: "NSM", value: data.unit.nsm || "-" },
-                    { label: m.school_phone(), value: data.phone || "-" },
-                    { label: m.school_email(), value: data.email || "-" },
-                    { label: m.school_website(), value: data.website || "-" },
-                    { label: m.school_zone(), value: zoneLabel[data.timeZone] },
-                    { label: m.school_address(), value: addressText(data) },
-                  ]}
-                />
+                <FactGrid items={profileFacts(data)} />
               </CardBody>
             </Card>
             <Card>
@@ -132,6 +122,16 @@ const zoneLabel: Record<UnitProfile["timeZone"], string> = {
   "Asia/Makassar": "WITA",
   "Asia/Jayapura": "WIT",
 };
+
+const profileFacts = (data: UnitProfile) => [
+  { label: "NPSN", value: data.unit.npsn || "-" },
+  { label: "NSM", value: data.unit.nsm || "-" },
+  { label: m.school_phone(), value: data.phone || "-" },
+  { label: m.school_email(), value: data.email || "-" },
+  { label: m.school_website(), value: data.website || "-" },
+  { label: m.school_zone(), value: zoneLabel[data.timeZone] },
+  { label: m.school_address(), value: addressText(data) },
+];
 
 function addressText({ address }: UnitProfile) {
   if (!address) return "-";

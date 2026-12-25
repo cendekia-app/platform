@@ -154,6 +154,16 @@ export function BankSheet({ unit, onClose }: Close & { unit: string }) {
   );
 }
 
+const option = (account: CustodyAccount) => ({
+  value: account.id,
+  label: account.label,
+  ...(account.balance !== undefined && { hint: formatRupiah(account.balance) }),
+});
+
+/** A withheld balance cannot refuse an amount here; the server still can. */
+const exceeds = (source: CustodyAccount | undefined, amount: number) =>
+  source?.balance !== undefined && amount > source.balance;
+
 /** Money already moved between the safe and a bank account; both ends come from the active accounts. */
 export function TransferSheet({
   unit,
@@ -166,17 +176,12 @@ export function TransferSheet({
   const write = useCustodyChange(unit, saved(onClose));
   const source = accounts.find((account) => account.id === draft.from);
   const targets = accounts.filter((account) => source && account.kind !== source.kind);
-  const over = source?.balance !== undefined && draft.amount > source.balance;
+  const over = exceeds(source, draft.amount);
   const amountError = over
-    ? m.cash_most({ amount: formatRupiah(source.balance ?? 0) })
+    ? m.cash_most({ amount: formatRupiah(source?.balance ?? 0) })
     : tried && !draft.amount
       ? m.cash_need_amount()
       : undefined;
-  const option = (account: CustodyAccount) => ({
-    value: account.id,
-    label: account.label,
-    ...(account.balance !== undefined && { hint: formatRupiah(account.balance) }),
-  });
   return (
     <CashSheet
       title={m.cash_transfer()}

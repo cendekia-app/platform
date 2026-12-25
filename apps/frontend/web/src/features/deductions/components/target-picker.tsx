@@ -25,7 +25,11 @@ function classesOf(accounts: DeductionAccount[]) {
   }
   return [...classes.values()]
     .toSorted((a, b) => a.label.localeCompare(b.label, "id", { numeric: true }))
-    .map(({ count, ...item }) => ({ ...item, hint: m.deduction_student_count({ count }) }));
+    .map(({ value, label, count }) => ({
+      value,
+      label,
+      hint: m.deduction_student_count({ count }),
+    }));
 }
 
 export function TargetPicker({

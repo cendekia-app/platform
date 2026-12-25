@@ -186,16 +186,17 @@ it("offers custody management for related grants and keeps oversight read-only",
   expect(lensesFor(custody, { ...access, permissions: access.permissions.slice(1) })).toEqual([]);
 });
 
+const held = (roles: Access["roles"], ...keys: string[]): Access => ({
+  roles,
+  readOnly: false,
+  permissions: keys.map((key) => ({
+    key,
+    relation: roles.includes("homeroom_teacher") ? "own" : "all",
+  })),
+});
+
 describe("the class ledger, where deposits are put right (spec 0001 FR-018, FR-019)", () => {
   const ledger = feature("/class-savings/history");
-  const held = (roles: Access["roles"], ...keys: string[]): Access => ({
-    roles,
-    readOnly: false,
-    permissions: keys.map((key) => ({
-      key,
-      relation: roles.includes("homeroom_teacher") ? "own" : "all",
-    })),
-  });
   it.each([
     ["treasurer", "create", ["kelola"]],
     ["homeroom_teacher", "create", ["kelas"]],

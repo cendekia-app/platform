@@ -34,6 +34,20 @@ type Props = {
   close: (saved: boolean) => void;
 };
 
+const facts = (row: Enrolment, group: string) => [
+  { label: m.pupil_nis(), value: row.studentNis ?? "-" },
+  { label: m.pupil_nisn(), value: row.studentNisn ?? "-" },
+  { label: m.enrol_class(), value: group },
+  {
+    label: m.enrol_status(),
+    value: (
+      <Badge tone={row.status === "active" ? "success" : "neutral"}>
+        {row.status === "active" ? m.enrol_active() : m.enrol_ended()}
+      </Badge>
+    ),
+  },
+];
+
 /**
  * One student's place in a class. Those who may can move the student to another class from a date; the earlier
  * placement stays in the class history.
@@ -59,22 +73,7 @@ export function EnrolmentSheet({ unit, term, groups, group = "-", row, canMove, 
           <SheetTitle>{row.studentName}</SheetTitle>
         </SheetHeader>
         <SheetBody className="flex flex-col gap-6">
-          <FactGrid
-            className="@lg:grid-cols-1"
-            items={[
-              { label: m.pupil_nis(), value: row.studentNis ?? "-" },
-              { label: m.pupil_nisn(), value: row.studentNisn ?? "-" },
-              { label: m.enrol_class(), value: group },
-              {
-                label: m.enrol_status(),
-                value: (
-                  <Badge tone={row.status === "active" ? "success" : "neutral"}>
-                    {row.status === "active" ? m.enrol_active() : m.enrol_ended()}
-                  </Badge>
-                ),
-              },
-            ]}
-          />
+          <FactGrid className="@lg:grid-cols-1" items={facts(row, group)} />
           {movable && (
             <form
               id="move-student"
