@@ -22,15 +22,25 @@ export type PlanDraft = {
 type Year = { id: string; startsOn: string; endsOn: string };
 
 export function draftOf(plan: FeePlan | undefined): PlanDraft {
-  const terms = plan?.schedule.installments;
+  if (!plan)
+    return {
+      kind: "spp",
+      title: kinds.spp(),
+      amount: 0,
+      dueDay: 10,
+      dueOn: "",
+      terms: 1,
+      levels: undefined,
+    };
+  const { dueDay = 10, dueOn, installments } = plan.schedule;
   return {
-    kind: plan?.kind ?? "spp",
-    title: plan?.title ?? kinds.spp(),
-    amount: plan?.amount ?? 0,
-    dueDay: plan?.schedule.dueDay ?? 10,
-    dueOn: plan?.schedule.dueOn ?? terms?.[0]?.dueOn ?? "",
-    terms: terms?.length ?? 1,
-    levels: plan?.targetScope?.gradeLevelIds,
+    kind: plan.kind,
+    title: plan.title,
+    amount: plan.amount,
+    dueDay,
+    dueOn: dueOn ?? installments?.[0]?.dueOn ?? "",
+    terms: installments?.length ?? 1,
+    levels: plan.targetScope?.gradeLevelIds,
   };
 }
 

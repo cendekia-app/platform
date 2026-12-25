@@ -43,28 +43,11 @@ function choose(plan: FeePlan, today: string, period = currentPeriod(plan, today
   return { plan, period, classes: undefined, dueOn: undefined };
 }
 
-/** Bills a whole period in two steps: choose, then see who will and will not be billed before anything is issued. */
-export function IssueSheet({
-  unit,
-  onIssued,
-  onClose,
-}: {
-  unit: string;
-  onIssued: () => void;
-  onClose: () => void;
-}) {
-  const [today] = useState(() => formatIsoDate(new Date()));
-  const [choice, setChoice] = useState<Choice>();
+/** The steps the server takes: check who is billed, then issue the bills; trying again goes on where issuing stopped. */
+function useBillRun(unit: string, onIssued: () => void) {
   const [checked, setChecked] = useState<Checked>();
   const [run, setRun] = useState<FeeBillRun>();
   const [refused, setRefused] = useState<string>();
-  const query = useQuery({
-    queryKey: ["fees", unit, "active-plans"],
-    queryFn: () => activePlans(unit),
-    gcTime: 0,
-  });
-  const first = query.data?.[0];
-  const now = choice ?? (first && choose(first, today));
   const check = useCommand<Choice, Checked>({
     send: async (key, { plan, period, classes, dueOn }) => {
       if (classes?.length === 0) throw new FormError(m.fee_run_classes_pick());
@@ -113,6 +96,29 @@ export function IssueSheet({
     toast.success(m.fee_run_done({ count: result.issuedCount }));
     onIssued();
   }
+  return { checked, setChecked, run, check, issue, refused };
+}
+
+/** Bills a whole period in two steps: choose, then see who will and will not be billed before anything is issued. */
+export function IssueSheet({
+  unit,
+  onIssued,
+  onClose,
+}: {
+  unit: string;
+  onIssued: () => void;
+  onClose: () => void;
+}) {
+  const [today] = useState(() => formatIsoDate(new Date()));
+  const [choice, setChoice] = useState<Choice>();
+  const { checked, setChecked, run, check, issue, refused } = useBillRun(unit, onIssued);
+  const query = useQuery({
+    queryKey: ["fees", unit, "active-plans"],
+    queryFn: () => activePlans(unit),
+    gcTime: 0,
+  });
+  const first = query.data?.[0];
+  const now = choice ?? (first && choose(first, today));
   const busy = check.busy || issue.busy;
   const set = (patch: Partial<Choice>) => {
     if (!now) return;

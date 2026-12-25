@@ -105,6 +105,9 @@ export function InvoiceSheet({
   );
 }
 
+const less = (label: string, amount: number): Fact[] =>
+  amount > 0 ? [{ label, value: `−${formatRupiah(amount)}` }] : [];
+
 function Bill({
   bill,
   payments,
@@ -114,8 +117,6 @@ function Bill({
   payments: FeePayment[];
   open: ((receiptId: string) => void) | undefined;
 }) {
-  const less = (label: string, amount: number): Fact[] =>
-    amount > 0 ? [{ label, value: `−${formatRupiah(amount)}` }] : [];
   return (
     <>
       <div className="flex flex-col gap-2">

@@ -42,9 +42,8 @@ describe("a payment at the desk", () => {
     const edits = Object.fromEntries(many.map(({ id }) => [id, 10]));
     expect(fits([{ studentId: "x", bills: many, edits }])).toBe(false);
     // The suggestion itself never goes over the limit.
-    expect(
-      fits([{ studentId: "x", bills: many.map((b) => ({ ...b, overdueDays: 5 })), edits: {} }]),
-    ).toBe(true);
+    const lateBills = many.map(({ id, balance }) => bill(id, balance, 5));
+    expect(fits([{ studentId: "x", bills: lateBills, edits: {} }])).toBe(true);
   });
 
   it("writes a file number in the letters the record accepts", () => {

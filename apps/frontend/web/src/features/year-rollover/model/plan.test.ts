@@ -40,10 +40,10 @@ describe("what the page is about", () => {
 });
 
 const grades = [
-  { id: "g6", position: 6 },
-  { id: "g4", position: 4 },
-  { id: "g5", position: 5 },
-].map((grade) => ({ ...grade, archived: false })) as GradeLevel[];
+  { id: "g6", position: 6, archived: false },
+  { id: "g4", position: 4, archived: false },
+  { id: "g5", position: 5, archived: false },
+] as GradeLevel[];
 const groups = [
   { id: "5b", name: "5B", gradeLevelId: "g5" },
   { id: "5a", name: "5A", gradeLevelId: "g5" },
@@ -68,9 +68,10 @@ const four = {
 const six = { ...four, gradeLevelId: "g6", mayGraduate: true, targets: [] };
 const loose = { ...four, name: "", classGroupId: undefined, gradeLevelId: undefined, targets: [] };
 
+const ids = (outcome: "promote" | "repeat" | "graduate", row: RolloverClass) =>
+  targetsFor(outcome, row, groups, grades).map(({ id }) => id);
+
 test("only the classes that fit a decision are offered", () => {
-  const ids = (outcome: "promote" | "repeat" | "graduate", row: RolloverClass) =>
-    targetsFor(outcome, row, groups, grades).map(({ id }) => id);
   expect(ids("promote", four)).toEqual(["5a", "5b"]);
   expect(ids("repeat", four)).toEqual(["4a"]);
   expect(ids("graduate", six)).toEqual([]);

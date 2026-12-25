@@ -101,20 +101,23 @@ export function HandoverSheet({
             <p className="text-sm text-muted-foreground">{m.fee_handover_own()}</p>
           )}
         </SheetBody>
-        {disputed && !own && (can.count || can.resolve) && (
-          <SheetFooter>
-            {can.count && (
-              <Button onClick={() => setStep("count")}>{m.fee_handover_recount()}</Button>
-            )}
-            {can.resolve && (
-              <Button className="sm:ml-auto" variant="primary" onClick={() => setStep("resolve")}>
-                {m.fee_handover_decide()}
-              </Button>
-            )}
-          </SheetFooter>
-        )}
+        {disputed && !own && <NextStep can={can} onStep={setStep} />}
       </SheetContent>
     </Sheet>
+  );
+}
+
+function NextStep({ can, onStep }: { can: Access; onStep: (step: Step) => void }) {
+  if (!can.count && !can.resolve) return null;
+  return (
+    <SheetFooter>
+      {can.count && <Button onClick={() => onStep("count")}>{m.fee_handover_recount()}</Button>}
+      {can.resolve && (
+        <Button className="sm:ml-auto" variant="primary" onClick={() => onStep("resolve")}>
+          {m.fee_handover_decide()}
+        </Button>
+      )}
+    </SheetFooter>
   );
 }
 
