@@ -33,6 +33,12 @@ const read = (part: Partial<SensitiveRead>): SensitiveRead => ({
   ...part,
 });
 
+const proposal = (changes: AuditEntry["changes"]) =>
+  changeSummary(
+    entry({ action: "setting.policy.propose", note: "finance.withdrawal_max_amount", changes }),
+    policy,
+  );
+
 describe("who did it", () => {
   it("names the account's owner with the role they acted in", () => {
     expect(whoDid(entry({ actorSubject: "a1", role: "treasurer" }), people)).toEqual({
@@ -85,11 +91,6 @@ describe("what changed", () => {
     expect(changeSummary(entry({ changes }), policy)).toBe("Nama: 4D, dan 1 lainnya");
   });
   it("writes a policy, recorded part by part, the way the settings screens do", () => {
-    const proposal = (changes: AuditEntry["changes"]) =>
-      changeSummary(
-        entry({ action: "setting.policy.propose", note: "finance.withdrawal_max_amount", changes }),
-        policy,
-      );
     expect(
       proposal([
         { field: "effectiveFrom", new: "2027-01-12", secret: false },

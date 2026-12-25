@@ -53,11 +53,13 @@ export function validate(f: Fields, today: string) {
   if (f.nis && !createStudentBodyNisRegExp.test(f.nis)) errors.nis = m.pupil_bad_nis();
   if (f.nisn && !createStudentBodyNisnRegExp.test(f.nisn)) errors.nisn = m.pupil_bad_nisn();
   if (f.nik && !createStudentBodyNikRegExp.test(f.nik)) errors.nik = m.pupil_bad_nik();
-  if (f.kind === "transfer_in") {
-    if (!f.originSchoolName.trim()) errors.originSchoolName = m.pupil_bad_name();
-    if (f.originNpsn && !createStudentBodyAdmissionThreeOriginNpsnRegExp.test(f.originNpsn))
-      errors.originNpsn = m.pupil_bad_npsn();
-  }
+  return f.kind === "transfer_in" ? { ...errors, ...originProblems(f) } : errors;
+}
+function originProblems(f: Fields) {
+  const errors: Problems = {};
+  if (!f.originSchoolName.trim()) errors.originSchoolName = m.pupil_bad_name();
+  if (f.originNpsn && !createStudentBodyAdmissionThreeOriginNpsnRegExp.test(f.originNpsn))
+    errors.originNpsn = m.pupil_bad_npsn();
   return errors;
 }
 export function creation(f: Fields, ack: boolean): CreateStudentRequest {

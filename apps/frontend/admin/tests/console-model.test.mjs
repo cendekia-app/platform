@@ -26,9 +26,10 @@ test("an agreement counts through its last day and warns 60 days before it", asy
   assert.equal(currentAgreement([], "2027-01-01"), undefined);
 });
 
+const run = (id, unitId, startedAt, status) => ({ id, unitId, startedAt, status });
+
 test("the worklist drops what is settled and keeps the most serious first", async (t) => {
   const { worklist } = await load(t, "/src/features/overview/model/worklist.ts");
-  const run = (id, unitId, startedAt, status) => ({ id, unitId, startedAt, status });
   const tasks = worklist(
     {
       breaks: [{ id: "b", unitId: "u", detectedAt: "2026-12-20", resolved: true }],

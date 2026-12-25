@@ -36,13 +36,11 @@ export function ConsoleShell() {
   const { collapsed, toggle } = useCollapsed();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const main = useRef<HTMLElement>(null);
-  const first = useRef(true);
+  const shown = useRef(pathname);
   useEffect(() => {
     // After a page change, keyboard and screen reader users start at the new page, and it starts at its top.
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (shown.current === pathname) return;
+    shown.current = pathname;
     main.current?.scrollTo({ top: 0 });
     main.current?.focus({ preventScroll: true });
   }, [pathname]);

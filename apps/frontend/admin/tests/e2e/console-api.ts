@@ -52,32 +52,34 @@ const agreements = foundations.slice(0, 4).map((foundation, n) => ({
 const plans = [
   { code: "dasar", name: "Dasar", ratePerStudentMonth: 3000 },
   { code: "lengkap", name: "Lengkap", ratePerStudentMonth: 5500 },
-].map((plan, n) => ({
-  ...plan,
-  id: id(5, n),
-  term: "one_year",
-  active: true,
-  onboardingFee: 1_500_000,
-  unitFloorMonth: 250_000,
-  termMultiplierBp: 10_000,
-  version: 1,
-}));
+].map((plan, n) =>
+  Object.assign(plan, {
+    id: id(5, n),
+    term: "one_year",
+    active: true,
+    onboardingFee: 1_500_000,
+    unitFloorMonth: 250_000,
+    termMultiplierBp: 10_000,
+    version: 1,
+  }),
+);
 const tickets = [
   { category: "data_import", summary: "Impor murid berhenti di baris 40.", status: "open" },
   { category: "question", summary: "Cara mencetak kuitansi setoran kelas.", status: "responded" },
   { category: "report", summary: "Laporan mingguan belum muncul.", status: "resolved" },
-].map((ticket, n) => ({
-  ...ticket,
-  id: id(6, n),
-  foundationId: id(1, n),
-  channel: "whatsapp",
-  reporterRole: "operator",
-  receivedAt: at(-n - 1),
-  createdBy: "console",
-  version: 1,
-  ...(n ? { respondedAt: at(-n), firstResponseWorkingMinutes: 95 } : {}),
-  ...(n === 2 ? { resolvedAt: at(-1) } : {}),
-}));
+].map((ticket, n) =>
+  Object.assign(ticket, {
+    id: id(6, n),
+    foundationId: id(1, n),
+    channel: "whatsapp",
+    reporterRole: "operator",
+    receivedAt: at(-n - 1),
+    createdBy: "console",
+    version: 1,
+    ...(n ? { respondedAt: at(-n), firstResponseWorkingMinutes: 95 } : {}),
+    ...(n === 2 ? { resolvedAt: at(-1) } : {}),
+  }),
+);
 const incidents = [
   {
     id: id(7, 0),

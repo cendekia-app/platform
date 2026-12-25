@@ -13,7 +13,13 @@ import {
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { ListError, ListLoading } from "@cendekia/ui/components/list-state";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 import { useDeferredValue, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -93,48 +99,17 @@ export function OpenAccount({
                 onChange={(event) => setSearch(event.target.value)}
               />
             </Field>
-            {term.length < 2 ? null : students.isError ? (
-              <ListError onRetry={() => void students.refetch()} />
-            ) : !students.data ? (
-              <ListLoading rows={3} columns={1} />
-            ) : students.data.length ? (
-              <ul className="-mx-2">
-                {students.data.map((student) => {
-                  const account = existing(student);
-                  return (
-                    <li key={student.id}>
-                      <button
-                        type="button"
-                        className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm outline-none hover:bg-subtle focus-visible:shadow-focus"
-                        onClick={() => {
-                          if (account) return onOpen(account);
-                          key.current = crypto.randomUUID();
-                          setPicked(student);
-                        }}
-                      >
-                        <NameCell
-                          name={student.name}
-                          size="sm"
-                          tags={student.nis ? [`NIS ${student.nis}`] : undefined}
-                        />
-                        <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                          {account ? (
-                            account.status === "frozen" ? (
-                              <AccountStatusBadge status="frozen" />
-                            ) : (
-                              m.savings_accounts_has_account()
-                            )
-                          ) : null}
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                {m.savings_accounts_empty_search({ query: term })}
-              </p>
+            {term.length >= 2 && (
+              <Students
+                query={students}
+                term={term}
+                accountOf={existing}
+                onOpen={onOpen}
+                onPick={(student) => {
+                  key.current = crypto.randomUUID();
+                  setPicked(student);
+                }}
+              />
             )}
           </DialogBody>
         )}
@@ -158,5 +133,63 @@ export function OpenAccount({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The students found, each with the account they already have. */
+function Students({
+  query,
+  term,
+  accountOf,
+  onOpen,
+  onPick,
+}: {
+  query: UseQueryResult<Student[]>;
+  term: string;
+  accountOf: (student: Student) => LookupAccount | undefined;
+  onOpen: (account: LookupAccount) => void;
+  onPick: (student: Student) => void;
+}) {
+  return query.isError ? (
+    <ListError onRetry={() => void query.refetch()} />
+  ) : !query.data ? (
+    <ListLoading rows={3} columns={1} />
+  ) : query.data.length ? (
+    <ul className="-mx-2">
+      {query.data.map((student) => {
+        const account = accountOf(student);
+        return (
+          <li key={student.id}>
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm outline-none hover:bg-subtle focus-visible:shadow-focus"
+              onClick={() => {
+                if (account) return onOpen(account);
+                onPick(student);
+              }}
+            >
+              <NameCell
+                name={student.name}
+                size="sm"
+                tags={student.nis ? [`NIS ${student.nis}`] : undefined}
+              />
+              <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                {account ? (
+                  account.status === "frozen" ? (
+                    <AccountStatusBadge status="frozen" />
+                  ) : (
+                    m.savings_accounts_has_account()
+                  )
+                ) : null}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  ) : (
+    <p className="py-6 text-center text-sm text-muted-foreground">
+      {m.savings_accounts_empty_search({ query: term })}
+    </p>
   );
 }

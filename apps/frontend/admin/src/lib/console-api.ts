@@ -37,14 +37,12 @@ export async function ok<R extends { status: number; data: unknown }>(request: P
 }
 
 /** Every page of a short list, such as the foundations. Stops at 50 pages so a broken cursor cannot loop. */
-export async function everyPage<T>(load: (cursor?: string) => Promise<Page<T>>): Promise<T[]> {
-  const items: T[] = [];
-  let cursor: string | undefined;
-  for (let i = 0; i < 50; i++) {
-    const page = await load(cursor);
-    items.push(...page.items);
-    cursor = page.nextCursor;
-    if (!cursor) break;
-  }
-  return items;
+export async function everyPage<T>(
+  load: (cursor?: string) => Promise<Page<T>>,
+  cursor?: string,
+  pagesLeft = 50,
+): Promise<T[]> {
+  const { items, nextCursor } = await load(cursor);
+  if (!nextCursor || pagesLeft <= 1) return items;
+  return items.concat(await everyPage(load, nextCursor, pagesLeft - 1));
 }

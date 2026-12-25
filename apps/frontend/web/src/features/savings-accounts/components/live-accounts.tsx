@@ -8,7 +8,7 @@ import { ListError, ListLoading } from "@cendekia/ui/components/list-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { PlusIcon, PrinterIcon } from "@phosphor-icons/react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { refusalOf } from "~/api/errors";
@@ -27,6 +27,7 @@ import { OpenAccount } from "./open-account";
 
 const pageSize = 20;
 const statuses: AccountStatus[] = ["active", "frozen", "closed"];
+type Group = { id: string; name: string };
 type Props = { repository: SavingsAccountsRepository; unitId?: string };
 
 /** The unit's savings accounts: find a student, open the passbook, act on the account from there. */
@@ -41,8 +42,18 @@ export function LiveAccounts(props: Props) {
   );
 }
 
-function Accounts({ repository, unitId, group }: Props & { group?: { id: string; name: string } }) {
-  const { commands, rights } = repository;
+/** What the treasurer can do from the loaded list: open an account, and print the cards of the chosen class. */
+function actionsFor(
+  { commands, rights }: SavingsAccountsRepository,
+  group: Group | undefined,
+  accounts: LookupAccount[] | null | undefined,
+) {
+  if (!commands || !rights?.treasurer || !accounts) return {};
+  return { create: rights.create, print: rights.sheet && accounts.length ? group : undefined };
+}
+
+function Accounts({ repository, unitId, group }: Props & { group?: Group }) {
+  const { commands } = repository;
   const [opened, setOpened] = useState<LookupAccount>();
   const [creating, setCreating] = useState(false);
   const list = useQuery({
@@ -50,7 +61,7 @@ function Accounts({ repository, unitId, group }: Props & { group?: { id: string;
     queryFn: () => repository.listLive?.(unitId ?? null, group?.id ?? null) ?? null,
   });
   const cards = useMutation({
-    mutationFn: async (selected: { id: string; name: string }) => {
+    mutationFn: async (selected: Group) => {
       if (!commands) return;
       openPdf(await commands.sheet(selected.id, unitId), `kartu-${selected.name}.pdf`);
     },
@@ -65,22 +76,21 @@ function Accounts({ repository, unitId, group }: Props & { group?: { id: string;
         />
       </Page>
     );
-  const canCreate = commands && rights?.create && rights.treasurer && list.data;
-  const canPrint = commands && rights?.sheet && rights.treasurer && group && list.data?.length;
+  const { create, print } = actionsFor(repository, group, list.data);
   return (
     <Page>
       <PageHeader
         title={m.nav_accounts()}
         actions={
-          canCreate || canPrint ? (
+          create || print ? (
             <>
-              {canPrint && (
-                <Button loading={cards.isPending} onClick={() => cards.mutate(group)}>
+              {print && (
+                <Button loading={cards.isPending} onClick={() => cards.mutate(print)}>
                   <PrinterIcon aria-hidden />
-                  {m.savings_accounts_sheet({ name: group.name })}
+                  {m.savings_accounts_sheet({ name: print.name })}
                 </Button>
               )}
-              {canCreate && (
+              {create && (
                 <Button variant="primary" onClick={() => setCreating(true)}>
                   <PlusIcon aria-hidden />
                   {m.savings_accounts_new()}
@@ -92,19 +102,7 @@ function Accounts({ repository, unitId, group }: Props & { group?: { id: string;
       />
       <Block>
         <Card>
-          {list.isPending ? (
-            <ListLoading />
-          ) : list.isError ? (
-            <ListError onRetry={() => void list.refetch()} />
-          ) : !list.data ? (
-            <EmptyState
-              className="py-10"
-              title={m.savings_accounts_unavailable()}
-              description={m.savings_accounts_unavailable_hint()}
-            />
-          ) : (
-            <AccountsList rows={list.data} onOpen={setOpened} />
-          )}
+          <AccountsState list={list} onOpen={setOpened} />
         </Card>
       </Block>
       {opened && (
@@ -129,6 +127,28 @@ function Accounts({ repository, unitId, group }: Props & { group?: { id: string;
         />
       )}
     </Page>
+  );
+}
+
+function AccountsState({
+  list,
+  onOpen,
+}: {
+  list: UseQueryResult<LookupAccount[] | null>;
+  onOpen: (account: LookupAccount) => void;
+}) {
+  return list.isPending ? (
+    <ListLoading />
+  ) : list.isError ? (
+    <ListError onRetry={() => void list.refetch()} />
+  ) : !list.data ? (
+    <EmptyState
+      className="py-10"
+      title={m.savings_accounts_unavailable()}
+      description={m.savings_accounts_unavailable_hint()}
+    />
+  ) : (
+    <AccountsList rows={list.data} onOpen={onOpen} />
   );
 }
 

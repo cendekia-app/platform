@@ -52,9 +52,8 @@ function Results({ onDone }: { onDone: () => void }) {
         <CommandList className="max-h-96">
           <CommandEmpty>{m.search_select_none()}</CommandEmpty>
           <CommandGroup heading={m.console_pages()}>
-            {navigation
-              .flatMap((group) => [...group.items])
-              .map(({ path, label, icon: Glyph }) => (
+            {navigation.map(({ items }) =>
+              items.map(({ path, label, icon: Glyph }) => (
                 <CommandItem
                   key={path}
                   value={label()}
@@ -66,7 +65,8 @@ function Results({ onDone }: { onDone: () => void }) {
                   <Glyph aria-hidden className="size-4 text-faint-foreground" />
                   {label()}
                 </CommandItem>
-              ))}
+              )),
+            )}
           </CommandGroup>
           <CommandGroup heading={m.console_foundations()}>
             {foundations.map(({ id, name }) => (

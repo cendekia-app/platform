@@ -25,7 +25,7 @@ export function DateInput({ value, onChange, ...props }: DateInputProps) {
       autoComplete="off"
       placeholder={m.date_input_format()}
       {...props}
-      value={isDate(value) ? value.split("-").reverse().join("/") : value}
+      value={isDate(value) ? value.split("-").toReversed().join("/") : value}
       onChange={(event) => {
         const { value: text, selectionStart } = event.target;
         // Slashes are only added at the end of the text; adding them mid-text would throw the caret to the end.

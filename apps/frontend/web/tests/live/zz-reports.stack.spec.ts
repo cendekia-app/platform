@@ -3,6 +3,12 @@ import { expect, type Page, test } from "@playwright/test";
 import { asRole, school } from "./stack";
 
 // Runs after the journeys that move money, so the reports have something to say.
+const settled = async (page: Page) => {
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("status", { name: "Memuat" })).toHaveCount(0);
+  await expect(page.getByText(/tidak bisa dimuat|gagal dimuat/i)).toHaveCount(0);
+};
+
 for (const width of [360, 1280]) {
   test(`the treasurer and the principal read the savings reports at ${width} px`, async ({
     browser,
@@ -20,11 +26,6 @@ for (const width of [360, 1280]) {
         path: `${dir}/${width}-laporan-${String(step).padStart(2, "0")}-${label}.png`,
         animations: "disabled",
       });
-    };
-    const settled = async (page: Page) => {
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(page.getByRole("status", { name: "Memuat" })).toHaveCount(0);
-      await expect(page.getByText(/tidak bisa dimuat|gagal dimuat/i)).toHaveCount(0);
     };
 
     const treasurer = await asRole(browser, "treasurer", { width });

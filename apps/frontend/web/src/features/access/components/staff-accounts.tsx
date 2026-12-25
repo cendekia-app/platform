@@ -77,12 +77,12 @@ export function StaffAccounts({
   const grantable = grantableRoles(roles);
   const canInvite =
     grantable.length > 0 && accounts.isSuccess && invitations.isSuccess && staff.isSuccess;
-  const people = (accounts.data ?? []).filter((account) => account.kind === "staff");
   const open = (invitations.data ?? []).filter(
     ({ status }) => status === "pending" || status === "expired",
   );
-  const failed = [accounts, invitations, staff].filter((query) => query.isError);
-  const loading = accounts.isLoading || invitations.isLoading || staff.isLoading;
+  const queries = [accounts, invitations, staff];
+  const failed = queries.filter((query) => query.isError);
+  const loading = queries.some((query) => query.isLoading);
   return (
     <>
       <Card>
@@ -103,73 +103,17 @@ export function StaffAccounts({
           <ListLoading rows={4} columns={2} />
         ) : (
           <>
-            {open.length > 0 && (
-              <Section title={m.entry_invitations()}>
-                {open.map((invitation) => {
-                  const name = nameOf(invitation.staffId) ?? invitation.maskedEmail;
-                  const pending = invitation.status === "pending";
-                  return (
-                    <Person
-                      key={invitation.id}
-                      name={name}
-                      note={[
-                        name !== invitation.maskedEmail && invitation.maskedEmail,
-                        sortRoles(invitation.roles)
-                          .map((role) => roleInfo(role)?.name() ?? role)
-                          .join(", "),
-                        pending &&
-                          m.entry_valid_until({
-                            date: formatDate(new Date(invitation.expiresAt), { month: "short" }),
-                          }),
-                      ]}
-                      badge={
-                        <Badge tone={pending ? "info" : "warning"}>
-                          {pending ? m.entry_pending() : m.entry_timeout()}
-                        </Badge>
-                      }
-                      kinds={[
-                        ...(rights.resend ? (["resend"] as const) : []),
-                        ...(pending && rights.revoke ? (["revoke"] as const) : []),
-                      ]}
-                      onPick={(kind) =>
-                        setChange({ kind, name, id: invitation.id, version: invitation.version })
-                      }
-                    />
-                  );
-                })}
-              </Section>
-            )}
+            <Invitations open={open} rights={rights} nameOf={nameOf} onChange={setChange} />
             {rights.accountsAllowed && (
-              <Section title={open.length > 0 ? m.entry_accounts() : undefined}>
-                {people.map((account) => {
-                  const name = nameOf(account.staffId, account.id) ?? m.access_unnamed();
-                  const active = account.status === "active";
-                  return (
-                    <Person
-                      key={account.id}
-                      name={name}
-                      note={[
-                        account.id === self && m.access_you(),
-                        account.mfaEnrolled === false && m.entry_no_second_step(),
-                      ]}
-                      badge={
-                        <Badge tone={active ? "success" : "neutral"}>
-                          {active ? m.entry_active() : m.entry_inactive()}
-                        </Badge>
-                      }
-                      kinds={staffChanges(account, rights, self, members)}
-                      onPick={(kind) =>
-                        setChange({ kind, name, id: account.id, version: account.version })
-                      }
-                    />
-                  );
-                })}
-                {people.length === 0 && (
-                  <li>
-                    <EmptyState className="py-8" title={m.entry_no_accounts()} />
-                  </li>
-                )}
-              </Section>
+              <Accounts
+                title={open.length > 0 ? m.entry_accounts() : undefined}
+                accounts={accounts.data}
+                rights={rights}
+                self={self}
+                members={members}
+                nameOf={nameOf}
+                onChange={setChange}
+              />
             )}
           </>
         )}
@@ -191,6 +135,109 @@ export function StaffAccounts({
         />
       )}
     </>
+  );
+}
+
+type NameOf = (staffId: string | undefined, accountId?: string) => string | undefined;
+type StaffData = ReturnType<typeof useStaffData>;
+
+function Invitations({
+  open,
+  rights,
+  nameOf,
+  onChange,
+}: {
+  open: NonNullable<StaffData["invitations"]["data"]>;
+  rights: StaffRights;
+  nameOf: NameOf;
+  onChange: (change: StaffChange) => void;
+}) {
+  if (open.length === 0) return null;
+  return (
+    <Section title={m.entry_invitations()}>
+      {open.map((invitation) => {
+        const name = nameOf(invitation.staffId) ?? invitation.maskedEmail;
+        const pending = invitation.status === "pending";
+        return (
+          <Person
+            key={invitation.id}
+            name={name}
+            note={[
+              name !== invitation.maskedEmail && invitation.maskedEmail,
+              sortRoles(invitation.roles)
+                .map((role) => roleInfo(role)?.name() ?? role)
+                .join(", "),
+              pending &&
+                m.entry_valid_until({
+                  date: formatDate(new Date(invitation.expiresAt), { month: "short" }),
+                }),
+            ]}
+            badge={
+              <Badge tone={pending ? "info" : "warning"}>
+                {pending ? m.entry_pending() : m.entry_timeout()}
+              </Badge>
+            }
+            kinds={[
+              ...(rights.resend ? (["resend"] as const) : []),
+              ...(pending && rights.revoke ? (["revoke"] as const) : []),
+            ]}
+            onPick={(kind) =>
+              onChange({ kind, name, id: invitation.id, version: invitation.version })
+            }
+          />
+        );
+      })}
+    </Section>
+  );
+}
+
+function Accounts({
+  title,
+  accounts,
+  rights,
+  self,
+  members,
+  nameOf,
+  onChange,
+}: {
+  title?: string;
+  accounts: StaffData["accounts"]["data"];
+  rights: StaffRights;
+  self: string | null;
+  members: Member[];
+  nameOf: NameOf;
+  onChange: (change: StaffChange) => void;
+}) {
+  const people = (accounts ?? []).filter((account) => account.kind === "staff");
+  return (
+    <Section title={title}>
+      {people.map((account) => {
+        const name = nameOf(account.staffId, account.id) ?? m.access_unnamed();
+        const active = account.status === "active";
+        return (
+          <Person
+            key={account.id}
+            name={name}
+            note={[
+              account.id === self && m.access_you(),
+              account.mfaEnrolled === false && m.entry_no_second_step(),
+            ]}
+            badge={
+              <Badge tone={active ? "success" : "neutral"}>
+                {active ? m.entry_active() : m.entry_inactive()}
+              </Badge>
+            }
+            kinds={staffChanges(account, rights, self, members)}
+            onPick={(kind) => onChange({ kind, name, id: account.id, version: account.version })}
+          />
+        );
+      })}
+      {people.length === 0 && (
+        <li>
+          <EmptyState className="py-8" title={m.entry_no_accounts()} />
+        </li>
+      )}
+    </Section>
   );
 }
 
