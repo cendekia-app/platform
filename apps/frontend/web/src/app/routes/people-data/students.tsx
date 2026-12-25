@@ -6,6 +6,7 @@ import {
   useCanAct,
   useGuardianAccess,
   useIsOffered,
+  useIsReleased,
   useReadPermission,
   useScopeUnit,
   useStudentAccounts,
@@ -17,8 +18,16 @@ function StudentsRoute() {
   const unit = useScopeUnit();
   const opened = useOpenedRecord();
   const account = useStudentAccounts(path);
+  const readsBiodata = useReadPermission("people.biodata.read");
+  const hasBiodata = useIsReleased("people.biodata");
+  const biodata = {
+    edit: useCanAct(path, "people.biodata.update"),
+    sensitive: useReadPermission("people.sensitive_biodata.read"),
+    editSensitive: useCanAct(path, "people.sensitive_biodata.update"),
+  };
   const can = {
     account,
+    biodata: readsBiodata && hasBiodata ? biodata : undefined,
     list: useReadPermission("people.student.list"),
     read: useReadPermission("people.student.read"),
     create: useCanAct(path, "people.student.create"),

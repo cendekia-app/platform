@@ -41,6 +41,7 @@ import {
 } from "../model/student-status";
 import { GuardianDetail } from "./guardian-detail";
 import { StudentAccountCard } from "./student-account-card";
+import { StudentBiodata } from "./student-biodata";
 import { StudentEditor } from "./student-editor";
 import { StudentGuardians } from "./student-guardians";
 import { changeTitle, StudentStatusDialog } from "./student-status-dialog";
@@ -138,6 +139,7 @@ export function StudentDetail({ unit, id, can, guardians, more, back }: Props) {
                 <Identity key={student.id} unit={unit} student={student} reveal={can.reveal} />
               </CardBody>
             </Card>
+            {can.biodata && <StudentBiodata unit={unit} student={student} can={can.biodata} />}
             {guardians.read && (
               <StudentGuardians
                 unit={unit}

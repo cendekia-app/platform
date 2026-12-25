@@ -38,6 +38,7 @@ import {
 import { listPupilCards, type ReportCards } from "@cendekia/api-client/grading";
 import {
   getStudent,
+  getStudentBiodata,
   listStudentGuardians,
   listStudents,
   listStudentStatusHistory,
@@ -45,6 +46,7 @@ import {
   type GuardianLink,
   type StatusEntry,
   type Student,
+  type StudentBiodata,
   type StudentStatus,
   type StudentSummary,
   type UpdateStudentRequest,
@@ -159,8 +161,8 @@ export const officeApi = {
     return ok<Student>(updateStudent(id, body, at(unit, version)));
   },
   /** Everything the master register prints about one pupil, from the modules that own it. */
-  register: async (unit: string, id: string) => {
-    const [pupil, guardians, statuses, classes, cards, graduated] = await Promise.all([
+  register: async (unit: string, id: string, withBiodata: boolean) => {
+    const [pupil, guardians, statuses, classes, cards, graduated, biodata] = await Promise.all([
       ok<Student>(getStudent(id, json(unit))),
       readAll<GuardianLink>((page) => listStudentGuardians(id, page, json(unit))),
       readAll<StatusEntry>((page) =>
@@ -171,6 +173,7 @@ export const officeApi = {
       ),
       ok<ReportCards>(listPupilCards({ studentId: id }, json(unit))),
       ok<PupilGraduation>(getPupilGraduation(id, json(unit))),
+      withBiodata ? ok<StudentBiodata>(getStudentBiodata(id, json(unit))) : undefined,
     ]);
     return {
       pupil,
@@ -179,6 +182,7 @@ export const officeApi = {
       classes,
       cards: cards.items,
       graduation: graduated.graduation,
+      biodata: biodata?.parts ?? [],
     };
   },
 };

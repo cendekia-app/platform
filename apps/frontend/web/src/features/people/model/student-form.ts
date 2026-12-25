@@ -12,6 +12,8 @@ import {
 import { m } from "@cendekia/i18n/messages";
 import { isDate } from "@cendekia/ui/lib/calendar";
 
+import type { BiodataAccess } from "./biodata";
+
 export type Access = {
   list: boolean;
   read: boolean;
@@ -26,6 +28,8 @@ export type Access = {
   reinstate: boolean;
   /** Absent where the school has no student accounts or the person may not look after them. */
   account?: StudentAccountAccess;
+  /** Absent where the school has no long biodata or the person may not read it. */
+  biodata?: BiodataAccess;
 };
 export type StudentAccountAccess = { invite: boolean; end: boolean; recordConsent: boolean };
 export function initial(data?: Student) {

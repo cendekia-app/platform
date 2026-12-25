@@ -2,6 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import type { ReactNode } from "react";
 
 import { Letterhead, Paper } from "~/components/documents/paper";
+import { answered, labelOf } from "~/lib/biodata";
 
 import type { RegisterRecord } from "../hooks/office-api";
 import { day } from "../model/letter";
@@ -13,7 +14,7 @@ type School = { name: string; number: string; address: string };
 
 /** One pupil's page of the master register, from the records the school keeps anyway. */
 export function RegisterPaper({ school, record }: { school: School; record: RegisterRecord }) {
-  const { pupil, guardians, statuses, classes, cards, graduation } = record;
+  const { pupil, guardians, statuses, classes, cards, graduation, biodata } = record;
   const current = guardians.filter(({ endedAt }) => !endedAt);
   const marks = registerMarks(cards);
   return (
@@ -39,6 +40,13 @@ export function RegisterPaper({ school, record }: { school: School; record: Regi
           ]}
         />
       </Section>
+      {biodata
+        .filter(({ answers }) => answers.length > 0)
+        .map((part) => (
+          <Section key={part.key} title={labelOf(part)}>
+            <Rows rows={answered(part).map(({ label, value }) => [label, value])} />
+          </Section>
+        ))}
       <Section title={m.ofc_register_guardians()} empty={!current.length && m.family_none()}>
         <table className="doc-table">
           <thead>

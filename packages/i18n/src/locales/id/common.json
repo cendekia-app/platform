@@ -2609,5 +2609,21 @@
   "imp_one_unit": "Lembaga ini",
   "imp_across": "Semua lembaga mencapai {percent}, targetnya 95%",
   "imp_no_data": "Belum ada data yang diimpor",
-  "imp_no_data_hint": "Impor berkas sekolah untuk melihat kelengkapannya."
+  "imp_no_data_hint": "Impor berkas sekolah untuk melihat kelengkapannya.",
+  "bio_title": "Biodata lengkap",
+  "bio_empty": "Belum diisi",
+  "bio_full": "Lengkap",
+  "bio_filled": "{count} dari {total} terisi",
+  "bio_recorded": "Setiap kali dibuka tercatat",
+  "bio_open": "Buka",
+  "bio_view": "Lihat",
+  "bio_edit": "Ubah",
+  "bio_fill": "Isi",
+  "bio_action_of": "{action} {part}",
+  "bio_form_hint": "Isi yang sudah diketahui. Sisanya bisa menyusul.",
+  "bio_saved": "{part} disimpan",
+  "bio_no_answer": "Belum diisi",
+  "bio_number": "Isi angka {min} sampai {max}",
+  "bio_digits": "Isi {count} angka",
+  "bio_digits_range": "Isi {min} sampai {max} angka"
 }

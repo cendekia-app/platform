@@ -32,12 +32,12 @@ const statusOf = (value: string) =>
   (Object.keys(statuses) as StudentStatus[]).find((status) => status === value) ?? "active";
 
 /** The master register: find a pupil, read or print their page (spec 0043). `murid` is the page that is open. */
-export function RegisterPage({ unit }: { unit: string | null }) {
+export function RegisterPage({ unit, biodata }: { unit: string | null; biodata: boolean }) {
   if (!unit) return <PickUnit title={m.nav_master_register()} />;
-  return <Register key={unit} unit={unit} />;
+  return <Register key={unit} unit={unit} biodata={biodata} />;
 }
 
-function Register({ unit }: { unit: string }) {
+function Register({ unit, biodata }: { unit: string; biodata: boolean }) {
   const [id, open] = useQueryState("murid", parseAsString.withOptions({ history: "push" }));
   const list = usePrivateList();
   const [status, setStatus] = useState<StudentStatus>("active");
@@ -47,7 +47,8 @@ function Register({ unit }: { unit: string }) {
     enabled: !id,
     gcTime: 0,
   });
-  if (id) return <PupilRegister key={id} {...{ unit, id }} onBack={() => void open(null)} />;
+  if (id)
+    return <PupilRegister key={id} {...{ unit, id, biodata }} onBack={() => void open(null)} />;
   return (
     <Page className="wrap-anywhere">
       <PageHeader title={m.nav_master_register()} />
@@ -93,10 +94,21 @@ function Register({ unit }: { unit: string }) {
   );
 }
 
-function PupilRegister({ unit, id, onBack }: { unit: string; id: string; onBack: () => void }) {
+function PupilRegister({
+  unit,
+  id,
+  biodata,
+  onBack,
+}: {
+  unit: string;
+  id: string;
+  /** The school keeps the long biodata and the person may read it. */
+  biodata: boolean;
+  onBack: () => void;
+}) {
   const query = useQuery({
     queryKey: keys.register(unit, id),
-    queryFn: () => officeApi.register(unit, id),
+    queryFn: () => officeApi.register(unit, id, biodata),
     // A child's record leaves memory with the screen.
     gcTime: 0,
   });
