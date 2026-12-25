@@ -20,7 +20,7 @@ import { useJournalWeek } from "~/hooks/use-journal-week";
 import { mondayOf, validDay } from "~/lib/week";
 
 import { byDay, canWriteOn, missing, perTeacher, type TeacherWeek } from "../model/journal";
-import { JournalSheet, outcomeName } from "./journal-sheet";
+import { JournalSheet, lessonHours, outcomeName } from "./journal-sheet";
 
 const parameters = { minggu: parseAsString, guru: parseAsString };
 const date = (iso: string) => new Date(`${iso}T00:00:00Z`);
@@ -180,11 +180,6 @@ function Teachers({
   );
 }
 
-const hours = ({ firstHour, lastHour }: JournalLesson) =>
-  firstHour === lastHour
-    ? m.tt_hour({ number: formatNumber(firstHour) })
-    : m.jrn_hours({ from: formatNumber(firstHour), to: formatNumber(lastHour) });
-
 function Days({
   week,
   items,
@@ -212,7 +207,7 @@ function Days({
         {lessons.map((lesson) => {
           const { entry } = lesson;
           const open = onWrite && canWriteOn(lesson, week);
-          const name = `${lesson.classGroupName}, ${lesson.subjectName}, ${hours(lesson)}`;
+          const name = `${lesson.classGroupName}, ${lesson.subjectName}, ${lessonHours(lesson)}`;
           return (
             <li
               key={`${lesson.teachingId}-${lesson.firstHour}`}
@@ -222,7 +217,7 @@ function Days({
                 <p className="font-medium">
                   {lesson.classGroupName} · {lesson.subjectName}
                 </p>
-                <p className="text-muted-foreground tabular">{hours(lesson)}</p>
+                <p className="text-muted-foreground tabular">{lessonHours(lesson)}</p>
               </div>
               <div className="min-w-40 flex-1">
                 {entry ? (
