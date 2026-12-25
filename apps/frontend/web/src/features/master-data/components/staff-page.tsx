@@ -17,9 +17,10 @@ import { toast } from "sonner";
 
 import { ListState } from "~/components/directory/directory-card";
 import { PageMessage } from "~/components/states/page-message";
+import { positions } from "~/lib/positions";
 import { useRepositories } from "~/providers/repositories";
 
-import { positions, staffProblem, type StaffPermissions } from "../model/staff";
+import { staffProblem, type StaffPermissions } from "../model/staff";
 import type { StaffRepository } from "../model/staff-repository";
 import { StaffEditor, type Editor } from "./staff-editor";
 

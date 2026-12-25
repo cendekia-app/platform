@@ -8,6 +8,7 @@ import { leavesToCheck, openRegisters } from "~/features/attendance";
 import { newConversations } from "~/features/conversations";
 import { feeTopics } from "~/features/fees";
 import { reportsToHandIn, reportsToPublish, returnedBooks } from "~/features/grading";
+import { leavesToDecide } from "~/features/hr";
 import { incomingTransfers } from "~/features/people";
 import { openRequests } from "~/features/privacy";
 import { payoutsToDecide } from "~/features/savings-payout";
@@ -158,6 +159,14 @@ export function useSchoolTopics(): WaitingTopic[] {
       waiting: m.waiting_graduation,
       to: graduation,
       load: graduationsToIssue,
+    },
+    {
+      key: ["hr", "leave"],
+      shown: useCanWrite("/hris/leave", "hr.leave.approve"),
+      label: m.nav_leave_days,
+      waiting: m.waiting_leave_days,
+      to: "/hris/leave",
+      load: leavesToDecide,
     },
     {
       key: ["admission", "selection"],

@@ -16,7 +16,9 @@ import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
-import { identifiers, positions } from "../model/staff";
+import { positions } from "~/lib/positions";
+
+import { identifiers } from "../model/staff";
 
 const labels = { nik: m.staff_nik, nip: m.staff_nip, nuptk: m.staff_nuptk, email: m.staff_email };
 /** What is wrong with each named field, from useFormCheck. */

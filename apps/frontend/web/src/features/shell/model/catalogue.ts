@@ -1568,16 +1568,10 @@ export const sections: readonly Section[] = [
         label: m.nav_staff,
         icon: IdentificationCardIcon,
         route: "/hris/employees",
-        permission: "hr.employees",
+        permission: "hr.employee",
+        flag: "hr.staff_office",
         lenses: ["kelola", "pantau"],
-      },
-      {
-        key: "contracts",
-        label: m.nav_employment_contracts,
-        icon: FileTextIcon,
-        route: "/hris/contracts",
-        permission: "hr.contracts",
-        lenses: ["kelola", "pantau"],
+        classScoped: false,
       },
       {
         key: "leave",
@@ -1585,7 +1579,9 @@ export const sections: readonly Section[] = [
         icon: CalendarDotsIcon,
         route: "/hris/leave",
         permission: "hr.leave",
-        lenses: ["kelola", "pantau"],
+        flag: "hr.staff_office",
+        lenses: ["kelola", "pantau", "kelas"],
+        classScoped: false,
       },
       {
         key: "performance",
@@ -1927,7 +1923,7 @@ export const sections: readonly Section[] = [
         permission: "library.book",
         flag: "library.circulation",
         classScoped: false,
-        lenses: ["kelola"],
+        lenses: ["kelola", "pantau", "kelas"],
       },
       {
         key: "circulation",
@@ -1937,7 +1933,7 @@ export const sections: readonly Section[] = [
         permission: "library.loan",
         flag: "library.circulation",
         classScoped: false,
-        lenses: ["kelola"],
+        lenses: ["kelola", "pantau", "kelas"],
       },
       {
         key: "members",

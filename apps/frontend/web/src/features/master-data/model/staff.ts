@@ -6,18 +6,6 @@ export type StaffPermissions = Record<
   "create" | "match" | "list" | "read" | "assign" | "change" | "end",
   boolean
 >;
-export const positions = {
-  principal: m.staff_principal,
-  vice_principal: m.staff_vice_principal,
-  teacher: m.staff_teacher,
-  treasurer: m.staff_treasurer,
-  administration: m.staff_administration,
-  operator: m.staff_operator,
-  counselor: m.staff_counselor,
-  librarian: m.staff_librarian,
-  support: m.staff_support,
-  other: m.staff_other,
-} satisfies Record<FirstAssignmentPosition, () => string>;
 export const identifiers = ["nik", "nip", "nuptk", "email"] as const;
 export function field(data: FormData, name: string) {
   const value = data.get(name);

@@ -63,6 +63,8 @@ import { Route as FamilySchoolAttendanceRouteImport } from "./routes/family-scho
 import { Route as FamilySchoolReportCardRouteImport } from "./routes/family-school/report-card";
 import { Route as FamilySchoolScheduleRouteImport } from "./routes/family-school/schedule";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
+import { Route as HrisEmployeesRouteImport } from "./routes/hris/employees";
+import { Route as HrisLeaveRouteImport } from "./routes/hris/leave";
 import { Route as InstitutionHoursRouteImport } from "./routes/institution/hours";
 import { Route as InstitutionPeriodsRouteImport } from "./routes/institution/periods";
 import { Route as InstitutionProfileRouteImport } from "./routes/institution/profile";
@@ -389,6 +391,16 @@ const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
   path: "/finance/savings",
   getParentRoute: () => rootRouteImport,
 } as any);
+const HrisEmployeesRoute = HrisEmployeesRouteImport.update({
+  id: "/hris/employees",
+  path: "/hris/employees",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const HrisLeaveRoute = HrisLeaveRouteImport.update({
+  id: "/hris/leave",
+  path: "/hris/leave",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const InstitutionHoursRoute = InstitutionHoursRouteImport.update({
   id: "/institution/hours",
   path: "/institution/hours",
@@ -703,6 +715,8 @@ export interface FileRoutesByFullPath {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/hris/employees": typeof HrisEmployeesRoute;
+  "/hris/leave": typeof HrisLeaveRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -810,6 +824,8 @@ export interface FileRoutesByTo {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/hris/employees": typeof HrisEmployeesRoute;
+  "/hris/leave": typeof HrisLeaveRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -918,6 +934,8 @@ export interface FileRoutesById {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/hris/employees": typeof HrisEmployeesRoute;
+  "/hris/leave": typeof HrisLeaveRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -1027,6 +1045,8 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/hris/employees"
+    | "/hris/leave"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1134,6 +1154,8 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/hris/employees"
+    | "/hris/leave"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1241,6 +1263,8 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/hris/employees"
+    | "/hris/leave"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1349,6 +1373,8 @@ export interface RootRouteChildren {
   FamilySchoolReportCardRoute: typeof FamilySchoolReportCardRoute;
   FamilySchoolScheduleRoute: typeof FamilySchoolScheduleRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
+  HrisEmployeesRoute: typeof HrisEmployeesRoute;
+  HrisLeaveRoute: typeof HrisLeaveRoute;
   InstitutionHoursRoute: typeof InstitutionHoursRoute;
   InstitutionPeriodsRoute: typeof InstitutionPeriodsRoute;
   InstitutionProfileRoute: typeof InstitutionProfileRoute;
@@ -1782,6 +1808,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof FinanceSavingsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/hris/employees": {
+      id: "/hris/employees";
+      path: "/hris/employees";
+      fullPath: "/hris/employees";
+      preLoaderRoute: typeof HrisEmployeesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/hris/leave": {
+      id: "/hris/leave";
+      path: "/hris/leave";
+      fullPath: "/hris/leave";
+      preLoaderRoute: typeof HrisLeaveRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/institution/hours": {
       id: "/institution/hours";
       path: "/institution/hours";
@@ -2197,6 +2237,8 @@ const rootRouteChildren: RootRouteChildren = {
   FamilySchoolReportCardRoute: FamilySchoolReportCardRoute,
   FamilySchoolScheduleRoute: FamilySchoolScheduleRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
+  HrisEmployeesRoute: HrisEmployeesRoute,
+  HrisLeaveRoute: HrisLeaveRoute,
   InstitutionHoursRoute: InstitutionHoursRoute,
   InstitutionPeriodsRoute: InstitutionPeriodsRoute,
   InstitutionProfileRoute: InstitutionProfileRoute,
