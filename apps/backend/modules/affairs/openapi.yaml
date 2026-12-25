@@ -91,6 +91,8 @@ components:
           type: string
         studentIds:
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 100
           minItems: 1
@@ -530,6 +532,8 @@ components:
       properties:
         studentIds:
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 500
           type: array

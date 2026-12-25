@@ -105,7 +105,7 @@ type AchievementForm struct {
 	Level      string     `json:"level" enum:"school,subdistrict,district,province,national,international"`
 	Field      string     `json:"field" enum:"academic,sport,art,religion,other"`
 	AchievedOn value.Date `json:"achievedOn" format:"date" maxLength:"10"`
-	StudentIDs []value.ID `json:"studentIds" minItems:"1" maxItems:"100" uniqueItems:"true"`
+	StudentIDs []value.ID `json:"studentIds" minItems:"1" maxItems:"100" uniqueItems:"true" format:"uuid" maxLength:"36"`
 }
 
 type Achiever struct {
@@ -183,7 +183,7 @@ type Club struct {
 }
 
 type ClubMembersForm struct {
-	StudentIDs []value.ID `json:"studentIds" maxItems:"500" uniqueItems:"true"`
+	StudentIDs []value.ID `json:"studentIds" maxItems:"500" uniqueItems:"true" format:"uuid" maxLength:"36"`
 }
 
 type ClubMarkForm struct {
