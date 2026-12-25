@@ -262,6 +262,16 @@ type Student struct {
 	UpdatedAt        pgtype.Timestamptz
 }
 
+type StudentBiodatum struct {
+	UnitID     uuid.UUID
+	StudentID  uuid.UUID
+	Part       string
+	Ciphertext []byte
+	KeyVersion int16
+	Version    int32
+	SavedAt    pgtype.Timestamptz
+}
+
 type StudentStatusEntry struct {
 	ID                    uuid.UUID
 	UnitID                uuid.UUID

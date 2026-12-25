@@ -66,6 +66,150 @@ components:
       required:
         - kind
       type: object
+    BiodataAnswer:
+      additionalProperties: false
+      properties:
+        key:
+          description: Field.
+          maxLength: 40
+          pattern: ^[a-z0-9_]+$
+          type: string
+        value:
+          description: "The answer as text: a choice by its key, a date as YYYY-MM-DD."
+          maxLength: 1000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+      required:
+        - key
+        - value
+      type: object
+    BiodataChoice:
+      additionalProperties: false
+      properties:
+        key:
+          description: What to send.
+          maxLength: 40
+          pattern: ^[a-z0-9_]+$
+          type: string
+        label:
+          description: Indonesian text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        labelEn:
+          description: English text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - key
+        - label
+        - labelEn
+      type: object
+    BiodataField:
+      additionalProperties: false
+      properties:
+        choices:
+          description: Answers to pick. Empty for other kinds.
+          items:
+            $ref: "#/components/schemas/BiodataChoice"
+          maxItems: 40
+          type: array
+        key:
+          description: Name of the field inside its part.
+          maxLength: 40
+          pattern: ^[a-z0-9_]+$
+          type: string
+        kind:
+          description: How the answer is written.
+          enum:
+            - line
+            - text
+            - number
+            - date
+            - choice
+            - digits
+            - phone
+          type: string
+        label:
+          description: Indonesian text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        labelEn:
+          description: English text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        max:
+          description: Highest number, or the longest text or digits. 0 where it does not apply.
+          format: int32
+          maximum: 100000
+          minimum: 0
+          type: integer
+        min:
+          description: Lowest number, or fewest digits.
+          format: int32
+          maximum: 100000
+          minimum: 0
+          type: integer
+      required:
+        - key
+        - kind
+        - label
+        - labelEn
+        - choices
+        - min
+        - max
+      type: object
+    BiodataPart:
+      additionalProperties: false
+      properties:
+        answers:
+          description: What was filled in. Always empty for a sensitive part in the list of parts.
+          items:
+            $ref: "#/components/schemas/BiodataAnswer"
+          maxItems: 60
+          type: array
+        fields:
+          description: Questions in the order of the form.
+          items:
+            $ref: "#/components/schemas/BiodataField"
+          maxItems: 60
+          type: array
+        key:
+          description: Name of the part.
+          maxLength: 30
+          pattern: ^[a-z_]+$
+          type: string
+        label:
+          description: Indonesian text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        labelEn:
+          description: English text.
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        sensitive:
+          description: The part opens with an operation of its own, and every read of it is audited.
+          type: boolean
+        version:
+          description: Version to send in If-Match. 1 while nothing was saved.
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - key
+        - label
+        - labelEn
+        - sensitive
+        - fields
+        - answers
+        - version
+      type: object
     CreateGuardianRequest:
       additionalProperties: false
       description: A guardian of the foundation and their first link in this unit.
@@ -1068,6 +1212,18 @@ components:
         - pin
         - pinConfirmation
       type: object
+    SaveBiodataRequest:
+      additionalProperties: false
+      properties:
+        answers:
+          description: All answers of the part. A field left out becomes empty.
+          items:
+            $ref: "#/components/schemas/BiodataAnswer"
+          maxItems: 60
+          type: array
+      required:
+        - answers
+      type: object
     SetPINRequest:
       additionalProperties: false
       description: The guardian types the same six digits twice. Staff never see it (BR-007).
@@ -1537,6 +1693,18 @@ components:
         - gender
         - status
         - version
+      type: object
+    StudentBiodata:
+      additionalProperties: false
+      properties:
+        parts:
+          description: Every part, in the order of the form.
+          items:
+            $ref: "#/components/schemas/BiodataPart"
+          maxItems: 20
+          type: array
+      required:
+        - parts
       type: object
     StudentIdentityCheck:
       additionalProperties: false
@@ -5385,6 +5553,236 @@ paths:
         - people
       x-permission: people.student.update
       x-scope: unit
+  /students/{studentId}/biodata:
+    get:
+      description: "Lists every part with its questions. Sensitive parts come without answers. The read is audited. Problems: biodata-off, audit-unavailable."
+      operationId: getStudentBiodata
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentBiodata"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the biodata of a student
+      tags:
+        - people
+      x-permission: people.biodata.read
+      x-scope: unit
+  /students/{studentId}/biodata/{part}:
+    put:
+      description: "Replaces the part. Problems: biodata-off, student-read-only."
+      operationId: saveStudentBiodataPart
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: Part of the biodata.
+          in: path
+          name: part
+          required: true
+          schema:
+            description: Part of the biodata.
+            enum:
+              - child
+              - address
+              - father
+              - mother
+              - guardian
+              - previous_school
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveBiodataRequest"
+        description: The answers of the part.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BiodataPart"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Save one part of the biodata
+      tags:
+        - people
+      x-permission: people.biodata.update
+      x-scope: unit
   /students/{studentId}/graduate:
     post:
       description: "Graduate student. Problems: student-read-only."
@@ -5964,6 +6362,245 @@ paths:
       tags:
         - people
       x-permission: people.student.reinstate
+      x-scope: unit
+  /students/{studentId}/sensitive-biodata/{part}:
+    get:
+      description: "A sensitive read, audited before it returns. Problems: biodata-off, audit-unavailable."
+      operationId: getSensitiveBiodataPart
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Sensitive part of the biodata.
+          in: path
+          name: part
+          required: true
+          schema:
+            description: Sensitive part of the biodata.
+            enum:
+              - identity
+              - health
+              - support
+              - arrival
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BiodataPart"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read a sensitive part of the biodata
+      tags:
+        - people
+      x-permission: people.sensitive_biodata.read
+      x-scope: unit
+    put:
+      description: "Replaces the part. Problems: biodata-off, student-read-only."
+      operationId: saveSensitiveBiodataPart
+      parameters:
+        - description: Student ID.
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Sensitive part of the biodata.
+          in: path
+          name: part
+          required: true
+          schema:
+            description: Sensitive part of the biodata.
+            enum:
+              - identity
+              - health
+              - support
+              - arrival
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveBiodataRequest"
+        description: The answers of the part.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BiodataPart"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Save a sensitive part of the biodata
+      tags:
+        - people
+      x-permission: people.sensitive_biodata.update
       x-scope: unit
   /students/{studentId}/status-history:
     get:

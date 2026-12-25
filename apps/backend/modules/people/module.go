@@ -41,7 +41,8 @@ const Name = "people"
 const (
 	nisAutoNumber = "people.nis_auto_number"
 	nisSeries     = "people.nis"
-	cardsFlag     = "people.cards" // identity cards (0026)
+	cardsFlag     = "people.cards"   // identity cards (0026)
+	biodataFlag   = "people.biodata" // the long biodata of students (0059)
 )
 
 //go:embed migrations/*.sql
@@ -133,24 +134,30 @@ func newStudents(in inputs, s *postgres.StudentStore) *application.Students {
 	return application.NewStudents(s, in.Vault, nil, in, in.Clock)
 }
 
-func newCards(in inputs, s *postgres.StudentStore) *application.Cards {
-	return &application.Cards{Store: s, Clock: in.Clock, On: func(ctx context.Context) (bool, error) {
+// enabled reads a flag of the scoped unit. Without flags everything stays off.
+func (in inputs) enabled(key string) func(context.Context) (bool, error) {
+	return func(ctx context.Context) (bool, error) {
 		scope, ok := tenancy.From(ctx)
 		if !ok || in.Flags == nil {
 			return false, nil
 		}
-		on, err := in.Flags.Enabled(ctx, cardsFlag, scope.Unit, false)
+		on, err := in.Flags.Enabled(ctx, key, scope.Unit, false)
 		if err != nil {
-			return false, fmt.Errorf("read card flag: %w", err)
+			return false, fmt.Errorf("read flag %s: %w", key, err)
 		}
 		return on, nil
-	}}
+	}
+}
+
+func newCards(in inputs, s *postgres.StudentStore) *application.Cards {
+	return &application.Cards{Store: s, Clock: in.Clock, On: in.enabled(cardsFlag)}
 }
 
 func newHTTP(in inputs, s *postgres.StudentStore, staff *postgres.StaffStore, students *application.Students, cards *application.Cards) *http.Students {
 	return &http.Students{
 		Transfers: s, Guardians: s, Use: students, Directory: s, Access: in.Access, Audit: in.Audit, Core: in.Quota,
 		Staff: application.NewStaff(staff, in.Vault, in, in.Clock), Clock: in.Clock, Peers: in.Peers, Cards: cards,
+		Biodata: &application.Biodata{Store: s, Clock: in.Clock, On: in.enabled(biodataFlag)},
 	}
 }
 

@@ -86,6 +86,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "billing.subscription_invoices", Module: "billing", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Cendekia bills the foundation for the months its units used"},
 		{Key: "billing.self_serve_signup", Module: "billing", Default: false, Client: false, RemoveBy: "v0.6.0", Description: "Schools see prices and ask to join"},
 		{Key: "access.student_accounts", Module: "access", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Students sign in and see their own record"},
+		{Key: "people.biodata", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "The long biodata of students"},
 		{Key: "people.cards", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Identity cards for students and staff"},
 		{Key: "communication.family_messages", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Messages between guardians and homeroom teachers"},
 		{Key: "communication.announcements", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Announcements for staff, the school and classes"},

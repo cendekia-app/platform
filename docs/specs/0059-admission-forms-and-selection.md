@@ -56,10 +56,12 @@ Pages were opened on 25 December 2026 unless noted.
 ### Biodata of a pupil
 
 - FR-001: People shall own one catalogue of personal fields in parts: child, address, father, mother, guardian, previous
-  school, health, support (aid cards and income) and arrival abroad (passport, permit). Each field has a key, a type, a label in Indonesian and
-  English and, where it applies, choices.
+  school, document numbers (family card, birth certificate, NIK of the parents), health, support (income and aid cards) and arrival abroad
+  (passport, permit). Each field has a key, a type, a label in Indonesian and English and, where it applies, choices. Name, birth, NISN and
+  the child's own NIK stay in the student record (0007).
 - FR-002: When an operator opens or changes the biodata of a pupil, people shall show or save the answers of one part at a time,
-  each checked by its type. Health and support open only with the permission for sensitive biodata, and each read of them is audited.
+  each checked by its type. Document numbers, health, support and arrival open only with the permission for
+  sensitive biodata. Every read is audited.
 - FR-003: When a school prints the master register (0043), the biodata shall fill the parts it has. An empty field stays empty.
 
 ### A wave and its form

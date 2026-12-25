@@ -566,6 +566,10 @@ These grants activate only with the requesting release and its feature and scope
 | `notify.console_support_ticket.reply`             | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
 | `notify.console_support_ticket.resolve`           | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
 
+| `people.biodata.read` | Release v0.4.0, for 0059 | Y | — | — | own | — | Y | — | — | class |
+| `people.biodata.update` | Release v0.4.0, for 0059 | Y | — | — | — | — | Y | — | — | |
+| `people.sensitive_biodata.read` | Release v0.4.0, for 0059 | Y | — | — | — | — | Y | — | — | health, income and document numbers; every read is audited |
+| `people.sensitive_biodata.update` | Release v0.4.0, for 0059 | Y | — | — | — | — | Y | — | — | |
 | `people.card.read` | Release v0.4.0, for 0026 | Y | Y | Y | — | — | Y | — | sR | print and desk only |
 | `people.card.create` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | — | treasurer through 0001's facade and directly |
 | `people.card.replace` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | — | same role grants as card issuance |
