@@ -91,23 +91,21 @@ export function readOnText({ page, verse, testDue }: ReadingPlace, books: Books)
 export const readsHere = ({ lastRead, exams }: Pick<ChildTahfizh, "lastRead" | "exams">) =>
   lastRead !== undefined || exams.some(({ bookId }) => bookId !== undefined);
 
-/** A goal, a line for each part, with how far the pupil is. `day` writes the last day. */
-export function goalFacts(goal: Goal | undefined, books: Books, day: (iso: string) => string) {
+/** A goal, a line for each part, with how far the pupil is. `day` writes the last day; without it the line has none. */
+export function goalFacts(goal: Goal | undefined, books: Books, day?: (iso: string) => string) {
   if (!goal) return [];
   const { learn, read, by, known, size } = goal;
-  const date = day(by);
+  const line = (label: string, text: string) => ({
+    label,
+    value: day ? m.hafalan_goal_until({ goal: text, date: day(by) }) : text,
+  });
+  const percent = formatNumber(sharePercent({ memorised: known, size }));
   return [
-    learn && {
-      label: m.hafalan_goal_learn(),
-      value: m.hafalan_goal_learn_by({
-        passage: spanText(learn.first, learn.last),
-        percent: formatNumber(sharePercent({ memorised: known, size })),
-        date,
-      }),
-    },
-    read && {
-      label: m.hafalan_goal_read(),
-      value: m.hafalan_goal_read_by({ place: pageText(read, books), date }),
-    },
+    learn &&
+      line(
+        m.hafalan_goal_learn(),
+        m.hafalan_goal_known({ passage: spanText(learn.first, learn.last), percent }),
+      ),
+    read && line(m.hafalan_goal_read(), pageText(read, books)),
   ].filter((fact) => fact !== undefined);
 }

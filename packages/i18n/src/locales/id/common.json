@@ -2557,6 +2557,7 @@
   "thf_goal_set": "Atur target",
   "thf_goal_none": "Belum ada target",
   "thf_goal_by": "Paling lambat",
+  "thf_goal_until": "sampai {date}",
   "thf_goal_saved": "Target tersimpan",
   "thf_goal_remove": "Hapus target",
   "thf_goal_removed": "Target dihapus",

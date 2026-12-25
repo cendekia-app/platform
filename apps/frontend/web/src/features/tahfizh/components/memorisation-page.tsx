@@ -1,5 +1,4 @@
 import type { PupilTahfizh, TahfizhProgress } from "@cendekia/api-client/tahfizh";
-import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { BulkBar } from "@cendekia/ui/components/bulk-bar";
 import { Button } from "@cendekia/ui/components/button";
@@ -75,12 +74,10 @@ function Groups({ unit }: { unit: string }) {
 
 const columnsOf = (reads: boolean): DataColumn[] => [
   { label: m.thf_pupil(), main: true },
-  { label: m.hafalan_juz(), width: "w-24", align: "right", hide: "@2xl" },
-  { label: m.hafalan_verses(), width: "w-28", align: "right", hide: "@2xl" },
   ...(reads
-    ? [{ label: m.hafalan_read_on(), width: "w-44", hide: "@2xl" } satisfies DataColumn]
+    ? [{ label: m.hafalan_read_on(), width: "w-40", hide: "@2xl" } satisfies DataColumn]
     : []),
-  { label: m.thf_goal(), width: "w-52", hide: "@3xl" },
+  { label: m.thf_goal(), width: "w-52", hide: "@2xl" },
   { label: m.thf_last(), width: "w-32", align: "right", strong: true },
 ];
 
@@ -223,27 +220,24 @@ function cellsOf(pupil: PupilTahfizh, data: TahfizhProgress) {
   const { books, today } = data;
   const reads = readsAnywhere(data);
   const reading = readOnText(pupil.readOn, books);
-  const goals = goalFacts(pupil.goal, books, shortPlainDay);
+  const { goal } = pupil;
   return [
     <span key="pupil" className="flex min-w-0 flex-col gap-0.5">
       <span>{pupil.studentName}</span>
-      <span className="text-sm font-normal text-muted-foreground tabular @2xl:hidden">
-        {sumText(pupil)}
-      </span>
+      <span className="text-sm font-normal text-muted-foreground tabular">{sumText(pupil)}</span>
       {reads && (
         <span className="text-sm font-normal text-muted-foreground tabular @2xl:hidden">
           {reading}
         </span>
       )}
     </span>,
-    formatNumber(pupil.completeJuz),
-    formatNumber(pupil.verses),
     ...(reads ? [reading] : []),
-    goals.length > 0 ? (
+    goal ? (
       <span key="goal" className="flex min-w-0 flex-col gap-0.5">
-        {goals.map(({ label, value }) => (
+        {goalFacts(goal, books).map(({ label, value }) => (
           <span key={label}>{value}</span>
         ))}
+        <span>{m.thf_goal_until({ date: shortPlainDay(goal.by) })}</span>
       </span>
     ) : (
       "–"

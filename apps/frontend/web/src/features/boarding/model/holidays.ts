@@ -68,7 +68,7 @@ export const viewOf = ({ leave }: Homegoer): HolidayView =>
 export const mayGoHome = ({ from, dueAt }: Holiday, today: string) =>
   dayOf(from) <= today && today <= dayOf(dueAt);
 
-export type HolidayStage = "ahead" | "running" | "over";
+type HolidayStage = "ahead" | "running" | "over";
 
 /** How many are away, how many of them are late, and where the holiday stands. */
 export function holidayFigures(holiday: Holiday, leaves: readonly ResidentLeave[], today: string) {
