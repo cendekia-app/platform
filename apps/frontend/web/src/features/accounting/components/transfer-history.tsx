@@ -6,6 +6,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
 import { DataList } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Fragment } from "react";
 
 import { transferMark } from "../model/transfers";
 
@@ -39,6 +40,7 @@ export function TransferHistory({
         ]}
         rows={items.map((one) => {
           const mark = transferMark(one);
+          const state = <Badge tone={mark.tone}>{mark.text}</Badge>;
           return {
             key: one.id,
             onClick: () => onOpen(one),
@@ -50,11 +52,11 @@ export function TransferHistory({
                     : m.acc_move_from_name({ name: one.other.name })}
                 </span>
                 <span className="block text-sm font-normal text-muted-foreground">{one.memo}</span>
+                {/* The list drops its status column on a phone. */}
+                <span className="mt-1 block @sm:hidden">{state}</span>
               </span>,
               formatDate(new Date(one.day), { month: "short" }),
-              <Badge key="state" tone={mark.tone}>
-                {mark.text}
-              </Badge>,
+              <Fragment key="state">{state}</Fragment>,
               `${one.out ? "−" : "+"}${formatRupiah(one.amount)}`,
             ],
           };
