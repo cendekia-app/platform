@@ -360,6 +360,13 @@ it.each(["freeze", "close"] as const)(
   },
 );
 
+const startOpening = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: m.savings_accounts_new() }));
+  fireEvent.change(await screen.findByLabelText(m.savings_accounts_pupil()), {
+    target: { value: "Si" },
+  });
+};
+
 it("opens an account for a student found by name, and leads to the account a student already has", async () => {
   const siti = {
     id: "a",
@@ -407,13 +414,7 @@ it("opens an account for a student found by name, and leads to the account a stu
   renderLive(
     <AccountsScreen unitId="unit-sd" canAct repository={{ ...liveSavingsAccountsApi, rights }} />,
   );
-  const start = async () => {
-    fireEvent.click(await screen.findByRole("button", { name: m.savings_accounts_new() }));
-    fireEvent.change(await screen.findByLabelText(m.savings_accounts_pupil()), {
-      target: { value: "Si" },
-    });
-  };
-  await start();
+  await startOpening();
   fireEvent.click(await screen.findByRole("button", { name: /Siti.*Sudah punya rekening/ }));
   expect(
     await screen.findByRole("dialog", { name: m.savings_accounts_sheet_title() }),
@@ -421,7 +422,7 @@ it("opens an account for a student found by name, and leads to the account a stu
   expect(created).toEqual([]);
   fireEvent.click(screen.getByRole("button", { name: m.dialog_close() }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  await start();
+  await startOpening();
   fireEvent.click(await screen.findByRole("button", { name: /Sinta/ }));
   fireEvent.click(await screen.findByRole("button", { name: m.savings_accounts_new() }));
   expect(await screen.findByText(m.savings_accounts_opened())).toBeVisible();

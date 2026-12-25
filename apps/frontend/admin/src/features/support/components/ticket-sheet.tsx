@@ -26,11 +26,12 @@ import { reporterRoles, ticketCategories, ticketChannels, ticketStates } from "~
 
 type Step = "edit" | "respond" | "resolve" | "reopen";
 
+const at = (value?: string) => (value ? formatDateTime(new Date(value)) : m.console_not_yet());
+
 /** A ticket from the first message to its solution, with the next step as the main button. */
 export function TicketSheet({ ticket, onClose }: { ticket: SupportTicket; onClose: () => void }) {
   const [step, setStep] = useState<Step>();
   const { nameOf } = useDirectory();
-  const at = (value?: string) => (value ? formatDateTime(new Date(value)) : m.console_not_yet());
   const close = () => setStep(undefined);
   return (
     <DetailSheet

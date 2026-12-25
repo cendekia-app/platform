@@ -33,6 +33,9 @@ import { worklist } from "./model/worklist";
 /** Counts have no halves, so an axis mark between two whole numbers stays blank. */
 const whole = (value: number) => (Number.isInteger(value) ? formatNumber(value) : "");
 
+/** A figure, or a dash while it is not known. */
+const count = (value: number, known: boolean) => (known ? formatNumber(value) : "–");
+
 /** The state of the business this morning: what needs someone, then how the customers are growing. */
 export function OverviewPage() {
   const [today] = useState(() => formatIsoDate(new Date()));
@@ -71,7 +74,6 @@ export function OverviewPage() {
     incidents.error && m.console_incidents(),
     breaks.error && m.console_audit(),
   ].filter(Boolean);
-  const count = (value: number, known: boolean) => (known ? formatNumber(value) : "–");
   return (
     <Page>
       <PageHeader title={m.console_overview()} meta={[formatDate(new Date(today))]} />

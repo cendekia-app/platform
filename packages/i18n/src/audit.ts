@@ -545,7 +545,9 @@ export function valueText(field: string, value: unknown): string {
   if (typeof value === "number")
     return /amount$/i.test(field) ? formatRupiah(value) : String(value);
   if (Array.isArray(value)) return listText(value);
-  if (typeof value !== "string") return JSON.stringify(value);
+  return typeof value === "string" ? recordedText(field, value) : JSON.stringify(value);
+}
+function recordedText(field: string, value: string) {
   if (day.test(value)) return formatDate(new Date(`${value}T12:00:00+07:00`));
   if (moment.test(value)) return formatDateTime(new Date(value));
   // An internal ID says nothing to a reader, only that the record points at another one now.

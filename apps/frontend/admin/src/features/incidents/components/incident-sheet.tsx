@@ -28,13 +28,14 @@ import { NoticeForm } from "./notice-form";
 
 type Step = "edit" | "contained" | "closed" | "public";
 
+const at = (value?: string) => (value ? formatDateTime(new Date(value)) : m.console_not_yet());
+
 /** One incident: what happened, who has to be told and by when, and the step that moves it on. */
 export function IncidentSheet({ incident, onClose }: { incident: Incident; onClose: () => void }) {
   const [step, setStep] = useState<Step>();
   const [notice, setNotice] = useState<IncidentNotice>();
   const [publicKey] = useState(() => crypto.randomUUID());
   const { nameOf } = useDirectory();
-  const at = (value?: string) => (value ? formatDateTime(new Date(value)) : m.console_not_yet());
   const close = () => setStep(undefined);
   const next = { open: "contained", contained: "closed", closed: undefined } as const;
   const to = next[incident.status];

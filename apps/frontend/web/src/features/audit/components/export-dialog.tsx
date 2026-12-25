@@ -70,22 +70,8 @@ export function ExportDialog({ unit, onClose }: { unit: string; onClose: () => v
                 <DatePicker value={to} min={from} max={today} onChange={choose(setTo)} />
               </Field>
             </div>
-          ) : job.data?.status === "succeeded" ? (
-            <output className="text-sm">{m.audit_export_ready()}</output>
-          ) : (
-            !failed &&
-            !problem && (
-              <output className="grid gap-2 text-sm text-muted-foreground">
-                {m.audit_export_waiting()}
-                <Progress value={job.data?.progress ?? 0} aria-label={m.audit_export_waiting()} />
-              </output>
-            )
-          )}
-          {(problem || failed) && (
-            <p role="alert" className="text-sm text-destructive-ink">
-              {failed ? m.audit_export_failed() : errorMessage(problem)}
-            </p>
-          )}
+          ) : null}
+          <ExportState asked={id !== undefined} job={job.data} problem={problem} />
         </DialogBody>
         <DialogFooter>
           {id === undefined ? (
@@ -114,5 +100,35 @@ export function ExportDialog({ unit, onClose }: { unit: string; onClose: () => v
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Where the export stands: being made, ready, or why there is none. */
+function ExportState({
+  asked,
+  job,
+  problem,
+}: {
+  asked: boolean;
+  job: Awaited<ReturnType<typeof exportJob>> | undefined;
+  problem: Error | null;
+}) {
+  const failed = job?.status === "failed";
+  const refused = failed || !!problem;
+  return (
+    <>
+      {job?.status === "succeeded" && <output className="text-sm">{m.audit_export_ready()}</output>}
+      {asked && job?.status !== "succeeded" && !refused && (
+        <output className="grid gap-2 text-sm text-muted-foreground">
+          {m.audit_export_waiting()}
+          <Progress value={job?.progress ?? 0} aria-label={m.audit_export_waiting()} />
+        </output>
+      )}
+      {refused && (
+        <p role="alert" className="text-sm text-destructive-ink">
+          {failed ? m.audit_export_failed() : errorMessage(problem)}
+        </p>
+      )}
+    </>
   );
 }

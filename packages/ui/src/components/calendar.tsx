@@ -167,6 +167,54 @@ function Day({
 const navButton =
   "grid size-8 place-items-center rounded-md text-muted-foreground outline-none hover:bg-subtle hover:text-foreground focus-visible:shadow-focus [&_svg]:size-4";
 
+/** The name of the period on screen, which opens a wider one, between the steps back and forward. */
+function Heading({
+  view,
+  title,
+  onStep,
+  onZoomOut,
+}: {
+  view: View;
+  title: string;
+  onStep: (way: 1 | -1) => void;
+  onZoomOut: () => void;
+}) {
+  const [previous, next] = {
+    days: [m.calendar_previous_month(), m.calendar_next_month()],
+    months: [m.calendar_previous_year(), m.calendar_next_year()],
+    years: [m.calendar_previous_years(), m.calendar_next_years()],
+  }[view];
+  return (
+    <div className="flex items-center justify-between pb-2">
+      <button type="button" aria-label={previous} onClick={() => onStep(-1)} className={navButton}>
+        <ChevronLeftIcon />
+      </button>
+      {view === "years" ? (
+        <span className="text-sm font-semibold tabular" aria-live="polite">
+          {title}
+        </span>
+      ) : (
+        <button
+          type="button"
+          onClick={onZoomOut}
+          className="flex h-8 items-center gap-1 rounded-md pr-1.5 pl-2.5 text-sm font-semibold outline-none hover:bg-subtle focus-visible:shadow-focus"
+        >
+          <span className="tabular" aria-live="polite">
+            {title}
+          </span>
+          <span className="sr-only">
+            {view === "days" ? m.calendar_pick_month() : m.calendar_pick_year()}
+          </span>
+          <ChevronDownIcon className="size-4 text-faint-foreground" aria-hidden />
+        </button>
+      )}
+      <button type="button" aria-label={next} onClick={() => onStep(1)} className={navButton}>
+        <ChevronRightIcon />
+      </button>
+    </div>
+  );
+}
+
 /**
  * Month grid, Monday first, Indonesian names. Arrow keys move a day or a week, PageUp and PageDown a month, Home and
  * End the week's ends, Enter picks. The title opens the months, then the years, to reach a distant date. Today carries a ring; the chosen day is filled; a range tints the days between.
@@ -229,50 +277,14 @@ export function Calendar({
     years: `${decade}–${decade + YEARS - 1}`,
   }[view];
   const step = { days: 1, months: 12, years: 12 * YEARS }[view];
-  const [previous, next] = {
-    days: [m.calendar_previous_month(), m.calendar_next_month()],
-    months: [m.calendar_previous_year(), m.calendar_next_year()],
-    years: [m.calendar_previous_years(), m.calendar_next_years()],
-  }[view];
   return (
     <div ref={ref} className={cn("w-72 select-none", fitWidth && "max-w-full", className)}>
-      <div className="flex items-center justify-between pb-2">
-        <button
-          type="button"
-          aria-label={previous}
-          onClick={() => setFocus(within(shift(focus, { months: -step })))}
-          className={navButton}
-        >
-          <ChevronLeftIcon />
-        </button>
-        {view === "years" ? (
-          <span className="text-sm font-semibold tabular" aria-live="polite">
-            {title}
-          </span>
-        ) : (
-          <button
-            type="button"
-            onClick={() => show(view === "days" ? "months" : "years")}
-            className="flex h-8 items-center gap-1 rounded-md pr-1.5 pl-2.5 text-sm font-semibold outline-none hover:bg-subtle focus-visible:shadow-focus"
-          >
-            <span className="tabular" aria-live="polite">
-              {title}
-            </span>
-            <span className="sr-only">
-              {view === "days" ? m.calendar_pick_month() : m.calendar_pick_year()}
-            </span>
-            <ChevronDownIcon className="size-4 text-faint-foreground" aria-hidden />
-          </button>
-        )}
-        <button
-          type="button"
-          aria-label={next}
-          onClick={() => setFocus(within(shift(focus, { months: step })))}
-          className={navButton}
-        >
-          <ChevronRightIcon />
-        </button>
-      </div>
+      <Heading
+        view={view}
+        title={title}
+        onStep={(way) => setFocus(within(shift(focus, { months: way * step })))}
+        onZoomOut={() => show(view === "days" ? "months" : "years")}
+      />
       {view === "days" ? (
         <fieldset className={cn("grid grid-cols-7 gap-y-0.5", fitWidth && "min-w-0")}>
           <legend className="sr-only">{title}</legend>
