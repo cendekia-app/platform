@@ -45,7 +45,8 @@ already know. A lost connection or an empty battery costs a student no answers.
 - FR-001: When a teacher gives an assignment, they may let students hand it in on screen. Turning that off again shall be
   refused once a student handed something in.
 - FR-002: When a student or a guardian opens the portal, learning shall list the assignments of the child's class today,
-  from the day they are given, with the teacher's record for that child: state, score and note.
+  from the day they are given until 90 days after they were due, with the teacher's record for that child: state, score
+  and note.
 - FR-003: When a student hands in a text, learning shall keep the last version and the server's time. This stays possible
   until the teacher recorded something for that student. A guardian shall be refused.
 - FR-004: When a teacher opens the assignment, learning shall show who handed in, the text and the time. Work that came in
@@ -114,8 +115,8 @@ already know. A lost connection or an empty battery costs a student no answers.
 | `extendExamTime`       | POST /exam/sittings/{sittingId}/extra-time             | `exam.result.update`         | unit  | `not-found`, `exam-state`               | FR-013         |
 
 `createExamSitting`, `getExamSitting`, `createAssignments`, `getAssignment` and `saveAssignmentWork` gain fields. The flags
-`exam.screen_exams` and `learning.online_work` are off by default and need the flags of 0040, 0041 and
-`access.student_accounts`.
+`exam.screen_exams` and `learning.online_work` are off by default and need the flags of 0040 and 0041. What a student does
+also needs `access.student_accounts`; a guardian reads assignments without it.
 
 ## Data
 

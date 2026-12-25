@@ -655,6 +655,10 @@ These grants activate only with the requesting release and its feature and scope
 | `payroll.run.update` | Release v0.8.0, for 0046 | — | Y | — | — | — | — | — | — | Prepare, submit and pay a month |
 | `payroll.run.approve` | Release v0.8.0, for 0046 | — | — | — | — | — | Y | — | — | Never by who prepared it |
 | `payroll.payslip.read` | Release v0.8.0, for 0046 | own | own | own | own | own | own | — | — | Only their own payslips |
+| `learning.child_work.read` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | A guardian and a student for their own record (0047) |
+| `learning.child_work.submit` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | Only the student (0047) |
+| `exam.student_exam.read` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | Only the student (0047) |
+| `exam.student_exam.take` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | Only the student (0047) |
 | `administration.letter.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Outgoing and incoming letters |
 | `administration.letter.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Drafts and incoming letters |
 | `administration.letter.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Returns, numbers or voids a letter |

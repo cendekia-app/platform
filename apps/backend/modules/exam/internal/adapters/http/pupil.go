@@ -1,0 +1,192 @@
+package http
+
+import (
+	"context"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/application"
+)
+
+// StudentExam is what a pupil reads about an exam. The code is never part of it.
+type StudentExam struct {
+	ID           value.ID   `json:"id" format:"uuid" maxLength:"36"`
+	Title        string     `json:"title" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	SubjectName  string     `json:"subjectName" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Minutes      int32      `json:"minutes" minimum:"5" maximum:"300"`
+	Instructions string     `json:"instructions" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	Questions    int32      `json:"questions" minimum:"0" maximum:"100"`
+	OpensAt      time.Time  `json:"opensAt" format:"date-time" maxLength:"35"`
+	ClosesAt     time.Time  `json:"closesAt" format:"date-time" maxLength:"35"`
+	State        string     `json:"state" enum:"upcoming,open,running,finished,closed" maxLength:"8" doc:"closed: it closed and the pupil never started on screen."`
+	SecondsLeft  int32      `json:"secondsLeft" minimum:"0" maximum:"10000000" doc:"While running. The device counts down from it, whatever its own clock says."`
+	EndsAt       *time.Time `json:"endsAt,omitempty" format:"date-time" maxLength:"35" doc:"Present after a start."`
+	FinishedAt   *time.Time `json:"finishedAt,omitempty" format:"date-time" maxLength:"35" doc:"When the pupil handed in."`
+	Mark         *int32     `json:"mark,omitempty" minimum:"0" maximum:"100" doc:"Once the teacher sent the marks to the grade book."`
+}
+
+type StudentExams struct {
+	Items []StudentExam `json:"items" maxItems:"500" doc:"Those of the class of today and those the pupil took, by opening time."`
+}
+
+type StudentExamOption struct {
+	Letter string `json:"letter" maxLength:"1" pattern:"^[A-J]$" doc:"What to send for this option, whatever its place."`
+	Text   string `json:"text" maxLength:"1000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+}
+
+type StudentExamQuestion struct {
+	ID      value.ID            `json:"id" format:"uuid" maxLength:"36"`
+	Points  int32               `json:"points" minimum:"1" maximum:"100" doc:"Per line for statements and pairs, otherwise per question."`
+	Kind    string              `json:"kind" enum:"choice,multiple,statement,match,short,essay" maxLength:"9"`
+	Passage string              `json:"passage" maxLength:"10000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	Text    string              `json:"text" maxLength:"5000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	Options []StudentExamOption `json:"options" maxItems:"10" doc:"Choices, statements to judge, or the left sides of pairs."`
+	Matches []string            `json:"matches" maxLength:"1000" pattern:"^[^\\x00-\\x1f]*$" maxItems:"10" doc:"The right sides of pairs, lettered from A in this order."`
+	Answer  string              `json:"answer" maxLength:"10000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"What the pupil sent last; empty or - when open."`
+}
+
+type StudentExamRoom struct {
+	Exam      StudentExam           `json:"exam"`
+	Questions []StudentExamQuestion `json:"questions" maxItems:"100" doc:"In the order of this pupil, without key."`
+}
+
+type StudentExamStart struct {
+	Code string `json:"code" maxLength:"20" pattern:"^[A-Za-z0-9 ]*$" doc:"What the teacher announced. It may be empty when the pupil goes on."`
+}
+
+type StudentExamAnswer struct {
+	Answer string `json:"answer" maxLength:"10000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"Letters for a question with options (AC, BSB, or one letter for each pair), otherwise text. Empty leaves it open."`
+}
+
+type (
+	startInput struct {
+		SittingPath
+		Body StudentExamStart
+	}
+	answerInput struct {
+		SittingPath
+		Item value.ID `path:"itemId" format:"uuid" maxLength:"36" doc:"Question ID in this exam."`
+		Body StudentExamAnswer
+	}
+)
+
+func (h Handler) screenContracts(c app.Contracts) {
+	app.Handle[arrangeInput, app.PrivateBody[ExamSitting]](c, "unit", "exam.result.update", huma.Operation{
+		OperationID: "updateExamSitting", Method: "PUT", Path: sittedAt, Summary: "Change the day, or whether and when it is on screen", RequestBody: body("The whole arrangement."),
+		Description: "Until the first pupil started or was recorded. The code stays." + always + changed + ", exam-has-answers.", Errors: []int{409, 412, 428},
+	}, h.arrange)
+	app.Handle[SittingPath, app.PrivateBody[ExamProgress]](c, "unit", "exam.result.read", huma.Operation{
+		OperationID: "getExamProgress", Method: "GET", Path: sittedAt + "/progress", Summary: "Follow a class while it works on screen", Description: "Counts and states, no answer." + always + ".", Errors: []int{409},
+	}, h.progress)
+	app.Handle[extendInput, app.PrivateBody[ExamProgress]](c, "unit", "exam.result.update", huma.Operation{
+		OperationID: "extendExamTime", Method: "POST", Path: sittedAt + "/extra-time", Summary: "Give one pupil more time", DefaultStatus: 200, RequestBody: body("The pupil and the minutes."),
+		Description: "Opens an exam that was handed in, and starts one for a pupil who missed the opening hours." + always + changed + ", exam-state.", Errors: []int{409, 412, 428},
+	}, h.extend)
+}
+
+func (h Handler) pupilContracts(c app.Contracts) {
+	const (
+		own    = " Only the pupil's own account. Problems: child-not-found, exam-off"
+		exams  = "/family/exams"
+		one    = exams + "/{sittingId}"
+		read   = "exam.student_exam.read"
+		taking = "exam.student_exam.take"
+	)
+	app.Handle[struct{}, app.PrivateBody[StudentExams]](c, app.ChildScope, read, huma.Operation{
+		OperationID: "listStudentExams", Method: "GET", Path: exams, Summary: "List one's own exams on screen", Description: "Without questions, until 30 days after closing. The read is audited." + own + ".",
+	}, h.studentExams)
+	app.Handle[startInput, app.PrivateBody[StudentExamRoom]](c, app.ChildScope, taking, huma.Operation{
+		OperationID: "startStudentExam", Method: "POST", Path: one + "/start", Summary: "Begin an exam, or go on with it", DefaultStatus: 200, RequestBody: body("The code."),
+		Description: "The time runs from the first start. Later ones, on any device, return the same questions, the answers and the time left." + own + ", exam-code, exam-closed.", Errors: []int{409},
+	}, h.startExam)
+	app.Handle[answerInput, noContent](c, app.ChildScope, taking, huma.Operation{
+		OperationID: "saveStudentAnswer", Method: "PUT", Path: one + "/answers/{itemId}", Summary: "Save the answer to one question", DefaultStatus: 204, RequestBody: body("The whole answer."),
+		Description: "The last one counts. Nothing is saved after the end." + own + ", exam-closed.", Errors: []int{409},
+	}, h.saveStudentAnswer)
+	app.Handle[SittingPath, noContent](c, app.ChildScope, taking, huma.Operation{
+		OperationID: "reportStudentAway", Method: "POST", Path: one + "/away", Summary: "Say that the pupil left the page", DefaultStatus: 204,
+		Description: "It changes no mark; the teacher sees the number." + own + ", exam-closed.", Errors: []int{409},
+	}, h.away)
+	app.Handle[SittingPath, app.PrivateBody[StudentExam]](c, app.ChildScope, taking, huma.Operation{
+		OperationID: "finishStudentExam", Method: "POST", Path: one + "/finish", Summary: "Hand the exam in", DefaultStatus: 200,
+		Description: "Repeating it changes nothing." + own + ".",
+	}, h.finish)
+}
+
+func studentExam(x application.PupilExam) StudentExam {
+	out := StudentExam{ID: x.ID, Title: x.Title, SubjectName: x.Subject, Minutes: x.Minutes, Instructions: x.Instructions, Questions: x.Questions, OpensAt: x.Opens, ClosesAt: x.Closes,
+		State: x.State, EndsAt: x.EndsAt, FinishedAt: x.FinishedAt, Mark: x.Mark}
+	if x.State == application.Running {
+		out.SecondsLeft = x.SecondsLeft
+	}
+	return out
+}
+
+func (h Handler) studentExams(ctx context.Context, _ *struct{}) (*app.PrivateBody[StudentExams], error) {
+	if h.room == nil {
+		return nil, errNoDatabase
+	}
+	found, err := h.room.Exams(ctx)
+	if err != nil {
+		return nil, problem(err)
+	}
+	out := StudentExams{Items: make([]StudentExam, len(found))}
+	for i, x := range found {
+		out.Items[i] = studentExam(x)
+	}
+	return app.Private(out), nil
+}
+
+func (h Handler) startExam(ctx context.Context, in *startInput) (*app.PrivateBody[StudentExamRoom], error) {
+	if h.room == nil {
+		return nil, errNoDatabase
+	}
+	exam, asked, err := h.room.Start(ctx, in.ID, in.Body.Code)
+	if err != nil {
+		return nil, problem(err)
+	}
+	out := StudentExamRoom{Exam: studentExam(exam), Questions: make([]StudentExamQuestion, len(asked))}
+	for i, q := range asked {
+		body := StudentExamQuestion{ID: q.Item, Points: q.Points, Kind: q.Kind, Passage: q.Passage, Text: q.Text, Matches: q.Matches, Answer: q.Answer, Options: make([]StudentExamOption, len(q.Options))}
+		for n, text := range q.Options {
+			body.Options[n] = StudentExamOption{Letter: q.Letters[n], Text: text}
+		}
+		out.Questions[i] = body
+	}
+	return app.Private(out), nil
+}
+
+func (h Handler) done(err error) (*noContent, error) {
+	if err != nil {
+		return nil, problem(err)
+	}
+	return &noContent{}, nil
+}
+
+func (h Handler) saveStudentAnswer(ctx context.Context, in *answerInput) (*noContent, error) {
+	if h.room == nil {
+		return nil, errNoDatabase
+	}
+	return h.done(h.room.Answer(ctx, in.ID, in.Item, in.Body.Answer))
+}
+
+func (h Handler) away(ctx context.Context, in *SittingPath) (*noContent, error) {
+	if h.room == nil {
+		return nil, errNoDatabase
+	}
+	return h.done(h.room.Away(ctx, in.ID))
+}
+
+func (h Handler) finish(ctx context.Context, in *SittingPath) (*app.PrivateBody[StudentExam], error) {
+	if h.room == nil {
+		return nil, errNoDatabase
+	}
+	x, err := h.room.Finish(ctx, in.ID)
+	if err != nil {
+		return nil, problem(err)
+	}
+	return app.Private(studentExam(x)), nil
+}

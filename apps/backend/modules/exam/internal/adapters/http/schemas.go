@@ -70,17 +70,29 @@ type ExamPaperUpdate struct {
 	Items []ExamPick `json:"items" maxItems:"100" doc:"Every question in order."`
 }
 
+type ExamScreenForm struct {
+	OpensAt  time.Time `json:"opensAt" format:"date-time" maxLength:"35" doc:"Its day is the day of the exam."`
+	ClosesAt time.Time `json:"closesAt" format:"date-time" maxLength:"35" doc:"At least the minutes of the exam later, and at most 14 days."`
+	Shuffled bool      `json:"shuffled" doc:"Each pupil gets the questions and options in another order."`
+}
+
+type ExamScreen struct {
+	ExamScreenForm
+	Code string `json:"code" maxLength:"6" pattern:"^[A-HJKMNP-Z2-9]{6}$" doc:"Announced in the room. Pupils type it to begin."`
+}
+
 type ExamSittingLine struct {
-	ID             value.ID   `json:"id" format:"uuid" maxLength:"36"`
-	ClassGroupID   value.ID   `json:"classGroupId" format:"uuid" maxLength:"36"`
-	ClassGroupName string     `json:"classGroupName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
-	SemesterID     value.ID   `json:"semesterId" format:"uuid" maxLength:"36"`
-	HeldOn         value.Date `json:"heldOn" format:"date" maxLength:"10"`
-	Started        int32      `json:"started" minimum:"0" maximum:"500" doc:"Pupils with anything recorded."`
-	Mine           bool       `json:"mine" doc:"The caller teaches this class and may record answers."`
-	SentAt         *time.Time `json:"sentAt,omitempty" format:"date-time" maxLength:"35" doc:"When the results last went to the grade book."`
-	SentCurrent    bool       `json:"sentCurrent" doc:"Nothing changed since the results were sent."`
-	Version        int32      `json:"version" minimum:"1" maximum:"2147483647"`
+	ID             value.ID    `json:"id" format:"uuid" maxLength:"36"`
+	ClassGroupID   value.ID    `json:"classGroupId" format:"uuid" maxLength:"36"`
+	ClassGroupName string      `json:"classGroupName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
+	SemesterID     value.ID    `json:"semesterId" format:"uuid" maxLength:"36"`
+	HeldOn         value.Date  `json:"heldOn" format:"date" maxLength:"10"`
+	Screen         *ExamScreen `json:"screen,omitempty" doc:"Absent when the class takes it on paper."`
+	Started        int32       `json:"started" minimum:"0" maximum:"500" doc:"Pupils who started on screen or with anything recorded."`
+	Mine           bool        `json:"mine" doc:"The caller teaches this class and may record answers."`
+	SentAt         *time.Time  `json:"sentAt,omitempty" format:"date-time" maxLength:"35" doc:"When the results last went to the grade book."`
+	SentCurrent    bool        `json:"sentCurrent" doc:"Nothing changed since the results were sent."`
+	Version        int32       `json:"version" minimum:"1" maximum:"2147483647"`
 }
 
 type ExamPaperLine struct {
@@ -113,9 +125,49 @@ type ExamPaper struct {
 }
 
 type ExamSittingForm struct {
-	TeachingID value.ID   `json:"teachingId" format:"uuid" maxLength:"36" doc:"A class in which the caller teaches the subject."`
-	SemesterID value.ID   `json:"semesterId" format:"uuid" maxLength:"36"`
-	HeldOn     value.Date `json:"heldOn" format:"date" maxLength:"10"`
+	TeachingID value.ID `json:"teachingId" format:"uuid" maxLength:"36" doc:"A class in which the caller teaches the subject."`
+	SemesterID value.ID `json:"semesterId" format:"uuid" maxLength:"36"`
+	ExamArrangement
+}
+
+type ExamArrangement struct {
+	HeldOn value.Date      `json:"heldOn" format:"date" maxLength:"10" doc:"On screen it follows the opening time."`
+	Screen *ExamScreenForm `json:"screen,omitempty" doc:"Absent for an exam on paper."`
+}
+
+type ExamText struct {
+	Number int32  `json:"number" minimum:"1" maximum:"100"`
+	Text   string `json:"text" maxLength:"10000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+}
+
+type ExamSeat struct {
+	StartedAt  time.Time  `json:"startedAt" format:"date-time" maxLength:"35"`
+	EndsAt     time.Time  `json:"endsAt" format:"date-time" maxLength:"35"`
+	FinishedAt *time.Time `json:"finishedAt,omitempty" format:"date-time" maxLength:"35" doc:"Absent while working, and when the time ran out."`
+	Over       bool       `json:"over"`
+	Away       int32      `json:"away" minimum:"0" maximum:"999" doc:"How often the pupil left the page."`
+}
+
+type ExamSeatProgress struct {
+	StudentID   value.ID  `json:"studentId" format:"uuid" maxLength:"36"`
+	Name        string    `json:"name" maxLength:"150" pattern:"^[^\\x00-\\x1f]*$"`
+	Absent      bool      `json:"absent"`
+	Answered    int32     `json:"answered" minimum:"0" maximum:"100"`
+	SecondsLeft int32     `json:"secondsLeft" minimum:"0" maximum:"10000000"`
+	Seat        *ExamSeat `json:"seat,omitempty" doc:"Absent until the pupil starts."`
+}
+
+type ExamProgress struct {
+	ExamSittingLine
+	Title     string             `json:"title" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Minutes   int32              `json:"minutes" minimum:"5" maximum:"300"`
+	Questions int32              `json:"questions" minimum:"0" maximum:"100"`
+	Items     []ExamSeatProgress `json:"items" maxItems:"500" doc:"Every pupil of the class, by name."`
+}
+
+type ExamExtraTime struct {
+	StudentID value.ID `json:"studentId" format:"uuid" maxLength:"36"`
+	Minutes   int32    `json:"minutes" minimum:"1" maximum:"180" doc:"Counted from now, or from the end of the pupil when that is later."`
 }
 
 type ExamAnswer struct {
@@ -130,6 +182,8 @@ type ExamPupil struct {
 	NIS       string       `json:"nis" maxLength:"30" pattern:"^[^\\x00-\\x1f]*$"`
 	Absent    bool         `json:"absent"`
 	Answers   []ExamAnswer `json:"answers" maxItems:"100" doc:"Only what is recorded, in paper order."`
+	Texts     []ExamText   `json:"texts" maxItems:"100" doc:"What the pupil wrote on screen to short and essay questions, once finished."`
+	Seat      *ExamSeat    `json:"seat,omitempty" doc:"Absent for a pupil who did not start on screen."`
 	Complete  bool         `json:"complete"`
 	Mark      *int32       `json:"mark,omitempty" minimum:"0" maximum:"100" doc:"Absent until the pupil is complete, and for an absent pupil."`
 }
@@ -231,8 +285,43 @@ func paper(f ExamPaperForm) domain.Paper {
 }
 
 func sittingLine(l application.SittingLine) ExamSittingLine {
-	return ExamSittingLine{ID: l.ID, ClassGroupID: l.Class, ClassGroupName: l.ClassName, SemesterID: l.Semester, HeldOn: l.HeldOn, Started: l.Started, Mine: l.Mine,
+	out := ExamSittingLine{ID: l.ID, ClassGroupID: l.Class, ClassGroupName: l.ClassName, SemesterID: l.Semester, HeldOn: l.HeldOn, Started: l.Started, Mine: l.Mine,
 		SentAt: l.SentAt, SentCurrent: l.SentVersion != nil && *l.SentVersion == l.Version, Version: l.Version}
+	if x := l.Screen; x != nil {
+		out.Screen = &ExamScreen{ExamScreenForm: ExamScreenForm{OpensAt: x.Opens, ClosesAt: x.Closes, Shuffled: x.Shuffled}, Code: x.Code}
+	}
+	return out
+}
+
+func (f ExamArrangement) onScreen() *domain.Screen {
+	if f.Screen == nil {
+		return nil
+	}
+	return &domain.Screen{Opens: f.Screen.OpensAt, Closes: f.Screen.ClosesAt, Shuffled: f.Screen.Shuffled}
+}
+
+func seatBody(s *domain.Seat) *ExamSeat {
+	if s == nil {
+		return nil
+	}
+	return &ExamSeat{StartedAt: s.StartedAt, EndsAt: s.EndsAt, FinishedAt: s.FinishedAt, Over: s.Over, Away: s.Away}
+}
+
+func progressBody(s application.AnswerSheet) ExamProgress {
+	out := ExamProgress{ExamSittingLine: sittingLine(s.SittingLine), Title: s.Paper.Title, Minutes: s.Paper.Minutes, Questions: int32(len(s.Paper.Items)), Items: make([]ExamSeatProgress, len(s.Rows))} //nolint:gosec // At most 100 items.
+	out.Started = 0
+	for i, r := range s.Rows {
+		p := ExamSeatProgress{StudentID: r.Pupil.ID, Name: r.Pupil.Name, Absent: r.Result.Absent, Seat: seatBody(r.Seat)}
+		if r.Seat != nil {
+			out.Started++
+			p.Absent, p.Answered = false, r.Seat.Answered
+			if !r.Seat.Over {
+				p.SecondsLeft = r.Seat.SecondsLeft
+			}
+		}
+		out.Items[i] = p
+	}
+	return out
 }
 
 func paperLine(p application.PaperSheet, by names) ExamPaperLine {
@@ -254,10 +343,13 @@ func paperBody(p application.PaperSheet, by names) ExamPaper {
 func sittingBody(s application.AnswerSheet) ExamSitting {
 	out := ExamSitting{ExamSittingLine: sittingLine(s.SittingLine), Paper: paperBody(application.PaperSheet{Paper: s.Paper}, nil), Items: make([]ExamPupil, len(s.Rows))}
 	for i, r := range s.Rows {
-		p := ExamPupil{StudentID: r.Pupil.ID, Name: r.Pupil.Name, NIS: r.Pupil.NIS, Absent: r.Result.Absent, Complete: r.Done, Mark: r.Mark, Answers: []ExamAnswer{}}
+		p := ExamPupil{StudentID: r.Pupil.ID, Name: r.Pupil.Name, NIS: r.Pupil.NIS, Absent: r.Result.Absent, Complete: r.Done, Mark: r.Mark, Answers: []ExamAnswer{}, Texts: []ExamText{}, Seat: seatBody(r.Seat)}
 		for n, item := range s.Paper.Items {
 			if x, ok := r.Result.Responses[item.ID]; ok {
 				p.Answers = append(p.Answers, ExamAnswer{Number: int32(n) + 1, Answer: x.Answer, Points: x.Points}) //nolint:gosec // At most 100 items.
+			}
+			if r.Seat != nil && r.Seat.Over && !domain.HasKey(item.Question.Kind) && r.Seat.Answers[item.ID] != "" {
+				p.Texts = append(p.Texts, ExamText{Number: int32(n) + 1, Text: r.Seat.Answers[item.ID]}) //nolint:gosec // At most 100 items.
 			}
 		}
 		out.Items[i] = p

@@ -74,6 +74,7 @@ type AssignmentText struct {
 	GivenOn      value.Date `json:"givenOn" format:"date" maxLength:"10"`
 	DueOn        value.Date `json:"dueOn" format:"date" maxLength:"10"`
 	Scored       bool       `json:"scored" doc:"Without it the teacher only records who handed it in."`
+	OnScreen     bool       `json:"onScreen" required:"false" doc:"Pupils with an account may hand in a text on screen."`
 }
 
 type AssignmentForm struct {
@@ -107,13 +108,27 @@ type PupilWork struct {
 	StudentID value.ID `json:"studentId" format:"uuid" maxLength:"36"`
 	State     *string  `json:"state,omitempty" enum:"handed_in,late,missing,excused" maxLength:"9" doc:"Absent while nothing is recorded; sending it absent clears the record."`
 	Score     *int32   `json:"score,omitempty" minimum:"0" maximum:"100"`
+	Note      string   `json:"note,omitempty" required:"false" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"For the pupil and the guardians."`
+}
+
+type HandedIn struct {
+	Text string    `json:"text" maxLength:"10000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	At   time.Time `json:"at" format:"date-time" maxLength:"35"`
+}
+
+func handedIn(a *domain.Answer) *HandedIn {
+	if a == nil {
+		return nil
+	}
+	return &HandedIn{Text: a.Text, At: a.At}
 }
 
 type AssignmentPupil struct {
 	PupilWork
-	Name string `json:"name" maxLength:"150" pattern:"^[^\\x00-\\x1f]*$"`
-	NIS  string `json:"nis" maxLength:"30" pattern:"^[^\\x00-\\x1f]*$"`
-	Done bool   `json:"done" doc:"Nothing is left to record."`
+	Name string    `json:"name" maxLength:"150" pattern:"^[^\\x00-\\x1f]*$"`
+	NIS  string    `json:"nis" maxLength:"30" pattern:"^[^\\x00-\\x1f]*$"`
+	Done bool      `json:"done" doc:"Nothing is left to record."`
+	Sent *HandedIn `json:"sent,omitempty" doc:"What the pupil handed in on screen. Until a record, the state follows from it."`
 }
 
 type Assignment struct {
@@ -164,11 +179,11 @@ func planBody(p domain.Plan, me value.ID, by names) LessonPlan {
 }
 
 func assignment(f AssignmentText) domain.Assignment {
-	return domain.Assignment{Title: f.Title, Topic: f.Topic, Instructions: f.Instructions, GivenOn: f.GivenOn, DueOn: f.DueOn, Scored: f.Scored}
+	return domain.Assignment{Title: f.Title, Topic: f.Topic, Instructions: f.Instructions, GivenOn: f.GivenOn, DueOn: f.DueOn, Scored: f.Scored, OnScreen: f.OnScreen}
 }
 
 func lineBody(l application.AssignmentLine, by names) AssignmentLine {
-	return AssignmentLine{ID: l.ID, AssignmentText: AssignmentText{Title: l.Title, Topic: l.Topic, Instructions: l.Instructions, GivenOn: l.GivenOn, DueOn: l.DueOn, Scored: l.Scored},
+	return AssignmentLine{ID: l.ID, AssignmentText: AssignmentText{Title: l.Title, Topic: l.Topic, Instructions: l.Instructions, GivenOn: l.GivenOn, DueOn: l.DueOn, Scored: l.Scored, OnScreen: l.OnScreen},
 		SemesterID: l.Semester, SubjectID: l.Subject, ClassGroupName: l.ClassName, StaffName: by.of(l.Staff), Mine: l.Mine, HandedIn: l.HandedIn, Missing: l.Missing, Unscored: l.Unscored,
 		SentAt: l.SentAt, SentCurrent: l.SentVersion != nil && *l.SentVersion == l.Version, Version: l.Version}
 }
@@ -176,7 +191,7 @@ func lineBody(l application.AssignmentLine, by names) AssignmentLine {
 func sheetBody(s application.AssignmentSheet, by names) Assignment {
 	out := Assignment{AssignmentLine: lineBody(s.AssignmentLine, by), Items: make([]AssignmentPupil, len(s.Rows))}
 	for i, r := range s.Rows {
-		out.Items[i] = AssignmentPupil{PupilWork: PupilWork{StudentID: r.Pupil.ID, Score: r.Work.Score}, Name: r.Pupil.Name, NIS: r.Pupil.NIS, Done: r.Done}
+		out.Items[i] = AssignmentPupil{PupilWork: PupilWork{StudentID: r.Pupil.ID, Score: r.Work.Score, Note: r.Work.Note}, Name: r.Pupil.Name, NIS: r.Pupil.NIS, Done: r.Done, Sent: handedIn(r.Answer)}
 		if r.Work.State != "" {
 			out.Items[i].State = &r.Work.State
 		}

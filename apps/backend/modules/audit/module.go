@@ -263,7 +263,9 @@ func examFields(fields map[string][]string) {
 	fields["exam.paper.update"] = []string{"questions", "minutes", "shared"}
 	fields["exam.paper.finalize"] = []string{"status", "questions"}
 	fields["exam.paper.reopen"] = []string{"status"}
-	fields["exam.sitting.create"] = []string{"heldOn"}
+	fields["exam.sitting.create"] = []string{"heldOn", "onScreen"}
+	fields["exam.sitting.update"] = []string{"heldOn", "onScreen"}
+	fields["exam.sitting.extend"] = []string{"minutes"}
 	fields["exam.sitting.answer"] = []string{"pupils", "answers"}
 	fields["exam.sitting.send"] = []string{"pupils"}
 }
@@ -273,8 +275,8 @@ func learningFields(fields map[string][]string) {
 	fields["learning.plan.create"] = []string{"shared"}
 	fields["learning.plan.update"] = []string{"shared", "archived"}
 	fields["learning.schedule.update"] = []string{"meetings", "planned"}
-	fields["learning.assignment.create"] = []string{"classes", "dueOn"}
-	fields["learning.assignment.update"] = []string{"dueOn", "scored"}
+	fields["learning.assignment.create"] = []string{"classes", "dueOn", "onScreen"}
+	fields["learning.assignment.update"] = []string{"dueOn", "scored", "onScreen"}
 	fields["learning.assignment.record"] = []string{"pupils"}
 	fields["learning.assignment.send"] = []string{"pupils"}
 }

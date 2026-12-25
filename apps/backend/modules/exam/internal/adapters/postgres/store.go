@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -197,14 +198,16 @@ func (s session) RemovePaper(ctx context.Context, id value.ID) error {
 	return err
 }
 
-const sittingColumns = "s.id,s.paper_id,s.teaching_id,s.class_group_id,s.semester_id,s.held_on,s.version,s.sent_version,s.sent_at"
+const sittingColumns = `s.id,s.paper_id,s.teaching_id,s.class_group_id,s.semester_id,s.held_on,s.version,s.sent_version,s.sent_at,
+ CASE WHEN s.on_screen THEN jsonb_build_object('Opens',s.opens_at,'Closes',s.closes_at,'Shuffled',s.shuffled,'Code',s.code) END`
 
 func sittingInto(s *d.Sitting) []any {
-	return []any{&s.ID, &s.Paper, &s.Teaching, &s.Class, &s.Semester, &s.HeldOn, &s.Version, &s.SentVersion, &s.SentAt}
+	return []any{&s.ID, &s.Paper, &s.Teaching, &s.Class, &s.Semester, &s.HeldOn, &s.Version, &s.SentVersion, &s.SentAt, &s.Screen}
 }
 
 func (s session) Sittings(ctx context.Context, papers []value.ID) ([]a.Progress, error) {
-	return db.List(ctx, s.tx, "read sittings", `SELECT `+sittingColumns+`,(SELECT count(*)::int FROM exam.attempt t WHERE (t.unit_id,t.sitting_id)=(s.unit_id,s.id))
+	return db.List(ctx, s.tx, "read sittings", `SELECT `+sittingColumns+`,(SELECT count(*)::int FROM (SELECT t.student_id FROM exam.attempt t WHERE (t.unit_id,t.sitting_id)=(s.unit_id,s.id)
+ UNION SELECT t.student_id FROM exam.seat t WHERE (t.unit_id,t.sitting_id)=(s.unit_id,s.id)) x)
  FROM exam.sitting s WHERE s.unit_id=`+db.ReadableUnit+` AND s.paper_id=ANY($1::uuid[]) ORDER BY s.held_on,s.id`, []any{papers},
 		func(row pgx.CollectableRow) (a.Progress, error) {
 			var p a.Progress
@@ -226,9 +229,25 @@ func (s session) Sitting(ctx context.Context, id value.ID, lock bool) (d.Sitting
 	return out, db.Doing("read sitting", err)
 }
 
+// screenColumns are empty for a sitting on paper.
+type screenColumns struct {
+	on, shuffled  bool
+	opens, closes *time.Time
+	code          *string
+}
+
+func onScreen(x d.Sitting) screenColumns {
+	if x.Screen == nil {
+		return screenColumns{}
+	}
+	return screenColumns{on: true, shuffled: x.Screen.Shuffled, opens: &x.Screen.Opens, closes: &x.Screen.Closes, code: &x.Screen.Code}
+}
+
 func (s session) AddSitting(ctx context.Context, x d.Sitting) (bool, error) {
-	n, err := s.tx.Run(ctx, "add sitting", `INSERT INTO exam.sitting(id,paper_id,teaching_id,class_group_id,semester_id,held_on) VALUES($1,$2,$3,$4,$5,$6)
- ON CONFLICT (unit_id,paper_id,teaching_id) DO NOTHING`, x.ID, x.Paper, x.Teaching, x.Class, x.Semester, x.HeldOn)
+	hours := onScreen(x)
+	n, err := s.tx.Run(ctx, "add sitting", `INSERT INTO exam.sitting(id,paper_id,teaching_id,class_group_id,semester_id,held_on,on_screen,opens_at,closes_at,shuffled,code)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (unit_id,paper_id,teaching_id) DO NOTHING`,
+		x.ID, x.Paper, x.Teaching, x.Class, x.Semester, x.HeldOn, hours.on, hours.opens, hours.closes, hours.shuffled, hours.code)
 	return n > 0, err
 }
 
@@ -238,8 +257,9 @@ func (s session) RemoveSitting(ctx context.Context, id value.ID) error {
 }
 
 func (s session) SaveSitting(ctx context.Context, x *d.Sitting) error {
-	return db.Doing("save sitting", s.tx.QueryRow(ctx, `UPDATE exam.sitting SET version=version+1,sent_version=$2,sent_at=$3
- WHERE unit_id=tenancy.current_unit() AND id=$1 RETURNING version`, x.ID, x.SentVersion, x.SentAt).Scan(&x.Version))
+	hours := onScreen(*x)
+	return db.Doing("save sitting", s.tx.QueryRow(ctx, `UPDATE exam.sitting SET version=version+1,sent_version=$2,sent_at=$3,held_on=$4,on_screen=$5,opens_at=$6,closes_at=$7,shuffled=$8,code=$9
+ WHERE unit_id=tenancy.current_unit() AND id=$1 RETURNING version`, x.ID, x.SentVersion, x.SentAt, x.HeldOn, hours.on, hours.opens, hours.closes, hours.shuffled, hours.code).Scan(&x.Version))
 }
 
 func (s session) Results(ctx context.Context, sitting value.ID) (map[value.ID]d.Result, error) {

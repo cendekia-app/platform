@@ -1,4 +1,4 @@
-// Package http binds the question bank and exams on paper to unit-scoped requests.
+// Package http binds the question bank and exams, on paper and on screen, to requests of a unit and of a pupil.
 package http
 
 import (
@@ -10,10 +10,15 @@ import (
 )
 
 // Handler serves questions, papers and answers. It has no service until the module has a database.
-type Handler struct{ service *application.Service }
+type Handler struct {
+	service *application.Service
+	room    *application.Room
+}
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service) Handler { return Handler{service: s} }
+func NewHandler(s *application.Service, room *application.Room) Handler {
+	return Handler{service: s, room: room}
+}
 
 type QuestionPath struct {
 	ID value.ID `path:"questionId" format:"uuid" maxLength:"36" doc:"Question ID."`
@@ -71,6 +76,16 @@ type (
 		SittingPath
 		app.ReadVersion
 	}
+	arrangeInput struct {
+		SittingPath
+		app.ReadVersion
+		Body ExamArrangement
+	}
+	extendInput struct {
+		SittingPath
+		app.ReadVersion
+		Body ExamExtraTime
+	}
 	answersInput struct {
 		SittingPath
 		app.ReadVersion
@@ -91,7 +106,7 @@ type noContent struct{}
 
 // Routes describes the module's operations.
 func (h Handler) Routes() app.Routes {
-	return app.Routes{Module: "exam", Title: "Cendekia Exam API", Description: "Questions, exams on paper, answers and what they say about the questions.", WriteConventions: true,
+	return app.Routes{Module: "exam", Title: "Cendekia Exam API", Description: "Questions, exams on paper and on screen, answers and what they say about the questions.", WriteConventions: true,
 		Tags: []*huma.Tag{{Name: "exam", Description: "Question bank and exams."}}, Contracts: h.contracts}
 }
 
@@ -108,6 +123,8 @@ func (h Handler) contracts(c app.Contracts) {
 	h.questionContracts(c)
 	h.paperContracts(c)
 	h.sittingContracts(c)
+	h.screenContracts(c)
+	h.pupilContracts(c)
 }
 
 func (h Handler) questionContracts(c app.Contracts) {
@@ -158,7 +175,7 @@ func (h Handler) paperContracts(c app.Contracts) {
 
 func (h Handler) sittingContracts(c app.Contracts) {
 	app.Handle[addSittingInput, app.CreatedBody[ExamSitting]](c, "unit", "exam.result.update", huma.Operation{
-		OperationID: "createExamSitting", Method: "POST", Path: paperAt + "/sittings", Summary: "Give an exam to a class", DefaultStatus: 201, RequestBody: body("The class and the day."),
+		OperationID: "createExamSitting", Method: "POST", Path: paperAt + "/sittings", Summary: "Give an exam to a class", DefaultStatus: 201, RequestBody: body("The class, the day, and the hours when it is on screen."),
 		Description: "A class gets an exam once; asking again returns it." + always + ", exam-state, exam-class-invalid.", Errors: []int{409},
 	}, h.addSitting)
 	app.Handle[SittingPath, app.PrivateBody[ExamSitting]](c, "unit", "exam.result.read", huma.Operation{

@@ -39,6 +39,8 @@ type School interface {
 	// Pupils lists a class by name.
 	Pupils(ctx context.Context, class value.ID, on value.Date) ([]Pupil, error)
 	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
+	// OnScreen refuses a unit whose pupils cannot take an exam on screen.
+	OnScreen(ctx context.Context) error
 	// Send returns how many marks the grade book took.
 	Send(ctx context.Context, m Marks) (int, error)
 	// Seen records that the caller read these pupils' answers.
@@ -110,6 +112,11 @@ type Session interface {
 	SaveSitting(ctx context.Context, s *d.Sitting) error
 	Results(ctx context.Context, sitting value.ID) (map[value.ID]d.Result, error)
 	SaveResults(ctx context.Context, sitting value.ID, changes []PupilAnswers) error
+	// Seats lists who took the exam on screen, with their answers when asked for.
+	Seats(ctx context.Context, sitting value.ID, answers bool) (map[value.ID]d.Seat, error)
+	// Extend moves the end of a pupil by minutes from the later of now and their end, and opens what was handed in.
+	Extend(ctx context.Context, sitting, student value.ID, minutes int32) error
+	SaveMarks(ctx context.Context, sitting value.ID, marks map[value.ID]int32) error
 	Record(ctx context.Context, c Change) error
 }
 

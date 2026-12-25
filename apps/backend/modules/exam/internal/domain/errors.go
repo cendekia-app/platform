@@ -15,6 +15,8 @@ var (
 	ErrState       = errors.New("exam: paper is in another state")
 	ErrEmpty       = errors.New("exam: paper has no questions")
 	ErrHasAnswers  = errors.New("exam: answers are recorded")
+	ErrCode        = errors.New("exam: code does not start this exam")
+	ErrClosed      = errors.New("exam: not open for this pupil")
 	ErrKeyReused   = errors.New("exam: key was used for something else")
 	ErrUnavailable = errors.New("exam: source unavailable")
 )

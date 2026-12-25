@@ -13,6 +13,7 @@ import (
 type AnswerRow struct {
 	Pupil  Pupil
 	Result d.Result
+	Seat   *d.Seat // nil without a start on screen
 	Mark   *int32
 	Done   bool
 }
@@ -66,16 +67,20 @@ func (s *Service) lesson(ctx context.Context, me Person, teaching, semester valu
 }
 
 // AddSitting gives a final paper to a class. The same class again returns its sitting.
-func (s *Service) AddSitting(ctx context.Context, paper, teaching, semester value.ID, on value.Date) (AnswerSheet, bool, error) {
+func (s *Service) AddSitting(ctx context.Context, row d.Sitting) (AnswerSheet, bool, error) {
 	me, subjects, err := s.writer(ctx, ReadPapers)
 	if err != nil {
 		return AnswerSheet{}, false, err
 	}
-	lesson, err := s.lesson(ctx, me, teaching, semester, on)
+	if err := s.arrange(ctx, &row, ""); err != nil {
+		return AnswerSheet{}, false, err
+	}
+	lesson, err := s.lesson(ctx, me, row.Teaching, row.Semester, row.HeldOn)
 	if err != nil {
 		return AnswerSheet{}, false, err
 	}
-	row := d.Sitting{ID: value.NewID(), Paper: paper, Teaching: teaching, Class: lesson.Class, Semester: semester, HeldOn: on, Version: 1}
+	paper, teaching := row.Paper, row.Teaching
+	row.ID, row.Class, row.Version = value.NewID(), lesson.Class, 1
 	replay := false
 	err = s.Store.Within(ctx, true, func(tx Session) error {
 		p, err := load(ctx, tx, me, subjects, paper, true)
@@ -88,12 +93,17 @@ func (s *Service) AddSitting(ctx context.Context, paper, teaching, semester valu
 		if p.Status != d.Final {
 			return d.ErrState
 		}
+		if row.Screen != nil {
+			if err := row.Screen.Check(p.Minutes); err != nil {
+				return err
+			}
+		}
 		added, err := tx.AddSitting(ctx, row)
 		if err != nil {
 			return err
 		}
 		if added {
-			return tx.Record(ctx, Change{Action: "exam.sitting.create", Target: "exam.sitting", ID: row.ID, Fields: map[string]any{"heldOn": on.String()}})
+			return tx.Record(ctx, Change{Action: "exam.sitting.create", Target: "exam.sitting", ID: row.ID, Fields: arranged(row)})
 		}
 		replay = true
 		rows, err := tx.Sittings(ctx, []value.ID{paper})
@@ -152,7 +162,7 @@ func (sheet *AnswerSheet) load(ctx context.Context, tx Session, me Person, pupil
 	if err != nil {
 		return err
 	}
-	results, err := tx.Results(ctx, sheet.ID)
+	results, seats, err := collect(ctx, tx, paper, sheet.Sitting)
 	if err != nil {
 		return err
 	}
@@ -162,8 +172,24 @@ func (sheet *AnswerSheet) load(ctx context.Context, tx Session, me Person, pupil
 		r := results[p.ID]
 		r.Student = p.ID
 		sheet.Rows[i] = AnswerRow{Pupil: p, Result: r, Mark: paper.Mark(r), Done: paper.Complete(r)}
+		if seat, ok := seats[p.ID]; ok {
+			sheet.Rows[i].Seat = &seat
+		}
 	}
 	return nil
+}
+
+// collect reads what a class answered, on paper and on screen.
+func collect(ctx context.Context, tx Session, p d.Paper, s d.Sitting) (map[value.ID]d.Result, map[value.ID]d.Seat, error) {
+	results, err := tx.Results(ctx, s.ID)
+	if err != nil || s.Screen == nil {
+		return results, nil, err
+	}
+	seats, err := tx.Seats(ctx, s.ID, true)
+	for student, seat := range seats {
+		results[student] = p.Collect(seat, results[student])
+	}
+	return results, seats, err
 }
 
 func pupilIDs(pupils []Pupil) []value.ID {
@@ -237,13 +263,16 @@ func (s *Service) SaveAnswers(ctx context.Context, id value.ID, version int32, c
 		rows := make([]PupilAnswers, 0, len(changes))
 		answers := 0
 		for i, c := range changes {
-			here := slices.ContainsFunc(sheet.Rows, func(r AnswerRow) bool { return r.Pupil.ID == c.Student })
-			if !here || slices.ContainsFunc(changes[:i], func(x PupilChange) bool { return x.Student == c.Student }) {
+			at := slices.IndexFunc(sheet.Rows, func(r AnswerRow) bool { return r.Pupil.ID == c.Student })
+			if at < 0 || slices.ContainsFunc(changes[:i], func(x PupilChange) bool { return x.Student == c.Student }) {
 				return Change{}, d.ErrNotFound
 			}
 			row, err := accept(sheet.Paper, c)
 			if err != nil {
 				return Change{}, err
+			}
+			if seat := sheet.Rows[at].Seat; seat != nil && (!seat.Over || !pointsOnly(sheet.Paper, c)) {
+				return Change{}, &d.FieldError{Field: "body.items", Message: "Murid ini mengerjakan di layar. Hanya skor isian dan uraian yang bisa diisi, setelah ia selesai"}
 			}
 			answers += len(row.Save) + len(row.Clear)
 			rows = append(rows, row)
@@ -260,6 +289,11 @@ func (s *Service) SaveAnswers(ctx context.Context, id value.ID, version int32, c
 		}
 		return Change{Action: "exam.sitting.answer", Fields: map[string]any{"pupils": len(rows), "answers": answers}}, sheet.load(ctx, tx, me, pupils, true)
 	})
+}
+
+// pointsOnly reports whether a change leaves the pupil's own answers alone.
+func pointsOnly(p d.Paper, c PupilChange) bool {
+	return !c.Absent && !slices.ContainsFunc(c.Answers, func(a AnswerChange) bool { return d.HasKey(p.Items[a.Item-1].Question.Kind) })
 }
 
 func accept(p d.Paper, c PupilChange) (PupilAnswers, error) {
@@ -337,6 +371,11 @@ func (s *Service) Send(ctx context.Context, id value.ID, version int32, m Marks)
 	sheet, err = s.write(ctx, id, version, func(tx Session, sheet *AnswerSheet) (Change, error) {
 		next := sheet.Version + 1
 		sheet.SentVersion, sheet.SentAt = &next, &me.At
+		if sheet.Screen != nil {
+			if err := tx.SaveMarks(ctx, id, m.Scores); err != nil {
+				return Change{}, err
+			}
+		}
 		return Change{Action: "exam.sitting.send", Fields: map[string]any{"pupils": taken}}, tx.SaveSitting(ctx, &sheet.Sitting)
 	})
 	return sheet, taken, err
@@ -371,7 +410,7 @@ func (s *Service) Analyse(ctx context.Context, paper, sitting value.ID) (Facts, 
 			if sitting != (value.ID{}) && line.ID != sitting {
 				continue
 			}
-			rows, err := tx.Results(ctx, line.ID)
+			rows, _, err := collect(ctx, tx, p, line.Sitting)
 			if err != nil {
 				return err
 			}

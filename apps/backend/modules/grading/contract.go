@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/academic"
 	"github.com/cendekia-app/platform/apps/backend/modules/grading/internal/application"
@@ -99,6 +100,37 @@ func (c Classroom) Teaching(ctx context.Context, f academic.TeachingFilter) ([]T
 	out := make([]Taught, len(rows))
 	for i, r := range rows {
 		out[i] = Taught{ID: r.ID, SchoolYear: r.SchoolYear, Class: r.Class, Subject: r.Subject.ID, Staff: r.Staff}
+	}
+	return out, nil
+}
+
+// SubjectNames tells a family what the subject of each teaching is called. It reads the plan of the school, nothing about
+// a child.
+func (c Classroom) SubjectNames(ctx context.Context, teaching []value.ID) (map[value.ID]string, error) {
+	scope, _ := tenancy.From(ctx)
+	out := make(map[value.ID]string, len(teaching))
+	add := func(f academic.TeachingFilter) error {
+		rows, err := c.Teachers.Teaching(tenancy.UnitOnly(ctx), f)
+		if err != nil {
+			return fmt.Errorf("read subjects: %w", err)
+		}
+		for _, r := range rows {
+			out[r.ID] = r.Subject.Name
+		}
+		return nil
+	}
+	// Nearly all of it is of the class of today; the rest is from a class the child left.
+	if scope.ChildClass != (value.ID{}) && len(teaching) > 0 {
+		if err := add(academic.TeachingFilter{Class: scope.ChildClass}); err != nil {
+			return nil, err
+		}
+	}
+	for _, id := range teaching {
+		if _, ok := out[id]; !ok {
+			if err := add(academic.TeachingFilter{ID: id}); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return out, nil
 }

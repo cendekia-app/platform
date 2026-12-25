@@ -12,6 +12,7 @@ var (
 	ErrSubject     = errors.New("learning: caller does not teach this subject")
 	ErrClass       = errors.New("learning: caller does not teach this class")
 	ErrHasWork     = errors.New("learning: pupils' work is recorded")
+	ErrClosed      = errors.New("learning: assignment takes no work on screen from this pupil")
 	ErrUnscored    = errors.New("learning: assignment takes no score")
 	ErrKeyReused   = errors.New("learning: key was used for something else")
 	ErrUnavailable = errors.New("learning: source unavailable")

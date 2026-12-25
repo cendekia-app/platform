@@ -24,9 +24,10 @@ type AssignmentPage struct {
 
 // PupilRow is one pupil with what is recorded.
 type PupilRow struct {
-	Pupil Pupil
-	Work  d.Work
-	Done  bool
+	Pupil  Pupil
+	Work   d.Work
+	Answer *d.Answer // nil when nothing came in on screen
+	Done   bool
 }
 
 // AssignmentSheet is an assignment with every pupil of the class.
@@ -91,6 +92,9 @@ func (s *Service) AddAssignments(ctx context.Context, key string, a d.Assignment
 	if a, err = a.Clean(term.First, term.Last); err != nil {
 		return nil, false, err
 	}
+	if err := s.allowed(ctx, a); err != nil {
+		return nil, false, err
+	}
 	rows := make([]d.Assignment, 0, len(classes))
 	for _, id := range classes {
 		i := slices.IndexFunc(taught, func(t Teaching) bool { return t.ID == id && t.SchoolYear == term.SchoolYear })
@@ -120,13 +124,21 @@ func (s *Service) AddAssignments(ctx context.Context, key string, a d.Assignment
 		if added != len(rows) {
 			return d.ErrKeyReused
 		}
-		return tx.Record(ctx, Change{Action: "learning.assignment.create", Target: "learning.assignment", ID: rows[0].ID, Fields: map[string]any{"classes": len(rows), "dueOn": a.DueOn.String()}})
+		return tx.Record(ctx, Change{Action: "learning.assignment.create", Target: "learning.assignment", ID: rows[0].ID, Fields: map[string]any{"classes": len(rows), "dueOn": a.DueOn.String(), "onScreen": a.OnScreen}})
 	})
 	if err != nil {
 		return nil, false, err
 	}
 	out, err := s.lines(ctx, me, term, given)
 	return out, replay, err
+}
+
+// allowed refuses work on screen in a unit whose pupils cannot hand it in.
+func (s *Service) allowed(ctx context.Context, a d.Assignment) error {
+	if !a.OnScreen {
+		return nil
+	}
+	return s.School.OnScreen(ctx)
 }
 
 // open finds an assignment the caller may read, with its semester and the pupils of the class when it was due.
@@ -164,11 +176,22 @@ func (sheet *AssignmentSheet) load(ctx context.Context, tx Session, pupils []Pup
 	if err != nil {
 		return err
 	}
+	answers := map[value.ID]d.Answer{}
+	if sheet.OnScreen {
+		if answers, err = tx.Answers(ctx, sheet.ID); err != nil {
+			return err
+		}
+	}
 	sheet.Rows, sheet.HandedIn, sheet.Missing, sheet.Unscored = make([]PupilRow, len(pupils)), 0, 0, 0
 	for i, p := range pupils {
 		w := work[p.ID]
 		w.Student = p.ID
-		sheet.Rows[i] = PupilRow{Pupil: p, Work: w, Done: sheet.Done(w)}
+		sheet.Rows[i].Pupil = p
+		if sent, ok := answers[p.ID]; ok {
+			sheet.Rows[i].Answer = &sent
+		}
+		w = sheet.Standing(w, sheet.Rows[i].Answer)
+		sheet.Rows[i].Work, sheet.Rows[i].Done = w, sheet.Done(w)
 		switch w.State {
 		case d.HandedIn, d.Late:
 			sheet.HandedIn++
@@ -233,6 +256,9 @@ func recorded(rows []PupilRow, is func(d.Work) bool) bool {
 
 // SaveAssignment changes the text and the days. An assignment with scores stays one that is scored.
 func (s *Service) SaveAssignment(ctx context.Context, version int32, a d.Assignment) (AssignmentSheet, error) {
+	if err := s.allowed(ctx, a); err != nil {
+		return AssignmentSheet{}, err
+	}
 	return s.write(ctx, a.ID, version, func(tx Session, sheet *AssignmentSheet, term Term) (Change, error) {
 		next, err := a.Clean(term.First, term.Last)
 		if err != nil {
@@ -241,9 +267,12 @@ func (s *Service) SaveAssignment(ctx context.Context, version int32, a d.Assignm
 		if sheet.Scored && !next.Scored && recorded(sheet.Rows, func(w d.Work) bool { return w.Score != nil }) {
 			return Change{}, d.ErrHasWork
 		}
+		if sheet.OnScreen && !next.OnScreen && slices.ContainsFunc(sheet.Rows, func(r PupilRow) bool { return r.Answer != nil }) {
+			return Change{}, d.ErrHasWork
+		}
 		now := &sheet.Assignment
-		now.Title, now.Topic, now.Instructions, now.GivenOn, now.DueOn, now.Scored = next.Title, next.Topic, next.Instructions, next.GivenOn, next.DueOn, next.Scored
-		return Change{Action: "learning.assignment.update", Fields: map[string]any{"dueOn": now.DueOn.String(), "scored": now.Scored}}, tx.SaveAssignment(ctx, now)
+		now.Title, now.Topic, now.Instructions, now.GivenOn, now.DueOn, now.Scored, now.OnScreen = next.Title, next.Topic, next.Instructions, next.GivenOn, next.DueOn, next.Scored, next.OnScreen
+		return Change{Action: "learning.assignment.update", Fields: map[string]any{"dueOn": now.DueOn.String(), "scored": now.Scored, "onScreen": now.OnScreen}}, tx.SaveAssignment(ctx, now)
 	})
 }
 
