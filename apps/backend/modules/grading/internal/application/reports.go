@@ -377,12 +377,15 @@ func equal(a, b d.CardContent) (bool, error) {
 func cardSubjects(line BookLine, pupils []Row, diniyah bool) []d.CardSubject {
 	finals, out := make([]*int32, len(pupils)), make([]d.CardSubject, len(pupils))
 	for i, row := range pupils {
-		text := row.Text
+		text, english := row.Text, ""
 		if text == "" {
-			text = row.Composed
+			text, english = row.Composed, row.ComposedEnglish
 		}
 		finals[i] = row.Final
-		out[i] = d.CardSubject{Name: line.Teaching.Subject, NameArabic: line.Teaching.SubjectArabic, Category: line.Teaching.Category, Reporting: line.Teaching.Reporting, Score: row.Final, Description: text}
+		out[i] = d.CardSubject{Name: line.Teaching.Subject, NameArabic: line.Teaching.SubjectArabic, NameEnglish: line.Teaching.SubjectEnglish, Category: line.Teaching.Category, Reporting: line.Teaching.Reporting, Score: row.Final, Description: text, DescriptionEnglish: english}
+		if row.Final != nil && len(line.Teaching.Grades) > 0 {
+			out[i].Grade, out[i].Scale = d.GradeOf(line.Teaching.Grades, *row.Final), line.Teaching.Scale
+		}
 	}
 	if !diniyah {
 		return out

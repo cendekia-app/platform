@@ -343,5 +343,6 @@
   "appearance_dark": "داكن",
   "appearance_device_only": "يسري على هذا الجهاز فقط",
   "appearance_language": "اللغة",
-  "app_version": "الإصدار {version}"
+  "app_version": "الإصدار {version}",
+  "rcd_grade_of": "التقدير {grade}، {scale}"
 }

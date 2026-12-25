@@ -67,22 +67,22 @@ func (s session) exec(ctx context.Context, what, query string, args ...any) erro
 }
 
 func (s session) Subjects(ctx context.Context) ([]d.Subject, error) {
-	rows, err := s.tx.Query(ctx, `SELECT id,code,name,name_ar,category,reporting,position,archived_at IS NOT NULL,version FROM academic.subject
+	rows, err := s.tx.Query(ctx, `SELECT id,code,name,name_ar,name_en,scale,grade_limits,category,reporting,position,archived_at IS NOT NULL,version FROM academic.subject
  WHERE unit_id=`+readable+` ORDER BY archived_at IS NOT NULL,position,name,id LIMIT 300`)
 	if err != nil {
 		return nil, failed("list subjects", err)
 	}
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (d.Subject, error) {
 		var x d.Subject
-		err := row.Scan(&x.ID, &x.Code, &x.Name, &x.NameArabic, &x.Category, &x.Reporting, &x.Position, &x.Archived, &x.Version)
+		err := row.Scan(&x.ID, &x.Code, &x.Name, &x.NameArabic, &x.NameEnglish, &x.Scale, &x.GradeLimits, &x.Category, &x.Reporting, &x.Position, &x.Archived, &x.Version)
 		return x, failed("scan subject", err)
 	})
 	return out, failed("list subjects", err)
 }
 
 func (s session) AddSubject(ctx context.Context, x d.Subject) error {
-	err := s.exec(ctx, "add subject", `INSERT INTO academic.subject(id,code,name,category,reporting,position,name_ar) VALUES($1,$2,$3,$4,$5,$6,$7)`,
-		x.ID, x.Code, x.Name, x.Category, x.Reporting, x.Position, x.NameArabic)
+	err := s.exec(ctx, "add subject", `INSERT INTO academic.subject(id,code,name,category,reporting,position,name_ar,name_en,scale,grade_limits) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,coalesce($10::integer[],'{}'))`,
+		x.ID, x.Code, x.Name, x.Category, x.Reporting, x.Position, x.NameArabic, x.NameEnglish, x.Scale, x.GradeLimits)
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) && pg.Code == "23505" {
 		return d.ErrTaken
@@ -91,9 +91,9 @@ func (s session) AddSubject(ctx context.Context, x d.Subject) error {
 }
 
 func (s session) SaveSubject(ctx context.Context, x d.Subject) error {
-	tag, err := s.tx.Exec(ctx, `UPDATE academic.subject SET name=$2,category=$3,reporting=$4,position=$5,name_ar=$8,
+	tag, err := s.tx.Exec(ctx, `UPDATE academic.subject SET name=$2,category=$3,reporting=$4,position=$5,name_ar=$8,name_en=$9,scale=$10,grade_limits=coalesce($11::integer[],'{}'),
  archived_at=CASE WHEN $6 THEN coalesce(archived_at,now()) END,version=version+1 WHERE unit_id=tenancy.current_unit() AND id=$1 AND version=$7`,
-		x.ID, x.Name, x.Category, x.Reporting, x.Position, x.Archived, x.Version, x.NameArabic)
+		x.ID, x.Name, x.Category, x.Reporting, x.Position, x.Archived, x.Version, x.NameArabic, x.NameEnglish, x.Scale, x.GradeLimits)
 	if err == nil && tag.RowsAffected() == 0 {
 		return &d.VersionError{Current: x.Version + 1}
 	}
@@ -108,7 +108,7 @@ func optional(id value.ID) *value.ID {
 }
 
 func (s session) Teaching(ctx context.Context, f a.Filter) ([]d.Teaching, error) {
-	rows, err := s.tx.Query(ctx, `SELECT t.id,t.school_year_id,t.class_group_id,t.staff_id,s.id,s.code,s.name,s.name_ar,s.category,s.reporting,s.position,s.archived_at IS NOT NULL,s.version
+	rows, err := s.tx.Query(ctx, `SELECT t.id,t.school_year_id,t.class_group_id,t.staff_id,s.id,s.code,s.name,s.name_ar,s.name_en,s.scale,s.grade_limits,s.category,s.reporting,s.position,s.archived_at IS NOT NULL,s.version
  FROM academic.teaching t JOIN academic.subject s ON (s.unit_id,s.id)=(t.unit_id,t.subject_id)
  WHERE t.unit_id=`+readable+` AND t.active AND ($1::uuid IS NULL OR t.id=$1) AND ($2::uuid IS NULL OR t.school_year_id=$2)
  AND ($3::uuid IS NULL OR t.class_group_id=$3) AND ($4::uuid IS NULL OR t.staff_id=$4) ORDER BY t.class_group_id,s.position,s.name,s.id`,
@@ -119,7 +119,7 @@ func (s session) Teaching(ctx context.Context, f a.Filter) ([]d.Teaching, error)
 	out, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (d.Teaching, error) {
 		var t d.Teaching
 		x := &t.Subject
-		err := row.Scan(&t.ID, &t.SchoolYear, &t.Class, &t.Staff, &x.ID, &x.Code, &x.Name, &x.NameArabic, &x.Category, &x.Reporting, &x.Position, &x.Archived, &x.Version)
+		err := row.Scan(&t.ID, &t.SchoolYear, &t.Class, &t.Staff, &x.ID, &x.Code, &x.Name, &x.NameArabic, &x.NameEnglish, &x.Scale, &x.GradeLimits, &x.Category, &x.Reporting, &x.Position, &x.Archived, &x.Version)
 		return t, failed("scan teaching", err)
 	})
 	return out, failed("list teaching", err)

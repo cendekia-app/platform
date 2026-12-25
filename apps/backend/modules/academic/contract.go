@@ -25,6 +25,8 @@ const (
 type (
 	// TeachingRow is one subject of a class with its teacher.
 	TeachingRow = domain.Teaching
+	// Grade is one step of a subject's foreign scale.
+	Grade = domain.Grade
 	// TeachingFilter selects active rows; zero values do not filter.
 	TeachingFilter = application.Filter
 )

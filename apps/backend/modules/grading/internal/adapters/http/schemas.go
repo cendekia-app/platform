@@ -62,6 +62,11 @@ type GradebookPupil struct {
 	Complete            bool         `json:"complete"`
 }
 
+type GradeStep struct {
+	Grade string `json:"grade" maxLength:"2" pattern:"^([A-Ua-e]\\*?|[1-9])$"`
+	From  int32  `json:"from" minimum:"0" maximum:"100" doc:"The lowest score with this grade."`
+}
+
 type Gradebook struct {
 	GradebookLine
 	ReportStatus string                `json:"reportStatus" enum:"draft,submitted,published" maxLength:"9" doc:"Scores change only while the class is a draft."`
@@ -69,6 +74,7 @@ type Gradebook struct {
 	Method       string                `json:"method" enum:"average,weighted" maxLength:"8"`
 	Passing      int32                 `json:"passing" minimum:"1" maximum:"100"`
 	Plan         []GradebookAssessment `json:"plan" maxItems:"40"`
+	Grades       []GradeStep           `json:"grades,omitempty" maxItems:"10" doc:"The subject's Cambridge or IB scale from the best grade down. Absent without one."`
 	Items        []GradebookPupil      `json:"items" maxItems:"500" doc:"Every pupil of the class, by name."`
 }
 
@@ -209,6 +215,9 @@ func bookBody(s application.Sheet, names map[value.ID]string) Gradebook {
 		Plan: make([]GradebookAssessment, len(s.Book.Plan.Assessments)), Items: make([]GradebookPupil, len(s.Rows))}
 	for i, a := range s.Book.Plan.Assessments {
 		out.Plan[i] = GradebookAssessment{ID: a.ID, Title: a.Title, Topic: a.Topic, Kind: a.Kind, Weight: a.Weight}
+	}
+	for _, g := range s.Teaching.Grades {
+		out.Grades = append(out.Grades, GradeStep{Grade: g.Name, From: g.From})
 	}
 	for i, r := range s.Rows {
 		scores := []PupilScore{}

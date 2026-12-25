@@ -26,6 +26,8 @@ export interface School {
   course: string;
   /** An SMK of its own foundation, with the classes XI Otomotif and XII Otomotif and no partner. */
   vocational: string;
+  /** An SMP with a foreign curriculum, of its own foundation, with the classes Year 8 Maple and Year 9 Cedar. */
+  international: string;
   guardianPin: string;
 }
 
@@ -88,7 +90,12 @@ export type Role =
   | "smk_guardian"
   | "smk_second_guardian"
   | "smk_student"
-  | "smk_second_student";
+  | "smk_second_student"
+  | "spk_operator"
+  | "spk_teacher"
+  | "spk_principal"
+  | "spk_guardian"
+  | "spk_second_guardian";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

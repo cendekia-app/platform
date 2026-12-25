@@ -133,20 +133,24 @@ func TestFamilyAttendance(t *testing.T) {
 func TestFamilyReportCards(t *testing.T) {
 	t.Parallel()
 	w := portalWorld(t)
-	issue := func(child string, revision int, note string) {
+	issue := func(child string, revision int, note, grade string) {
 		w.exec(`INSERT INTO grading.report_card(id,unit_id,student_id,semester_id,class_group_id,revision,issued_on,issued_by,issued_at,content)
  SELECT $1,$2,$3,s.id,$4,$5,'2026-12-18',$1,now(),$6::jsonb FROM roster.semester s WHERE s.unit_id=$2 AND s.number=1`, value.NewID(), w.unit, w.students[child], w.classes["homeroom_a"], revision,
-			fmt.Sprintf(`{"name":"Siswa %s","schoolYear":"2026/2027","semester":1,"note":"%s","subjects":[],"activities":[]}`, child, note))
+			fmt.Sprintf(`{"name":"Siswa %s","schoolYear":"2026/2027","semester":1,"note":"%s","subjects":[{"name":"Fisika","nameEnglish":"Physics","category":"general","reporting":"score","score":80,"grade":"%s","scale":"igcse","description":"Baik.","descriptionEnglish":"Good."}],"activities":[]}`, child, note, grade))
 	}
 	if got := rows(w.must(w.about("ibu", "a1", "/grading/family/report-cards"), 200), "items"); len(got) != 0 {
 		t.Errorf("unpublished cards %v", got)
 	}
-	issue("a1", 1, "lama")
-	issue("a1", 2, "baru")
-	issue("b1", 1, "rahasia")
+	issue("a1", 1, "lama", "B")
+	issue("a1", 2, "baru", "A")
+	issue("b1", 1, "rahasia", "G")
 	got := rows(w.must(w.about("ibu", "a1", "/grading/family/report-cards"), 200), "items")
 	if len(got) != 1 || got[0]["content"].(map[string]any)["note"] != "baru" {
-		t.Errorf("cards %v", got)
+		t.Fatalf("cards %v", got)
+	}
+	// AC-006 of spec 0067: the grade of the own child, as issued last.
+	if s := firstSubject(got[0]); s["grade"] != "A" || s["nameEnglish"] != "Physics" || s["descriptionEnglish"] != "Good." {
+		t.Errorf("subject %v", s)
 	}
 }
 

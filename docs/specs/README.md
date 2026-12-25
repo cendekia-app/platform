@@ -61,3 +61,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0064   | [Inclusive education: learning plans and accommodations](0064-individual-learning-plans.md)    | v1.0.0         | EP-65                      | Adopted  |
 | 0065   | [Courses and equivalency programmes](0065-courses-and-equivalency.md)                          | v1.0.0         | EP-66, EP-67               | Adopted  |
 | 0066   | [Internships and competency tests](0066-internships-and-competency-tests.md)                   | v1.0.0         | EP-68                      | Adopted  |
+| 0067   | [Cambridge and IB grades, two languages](0067-international-report-cards.md)                   | v1.0.0         | EP-69                      | Adopted  |

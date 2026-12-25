@@ -295,7 +295,7 @@ func TestCompetencyTestsKeepEveryResult(t *testing.T) {
 	wantProblem(t, results(again, 2, mark("b1", "competent", 88)), 409, "test-not-begun")
 	w.must(w.versioned("operator", "PUT", competencyTests+"/"+again, 2, body("2027-02-12", "b1")), 204)
 	w.must(results(again, 3, mark("b1", "competent", 88)), 204)
-	var outcomes []any
+	outcomes := make([]any, 0, 2)
 	for _, test := range rows(w.must(w.about("lain", "b1", childVocational), 200), "tests") {
 		outcomes = append(outcomes, test["result"].(map[string]any)["outcome"])
 	}

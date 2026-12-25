@@ -48,6 +48,9 @@ type Teaching struct {
 	ID, SchoolYear, Class, Staff value.ID
 	Subject, Category, Reporting string
 	SubjectArabic                string
+	// SubjectEnglish, Scale and Grades are empty in a school that reports on the national scale only.
+	SubjectEnglish, Scale string
+	Grades                []d.Grade
 }
 
 // Narrative reports a subject in words only.

@@ -9,9 +9,11 @@ import { useId, useState } from "react";
 
 import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
+import { isScale } from "~/lib/grade-scales";
 
 import { subjectsApi } from "../hooks/subjects-api";
 import { categories, reportings } from "../model/subject";
+import { limitsOf, ScaleFields } from "./scale-fields";
 
 /** One subject: its name, group, how a report shows it and where. */
 export function SubjectSheet({
@@ -30,6 +32,7 @@ export function SubjectSheet({
 }) {
   const inUse = useId();
   const [reporting, report] = useState<SubjectReporting>(subject?.reporting ?? "score");
+  const [scale, setScale] = useState<string>(subject?.scale ?? "");
   const [active, activate] = useState(!subject?.archived);
   return (
     <FormDialog
@@ -39,6 +42,9 @@ export function SubjectSheet({
         const body = {
           name: formText(form, "name"),
           nameArabic: formText(form, "nameArabic"),
+          nameEnglish: formText(form, "nameEnglish"),
+          ...(reporting === "score" &&
+            isScale(scale) && { scale, gradeLimits: limitsOf(form, scale) }),
           category: formText(form, "category") as SubjectCategory,
           reporting,
           position: Number(formText(form, "position")),
@@ -74,6 +80,19 @@ export function SubjectSheet({
               dir="rtl"
               maxLength={100}
               defaultValue={subject?.nameArabic}
+            />
+          </Field>
+          <Field
+            label={m.sub_name_english()}
+            hint={m.sub_name_english_hint()}
+            error={errors.nameEnglish}
+            optional
+          >
+            <Input
+              name="nameEnglish"
+              lang="en"
+              maxLength={100}
+              defaultValue={subject?.nameEnglish}
             />
           </Field>
           <div className="grid gap-5 sm:grid-cols-2">
@@ -130,6 +149,15 @@ export function SubjectSheet({
               ))}
             </ChoiceGroup>
           </Field>
+          {reporting === "score" && (
+            <ScaleFields
+              {...{ subject, scale, errors }}
+              onScale={(next) => {
+                changed();
+                setScale(next);
+              }}
+            />
+          )}
           {subject && (
             <div className="flex items-start justify-between gap-4 border-t pt-5 text-sm">
               <label htmlFor={inUse} className="min-w-0">

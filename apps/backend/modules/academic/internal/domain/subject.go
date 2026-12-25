@@ -43,6 +43,9 @@ type Subject struct {
 	ID                              value.ID
 	Code, Name, Category, Reporting string
 	NameArabic                      string // as printed under the name, empty without one
+	NameEnglish                     string // makes the report card print in two languages
+	Scale                           string // of Cambridge or the IB, empty without one
+	GradeLimits                     []int32
 	Position                        int32
 	Archived                        bool
 	Version                         int32
@@ -53,7 +56,7 @@ var codePattern = regexp.MustCompile(`^[A-Z0-9-]{2,12}$`)
 // Clean trims and checks a subject a person typed.
 func (s Subject) Clean() (Subject, error) {
 	s.Code, s.Name = strings.ToUpper(strings.TrimSpace(s.Code)), strings.Join(strings.Fields(s.Name), " ")
-	s.NameArabic = strings.Join(strings.Fields(s.NameArabic), " ")
+	s.NameArabic, s.NameEnglish = strings.Join(strings.Fields(s.NameArabic), " "), strings.Join(strings.Fields(s.NameEnglish), " ")
 	switch {
 	case !codePattern.MatchString(s.Code):
 		return s, &FieldError{"body.code", "Kode berisi 2 sampai 12 huruf, angka atau tanda hubung"}
@@ -61,10 +64,12 @@ func (s Subject) Clean() (Subject, error) {
 		return s, &FieldError{"body.name", "Nama berisi 2 sampai 100 karakter"}
 	case len([]rune(s.NameArabic)) > 100 || !arabicOnly(s.NameArabic):
 		return s, &FieldError{"body.nameArabic", "Tulis nama ini dengan huruf Arab, paling banyak 100 karakter"}
+	case len([]rune(s.NameEnglish)) > 100:
+		return s, &FieldError{"body.nameEnglish", "Nama berisi paling banyak 100 karakter"}
 	case s.Position < 1 || s.Position > 200:
 		return s, &FieldError{"body.position", "Urutan antara 1 dan 200"}
 	}
-	return s, nil
+	return s, s.checkScale()
 }
 
 // arabicOnly refuses a name typed in another script: a report card marks this text as Arabic, from right to left.

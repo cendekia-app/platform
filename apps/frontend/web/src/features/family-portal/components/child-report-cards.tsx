@@ -1,11 +1,13 @@
-import type { CardContent, ReportCard } from "@cendekia/api-client/grading";
+import type { CardContent, CardSubject, ReportCard } from "@cendekia/api-client/grading";
 import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { getLocale } from "@cendekia/i18n/runtime";
 import { ExamIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { mannerRows, standing } from "~/lib/diniyah";
+import { scales } from "~/lib/grade-scales";
 
 import { childReportCardsQuery } from "../hooks/child-api";
 import { PartCard, PartNote } from "./part-card";
@@ -47,6 +49,12 @@ export function ChildReportCards({ child }: { child: string }) {
   );
 }
 
+/** What a family reads of a subject: in English where the school wrote English, else as the school wrote it. */
+const read = ({ name, nameEnglish, description, descriptionEnglish }: CardSubject) =>
+  getLocale() === "en" && nameEnglish
+    ? { title: nameEnglish, text: descriptionEnglish ?? description }
+    : { title: name, text: description };
+
 /** The report card as text for a narrow screen. The printed sheet comes from the school. */
 function CardText({ content: c }: { content: CardContent }) {
   const manners = mannerRows(c);
@@ -58,23 +66,28 @@ function CardText({ content: c }: { content: CardContent }) {
   return (
     <div className="flex flex-col gap-6">
       <ul className="divide-y divide-border">
-        {c.subjects.map(({ name, nameArabic, score, description, ...rest }) => (
-          <li key={name} className="py-3 first:pt-0">
+        {c.subjects.map((subject) => (
+          <li key={subject.name} className="py-3 first:pt-0">
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="min-w-0 font-medium wrap-anywhere">
-                {name}
-                {nameArabic && (
+                {read(subject).title}
+                {subject.nameArabic && (
                   <span lang="ar" dir="rtl" className="ml-2 inline-block font-normal">
-                    {nameArabic}
+                    {subject.nameArabic}
                   </span>
                 )}
               </h3>
-              {score !== undefined && (
-                <span className="text-lg font-semibold tabular">{formatNumber(score)}</span>
+              {subject.score !== undefined && (
+                <span className="text-lg font-semibold tabular">{formatNumber(subject.score)}</span>
               )}
             </div>
-            {standing(rest) && <p className="text-sm">{standing(rest)}</p>}
-            <Text>{description}</Text>
+            {subject.grade && subject.scale && (
+              <p className="text-sm">
+                {m.rcd_grade_of({ grade: subject.grade, scale: scales[subject.scale].name })}
+              </p>
+            )}
+            {standing(subject) && <p className="text-sm">{standing(subject)}</p>}
+            <Text>{read(subject).text}</Text>
           </li>
         ))}
       </ul>

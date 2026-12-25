@@ -99,7 +99,7 @@ test("the card groups subjects and keeps the school's order inside a group", () 
     of("PAI", "religion"),
     of("Bahasa Daerah", "local"),
     of("Matematika", "general"),
-  ]).map(({ name, subjects }) => [name, ...subjects.map((s) => s.name)]);
+  ]).map(({ name, subjects }) => [name(), ...subjects.map((s) => s.name)]);
   expect(names).toEqual([
     ["Kelompok Umum", "PAI", "Matematika"],
     ["Kelompok Pilihan", "Koding"],
@@ -121,8 +121,8 @@ test("the export has one row per pupil and subject", () => {
   };
   const { rows } = cardTable([{ content } as ReportCard]);
   expect(rows).toEqual([
-    ["1", "0012345678", "Budi", "4A", "Matematika", 80, "Baik."],
-    ["1", "0012345678", "Budi", "4A", "Pramuka", "", "Aktif."],
+    ["1", "0012345678", "Budi", "4A", "Matematika", 80, "", "Baik."],
+    ["1", "0012345678", "Budi", "4A", "Pramuka", "", "", "Aktif."],
   ]);
 });
 

@@ -86,6 +86,7 @@ func TestLiveStack(t *testing.T) {
 	seedInclusiveSchool(t, d, api, idp, &school)
 	seedLearningCentre(t, d, api, idp, &school)
 	seedVocationalSchool(t, d, api, idp, &school)
+	seedInternationalSchool(t, d, api, idp, &school)
 	roles := serveRoles(t, api, idp, school.accounts, dist)
 
 	if mode == "up" {
