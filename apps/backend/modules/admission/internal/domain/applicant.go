@@ -53,6 +53,9 @@ type Application struct {
 	Results      []Result
 	ReservePlace *int32
 	OfferUntil   *value.Date
+	DecidedOn    *value.Date // the day of the offer, the reserve place or the no
+	Agreed       []Agreement // only read with one application, and for children with a seat
+	Open         *int        // what is still missing at re-registration; nil unless the child has a seat
 	Student      *value.ID
 	Version      int32
 	Made         Person
@@ -176,7 +179,18 @@ func (a Application) Ready(i Intake) bool {
 	if slices.ContainsFunc(i.Steps, func(s Step) bool { return !a.IsSettled(s.Kind) }) {
 		return false
 	}
-	return !slices.ContainsFunc(i.Documents, func(d string) bool { return !slices.Contains(a.Seen, d) })
+	return a.SeenOf(i.Documents) == len(i.Documents)
+}
+
+// SeenOf counts which of these papers the office saw.
+func (a Application) SeenOf(papers []string) int {
+	n := 0
+	for _, paper := range papers {
+		if slices.Contains(a.Seen, paper) {
+			n++
+		}
+	}
+	return n
 }
 
 // Editable reports whether the details may still change.
@@ -221,12 +235,14 @@ func (a *Application) Decline(by Person, reason string) (Event, error) {
 	if a.Status != Registered && a.Status != Reserve {
 		return Event{}, ErrState
 	}
+	a.decide(by)
 	return a.move(Declined, by, reason), nil
 }
 
 // Offer gives the application a seat until a day.
 func (a *Application) Offer(by Person, until value.Date) Event {
 	a.OfferUntil = &until
+	a.decide(by)
 	return a.move(Offered, by, "")
 }
 
@@ -234,6 +250,7 @@ func (a *Application) Offer(by Person, until value.Date) Event {
 func (a *Application) Wait(by Person, place int32) Event {
 	e := a.move(Reserve, by, "")
 	a.ReservePlace = &place
+	a.decide(by)
 	return e
 }
 

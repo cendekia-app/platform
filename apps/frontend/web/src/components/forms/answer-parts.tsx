@@ -144,7 +144,8 @@ function Part<P extends AnswerPart, T>({ part, writes, save, onSaved, close }: P
   );
 }
 
-function Window({
+/** Something to read, with nothing to send. */
+export function Window({
   title,
   close,
   children,

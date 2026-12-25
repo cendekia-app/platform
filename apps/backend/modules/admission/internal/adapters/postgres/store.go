@@ -221,9 +221,32 @@ func (s session) Enrol(ctx context.Context, i d.Intake, app d.Application, confi
 	if !i.Year.FirstGrade {
 		in.PreviousSchool = app.Child.From
 	}
+	answers, err := s.Answers(ctx, app.Owner())
+	if err != nil {
+		return value.ID{}, nil, err
+	}
+	in.Biodata = biodataOf(app, answers)
 	student, refusal, err := s.People.Admit(ctx, s.tx, in)
 	if refusal != nil {
 		return value.ID{}, &a.Refusal{Code: refusal.Code, Message: refusal.Message}, nil
 	}
 	return student, nil, failed("enrol application", err)
+}
+
+// biodataOf picks the parts that people keeps (0059/FR-021). The rest stays with the application.
+func biodataOf(app d.Application, answers []d.Answers) map[string]map[string]string {
+	out := map[string]map[string]string{}
+	for _, p := range people.BiodataParts() {
+		if i := slices.IndexFunc(answers, func(x d.Answers) bool { return x.Part == p.Key }); i >= 0 {
+			out[p.Key] = answers[i].Values
+		}
+	}
+	// The first step of the form asks for the name of the previous school.
+	if app.Child.From != "" {
+		if out["previous_school"] == nil {
+			out["previous_school"] = map[string]string{}
+		}
+		out["previous_school"]["name"] = app.Child.From
+	}
+	return out
 }

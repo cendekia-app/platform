@@ -19,6 +19,7 @@ const wave: OwnApplication["wave"] = {
   schoolYear: "2027/2028",
   endsOn: "2027-02-28",
   documents: ["family_card"],
+  laterDocuments: [],
   steps: [],
   ownPapers: [],
   language: "id",

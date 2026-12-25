@@ -212,13 +212,22 @@ export function forecast({ freeSeats, counts }: Pick<Intake, "freeSeats" | "coun
 export function movesOf(row: Pick<Application, "status" | "erased">, can: Access) {
   const { status } = row;
   if (row.erased)
-    return { edit: false, answers: false, accept: false, withdraw: false, decline: false };
+    return {
+      edit: false,
+      answers: false,
+      accept: false,
+      reRegister: false,
+      withdraw: false,
+      decline: false,
+    };
   return {
     edit: can.register && status === "registered",
     /** The form may still be filled in while the family may still come. */
     answers:
       can.register && ["registered", "offered", "reserve", "accepted"].some((s) => s === status),
     accept: can.register && status === "offered",
+    /** The later papers and statements, between the seat and the student list. */
+    reRegister: can.register && status === "accepted",
     withdraw:
       can.register && ["registered", "offered", "reserve", "accepted"].some((s) => s === status),
     decline: can.decide && (status === "registered" || status === "reserve"),

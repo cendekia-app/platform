@@ -200,17 +200,18 @@ func TestOfficeReadsAndWritesAnswers(t *testing.T) {
 	w.refused(w.call(w.operator, "PUT", "/admission"+counter+"/answers/child", written("nickname", "X", ""), "If-Match", `"1"`), 412, "version-conflict")
 	w.refused(write(w.operator, counter, "health", written("needs", "Alergi", "")), 422, "validation-failed")
 	w.must(write(w.operator, counter, "health", written("needs", "Alergi", yes)), 200)
-	w.must(write(w.operator, counter, "previous_school", written("city", "Depok", "")), 200)
+	// What is asked at re-registration stays closed until the family took a seat (0059/FR-012).
+	w.refused(write(w.operator, counter, "previous_school", written("city", "Depok", "")), 404, "not-found")
 	if rec := write(w.head, counter, "child", written("nickname", "X", "")); rec.Code != 403 {
 		t.Errorf("the head wrote a form: %d", rec.Code)
 	}
-	if n := w.count(`SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND (changes::text LIKE '%Alergi%' OR changes::text LIKE '%Depok%')`, w.unit); n != 0 {
+	if n := w.count(`SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND (changes::text LIKE '%Alergi%' OR changes::text LIKE '%Disleksia%')`, w.unit); n != 0 {
 		t.Errorf("%d audit entries hold an answer", n)
 	}
 
 	w.must(w.post(w.head, wave, "/close", ""), 200)
 	w.exec(`UPDATE admission.intake SET closed_at=now()-interval '181 days' WHERE unit_id=$1`, w.unit)
-	if n := w.count(`SELECT count(*) FROM admission.answer WHERE unit_id=$1`, w.unit); n != 6 {
+	if n := w.count(`SELECT count(*) FROM admission.answer WHERE unit_id=$1`, w.unit); n != 5 {
 		t.Fatalf("%d answers before erasing", n)
 	}
 	if err := admission.EraseApplications(t.Context(), w.db.ReconcileURL, w.files); err != nil {

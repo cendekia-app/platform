@@ -76,6 +76,13 @@ type Submissions interface {
 // AnswerBook keeps what families wrote, sealed one part at a time (0059/BR-003).
 type AnswerBook interface {
 	Answers(ctx context.Context, of d.Owner) ([]d.Answers, error)
+	// AnswersOf reads those of several owners, by the ID of their record.
+	AnswersOf(ctx context.Context, of []d.Owner) (map[value.ID][]d.Answers, error)
+	// HoldAnswers makes everybody who writes the answers of one child take turns until the transaction ends.
+	HoldAnswers(ctx context.Context, of d.Owner) error
+	// Agreements reads what guardians agreed to, by application.
+	Agreements(ctx context.Context, applications []value.ID) (map[value.ID][]d.Agreement, error)
+	Agree(ctx context.Context, application value.ID, rows []d.Agreement) error
 	// SaveAnswers replaces one part. A part without answers is removed.
 	SaveAnswers(ctx context.Context, of d.Owner, a d.Answers, now time.Time) error
 }

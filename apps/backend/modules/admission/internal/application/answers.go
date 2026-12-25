@@ -47,9 +47,9 @@ type Given struct {
 	Hidden   []string // sensitive parts whose answers are left out
 }
 
-// given leaves out the answers of sensitive parts unless open says otherwise.
+// given takes the sections that are asked now, and leaves out the answers of sensitive parts unless open says otherwise.
 func given(sections []d.Section, answers []d.Answers, version int32, open func(part string) bool) Given {
-	out := Given{Sections: sections, Missing: d.Missing(d.AtRegistration(sections), answers), Version: version}
+	out := Given{Sections: sections, Missing: d.Missing(sections, answers), Version: version}
 	for _, x := range sections {
 		if x.Sensitive && !open(x.Key) {
 			out.Hidden = append(out.Hidden, x.Key)
@@ -62,28 +62,36 @@ func given(sections []d.Section, answers []d.Answers, version int32, open func(p
 // ApplicationAnswers reads what a family wrote (0059/FR-011). The sensitive parts come only when asked for, and each read of them is audited
 // under a name of its own.
 func (s *Service) ApplicationAnswers(ctx context.Context, id value.ID, sensitive bool) (Given, error) {
-	return s.readAnswers(ctx, id, sensitive, applicationKind, "ApplicationAnswers", s.School.Caller, func(q Session) (d.Owner, value.ID, int32, error) {
+	return s.readAnswers(ctx, id, sensitive, applicationKind, "ApplicationAnswers", s.School.Caller, func(q Session) (written, error) {
 		a, err := q.Application(ctx, id)
 		if err == nil && a.Erased {
 			err = d.ErrNotFound
 		}
-		return a.Owner(), a.Intake, a.Version, err
+		return written{a.Owner(), a.Intake, a.Version, a.Asked}, err
 	})
 }
 
 // SubmissionAnswers reads the answers of a form that a family sent, before the office takes it in.
 func (s *Service) SubmissionAnswers(ctx context.Context, id value.ID, sensitive bool) (Given, error) {
-	return s.readAnswers(ctx, id, sensitive, submissionKind, "SubmissionAnswers", s.caller, func(q Session) (d.Owner, value.ID, int32, error) {
+	return s.readAnswers(ctx, id, sensitive, submissionKind, "SubmissionAnswers", s.caller, func(q Session) (written, error) {
 		x, err := q.Submission(ctx, id)
 		if err == nil && x.Erased {
 			err = d.ErrNotFound
 		}
-		return d.Owner{Submission: &x.ID}, x.Intake, x.Version, err
+		return written{d.Owner{Submission: &x.ID}, x.Intake, x.Version, d.AtRegistration}, err
 	})
 }
 
+// written is where the answers of one child are and which questions are asked now.
+type written struct {
+	of      d.Owner
+	intake  value.ID
+	version int32
+	asked   func([]d.Section) []d.Section
+}
+
 func (s *Service) readAnswers(ctx context.Context, id value.ID, sensitive bool, kind, operation string, allowed func(context.Context) (d.Person, error),
-	find func(Session) (d.Owner, value.ID, int32, error),
+	find func(Session) (written, error),
 ) (Given, error) {
 	if _, err := allowed(ctx); err != nil {
 		return Given{}, err
@@ -97,16 +105,16 @@ func (s *Service) readAnswers(ctx context.Context, id value.ID, sensitive bool, 
 	}
 	var out Given
 	err := s.Store.Within(ctx, false, func(q Session) error {
-		of, intake, version, err := find(q)
+		w, err := find(q)
 		if err != nil {
 			return err
 		}
-		i, err := one(q.Intakes(ctx, intake, s.today()))
+		i, err := one(q.Intakes(ctx, w.intake, s.today()))
 		if err != nil {
 			return err
 		}
-		answers, err := q.Answers(ctx, of)
-		out = given(s.Sections(i), answers, version, func(string) bool { return sensitive })
+		answers, err := q.Answers(ctx, w.of)
+		out = given(w.asked(s.Sections(i)), answers, w.version, func(string) bool { return sensitive })
 		return err
 	})
 	if err != nil {
@@ -123,11 +131,16 @@ func (s *Service) SaveApplicationAnswers(ctx context.Context, id value.ID, versi
 		if !a.Live(s.today()) || a.Status == d.Enrolled {
 			return d.ErrState
 		}
+		// A family with a seat may write at the same time.
+		if err := q.HoldAnswers(ctx, a.Owner()); err != nil {
+			return err
+		}
 		answers, err := q.Answers(ctx, a.Owner())
 		if err != nil {
 			return err
 		}
-		section, old, err := partOf(s.Sections(i), answers, in.Part)
+		sections := a.Asked(s.Sections(i))
+		section, old, err := partOf(sections, answers, in.Part)
 		if err != nil {
 			return err
 		}
@@ -149,7 +162,7 @@ func (s *Service) SaveApplicationAnswers(ctx context.Context, id value.ID, versi
 		if answers, err = q.Answers(ctx, a.Owner()); err != nil {
 			return err
 		}
-		out = given(s.Sections(i), answers, version+1, func(part string) bool { return part == in.Part })
+		out = given(sections, answers, version+1, func(part string) bool { return part == in.Part })
 		return q.Record(ctx, Change{Action: "admission.application.review", Target: applicationKind, ID: a.ID, Fields: map[string]any{"part": in.Part}})
 	})
 	return out, err

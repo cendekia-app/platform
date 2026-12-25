@@ -1,4 +1,5 @@
 import {
+  agreeOwnStatements,
   answerOwnOffer,
   getAdmissionPage,
   getOwnApplication,
@@ -52,6 +53,8 @@ export const ownApplicationApi = {
     ),
   removePhoto: (code: string, document: IntakeDocumentsItem) =>
     ok<OwnApplication>(removeOwnDocument(document, holding(code))),
+  agree: (code: string, statements: number[]) =>
+    ok<OwnApplication>(agreeOwnStatements({ statements }, holding(code))),
   answer: (code: string, answer: OwnAnswerAnswer) =>
     ok<OwnApplication>(answerOwnOffer({ answer }, holding(code))),
 };

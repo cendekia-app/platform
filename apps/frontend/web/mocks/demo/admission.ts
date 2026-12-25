@@ -147,6 +147,7 @@ function applicant(
     erased: false,
     online: false,
     steps: [],
+    agreements: [],
     registeredAt: registered.at,
     consentAt: registered.at,
     registered,

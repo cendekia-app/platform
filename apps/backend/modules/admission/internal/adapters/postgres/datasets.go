@@ -38,7 +38,7 @@ FROM admission.intake WHERE unit_id = tenancy.current_unit() ORDER BY opens_on, 
 			Open: openPhone(contacts),
 			SQL: `SELECT id AS "ID pendaftar", intake_id AS "ID gelombang", number AS "Nomor", status AS "Status", child_name AS "Nama anak", gender AS "Jenis kelamin", birth_place AS "Tempat lahir", birth_date AS "Tanggal lahir", nisn AS "NISN",
  previous_school AS "Sekolah asal", guardian_name AS "Nama wali", relationship AS "Hubungan", int2send(phone_key_version) || phone_ciphertext AS "No. HP wali", documents_seen AS "Berkas yang diperiksa", score AS "Nilai seleksi", steps_settled AS "Tahap yang selesai",
- reserve_place AS "Urutan cadangan", offer_until AS "Batas daftar ulang", student_id AS "ID siswa", made_at AS "Didaftarkan pada", applied_at AS "Mendaftar online pada", erased_at AS "Data pribadi dihapus pada"
+ reserve_place AS "Urutan cadangan", offer_until AS "Batas daftar ulang", decided_on AS "Diputuskan pada", student_id AS "ID siswa", made_at AS "Didaftarkan pada", applied_at AS "Mendaftar online pada", erased_at AS "Data pribadi dihapus pada"
 FROM admission.application WHERE unit_id = tenancy.current_unit() ORDER BY intake_id, number, id`,
 		},
 		{
@@ -60,6 +60,12 @@ FROM admission.session x WHERE x.unit_id = tenancy.current_unit() ORDER BY x.day
 			Open: openNoteRow(contacts),
 			SQL: `SELECT id AS "ID hasil", application_id AS "ID pendaftar", step AS "Tahap", int2send(note_key_version) || note_ciphertext AS "Catatan", outcome AS "Pelaksanaan", mark AS "Nilai", verdict AS "Hasil", recorded_staff AS "ID pegawai", recorded_at AS "Dicatat pada", voided_at AS "Dibatalkan pada"
 FROM admission.step_result WHERE unit_id = tenancy.current_unit() ORDER BY recorded_at, id`,
+		},
+		{
+			Name: "persetujuan-daftar-ulang", Title: "Pernyataan yang disetujui wali", Tables: []string{"admission.agreement"},
+			SQL: `SELECT g.application_id AS "ID pendaftar", g.statement AS "Nomor pernyataan", i.form->'statements'->(g.statement-1)->>'title' AS "Judul", i.form->'statements'->(g.statement-1)->>'text' AS "Isi pernyataan", g.agreed_by AS "Disetujui oleh", g.agreed_at AS "Disetujui pada", g.recorded_staff AS "ID pegawai yang mencatat"
+FROM admission.agreement g JOIN admission.application a ON (a.unit_id, a.id) = (g.unit_id, g.application_id) JOIN admission.intake i ON (i.unit_id, i.id) = (a.unit_id, a.intake_id)
+WHERE g.unit_id = tenancy.current_unit() ORDER BY 1, 2`,
 		},
 		{
 			Name: "halaman-pendaftaran", Title: "Halaman pendaftaran online", Tables: []string{"admission.portal"},
@@ -137,6 +143,9 @@ func openFormRow(_ context.Context, row []any) error {
 	}
 	for _, name := range f.OwnPapers {
 		lines = append(lines, "Berkas: "+name)
+	}
+	for _, s := range f.Statements {
+		lines = append(lines, "Pernyataan: "+s.Title+". "+s.Text)
 	}
 	row[formCell] = strings.Join(lines, "\n")
 	return nil

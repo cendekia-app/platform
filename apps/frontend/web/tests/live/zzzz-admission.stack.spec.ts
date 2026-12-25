@@ -44,6 +44,9 @@ for (const [index, width] of [360, 1280].entries()) {
     await shot(operator, width, "1b-pertanyaan-sekolah");
     await form.getByRole("button", { name: /^Dokumen/ }).click();
     await shot(operator, width, "1c-dokumen");
+    await form.getByRole("button", { name: /^Pernyataan wali/ }).click();
+    await expect(form.getByLabel("Isi pernyataan").first()).toHaveValue(/tata tertib|berkas/);
+    await shot(operator, width, "1e-pernyataan");
     await form.getByRole("button", { name: "Lanjut" }).click();
     await today(operator, "Hari pertama");
     await today(operator, "Hari terakhir");
@@ -152,8 +155,9 @@ for (const [index, width] of [360, 1280].entries()) {
     await expect(operator.getByText(`Kursi ditawarkan ke ${third}`)).toBeVisible();
     for (const name of [pupil.fullName, third]) {
       await row(operator, name).click();
-      await form.getByRole("button", { name: "Catat daftar ulang" }).click();
-      await expect(form.getByText("Sudah daftar ulang").first()).toBeVisible();
+      await form.getByRole("button", { name: "Catat kursi diambil" }).click();
+      await expect(form.getByText("Kursi diambil").first()).toBeVisible();
+      if (name === third) await reRegister(operator, width);
       await operator.keyboard.press("Escape");
       await expect(form).toHaveCount(0);
     }
@@ -161,6 +165,8 @@ for (const [index, width] of [360, 1280].entries()) {
 
     // One becomes a student at once; the other waits until the operator says it is another child.
     await button(operator, "Jadikan murid").click();
+    await expect(form.getByText(/belum lengkap/)).toHaveCount(2);
+    await shot(operator, width, "6c-jadikan-murid");
     await form.getByRole("button", { name: "Jadikan 2 murid" }).click();
     await expect(form.getByRole("alert")).toHaveText(/Sudah ada murid dengan nama/);
     await shot(operator, width, "7-mirip");
@@ -183,6 +189,23 @@ for (const [index, width] of [360, 1280].entries()) {
     expect(refused.status()).toBe(403);
     for (const page of [operator, principal, teller]) await page.context().close();
   });
+}
+
+/** The guardian brings the photo and agrees to the statements at the counter. One question stays open. */
+async function reRegister(page: Page, width: number) {
+  const form = page.getByRole("dialog");
+  await expect(form.getByText("4 belum lengkap")).toBeVisible();
+  await shot(page, width, "6a-kursi-diambil");
+  await form.getByRole("button", { name: "Catat daftar ulang" }).click();
+  await form.getByRole("checkbox", { name: "Pas foto" }).click();
+  await form.getByRole("checkbox", { name: "Data dan berkas benar" }).click();
+  await form.getByRole("checkbox", { name: "Tata tertib sekolah" }).click();
+  await expect(form.getByLabel("Nama wali yang menyetujui")).toHaveValue("Wali Contoh");
+  await shot(page, width, "6b-daftar-ulang-loket");
+  await form.getByRole("button", { name: "Simpan" }).click();
+  await expect(form.getByText("1 belum lengkap")).toBeVisible();
+  await expect(form.getByText(/^Disetujui Wali Contoh/)).toHaveCount(2);
+  await expect(form.getByRole("button", { name: "Cetak surat hasil" })).toBeVisible();
 }
 
 const as = (browser: Browser, role: Role, width: number) => asRole(browser, role, { width });

@@ -18,7 +18,15 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
 import { text } from "../model/form";
-import { amount, draftOf, type FormDraft, formGap, paperNames, planOf } from "../model/form-plan";
+import {
+  amount,
+  draftOf,
+  type FormDraft,
+  formGap,
+  paperNames,
+  statementTitles,
+  planOf,
+} from "../model/form-plan";
 import { orders } from "../model/intake";
 import { stepNames, stepsFor } from "../model/steps";
 import { FormBuilder } from "./form-builder";
@@ -330,6 +338,7 @@ function formReview(draft: FormDraft) {
     { label: m.adm_form_questions(), value: amount([...draft.asks, ...draft.questions]) },
     { label: m.adm_documents(), value: papers(documents) },
     { label: m.adm_documents_later(), value: papers(laterDocuments) },
+    { label: m.adm_statements(), value: statementTitles(form.statements) },
   ];
 }
 

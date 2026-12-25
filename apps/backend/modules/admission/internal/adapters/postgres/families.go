@@ -201,16 +201,25 @@ func (f Families) readOwn(ctx context.Context, tx pgx.Tx) (a.Own, error) {
 	if out.Intake, err = pgx.CollectExactlyOneRow(rows, scanOwnIntake); err != nil {
 		return out, failed("read wave", err)
 	}
-	if out.Answers, err = readAnswers(inUnit(ctx, out.Portal.Unit), tx, f.Store, d.Owner{Submission: &out.Submission.ID}); err != nil {
+	of := d.Owner{Submission: &out.Submission.ID}
+	if err := holdAnswers(ctx, tx, of); err != nil {
+		return out, err
+	}
+	if out.Answers, err = readAnswers(inUnit(ctx, out.Portal.Unit), tx, f.Store, of); err != nil {
 		return out, err
 	}
 	if out.Submission.Application == nil {
 		return out, nil
 	}
 	x := d.Application{}
-	if err := tx.QueryRow(ctx, `SELECT id,number,status,offer_until,reserve_place,steps_settled FROM admission.application`).Scan(&x.ID, &x.Number, &x.Status, &x.OfferUntil, &x.ReservePlace, &x.Settled); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT id,number,status,offer_until,reserve_place,steps_settled,decided_on FROM admission.application`).Scan(&x.ID, &x.Number, &x.Status, &x.OfferUntil, &x.ReservePlace, &x.Settled, &x.DecidedOn); err != nil {
 		return out, failed("read outcome", err)
 	}
+	agreed, err := readAgreements(ctx, tx, []value.ID{x.ID})
+	if err != nil {
+		return out, err
+	}
+	x.Agreed = agreed[x.ID]
 	out.Sittings, x.Sittings, err = ownSittings(ctx, tx)
 	out.Application = &x
 	return out, err

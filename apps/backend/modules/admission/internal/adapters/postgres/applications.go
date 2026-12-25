@@ -14,7 +14,7 @@ import (
 
 // An erased application has no details, only its number, dates and outcome.
 const applications = `SELECT a.id,a.intake_id,a.number,a.status,coalesce(a.child_name,''),coalesce(a.gender,''),a.birth_date,coalesce(a.birth_place,''),coalesce(a.nisn,''),
- coalesce(a.previous_school,''),coalesce(a.guardian_name,''),coalesce(a.relationship,''),a.consent_at,a.documents_seen,a.steps_settled,a.score,a.reserve_place,a.offer_until,a.student_id,a.version,
+ coalesce(a.previous_school,''),coalesce(a.guardian_name,''),coalesce(a.relationship,''),a.consent_at,a.documents_seen,a.steps_settled,a.score,a.reserve_place,a.offer_until,a.decided_on,a.student_id,a.version,
  a.made_by,a.made_staff,a.made_at,a.applied_at,a.erased_at IS NOT NULL,
  (SELECT s.id FROM admission.submission s WHERE (s.unit_id,s.application_id)=(a.unit_id,a.id)) FROM admission.application a WHERE a.unit_id=` + readable
 
@@ -22,7 +22,7 @@ func scanApplication(row pgx.CollectableRow) (d.Application, error) {
 	var x d.Application
 	var born *value.Date
 	err := row.Scan(&x.ID, &x.Intake, &x.Number, &x.Status, &x.Child.Name, &x.Child.Gender, &born, &x.Child.BirthPlace, &x.Child.NISN,
-		&x.Child.From, &x.Guardian.Name, &x.Guardian.Relationship, &x.ConsentAt, &x.Seen, &x.Settled, &x.Score, &x.ReservePlace, &x.OfferUntil, &x.Student, &x.Version,
+		&x.Child.From, &x.Guardian.Name, &x.Guardian.Relationship, &x.ConsentAt, &x.Seen, &x.Settled, &x.Score, &x.ReservePlace, &x.OfferUntil, &x.DecidedOn, &x.Student, &x.Version,
 		&x.Made.Account, &x.Made.Staff, &x.Made.At, &x.Applied, &x.Erased, &x.Submission)
 	if born != nil {
 		x.Child.BirthDate = *born
@@ -141,8 +141,8 @@ func (s session) Touch(ctx context.Context, id value.ID) error {
 }
 
 func (s session) Move(ctx context.Context, x d.Application, e d.Event) error {
-	if err := s.exec(ctx, "move application", `UPDATE admission.application SET status=$2,reserve_place=$3,offer_until=$4,student_id=$5,version=version+1
- WHERE unit_id=tenancy.current_unit() AND id=$1`, x.ID, x.Status, x.ReservePlace, x.OfferUntil, x.Student); err != nil {
+	if err := s.exec(ctx, "move application", `UPDATE admission.application SET status=$2,reserve_place=$3,offer_until=$4,student_id=$5,decided_on=$6,version=version+1
+ WHERE unit_id=tenancy.current_unit() AND id=$1`, x.ID, x.Status, x.ReservePlace, x.OfferUntil, x.Student, x.DecidedOn); err != nil {
 		return err
 	}
 	return s.exec(ctx, "record application event", `INSERT INTO admission.application_event(id,application_id,from_status,to_status,actor_id,actor_staff,reason,at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,

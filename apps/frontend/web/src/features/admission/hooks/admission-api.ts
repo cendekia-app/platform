@@ -16,6 +16,7 @@ import {
   offerNextReserve,
   openIntake,
   proposeSelection,
+  recordReRegistration,
   rejectSelection,
   saveApplicationAnswers,
   updateApplication,
@@ -27,6 +28,7 @@ import {
   type ApplicationForm,
   type ApplicationPage,
   type ApplicationRow,
+  type DeskReRegistration,
   type FormAnswers,
   type FormCatalogue,
   type Intake,
@@ -130,6 +132,9 @@ export const admissionApi = {
   ) => ok<FormAnswers>(saveApplicationAnswers(row.id, part, body, at(unit, row))),
   accept: (unit: string, row: Application) =>
     ok<Application>(acceptApplication(row.id, at(unit, row))),
+  /** The papers and statements of a child who has the seat. */
+  reRegister: (unit: string, row: Application, body: DeskReRegistration) =>
+    ok<Application>(recordReRegistration(row.id, body, at(unit, row))),
   withdraw: (unit: string, row: Application, reason: string) =>
     ok<Application>(withdrawApplication(row.id, { reason }, at(unit, row))),
   decline: (unit: string, row: Application, reason: string) =>

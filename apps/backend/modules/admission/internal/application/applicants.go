@@ -48,8 +48,10 @@ func (s *Service) Applications(ctx context.Context, f Filter) ([]d.Application, 
 		if i, err = one(q.Intakes(ctx, f.Intake, f.Today)); err != nil {
 			return err
 		}
-		out, err = q.Applications(ctx, f)
-		return err
+		if out, err = q.Applications(ctx, f); err != nil {
+			return err
+		}
+		return s.countOpen(ctx, q, i, out)
 	})
 	if err != nil {
 		return nil, i, err
@@ -80,7 +82,10 @@ func (s *Service) Application(ctx context.Context, id value.ID) (d.Application, 
 		if a, err = q.Application(ctx, id); err != nil {
 			return err
 		}
-		i, err = one(q.Intakes(ctx, a.Intake, s.today()))
+		if i, err = one(q.Intakes(ctx, a.Intake, s.today())); err != nil {
+			return err
+		}
+		a, err = s.withOpen(ctx, q, i, a)
 		return err
 	})
 	if err != nil {
@@ -200,7 +205,10 @@ func (s *Service) editAs(ctx context.Context, by d.Person, id value.ID, version 
 		if i, err = one(q.Intakes(ctx, a.Intake, s.today())); err != nil {
 			return err
 		}
-		a, err = q.Application(ctx, id)
+		if a, err = q.Application(ctx, id); err != nil {
+			return err
+		}
+		a, err = s.withOpen(ctx, q, i, a)
 		return err
 	})
 	return a, i, err

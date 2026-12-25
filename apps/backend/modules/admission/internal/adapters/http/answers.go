@@ -30,9 +30,10 @@ type SchoolQuestion struct {
 }
 
 type FormPlan struct {
-	Asks      []AskedField     `json:"asks" maxItems:"200"`
-	Questions []SchoolQuestion `json:"questions" maxItems:"20"`
-	OwnPapers []string         `json:"ownPapers" maxItems:"5" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Papers the school names itself. A wave asks for them as own_a, own_b and so on."`
+	Asks       []AskedField     `json:"asks" maxItems:"200"`
+	Questions  []SchoolQuestion `json:"questions" maxItems:"20"`
+	OwnPapers  []string         `json:"ownPapers" maxItems:"5" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Papers the school names itself. A wave asks for them as own_a, own_b and so on."`
+	Statements []FormStatement  `json:"statements,omitempty" maxItems:"8" doc:"What the guardian agrees to when the child takes the seat. The first one is statement 1."`
 }
 
 type FormOption struct {
@@ -73,7 +74,7 @@ type FormSection struct {
 // FormAnswers is the whole form of one child.
 type FormAnswers struct {
 	Sections []FormSection `json:"sections" maxItems:"20"`
-	Missing  []string      `json:"missing" maxItems:"400" maxLength:"80" pattern:"^[a-z_]+\\.[a-z0-9_]+$" doc:"Required questions of registration without an answer, as part.field."`
+	Missing  []string      `json:"missing" maxItems:"400" maxLength:"80" pattern:"^[a-z_]+\\.[a-z0-9_]+$" doc:"Required questions without an answer, of those asked now, as part.field."`
 	Version  int32         `json:"version" minimum:"1" maximum:"2147483647" doc:"Of the application or the online form."`
 }
 
@@ -182,6 +183,9 @@ func (p *FormPlan) domain() domain.Form {
 		return domain.Form{}
 	}
 	out := domain.Form{OwnPapers: p.OwnPapers, Asks: make([]domain.Ask, len(p.Asks)), Questions: make([]domain.Question, len(p.Questions))}
+	for _, s := range p.Statements {
+		out.Statements = append(out.Statements, domain.Statement(s))
+	}
 	for n, a := range p.Asks {
 		out.Asks[n] = domain.Ask(a)
 	}
@@ -195,6 +199,9 @@ func formBody(f domain.Form) FormPlan {
 	out := FormPlan{OwnPapers: append([]string{}, f.OwnPapers...), Asks: make([]AskedField, len(f.Asks)), Questions: make([]SchoolQuestion, len(f.Questions))}
 	for n, a := range f.Asks {
 		out.Asks[n] = AskedField(a)
+	}
+	for _, s := range f.Statements {
+		out.Statements = append(out.Statements, FormStatement(s))
 	}
 	for n, q := range f.Questions {
 		out.Questions[n] = SchoolQuestion{Kind: string(q.Kind), Label: q.Label, Choices: q.Choices, Later: q.Later, Required: q.Required}

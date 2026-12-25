@@ -29,18 +29,25 @@ test("each state allows its own steps", () => {
     expect(names(over)).toEqual([]);
 });
 
-test("missing photos are counted against what the wave asks for", () => {
-  const wave: OwnApplication["wave"] = {
-    id: "w",
-    name: "Gelombang 1",
-    gradeLevel: "Kelas 1",
-    schoolYear: "2027/2028",
-    endsOn: "2027-02-28",
-    documents: ["family_card", "birth_certificate"],
-    steps: [],
-    ownPapers: [],
-    language: "id",
-  };
-  expect(missingPhotos({ wave, photos: ["family_card"] })).toBe(1);
-  expect(missingPhotos({ wave, photos: ["family_card", "birth_certificate"] })).toBe(0);
+test("a family with a seat reads what is still asked", () => {
+  const later = (agreedAt?: string) => ({
+    sections: [],
+    missing: [],
+    statements: [
+      { number: 1, title: "Tata tertib", text: "Isi", ...(agreedAt ? { agreedAt } : {}) },
+    ],
+  });
+  const text = (own: Pick<OwnApplication, "later">) =>
+    standingOf({ state: "accepted", ...own }).text;
+  expect(text({ later: later() })).toContain("Lengkapi daftar ulang di bawah");
+  expect(
+    text({ later: { ...later("2027-03-01T03:00:00Z"), missing: ["child.nickname"] } }),
+  ).toContain("Lengkapi daftar ulang di bawah");
+  expect(text({ later: later("2027-03-01T03:00:00Z") })).toContain("Tunjukkan dokumen asli");
+  expect(text({})).toContain("kode pendaftaran");
+});
+
+test("missing photos are counted against what is asked", () => {
+  expect(missingPhotos(["family_card", "birth_certificate"], ["family_card"])).toBe(1);
+  expect(missingPhotos(["family_card"], ["family_card", "birth_certificate"])).toBe(0);
 });

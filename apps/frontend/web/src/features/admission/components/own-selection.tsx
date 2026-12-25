@@ -12,7 +12,7 @@ import { FormError } from "~/api/errors";
 import { FormDialog } from "~/components/forms/form-sheet";
 
 import { stepsApi } from "../hooks/steps-api";
-import { waveName } from "../model/intake";
+import { ownApplicant } from "../model/applicant-facts";
 import { sessionTime, stepName } from "../model/steps";
 import { PrintCard } from "./participant-card";
 
@@ -27,7 +27,8 @@ export function OwnSelection({
   onChanged: (next: OwnApplication) => void;
 }) {
   const [picking, pick] = useState<OwnStep>();
-  const { child, wave, number, steps } = own;
+  const { number, steps } = own;
+  const applicant = ownApplicant(own);
   return (
     <section className="flex min-w-0 flex-col gap-3">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
@@ -39,21 +40,7 @@ export function OwnSelection({
             </p>
           )}
         </div>
-        <PrintCard
-          participant={
-            number === undefined
-              ? undefined
-              : {
-                  school: { name: own.schoolName, number: "", address: "" },
-                  number,
-                  name: child.name,
-                  birthDate: child.birthDate,
-                  wave: waveName(wave),
-                  grade: wave.gradeLevel,
-                  steps,
-                }
-          }
-        />
+        {applicant && <PrintCard {...applicant} steps={steps} />}
       </div>
       <ul className="divide-y rounded-lg border text-sm">
         {steps.map((step) => {

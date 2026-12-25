@@ -110,7 +110,14 @@ export function EnrolSheet({
                           disabled={twin && !sure.has(row.id)}
                           onCheckedChange={(on) => toggle(row.id, on === true)}
                         />
-                        <span className="min-w-0 flex-1 truncate font-medium">{row.name}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{row.name}</span>
+                          {!!row.unfinished && (
+                            <span className="block text-warning-ink">
+                              {m.adm_reregister_open({ count: row.unfinished })}
+                            </span>
+                          )}
+                        </span>
                         <span className="shrink-0 text-muted-foreground tabular">
                           {row.birthDate && day(row.birthDate)}
                         </span>

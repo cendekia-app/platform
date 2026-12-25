@@ -18,15 +18,18 @@ import { admissionCode, followLink } from "~/lib/admission-paths";
 import { ownMoves, standingOf } from "~/lib/admission-standing";
 
 import { ownApplicationApi } from "../hooks/own-application-api";
+import { ownApplicant } from "../model/applicant-facts";
 import { familyFacts } from "../model/family-facts";
 import { familyForm } from "../model/form";
 import { waveName } from "../model/intake";
 import { AskDialog } from "./ask-dialog";
 import { FamilyFields } from "./family-fields";
+import { OwnReRegistration } from "./own-re-registration";
 import { OwnSelection } from "./own-selection";
 import { OwnSteps } from "./own-steps";
 import { PhotoList } from "./photo-list";
 import { PublicFailure, PublicPage } from "./public-page";
+import { PrintLetter } from "./result-letter";
 
 const ownKey = ["admission", "own"];
 
@@ -123,6 +126,7 @@ function Followed({ code, own, onChanged, onLeave }: Followable & { onLeave: () 
   const standing = standingOf(own);
   const moves = ownMoves(own);
   const { wave } = own;
+  const applicant = ownApplicant(own);
   return (
     <PublicPage
       title={own.child.name}
@@ -131,11 +135,24 @@ function Followed({ code, own, onChanged, onLeave }: Followable & { onLeave: () 
       <section className="flex flex-col items-start gap-3 rounded-xl bg-subtle p-4">
         <Badge tone={standing.tone}>{standing.title}</Badge>
         {standing.text && <p className="text-sm wrap-anywhere">{standing.text}</p>}
-        {moves.accept && (
-          <Button variant="primary" loading={accept.busy} onClick={() => accept.run()}>
-            {m.apply_take_seat()}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {moves.accept && (
+            <Button variant="primary" loading={accept.busy} onClick={() => accept.run()}>
+              {m.apply_take_seat()}
+            </Button>
+          )}
+          {applicant && (
+            <PrintLetter
+              {...applicant}
+              status={own.state}
+              decidedOn={own.decidedOn}
+              offerUntil={own.offerUntil}
+              reservePlace={own.reservePlace}
+              papers={wave.laterDocuments}
+              ownPapers={wave.ownPapers}
+            />
+          )}
+        </div>
         {own.state === "returned" && (
           <p className="text-sm text-muted-foreground">{m.apply_returned_about()}</p>
         )}
@@ -154,7 +171,10 @@ function Followed({ code, own, onChanged, onLeave }: Followable & { onLeave: () 
             <OwnSelection code={code} own={own} onChanged={onChanged} />
           )}
           {moves.correct && wave.documents.length > 0 && (
-            <PhotoList code={code} own={own} onChanged={onChanged} />
+            <PhotoList code={code} own={own} documents={wave.documents} onChanged={onChanged} />
+          )}
+          {own.later && (
+            <OwnReRegistration code={code} own={own} later={own.later} onChanged={onChanged} />
           )}
           <section className="flex min-w-0 flex-col gap-1">
             <div className="flex items-center justify-between gap-4">

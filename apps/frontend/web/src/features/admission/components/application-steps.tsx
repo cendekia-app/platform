@@ -5,7 +5,8 @@ import { Button } from "@cendekia/ui/components/button";
 
 import { useLetterhead } from "~/hooks/use-letterhead";
 
-import { movesOf, waveName, type Access } from "../model/intake";
+import { deskApplicant } from "../model/applicant-facts";
+import { movesOf, type Access } from "../model/intake";
 import { resultOf, sessionTime, stepName } from "../model/steps";
 import { PrintCard } from "./participant-card";
 
@@ -31,20 +32,8 @@ export function ApplicationSteps({
     <section>
       <div className="mb-2 flex min-h-9 flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{m.adm_steps()}</h3>
-        {open && (
-          <PrintCard
-            participant={
-              school && {
-                school,
-                number: row.number,
-                name: row.name,
-                birthDate: row.birthDate,
-                wave: waveName(wave),
-                grade: wave.gradeLevelName,
-                steps: row.steps,
-              }
-            }
-          />
+        {open && school && (
+          <PrintCard {...deskApplicant(row, wave)} school={school} steps={row.steps} />
         )}
       </div>
       <ul className="divide-y rounded-lg border text-sm">

@@ -117,13 +117,14 @@ type ApplicationRow struct {
 	BirthDate     *value.Date `json:"birthDate,omitempty" format:"date" maxLength:"10"`
 	Status        string      `json:"status" enum:"registered,offered,reserve,accepted,enrolled,declined,withdrawn,expired" maxLength:"10"`
 	Ready         bool        `json:"ready"`
-	DocumentsSeen int         `json:"documentsSeen" minimum:"0" maximum:"22"`
+	DocumentsSeen int         `json:"documentsSeen" minimum:"0" maximum:"22" doc:"Of the papers asked at registration."`
 	Score         *float64    `json:"score,omitempty" minimum:"0" maximum:"100"`
 	ReservePlace  *int32      `json:"reservePlace,omitempty" minimum:"1" maximum:"100000"`
 	OfferUntil    *value.Date `json:"offerUntil,omitempty" format:"date" maxLength:"10"`
 	RegisteredAt  time.Time   `json:"registeredAt" format:"date-time"`
 	Online        bool        `json:"online" doc:"The family applied online."`
 	StudentID     *value.ID   `json:"studentId,omitempty" format:"uuid" maxLength:"36"`
+	Unfinished    *int        `json:"unfinished,omitempty" minimum:"0" maximum:"400" doc:"Answers, papers and statements that a child with a seat still owes. Only for accepted."`
 	Erased        bool        `json:"erased"`
 	Version       int32       `json:"version" minimum:"1" maximum:"2147483647"`
 }
@@ -150,6 +151,8 @@ type Application struct {
 	Registered Handled            `json:"registered"`
 	History    []ApplicationEvent `json:"history" maxItems:"50"`
 	Steps      []StepProgress     `json:"steps" maxItems:"7"`
+	DecidedOn  *value.Date        `json:"decidedOn,omitempty" format:"date" maxLength:"10" doc:"The day of the letter."`
+	Agreements []GivenAgreement   `json:"agreements" maxItems:"8" doc:"The statements a guardian agreed to. Only for accepted."`
 }
 
 type SelectionRow struct {
@@ -297,8 +300,8 @@ func points(score *int32) *float64 {
 
 func rowBody(a domain.Application, i domain.Intake, today value.Date) ApplicationRow {
 	out := ApplicationRow{
-		ID: a.ID, Number: a.Number, Name: a.Child.Name, Status: string(a.StatusOn(today)), Ready: a.Ready(i), DocumentsSeen: len(a.Seen), Score: points(a.Score),
-		ReservePlace: a.ReservePlace, OfferUntil: a.OfferUntil, RegisteredAt: a.AppliedAt(), Online: a.Applied != nil, StudentID: a.Student, Erased: a.Erased, Version: a.Version,
+		ID: a.ID, Number: a.Number, Name: a.Child.Name, Status: string(a.StatusOn(today)), Ready: a.Ready(i), DocumentsSeen: a.SeenOf(i.Documents), Score: points(a.Score),
+		ReservePlace: a.ReservePlace, OfferUntil: a.OfferUntil, RegisteredAt: a.AppliedAt(), Online: a.Applied != nil, StudentID: a.Student, Unfinished: a.Open, Erased: a.Erased, Version: a.Version,
 	}
 	if !a.Child.BirthDate.IsZero() {
 		out.BirthDate = &a.Child.BirthDate
@@ -325,6 +328,7 @@ func (g ApplicantGuardian) domain() domain.Guardian {
 func applicationBody(a domain.Application, i domain.Intake, today value.Date, s staff) Application {
 	out := Application{
 		ApplicationRow: rowBody(a, i, today), IntakeID: a.Intake, Seen: a.Seen, ConsentAt: a.ConsentAt, Registered: s.did(a.Made), History: make([]ApplicationEvent, len(a.History)), Steps: progressBody(a, i, s),
+		DecidedOn: a.DecidedOn, Agreements: agreementBodies(a.Agreed, s),
 	}
 	if !a.Erased {
 		out.Child, out.Guardian = childBody(a.Child), guardianBody(a.Guardian)

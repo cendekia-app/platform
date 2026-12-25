@@ -53,7 +53,10 @@ export function ApplicantsCard({
       <NameCell
         key="name"
         name={row.erased ? m.adm_erased() : row.name}
-        tags={[m.adm_number({ number: row.number })]}
+        tags={[
+          m.adm_number({ number: row.number }),
+          ...(row.unfinished ? [m.adm_reregister_open({ count: row.unfinished })] : []),
+        ]}
       />,
       row.birthDate ? day(row.birthDate) : "-",
       ...(wave.documents.length

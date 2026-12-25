@@ -13,7 +13,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
-import { CheckIcon, MinusIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -23,19 +22,24 @@ import { ListState } from "~/components/directory/directory-card";
 import { Facts, type Fact } from "~/components/display/fact-list";
 import { Failure, FormDialog } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
+import { useLetterhead } from "~/hooks/use-letterhead";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
 import { stepsApi } from "../hooks/steps-api";
+import { deskApplicant } from "../model/applicant-facts";
 import { familyFacts } from "../model/family-facts";
 import { applicationForm, text } from "../model/form";
-import { day, paperName, movesOf, pastState, stateOf, type Access } from "../model/intake";
+import { day, movesOf, pastState, stateOf, type Access } from "../model/intake";
 import { stepName } from "../model/steps";
 import { ApplicationFields } from "./application-fields";
 import { ApplicationSteps, type StepMove } from "./application-steps";
 import { AskDialog } from "./ask-dialog";
 import { FormAnswersList } from "./form-answers";
+import { ReRegisterDialog, ReRegistration } from "./re-registration";
 import { ResultDialog } from "./result-dialog";
+import { PrintLetter } from "./result-letter";
+import { SeenPapers } from "./seen-papers";
 
 type Props = {
   unit: string;
@@ -55,7 +59,7 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
     queryFn: () => admissionApi.application(unit, id),
     gcTime: 0,
   });
-  const [asking, ask] = useState<"edit" | "withdraw" | "decline" | StepMove>();
+  const [asking, ask] = useState<"edit" | "withdraw" | "decline" | "re-register" | StepMove>();
   const saved = (message: string) => (next: Application) => {
     ask(undefined);
     toast.success(message);
@@ -79,6 +83,14 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
   if (row && asking === "edit")
     return (
       <EditSheet unit={unit} wave={wave} row={row} onSaved={saved(m.adm_saved())} onClose={back} />
+    );
+  if (row && asking === "re-register")
+    return (
+      <ReRegisterDialog
+        {...{ unit, wave, row }}
+        onSaved={saved(m.adm_reregister_saved())}
+        onClose={back}
+      />
     );
   if (row && typeof asking === "object")
     return <StepDialog {...{ unit, row }} {...asking} onSaved={saved} onClose={back} />;
@@ -170,8 +182,9 @@ function Details({
   row: Application;
   can: Access;
   onSaved: () => void;
-  onMove: (move: StepMove) => void;
+  onMove: (move: "re-register" | StepMove) => void;
 }) {
+  const school = useLetterhead(unit).data;
   const timeZone = asTimeZone(useQuery(unitZoneQuery(unit)).data);
   const when = (at: string) => formatDateTime(new Date(at), { timeZone });
   const state = stateOf(row);
@@ -191,7 +204,29 @@ function Details({
   ].toReversed();
   return (
     <div className="flex flex-col gap-6">
-      <Facts items={items} />
+      <div className="flex flex-col items-start gap-3">
+        <Facts className="w-full" items={items} />
+        {school && !row.erased && (
+          <PrintLetter
+            signed
+            {...deskApplicant(row, wave)}
+            school={school}
+            status={row.status}
+            decidedOn={row.decidedOn}
+            offerUntil={row.offerUntil}
+            reservePlace={row.reservePlace}
+            papers={wave.laterDocuments ?? []}
+            ownPapers={wave.form?.ownPapers}
+          />
+        )}
+      </div>
+      {["accepted", "enrolled"].includes(row.status) && !row.erased && (
+        <ReRegistration
+          wave={wave}
+          row={row}
+          onNote={movesOf(row, can).reRegister ? () => onMove("re-register") : undefined}
+        />
+      )}
       {!row.erased && (
         <FormAnswersList
           {...{ unit, can, onSaved }}
@@ -203,15 +238,7 @@ function Details({
       {wave.documents.length > 0 && !row.erased && (
         <section>
           <h3 className="mb-2 text-sm font-medium">{m.adm_documents_seen()}</h3>
-          <ul className="divide-y rounded-lg border text-sm">
-            {wave.documents.map((key) => (
-              <DocumentRow
-                key={key}
-                name={paperName(key, wave.form?.ownPapers)}
-                seen={row.seen.includes(key)}
-              />
-            ))}
-          </ul>
+          <SeenPapers papers={wave.documents} wave={wave} row={row} />
         </section>
       )}
       {row.steps.length > 0 && !row.erased && (
@@ -234,24 +261,6 @@ function Details({
         </ol>
       </section>
     </div>
-  );
-}
-
-function DocumentRow({ name, seen }: { name: string; seen: boolean }) {
-  return (
-    <li className="flex min-h-11 items-center justify-between gap-4 px-4 py-2.5">
-      <span>{name}</span>
-      <span
-        className={
-          seen
-            ? "flex items-center gap-1.5 [&_svg]:text-success"
-            : "flex items-center gap-1.5 text-warning-ink"
-        }
-      >
-        {seen ? <CheckIcon aria-hidden /> : <MinusIcon aria-hidden />}
-        {seen ? m.adm_seen() : m.adm_not_seen()}
-      </span>
-    </li>
   );
 }
 

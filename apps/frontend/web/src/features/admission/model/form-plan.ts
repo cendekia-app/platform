@@ -3,6 +3,7 @@ import type {
   FormCatalogue,
   FormPlan,
   FormSection,
+  FormStatement,
   Intake,
   IntakeDocumentsItem,
   SchoolQuestion,
@@ -24,6 +25,8 @@ export type FormDraft = {
   questions: (SchoolQuestion & { id: string })[];
   papers: Partial<Record<Paper, "now" | "later">>;
   ownPapers: OwnPaper[];
+  /** What the guardian agrees to when the child takes the seat. */
+  statements: (FormStatement & { id: string })[];
   steps: readonly SelectionStep[];
 };
 type Source = {
@@ -37,6 +40,7 @@ type Source = {
 const places = ["own_a", "own_b", "own_c", "own_d", "own_e"] as const;
 export const mostOwnPapers = places.length;
 export const mostQuestions = 20;
+export const mostStatements = 8;
 const none: FormPlan = { asks: [], questions: [], ownPapers: [] };
 
 /** A preset or the form of another wave, ready to change. */
@@ -54,6 +58,7 @@ export function draftOf({
     asks: form.asks,
     questions: form.questions.map((question) => ({ ...question, id: crypto.randomUUID() })),
     papers,
+    statements: (form.statements ?? []).map((one) => ({ ...one, id: crypto.randomUUID() })),
     steps: steps.map((step) => (typeof step === "string" ? { kind: step } : step)),
     ownPapers: form.ownPapers.map((name, at) => ({
       id: crypto.randomUUID(),
@@ -66,7 +71,7 @@ export function draftOf({
 const lines = (choices: readonly string[] = []) => choices.map((c) => c.trim()).filter(Boolean);
 
 /** The draft as the server takes it. */
-export function planOf({ asks, questions, papers, ownPapers }: FormDraft) {
+export function planOf({ asks, questions, papers, ownPapers, statements }: FormDraft) {
   const at = (when: "now" | "later"): IntakeDocumentsItem[] => [
     ...paperKeys.filter((key) => papers[key] === when),
     ...places.filter((_, n) => ownPapers[n]?.when === when),
@@ -82,6 +87,7 @@ export function planOf({ asks, questions, papers, ownPapers }: FormDraft) {
         ...(required ? { required } : {}),
       })),
       ownPapers: ownPapers.map(({ name }) => name.trim()),
+      statements: statements.map(({ title, text }) => ({ title: title.trim(), text: text.trim() })),
     },
     documents: at("now"),
     laterDocuments: at("later"),
@@ -120,13 +126,15 @@ export function amount(rows: readonly { later?: boolean }[]) {
 }
 
 /** The first thing the server would refuse, in words the operator can act on. */
-export function formGap({ questions, ownPapers }: FormDraft): string | undefined {
+export function formGap({ questions, ownPapers, statements }: FormDraft): string | undefined {
   if (questions.some(({ label }) => !label.trim())) return m.adm_question_unnamed();
   const open = questions.find(
     ({ kind, choices }) => kind === "choice" && new Set(lines(choices)).size < 2,
   );
   if (open) return m.adm_question_choices_few({ question: open.label });
   if (ownPapers.some(({ name }) => !name.trim())) return m.adm_paper_unnamed();
+  if (statements.some(({ title, text }) => !title.trim() || !text.trim()))
+    return m.adm_statement_empty();
   return undefined;
 }
 
@@ -157,6 +165,9 @@ export const paperNames = (
   keys: readonly IntakeDocumentsItem[],
   ownPapers: readonly string[] | undefined,
 ) => keys.map((key) => paperName(key, ownPapers)).join(", ");
+
+export const statementTitles = (statements: readonly FormStatement[] = []) =>
+  statements.map(({ title }) => title).join(", ") || m.adm_form_none_asked();
 
 const presets: Record<FormCatalogue["presets"][number]["key"], () => string> = {
   preschool: m.adm_preset_preschool,

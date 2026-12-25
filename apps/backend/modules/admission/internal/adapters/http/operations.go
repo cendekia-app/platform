@@ -31,6 +31,9 @@ func (h Handler) application(ctx context.Context, a domain.Application, i domain
 	for n := range a.Results {
 		people = append(people, &a.Results[n].By)
 	}
+	for n := range a.Agreed {
+		people = append(people, &a.Agreed[n].By)
+	}
 	s, err := h.staff(ctx, people...)
 	if err != nil {
 		return nil, problem(err)

@@ -180,6 +180,12 @@ components:
       additionalProperties: false
       description: One application with its history.
       properties:
+        agreements:
+          description: The statements a guardian agreed to. Only for accepted.
+          items:
+            $ref: "#/components/schemas/GivenAgreement"
+          maxItems: 8
+          type: array
         birthDate:
           format: date
           maxLength: 10
@@ -189,7 +195,13 @@ components:
         consentAt:
           format: date-time
           type: string
+        decidedOn:
+          description: The day of the letter.
+          format: date
+          maxLength: 10
+          type: string
         documentsSeen:
+          description: Of the papers asked at registration.
           format: int64
           maximum: 22
           minimum: 0
@@ -294,6 +306,12 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        unfinished:
+          description: Answers, papers and statements that a child with a seat still owes. Only for accepted.
+          format: int64
+          maximum: 400
+          minimum: 0
+          type: integer
         version:
           format: int32
           maximum: 2147483647
@@ -306,6 +324,7 @@ components:
         - registered
         - history
         - steps
+        - agreements
         - id
         - number
         - name
@@ -439,6 +458,7 @@ components:
           maxLength: 10
           type: string
         documentsSeen:
+          description: Of the papers asked at registration.
           format: int64
           maximum: 22
           minimum: 0
@@ -496,6 +516,12 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        unfinished:
+          description: Answers, papers and statements that a child with a seat still owes. Only for accepted.
+          format: int64
+          maximum: 400
+          minimum: 0
+          type: integer
         version:
           format: int32
           maximum: 2147483647
@@ -556,6 +582,58 @@ components:
         - name
         - published
       type: object
+    DeskReRegistration:
+      additionalProperties: false
+      description: What the office notes when a family with a seat comes to the counter.
+      properties:
+        agreedBy:
+          description: The guardian who agreed. Needed with statements.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        documentsSeen:
+          description: Of the papers asked once the child has the seat, those the office saw.
+          items:
+            enum:
+              - birth_certificate
+              - family_card
+              - guardian_identity
+              - report_card
+              - graduation_letter
+              - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
+            maxLength: 20
+            type: string
+          maxItems: 22
+          type: array
+        statements:
+          description: The statements the guardian agreed to now. An agreement stays.
+          items:
+            format: int32
+            maximum: 8
+            minimum: 1
+            type: integer
+          maxItems: 8
+          type: array
+      required:
+        - documentsSeen
+        - statements
+      type: object
     FormAnswer:
       additionalProperties: false
       description: What was filled in for one question.
@@ -578,7 +656,7 @@ components:
       description: What a family wrote.
       properties:
         missing:
-          description: Required questions of registration without an answer, as part.field.
+          description: Required questions without an answer, of those asked now, as part.field.
           items:
             maxLength: 80
             pattern: ^[a-z_]+\.[a-z0-9_]+$
@@ -739,6 +817,12 @@ components:
             $ref: "#/components/schemas/SchoolQuestion"
           maxItems: 20
           type: array
+        statements:
+          description: What the guardian agrees to when the child takes the seat. The first one is statement 1.
+          items:
+            $ref: "#/components/schemas/FormStatement"
+          maxItems: 8
+          type: array
       required:
         - asks
         - questions
@@ -897,6 +981,24 @@ components:
         - fields
         - answers
       type: object
+    FormStatement:
+      additionalProperties: false
+      description: A text a guardian agrees to.
+      properties:
+        text:
+          maxLength: 3000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        title:
+          maxLength: 120
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - title
+        - text
+      type: object
     FoundationAdmissions:
       additionalProperties: false
       description: Admissions of a foundation, by school.
@@ -1000,6 +1102,29 @@ components:
         - counts
         - waitingOnline
         - fromFoundation
+      type: object
+    GivenAgreement:
+      additionalProperties: false
+      description: One statement a guardian agreed to.
+      properties:
+        by:
+          $ref: "#/components/schemas/Handled"
+          description: Who noted it. family is true when the guardian agreed online.
+        name:
+          description: The guardian who agreed.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        statement:
+          description: Its place in the form of the wave.
+          format: int32
+          maximum: 8
+          minimum: 1
+          type: integer
+      required:
+        - statement
+        - name
+        - by
       type: object
     Handled:
       additionalProperties: false
@@ -2270,6 +2395,36 @@ components:
             - en
           maxLength: 2
           type: string
+        laterDocuments:
+          description: Documents the school asks for once the child has the seat.
+          items:
+            enum:
+              - birth_certificate
+              - family_card
+              - guardian_identity
+              - report_card
+              - graduation_letter
+              - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
+            maxLength: 20
+            type: string
+          maxItems: 22
+          type: array
         name:
           maxLength: 80
           pattern: ^[^\x00-\x1f]*$
@@ -2328,6 +2483,7 @@ components:
         - language
         - ownPapers
         - documents
+        - laterDocuments
         - steps
       type: object
     OnwardWaves:
@@ -2400,6 +2556,36 @@ components:
             - en
           maxLength: 2
           type: string
+        laterDocuments:
+          description: Documents the school asks for once the child has the seat.
+          items:
+            enum:
+              - birth_certificate
+              - family_card
+              - guardian_identity
+              - report_card
+              - graduation_letter
+              - photo
+              - diploma
+              - transfer_letter
+              - achievement
+              - aid_card
+              - immunisation
+              - health_letter
+              - expert_letter
+              - conduct_letter
+              - baptism
+              - passport
+              - stay_permit
+              - own_a
+              - own_b
+              - own_c
+              - own_d
+              - own_e
+            maxLength: 20
+            type: string
+          maxItems: 22
+          type: array
         name:
           maxLength: 80
           pattern: ^[^\x00-\x1f]*$
@@ -2444,6 +2630,7 @@ components:
         - language
         - ownPapers
         - documents
+        - laterDocuments
         - steps
       type: object
     OwnAnswer:
@@ -2466,8 +2653,16 @@ components:
       properties:
         child:
           $ref: "#/components/schemas/ApplicantChild"
+        decidedOn:
+          description: The day of the letter.
+          format: date
+          maxLength: 10
+          type: string
         guardian:
           $ref: "#/components/schemas/ApplicantGuardian"
+        later:
+          $ref: "#/components/schemas/OwnLaterPart"
+          description: What is asked once the child has the seat, until the school makes the child a pupil.
         missing:
           description: Required questions without an answer, as part.field.
           items:
@@ -2588,6 +2783,60 @@ components:
       required:
         - child
         - guardian
+      type: object
+    OwnLaterPart:
+      additionalProperties: false
+      description: What a family with a seat still does.
+      properties:
+        missing:
+          description: Required questions without an answer, as part.field.
+          items:
+            maxLength: 80
+            pattern: ^[a-z_]+\.[a-z0-9_]+$
+            type: string
+          maxItems: 400
+          type: array
+        sections:
+          items:
+            $ref: "#/components/schemas/FormSection"
+          maxItems: 20
+          type: array
+        statements:
+          items:
+            $ref: "#/components/schemas/OwnStatement"
+          maxItems: 8
+          type: array
+      required:
+        - sections
+        - missing
+        - statements
+      type: object
+    OwnStatement:
+      additionalProperties: false
+      description: One statement as the family sees it.
+      properties:
+        agreedAt:
+          format: date-time
+          type: string
+        number:
+          format: int32
+          maximum: 8
+          minimum: 1
+          type: integer
+        text:
+          maxLength: 3000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        title:
+          maxLength: 120
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - number
+        - title
+        - text
       type: object
     OwnStep:
       additionalProperties: false
@@ -2889,6 +3138,7 @@ components:
           maxLength: 10
           type: string
         documentsSeen:
+          description: Of the papers asked at registration.
           format: int64
           maximum: 22
           minimum: 0
@@ -2957,6 +3207,12 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        unfinished:
+          description: Answers, papers and statements that a child with a seat still owes. Only for accepted.
+          format: int64
+          maximum: 400
+          minimum: 0
+          type: integer
         version:
           format: int32
           maximum: 2147483647
@@ -3215,6 +3471,23 @@ components:
         - endsAt
         - place
         - room
+      type: object
+    StatementChoice:
+      additionalProperties: false
+      description: Statements to agree to.
+      properties:
+        statements:
+          description: The statements the guardian agrees to.
+          items:
+            format: int32
+            maximum: 8
+            minimum: 1
+            type: integer
+          maxItems: 8
+          minItems: 1
+          type: array
+      required:
+        - statements
       type: object
     StepProgress:
       additionalProperties: false
@@ -4183,6 +4456,145 @@ paths:
       tags:
         - admission
       x-permission: admission.ranking.publish
+      x-scope: unit
+  /applications/{applicationId}/re-registration:
+    put:
+      description: "For a child that has the seat and is not a pupil yet. Problems: admission-off, admission-no-staff-record, admission-unavailable, version-conflict, application-state."
+      operationId: recordReRegistration
+      parameters:
+        - description: Application ID.
+          in: path
+          name: applicationId
+          required: true
+          schema:
+            description: Application ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeskReRegistration"
+        description: The papers seen, and what the guardian agreed to.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Note the later papers and statements at the counter
+      tags:
+        - admission
+      x-permission: admission.application.review
       x-scope: unit
   /applications/{applicationId}/results/{step}:
     delete:
@@ -8651,7 +9063,7 @@ paths:
       x-scope: global
   /own-application/answers/{part}:
     put:
-      description: "Until the office decides. A step may stay incomplete until the form is sent. A part about health or income needs the guardian's agreement. Public. Problems: rate-limited, admission-unavailable, own-application-not-found, submission-state, answers-missing."
+      description: "Until the office decides, and the later part once the child has the seat. A step may stay incomplete until the form is sent. A part about health or income needs the guardian's agreement. Public. Problems: rate-limited, admission-unavailable, own-application-not-found, submission-state, answers-missing."
       operationId: saveOwnAnswers
       parameters:
         - description: The code of the application. A wrong code answers 404.
@@ -8906,7 +9318,7 @@ paths:
       x-public: true
       x-scope: global
     put:
-      description: "One photo per document the wave asks for. Public. Problems: rate-limited, admission-unavailable, own-application-not-found, submission-state, photo-invalid."
+      description: "One photo per document the wave asks for now. Public. Problems: rate-limited, admission-unavailable, own-application-not-found, submission-state, photo-invalid."
       operationId: putOwnDocument
       parameters:
         - description: The code of the application. A wrong code answers 404.
@@ -9281,6 +9693,117 @@ paths:
       tags:
         - admission
       x-permission: admission.own_application.update
+      x-public: true
+      x-scope: global
+  /own-application/statements:
+    put:
+      description: "Once the child has the seat. An agreement stays, with the text and the time. Public. Problems: rate-limited, admission-unavailable, own-application-not-found, application-state."
+      operationId: agreeOwnStatements
+      parameters:
+        - description: The code of the application. A wrong code answers 404.
+          in: header
+          name: X-Application-Code
+          required: true
+          schema:
+            description: The code of the application. A wrong code answers 404.
+            maxLength: 40
+            minLength: 1
+            pattern: ^[0-9A-Za-z -]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatementChoice"
+        description: The statements.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnApplication"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - applicationCode: []
+      summary: Agree to statements of the school
+      tags:
+        - admission
+      x-permission: admission.own_application.respond
       x-public: true
       x-scope: global
   /pages/{address}:

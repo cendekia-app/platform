@@ -92,7 +92,7 @@ export function OwnSteps({ code, own, onChanged, onSent }: Props) {
       {at === last && (
         <>
           {own.wave.documents.length > 0 && (
-            <PhotoList code={code} own={own} onChanged={onChanged} />
+            <PhotoList code={code} own={own} documents={own.wave.documents} onChanged={onChanged} />
           )}
           {gaps.length ? (
             <output className="block rounded-lg bg-warning-soft px-4 py-3 text-sm">

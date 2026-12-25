@@ -16,6 +16,8 @@ const (
 	maxTrack      = 60
 	maxLabel      = 120
 	maxInfo       = 2000
+	maxStatements = 8
+	maxStatement  = 3000
 	ownPart       = "own" // the part of the school's own questions
 	entryPart     = "entry"
 	numberCeiling = 100_000
@@ -55,6 +57,8 @@ type Form struct {
 	Asks      []Ask      `json:"asks,omitempty"`
 	Questions []Question `json:"questions,omitempty"`
 	OwnPapers []string   `json:"ownPapers,omitempty"` // the names of own_a, own_b and so on
+	// Statements are what the guardian agrees to at re-registration.
+	Statements []Statement `json:"statements,omitempty"`
 }
 
 // Section is one part of the form as one wave asks it.
@@ -164,7 +168,7 @@ func (f *Form) check(catalogue []form.Part) error {
 		}
 		f.OwnPapers[n] = clean
 	}
-	return nil
+	return f.checkStatements()
 }
 
 func (q *Question) check(at string) error {
@@ -241,10 +245,15 @@ func (f Form) Sections(catalogue []form.Part) []Section {
 }
 
 // AtRegistration leaves out what is asked only once the family has a seat.
-func AtRegistration(sections []Section) []Section {
+func AtRegistration(sections []Section) []Section { return askedWhen(sections, false) }
+
+// AtReRegistration is the rest: what a family with a seat still fills in (FR-012).
+func AtReRegistration(sections []Section) []Section { return askedWhen(sections, true) }
+
+func askedWhen(sections []Section, later bool) []Section {
 	var out []Section
 	for _, s := range sections {
-		s.Fields = slices.DeleteFunc(slices.Clone(s.Fields), func(f form.Field) bool { return s.Later[f.Key] })
+		s.Fields = slices.DeleteFunc(slices.Clone(s.Fields), func(f form.Field) bool { return s.Later[f.Key] != later })
 		if len(s.Fields) > 0 {
 			out = append(out, s)
 		}

@@ -20,6 +20,20 @@ func (s session) Answers(ctx context.Context, of d.Owner) ([]d.Answers, error) {
 	return readAnswers(ctx, s.tx, s.Store, of)
 }
 
+func (s session) AnswersOf(ctx context.Context, of []d.Owner) (map[value.ID][]d.Answers, error) {
+	return readAnswersOf(ctx, s.tx, s.Store, of)
+}
+
+func (s session) HoldAnswers(ctx context.Context, of d.Owner) error {
+	return holdAnswers(ctx, s.tx, of)
+}
+
+// holdAnswers works without a row to lock: the first answer of a part has none.
+func holdAnswers(ctx context.Context, tx pgx.Tx, of d.Owner) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('admission.answer'||$1::text,0))`, of.Record())
+	return failed("hold answers", err)
+}
+
 func (s session) SaveAnswers(ctx context.Context, of d.Owner, x d.Answers, now time.Time) error {
 	scope, _ := tenancy.From(ctx)
 	return saveAnswers(ctx, s.tx, s.Store, scope.Unit, of, x, now)
@@ -27,30 +41,40 @@ func (s session) SaveAnswers(ctx context.Context, of d.Owner, x d.Answers, now t
 
 type sealedAnswers struct {
 	d.Answers
+	record  value.ID
 	sealed  []byte
 	version int16
 }
 
-// readAnswers leaves the unit to the policies: the office and a family name it differently.
 func readAnswers(ctx context.Context, tx pgx.Tx, store Store, of d.Owner) ([]d.Answers, error) {
-	rows, err := tx.Query(ctx, `SELECT part,ciphertext,key_version,agreed_at FROM admission.answer
- WHERE submission_id IS NOT DISTINCT FROM $1 AND application_id IS NOT DISTINCT FROM $2 ORDER BY part`, of.Submission, of.Application)
+	all, err := readAnswersOf(ctx, tx, store, []d.Owner{of})
+	return all[of.Record()], err
+}
+
+// readAnswersOf leaves the unit to the policies: the office and a family name it differently.
+func readAnswersOf(ctx context.Context, tx pgx.Tx, store Store, of []d.Owner) (map[value.ID][]d.Answers, error) {
+	records := make([]value.ID, len(of))
+	for n, o := range of {
+		records[n] = o.Record()
+	}
+	rows, err := tx.Query(ctx, `SELECT coalesce(submission_id,application_id),part,ciphertext,key_version,agreed_at FROM admission.answer
+ WHERE submission_id=ANY($1) OR application_id=ANY($1) ORDER BY part`, records)
 	if err != nil {
 		return nil, failed("read answers", err)
 	}
 	kept, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (sealedAnswers, error) {
 		var x sealedAnswers
-		return x, failed("scan answers", row.Scan(&x.Part, &x.sealed, &x.version, &x.Agreed))
+		return x, failed("scan answers", row.Scan(&x.record, &x.Part, &x.sealed, &x.version, &x.Agreed))
 	})
 	if err != nil {
 		return nil, failed("read answers", err)
 	}
-	out := make([]d.Answers, len(kept))
-	for n, x := range kept {
-		out[n] = x.Answers
-		if out[n].Values, err = openAnswers(ctx, store, of.Record(), x.Part, x.sealed, x.version); err != nil {
+	out := make(map[value.ID][]d.Answers, len(of))
+	for _, x := range kept {
+		if x.Values, err = openAnswers(ctx, store, x.record, x.Part, x.sealed, x.version); err != nil {
 			return nil, err
 		}
+		out[x.record] = append(out[x.record], x.Answers)
 	}
 	return out, nil
 }

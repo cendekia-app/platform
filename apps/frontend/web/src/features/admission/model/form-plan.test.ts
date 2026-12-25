@@ -8,6 +8,7 @@ const plan = {
     asks: [{ part: "child", field: "nickname", required: true }],
     questions: [{ kind: "choice" as const, label: "Jurusan", required: true }],
     ownPapers: ["Surat RT", "Surat RW"],
+    statements: [{ title: "Tata tertib", text: "Kami mengikuti tata tertib." }],
   },
   documents: ["family_card" as const, "own_b" as const],
   laterDocuments: ["photo" as const, "own_a" as const],
@@ -47,6 +48,11 @@ describe("the form of a wave", () => {
     ]);
     expect(saved.documents).toEqual(plan.documents);
     expect(saved.laterDocuments).toEqual(plan.laterDocuments);
+    expect(saved.form.statements).toEqual(plan.form.statements);
+    const [statement] = draft.statements;
+    expect(formGap({ ...filled, statements: [{ ...statement!, text: " " }] })).toContain(
+      "pernyataan",
+    );
     expect(draft.steps).toEqual([{ kind: "quran" }]);
     expect(draftOf({ ...plan, steps: [{ kind: "quran", weight: 40 }] }).steps[0]?.weight).toBe(40);
   });

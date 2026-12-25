@@ -101,6 +101,7 @@ it("lets a family choose a day and shows no result", async () => {
       schoolYear: "2027/2028",
       endsOn: "2027-02-28",
       documents: [],
+      laterDocuments: [],
       ownPapers: [],
       steps: ["written_test", "quran"],
       language: "id",

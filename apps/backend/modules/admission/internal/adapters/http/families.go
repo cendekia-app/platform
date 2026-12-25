@@ -15,17 +15,18 @@ import (
 
 // OpenWave is a wave a family can apply for.
 type OpenWave struct {
-	ID          value.ID   `json:"id" format:"uuid" maxLength:"36"`
-	Name        string     `json:"name" maxLength:"80" pattern:"^[^\\x00-\\x1f]*$"`
-	SchoolYear  string     `json:"schoolYear" maxLength:"9" pattern:"^[0-9]{4}/[0-9]{4}$"`
-	GradeLevel  string     `json:"gradeLevel" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
-	EndsOn      value.Date `json:"endsOn" format:"date" maxLength:"10"`
-	Track       string     `json:"track,omitempty" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$"`
-	Language    string     `json:"language" enum:"id,en" maxLength:"2" doc:"Of the questions."`
-	Information string     `json:"information,omitempty" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b-\\x1f]*$" doc:"What the school tells families."`
-	OwnPapers   []string   `json:"ownPapers" maxItems:"5" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Names of own_a, own_b and so on."`
-	Documents   []string   `json:"documents" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Documents the school asks for."`
-	Steps       []string   `json:"steps" maxItems:"7" enum:"observation,written_test,child_interview,parent_interview,quran,health,placement" maxLength:"16" doc:"What a child goes through before the decision."`
+	ID             value.ID   `json:"id" format:"uuid" maxLength:"36"`
+	Name           string     `json:"name" maxLength:"80" pattern:"^[^\\x00-\\x1f]*$"`
+	SchoolYear     string     `json:"schoolYear" maxLength:"9" pattern:"^[0-9]{4}/[0-9]{4}$"`
+	GradeLevel     string     `json:"gradeLevel" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
+	EndsOn         value.Date `json:"endsOn" format:"date" maxLength:"10"`
+	Track          string     `json:"track,omitempty" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$"`
+	Language       string     `json:"language" enum:"id,en" maxLength:"2" doc:"Of the questions."`
+	Information    string     `json:"information,omitempty" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b-\\x1f]*$" doc:"What the school tells families."`
+	OwnPapers      []string   `json:"ownPapers" maxItems:"5" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Names of own_a, own_b and so on."`
+	Documents      []string   `json:"documents" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Documents the school asks for."`
+	LaterDocuments []string   `json:"laterDocuments" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Documents the school asks for once the child has the seat."`
+	Steps          []string   `json:"steps" maxItems:"7" enum:"observation,written_test,child_interview,parent_interview,quran,health,placement" maxLength:"16" doc:"What a child goes through before the decision."`
 }
 
 type AdmissionPage struct {
@@ -57,6 +58,8 @@ type OwnApplication struct {
 	OfferUntil   *value.Date       `json:"offerUntil,omitempty" format:"date" maxLength:"10" doc:"Last day to take the seat."`
 	ReservePlace *int32            `json:"reservePlace,omitempty" minimum:"1" maximum:"100000"`
 	SentAt       time.Time         `json:"sentAt" format:"date-time"`
+	DecidedOn    *value.Date       `json:"decidedOn,omitempty" format:"date" maxLength:"10" doc:"The day of the letter."`
+	Later        *OwnLaterPart     `json:"later,omitempty" doc:"What is asked once the child has the seat, until the school makes the child a pupil."`
 	Number       *int32            `json:"number,omitempty" minimum:"1" maximum:"2147483647" doc:"The registration number, once the office took the form in."`
 	Steps        []OwnStep         `json:"steps" maxItems:"7" doc:"What the child goes through before the decision."`
 	Child        ApplicantChild    `json:"child"`
@@ -196,7 +199,7 @@ func (h Handler) familyContracts(c app.Contracts) {
 	})
 	public(c, h, "admission.own_application.update", h.limits.codes, huma.Operation{
 		OperationID: "saveOwnAnswers", Security: withCode, Method: "PUT", Path: "/own-application/answers/{part}", Summary: "Save one step of the form", RequestBody: body("The answers of the part."),
-		Description: "Until the office decides. A step may stay incomplete until the form is sent. A part about health or income needs the guardian's agreement." + family + "own-application-not-found, submission-state, answers-missing.", Errors: []int{409},
+		Description: "Until the office decides, and the later part once the child has the seat. A step may stay incomplete until the form is sent. A part about health or income needs the guardian's agreement." + family + "own-application-not-found, submission-state, answers-missing.", Errors: []int{409},
 	}, func(ctx context.Context, in *ownAnswersInput) (OwnApplication, error) {
 		return h.own(h.families.SaveAnswers(ctx, in.Code.Code, in.Body.domain(in.Part)))
 	})
@@ -208,7 +211,7 @@ func (h Handler) familyContracts(c app.Contracts) {
 	})
 	public(c, h, "admission.evidence.create", h.limits.codes, huma.Operation{
 		OperationID: "putOwnDocument", Security: withCode, Method: "PUT", Path: "/own-application/documents/{document}", Summary: "Add or replace a photo", RequestBody: body("The photo."), MaxBodyBytes: maxPhotoBody,
-		Description: "One photo per document the wave asks for." + family + "own-application-not-found, submission-state, photo-invalid.", Errors: []int{409, 413},
+		Description: "One photo per document the wave asks for now." + family + "own-application-not-found, submission-state, photo-invalid.", Errors: []int{409, 413},
 	}, func(ctx context.Context, in *putPhotoInput) (OwnApplication, error) {
 		return h.own(h.families.PutPhoto(ctx, in.Code.Code, in.Document, in.Body.Data))
 	})
@@ -228,7 +231,7 @@ func (h Handler) familyContracts(c app.Contracts) {
 
 func openWave(i domain.Intake) OpenWave {
 	return OpenWave{ID: i.ID, Name: i.Name, SchoolYear: i.Year.Name, GradeLevel: i.Year.GradeName, EndsOn: i.EndsOn, Documents: i.Documents,
-		Track: i.Track, Language: i.Language, Information: i.Information, OwnPapers: ownPapers(i), Steps: stepNames(i.Steps)}
+		Track: i.Track, Language: i.Language, Information: i.Information, OwnPapers: ownPapers(i), LaterDocuments: domain.Unique(i.LaterDocuments), Steps: stepNames(i.Steps)}
 }
 
 func (h Handler) page(ctx context.Context, in *PageAddress) (AdmissionPage, error) {
@@ -260,7 +263,10 @@ func (h Handler) own(o application.Own, err error) (OwnApplication, error) {
 	out.Steps = ownSteps(o, h.service.Clock.Now())
 	if a := o.Application; a != nil {
 		out.State, out.OfferUntil, out.ReservePlace = string(a.StatusOn(h.today())), a.OfferUntil, a.ReservePlace
-		out.Number = &a.Number
+		out.Number, out.DecidedOn = &a.Number, a.DecidedOn
+		if a.ReRegisters() == nil { // it has the seat
+			out.Later = h.laterPart(o)
+		}
 	}
 	return out, nil
 }

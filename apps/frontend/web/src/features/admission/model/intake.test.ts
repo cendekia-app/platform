@@ -121,7 +121,15 @@ describe("a wave", () => {
 
 describe("an application", () => {
   it("offers nothing once the details are erased", () => {
-    const none = { edit: false, answers: false, accept: false, withdraw: false, decline: false };
+    const none = {
+      edit: false,
+      answers: false,
+      accept: false,
+      reRegister: false,
+      withdraw: false,
+      decline: false,
+    };
+    expect(movesOf({ status: "accepted", erased: false }, operator).reRegister).toBe(true);
     expect(movesOf({ status: "registered", erased: true }, operator)).toEqual(none);
     expect(movesOf({ status: "enrolled", erased: false }, operator)).toEqual(none);
     expect(movesOf({ status: "offered", erased: false }, operator)).toEqual({

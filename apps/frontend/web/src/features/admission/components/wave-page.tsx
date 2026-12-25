@@ -26,7 +26,7 @@ import { errorMessage } from "~/api/errors";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
-import { askedNames, paperNames } from "../model/form-plan";
+import { askedNames, paperNames, statementTitles } from "../model/form-plan";
 import { day, orders, tasksOf, waveName, waveState, type Access, type Move } from "../model/intake";
 import { stepNames } from "../model/steps";
 import { ApplicantsCard } from "./applicants-card";
@@ -336,6 +336,7 @@ function Rules({ unit, wave }: { unit: string; wave: Intake }) {
       label: m.adm_documents_later(),
       value: paperNames(wave.laterDocuments ?? [], own) || m.adm_no_documents(),
     },
+    { label: m.adm_statements(), value: statementTitles(wave.form?.statements) },
     ...(names
       ? [
           { label: m.adm_form_asked_now(), value: list(names.now) },

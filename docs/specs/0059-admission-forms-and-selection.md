@@ -89,7 +89,8 @@ Pages were opened on 25 December 2026 unless noted.
   incomplete, and the application names what is missing.
 - FR-012: When a family has an offer and takes the seat, admission shall open the fields and papers asked at re-registration, and ask for the
   agreement to each statement of the wave. Agreement keeps the text's version and the time. For a child registered at the
-  counter without a code, the office enters the later part and records who agreed.
+  counter without a code, the office enters the later part and records who agreed. An agreement once given stays. The office sees how many
+  answers, papers and statements a child still owes, and may make the child a pupil before all of it is there.
 - FR-013: Admission shall print the empty form of a wave, and a filled one for one child.
 
 ### Selection
@@ -130,7 +131,7 @@ Pages were opened on 25 December 2026 unless noted.
 - BR-006: An age outside the usual limits warns the office and refuses nobody. The rules allow exceptions by hand.
 - BR-007: A child is in at most one session per step. A step that has a result cannot be planned again without voiding the result.
 - BR-008: After sending, a family changes the first part only while the office has not taken the form in (0039), and the later part only
-  between an offer and the day the office makes the child a pupil.
+  between taking the seat and the day the office makes the child a pupil.
 
 ## Quality Requirements
 
@@ -190,6 +191,7 @@ Base `/api/v1`. Writes follow 0024 and 0039.
 | `saveOwnAnswers`           | `PUT /admission/own-application/answers/{part}`                     | `admission.own_application.update`  |
 | `sendOwnApplication`       | `POST /admission/own-application/send`                              | `admission.own_application.update`  |
 | `agreeOwnStatements`       | `PUT /admission/own-application/statements`                         | `admission.own_application.respond` |
+| `recordReRegistration`     | `PUT /admission/applications/{applicationId}/re-registration`       | `admission.application.review`      |
 | `listSessions`             | `GET /admission/intakes/{intakeId}/sessions`                        | `admission.application.read`        |
 | `createSession`            | `POST /admission/intakes/{intakeId}/sessions`                       | `admission.application.review`      |
 | `updateSession`            | `PUT /admission/sessions/{sessionId}`                               | `admission.application.review`      |
@@ -202,7 +204,7 @@ Base `/api/v1`. Writes follow 0024 and 0039.
 | `waiveStep`                | `POST /admission/applications/{applicationId}/results/{step}/waive` | `admission.application.review`      |
 | `moveSeats`                | `POST /admission/intakes/{intakeId}/seats`                          | `admission.intake.publish`          |
 
-`createIntake` and `updateIntake` gain `track`, `form`, `steps`, `statements`, `language` and `information`. New permissions:
+`createIntake` and `updateIntake` gain `track`, `form` with its `statements`, `laterDocuments`, `steps`, `language` and `information`. New permissions:
 `people.biodata.*` for operator and principal, and a homeroom teacher reads the biodata of their own class;
 `people.sensitive_biodata.*` for operator and principal; `admission.step_result.update` for operator, principal and teachers.
 Biodata sits behind `people.biodata`, off by default, and the rest behind `admission.office` and `admission.online`.
@@ -230,10 +232,11 @@ Reading answers leaves the sensitive parts out and marks them `hidden`. `sensiti
 | Table                    | Holds                                                                                                                                                                  |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `people.student_biodata` | One sealed part per pupil, with version                                                                                                                                |
-| `admission.intake`       | Gains track, form, steps, statements, language and information. The form is checked by the domain and by size here                                                     |
+| `admission.intake`       | Gains track, form with its statements, steps, language and information. The form is checked by the domain and by size here                                             |
 | `admission.shared_form`  | A form of a foundation, kept by its office                                                                                                                             |
 | `admission.answer`       | One sealed part of what a family wrote. It belongs to the online form, or to an application made at the counter; an application made of an online form reads that form |
-| `admission.agreement`    | Which statement, which text, when                                                                                                                                      |
+| `admission.application`  | Gains the day it was decided, which stands on the letter                                                                                                               |
+| `admission.agreement`    | Which statement, a digest of its text, who agreed and when                                                                                                             |
 | `admission.session`      | Step, day, time, place, room for how many                                                                                                                              |
 | `admission.session_seat` | Which application sits in which session                                                                                                                                |
 | `admission.step_result`  | Mark, result, sealed note, who and when, or the reason of a waiver. Voided, never deleted, until erased                                                                |
@@ -243,15 +246,15 @@ part is bound to its owner, so at enrolment people seals the answers again for t
 
 ## Threat model
 
-| Risk                                                       | Control                                                                              |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| A dump or a log shows health, income or identity numbers   | BR-003, sealed under the key of people, bound to the record and the part             |
-| Staff read health or income out of curiosity               | A permission of their own and an audited read (FR-002)                               |
-| A family reads what the school wrote about their child     | NFR-003: no grant on results and notes for the applicant's role                      |
-| A family changes answers after the decision                | Only fields asked later are open after an offer; the others are closed when taken in |
-| A school collects too much from children it will not admit | BR-002 and the preset; FR-023 erases                                                 |
-| A forged form with unknown keys or huge texts              | BR-001, a limit per type, at most 200 answers and 32 KB a part                       |
-| A child of six is tested in secret                         | FR-015 in the domain and in the database                                             |
+| Risk                                                       | Control                                                                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| A dump or a log shows health, income or identity numbers   | BR-003, sealed under the key of people, bound to the record and the part                                            |
+| Staff read health or income out of curiosity               | A permission of their own and an audited read (FR-002)                                                              |
+| A family reads what the school wrote about their child     | NFR-003: no grant on results and notes for the applicant's role                                                     |
+| A family changes answers after the decision                | Only fields asked later are open, from taking the seat until the child is a pupil. The database holds the same rule |
+| A school collects too much from children it will not admit | BR-002 and the preset; FR-023 erases                                                                                |
+| A forged form with unknown keys or huge texts              | BR-001, a limit per type, at most 200 answers and 32 KB a part                                                      |
+| A child of six is tested in secret                         | FR-015 in the domain and in the database                                                                            |
 
 ## Acceptance Criteria
 
@@ -262,7 +265,7 @@ part is bound to its owner, so at enrolment people seals the answers again for t
 - AC-004 (FR-008): a school of the foundation starts from the shared form; another foundation does not see it.
 - AC-005 (FR-010, FR-011, NFR-003): a family saves a step, returns with the code and sends; a missing required answer is named; another code reads
   nothing; the counter does the same steps.
-- AC-006 (FR-012): after an offer the family completes the later part and agrees; before an offer it cannot.
+- AC-006 (FR-012): with the seat the family completes the later part and agrees; before that it cannot.
 - AC-007 (FR-014 to FR-016, NFR-002, BR-007): sessions fill to their number; two at once get one place; a first grade of SD refuses a test.
 - AC-008 (FR-018, FR-019): results make the application ready and give the weighted score; a waiver needs a reason; the family sees no result.
 - AC-009 (FR-020): each family prints its own letter for each outcome; nobody else can.
@@ -284,6 +287,9 @@ part is bound to its owner, so at enrolment people seals the answers again for t
 
 - For Fariz: may a private school record that a registration fee was paid (0019)? Built as: no field, only the text for families.
 - For Fariz: is 180 days short enough for health and income data of children who were not admitted? The preset avoids most of it (BR-002).
+- For Fariz: how long does admission keep the form of a child who became a pupil? Built as: what a family sent online goes 180 days after the
+  wave closed, like every form; what the counter wrote and the agreements stay with the application. The biodata of the pupil is a copy of
+  its own.
 - For Fariz: who approves the statement texts a school asks families to agree to? Built as: the school writes them.
 - Not verified: the quotas of the SMK circular 01/2026 and the decree behind PMBM 2026/2027. No rule here depends on them.
 

@@ -51,6 +51,9 @@ func (s *StudentStore) Admit(ctx context.Context, tx pgx.Tx, students *applicati
 	if err := s.audit.Record(ctx, point, application.AuditEntry{Permission: action, TargetID: *rows[0].RecordID}); err != nil {
 		return value.ID{}, nil, fmt.Errorf("audit guardian: %w", err)
 	}
+	if err := s.admitBiodata(ctx, point, student, a.Biodata, now); err != nil {
+		return value.ID{}, nil, err
+	}
 	if err := point.Commit(ctx); err != nil {
 		return value.ID{}, nil, fmt.Errorf("admit student: %w", mapError(err))
 	}

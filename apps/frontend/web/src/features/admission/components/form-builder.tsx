@@ -19,6 +19,7 @@ import {
   type FormDraft,
   mostOwnPapers,
   mostQuestions,
+  mostStatements,
   presetName,
   type When,
   whenAsked,
@@ -82,6 +83,14 @@ export function FormBuilder({ catalogue, waves, draft, start, onChange }: Props)
             title: m.adm_form_papers(),
             meta: amount(papers.map((when) => ({ later: when === "later" }))),
             content: <Papers draft={draft} onChange={onChange} />,
+          },
+          {
+            value: "statements",
+            title: m.adm_statements(),
+            meta: draft.statements.length
+              ? m.adm_statements_count({ count: draft.statements.length })
+              : m.adm_form_none_asked(),
+            content: <Statements draft={draft} onChange={onChange} />,
           },
         ]}
       />
@@ -326,6 +335,57 @@ function Papers({ draft, onChange }: Editing) {
       >
         <PlusIcon aria-hidden />
         {m.adm_paper_add()}
+      </Button>
+    </div>
+  );
+}
+
+/** What a guardian agrees to when the child takes the seat. The school writes the words. */
+function Statements({ draft, onChange }: Editing) {
+  const { statements } = draft;
+  type Statement = (typeof statements)[number];
+  const put = (next: Statement[]) => onChange({ ...draft, statements: next });
+  return (
+    <div className="flex flex-col gap-4 text-foreground">
+      <p className="text-muted-foreground">{m.adm_statements_about()}</p>
+      {statements.map((statement, at) => {
+        const set = (next: Partial<Statement>) =>
+          put(statements.with(at, { ...statement, ...next }));
+        const name = statement.title || m.adm_statement_number({ number: at + 1 });
+        return (
+          <fieldset
+            key={statement.id}
+            aria-label={name}
+            className="flex flex-col gap-3 rounded-lg bg-subtle p-4"
+          >
+            <Field label={m.adm_statement_title()}>
+              <Input
+                value={statement.title}
+                maxLength={120}
+                onChange={(event) => set({ title: event.target.value })}
+              />
+            </Field>
+            <Field label={m.adm_statement_text()}>
+              <Textarea
+                rows={4}
+                value={statement.text}
+                maxLength={3000}
+                onChange={(event) => set({ text: event.target.value })}
+              />
+            </Field>
+            <span className="self-end">
+              <Remove of={name} onClick={() => put(statements.toSpliced(at, 1))} />
+            </span>
+          </fieldset>
+        );
+      })}
+      <Button
+        className="self-start"
+        disabled={statements.length >= mostStatements}
+        onClick={() => put([...statements, { id: crypto.randomUUID(), title: "", text: "" }])}
+      >
+        <PlusIcon aria-hidden />
+        {m.adm_statement_add()}
       </Button>
     </div>
   );
