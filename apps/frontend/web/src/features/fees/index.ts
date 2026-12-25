@@ -1,3 +1,4 @@
+export { feeFigure } from "./hooks/month-figure";
 export { feeTopics } from "./hooks/waiting-topics";
 export {
   CashPage,

@@ -17,6 +17,15 @@ import { FoundationDashboard, INSTITUTIONS_ROUTE } from "./foundation-dashboard"
 import { OverviewState } from "./overview-state";
 import { PrincipalDashboard } from "./principal-dashboard";
 
+export function ApprovalsLink({ route }: { route: string }) {
+  return (
+    <RouteLink route={route} className={buttonVariants({ variant: "primary" })}>
+      <CheckBadgeIcon />
+      {m.nav_approvals()}
+    </RouteLink>
+  );
+}
+
 /** The Ringkasan for the unit in view; show the approvals shortcut only if its page is listed. */
 export function SchoolHome({
   person,
@@ -34,12 +43,7 @@ export function SchoolHome({
   return (
     <Page>
       <DashboardHeader person={person} showAttendancePeriod={isOn(SCHOOL_BLOCKS.attendance)}>
-        {approvalsRoute && (
-          <RouteLink route={approvalsRoute} className={buttonVariants({ variant: "primary" })}>
-            <CheckBadgeIcon />
-            {m.nav_approvals()}
-          </RouteLink>
-        )}
+        {approvalsRoute && <ApprovalsLink route={approvalsRoute} />}
       </DashboardHeader>
       {children}
       <OverviewState query={overview}>

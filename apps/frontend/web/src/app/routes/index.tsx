@@ -6,7 +6,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { apiRepositories } from "~/api/repositories";
 import { LatestAnnouncements } from "~/features/announcements";
-import { DashboardHeader, FoundationHome, SchoolHome } from "~/features/dashboards";
+import { ApprovalsLink, DashboardHeader, FoundationHome, SchoolHome } from "~/features/dashboards";
 import { FoundationToday } from "~/features/foundation";
 import { CashStatus, LiveReports, LedgerStatus } from "~/features/reports";
 import {
@@ -19,6 +19,7 @@ import {
 import { useRepositories } from "~/providers/repositories";
 
 import { useOpenSchool } from "./-for-foundation";
+import { SchoolToday } from "./-school-today";
 import { Waiting } from "./-waiting";
 import { useApprovalTopics } from "./-waiting-topics";
 
@@ -45,12 +46,6 @@ function Home() {
       </SkeletonGroup>
     );
   }
-  const today = live && unit && (
-    <>
-      <Waiting unit={unit} more={approvals} />
-      {offered && reads && <LatestAnnouncements unit={unit} />}
-    </>
-  );
   if (home?.foundationTier && live) {
     // Until a school joins the overview, the board reads the savings report it had before.
     const savings = <LiveReports board canExport={false} />;
@@ -65,23 +60,34 @@ function Home() {
       savings
     );
   }
+  const canReadLedger = !!home?.canReadLedger;
+  if (live && unit)
+    return (
+      <Page>
+        <DashboardHeader person={home?.person ?? null}>
+          {home?.leads && home.approvalsRoute && <ApprovalsLink route={home.approvalsRoute} />}
+        </DashboardHeader>
+        <Waiting unit={unit} more={approvals} />
+        <SchoolToday unit={unit} />
+        {offered && reads && <LatestAnnouncements unit={unit} />}
+        {home?.leads && canReadLedger && <CashStatus />}
+        <LedgerStatus allowed={canReadLedger} />
+      </Page>
+    );
   if (!home?.leads)
     return (
       <Page>
         <PageHeader title={m.home_title()}>
           <p className="text-sm text-muted-foreground">{m.home_description()}</p>
         </PageHeader>
-        {today}
-        <LedgerStatus allowed={!!home?.canReadLedger} />
+        <LedgerStatus allowed={canReadLedger} />
       </Page>
     );
   if (home.foundationTier) return <FoundationHome person={home.person} />;
   return (
     <SchoolHome person={home.person} isOn={home.isOn} approvalsRoute={home.approvalsRoute}>
-      {today}
-      {home.canReadLedger && (
+      {canReadLedger && (
         <Block className="grid gap-3">
-          {live && <CashStatus />}
           <LedgerStatus allowed />
         </Block>
       )}
