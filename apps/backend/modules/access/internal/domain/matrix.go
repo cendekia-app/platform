@@ -547,4 +547,13 @@ var matrix = []Grant{
 	{Permission: "course.certificate.create", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}},
 	{Permission: "course.certificate.cancel", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
 	{Permission: "course.progress.read", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Guardian and student roles only: own child or oneself (0065)"},
+	{Permission: "vocational.partner.read", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
+	{Permission: "vocational.partner.update", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Partners and vacancies"},
+	{Permission: "vocational.placement.read", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Pupils they supervise"},
+	{Permission: "vocational.placement.update", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}},
+	{Permission: "vocational.supervision.update", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Pupils they supervise"},
+	{Permission: "vocational.competency.read", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
+	{Permission: "vocational.competency.update", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}},
+	{Permission: "vocational.progress.read", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Guardian and student roles only: own child or oneself (0066)"},
+	{Permission: "vocational.journal.update", Spec: "0066", Release: "v1.0.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Student role only: oneself (0066)"},
 }

@@ -682,6 +682,15 @@ These grants activate only with the requesting release and its feature and scope
 | `course.certificate.create` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
 | `course.certificate.cancel` | Release v1.0.0, for 0065 | — | — | — | — | — | Y | — | — | |
 | `course.progress.read` | Release v1.0.0, for 0065 | — | — | — | — | — | — | — | — | Guardian and student roles only: own child or oneself (0065) |
+| `vocational.partner.read` | Release v1.0.0, for 0066 | Y | — | — | — | — | Y | — | — | |
+| `vocational.partner.update` | Release v1.0.0, for 0066 | Y | — | — | — | — | — | — | — | Partners and vacancies |
+| `vocational.placement.read` | Release v1.0.0, for 0066 | Y | — | — | own | own | Y | — | — | Pupils they supervise |
+| `vocational.placement.update` | Release v1.0.0, for 0066 | Y | — | — | — | — | — | — | — | |
+| `vocational.supervision.update` | Release v1.0.0, for 0066 | Y | — | — | own | own | — | — | — | Pupils they supervise |
+| `vocational.competency.read` | Release v1.0.0, for 0066 | Y | — | — | — | — | Y | — | — | |
+| `vocational.competency.update` | Release v1.0.0, for 0066 | Y | — | — | — | — | — | — | — | |
+| `vocational.progress.read` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Guardian and student roles only: own child or oneself (0066) |
+| `vocational.journal.update` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Student role only: oneself (0066) |
 
 ## Contract
 

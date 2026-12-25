@@ -124,12 +124,12 @@ var family = []string{
 	"attendance.leave_notice.read", "attendance.leave_notice.create", "attendance.leave_notice.cancel",
 	"preschool.collector.read", "preschool.collector.create", "preschool.collector.withdraw", "preschool.diary.read", "tahfizh.progress.read",
 	"boarding.dormitory.read", "boarding.leave.read", "boarding.leave.create", "boarding.leave.cancel", "boarding.health_record.read",
-	"inclusive.plan.read", "inclusive.plan.approve", "course.progress.read",
+	"inclusive.plan.read", "inclusive.plan.approve", "course.progress.read", "vocational.progress.read",
 }
 
 // self are the permissions of a student for themself (0038 FR-007): part of the guardian's, and nothing about money,
-// messages, absence, leave, health or a learning plan.
-var self = []string{"attendance.guardian_day.read", "grading.report_card.read", "communication.announcement.read", "tahfizh.progress.read", "boarding.dormitory.read", "course.progress.read"}
+// messages, absence, leave, health or a learning plan. Only a student writes the journal of their internship (0066 BR-002).
+var self = []string{"attendance.guardian_day.read", "grading.report_card.read", "communication.announcement.read", "tahfizh.progress.read", "boarding.dormitory.read", "course.progress.read", "vocational.progress.read", "vocational.journal.update"}
 
 // Family returns the role that holds permission in a family request: the student's when own, else the guardian's.
 func Family(permission string, own bool) (Role, bool) {
@@ -160,7 +160,7 @@ var unbuilt = []string{
 }
 
 // builtSpecs are the later specs whose operations exist.
-var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0053", "0060", "0061", "0063", "0064", "0065"}
+var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0053", "0060", "0061", "0063", "0064", "0065", "0066"}
 
 // builtRows are the rows whose operations exist while the rest of their spec does not: a school links a guardian to a
 // sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) before the
@@ -175,7 +175,7 @@ var builtRows = []string{
 // built. Fees (0019), the front office intake (0024), identity cards (0026), the year rollover (0028), savings payouts (0029),
 // report cards (0033), announcements (0034), timetables (0035), student accounts (0038), exams on paper (0040),
 // class work (0041), student affairs (0042), the school office (0043), preschool (0060),
-// tahfizh (0061), dormitories (0063), learning plans (0064) and courses (0065) stay off behind their feature flags.
+// tahfizh (0061), dormitories (0063), learning plans (0064), courses (0065) and internships (0066) stay off behind their feature flags.
 func (g Grant) granted() bool {
 	return g.Release == "" || slices.Contains(builtRows, g.Permission) ||
 		slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)
