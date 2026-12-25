@@ -89,7 +89,16 @@ func (s session) Replay(ctx context.Context, actor value.ID, key, hash string) (
 // OnDay returns the latest register of every class on a day, keyed by class.
 func (s session) OnDay(ctx context.Context, day value.Date) (map[value.ID]*d.Revision, error) {
 	return latest[value.ID](ctx, s.tx, `SELECT DISTINCT ON (class_group_id) class_group_id,register_id,revision,basis,marks,created_at,correct_through
- FROM register_revision WHERE unit_id=tenancy.current_unit() AND school_day=$1 ORDER BY class_group_id,revision DESC`, day)
+ FROM register_revision WHERE unit_id=`+db.ReadableUnit+` AND school_day=$1 ORDER BY class_group_id,revision DESC`, day)
+}
+
+func (s session) LastDay(ctx context.Context, first, last value.Date) (*value.Date, error) {
+	var day *value.Date
+	if err := s.tx.QueryRow(ctx, `SELECT max(school_day) FROM register_revision
+ WHERE unit_id=`+db.ReadableUnit+` AND school_day BETWEEN $1 AND $2`, first, last).Scan(&day); err != nil {
+		return nil, fmt.Errorf("read last register day: %w", err)
+	}
+	return day, nil
 }
 
 // Between returns a class's latest register for each day of a period, keyed by day.

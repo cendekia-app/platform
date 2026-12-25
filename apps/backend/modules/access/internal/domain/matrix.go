@@ -532,4 +532,6 @@ var matrix = []Grant{
 	{Permission: "accounting.month.reopen", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "The last closed month, with a reason"},
 	{Permission: "accounting.budget.update", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "While it is a draft"},
 	{Permission: "accounting.budget.approve", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Approves a budget or opens it again"},
+	{Permission: "consolidation.overview.read", Spec: "0054", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone}, Note: "Foundation scope: totals of every unit"},
+	{Permission: "accounting.foundation_report.read", Spec: "0054", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone}, Note: "Foundation scope: statements added up"},
 }

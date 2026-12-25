@@ -217,3 +217,18 @@ func Recap(cal Calendar, first, last value.Date, registers map[value.Date]*Revis
 	}
 	return out
 }
+
+// DayCount adds up the marks of one school day over every class with a register.
+type DayCount struct {
+	Day value.Date
+	Totals
+}
+
+// CountDay counts what the registers of a day say.
+func CountDay(day value.Date, registers map[value.ID]*Revision) DayCount {
+	out := DayCount{Day: day}
+	for _, r := range registers {
+		out.Add(r.Marks)
+	}
+	return out
+}

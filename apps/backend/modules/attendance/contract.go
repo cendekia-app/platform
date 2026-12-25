@@ -25,6 +25,14 @@ type SchoolDays interface {
 	SchoolDays(ctx context.Context, first, last value.Date) (open []value.Date, known bool, err error)
 }
 
+// RegisterDay counts the marks of one school day over every class with a register.
+type RegisterDay = domain.DayCount
+
+// LatestDays tells how many pupils came on the last day with a register, or nil without one in the days given (0054).
+type LatestDays interface {
+	LatestDay(ctx context.Context, first, last value.Date) (*RegisterDay, error)
+}
+
 type schoolDays struct{ sources }
 
 func (s schoolDays) SchoolDays(ctx context.Context, first, last value.Date) ([]value.Date, bool, error) {
@@ -42,6 +50,25 @@ func (s schoolDays) SchoolDays(ctx context.Context, first, last value.Date) ([]v
 		}
 	}
 	return out, cal.Confirmed, nil
+}
+
+func (a absences) LatestDay(ctx context.Context, first, last value.Date) (*RegisterDay, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || a.service == nil || a.flags == nil {
+		return nil, nil //nolint:nilnil // No attendance here is an answer, not a failure.
+	}
+	on, err := a.flags.Enabled(ctx, dailyRegister, scope.Unit, false)
+	if err != nil {
+		return nil, fmt.Errorf("read attendance flag: %w", err)
+	}
+	if !on {
+		return nil, nil //nolint:nilnil // No attendance here is an answer, not a failure.
+	}
+	day, err := a.service.LatestDay(ctx, first, last)
+	if err != nil {
+		return nil, fmt.Errorf("count the last register day: %w", err)
+	}
+	return day, nil
 }
 
 type absences struct {

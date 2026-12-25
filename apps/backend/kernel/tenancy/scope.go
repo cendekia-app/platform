@@ -80,6 +80,23 @@ func UnitOnly(ctx context.Context) context.Context {
 	return With(ctx, Scope{Subject: s.Subject, Unit: s.Unit, Foundation: s.Foundation})
 }
 
+// EachUnit runs fn for every unit a foundation request may read, under a read of that unit alone. A reader made for one unit then
+// answers for each of them, and row-level security never sees two units at once.
+func EachUnit(ctx context.Context, fn func(ctx context.Context, unit value.ID) error) error {
+	s, ok := From(ctx)
+	if !ok || s.Write || len(s.Units) == 0 {
+		return ErrForbidden
+	}
+	for _, id := range s.Units {
+		one := s
+		one.Unit, one.Units = id, nil
+		if err := fn(With(ctx, one), id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ErrForbidden is returned by a Resolver when the subject may not act on the
 // unit, including when the unit does not exist, so unit IDs cannot be probed.
 var ErrForbidden = errors.New("tenancy: subject may not act on this unit")

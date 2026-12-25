@@ -18,6 +18,8 @@ type Person struct {
 // School tells who calls, or roster.ErrOff when the unit keeps no books here.
 type School interface {
 	Caller(ctx context.Context) (Person, error)
+	// Joined answers roster.ErrOff while the unit is not in the view of its foundation (0054).
+	Joined(ctx context.Context) error
 }
 
 // FinanceSum is what finance posted on a day from one source to one kind of account. A debit is positive.
@@ -35,6 +37,17 @@ type Finance interface {
 	Sums(ctx context.Context, from, to value.Date) ([]FinanceSum, error)
 	// FirstUnlocked is the first day with postings up to through that finance may still change, or nil.
 	FirstUnlocked(ctx context.Context, through value.Date) (*value.Date, error)
+}
+
+// Unit is a school or office of the foundation.
+type Unit struct {
+	ID          value.ID
+	Name, Level string
+}
+
+// Units names what a foundation request may read.
+type Units interface {
+	Readable(ctx context.Context) (map[value.ID]Unit, error)
 }
 
 // Change is one audited write. It never carries an amount or a text.
@@ -125,6 +138,7 @@ type Store interface {
 
 type Service struct {
 	School  School
+	Units   Units
 	Finance Finance
 	Store   Store
 }

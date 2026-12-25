@@ -35,6 +35,10 @@ type Between struct {
 }
 
 type (
+	foundationInput struct {
+		FoundationID value.ID `header:"X-Foundation-ID" required:"true" format:"uuid" maxLength:"36" doc:"Foundation whose permitted units are added up."`
+		Between
+	}
 	openBooksInput struct {
 		app.OnceKey
 		Body BooksForm
@@ -108,6 +112,7 @@ const (
 	creates = reads + ", idempotency-key-reused"
 	changes = reads + ", version-conflict"
 
+	readGroup     = "accounting.foundation_report.read"
 	readBooks     = "accounting.book.read"
 	writeBooks    = "accounting.book.update"
 	recordEntry   = "accounting.entry.create"
@@ -190,6 +195,9 @@ func (h Handler) reportContracts(c app.Contracts) {
 	app.Handle[Between, app.PrivateBody[FinancialStatements]](c, "unit", readBooks, huma.Operation{
 		OperationID: "getFinancialStatements", Method: "GET", Path: "/statements", Summary: "Prepare the statements of a period", Description: "Financial position, activities, net assets and cash flows, worked out from the entries. " + periods + ".",
 	}, h.statements)
+	app.Handle[foundationInput, app.PrivateBody[FoundationStatements]](c, "foundation", readGroup, huma.Operation{
+		OperationID: "getFoundationStatements", Method: "GET", Path: "/foundation/statements", Summary: "Add up the statements of a foundation", Description: "Each unit beside the total, without what they paid each other. Problems: period-invalid, accounting-unavailable.",
+	}, h.foundation)
 	app.Handle[YearPath, app.PrivateBody[BookBudget]](c, "unit", readBooks, huma.Operation{
 		OperationID: "getBookBudget", Method: "GET", Path: oneBudget, Summary: "Compare a budget with the entries", Description: "A year nobody planned is an empty draft at version 1. " + periods + ".",
 	}, h.budget)
