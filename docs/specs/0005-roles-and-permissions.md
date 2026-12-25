@@ -742,6 +742,21 @@ These grants activate only with the requesting release and its feature and scope
 | `vocational.competency.update` | Release v1.0.0, for 0066 | Y | — | — | — | — | — | — | — | |
 | `vocational.progress.read` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Guardian and student roles only: own child or oneself (0066) |
 | `vocational.journal.update` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Student role only: oneself (0066) |
+| `canteen.rules.read` | Release v1.0.0, for 0070 | — | Y | — | — | — | Y | — | — | The limit of the school and who keeps the money |
+| `canteen.rules.update` | Release v1.0.0, for 0070 | — | Y | — | — | — | Y | — | — | |
+| `canteen.pocket.read` | Release v1.0.0, for 0070 | — | Y | own | own | own | Y | — | — | Staff who keep pocket money; a guardian for their own child (0070) |
+| `canteen.pocket.create` | Release v1.0.0, for 0070 | — | Y | own | own | own | — | — | — | Staff who keep pocket money |
+| `canteen.limit.update` | Release v1.0.0, for 0070 | — | Y | own | own | own | — | — | — | Staff who keep pocket money; a guardian for their own child (0070) |
+| `canteen.correction.read` | Release v1.0.0, for 0070 | — | Y | own | own | own | Y | — | — | Staff who keep pocket money |
+| `canteen.correction.create` | Release v1.0.0, for 0070 | — | Y | own | own | own | — | — | — | Staff who keep pocket money |
+| `canteen.correction.approve` | Release v1.0.0, for 0070 | — | Y | — | — | — | Y | — | — | holder-not (checker) |
+| `canteen.report.read` | Release v1.0.0, for 0070 | — | Y | — | — | — | Y | — | — | |
+| `canteen.stall.read` | Release v1.0.0, for 0070 | Y | Y | own | own | own | Y | — | — | The stall they sell at |
+| `canteen.stall.update` | Release v1.0.0, for 0070 | Y | Y | — | — | — | Y | — | — | |
+| `canteen.menu.update` | Release v1.0.0, for 0070 | Y | Y | own | own | own | Y | — | — | The stall they sell at |
+| `canteen.payment.create` | Release v1.0.0, for 0070 | — | Y | — | — | — | — | — | — | |
+| `canteen.sale.create` | Release v1.0.0, for 0070 | own | own | own | own | own | — | — | — | The stall they sell at |
+| `canteen.sale.read` | Release v1.0.0, for 0070 | own | Y | own | own | own | Y | — | — | The stall they sell at |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |

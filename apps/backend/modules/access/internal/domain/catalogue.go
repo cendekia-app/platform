@@ -128,6 +128,7 @@ var family = []string{
 	"boarding.dormitory.read", "boarding.leave.read", "boarding.leave.create", "boarding.leave.cancel", "boarding.health_record.read",
 	"inclusive.plan.read", "inclusive.plan.approve", "course.progress.read", "vocational.progress.read",
 	"admission.onward.read", "admission.onward.create", "admission.onward.respond", "learning.child_work.read",
+	"canteen.pocket.read", "canteen.limit.update",
 }
 
 // self are the permissions of a student for themself (0038 FR-007): part of the guardian's, and nothing about money,
@@ -168,7 +169,7 @@ var unbuilt = []string{
 }
 
 // builtSpecs are the later specs whose operations exist.
-var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0044", "0045", "0046", "0047", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0063", "0064", "0065", "0066"}
+var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0044", "0045", "0046", "0047", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0063", "0064", "0065", "0066", "0070"}
 
 // builtRows are the rows whose operations exist while the rest of their spec does not: a school links a guardian to a
 // sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) before the
@@ -184,7 +185,7 @@ var builtRows = []string{
 // report cards (0033), announcements (0034), timetables (0035), student accounts (0038), exams on paper (0040),
 // class work (0041), student affairs (0042), the school office (0043), the library (0044), staff records (0045),
 // payroll (0046), work on screen (0047), the open API (0058), preschool (0060), tahfizh (0061), dormitories (0063), learning plans (0064),
-// courses (0065) and internships (0066) stay off behind their feature flags.
+// courses (0065), internships (0066) and pocket money (0070) stay off behind their feature flags.
 func (g Grant) granted() bool {
 	return g.Release == "" || slices.Contains(builtRows, g.Permission) ||
 		slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)
