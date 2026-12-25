@@ -49,6 +49,8 @@ var leftOut = map[string]string{
 	"finance.receipt_print":              "a print counter",
 	"finance.report_export":              "finished downloads",
 	"finance.weekly_report":              "derived from the copied savings",
+	"integration.api_call":               "which operation a key called and how it ended, deleted after 30 days",
+	"integration.webhook_delivery":       "how often a message was sent, deleted after 30 days",
 	"org.unit_identifier_history":        "evidence for the copied numbers; only the console's owner role may read it",
 	"people.active_student_total":        "a count for billing",
 	"people.guardian_match":              "expiring search results",
