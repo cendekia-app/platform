@@ -66,30 +66,13 @@ type units struct {
 }
 
 func (u units) OfFoundation(ctx context.Context) (map[value.ID]application.Unit, error) {
-	scope, ok := tenancy.From(ctx)
-	if !ok || u.org == nil {
-		return nil, tenancy.ErrForbidden
-	}
-	rows, err := u.org.UnitsOfFoundation(ctx, scope.Foundation)
+	rows, err := org.UnitsBeside(ctx, u.org, u.peers)
 	if err != nil {
-		return nil, fmt.Errorf("list units: %w", err)
+		return nil, fmt.Errorf("list units of the foundation: %w", err)
 	}
 	out := make(map[value.ID]application.Unit, len(rows))
-	for _, r := range rows {
-		out[r.ID] = application.Unit{ID: r.ID, Name: r.Name, Level: r.Level}
-	}
-	if scope.Unit == (value.ID{}) || u.peers == nil {
-		return out, nil
-	}
-	// A school may name the others without reading them.
-	peers, err := u.peers.TransferUnits(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list other units: %w", err)
-	}
-	for _, p := range peers {
-		if _, readable := out[p.ID]; !readable {
-			out[p.ID] = application.Unit{ID: p.ID, Name: p.Name}
-		}
+	for id, r := range rows {
+		out[id] = application.Unit{ID: id, Name: r.Name, Level: r.Level}
 	}
 	return out, nil
 }
