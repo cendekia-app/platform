@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -41,16 +42,21 @@ type savingsWorld struct {
 	students map[string]value.ID
 	accounts map[string]value.ID
 	exec     func(string, ...any)
-	last     string
+	last     *lastCall
 	db       *testpg.Database
 	logs     *bytes.Buffer
 	clock    *movingClock
 	files    *keptFiles
 }
 
+// lastCall names the latest call in a failure message. Some tests call from several goroutines at once.
+type lastCall struct{ atomic.Value }
+
+func (c *lastCall) String() string { return fmt.Sprint(c.Load()) }
+
 func (w *savingsWorld) call(subject, method, path, body string, headers ...string) *httptest.ResponseRecorder {
 	w.t.Helper()
-	w.last = method + " " + path
+	w.last.Store(method + " " + path)
 	req := httptest.NewRequestWithContext(w.t.Context(), method, "/api/v1"+path, strings.NewReader(body))
 	req.Header.Set(testSubject, subject)
 	req.Header.Set(tenancy.Header, w.unit.String())
@@ -101,7 +107,7 @@ func savingsWorldOn(t *testing.T, d *testpg.Database, also ...string) *savingsWo
 		d = pg.NewDatabase(t)
 		migrate(t, d.OwnerURL, mods...)
 	}
-	w := &savingsWorld{t: t, db: d, logs: new(bytes.Buffer), staff: map[string]value.ID{}, unit: value.NewID(), classes: map[string]value.ID{}, subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{}, files: &keptFiles{kept: map[string][]byte{}}}
+	w := &savingsWorld{t: t, last: new(lastCall), db: d, logs: new(bytes.Buffer), staff: map[string]value.ID{}, unit: value.NewID(), classes: map[string]value.ID{}, subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{}, files: &keptFiles{kept: map[string][]byte{}}}
 	foundation := value.NewID()
 	seedOrgUnits(t, d.Owner, foundation, w.unit)
 	d.ClearSavings(t, w.unit)
