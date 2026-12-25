@@ -119,7 +119,7 @@ func (c *Central) staff(ctx context.Context) (d.Person, value.ID, error) {
 	if err != nil {
 		return d.Person{}, unit, err
 	}
-	by, err := c.Office.School.Caller(ctx)
+	by, err := c.Office.School.Staff(ctx)
 	return by, unit, err
 }
 

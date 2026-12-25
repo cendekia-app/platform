@@ -12,6 +12,8 @@ import (
 type School interface {
 	// Caller is the signed-in staff member, or ErrOff when the unit does not use admission yet.
 	Caller(ctx context.Context) (d.Person, error)
+	// Staff is the signed-in staff member of any unit; what the unit may do is checked apart (0057/BR-005).
+	Staff(ctx context.Context) (d.Person, error)
 	// Year describes a school year and one of its grade levels in the unit.
 	Year(ctx context.Context, year, grade value.ID) (d.Year, error)
 	// StaffNames maps staff to names; one that is gone is left out.

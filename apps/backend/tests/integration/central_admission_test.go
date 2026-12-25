@@ -43,9 +43,9 @@ func newCentralWorld(t *testing.T, base *familyWorld) *centralWorld {
 				w.exec(`INSERT INTO people.staff_assignment(id,unit_id,foundation_id,staff_id,position,starts_on) SELECT gen_random_uuid(),$1,foundation_id,staff_id,$3,'2026-07-13' FROM auth.account WHERE id=$2`, u, who, role)
 			}
 		}
-		w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('admission.office',$1,true)`, u)
 	}
-	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('admission.online',$1,true),('admission.central',$1,true),('admission.central',$2,true),('admission.central',$3,true)`, w.next, w.origin, w.office)
+	// Only the next school runs an intake of its own: sending pupils and the foundation's page need no more than admission.central (BR-005).
+	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('admission.office',$1,true),('admission.online',$1,true),('admission.central',$1,true),('admission.central',$2,true),('admission.central',$3,true)`, w.next, w.origin, w.office)
 	w.exec(`INSERT INTO auth.account(id,clerk_user_id,kind,foundation_id) VALUES ($1,'board','board',$2)`, w.board, w.foundation)
 	for _, u := range units {
 		w.exec(`INSERT INTO access.membership(unit_id,account_id,foundation_id,read_only) VALUES ($1,$2,$3,true)`, u, w.board, w.foundation)

@@ -119,18 +119,28 @@ type unitFacts struct {
 
 // Caller returns the signed-in staff member once the unit uses admission.
 func (s unitFacts) Caller(ctx context.Context) (domain.Person, error) {
-	var by domain.Person
 	scope, ok := tenancy.From(ctx)
 	if !ok || s.Flags == nil {
-		return by, domain.ErrOff
+		return domain.Person{}, domain.ErrOff
 	}
 	on, err := s.Flags.Enabled(ctx, officeFlag, scope.Unit, false)
 	if err != nil {
-		return by, fmt.Errorf("read admission flag: %w", err)
+		return domain.Person{}, fmt.Errorf("read admission flag: %w", err)
 	}
 	if !on {
-		return by, domain.ErrOff
+		return domain.Person{}, domain.ErrOff
 	}
+	return s.Staff(ctx)
+}
+
+// Staff returns the signed-in staff member, whether or not the unit runs an intake of its own.
+func (s unitFacts) Staff(ctx context.Context) (domain.Person, error) {
+	var by domain.Person
+	scope, ok := tenancy.From(ctx)
+	if !ok {
+		return by, domain.ErrNoStaff
+	}
+	var err error
 	if s.Access == nil || s.People == nil || s.Years == nil {
 		return by, domain.ErrUnavailable
 	}
