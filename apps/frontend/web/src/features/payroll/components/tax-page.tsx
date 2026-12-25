@@ -17,7 +17,7 @@ import { ListState } from "~/components/directory/directory-card";
 import { PickUnit } from "~/components/states/pick-unit";
 
 import { keys, payApi } from "../hooks/pay-api";
-import { bpjsTable, rateText, taxTable, workPart } from "../model/run";
+import { bpjsTable, premiums, rateText, taxTable, workPart } from "../model/run";
 import { monthName } from "../model/words";
 import { RatesView } from "./rates-view";
 
@@ -85,13 +85,14 @@ const columns: Record<Kind, DataColumn[]> = {
   bpjs: [
     { label: "", main: true },
     { label: "", width: "w-36", align: "right", hide: "@2xl" },
-    { label: "", width: "w-36", align: "right", hide: "@lg" },
-    { label: "", width: "w-36", align: "right", strong: true },
+    { label: "", width: "w-32", align: "right", hide: "@xl" },
+    { label: "", width: "w-44", align: "right", hide: "@xl" },
+    { label: "", width: "w-32", align: "right", strong: true },
   ],
 };
 const heads: Record<Kind, () => string[]> = {
   tax: () => [m.pay_name(), m.pay_tax_status(), m.pay_gross(), m.pay_rate(), m.pay_tax()],
-  bpjs: () => [m.pay_name(), m.pay_wage(), m.pay_jkn(), m.pay_bpjs_work()],
+  bpjs: () => [m.pay_name(), m.pay_wage(), m.pay_bpjs_health(), m.pay_bpjs_work(), m.acc_sum()],
 };
 const cells: Record<Kind, (slip: PayRun["slips"][number]) => string[]> = {
   tax: (slip) => [
@@ -106,6 +107,7 @@ const cells: Record<Kind, (slip: PayRun["slips"][number]) => string[]> = {
     formatRupiah(wage),
     formatRupiah(employer.health + worker.health),
     formatRupiah(workPart(employer) + workPart(worker)),
+    formatRupiah(premiums({ employer, worker })),
   ],
 };
 const tables = { tax: taxTable, bpjs: bpjsTable };
@@ -186,5 +188,6 @@ function totals(view: Kind, slips: PayRun["slips"]) {
     sum(({ wage }) => wage),
     sum(({ employer, worker }) => employer.health + worker.health),
     sum(({ employer, worker }) => workPart(employer) + workPart(worker)),
+    sum(premiums),
   ];
 }

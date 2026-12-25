@@ -213,19 +213,27 @@ for (const { width, extra } of [
     await treasurer.button("Tandai dibayar").click();
     await pickDate(treasurer.sheet, "Tanggal dibayar", today);
     await treasurer.shot("23-dibayar");
-    await treasurer.send("Tandai dibayar");
-    await expect(treasurer.main.getByText("Sudah dibayar")).toBeVisible();
-    await treasurer.shot("24-sudah-dibayar");
+    // Pay of a coming month cannot be marked as paid yet: its tax belongs to that month.
+    if (extra) await treasurer.send("Tandai dibayar");
+    else {
+      await treasurer.press("Tandai dibayar");
+      await expect(treasurer.sheet.getByRole("alert")).toContainText("awal bulan gaji ini");
+      await treasurer.press("Batal");
+    }
+    const state = extra ? "Sudah dibayar" : "Siap dibayar";
+    await expect(treasurer.main.getByText(state)).toBeVisible();
+    await treasurer.shot("24-dibayar");
     await treasurer.main.getByText("Jurnal gaji").scrollIntoViewIfNeeded();
     await treasurer.shot("25-jurnal");
     await teacher.page.reload();
     await teacher.shot("30-slip-saya");
-    await teacher.button(new RegExp(month)).click();
-    await expect(teacher.main.getByText(raised).first()).toBeVisible();
+    await expect(teacher.main.getByText("Januari 2027")).toHaveCount(0);
+    await teacher.button(/Desember 2026/).click();
+    await expect(teacher.main.getByText(/4\.840\.000/).first()).toBeVisible();
     await teacher.shot("31-slip");
     const paper = await teacher.printed(() => teacher.button("Cetak slip").click(), "slip");
     expect(paper).toContain("Tari Guru Mapel");
-    expect(paper).toMatch(raised);
+    expect(paper).toMatch(/4\.840\.000/);
 
     // What goes to the tax office and BPJS.
     await treasurer.open("/payroll/tax");

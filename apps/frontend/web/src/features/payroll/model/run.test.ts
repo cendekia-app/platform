@@ -1,7 +1,7 @@
 import type { PayRunSummary, PaySlip } from "@cendekia/api-client/payroll";
 import { describe, expect, it } from "vitest";
 
-import { bpjsTable, moved, openMonths, takenOff, taxTable, unfinished } from "./run";
+import { bpjsTable, moved, openMonths, premiums, takenOff, taxTable, unfinished } from "./run";
 
 const run = (month: string, state: PayRunSummary["state"]) => ({ month, state }) as PayRunSummary;
 const slip: PaySlip = {
@@ -51,6 +51,10 @@ it("finds the month that holds up the next one", () => {
 it("takes tax that comes back out of the deductions", () => {
   expect(takenOff(slip)).toBe(171_180);
   expect(takenOff({ earnings: 4_000_000, net: 4_100_000 })).toBe(-100_000);
+});
+
+it("adds up what BPJS gets for one person", () => {
+  expect(premiums(slip)).toBe(569_600);
 });
 
 it("compares with last month only for who was paid then", () => {

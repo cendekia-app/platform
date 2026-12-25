@@ -43,6 +43,9 @@ export const earns = ({ kind }: Pick<PaySlipLine, "kind">) =>
   kind !== "deduction" && kind !== "zakat";
 export const workPart = (side: PayContributions) =>
   side.accident + side.death + side.oldAge + side.pension;
+/** What BPJS gets for one person, from the school and from their pay. */
+export const premiums = ({ employer, worker }: Pick<PaySlip, "employer" | "worker">) =>
+  employer.health + worker.health + workPart(employer) + workPart(worker);
 /** What leaves the pay before it reaches the person. Tax that comes back makes it smaller. */
 export const takenOff = (slip: Pick<PaySlip, "earnings" | "net">) => slip.earnings - slip.net;
 export const moved = (slip: PaySlip) =>

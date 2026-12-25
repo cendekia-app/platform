@@ -95,7 +95,7 @@ func (r Run) Pay(on, today value.Date) (Run, error) {
 		return r, ErrClosed
 	}
 	if on.After(today) || on.Before(r.Month) {
-		return r, &FieldError{"body.paidOn", "Tanggal bayar belum benar"}
+		return r, &FieldError{"body.paidOn", "Isi tanggal antara awal bulan gaji ini dan hari ini"}
 	}
 	r.State, r.PaidOn = Paid, on
 	return r, nil
