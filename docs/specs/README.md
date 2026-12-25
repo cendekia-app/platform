@@ -63,6 +63,7 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0055   | [Foundation governance](0055-foundation-governance.md)                                         | v0.8.0         | EP-51, EP-60               | Adopted  |
 | 0056   | [Quality and leadership](0056-quality-and-leadership.md)                                       | v0.7.0         | EP-50                      | Adopted  |
 | 0057   | [Central admissions](0057-central-admissions.md)                                               | v0.8.0         | EP-61                      | Adopted  |
+| 0059   | [Admission forms, tracks and selection](0059-admission-forms-and-selection.md)                 | v0.4.0         | EP-30                      | Adopted  |
 | 0060   | [Preschool: pickup, daily notes and observation](0060-preschool-daily-care.md)                 | v0.6.0         | EP-42                      | Adopted  |
 | 0061   | [Tahfizh: deposits, revision and juz exams](0061-tahfizh-progress.md)                          | v0.6.0         | EP-43                      | Adopted  |
 | 0062   | [Hijri dates, diniyah units and Arabic on report cards](0062-hijri-and-diniyah.md)             | v0.6.0         | EP-39, EP-43               | Adopted  |
