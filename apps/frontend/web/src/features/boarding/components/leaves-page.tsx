@@ -25,7 +25,7 @@ import { ListState } from "~/components/directory/directory-card";
 import { PickUnit } from "~/components/states/pick-unit";
 import { leaveKinds, leaveSpan, standingOf } from "~/lib/boarding-leave";
 
-import { boardingApi, keys } from "../hooks/boarding-api";
+import { keys, leavesQuery } from "../hooks/boarding-api";
 import { groupLeaves, type LeaveGroup } from "../model/leaves";
 import { HolidayDialog } from "./holiday-dialog";
 import { HolidayPage } from "./holiday-page";
@@ -79,10 +79,7 @@ function Leaves({
 }) {
   const client = useQueryClient();
   const [asked, ask] = useState<"new" | "holiday" | ResidentLeave>();
-  const query = useQuery({
-    queryKey: keys.leaves(unit),
-    queryFn: () => boardingApi.leaves(unit),
-  });
+  const query = useQuery(leavesQuery(unit));
   const groups = groupLeaves(query.data?.items ?? []);
   const holidays = query.data?.holidays ?? [];
   const quiet = groups.length === 0 && holidays.length === 0;

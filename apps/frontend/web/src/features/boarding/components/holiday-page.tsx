@@ -21,7 +21,7 @@ import { LoadingPage } from "~/components/page/loading-page";
 import { holidaySpan, pickupLine } from "~/lib/boarding-leave";
 import { longDay, momentText } from "~/lib/day-text";
 
-import { boardingApi, keys } from "../hooks/boarding-api";
+import { boardingApi, keys, leavesQuery } from "../hooks/boarding-api";
 import { sleepersOf } from "../model/beds";
 import {
   holidayFigures,
@@ -43,10 +43,7 @@ type Props = { unit: string; id: string; can: LeaveAccess; onBack: () => void };
 /** One holiday: who has not gone, who is away and who is back (0063 UX-006). */
 export function HolidayPage(props: Props) {
   const { unit, id, onBack } = props;
-  const leaves = useQuery({
-    queryKey: keys.leaves(unit),
-    queryFn: () => boardingApi.leaves(unit),
-  });
+  const leaves = useQuery(leavesQuery(unit));
   const dormitories = useQuery({
     queryKey: keys.dormitories(unit),
     queryFn: () => boardingApi.dormitories(unit),

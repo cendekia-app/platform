@@ -135,3 +135,10 @@ export const boardingApi = {
       listStaff({ limit: 100, includeEnded: false, ...page }, json(unit)),
     ),
 };
+
+/** Who is outside changes at the gate, so opening a page always asks again. */
+export const leavesQuery = (unit: string) => ({
+  queryKey: keys.leaves(unit),
+  queryFn: () => boardingApi.leaves(unit),
+  staleTime: 0,
+});
