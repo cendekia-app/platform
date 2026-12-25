@@ -60,7 +60,7 @@ type PlacementTerms struct {
 
 type PlacementForm struct {
 	PartnerID  value.ID   `json:"partnerId" format:"uuid" maxLength:"36"`
-	StudentIDs []value.ID `json:"studentIds" minItems:"1" maxItems:"40" nullable:"false"`
+	StudentIDs []value.ID `json:"studentIds" format:"uuid" maxLength:"36" minItems:"1" maxItems:"40" nullable:"false"`
 	Starts     value.Date `json:"starts" format:"date" maxLength:"10"`
 	PlacementTerms
 }
@@ -76,18 +76,18 @@ type PlacementNeeds struct {
 type VocationalPlacement struct {
 	ID        value.ID   `json:"id" format:"uuid" maxLength:"36"`
 	StudentID value.ID   `json:"studentId" format:"uuid" maxLength:"36"`
-	Name      string     `json:"name" maxLength:"200"`
+	Name      string     `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	PartnerID value.ID   `json:"partnerId" format:"uuid" maxLength:"36"`
-	Partner   string     `json:"partner" maxLength:"160"`
+	Partner   string     `json:"partner" maxLength:"160" pattern:"^[^\\x00-\\x1f]*$"`
 	Starts    value.Date `json:"starts" format:"date" maxLength:"10"`
 	PlacementTerms
-	Supervisor   string         `json:"supervisor" maxLength:"200"`
+	Supervisor   string         `json:"supervisor" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Entries      int32          `json:"entries" minimum:"0" maximum:"100000" doc:"Days in the journal."`
 	Unread       int32          `json:"unread" minimum:"0" maximum:"100000"`
 	Visits       int32          `json:"visits" minimum:"0" maximum:"100000"`
 	Assessed     bool           `json:"assessed"`
 	Needs        PlacementNeeds `json:"needs"`
-	CancelReason *string        `json:"cancelReason,omitempty" maxLength:"300" nullable:"false" doc:"Present when it was cancelled."`
+	CancelReason *string        `json:"cancelReason,omitempty" maxLength:"300" pattern:"^[^\\x00]*$" nullable:"false" doc:"Present when it was cancelled."`
 	Version      int32          `json:"version" minimum:"1" maximum:"2147483647"`
 }
 
@@ -146,8 +146,8 @@ type InternshipAssessment struct {
 
 type VocationalPlacementPage struct {
 	VocationalPlacement
-	Address    string                `json:"address" maxLength:"300"`
-	Contact    string                `json:"contact" maxLength:"160"`
+	Address    string                `json:"address" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$"`
+	Contact    string                `json:"contact" maxLength:"160" pattern:"^[^\\x00-\\x1f]*$"`
 	Mine       bool                  `json:"mine" doc:"The caller supervises it, or is the office or the principal."`
 	Journal    []InternshipEntry     `json:"journal" maxItems:"1000" nullable:"false" doc:"Newest first."`
 	Followed   []PlacementVisit      `json:"followed" maxItems:"1000" nullable:"false" doc:"Visits and calls, newest first."`
@@ -170,7 +170,7 @@ type TestPlan struct {
 
 type CompetencyTestForm struct {
 	TestPlan
-	StudentIDs []value.ID `json:"studentIds" minItems:"1" maxItems:"100" nullable:"false"`
+	StudentIDs []value.ID `json:"studentIds" format:"uuid" maxLength:"36" minItems:"1" maxItems:"100" nullable:"false"`
 }
 
 type CompetencyTestRef struct {
@@ -183,7 +183,7 @@ type CompetencyTest struct {
 	Students     int32   `json:"students" minimum:"0" maximum:"100"`
 	Competent    int32   `json:"competent" minimum:"0" maximum:"100"`
 	Judged       bool    `json:"judged" doc:"The results are in."`
-	CancelReason *string `json:"cancelReason,omitempty" maxLength:"300" nullable:"false" doc:"Present when it was cancelled."`
+	CancelReason *string `json:"cancelReason,omitempty" maxLength:"300" pattern:"^[^\\x00]*$" nullable:"false" doc:"Present when it was cancelled."`
 	Version      int32   `json:"version" minimum:"1" maximum:"2147483647"`
 }
 
@@ -209,7 +209,7 @@ type CompetencyResults struct {
 
 type CompetencySitter struct {
 	StudentID value.ID        `json:"studentId" format:"uuid" maxLength:"36"`
-	Name      string          `json:"name" maxLength:"200"`
+	Name      string          `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Result    *CompetencyMark `json:"result,omitempty" nullable:"false" doc:"Absent until the office records it."`
 }
 
@@ -221,26 +221,26 @@ type CompetencyTestPage struct {
 
 type ChildInternship struct {
 	ID         value.ID              `json:"id" format:"uuid" maxLength:"36"`
-	Partner    string                `json:"partner" maxLength:"160"`
-	Address    string                `json:"address" maxLength:"300"`
-	Contact    string                `json:"contact" maxLength:"160"`
-	Mentor     string                `json:"mentor" maxLength:"120"`
-	Supervisor string                `json:"supervisor" maxLength:"200"`
+	Partner    string                `json:"partner" maxLength:"160" pattern:"^[^\\x00-\\x1f]*$"`
+	Address    string                `json:"address" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$"`
+	Contact    string                `json:"contact" maxLength:"160" pattern:"^[^\\x00-\\x1f]*$"`
+	Mentor     string                `json:"mentor" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$"`
+	Supervisor string                `json:"supervisor" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Starts     value.Date            `json:"starts" format:"date" maxLength:"10"`
 	Ends       value.Date            `json:"ends" format:"date" maxLength:"10"`
 	Mode       string                `json:"mode" enum:"onsite,online,both"`
 	Journal    []InternshipEntry     `json:"journal" maxItems:"1000" nullable:"false" doc:"Newest first."`
-	Writable   []value.Date          `json:"writable" maxItems:"8" nullable:"false" doc:"Days the pupil can still write or change, newest first. Empty for a guardian."`
+	Writable   []value.Date          `json:"writable" format:"date" maxLength:"10" maxItems:"8" nullable:"false" doc:"Days the pupil can still write or change, newest first. Empty for a guardian."`
 	Followed   []PlacementVisit      `json:"followed" maxItems:"1000" nullable:"false"`
 	Assessment *InternshipAssessment `json:"assessment,omitempty" nullable:"false"`
 }
 
 type ChildCompetencyTest struct {
 	ID      value.ID        `json:"id" format:"uuid" maxLength:"36"`
-	Scheme  string          `json:"scheme" maxLength:"160"`
+	Scheme  string          `json:"scheme" maxLength:"160" pattern:"^[^\\x00-\\x1f]*$"`
 	Pattern string          `json:"pattern" enum:"lsp,industry"`
-	Body    string          `json:"body" maxLength:"160"`
-	Place   string          `json:"place" maxLength:"160"`
+	Body    string          `json:"body" maxLength:"160" pattern:"^[^\\x00-\\x1f]*$"`
+	Place   string          `json:"place" maxLength:"160" pattern:"^[^\\x00-\\x1f]*$"`
 	On      value.Date      `json:"on" format:"date" maxLength:"10"`
 	Result  *CompetencyMark `json:"result,omitempty" nullable:"false"`
 }
@@ -248,8 +248,8 @@ type ChildCompetencyTest struct {
 type ChildVacancy struct {
 	ID value.ID `json:"id" format:"uuid" maxLength:"36"`
 	VacancyText
-	Partner string `json:"partner" maxLength:"160"`
-	Address string `json:"address" maxLength:"300"`
+	Partner string `json:"partner" maxLength:"160" pattern:"^[^\\x00-\\x1f]*$"`
+	Address string `json:"address" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$"`
 }
 
 type ChildVocational struct {

@@ -6,6 +6,7 @@ components:
       properties:
         body:
           maxLength: 160
+          pattern: ^[^\x00-\x1f]*$
           type: string
         id:
           format: uuid
@@ -22,11 +23,13 @@ components:
           type: string
         place:
           maxLength: 160
+          pattern: ^[^\x00-\x1f]*$
           type: string
         result:
           $ref: "#/components/schemas/CompetencyMark"
         scheme:
           maxLength: 160
+          pattern: ^[^\x00-\x1f]*$
           type: string
       required:
         - id
@@ -41,11 +44,13 @@ components:
       properties:
         address:
           maxLength: 300
+          pattern: ^[^\x00-\x1f]*$
           type: string
         assessment:
           $ref: "#/components/schemas/InternshipAssessment"
         contact:
           maxLength: 160
+          pattern: ^[^\x00-\x1f]*$
           type: string
         ends:
           format: date
@@ -68,6 +73,7 @@ components:
           type: array
         mentor:
           maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
           type: string
         mode:
           enum:
@@ -77,6 +83,7 @@ components:
           type: string
         partner:
           maxLength: 160
+          pattern: ^[^\x00-\x1f]*$
           type: string
         starts:
           format: date
@@ -84,10 +91,13 @@ components:
           type: string
         supervisor:
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         writable:
           description: Days the pupil can still write or change, newest first. Empty for a guardian.
           items:
+            format: date
+            maxLength: 10
             type: string
           maxItems: 8
           type: array
@@ -110,6 +120,7 @@ components:
       properties:
         address:
           maxLength: 300
+          pattern: ^[^\x00-\x1f]*$
           type: string
         description:
           maxLength: 2000
@@ -128,6 +139,7 @@ components:
           type: string
         partner:
           maxLength: 160
+          pattern: ^[^\x00-\x1f]*$
           type: string
         title:
           maxLength: 160
@@ -250,6 +262,7 @@ components:
       properties:
         name:
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         result:
           $ref: "#/components/schemas/CompetencyMark"
@@ -274,6 +287,7 @@ components:
         cancelReason:
           description: Present when it was cancelled.
           maxLength: 300
+          pattern: ^[^\x00]*$
           type: string
         competent:
           format: int32
@@ -371,6 +385,8 @@ components:
           type: string
         studentIds:
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 100
           minItems: 1
@@ -396,6 +412,7 @@ components:
         cancelReason:
           description: Present when it was cancelled.
           maxLength: 300
+          pattern: ^[^\x00]*$
           type: string
         competent:
           format: int32
@@ -788,6 +805,8 @@ components:
           type: string
         studentIds:
           items:
+            format: uuid
+            maxLength: 36
             type: string
           maxItems: 40
           minItems: 1
@@ -1118,6 +1137,7 @@ components:
         cancelReason:
           description: Present when it was cancelled.
           maxLength: 300
+          pattern: ^[^\x00]*$
           type: string
         consent:
           description: The partner agreed in writing to online work. Needed unless the mode is onsite.
@@ -1150,11 +1170,13 @@ components:
           type: string
         name:
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         needs:
           $ref: "#/components/schemas/PlacementNeeds"
         partner:
           maxLength: 160
+          pattern: ^[^\x00-\x1f]*$
           type: string
         partnerId:
           format: uuid
@@ -1170,6 +1192,7 @@ components:
           type: string
         supervisor:
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         supervisorId:
           description: The teacher who follows the pupil.
@@ -1216,6 +1239,7 @@ components:
       properties:
         address:
           maxLength: 300
+          pattern: ^[^\x00-\x1f]*$
           type: string
         assessed:
           type: boolean
@@ -1224,12 +1248,14 @@ components:
         cancelReason:
           description: Present when it was cancelled.
           maxLength: 300
+          pattern: ^[^\x00]*$
           type: string
         consent:
           description: The partner agreed in writing to online work. Needed unless the mode is onsite.
           type: boolean
         contact:
           maxLength: 160
+          pattern: ^[^\x00-\x1f]*$
           type: string
         ends:
           format: date
@@ -1274,11 +1300,13 @@ components:
           type: string
         name:
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         needs:
           $ref: "#/components/schemas/PlacementNeeds"
         partner:
           maxLength: 160
+          pattern: ^[^\x00-\x1f]*$
           type: string
         partnerId:
           format: uuid
@@ -1294,6 +1322,7 @@ components:
           type: string
         supervisor:
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         supervisorId:
           description: The teacher who follows the pupil.
