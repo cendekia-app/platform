@@ -27,7 +27,7 @@
       "outputs": ["{projectRoot}/bin"],
       "options": {
         "cwd": "apps/backend",
-        "command": "CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w -X main.version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)\" -o bin/ ./cmd/..."
+        "command": "CGO_ENABLED=0 go build -trimpath -ldflags=\"-s -w\" -o bin/ ./cmd/..."
       }
     },
     "dev": {
@@ -59,7 +59,7 @@
       "inputs": ["go"],
       "options": {
         "cwd": "apps/backend",
-        "command": "go test -race -count=1 ./..."
+        "command": "go test -race ./..."
       }
     },
     "test-integration": {
@@ -68,7 +68,7 @@
       "cache": true,
       "options": {
         "cwd": "apps/backend",
-        "command": "go test -race -count=1 -tags=integration ./tests/integration/..."
+        "command": "go test -race -tags=integration ./tests/integration/..."
       }
     },
     "test-e2e": {

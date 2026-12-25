@@ -10,7 +10,7 @@ export function Input({ className, type = "text", ...props }: ComponentProps<"in
     <input
       type={type}
       data-slot="input"
-      className={cn("h-9 w-full min-w-0 px-3", controlStates, className)}
+      className={cn("h-9 w-full min-w-0 px-3 pointer-coarse:h-11", controlStates, className)}
       {...useFieldControl(props)}
     />
   );

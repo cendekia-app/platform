@@ -15,11 +15,11 @@ import (
 func TestRupiahString(t *testing.T) {
 	t.Parallel()
 	cases := map[value.Rupiah]string{
-		0:       "Rp0",
-		500:     "Rp500",
-		1000:    "Rp1.000",
-		1250000: "Rp1.250.000",
-		-25000:  "-Rp25.000",
+		0:       "Rp 0",
+		500:     "Rp 500",
+		1000:    "Rp 1.000",
+		1250000: "Rp 1.250.000",
+		-25000:  "-Rp 25.000",
 	}
 	for in, want := range cases {
 		if got := in.String(); got != want {
@@ -38,7 +38,7 @@ func TestRupiahPositive(t *testing.T) {
 	}
 }
 
-var rupiahFormat = regexp.MustCompile(`^-?Rp\d{1,3}(\.\d{3})*$`)
+var rupiahFormat = regexp.MustCompile(`^-?Rp \d{1,3}(\.\d{3})*$`)
 
 // TestRupiahStringRoundTrips: every int64 formats as Rp with dot-grouped
 // thousands, and removing the formatting gives the number back.
@@ -50,7 +50,7 @@ func TestRupiahStringRoundTrips(t *testing.T) {
 		if !rupiahFormat.MatchString(s) {
 			t.Fatalf("%d formats as %q", n, s)
 		}
-		back, err := strconv.ParseInt(strings.NewReplacer("Rp", "", ".", "").Replace(s), 10, 64)
+		back, err := strconv.ParseInt(strings.NewReplacer("Rp ", "", ".", "").Replace(s), 10, 64)
 		if err != nil || back != n {
 			t.Fatalf("%q parses back as %d (%v), want %d", s, back, err, n)
 		}

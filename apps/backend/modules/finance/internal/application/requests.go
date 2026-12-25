@@ -103,6 +103,7 @@ var (
 	ErrRequestExpired    = errors.New("request-expired")
 	ErrLineBusy          = errors.New("handover-in-progress")
 	ErrInvalidCorrection = errors.New("invalid-correction")
+	ErrDepositLimit      = errors.New("amount-above-deposit-limit")
 	ErrCorrectionExists  = errors.New("correction-pending")
 )
 
@@ -136,7 +137,7 @@ type CorrectionCommand struct {
 type RequestQuery struct {
 	Kind                                   string
 	Scope                                  access.Filter
-	ID                                     value.ID
+	ID, Counter                            value.ID
 	Status                                 []string
 	Account, Batch, Purpose, Class, Cursor string
 	Limit                                  int32
@@ -172,6 +173,11 @@ func (s Requests) Scope(ctx context.Context, permission string) (access.Filter, 
 		return f, domain.ErrForbidden
 	}
 	return f, nil
+}
+
+// Counter returns the caller's staff ID when they may count handovers.
+func (s Requests) Counter(ctx context.Context) (value.ID, error) {
+	return CounterStaff(ctx, s.Roles, s.Roles)
 }
 
 var (

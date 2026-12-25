@@ -19,6 +19,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
 // Directory checks entitlement, clearance, channel policy, staff permission
@@ -49,10 +50,21 @@ type Rollout interface {
 type PendingStore struct {
 	ReceiptNames func(context.Context, value.ID, value.ID, value.Date) (staff, class string, err error)
 	Repo         *SavingsRepository
+	Access       access.Service
 	Directory    Directory
 	Numbers      Numbering
 	Cards        CardLocker
 	Flags        Rollout
+}
+
+func (s PendingStore) counter(ctx context.Context, a application.Access) (value.ID, error) {
+	if s.Access != nil {
+		return application.CounterStaff(ctx, s.Access, s.Access)
+	}
+	if a.Role == "treasurer" {
+		return a.Staff, nil
+	}
+	return value.ID{}, nil
 }
 
 type session struct {
@@ -154,12 +166,8 @@ func (s PendingStore) Submit(ctx context.Context, d domain.Submission) (domain.R
 		if err != nil || found {
 			return err
 		}
-		var channels []string
-		if err := s.Numbers.Policy(ctx, "finance.collection_channels", x.on, &channels); err != nil {
-			return fmt.Errorf("read collection channels: %w: %w", domain.ErrUnavailable, err)
-		}
-		if !slices.Contains(channels, channel) {
-			return domain.ErrChannelDisabled
+		if err := s.checkPolicies(ctx, channel, x.on, d.Lines); err != nil {
+			return err
 		}
 		if err := s.Repo.RequireClearance(ctx, x.tx, x.on); err != nil {
 			return err
@@ -182,6 +190,32 @@ func (s PendingStore) Submit(ctx context.Context, d domain.Submission) (domain.R
 		return domain.RecordedDeposit{}, fmt.Errorf("submit deposit: %w", err)
 	}
 	return out, nil
+}
+
+// checkPolicies applies the unit's rules for the posting day: the channel, then each line's limit.
+func (s PendingStore) checkPolicies(ctx context.Context, channel string, on value.Date, lines []domain.DepositLine) error {
+	var channels []string
+	if err := s.Numbers.Policy(ctx, "finance.collection_channels", on, &channels); err != nil {
+		return fmt.Errorf("read collection channels: %w: %w", domain.ErrUnavailable, err)
+	}
+	if !slices.Contains(channels, channel) {
+		return domain.ErrChannelDisabled
+	}
+	return s.checkLineLimit(ctx, on, lines)
+}
+
+// checkLineLimit refuses the whole submission if a line is above the unit's limit on the posting day (spec 0001).
+func (s PendingStore) checkLineLimit(ctx context.Context, on value.Date, lines []domain.DepositLine) error {
+	var limit setting.AmountLimit
+	if err := s.Numbers.Policy(ctx, "finance.deposit_line_max_amount", on, &limit); err != nil {
+		return fmt.Errorf("read deposit limit: %w: %w", domain.ErrUnavailable, err)
+	}
+	for i, l := range lines {
+		if !limit.NoLimit && l.Amount > limit.Amount {
+			return domain.LineOverLimit{Index: i}
+		}
+	}
+	return nil
 }
 
 func (x session) claim(ctx context.Context, d domain.Submission, out *domain.RecordedDeposit) (bool, error) {
@@ -282,7 +316,7 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 		}
 		return err
 	}
-	suggestions, err := x.history(ctx, members, d.Teller)
+	suggestions, err := x.history(ctx, members, d.Teller, value.ID{}, value.Today(s.Repo.clock))
 	if err != nil {
 		return err
 	}

@@ -1,5 +1,9 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
+  "family_local": "اختر ولي أمر في هذه الوحدة",
+  "family_local_note": "طابق اسم ولي الأمر مع سجل الطالب قبل الربط.",
+  "family_search_by_number": "ابحث برقم الهوية أو الهاتف",
+  "family_pin_saving": "جارٍ حفظ الرمز…",
   "wizard_back": "رجوع",
   "wizard_next": "التالي",
   "wizard_save": "حفظ",
@@ -336,5 +340,6 @@
   "appearance_light": "فاتح",
   "appearance_dark": "داكن",
   "appearance_device_only": "يسري على هذا الجهاز فقط",
-  "appearance_language": "اللغة"
+  "appearance_language": "اللغة",
+  "app_version": "الإصدار {version}"
 }

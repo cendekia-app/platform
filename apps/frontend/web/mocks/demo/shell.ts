@@ -19,7 +19,7 @@ import type { DemoStore } from "./store";
 const person = "Hana Prameswari";
 type DemoPersona = "homeroom_teacher" | "superadmin" | "guardian" | "student";
 
-function activeDemoPersona(): DemoPersona {
+export function activeDemoPersona(): DemoPersona {
   if (typeof window === "undefined") return "superadmin";
   const raw = new URLSearchParams(window.location.search).get("persona");
   if (raw === "homeroom_teacher" || raw === "guardian" || raw === "student") return raw;
@@ -109,6 +109,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
       ...(unitId
         ? [
             "document.upload.create",
+            "setting.policy.propose",
+            "setting.policy.approve",
             "people.staff.list",
             "roster.enrolment.read",
             "people.student.list",
@@ -116,9 +118,19 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "people.student.transfer",
             "people.student.graduate",
             "people.student.withdraw",
+            "people.guardian.list",
+            "people.guardian.update",
+            "people.guardian.match",
+            "people.guardian.set_pin",
+            "people.guardian.reset_pin",
+            "people.guardian_link.create",
+            "people.guardian_link.update",
+            "people.guardian_link.end",
             "people.transfer.accept",
             "people.transfer.decline",
             "finance.account.update_status",
+            "finance.withdrawal.approve",
+            "finance.withdrawal.cancel",
             "notify.delivery.retry",
             "notify.notification.update",
           ]

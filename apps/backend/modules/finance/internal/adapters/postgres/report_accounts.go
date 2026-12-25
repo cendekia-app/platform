@@ -90,8 +90,10 @@ func (r *SavingsRepository) DormantAccounts(ctx context.Context, today value.Dat
 	return out, err
 }
 
-func (r *SavingsRepository) ReportClose(ctx context.Context, on value.Date) (application.ReportClose, error) {
+func (r *SavingsRepository) ReportClose(ctx context.Context, on value.Date, counter value.ID) (application.ReportClose, error) {
 	var c application.ReportClose
+	var hidden value.Rupiah
+	today := value.Today(r.clock)
 	err := r.read(ctx, func(tx pgx.Tx) error {
 		return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
 			b.Queue(`WITH locked AS (
@@ -99,21 +101,33 @@ func (r *SavingsRepository) ReportClose(ctx context.Context, on value.Date) (app
  WHERE unit_id=(SELECT (tenancy.readable_units())[1]) AND status='locked' AND business_date<=$1
  ORDER BY business_date DESC LIMIT 1)
  SELECT c.id,c.business_date,c.expected_amount,c.counted_amount,l.id,l.kind,coalesce(l.holder_kind,''),coalesce(b.label,''),
- coalesce(sum(p.amount),0)::bigint
+ coalesce(sum(p.amount),0)::bigint,
+ (l.kind='custody_cash' AND l.holder_kind='staff' AND EXISTS (
+  SELECT 1 FROM handover h
+  WHERE h.unit_id=l.unit_id AND h.custody_account_id=l.id AND `+handoverMustCount("$2", "$3")+`
+ ))
  FROM locked c LEFT JOIN ledger_account l ON l.unit_id=c.unit_id
  LEFT JOIN bank_account b ON (b.unit_id,b.ledger_account_id)=(l.unit_id,l.id)
  LEFT JOIN ledger_posting p ON (p.unit_id,p.account_id)=(l.unit_id,l.id) AND p.posted_on<=c.business_date
  GROUP BY c.id,c.business_date,c.expected_amount,c.counted_amount,l.id,l.kind,l.holder_kind,b.label
- ORDER BY b.label,l.id`, on).Query(func(rows pgx.Rows) error {
+ ORDER BY b.label,l.id`, on, optionalID(counter), today).Query(func(rows pgx.Rows) error {
 				for rows.Next() {
 					var id *value.ID
 					var kind *string
 					var holder string
 					var account application.ReportBank
-					if err := rows.Scan(&c.ID, &c.Date, &c.Expected, &c.Counted, &id, &kind, &holder, &account.Name, &account.Balance); err != nil {
+					var omit bool
+					if err := rows.Scan(&c.ID, &c.Date, &c.Expected, &c.Counted, &id, &kind, &holder, &account.Name, &account.Balance, &omit); err != nil {
 						return fmt.Errorf("locked account: %w", err)
 					}
 					if id != nil && kind != nil {
+						if omit {
+							var err error
+							if hidden, err = ledger.ExactSum(hidden, account.Balance); err != nil {
+								return err
+							}
+							continue
+						}
 						account.ID = *id
 						if err := c.Add(ledger.Kind(*kind), holder, account); err != nil {
 							return err
@@ -126,6 +140,12 @@ func (r *SavingsRepository) ReportClose(ctx context.Context, on value.Date) (app
 	})
 	if err == nil && c.ID == (value.ID{}) {
 		err = application.ErrNoClosedDay
+	}
+	if err == nil && hidden > 0 {
+		// Each hidden staff custody balance is paired 1:1 with deposit_clearing in c.Suspense.
+		if err = c.Add(ledger.KindDepositClearing, "", application.ReportBank{Balance: hidden}); err != nil {
+			return c, err
+		}
 	}
 	return c, err
 }

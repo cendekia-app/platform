@@ -236,6 +236,48 @@ it("does not expose reopening to a treasurer with update permission", () => {
   expect(sheet.queryByRole("button", { name: m.savings_accounts_reopen() })).toBeNull();
 });
 
+it("shows awaiting-count wording and hides close when pendingAmount is omitted", async () => {
+  const row = {
+    id: "a",
+    studentId: "s",
+    studentName: "Siti",
+    balance: 0,
+    status: "active",
+    version: 2,
+    openedOn: "2026-07-15",
+  };
+  server.use(
+    http.get("*/roster/class-groups", () => HttpResponse.json({ items: [] })),
+    http.get("*/savings/accounts", () => HttpResponse.json({ items: [row] })),
+    http.get("*/savings/accounts/a", () => HttpResponse.json(row)),
+    http.get("*/savings/accounts/a/movements", () => HttpResponse.json({ items: [] })),
+  );
+  renderLive(
+    <AccountsScreen
+      unitId="unit-sd"
+      canAct
+      repository={{
+        ...liveSavingsAccountsApi,
+        rights: {
+          treasurer: true,
+          principal: false,
+          status: true,
+          issue: true,
+          block: true,
+          sheet: true,
+          passbook: true,
+          create: true,
+        },
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Siti" }));
+  expect(
+    await screen.findByText(`${m.savings_accounts_pending()} ${m.savings_movement_pending()}`),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: m.savings_accounts_close() })).toBeNull();
+});
+
 it.each(["freeze", "close"] as const)(
   "rechecks cash and version before confirming %s",
   async (action) => {

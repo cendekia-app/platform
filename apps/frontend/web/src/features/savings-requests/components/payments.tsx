@@ -23,7 +23,7 @@ import { useCashWrite, useCashRows } from "~/hooks/use-cash-write";
 import { saved, useRequestList } from "../hooks/use-request-list";
 import { Confirm, ListState } from "./controls";
 
-export function Source({
+function Source({
   unit,
   payment,
   value,

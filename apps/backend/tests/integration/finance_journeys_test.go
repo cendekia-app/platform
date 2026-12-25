@@ -219,8 +219,14 @@ func TestSavingsDepositsByRole(t *testing.T) {
 	}
 
 	w.exec(`INSERT INTO flag.feature_flags (key, unit_id, enabled) VALUES ('finance.teller_deposit', $1, true)`, w.unit)
+	atDesk := fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["desk"])
+	refused := w.must(w.call(teller, "POST", "/finance/savings/deposits/teller", atDesk), 422)
+	if !strings.HasSuffix(fmt.Sprint(refused["type"]), "channel-not-enabled") {
+		t.Fatalf("default teller policy: %v", refused)
+	}
+	w.enableTeller()
 	// The teller takes any student's deposit, but not through a blocked card, and not into a closed account.
-	w.must(w.call(teller, "POST", "/finance/savings/deposits/teller", fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["desk"])), 201)
+	w.must(w.call(teller, "POST", "/finance/savings/deposits/teller", atDesk), 201)
 	card := value.NewID()
 	w.exec(`INSERT INTO finance.savings_card(id,unit_id,account_id,code,issue_key,status,issued_at,blocked_at,blocked_reason) VALUES ($1,$2,$3,'AAAAAAAAAAAAAAAAAAAAAAAAAA','card-1','blocked',now(),now(),'lost')`, card, w.unit, w.accounts["desk"])
 	blocked := w.call(teller, "POST", "/finance/savings/deposits/teller", fmt.Sprintf(`{"accountId":"%s","amount":7000,"cardId":"%s"}`, w.accounts["desk"], card))
@@ -229,6 +235,21 @@ func TestSavingsDepositsByRole(t *testing.T) {
 	}
 	if got := w.must(w.call(treasurer, "GET", "/finance/savings/accounts/"+w.accounts["desk"].String(), ""), 200)["pendingAmount"]; got != float64(7000) {
 		t.Errorf("a refused deposit changed the pending amount: %v", got)
+	}
+	// A disputed handover keeps the pending amount from whoever still has to recount that cash.
+	w.exec(`INSERT INTO flag.feature_flags (key, unit_id, enabled) VALUES ('finance.cash_custody', $1, true)`, w.unit)
+	var cash value.ID
+	if err := w.db.Owner.QueryRow(t.Context(), `SELECT id FROM finance.ledger_account WHERE unit_id=$1 AND kind='custody_cash' AND holder_id=$2`, w.unit, w.staff["teller"]).Scan(&cash); err != nil {
+		t.Fatal(err)
+	}
+	handover := w.must(w.call(teller, "POST", "/finance/savings/handovers", fmt.Sprintf(`{"custodyAccountId":"%s"}`, cash), "Idempotency-Key", "handover"), 201)
+	w.must(w.call(treasurer, "POST", "/finance/savings/handovers/"+w.id(handover).String()+"/count", `{"countedAmount":5000}`,
+		"Idempotency-Key", "short", "If-Match", fmt.Sprintf(`"%v"`, handover["version"])), 200)
+	if got := w.must(w.call(treasurer, "GET", "/finance/savings/accounts/"+w.accounts["desk"].String(), ""), 200)["pendingAmount"]; got != nil {
+		t.Errorf("pending amount under a disputed handover for treasurer: %v, want omitted", got)
+	}
+	if got := w.must(w.call(teller, "GET", "/finance/savings/accounts/"+w.accounts["desk"].String(), ""), 200)["pendingAmount"]; got != float64(7000) {
+		t.Errorf("pending amount under a disputed handover for teller: %v, want 7000", got)
 	}
 	w.must(w.call(treasurer, "POST", "/finance/savings/accounts/"+w.accounts["b1"].String()+"/close", "", "If-Match", `"1"`), 200)
 	closed := w.call(teller, "POST", "/finance/savings/deposits/teller", fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["b1"]))

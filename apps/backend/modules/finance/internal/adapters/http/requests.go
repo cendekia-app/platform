@@ -34,10 +34,12 @@ func requestProblem(err error) error {
 		{application.ErrRequestExpired, 409, "request-expired", "Permintaan sudah kedaluwarsa"},
 		{application.ErrLineBusy, 409, "line-in-handover", "Tunggu hingga serah terima selesai"},
 		{application.ErrReversed, 409, "already-reversed", "Setoran ini sudah dikoreksi"},
+		{application.ErrDepositLimit, 422, "validation-failed", "Nominal melebihi batas setoran sekolah"},
 		{application.ErrInvalidCorrection, 422, "correction-no-change", "Nominal koreksi sama dengan setoran"},
 		{application.ErrCorrectionExists, 409, "correction-pending", "Koreksi sebelumnya belum diputuskan"},
 		{application.ErrStudentBalance, 422, "insufficient-balance", "Saldo murid tidak cukup"},
 		{application.ErrSafeBalance, 422, "insufficient-cash", "Kas brankas tidak cukup"},
+		{domain.ErrAuditUnavailable, 503, "audit-unavailable", "Data belum bisa ditampilkan. Coba lagi sebentar lagi."},
 		{domain.ErrInvalidStatus, 422, "invalid-request", "Periksa kembali isian"},
 	} {
 		if errors.Is(err, p.err) {
@@ -57,6 +59,11 @@ func (h *Savings) requestScope(ctx context.Context, perm string, q application.R
 		return q, requestProblem(err)
 	}
 	q.Scope = f
+	if perm == "correction.read" {
+		if q.Counter, err = h.Requests.Counter(ctx); err != nil {
+			return q, requestProblem(err)
+		}
+	}
 	return q, nil
 }
 

@@ -10,7 +10,7 @@ import (
 // MaxLinesPerDeposit caps a collective deposit at one class worth of students.
 const MaxLinesPerDeposit = 60
 
-// MaxLineAmount is the BR-004 per-line ceiling (Rp100,000,000).
+// MaxLineAmount is the BR-004 per-line ceiling (Rp 100,000,000).
 const MaxLineAmount value.Rupiah = 100_000_000
 
 var (
@@ -21,7 +21,7 @@ var (
 	// ErrDuplicateAccount means one account appears twice in a deposit.
 	ErrDuplicateAccount = errors.New("satu murid muncul dua kali dalam setoran")
 	// ErrAmountTooLarge means a deposit line exceeds MaxLineAmount.
-	ErrAmountTooLarge = errors.New("nominal melebihi Rp100.000.000 per baris")
+	ErrAmountTooLarge = errors.New("nominal melebihi Rp 100.000.000 per baris")
 	// ErrIdempotencyKeyReused means an idempotency key was retried with a different deposit body.
 	ErrIdempotencyKeyReused = errors.New("kunci idempotensi sudah dipakai untuk setoran lain")
 )
