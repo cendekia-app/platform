@@ -113,6 +113,9 @@ import { Route as PeopleDataStudentsRouteImport } from "./routes/people-data/stu
 import { Route as PreschoolDailyNotesRouteImport } from "./routes/preschool/daily-notes";
 import { Route as PreschoolDevelopmentRouteImport } from "./routes/preschool/development";
 import { Route as PreschoolPickupRouteImport } from "./routes/preschool/pickup";
+import { Route as QualityBkuRouteImport } from "./routes/quality/bku";
+import { Route as QualityRkasRouteImport } from "./routes/quality/rkas";
+import { Route as QualitySelfEvalRouteImport } from "./routes/quality/self-eval";
 import { Route as RelationshipExportRouteImport } from "./routes/relationship/export";
 import { Route as SavingsAccountsRouteImport } from "./routes/savings/accounts";
 import { Route as SavingsClosingRouteImport } from "./routes/savings/closing";
@@ -673,6 +676,21 @@ const PreschoolPickupRoute = PreschoolPickupRouteImport.update({
   path: "/preschool/pickup",
   getParentRoute: () => rootRouteImport,
 } as any);
+const QualityBkuRoute = QualityBkuRouteImport.update({
+  id: "/quality/bku",
+  path: "/quality/bku",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const QualityRkasRoute = QualityRkasRouteImport.update({
+  id: "/quality/rkas",
+  path: "/quality/rkas",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const QualitySelfEvalRoute = QualitySelfEvalRouteImport.update({
+  id: "/quality/self-eval",
+  path: "/quality/self-eval",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const RelationshipExportRoute = RelationshipExportRouteImport.update({
   id: "/relationship/export",
   path: "/relationship/export",
@@ -931,6 +949,9 @@ export interface FileRoutesByFullPath {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/quality/bku": typeof QualityBkuRoute;
+  "/quality/rkas": typeof QualityRkasRoute;
+  "/quality/self-eval": typeof QualitySelfEvalRoute;
   "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -1067,6 +1088,9 @@ export interface FileRoutesByTo {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/quality/bku": typeof QualityBkuRoute;
+  "/quality/rkas": typeof QualityRkasRoute;
+  "/quality/self-eval": typeof QualitySelfEvalRoute;
   "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -1204,6 +1228,9 @@ export interface FileRoutesById {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/quality/bku": typeof QualityBkuRoute;
+  "/quality/rkas": typeof QualityRkasRoute;
+  "/quality/self-eval": typeof QualitySelfEvalRoute;
   "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -1342,6 +1369,9 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/quality/bku"
+    | "/quality/rkas"
+    | "/quality/self-eval"
     | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
@@ -1478,6 +1508,9 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/quality/bku"
+    | "/quality/rkas"
+    | "/quality/self-eval"
     | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
@@ -1614,6 +1647,9 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/quality/bku"
+    | "/quality/rkas"
+    | "/quality/self-eval"
     | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
@@ -1751,6 +1787,9 @@ export interface RootRouteChildren {
   PreschoolDailyNotesRoute: typeof PreschoolDailyNotesRoute;
   PreschoolDevelopmentRoute: typeof PreschoolDevelopmentRoute;
   PreschoolPickupRoute: typeof PreschoolPickupRoute;
+  QualityBkuRoute: typeof QualityBkuRoute;
+  QualityRkasRoute: typeof QualityRkasRoute;
+  QualitySelfEvalRoute: typeof QualitySelfEvalRoute;
   RelationshipExportRoute: typeof RelationshipExportRoute;
   SavingsAccountsRoute: typeof SavingsAccountsRoute;
   SavingsClosingRoute: typeof SavingsClosingRoute;
@@ -2513,6 +2552,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PreschoolPickupRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/quality/bku": {
+      id: "/quality/bku";
+      path: "/quality/bku";
+      fullPath: "/quality/bku";
+      preLoaderRoute: typeof QualityBkuRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/quality/rkas": {
+      id: "/quality/rkas";
+      path: "/quality/rkas";
+      fullPath: "/quality/rkas";
+      preLoaderRoute: typeof QualityRkasRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/quality/self-eval": {
+      id: "/quality/self-eval";
+      path: "/quality/self-eval";
+      fullPath: "/quality/self-eval";
+      preLoaderRoute: typeof QualitySelfEvalRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/relationship/export": {
       id: "/relationship/export";
       path: "/relationship/export";
@@ -2831,6 +2891,9 @@ const rootRouteChildren: RootRouteChildren = {
   PreschoolDailyNotesRoute: PreschoolDailyNotesRoute,
   PreschoolDevelopmentRoute: PreschoolDevelopmentRoute,
   PreschoolPickupRoute: PreschoolPickupRoute,
+  QualityBkuRoute: QualityBkuRoute,
+  QualityRkasRoute: QualityRkasRoute,
+  QualitySelfEvalRoute: QualitySelfEvalRoute,
   RelationshipExportRoute: RelationshipExportRoute,
   SavingsAccountsRoute: SavingsAccountsRoute,
   SavingsClosingRoute: SavingsClosingRoute,

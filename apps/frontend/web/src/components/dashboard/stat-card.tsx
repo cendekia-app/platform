@@ -11,7 +11,7 @@ import { RouteLink } from "./route-link";
 /** A labelled figure in a card's footer: a count or word, or a rupiah amount. */
 type Fact = { label: string } & ({ value: string | number } | { money: number });
 
-type StatCardProps = {
+export type StatCardProps = {
   icon: Icon;
   title: string;
   /** The figure, or `money` for a rupiah amount shown short ("Rp 186,9 jt"). */

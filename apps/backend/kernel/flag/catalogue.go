@@ -69,6 +69,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "vocational.internships", Module: "vocational", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Vocational schools: internships, competency tests and vacancies"},
 		{Key: "inclusive.learning_plans", Module: "inclusive", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Individual learning plans and accommodations, after the DPIA"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
+		{Key: "quality.leadership", Module: "quality", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Self-evaluation, and the plan and cash book of the operational grant"},
 		{Key: "accounting.books", Module: "accounting", Default: false, Client: true, RemoveBy: "v0.9.0", Description: "Chart of accounts, journal, months, statements and budget"},
 		{Key: "consolidation.foundation", Module: "consolidation", Default: false, Client: true, RemoveBy: "v0.9.0", Description: "The foundation sees this unit in its overview and joint statements"},
 		{Key: "consolidation.governance", Module: "consolidation", Default: false, Client: true, RemoveBy: "v0.9.0", Description: "Profile, policies and internal audits of the foundation"},

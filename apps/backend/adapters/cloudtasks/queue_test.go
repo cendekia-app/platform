@@ -133,7 +133,7 @@ func TestRelayCache(t *testing.T) {
 		} else {
 			tasks++
 			if tasks == 1 {
-				w.WriteHeader(503)
+				w.WriteHeader(http.StatusServiceUnavailable)
 			}
 		}
 		return w.Result(), nil

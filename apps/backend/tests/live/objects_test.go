@@ -67,17 +67,17 @@ func (f *browserFiles) serve(next http.Handler) http.Handler {
 			return
 		}
 		if r.Method != http.MethodPut || l.kind == "" || r.Header.Get("Content-Type") != l.kind || r.ContentLength != int64(l.size) {
-			w.WriteHeader(403)
+			w.WriteHeader(http.StatusForbidden)
 			return
 		}
 		b, err := io.ReadAll(io.LimitReader(r.Body, int64(l.size)+1))
 		if err != nil || int64(len(b)) != r.ContentLength {
-			w.WriteHeader(400)
+			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 		f.data[l.key] = b
 		delete(f.links, r.URL.Path)
-		w.WriteHeader(200)
+		w.WriteHeader(http.StatusOK)
 	})
 }
 func (f *browserFiles) SignUpload(ctx context.Context, key, kind string, size int32, until time.Time) (string, error) {

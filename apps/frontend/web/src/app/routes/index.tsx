@@ -5,22 +5,12 @@ import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { apiRepositories } from "~/api/repositories";
-import { LatestAnnouncements } from "~/features/announcements";
-import { DashboardHeader, FoundationHome, SchoolHome } from "~/features/dashboards";
-import { FoundationToday } from "~/features/foundation";
-import { CashStatus, LiveReports, LedgerStatus } from "~/features/reports";
-import {
-  useHomeContext,
-  useIsOffered,
-  useReadPermission,
-  useScopeFoundation,
-  useScopeUnit,
-} from "~/features/shell";
+import { FoundationHome, SchoolHome } from "~/features/dashboards";
+import { LedgerStatus } from "~/features/reports";
+import { useHomeContext, useScopeUnit } from "~/features/shell";
 import { useRepositories } from "~/providers/repositories";
 
-import { useOpenSchool } from "./-for-foundation";
-import { Waiting } from "./-waiting";
-import { useApprovalTopics } from "./-waiting-topics";
+import { LiveFoundationHome, LiveSchoolHome } from "./-live-home";
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -30,11 +20,6 @@ export const Route = createFileRoute("/")({
 function Home() {
   const live = useRepositories() === apiRepositories;
   const unit = useScopeUnit();
-  const foundation = useScopeFoundation();
-  const openSchool = useOpenSchool();
-  const offered = useIsOffered("/messaging/announcements");
-  const reads = useReadPermission("communication.announcement.read");
-  const approvals = useApprovalTopics();
   const { home, loading, failed, retry } = useHomeContext();
   if (failed && !home) return <ListError message={m.error_title()} onRetry={retry} />;
   if (loading) {
@@ -45,43 +30,23 @@ function Home() {
       </SkeletonGroup>
     );
   }
-  const today = live && unit && (
-    <>
-      <Waiting unit={unit} more={approvals} />
-      {offered && reads && <LatestAnnouncements unit={unit} />}
-    </>
-  );
-  if (home?.foundationTier && live) {
-    // Until a school joins the overview, the board reads the savings report it had before.
-    const savings = <LiveReports board canExport={false} />;
-    return foundation ? (
-      <FoundationToday
-        foundation={foundation}
-        header={<DashboardHeader person={home.person} />}
-        fallback={savings}
-        onOpen={openSchool}
-      />
-    ) : (
-      savings
-    );
-  }
+  if (live && home?.foundationTier) return <LiveFoundationHome person={home.person} />;
+  if (live && unit) return <LiveSchoolHome unit={unit} home={home} />;
+  const canReadLedger = !!home?.canReadLedger;
   if (!home?.leads)
     return (
       <Page>
         <PageHeader title={m.home_title()}>
           <p className="text-sm text-muted-foreground">{m.home_description()}</p>
         </PageHeader>
-        {today}
-        <LedgerStatus allowed={!!home?.canReadLedger} />
+        <LedgerStatus allowed={canReadLedger} />
       </Page>
     );
   if (home.foundationTier) return <FoundationHome person={home.person} />;
   return (
     <SchoolHome person={home.person} isOn={home.isOn} approvalsRoute={home.approvalsRoute}>
-      {today}
-      {home.canReadLedger && (
+      {canReadLedger && (
         <Block className="grid gap-3">
-          {live && <CashStatus />}
           <LedgerStatus allowed />
         </Block>
       )}

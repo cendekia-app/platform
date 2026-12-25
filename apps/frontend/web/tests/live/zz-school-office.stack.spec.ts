@@ -268,7 +268,10 @@ test("a class graduates with its documents at 1280 and 360 px", async ({ browser
   await expect(office.sheet.getByRole("group", { name: /^Rombel tahun ajaran/ })).toBeVisible();
   await office.sheet.locator('input[name="decidedOn"]').fill(today(), { force: true });
   const classes = office.sheet.getByRole("group", { name: /^Rombel tahun ajaran/ });
-  await classes.getByRole("checkbox", { name: "4B" }).uncheck();
+  // Earlier journeys may have added classes of their own.
+  await expect(classes.getByRole("checkbox", { name: "4B" })).toBeVisible();
+  for (const each of await classes.getByRole("checkbox").all()) await each.uncheck();
+  await classes.getByRole("checkbox", { name: "4A" }).check();
   await office.shot("21-buat");
   await office.send("Buat");
   await expect(office.main.getByText(first)).toBeVisible();

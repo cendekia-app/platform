@@ -71,7 +71,7 @@ for (const width of [360, 1280]) {
       expect(await (await file).failure()).toBeNull();
       await omit.click();
       await expect(save).toBeEnabled();
-      await page.getByRole("button", { name: "Semua", exact: true }).click();
+      await page.getByRole("tab", { name: "Semua", exact: true }).click();
       await expect(page.getByText("Murid, baris 2")).toBeVisible();
       await save.click();
       const ask = page.getByRole("alertdialog");
