@@ -31,6 +31,7 @@ import {
   withdrawChildCollector,
 } from "@cendekia/api-client/preschool";
 import { getChildTahfizh } from "@cendekia/api-client/tahfizh";
+import { getChildVocational, writeJournalEntry } from "@cendekia/api-client/vocational";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -56,6 +57,10 @@ vi.mock("@cendekia/api-client/communication", () => ({
   markTeacherMessagesSeen: vi.fn<typeof markTeacherMessagesSeen>(),
   openChildAnnouncement: vi.fn<typeof openChildAnnouncement>(),
   sendTeacherMessage: vi.fn<typeof sendTeacherMessage>(),
+}));
+vi.mock("@cendekia/api-client/vocational", () => ({
+  getChildVocational: vi.fn<typeof getChildVocational>(),
+  writeJournalEntry: vi.fn<typeof writeJournalEntry>(),
 }));
 vi.mock("@cendekia/api-client/course", () => ({
   listChildCourses: vi.fn<typeof listChildCourses>(),
@@ -147,6 +152,9 @@ beforeEach(() => {
   );
   vi.mocked(listChildCourses).mockRejectedValue(
     new ApiError(403, "Layanan kursus belum dibuka untuk sekolah ini"),
+  );
+  vi.mocked(getChildVocational).mockRejectedValue(
+    new ApiError(403, "Layanan kejuruan belum dibuka untuk sekolah ini"),
   );
   vi.mocked(getChildBoarding).mockRejectedValue(noBoarding);
   vi.mocked(listChildHealthVisits).mockRejectedValue(noBoarding);
@@ -677,4 +685,81 @@ it("shows a learner the next session, attendance, scores and the certificate of 
   );
   expect(sheet).not.toHaveTextContent("Bersertifikat");
   expect(sheet).not.toHaveTextContent("uji kesetaraan");
+});
+
+const internship = {
+  id: "p1",
+  partner: "Bengkel Contoh",
+  address: "Jalan Contoh 1",
+  contact: "",
+  mentor: "Joko",
+  supervisor: "Guru Contoh",
+  starts: "2027-01-04",
+  ends: "2027-03-31",
+  mode: "onsite" as const,
+  followed: [],
+  journal: [
+    { day: "2027-01-08", status: "sick" as const, text: "Demam", version: 3, read: false },
+    { day: "2027-01-07", status: "present" as const, text: "Servis", version: 1, read: true },
+  ],
+  writable: ["2027-01-11", "2027-01-08"],
+};
+const vocational = {
+  today: "2027-01-11",
+  internships: [internship],
+  tests: [],
+  vacancies: [],
+};
+
+it("lets a pupil write today's journal", async () => {
+  vi.mocked(getChildVocational).mockResolvedValue(ok(vocational));
+  vi.mocked(writeJournalEntry).mockResolvedValue(done);
+  open({ ...child, self: true });
+  await screen.findByRole("region", { name: "PKL dan uji kompetensi" });
+  fireEvent.click(part("PKL dan uji kompetensi").getByRole("button", { name: "Isi jurnal" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  fireEvent.change(sheet.getByLabelText("Kegiatan hari itu"), { target: { value: " Ganti oli " } });
+  fireEvent.click(sheet.getByRole("button", { name: "Simpan jurnal" }));
+  await waitFor(() =>
+    expect(writeJournalEntry).toHaveBeenCalledWith(
+      "2027-01-11",
+      { status: "present", text: "Ganti oli" },
+      { headers: { "X-Child-ID": "c1", "If-Match": '"0"' } },
+    ),
+  );
+});
+
+it("opens an earlier day with what the pupil wrote, and saves over that version", async () => {
+  vi.mocked(getChildVocational).mockResolvedValue(
+    ok({ ...vocational, internships: [{ ...internship, writable: ["2027-01-08"] }] }),
+  );
+  vi.mocked(writeJournalEntry).mockResolvedValue(done);
+  open({ ...child, self: true });
+  fireEvent.click(await screen.findByRole("button", { name: "Isi jurnal" }));
+  const sheet = within(await screen.findByRole("dialog"));
+  const why = sheet.getByLabelText("Alasan tidak masuk");
+  expect(why).toHaveValue("Demam");
+  fireEvent.change(why, { target: { value: "Demam tinggi" } });
+  fireEvent.click(sheet.getByRole("button", { name: "Simpan jurnal" }));
+  await waitFor(() =>
+    expect(writeJournalEntry).toHaveBeenCalledWith(
+      "2027-01-08",
+      { status: "sick", text: "Demam tinggi" },
+      { headers: { "X-Child-ID": "c1", "If-Match": '"3"' } },
+    ),
+  );
+});
+
+it("shows a guardian the journal without a way to write it", async () => {
+  vi.mocked(getChildVocational).mockResolvedValue(
+    ok({ ...vocational, internships: [{ ...internship, writable: [] }] }),
+  );
+  open(child);
+  await screen.findByRole("region", { name: "PKL dan uji kompetensi" });
+  const card = part("PKL dan uji kompetensi");
+  expect(card.queryByRole("button", { name: "Isi jurnal" })).toBeNull();
+  fireEvent.click(card.getByRole("button", { name: /Bengkel Contoh/ }));
+  const sheet = await screen.findByRole("dialog");
+  expect(sheet).toHaveTextContent("Demam");
+  expect(sheet).toHaveTextContent("Sudah dibaca guru");
 });

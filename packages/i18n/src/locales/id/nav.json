@@ -296,5 +296,9 @@
   "nav_course": "Kursus",
   "nav_course_cohorts": "Kelompok Belajar",
   "nav_course_programmes": "Program",
-  "nav_course_sessions": "Sesi"
+  "nav_course_sessions": "Sesi",
+  "nav_vocational": "Kejuruan",
+  "nav_vocational_placements": "PKL",
+  "nav_vocational_partners": "Mitra",
+  "nav_vocational_tests": "Uji Kompetensi"
 }

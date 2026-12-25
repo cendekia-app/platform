@@ -36,6 +36,11 @@ import {
   withdrawChildCollector,
 } from "@cendekia/api-client/preschool";
 import { getChildTahfizh } from "@cendekia/api-client/tahfizh";
+import {
+  getChildVocational,
+  type InternshipEntryForm,
+  writeJournalEntry,
+} from "@cendekia/api-client/vocational";
 import { infiniteQueryOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { ok } from "~/api/desk-requests";
@@ -231,6 +236,26 @@ export const childCoursesQuery = (child: string) =>
         if (result.status !== 200) throw new Error("listChildCourses");
         return result.data.items.length > 0 ? result.data : { absent: "" };
       }),
+  });
+
+export const childVocationalQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "vocational"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildVocational(about(child));
+        if (result.status !== 200) throw new Error("getChildVocational");
+        const { internships, tests, vacancies } = result.data;
+        return internships.length + tests.length + vacancies.length > 0
+          ? result.data
+          : { absent: "" };
+      }),
+  });
+
+/** Version 0 writes a day for the first time. */
+export const writeJournal = (child: string, day: string, entry: InternshipEntryForm, version = 0) =>
+  writeJournalEntry(day, entry, {
+    headers: { "X-Child-ID": child, "If-Match": `"${version}"` },
   });
 
 export const childReportCardsQuery = (child: string) =>

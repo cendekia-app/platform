@@ -291,5 +291,9 @@
   "nav_course": "Courses",
   "nav_course_cohorts": "Learning Groups",
   "nav_course_programmes": "Programmes",
-  "nav_course_sessions": "Sessions"
+  "nav_course_sessions": "Sessions",
+  "nav_vocational": "Vocational",
+  "nav_vocational_placements": "Internships",
+  "nav_vocational_partners": "Partners",
+  "nav_vocational_tests": "Competency Tests"
 }

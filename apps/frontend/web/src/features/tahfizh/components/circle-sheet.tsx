@@ -9,13 +9,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
+import { ClassPupils } from "~/components/directory/class-pupils";
 import { ListState } from "~/components/directory/directory-card";
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { FormSheet } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { keys, tahfizhApi } from "../hooks/tahfizh-api";
-import { ClassPicker } from "./class-picker";
+import { circleOf } from "../model/membership";
 
 /** Makes a circle or changes one. Its pupils may come from several classes. */
 export function CircleSheet({
@@ -78,10 +79,16 @@ export function CircleSheet({
               </Field>
             )}
           </ListState>
-          <ClassPicker
+          <ClassPupils
             unit={unit}
             today={today}
-            others={others}
+            hint={m.hlq_move_hint()}
+            nameOf={({ studentId, studentName }) => {
+              const other = circleOf(others, studentId);
+              return other
+                ? m.hlq_in_other({ name: studentName, circle: other.name })
+                : studentName;
+            }}
             value={picked}
             onChange={(next) => {
               pick(next);

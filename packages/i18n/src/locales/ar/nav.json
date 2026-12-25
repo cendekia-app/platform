@@ -290,5 +290,9 @@
   "nav_course": "الدورات",
   "nav_course_cohorts": "المجموعات الدراسية",
   "nav_course_programmes": "البرامج",
-  "nav_course_sessions": "الجلسات"
+  "nav_course_sessions": "الجلسات",
+  "nav_vocational": "التعليم المهني",
+  "nav_vocational_placements": "التدريب الميداني",
+  "nav_vocational_partners": "الشركاء",
+  "nav_vocational_tests": "اختبارات الكفاءة"
 }

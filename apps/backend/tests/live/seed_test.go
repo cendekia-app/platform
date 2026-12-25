@@ -49,12 +49,13 @@ type school struct {
 	pesantren  value.ID                   // a pesantren of its own foundation
 	inclusive  value.ID                   // a primary school with learning plans, of its own foundation
 	course     value.ID                   // a learning centre with courses and Paket B, of its own foundation
+	vocational value.ID                   // an SMK of its own foundation
 }
 
 // fixture is what a spec needs to know about the school.
 func (s school) fixture() map[string]any {
 	return map[string]any{
-		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "preschool": s.preschool, "madrasah": s.madrasah, "diniyah": s.diniyah, "pesantren": s.pesantren, "inclusive": s.inclusive, "course": s.course, "guardianPin": guardianPIN,
+		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "preschool": s.preschool, "madrasah": s.madrasah, "diniyah": s.diniyah, "pesantren": s.pesantren, "inclusive": s.inclusive, "course": s.course, "vocational": s.vocational, "guardianPin": guardianPIN,
 	}
 }
 

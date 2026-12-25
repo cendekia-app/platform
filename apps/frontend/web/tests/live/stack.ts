@@ -24,6 +24,8 @@ export interface School {
   inclusive: string;
   /** A PKBM of its own foundation, with the classes Kelas 7 and Kelas 8 and no programme. */
   course: string;
+  /** An SMK of its own foundation, with the classes XI Otomotif and XII Otomotif and no partner. */
+  vocational: string;
   guardianPin: string;
 }
 
@@ -78,7 +80,15 @@ export type Role =
   | "lkp_guardian"
   | "lkp_second_guardian"
   | "lkp_student"
-  | "lkp_second_student";
+  | "lkp_second_student"
+  | "smk_operator"
+  | "smk_teacher"
+  | "smk_colleague"
+  | "smk_principal"
+  | "smk_guardian"
+  | "smk_second_guardian"
+  | "smk_student"
+  | "smk_second_student";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];
