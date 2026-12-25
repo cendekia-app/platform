@@ -59,3 +59,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0062   | [Hijri dates, diniyah units and Arabic on report cards](0062-hijri-and-diniyah.md)             | v0.6.0         | EP-39, EP-43               | Adopted  |
 | 0063   | [Pesantren: dormitories, leave and the health post](0063-boarding.md)                          | v1.0.0         | EP-64                      | Adopted  |
 | 0064   | [Inclusive education: learning plans and accommodations](0064-individual-learning-plans.md)    | v1.0.0         | EP-65                      | Adopted  |
+| 0065   | [Courses and equivalency programmes](0065-courses-and-equivalency.md)                          | v1.0.0         | EP-66, EP-67               | Adopted  |
