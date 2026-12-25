@@ -25,7 +25,7 @@ export const InternshipMarks = ({
               <span className="whitespace-pre-line text-muted-foreground">{description}</span>
             )}
           </span>
-          <span className="font-medium tabular">{formatNumber(score)}</span>
+          <span className="shrink-0 font-medium tabular">{formatNumber(score)}</span>
         </li>
       ))}
     </ul>

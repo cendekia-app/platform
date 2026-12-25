@@ -116,7 +116,7 @@ export function CardHeader({
         )}
       </div>
       {actions && (
-        <div className="-m-1 scrollbar-none flex max-w-full shrink-0 items-center gap-1.5 overflow-x-auto p-1">
+        <div className="-m-1 scrollbar-none flex max-w-full shrink-0 flex-wrap items-center gap-1.5 overflow-x-auto p-1">
           {actions}
         </div>
       )}
