@@ -66,7 +66,7 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0058   | [Open API and webhooks](0058-open-api-and-webhooks.md)                                         | v0.8.0         | EP-63                      | Adopted  |
 | 0059   | [Admission forms, tracks and selection](0059-admission-forms-and-selection.md)                 | v0.4.0         | EP-30                      | Adopted  |
 | 0060   | [Preschool: pickup, daily notes and observation](0060-preschool-daily-care.md)                 | v0.6.0         | EP-42                      | Adopted  |
-| 0061   | [Tahfizh: deposits, revision and juz exams](0061-tahfizh-progress.md)                          | v0.6.0         | EP-43                      | Adopted  |
+| 0061   | [Tahfizh: deposits, revision, learning to read and exams](0061-tahfizh-progress.md)            | v0.6.0         | EP-43                      | Adopted  |
 | 0062   | [Hijri dates, diniyah units and Arabic on report cards](0062-hijri-and-diniyah.md)             | v0.6.0         | EP-39, EP-43               | Adopted  |
 | 0063   | [Pesantren: dormitories, leave and the health post](0063-boarding.md)                          | v1.0.0         | EP-64                      | Adopted  |
 | 0064   | [Inclusive education: learning plans and accommodations](0064-individual-learning-plans.md)    | v1.0.0         | EP-65                      | Adopted  |

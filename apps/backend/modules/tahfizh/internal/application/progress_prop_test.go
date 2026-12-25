@@ -27,7 +27,7 @@ func deposits() *rapid.Generator[d.Deposit] {
 		first := rapid.Int32Range(1, d.AllVerses).Draw(t, "first")
 		return d.Deposit{
 			On:      heardOn.AddDays(-rapid.IntRange(0, 300).Draw(t, "days ago")),
-			Kind:    rapid.SampledFrom([]string{d.New, d.Revision, d.Earlier}).Draw(t, "kind"),
+			Kind:    rapid.SampledFrom([]string{d.New, d.Revision, d.Earlier, d.Reading}).Draw(t, "kind"),
 			Fluency: rapid.SampledFrom([]string{d.Fluent, d.Hesitant, d.Repeat}).Draw(t, "fluency"),
 			Range:   d.Range{First: first, Last: min(first+rapid.Int32Range(0, 900).Draw(t, "more"), d.AllVerses)},
 			Voided:  rapid.IntRange(0, 4).Draw(t, "voided") == 0,
@@ -42,7 +42,7 @@ func TestSumCountsEachVerseOnce(t *testing.T) {
 		rows := rapid.SliceOfN(deposits(), 0, 12).Draw(t, "deposits")
 		known := map[int32]bool{}
 		for _, r := range rows {
-			if r.Voided || r.Kind == d.Revision || r.Fluency == d.Repeat {
+			if r.Voided || r.Kind == d.Revision || r.Kind == d.Reading || r.Fluency == d.Repeat {
 				continue
 			}
 			for p := r.First; p <= r.Last; p++ {

@@ -65,12 +65,6 @@ type Change struct {
 	Fields         map[string]any
 }
 
-// Goal is how many juz a pupil aims for by a day.
-type Goal struct {
-	Juz int32
-	By  value.Date
-}
-
 type Store interface {
 	Within(ctx context.Context, fn func(Session) error) error
 }
@@ -78,6 +72,7 @@ type Store interface {
 // Session is one transaction in the caller's scope.
 type Session interface {
 	HalaqahSession
+	BookSession
 	ProgressSession
 	Record(ctx context.Context, c Change) error
 }
@@ -92,6 +87,13 @@ type HalaqahSession interface {
 	SetPupils(ctx context.Context, halaqah value.ID, pupils []value.ID, by value.ID, at time.Time) error
 }
 
+type BookSession interface {
+	// Books returns those of the school in their order, archived ones included.
+	Books(ctx context.Context) ([]d.Book, error)
+	// SaveBooks makes these the school's list; a book that is left out is archived.
+	SaveBooks(ctx context.Context, books []d.Book) error
+}
+
 type ProgressSession interface {
 	// Deposits returns those of the pupils, voided ones included, newest first.
 	Deposits(ctx context.Context, students []value.ID) ([]d.Deposit, error)
@@ -101,13 +103,14 @@ type ProgressSession interface {
 	AddDeposit(ctx context.Context, r d.Deposit, by value.ID, key string) (bool, error)
 	VoidDeposit(ctx context.Context, id value.ID, reason string, by value.ID, at time.Time) error
 
-	Exams(ctx context.Context, student value.ID) ([]d.Exam, error)
+	// Exams returns those of the pupils, voided ones included, newest first.
+	Exams(ctx context.Context, students []value.ID) ([]d.Exam, error)
 	Exam(ctx context.Context, id value.ID) (d.Exam, error)
 	ExamByKey(ctx context.Context, student value.ID, key string) (d.Exam, error)
 	AddExam(ctx context.Context, e d.Exam, by value.ID, key string) (bool, error)
 	VoidExam(ctx context.Context, id value.ID, reason string, by value.ID, at time.Time) error
 
-	Goals(ctx context.Context, students []value.ID) (map[value.ID]Goal, error)
-	// SaveGoal removes the goal when it is nil.
-	SaveGoal(ctx context.Context, student value.ID, g *Goal, by value.ID, at time.Time) error
+	Goals(ctx context.Context, students []value.ID) (map[value.ID]d.Goal, error)
+	// SaveGoals gives the pupils this goal, or none when it is nil.
+	SaveGoals(ctx context.Context, students []value.ID, g *d.Goal, by value.ID, at time.Time) error
 }

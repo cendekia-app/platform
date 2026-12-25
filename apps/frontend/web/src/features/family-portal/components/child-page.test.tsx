@@ -532,7 +532,22 @@ it("shows how far the child is and what the teacher heard", async () => {
     ok({
       verses: 575,
       completeJuz: 1,
-      goal: { juz: 2, by: "2027-06-20" },
+      goal: {
+        learn: { first: { surah: 67, ayah: 1 }, last: { surah: 68, ayah: 52 } },
+        read: { bookId: "b1", page: 40 },
+        by: "2027-06-20",
+        known: 11,
+        size: 82,
+      },
+      books: [{ id: "b1", name: "Jilid 3", pages: 40, archived: false }],
+      lastRead: {
+        heardOn: "2027-01-08",
+        kind: "reading",
+        fluency: "fluent",
+        pages: { bookId: "b1", first: 21, last: 22 },
+        note: "",
+      },
+      readOn: { page: { bookId: "b1", page: 23 }, testDue: false },
       juz: Array.from({ length: 30 }, (_, i) => ({
         juz: i + 1,
         first: { surah: 78, ayah: 1 },
@@ -546,15 +561,13 @@ it("shows how far the child is and what the teacher heard", async () => {
           id: "d1",
           kind: "new",
           fluency: "hesitant",
-          first: { surah: 67, ayah: 1 },
-          last: { surah: 67, ayah: 11 },
+          verses: { first: { surah: 67, ayah: 1 }, last: { surah: 67, ayah: 11 } },
         },
       ],
       exams: [
         {
           id: "e1",
-          firstJuz: 30,
-          lastJuz: 30,
+          juz: { first: 30, last: 30 },
           heldOn: "2027-01-07",
           mark: 92,
           passed: true,
@@ -565,12 +578,14 @@ it("shows how far the child is and what the teacher heard", async () => {
     }),
   );
   open();
-  await screen.findByRole("region", { name: "Hafalan" });
-  const card = part("Hafalan");
+  await screen.findByRole("region", { name: "Al-Qur’an" });
+  const card = part("Al-Qur’an");
   expect(card.getByText("Al-Mulk 1–11")).toBeVisible();
   expect(card.getByText("Hafalan baru, kurang lancar, Jumat, 8 Jan 2027")).toBeVisible();
   expect(card.getByText("Selesai: 30")).toBeVisible();
-  expect(card.getByText("2 juz sampai 20 Juni 2027")).toBeVisible();
+  expect(card.getByText(/Al-Mulk – Al-Qalam, 13%.*20 Juni 2027/)).toBeVisible();
+  expect(card.getByText(/Jilid 3, hal. 40.*20 Juni 2027/)).toBeVisible();
+  expect(card.getByText("Jilid 3, hal. 23")).toBeVisible();
   expect(card.getByText(/^Lulus, nilai 92/)).toBeVisible();
 });
 

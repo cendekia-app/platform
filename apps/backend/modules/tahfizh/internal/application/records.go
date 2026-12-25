@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/domain"
@@ -17,12 +18,16 @@ func (s *Service) writes(ctx context.Context, student value.ID) (Caller, d.Halaq
 }
 
 // Hear records a deposit (FR-002).
-func (s *Service) Hear(ctx context.Context, r d.Deposit, first, last d.Verse, key string) (d.Deposit, bool, error) {
+func (s *Service) Hear(ctx context.Context, r d.Deposit, verses *d.Passage, key string) (d.Deposit, bool, error) {
 	me, h, err := s.writes(ctx, r.Student)
 	if err != nil {
 		return r, false, err
 	}
-	if r, err = d.Heard(r, first, last, me.Today); err != nil {
+	books, err := s.books(ctx)
+	if err != nil {
+		return r, false, err
+	}
+	if r, err = d.Heard(r, verses, books, me.Today); err != nil {
 		return r, false, err
 	}
 	r.ID, r.Halaqah, r.Staff, r.RecordedAt = value.NewID(), h.ID, optional(me.Staff), me.At
@@ -45,13 +50,17 @@ func (s *Service) Hear(ctx context.Context, r d.Deposit, first, last d.Verse, ke
 	return r, replay, err
 }
 
-// Examine records an exam of one or more juz (FR-006).
+// Examine records an exam of one or more juz, or of a book (FR-006, FR-014).
 func (s *Service) Examine(ctx context.Context, e d.Exam, key string) (d.Exam, bool, error) {
 	me, h, err := s.writes(ctx, e.Student)
 	if err != nil {
 		return e, false, err
 	}
-	if e, err = e.Clean(me.Today); err != nil {
+	books, err := s.books(ctx)
+	if err != nil {
+		return e, false, err
+	}
+	if e, err = e.Clean(books, me.Today); err != nil {
 		return e, false, err
 	}
 	e.ID, e.Halaqah, e.Staff, e.RecordedAt = value.NewID(), h.ID, optional(me.Staff), me.At
@@ -121,25 +130,63 @@ func (s *Service) void(ctx context.Context, student value.ID, voided bool, actio
 	})
 }
 
-// SetGoal sets what the pupil aims for, or removes it with nil (FR-007).
-func (s *Service) SetGoal(ctx context.Context, student value.ID, g *Goal) error {
-	me, _, err := s.writes(ctx, student)
+// Aim is a goal as a person types it.
+type Aim struct {
+	Learn *d.Passage
+	Read  *d.Bookmark
+	By    value.Date
+}
+
+// SetGoals gives pupils of the caller's circles one goal, or takes theirs away with nil (FR-007).
+func (s *Service) SetGoals(ctx context.Context, students []value.ID, aim *Aim) error {
+	me, err := s.School.Caller(ctx, UpdateProgress)
 	if err != nil {
 		return err
 	}
-	fields := map[string]any{}
-	if g != nil {
-		if g.By.Before(me.Today) {
-			return &d.FieldError{Field: "body.goal", Message: "Pilih hari ini atau setelahnya"}
-		}
-		fields["juz"] = g.Juz
-	}
 	return s.Store.Within(ctx, func(tx Session) error {
-		if err := tx.SaveGoal(ctx, student, g, me.Account, me.At); err != nil {
+		if err := mayAim(ctx, tx, me, students); err != nil {
 			return err
 		}
-		return tx.Record(ctx, Change{Action: "tahfizh.goal.update", Target: "people.student", ID: student, Fields: fields})
+		var goal *d.Goal
+		if aim != nil {
+			books, err := tx.Books(ctx)
+			if err != nil {
+				return err
+			}
+			g, err := d.Aim(aim.Learn, aim.Read, aim.By, me.Today, books)
+			if err != nil {
+				return err
+			}
+			goal = &g
+		}
+		if err := tx.SaveGoals(ctx, students, goal, me.Account, me.At); err != nil {
+			return err
+		}
+		for _, student := range students {
+			if err := tx.Record(ctx, Change{Action: "tahfizh.goal.update", Target: "people.student", ID: student, Fields: map[string]any{"removed": goal == nil}}); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
+}
+
+// mayAim refuses a pupil without a circle and one of another teacher.
+func mayAim(ctx context.Context, tx Session, me Caller, students []value.ID) error {
+	circles, err := tx.Halaqahs(ctx)
+	if err != nil {
+		return err
+	}
+	for _, student := range students {
+		i := slices.IndexFunc(circles, func(h d.Halaqah) bool { return slices.Contains(h.Pupils, student) })
+		if i < 0 {
+			return d.ErrNoHalaqah
+		}
+		if !me.teaches(circles[i]) {
+			return d.ErrNotFound
+		}
+	}
+	return nil
 }
 
 func optional(id value.ID) *value.ID {

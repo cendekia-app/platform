@@ -22,6 +22,7 @@ import { Facts } from "~/components/display/fact-list";
 import { JuzMap } from "~/components/display/juz-map";
 import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { plainDay } from "~/lib/day-text";
+import { goalFacts, readOnText, readsHere } from "~/lib/memorisation";
 
 import { keys, tahfizhApi } from "../hooks/tahfizh-api";
 import { ExamSheet } from "./exam-sheet";
@@ -75,7 +76,8 @@ export function PupilSheet({ unit, student, onClose }: Props) {
 }
 
 function Record({ pupil, onAsk }: { pupil: StudentTahfizh; onAsk: (asked: Asked) => void }) {
-  const { goal, canWrite } = pupil;
+  const { goal, canWrite, books, readOn } = pupil;
+  const goals = goalFacts(goal, books, plainDay);
   return (
     <div className="flex flex-col gap-6">
       <Facts
@@ -86,12 +88,12 @@ function Record({ pupil, onAsk }: { pupil: StudentTahfizh; onAsk: (asked: Asked)
             strong: true,
           },
           { label: m.hafalan_verses(), value: formatNumber(pupil.verses) },
-          {
-            label: m.hafalan_goal(),
-            value: goal
-              ? m.hafalan_goal_by({ count: formatNumber(goal.juz), date: plainDay(goal.by) })
-              : m.thf_goal_none(),
-          },
+          ...(readsHere(pupil)
+            ? [{ label: m.hafalan_read_on(), value: readOnText(readOn, books) }]
+            : []),
+          ...(goals.length > 0
+            ? goals
+            : [{ label: m.hafalan_goal_learn(), value: m.thf_goal_none() }]),
         ]}
       />
       {!pupil.halaqah && <p className="text-sm text-muted-foreground">{m.thf_no_circle()}</p>}
@@ -105,14 +107,16 @@ function Record({ pupil, onAsk }: { pupil: StudentTahfizh; onAsk: (asked: Asked)
           </Button>
         </div>
       )}
-      <Part title={m.hafalan_map()}>
-        <JuzMap juz={pupil.juz} />
-      </Part>
+      {pupil.verses > 0 && (
+        <Part title={m.hafalan_map()}>
+          <JuzMap juz={pupil.juz} />
+        </Part>
+      )}
       <Part title={m.hafalan_exams()}>
-        <ExamList items={pupil.exams} onVoid={canWrite ? onAsk : undefined} />
+        <ExamList items={pupil.exams} books={books} onVoid={canWrite ? onAsk : undefined} />
       </Part>
       <Part title={m.hafalan_deposits()}>
-        <DepositList items={pupil.deposits} onVoid={canWrite ? onAsk : undefined} />
+        <DepositList items={pupil.deposits} books={books} onVoid={canWrite ? onAsk : undefined} />
       </Part>
     </div>
   );
@@ -139,13 +143,22 @@ function Asking({
   close: () => void;
 }) {
   if (asked === "goal")
-    return <GoalSheet unit={unit} pupil={pupil} onSaved={settle} onClose={close} />;
+    return (
+      <GoalSheet
+        {...{ unit, goal: pupil.goal, books: pupil.books, today: pupil.today }}
+        pupils={[{ id: pupil.studentId, name: pupil.studentName }]}
+        onSaved={settle}
+        onClose={close}
+      />
+    );
   if (asked === "paper") return <ReportSheet unit={unit} pupil={pupil} onClose={close} />;
   if (asked === "exam")
     return (
       <ExamSheet
         unit={unit}
         pupil={pupil}
+        books={pupil.books}
+        today={pupil.today}
         onSaved={() => settle(m.thf_exam_saved())}
         onClose={close}
       />

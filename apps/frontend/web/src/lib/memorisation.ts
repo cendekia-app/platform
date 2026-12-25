@@ -1,12 +1,25 @@
-import type { Deposit, JuzExam, JuzState } from "@cendekia/api-client/tahfizh";
+import type {
+  BookPage,
+  ChildTahfizh,
+  Deposit,
+  DepositText,
+  Goal,
+  JuzState,
+  ReadingBook,
+  ReadingPlace,
+  TahfizhExam,
+} from "@cendekia/api-client/tahfizh";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+
+import { passageText, spanText } from "./mushaf";
 
 /** What was recited and how, in the same words for teachers and families. */
 export const kindName: Record<Deposit["kind"], () => string> = {
   new: m.hafalan_kind_new,
   revision: m.hafalan_kind_revision,
   earlier: m.hafalan_kind_earlier,
+  reading: m.hafalan_kind_reading,
 };
 export const fluencyName: Record<Deposit["fluency"], () => string> = {
   fluent: m.hafalan_fluent,
@@ -40,11 +53,61 @@ export function juzInWords(juz: readonly JuzState[]) {
   };
 }
 
-/** "Juz 30", or "Juz 29–30". */
-export const examText = ({ firstJuz, lastJuz }: Pick<JuzExam, "firstJuz" | "lastJuz">) =>
-  m.hafalan_juz_number({
-    number:
-      firstJuz === lastJuz
-        ? formatNumber(firstJuz)
-        : `${formatNumber(firstJuz)}–${formatNumber(lastJuz)}`,
-  });
+type Books = readonly ReadingBook[];
+export const bookName = (id: string, books: Books) =>
+  books.find((one) => one.id === id)?.name ?? "";
+
+const range = (first: number, last: number) =>
+  first === last ? formatNumber(first) : `${formatNumber(first)}–${formatNumber(last)}`;
+
+/** What was heard: "Al-Mulk 1–11", or "Jilid 3, hal. 37–38". */
+export function heardText({ verses, pages }: Pick<DepositText, "verses" | "pages">, books: Books) {
+  if (pages)
+    return m.hafalan_page({
+      book: bookName(pages.bookId, books),
+      page: range(pages.first, pages.last),
+    });
+  return verses ? passageText(verses.first, verses.last) : "";
+}
+
+/** "Juz 29–30", or the book whose test it was. */
+export const examText = ({ juz, bookId }: Pick<TahfizhExam, "juz" | "bookId">, books: Books) =>
+  juz
+    ? m.hafalan_juz_number({ number: range(juz.first, juz.last) })
+    : m.hafalan_book_test({ book: bookName(bookId ?? "", books) });
+
+const pageText = ({ bookId, page }: BookPage, books: Books) =>
+  m.hafalan_page({ book: bookName(bookId, books), page: formatNumber(page) });
+
+/** Where a pupil goes on reading, or the book they are ready to be tested on. */
+export function readOnText({ page, verse, testDue }: ReadingPlace, books: Books) {
+  if (!page) return verse ? passageText(verse, verse) : "";
+  return testDue
+    ? m.hafalan_read_test({ book: bookName(page.bookId, books) })
+    : pageText(page, books);
+}
+
+/** Whether reading is worth a line: somebody heard the pupil read, or tested them on a book. */
+export const readsHere = ({ lastRead, exams }: Pick<ChildTahfizh, "lastRead" | "exams">) =>
+  lastRead !== undefined || exams.some(({ bookId }) => bookId !== undefined);
+
+/** A goal, a line for each part, with how far the pupil is. `day` writes the last day. */
+export function goalFacts(goal: Goal | undefined, books: Books, day: (iso: string) => string) {
+  if (!goal) return [];
+  const { learn, read, by, known, size } = goal;
+  const date = day(by);
+  return [
+    learn && {
+      label: m.hafalan_goal_learn(),
+      value: m.hafalan_goal_learn_by({
+        passage: spanText(learn.first, learn.last),
+        percent: formatNumber(sharePercent({ memorised: known, size })),
+        date,
+      }),
+    },
+    read && {
+      label: m.hafalan_goal_read(),
+      value: m.hafalan_goal_read_by({ place: pageText(read, books), date }),
+    },
+  ].filter((fact) => fact !== undefined);
+}

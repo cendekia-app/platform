@@ -1,4 +1,4 @@
-# 0061. Tahfizh: deposits, revision and juz exams
+# 0061. Tahfizh: deposits, revision, learning to read and exams
 
 Status: Adopted for build under Fariz's delegation, 2026-12-25; awaiting his review
 Owner: Fariz
@@ -7,13 +7,15 @@ Release: v0.6.0
 Epics: EP-43
 Modules: tahfizh, access, people, roster, audit, apps/frontend/web
 Depends on: 0005 (permissions), 0007 (people, classes), 0009 (audit), 0036 (guardian accounts), 0038 (student accounts), 0050 (school copy)
-Updated: 2026-12-25
+Updated: 2026-12-26
 
 ## Objective
 
 A teacher of a memorisation circle (halaqah) records what each pupil recites in a few presses, in place of the paper
-book the pupil carries. The teacher sees who stopped and which juz nobody has revised for a while. The guardian reads in
-the portal how far the child is, and the school prints a report with the names of the surahs in Arabic.
+book the pupil carries. The teacher hears two things, often in one sitting: surahs from memory, and pages of the book the
+pupil learns to read from (Ummi, Wafa, Tilawati, Iqro'). The teacher sees who stopped and which juz nobody has revised for
+a while. The guardian reads in the portal how far the child is, and the school prints a report with the names of the
+surahs in Arabic.
 
 ## Evidence and assumptions
 
@@ -21,6 +23,16 @@ the portal how far the child is, and the school prints a report with the names o
   (murajaah). Each line has the date, the surah or pages, the juz, a mark and the teacher's initials, and the book is
   summed up every month ([example](https://new.ibnu-abbas.com/2018/03/05/pedoman-tahfiz-pptq-ibnu-abbas-klaten/)). A juz
   is heard in one sitting before the pupil goes on.
+- Primary schools with a Quran programme teach two tracks side by side. The targets of SDIT Ukhuwah Banjarmasin for
+  2025/2026 (Ummi) give each class and semester a line for both: class 1 reads Jilid 1 pages 1 to 40 and Jilid 2 pages 1
+  to 20, and learns Al-Fatihah to Al-Adiyat. SDIT Al-Firdaus learns An-Nas back to Al-A'la, then At-Tariq back to An-Naba,
+  and its pupils pass a test by the coordinator at the end of each book
+  ([appendix of a thesis, UIN Antasari, pages 169 to 172](https://idr.uin-antasari.ac.id/30692/9/LAMPIRAN.pdf)).
+- The record book of SD Islam Madinatu Taqwa has one row per day with both: Tilawati (book, page, mark) and tahfizh (surah,
+  verses, mark), and the initials of the teacher and a parent
+  ([photo, page 125](https://idr.uin-antasari.ac.id/31166/10/LAMPIRAN.pdf)).
+- At SDIT Dhia El Widad (Wafa) the Quran coordinator tests a pupil at the end of a book and decides whether they go on or
+  repeat it ([thesis, pages 58 to 62](https://idr.uin-antasari.ac.id/23775/7/BAB%20IV.pdf)).
 - No national rule for these marks was found. The spec uses three words teachers use, and leaves numbers to the juz exam.
 - The Indonesian standard mushaf (MSI) starts juz 4, 7, 11, 20, 21 and 23 at another verse than the Madinah mushaf. The
   starts come from table 2 of the ministry's guide for checking a mushaf
@@ -33,7 +45,8 @@ the portal how far the child is, and the school prints a report with the names o
 ## Non-Goals
 
 - The text of the Quran, audio, recording and checking of recitation.
-- Pages and lines. They differ per mushaf; surah and verse do not.
+- Pages and lines of the Quran. They differ per mushaf; surah and verse do not. Only a book for learning to read has pages.
+- The text of those books, and a list of publishers. A school types the names it uses.
 - A ranking of pupils, and messages to the guardian's phone.
 - Certificates (syahadah) with a number.
 - A mark in the grade book. Schools that grade tahfizh as a subject type it there (0033).
@@ -50,16 +63,22 @@ the portal how far the child is, and the school prints a report with the names o
   many days ago it was, with the pupils who waited longest first.
 - FR-005: When somebody opens a pupil, tahfizh shall show the share memorised of each juz, the day each juz was last
   revised, the deposits and the exams.
-- FR-006: When a teacher records a juz exam, tahfizh shall keep the day, the juz, the mark from 0 to 100, whether the pupil
+- FR-006: When a teacher records an exam, tahfizh shall keep the day, the juz or the book, the mark from 0 to 100, whether the pupil
   passed and a note.
-- FR-007: When a goal is set for a pupil, as a number of juz and a last day, tahfizh shall show the juz memorised against
-  it.
+- FR-007: When a teacher sets a goal, for one pupil or for several at once, tahfizh shall keep the surahs to know, the page
+  of a book to reach, or both, with a last day, and show how much of it each pupil knows.
 - FR-008: When a record is wrong, the teacher of the circle or the principal shall void it with a reason. It stops
   counting and stays readable to staff.
 - FR-009: When a guardian or a pupil opens the portal, tahfizh shall show the same progress for that child, without voided
   records, reasons or the names of other pupils.
 - FR-010: When staff print a pupil's report, the sheet shall show the progress per juz with the names of the
   surahs in Arabic, the exams and two signatures.
+- FR-012: When the office or the principal lists the school's books for learning to read, tahfizh shall keep their names,
+  number of pages and order.
+- FR-013: When a teacher records what a pupil read, tahfizh shall keep the pages of a book or the verses of the Quran, with
+  the same marks, day and note as a deposit, and show where the pupil goes on.
+- FR-014: When a pupil has read a book to its last page, tahfizh shall say that the test of that book is due, and offer the
+  next book after a passed test.
 - FR-011: When staff read or write a pupil's progress, tahfizh shall record it in the audit log without names or notes.
 
 ## Business Rules
@@ -70,6 +89,12 @@ the portal how far the child is, and the school prints a report with the names o
   reads every circle, a homeroom teacher also the pupils of their class, and the office no deposits.
 - BR-004: A pupil without a circle keeps the history, and nobody adds to it.
 - BR-005: A passed exam does not add memorised verses, and a failed one does not take them away.
+- BR-007: Reading never counts as memorised. Pages belong to reading only, and exist in the book.
+- BR-008: A pupil leaves a book by passing its test. A test without any reading before it places a new pupil. After the last
+  book the pupil reads the Quran from Al-Fatihah. A book taken off the list keeps its history, and its readers go on in the
+  next one.
+- BR-009: A goal may name surahs from the back, An-Nas to Al-A'la, and then means those surahs as a whole. A pupil who
+  learns in that order is offered the surah before the one they finished.
 - BR-006: Juz follow the MSI for every school. A total in juz counts complete juz only.
 
 ## Quality Requirements
@@ -83,6 +108,9 @@ the portal how far the child is, and the school prints a report with the names o
   surah and verse where the last new deposit ended.
 - UX-002: The thirty juz are small bars with their number, ten in a row, and a line below says the same in words.
 - UX-004: A whole juz is one choice in the deposit form, for revision and for what a pupil knew before.
+- UX-005: `Hafalan` and `Membaca` are the first choice in the deposit form, and the form keeps it for the next pupil. A
+  school without books, whose pupils nobody heard reading, sees no reading column.
+- UX-006: The teacher marks pupils in the list and sets one goal for them.
 - UX-003: The marks are `Lancar`, `Kurang lancar` and `Ulang`. The word `Ulang` says that the verses do not count.
 
 ## Contract
@@ -96,9 +124,10 @@ the portal how far the child is, and the school prints a report with the names o
 | `getStudentTahfizh`   | GET /tahfizh/students/{id}/progress | `tahfizh.progress.read`   | unit  |
 | `recordDeposit`       | POST /tahfizh/deposits              | `tahfizh.progress.update` | unit  |
 | `voidDeposit`         | POST /tahfizh/deposits/{id}/void    | `tahfizh.progress.update` | unit  |
-| `recordJuzExam`       | POST /tahfizh/exams                 | `tahfizh.progress.update` | unit  |
-| `voidJuzExam`         | POST /tahfizh/exams/{id}/void       | `tahfizh.progress.update` | unit  |
-| `setTahfizhGoal`      | PUT /tahfizh/students/{id}/goal     | `tahfizh.progress.update` | unit  |
+| `recordTahfizhExam`   | POST /tahfizh/exams                 | `tahfizh.progress.update` | unit  |
+| `voidTahfizhExam`     | POST /tahfizh/exams/{id}/void       | `tahfizh.progress.update` | unit  |
+| `setTahfizhGoals`     | PUT /tahfizh/goals                  | `tahfizh.progress.update` | unit  |
+| `setReadingBooks`     | PUT /tahfizh/books                  | `tahfizh.halaqah.update`  | unit  |
 | `getChildTahfizh`     | GET /tahfizh/family/progress        | `tahfizh.progress.read`   | child |
 
 Everything is behind the flag `tahfizh.progress`, which is off, and the module `tahfizh`. The family's side also needs
@@ -114,9 +143,9 @@ Everything is behind the flag `tahfizh.progress`, which is off, and the module `
 
 ## Data
 
-`tahfizh.halaqah`, `membership`, `deposit`, `juz_exam` and `goal`, all with forced row security on the unit of the
-request. A deposit is never changed, only voided. `cendekia_family` reads progress through one function that answers for
-the child of the request only.
+`tahfizh.halaqah`, `membership`, `book`, `deposit`, `exam` and `goal`, all with forced row security on the unit of the
+request. A deposit is never changed, only voided. `cendekia_family` reads progress through functions that answer
+for the child of the request only.
 
 ## Acceptance criteria
 
@@ -130,6 +159,13 @@ the child of the request only.
 - AC-006 (FR-008): a voided deposit stops counting and stays visible to staff, not to the family.
 - AC-007 (FR-009): a guardian and a pupil read their own child's progress, and as `cendekia_family` the database returns
   no other child.
+- AC-009 (FR-013, FR-014, BR-008): a pupil goes on at the next page, at the same page after a repeat, waits for a test at the
+  end, and opens the next book after a passed one; reading adds no memorised verse.
+- AC-010 (FR-007, BR-009): one goal reaches every pupil of the request or none, is refused for a pupil of another circle,
+  and "An-Nas to Al-A'la" means 288 verses.
+- AC-011 (FR-012): the office lists books, a teacher does not; two books of one name and a page beyond the last are refused.
+- AC-012: teacher and guardian also finish reading, the test of a book and a goal for two pupils, on the live stack at 360
+  and 1280 px.
 - AC-008: teacher and guardian finish the journey, from circle to deposit, exam, print and portal, on the live stack at
   360 and 1280 px.
 
@@ -139,3 +175,5 @@ the child of the request only.
    the circle to teach that subject in the class.
 2. A school that uses the Madinah mushaf sees six juz start at another verse than in its own book. Is a setting per
    school worth it?
+3. In several schools the Quran coordinator, not the teacher of the circle, gives the test at the end of a book. Today the
+   teacher or the principal records it. Is a coordinator who may record in every circle worth a task of its own?

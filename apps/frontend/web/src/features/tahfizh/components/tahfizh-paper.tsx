@@ -7,7 +7,7 @@ import { Arabic, Letterhead, Paper } from "~/components/documents/paper";
 import { paperCell, PaperFacts, PaperSign, PaperTable } from "~/components/documents/paper-parts";
 import { plainDay } from "~/lib/day-text";
 import type { HijriOf } from "~/lib/hijri";
-import { examText, sharePercent } from "~/lib/memorisation";
+import { examText, goalFacts, readOnText, readsHere, sharePercent } from "~/lib/memorisation";
 import { passageText, surahOf } from "~/lib/mushaf";
 
 /** What a school gives the family at the end of a term: juz begun or complete, exams and two signatures (0061 FR-010). */
@@ -27,12 +27,13 @@ export function TahfizhPaper({
       <Letterhead {...school} />
       <h2 className="doc-text-title mt-5 text-center uppercase">{m.thf_paper_title()}</h2>
       <Identity pupil={pupil} hijriOf={hijriOf} />
-      {begun.length === 0 ? <p>{m.thf_paper_none()}</p> : <Juz items={begun} />}
+      {begun.length > 0 && <Juz items={begun} />}
+      {begun.length === 0 && !readsHere(pupil) && <p>{m.thf_paper_none()}</p>}
       {exams.length > 0 && (
         <PaperTable
           title={m.hafalan_exams()}
           head={[
-            m.thf_paper_juz(),
+            m.thf_paper_exam_what(),
             m.thf_paper_exam_day(),
             m.thf_paper_exam_mark(),
             m.thf_paper_exam_result(),
@@ -40,7 +41,7 @@ export function TahfizhPaper({
         >
           {exams.map((exam) => (
             <tr key={exam.id} className="break-inside-avoid">
-              <td className={paperCell}>{examText(exam)}</td>
+              <td className={paperCell}>{examText(exam, pupil.books)}</td>
               <td className={paperCell}>{plainDay(exam.heldOn)}</td>
               <td className={paperCell}>{formatNumber(exam.mark)}</td>
               <td className={paperCell}>{exam.passed ? m.hafalan_passed() : m.hafalan_failed()}</td>
@@ -48,7 +49,7 @@ export function TahfizhPaper({
           ))}
         </PaperTable>
       )}
-      <p className="doc-text-small mt-3">{m.thf_paper_basis()}</p>
+      {begun.length > 0 && <p className="doc-text-small mt-3">{m.thf_paper_basis()}</p>}
       <footer className="mt-8 grid break-inside-avoid grid-cols-2 gap-10 text-center">
         <PaperSign role={m.thf_paper_guardian()} />
         <PaperSign role={m.thf_paper_teacher()} name={pupil.teacherName} />
@@ -68,17 +69,12 @@ function Identity({ pupil, hijriOf }: { pupil: StudentTahfizh; hijriOf: HijriOf 
     ],
     [m.hafalan_juz(), m.hafalan_juz_count({ count: formatNumber(pupil.completeJuz) })],
     [m.hafalan_verses(), formatNumber(pupil.verses)],
-    ...(pupil.goal
-      ? [
-          [
-            m.hafalan_goal(),
-            m.hafalan_goal_by({
-              count: formatNumber(pupil.goal.juz),
-              date: plainDay(pupil.goal.by),
-            }),
-          ] as const,
-        ]
+    ...(readsHere(pupil)
+      ? [[m.hafalan_read_on(), readOnText(pupil.readOn, pupil.books)] as const]
       : []),
+    ...goalFacts(pupil.goal, pupil.books, plainDay).map(
+      ({ label, value }) => [label, value] as const,
+    ),
   ];
   return <PaperFacts rows={rows} />;
 }

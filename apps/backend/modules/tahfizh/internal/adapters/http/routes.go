@@ -41,7 +41,7 @@ type (
 	}
 	examInput struct {
 		app.OnceKey
-		Body JuzExamForm
+		Body TahfizhExamForm
 	}
 	voidDepositInput struct {
 		ID   value.ID `path:"depositId" format:"uuid" maxLength:"36" doc:"Deposit ID."`
@@ -51,17 +51,15 @@ type (
 		ID   value.ID `path:"examId" format:"uuid" maxLength:"36" doc:"Exam ID."`
 		Body TahfizhVoidForm
 	}
-	goalInput struct {
-		StudentPath
-		Body GoalForm
-	}
+	goalsInput struct{ Body GoalForm }
+	booksInput struct{ Body ReadingBooksForm }
 )
 
 type noContent struct{}
 
 // Routes describes the module's operations.
 func (h Handler) Routes() app.Routes {
-	return app.Routes{Module: "tahfizh", Title: "Cendekia Tahfizh API", Description: "Memorisation circles, deposits, revision and juz exams.", WriteConventions: true,
+	return app.Routes{Module: "tahfizh", Title: "Cendekia Tahfizh API", Description: "Memorisation circles, deposits, reading, revision and exams.", WriteConventions: true,
 		Tags: []*huma.Tag{{Name: "tahfizh", Description: "Memorisation of the Quran."}}, Contracts: h.contracts}
 }
 
@@ -90,6 +88,10 @@ func (h Handler) halaqahContracts(c app.Contracts) {
 		OperationID: "updateHalaqah", Method: "PUT", Path: "/halaqahs/{halaqahId}", Summary: "Change or archive a circle", RequestBody: body("The whole circle. A pupil who is left out has no circle any more."),
 		Description: "Archiving lets every pupil go and cannot be undone." + always + ", halaqah-name-taken, version-conflict.", Errors: []int{409, 412, 428},
 	}, h.updateHalaqah)
+	app.Handle[booksInput, noContent](c, "unit", application.ManageHalaqah, huma.Operation{
+		OperationID: "setReadingBooks", Method: "PUT", Path: "/books", Summary: "Set the books pupils learn to read from", DefaultStatus: 204, RequestBody: body("The whole list, in order."),
+		Description: "A book that is left out is archived; older records still name it. The last list counts." + always + ".",
+	}, h.setBooks)
 }
 
 func (h Handler) progressContracts(c app.Contracts) {
@@ -99,28 +101,28 @@ func (h Handler) progressContracts(c app.Contracts) {
 	app.Handle[StudentPath, app.PrivateBody[StudentTahfizh]](c, "unit", application.ReadProgress, huma.Operation{
 		OperationID: "getStudentTahfizh", Method: "GET", Path: "/students/{studentId}/progress", Summary: "Read the memorisation of a pupil", Description: "With the last 100 deposits; the sums cover all of them. The read is audited." + always + ".",
 	}, h.student)
-	app.Handle[goalInput, noContent](c, "unit", application.UpdateProgress, huma.Operation{
-		OperationID: "setTahfizhGoal", Method: "PUT", Path: "/students/{studentId}/goal", Summary: "Set or remove what a pupil aims for", DefaultStatus: 204, RequestBody: body("The goal, or none."),
-		Description: "The last one counts." + always + ", tahfizh-no-circle.", Errors: []int{409},
-	}, h.goal)
+	app.Handle[goalsInput, noContent](c, "unit", application.UpdateProgress, huma.Operation{
+		OperationID: "setTahfizhGoals", Method: "PUT", Path: "/goals", Summary: "Set or remove what pupils aim for", DefaultStatus: 204, RequestBody: body("The pupils and their goal, or none."),
+		Description: "Each pupil has one goal; the last one counts." + always + ", tahfizh-no-circle.", Errors: []int{409},
+	}, h.goals)
 }
 
 func (h Handler) recordContracts(c app.Contracts) {
 	const records = always + ", tahfizh-no-circle, tahfizh-closed-day, idempotency-key-reused."
 	app.Handle[depositInput, app.CreatedBody[Deposit]](c, "unit", application.UpdateProgress, huma.Operation{
-		OperationID: "recordDeposit", Method: "POST", Path: "/deposits", Summary: "Record what a pupil recited", DefaultStatus: 201, RequestBody: body("The verses and how it went."),
-		Description: "Verses marked repeat do not count as memorised." + records, Errors: []int{409},
+		OperationID: "recordDeposit", Method: "POST", Path: "/deposits", Summary: "Record what a pupil recited", DefaultStatus: 201, RequestBody: body("What was heard and how it went."),
+		Description: "Name verses, or pages of a book for reading. Only new and earlier verses count as memorised, unless marked repeat." + records, Errors: []int{409},
 	}, h.recordDeposit)
 	app.Handle[voidDepositInput, noContent](c, "unit", application.UpdateProgress, huma.Operation{
 		OperationID: "voidDeposit", Method: "POST", Path: "/deposits/{depositId}/void", Summary: "Take back a wrong deposit", DefaultStatus: 204, RequestBody: body("The reason."),
 		Description: "It stops counting and stays readable to staff." + always + ", tahfizh-no-circle, tahfizh-voided.", Errors: []int{409},
 	}, h.voidDeposit)
-	app.Handle[examInput, app.CreatedBody[JuzExam]](c, "unit", application.UpdateProgress, huma.Operation{
-		OperationID: "recordJuzExam", Method: "POST", Path: "/exams", Summary: "Record a juz exam", DefaultStatus: 201, RequestBody: body("The juz and the result."),
-		Description: "It never changes what counts as memorised." + records, Errors: []int{409},
+	app.Handle[examInput, app.CreatedBody[TahfizhExam]](c, "unit", application.UpdateProgress, huma.Operation{
+		OperationID: "recordTahfizhExam", Method: "POST", Path: "/exams", Summary: "Record an exam of juz or of a book", DefaultStatus: 201, RequestBody: body("What was tested and the result."),
+		Description: "An exam of juz never changes what counts as memorised. A passed test of a book lets the pupil go on to the next one." + records, Errors: []int{409},
 	}, h.recordExam)
 	app.Handle[voidExamInput, noContent](c, "unit", application.UpdateProgress, huma.Operation{
-		OperationID: "voidJuzExam", Method: "POST", Path: "/exams/{examId}/void", Summary: "Take back a wrong exam", DefaultStatus: 204, RequestBody: body("The reason."),
+		OperationID: "voidTahfizhExam", Method: "POST", Path: "/exams/{examId}/void", Summary: "Take back a wrong exam", DefaultStatus: 204, RequestBody: body("The reason."),
 		Description: "It stays readable to staff." + always + ", tahfizh-no-circle, tahfizh-voided.", Errors: []int{409},
 	}, h.voidExam)
 }
