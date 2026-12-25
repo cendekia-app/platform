@@ -14,6 +14,9 @@ it("takes a part that is off or never opened as an answer", async () => {
   await expect(refusedWith(refusal(404, "savings-not-opened"))).resolves.toEqual({
     absent: "Kata sekolah",
   });
+  await expect(refusedWith(refusal(409, "central-off"))).resolves.toEqual({
+    absent: "Kata sekolah",
+  });
 });
 
 it("keeps every other refusal a failure", async () => {

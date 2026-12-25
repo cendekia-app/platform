@@ -1,5 +1,5 @@
 import type { JournalEntry, JournalForm, JournalLesson } from "@cendekia/api-client/academic";
-import { formatDate } from "@cendekia/i18n";
+import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { Field } from "@cendekia/ui/components/field";
@@ -15,6 +15,11 @@ type Outcome = JournalForm["outcome"];
 const outcomes: readonly Outcome[] = ["taught", "assignment", "cancelled"];
 export const outcomeName = (outcome: Outcome) =>
   ({ taught: m.jrn_taught, assignment: m.jrn_assignment, cancelled: m.jrn_cancelled })[outcome]();
+
+export const lessonHours = ({ firstHour, lastHour }: JournalLesson) =>
+  firstHour === lastHour
+    ? m.tt_hour({ number: formatNumber(firstHour) })
+    : m.jrn_hours({ from: formatNumber(firstHour), to: formatNumber(lastHour) });
 
 /** The journal of one lesson. */
 export function JournalSheet({

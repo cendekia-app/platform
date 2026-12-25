@@ -48,14 +48,30 @@ var problems = []struct {
 	{domain.ErrSubmission, 409, "submission-state", "Status pendaftaran sudah berubah"},
 	{domain.ErrPhoto, 422, "photo-invalid", "Foto harus JPEG atau PNG, paling besar 2 MB"},
 	{domain.ErrAddressTaken, 409, "address-taken", "Alamat ini sudah dipakai"},
+	{domain.ErrCentralOff, 409, "central-off", "Pendaftaran satu yayasan belum dinyalakan untuk sekolah ini"},
+	{domain.ErrNotOffice, 409, "not-the-office", "Halaman yayasan diatur dari kantor yayasan"},
 	{domain.ErrUnavailable, 503, "admission-unavailable", "Data penerimaan belum bisa diperiksa"},
+}
+
+// gaps tell a guardian what to do before their child can be sent.
+var gaps = map[domain.Gap]string{
+	domain.GapInactive: "Murid ini sudah tidak aktif di sekolah.",
+	domain.GapGuardian: "Data wali belum tercatat. Hubungi kantor sekolah.",
+	domain.GapPhone:    "Nomor HP Anda belum tercatat. Hubungi kantor sekolah.",
+	domain.GapDetails:  "Data murid belum lengkap. Hubungi kantor sekolah.",
+	domain.GapSent:     "Murid ini sudah didaftarkan ke gelombang itu.",
 }
 
 func problem(err error) error {
 	var version *domain.VersionError
 	var tie *domain.TieError
 	var field *domain.FieldError
+	var gap *domain.GapError
 	switch {
+	case errors.As(err, &gap):
+		p := fault(409, "onward-refused", "Murid ini belum bisa didaftarkan")
+		p.Detail = gaps[gap.Gap]
+		return p
 	case errors.As(err, &version):
 		return &app.VersionConflict{ProblemDetails: *fault(412, "version-conflict", "Data ini baru saja diubah orang lain"), CurrentVersion: version.Current}
 	case errors.As(err, &tie):

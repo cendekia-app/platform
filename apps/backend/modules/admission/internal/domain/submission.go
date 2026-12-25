@@ -27,9 +27,17 @@ type Submission struct {
 	SentAt      time.Time // the first time, which decides the place in the queue
 	Reason      string    // what the office wrote when it sent the form back or refused it
 	Application *value.ID
-	Photos      []string // the documents that have a photo
-	Version     int32
-	Erased      bool
+	// From is the school of the foundation the child attends, set when that school or the guardian there sent the child (0057).
+	From    *Origin
+	Photos  []string // the documents that have a photo
+	Version int32
+	Erased  bool
+}
+
+// Origin is another school of the foundation.
+type Origin struct {
+	Unit value.ID
+	Name string
 }
 
 // Portal is a unit's public page.

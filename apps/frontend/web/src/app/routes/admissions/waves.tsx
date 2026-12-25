@@ -15,6 +15,7 @@ function WavesRoute() {
     enrol: useCanDecide(path, "admission.application.convert"),
     online: useIsReleased("admission.online"),
     page: useCanDecide(path, "admission.portal.update"),
+    central: useIsReleased("admission.central"),
   };
   return <IntakesPage key={unit} unit={unit} can={can} />;
 }

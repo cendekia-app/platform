@@ -53,12 +53,14 @@ type school struct {
 	international value.ID                   // an SMP with a foreign curriculum, of its own foundation
 	office        value.ID                   // the office of a foundation
 	paying        value.ID                   // the school of that foundation
+	nextSchool    value.ID                   // the primary school beside the kindergarten
+	nextOffice    value.ID                   // the office of their foundation
 }
 
 // fixture is what a spec needs to know about the school.
 func (s school) fixture() map[string]any {
 	return map[string]any{
-		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "preschool": s.preschool, "madrasah": s.madrasah, "diniyah": s.diniyah, "pesantren": s.pesantren, "inclusive": s.inclusive, "course": s.course, "vocational": s.vocational, "international": s.international, "office": s.office, "paying": s.paying, "guardianPin": guardianPIN,
+		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "preschool": s.preschool, "madrasah": s.madrasah, "diniyah": s.diniyah, "pesantren": s.pesantren, "inclusive": s.inclusive, "course": s.course, "vocational": s.vocational, "international": s.international, "office": s.office, "paying": s.paying, "nextSchool": s.nextSchool, "nextOffice": s.nextOffice, "guardianPin": guardianPIN,
 	}
 }
 

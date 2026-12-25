@@ -31,6 +31,9 @@ export interface School {
   /** The office of a foundation, and the school of the same foundation. Both keep books. */
   office: string;
   paying: string;
+  /** The primary school beside the kindergarten, and the office of their foundation. */
+  nextSchool: string;
+  nextOffice: string;
   guardianPin: string;
 }
 
@@ -103,7 +106,9 @@ export type Role =
   | "csr_treasurer"
   | "office_principal"
   | "csr_principal"
-  | "csr_board";
+  | "csr_board"
+  | "next_principal"
+  | "tk_board";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

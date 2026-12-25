@@ -475,6 +475,132 @@ components:
         - erased
         - version
       type: object
+    CentralPage:
+      additionalProperties: false
+      description: The foundation's page for families.
+      properties:
+        address:
+          description: The last part of the page's web address. Empty until somebody chose one.
+          maxLength: 40
+          pattern: ^[a-z0-9-]*$
+          type: string
+        name:
+          description: The name families read.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        published:
+          description: Families can open the page.
+          type: boolean
+      required:
+        - address
+        - name
+        - published
+      type: object
+    FoundationAdmissions:
+      additionalProperties: false
+      description: Admissions of a foundation, by school.
+      properties:
+        schools:
+          items:
+            $ref: "#/components/schemas/FoundationSchool"
+          maxItems: 200
+          type: array
+      required:
+        - schools
+      type: object
+    FoundationSchool:
+      additionalProperties: false
+      description: A school with its waves of the last year.
+      properties:
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+        waves:
+          items:
+            $ref: "#/components/schemas/FoundationWave"
+          maxItems: 200
+          type: array
+      required:
+        - unitId
+        - name
+        - waves
+      type: object
+    FoundationWave:
+      additionalProperties: false
+      description: A wave in numbers.
+      properties:
+        counts:
+          $ref: "#/components/schemas/IntakeCounts"
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        fromFoundation:
+          description: Pupils another school of the foundation or their guardian sent from there.
+          format: int32
+          maximum: 100000
+          minimum: 0
+          type: integer
+        gradeLevel:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 80
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        opensOn:
+          format: date
+          maxLength: 10
+          type: string
+        ownPupils:
+          description: Only for pupils of the foundation.
+          type: boolean
+        schoolYear:
+          maxLength: 9
+          pattern: ^[0-9]{4}/[0-9]{4}$
+          type: string
+        seats:
+          format: int32
+          maximum: 2000
+          minimum: 1
+          type: integer
+        status:
+          enum:
+            - open
+            - closed
+          maxLength: 6
+          type: string
+        waitingOnline:
+          description: Forms the office has not looked at.
+          format: int32
+          maximum: 100000
+          minimum: 0
+          type: integer
+      required:
+        - id
+        - name
+        - schoolYear
+        - gradeLevel
+        - ownPupils
+        - status
+        - opensOn
+        - endsOn
+        - seats
+        - counts
+        - waitingOnline
+        - fromFoundation
+      type: object
     Handled:
       additionalProperties: false
       description: Who did it and when.
@@ -559,6 +685,9 @@ components:
             - score
           maxLength: 10
           type: string
+        ownPupils:
+          description: Only for pupils of the foundation (0057).
+          type: boolean
         schoolYearId:
           format: uuid
           maxLength: 36
@@ -601,6 +730,7 @@ components:
         - endsOn
         - seats
         - freeSeats
+        - ownPupils
         - order
         - documents
         - status
@@ -713,6 +843,9 @@ components:
             - score
           maxLength: 10
           type: string
+        ownPupils:
+          description: Only for pupils of the foundation. Such a wave stands on no public page.
+          type: boolean
         schoolYearId:
           format: uuid
           maxLength: 36
@@ -855,6 +988,11 @@ components:
           $ref: "#/components/schemas/ApplicantChild"
         erased:
           type: boolean
+        fromSchool:
+          description: The school of the foundation the child attends, when the form came from there.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         guardian:
           $ref: "#/components/schemas/ApplicantGuardian"
         id:
@@ -964,6 +1102,11 @@ components:
           type: string
         erased:
           type: boolean
+        fromSchool:
+          description: The school of the foundation the child attends, when the form came from there.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         id:
           format: uuid
           maxLength: 36
@@ -1024,6 +1167,362 @@ components:
         items:
           items:
             $ref: "#/components/schemas/OnlineFormRow"
+          maxItems: 500
+          type: array
+      required:
+        - items
+      type: object
+    OnwardChild:
+      additionalProperties: false
+      description: The waves for a child and its applications.
+      properties:
+        applications:
+          items:
+            $ref: "#/components/schemas/OnwardTrip"
+          maxItems: 1000
+          type: array
+        code:
+          description: "Only after sending: opens the application to add photos of documents."
+          maxLength: 19
+          pattern: ^([0-9A-Z]{4}(-[0-9A-Z]{4}){3})?$
+          type: string
+        waves:
+          items:
+            $ref: "#/components/schemas/OnwardWave"
+          maxItems: 500
+          type: array
+      required:
+        - waves
+        - applications
+      type: object
+    OnwardClass:
+      additionalProperties: false
+      description: Pupils for one wave of another school.
+      properties:
+        consent:
+          description: The guardian of each pupil agrees that the other school gets the details for this wave.
+          type: boolean
+        intakeId:
+          format: uuid
+          maxLength: 36
+          type: string
+        schoolId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentIds:
+          items:
+            format: uuid
+            maxLength: 36
+            type: string
+          maxItems: 60
+          minItems: 1
+          type: array
+      required:
+        - studentIds
+        - schoolId
+        - intakeId
+        - consent
+      type: object
+    OnwardPupil:
+      additionalProperties: false
+      description: A pupil who was sent, with where it stands.
+      properties:
+        byFamily:
+          description: The guardian sent the child, not the office.
+          type: boolean
+        gradeLevel:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        intakeId:
+          format: uuid
+          maxLength: 36
+          type: string
+        offerUntil:
+          description: Last day to take the seat.
+          format: date
+          maxLength: 10
+          type: string
+        reason:
+          description: What the other school wrote about the form.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        reservePlace:
+          format: int32
+          maximum: 100000
+          minimum: 1
+          type: integer
+        schoolName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        schoolYear:
+          maxLength: 9
+          pattern: ^([0-9]{4}/[0-9]{4})?$
+          type: string
+        sentAt:
+          format: date-time
+          type: string
+        state:
+          description: The state of the form, and of the application once the other office took it in.
+          enum:
+            - waiting
+            - returned
+            - refused
+            - registered
+            - offered
+            - reserve
+            - accepted
+            - enrolled
+            - declined
+            - withdrawn
+            - expired
+          maxLength: 10
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        studentName:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        waveName:
+          maxLength: 80
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - studentId
+        - studentName
+        - id
+        - schoolName
+        - intakeId
+        - waveName
+        - schoolYear
+        - gradeLevel
+        - state
+        - byFamily
+        - sentAt
+      type: object
+    OnwardPupils:
+      additionalProperties: false
+      description: Pupils who were sent, newest first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/OnwardPupil"
+          maxItems: 1000
+          type: array
+      required:
+        - items
+      type: object
+    OnwardResult:
+      additionalProperties: false
+      description: What became of one pupil.
+      properties:
+        code:
+          description: For the guardian. Shown once.
+          maxLength: 19
+          pattern: ^([0-9A-Z]{4}(-[0-9A-Z]{4}){3})?$
+          type: string
+        gap:
+          description: Why the pupil was not sent.
+          enum:
+            - inactive
+            - no_guardian
+            - no_phone
+            - details
+            - already_sent
+          maxLength: 12
+          type: string
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+      type: object
+    OnwardResults:
+      additionalProperties: false
+      description: What became of the pupils.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/OnwardResult"
+          maxItems: 60
+          type: array
+      required:
+        - items
+      type: object
+    OnwardTarget:
+      additionalProperties: false
+      description: The wave, and the consent to share.
+      properties:
+        consent:
+          description: The guardian of each pupil agrees that the other school gets the details for this wave.
+          type: boolean
+        intakeId:
+          format: uuid
+          maxLength: 36
+          type: string
+        schoolId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - schoolId
+        - intakeId
+        - consent
+      type: object
+    OnwardTrip:
+      additionalProperties: false
+      description: An application of a pupil at another school of the foundation.
+      properties:
+        byFamily:
+          description: The guardian sent the child, not the office.
+          type: boolean
+        gradeLevel:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        intakeId:
+          format: uuid
+          maxLength: 36
+          type: string
+        offerUntil:
+          description: Last day to take the seat.
+          format: date
+          maxLength: 10
+          type: string
+        reason:
+          description: What the other school wrote about the form.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        reservePlace:
+          format: int32
+          maximum: 100000
+          minimum: 1
+          type: integer
+        schoolName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        schoolYear:
+          maxLength: 9
+          pattern: ^([0-9]{4}/[0-9]{4})?$
+          type: string
+        sentAt:
+          format: date-time
+          type: string
+        state:
+          description: The state of the form, and of the application once the other office took it in.
+          enum:
+            - waiting
+            - returned
+            - refused
+            - registered
+            - offered
+            - reserve
+            - accepted
+            - enrolled
+            - declined
+            - withdrawn
+            - expired
+          maxLength: 10
+          type: string
+        waveName:
+          maxLength: 80
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - schoolName
+        - intakeId
+        - waveName
+        - schoolYear
+        - gradeLevel
+        - state
+        - byFamily
+        - sentAt
+      type: object
+    OnwardWave:
+      additionalProperties: false
+      description: A wave of another school that takes pupils today.
+      properties:
+        documents:
+          description: Documents the school asks for.
+          items:
+            enum:
+              - birth_certificate
+              - family_card
+              - guardian_identity
+              - report_card
+              - graduation_letter
+              - photo
+            maxLength: 20
+            type: string
+          maxItems: 6
+          type: array
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        gradeLevel:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 80
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        ownPupils:
+          description: Only for pupils of the foundation.
+          type: boolean
+        schoolId:
+          format: uuid
+          maxLength: 36
+          type: string
+        schoolName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        schoolYear:
+          maxLength: 9
+          pattern: ^[0-9]{4}/[0-9]{4}$
+          type: string
+      required:
+        - schoolId
+        - schoolName
+        - ownPupils
+        - id
+        - name
+        - schoolYear
+        - gradeLevel
+        - endsOn
+        - documents
+      type: object
+    OnwardWaves:
+      additionalProperties: false
+      description: Waves by last day.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/OnwardWave"
           maxItems: 500
           type: array
       required:
@@ -1246,6 +1745,23 @@ components:
         - title
         - status
       type: object
+    PublicCentralPage:
+      additionalProperties: false
+      description: The schools of a foundation that take applications.
+      properties:
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        schools:
+          items:
+            $ref: "#/components/schemas/SchoolOnPage"
+          maxItems: 200
+          type: array
+      required:
+        - name
+        - schools
+      type: object
     RenewedCode:
       additionalProperties: false
       description: The new code of a family.
@@ -1257,6 +1773,29 @@ components:
           type: string
       required:
         - code
+      type: object
+    SchoolOnPage:
+      additionalProperties: false
+      description: A school on the foundation's page with its open waves.
+      properties:
+        address:
+          description: Address of the school's own page.
+          maxLength: 40
+          pattern: ^[a-z0-9-]+$
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        waves:
+          items:
+            $ref: "#/components/schemas/OpenWave"
+          maxItems: 200
+          type: array
+      required:
+        - name
+        - address
+        - waves
       type: object
     Selection:
       additionalProperties: false
@@ -2169,6 +2708,748 @@ paths:
         - admission
       x-permission: admission.application.review
       x-scope: unit
+  /central-page:
+    get:
+      description: "Only in the office of a foundation. Problems: central-off, admission-unavailable, not-the-office."
+      operationId: getCentralPage
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralPage"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the foundation's page settings
+      tags:
+        - admission
+      x-permission: admission.central_page.read
+      x-scope: unit
+    put:
+      description: "The page shows each school whose own page is open. Problems: central-off, admission-unavailable, not-the-office, address-taken."
+      operationId: saveCentralPage
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CentralPage"
+        description: The address, the name, and whether families can open it.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CentralPage"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Open or close the foundation's page
+      tags:
+        - admission
+      x-permission: admission.central_page.update
+      x-scope: unit
+  /central-pages/{address}:
+    get:
+      description: "Its schools with their open waves. Public. Problems: rate-limited, admission-unavailable, page-not-found."
+      operationId: showCentralPage
+      parameters:
+        - description: The last part of the page's web address.
+          in: path
+          name: address
+          required: true
+          schema:
+            description: The last part of the page's web address.
+            maxLength: 40
+            minLength: 1
+            pattern: ^[a-z0-9-]+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicCentralPage"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - {}
+      summary: Read a foundation's public page
+      tags:
+        - admission
+      x-permission: admission.portal.read
+      x-public: true
+      x-scope: global
+  /family/onward-applications:
+    get:
+      description: "The waves for the child and the applications that were sent. Problems: child-not-found, central-off."
+      operationId: getChildOnward
+      parameters:
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnwardChild"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read where a child can go on to
+      tags:
+        - admission
+      x-permission: admission.onward.read
+      x-scope: child
+    post:
+      description: "With the details the school has of the child and the caller. Problems: child-not-found, central-off, online-closed, onward-refused."
+      operationId: sendChildOnward
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnwardTarget"
+        description: The wave and the consent.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnwardChild"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Send one's child to a wave
+      tags:
+        - admission
+      x-permission: admission.onward.create
+      x-scope: child
+  /family/onward-applications/{onwardId}/answer:
+    post:
+      description: "The seat can be taken until the last day of the offer. Problems: child-not-found, central-off, submission-state, application-state, offer-expired."
+      operationId: answerChildOnward
+      parameters:
+        - description: Application ID at the school of origin.
+          in: path
+          name: onwardId
+          required: true
+          schema:
+            description: Application ID at the school of origin.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OwnAnswer"
+        description: The answer.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnwardChild"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Take the seat for one's child or withdraw
+      tags:
+        - admission
+      x-permission: admission.onward.respond
+      x-scope: child
+  /foundation/admissions:
+    get:
+      description: Waves of the last year in numbers, without names. A school that takes no part is left out.
+      operationId: getFoundationAdmissions
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationAdmissions"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read admissions of every school
+      tags:
+        - admission
+      x-permission: admission.central.read
+      x-scope: foundation
   /intakes:
     get:
       description: "Newest first, each with its counts. Problems: admission-off, admission-no-staff-record, admission-unavailable."
@@ -4097,6 +5378,464 @@ paths:
       tags:
         - admission
       x-permission: admission.application.read
+      x-scope: unit
+  /onward-applications:
+    get:
+      description: "With where each application stands. The read is audited. Problems: admission-off, admission-no-staff-record, admission-unavailable, central-off."
+      operationId: listOnwardApplications
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnwardPupils"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the pupils who were sent onward
+      tags:
+        - admission
+      x-permission: admission.onward.read
+      x-scope: unit
+    post:
+      description: "Each pupil stands on their own: one who cannot go is left out with the reason. The same request again returns new codes for the same applications. Problems: admission-off, admission-no-staff-record, admission-unavailable, central-off, online-closed."
+      operationId: sendOnwardApplications
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnwardClass"
+        description: The wave, the pupils and the consent.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnwardResults"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Send pupils to a wave of another school
+      tags:
+        - admission
+      x-permission: admission.onward.create
+      x-scope: unit
+  /onward-checks:
+    get:
+      description: "Sends nobody. A pupil without a gap can go now; the result never has a code. Problems: admission-off, admission-no-staff-record, admission-unavailable, central-off, online-closed."
+      operationId: checkOnwardPupils
+      parameters:
+        - description: The other school.
+          explode: false
+          in: query
+          name: schoolId
+          required: true
+          schema:
+            description: The other school.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Its wave.
+          explode: false
+          in: query
+          name: intakeId
+          required: true
+          schema:
+            description: Its wave.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Pupils of the school.
+          explode: true
+          in: query
+          name: studentId
+          required: true
+          schema:
+            description: Pupils of the school.
+            items:
+              format: uuid
+              maxLength: 36
+              type: string
+            maxItems: 60
+            minItems: 1
+            type: array
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnwardResults"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Check who can go on to a wave
+      tags:
+        - admission
+      x-permission: admission.onward.read
+      x-scope: unit
+  /onward-waves:
+    get:
+      description: "Of the other schools of the foundation that take applications today. Problems: admission-off, admission-no-staff-record, admission-unavailable, central-off."
+      operationId: listOnwardWaves
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnwardWaves"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the waves pupils can go on to
+      tags:
+        - admission
+      x-permission: admission.onward.read
       x-scope: unit
   /own-application:
     get:

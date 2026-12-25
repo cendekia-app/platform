@@ -1,7 +1,7 @@
 import type { OwnApplication } from "@cendekia/api-client/admission";
 import { expect, test } from "vitest";
 
-import { missingPhotos, ownMoves, standingOf } from "./own-application";
+import { missingPhotos, ownMoves, standingOf } from "./admission-standing";
 
 test("the page says what the family has to do", () => {
   expect(standingOf({ state: "returned", reason: "Foto buram" })).toMatchObject({

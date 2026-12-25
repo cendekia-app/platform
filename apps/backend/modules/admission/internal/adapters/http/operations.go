@@ -73,7 +73,11 @@ func (h Handler) getIntake(ctx context.Context, in *WavePath) (*result[Intake], 
 }
 
 func plan(p IntakePlan) application.Plan {
-	return application.Plan{Name: p.Name, Year: p.SchoolYearID, Grade: p.GradeLevelID, OpensOn: p.OpensOn, EndsOn: p.EndsOn, Seats: p.Seats, Order: domain.Order(p.Order), Documents: p.Documents}
+	audience := domain.Everyone
+	if p.OwnPupils {
+		audience = domain.OwnPupils
+	}
+	return application.Plan{Audience: audience, Name: p.Name, Year: p.SchoolYearID, Grade: p.GradeLevelID, OpensOn: p.OpensOn, EndsOn: p.EndsOn, Seats: p.Seats, Order: domain.Order(p.Order), Documents: p.Documents}
 }
 
 func (h Handler) createIntake(ctx context.Context, in *createIntakeInput) (*result[Intake], error) {

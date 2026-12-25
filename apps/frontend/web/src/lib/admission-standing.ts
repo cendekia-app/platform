@@ -1,8 +1,9 @@
 import type { OwnApplication } from "@cendekia/api-client/admission";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
-import { day } from "./intake";
+const day = (iso: string) => formatDate(new Date(iso));
 
 type Standing = { title: string; text?: string | undefined; tone: BadgeTone };
 type Own = Pick<OwnApplication, "state" | "reason" | "offerUntil" | "reservePlace">;

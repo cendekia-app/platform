@@ -16,7 +16,7 @@ func Datasets(contacts people.Admissions) []export.Dataset {
 	return []export.Dataset{
 		{
 			Name: "gelombang-penerimaan", Title: "Gelombang penerimaan", Tables: []string{"admission.intake"},
-			SQL: `SELECT id AS "ID gelombang", name AS "Nama", school_year_name AS "Tahun ajaran", grade_level_name AS "Tingkat", opens_on AS "Dibuka", ends_on AS "Ditutup", seats AS "Daya tampung", ranking AS "Urutan seleksi", documents AS "Berkas yang diminta", status AS "Status"
+			SQL: `SELECT id AS "ID gelombang", name AS "Nama", school_year_name AS "Tahun ajaran", grade_level_name AS "Tingkat", opens_on AS "Dibuka", ends_on AS "Ditutup", seats AS "Daya tampung", ranking AS "Urutan seleksi", audience AS "Untuk", documents AS "Berkas yang diminta", status AS "Status"
 FROM admission.intake WHERE unit_id = tenancy.current_unit() ORDER BY opens_on, id`,
 		},
 		{
@@ -32,12 +32,21 @@ FROM admission.application WHERE unit_id = tenancy.current_unit() ORDER BY intak
 			Open: openPhone(contacts),
 			SQL: `SELECT s.id AS "ID formulir", s.intake_id AS "ID gelombang", s.state AS "Status", s.child_name AS "Nama anak", s.gender AS "Jenis kelamin", s.birth_place AS "Tempat lahir", s.birth_date AS "Tanggal lahir", s.nisn AS "NISN",
  s.previous_school AS "Sekolah asal", s.guardian_name AS "Nama wali", s.relationship AS "Hubungan", s.reason AS "Catatan sekolah", int2send(s.phone_key_version) || s.phone_ciphertext AS "No. HP wali",
- ARRAY(SELECT p.document FROM admission.submission_document p WHERE (p.unit_id, p.submission_id) = (s.unit_id, s.id) ORDER BY 1) AS "Foto dokumen", s.application_id AS "ID pendaftar", s.sent_at AS "Dikirim pada", s.erased_at AS "Data pribadi dihapus pada"
+ ARRAY(SELECT p.document FROM admission.submission_document p WHERE (p.unit_id, p.submission_id) = (s.unit_id, s.id) ORDER BY 1) AS "Foto dokumen", s.application_id AS "ID pendaftar", s.sent_at AS "Dikirim pada", s.from_unit_name AS "Dikirim sekolah seyayasan", s.erased_at AS "Data pribadi dihapus pada"
 FROM admission.submission s WHERE s.unit_id = tenancy.current_unit() ORDER BY s.intake_id, s.sent_at, s.id`,
 		},
 		{
 			Name: "halaman-pendaftaran", Title: "Halaman pendaftaran online", Tables: []string{"admission.portal"},
 			SQL: `SELECT address AS "Alamat", unit_name AS "Nama sekolah", published AS "Dibuka" FROM admission.portal WHERE unit_id = tenancy.current_unit()`,
+		},
+		{
+			Name: "pendaftaran-lanjutan", Title: "Murid yang didaftarkan ke sekolah seyayasan", Tables: []string{"admission.onward"},
+			SQL: `SELECT id AS "ID", student_id AS "ID siswa", school_id AS "ID sekolah tujuan", intake_id AS "ID gelombang", submission_id AS "ID formulir", attempt AS "Pendaftaran ke", guardian_id AS "ID wali yang mengirim", sent_by AS "Akun yang mengirim", sent_at AS "Dikirim pada"
+FROM admission.onward WHERE unit_id = tenancy.current_unit() ORDER BY sent_at, id`,
+		},
+		{
+			Name: "halaman-pendaftaran-yayasan", Title: "Halaman pendaftaran yayasan", Tables: []string{"admission.central_page"},
+			SQL: `SELECT address AS "Alamat", name AS "Nama", published AS "Dibuka" FROM admission.central_page WHERE unit_id = tenancy.current_unit()`,
 		},
 		{
 			Name: "riwayat-pendaftar", Title: "Riwayat pendaftar", Tables: []string{"admission.application_event"},

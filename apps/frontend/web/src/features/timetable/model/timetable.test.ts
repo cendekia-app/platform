@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { mondayOf, daySpan } from "~/lib/week";
 
 import { dayGroups, daysName, part, planFits, planOf, timed, withPlan } from "./hours";
-import { byDay, canWriteOn, missing, perTeacher } from "./journal";
+import { byDay, canWriteOn, missing, ownWeek, perTeacher } from "./journal";
 import { cellsOf, elsewhere, gridRows, lessonsOf, placed, sameCells } from "./schedule";
 
 const monday = {
@@ -160,6 +160,13 @@ describe("journals", () => {
       true,
       false,
     ]);
+  });
+
+  it("shows a teacher their own lessons of today and nothing to who does not teach", () => {
+    expect(ownWeek(journal)).toEqual({ lessons: [items[3]], left: 1 });
+    expect(ownWeek({ ...journal, today: "2027-02-11" })).toEqual({ lessons: [], left: 0 });
+    expect(ownWeek({ ...journal, staffId: "cici" })).toBeUndefined();
+    expect(ownWeek({ ...journal, staffId: undefined })).toBeUndefined();
   });
 
   it("finds the week of a day", () => {

@@ -6,10 +6,10 @@ import { useRef } from "react";
 
 import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
+import { missingPhotos } from "~/lib/admission-standing";
 
 import { ownApplicationApi } from "../hooks/own-application-api";
 import { documents } from "../model/intake";
-import { missingPhotos } from "../model/own-application";
 
 type Props = { code: string; own: OwnApplication; onChanged: (next: OwnApplication) => void };
 

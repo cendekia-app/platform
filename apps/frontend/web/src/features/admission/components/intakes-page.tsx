@@ -24,7 +24,7 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { admissionApi, keys } from "../hooks/admission-api";
 import { day, waveState, type Access } from "../model/intake";
 import { IntakeSheet } from "./intake-sheet";
-import { PortalCard } from "./portal-card";
+import { PortalCard } from "./page-card";
 import { WavePage } from "./wave-page";
 
 /** The intake at the front office (spec 0024): the waves of the school, then one wave at a time. */
@@ -108,6 +108,7 @@ function Waves({ unit, can, onOpen }: { unit: string; can: Access; onOpen: (id: 
       {preparing && (
         <IntakeSheet
           unit={unit}
+          central={can.central}
           onSaved={(wave) => {
             prepare(false);
             toast.success(m.adm_prepared());
@@ -131,6 +132,7 @@ function cells(wave: Intake, today: string) {
       <span className="mt-0.5 flex flex-wrap gap-1">
         <Tag>{wave.gradeLevelName}</Tag>
         <Tag>{wave.schoolYearName}</Tag>
+        {wave.ownPupils && <Tag>{m.onward_own()}</Tag>}
       </span>
     </span>,
     m.adm_range({ from: day(wave.opensOn), to: day(wave.endsOn) }),

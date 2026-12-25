@@ -49,3 +49,13 @@ export function perTeacher(week: JournalWeek): TeacherWeek[] {
     (a, b) => b.missing - a.missing || (a.name ?? "").localeCompare(b.name ?? "", "id"),
   );
 }
+
+/** What the reader teaches: today's lessons, and how many of this week's still ask for a journal. Nothing for who does not teach. */
+export function ownWeek(week: JournalWeek) {
+  const own = week.items.filter(({ staffId }) => staffId === week.staffId);
+  if (own.length === 0) return undefined;
+  return {
+    lessons: byDay(own, week).find(({ on }) => on === week.today)?.lessons ?? [],
+    left: own.filter((item) => missing(item, week)).length,
+  };
+}

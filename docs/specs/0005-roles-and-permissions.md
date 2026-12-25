@@ -673,6 +673,12 @@ These grants activate only with the requesting release and its feature and scope
 | `quality.grant.update` | Release v0.7.0, for 0056 | — | Y | — | — | — | — | — | — | While the plan is a draft |
 | `quality.grant.approve` | Release v0.7.0, for 0056 | — | — | — | — | — | Y | — | — | Approves a plan or opens it again |
 | `quality.grant.record` | Release v0.7.0, for 0056 | — | Y | — | — | — | — | — | — | Records, cancels, and notes reports |
+| `admission.central_page.read` | Release v0.8.0, for 0057 | Y | — | — | — | — | — | — | — | Only in the office of a foundation |
+| `admission.central_page.update` | Release v0.8.0, for 0057 | Y | — | — | — | — | — | — | — | Only in the office of a foundation |
+| `admission.onward.read` | Release v0.8.0, for 0057 | Y | — | — | — | — | Y | — | — | Pupils this school sent; a guardian for their own child (0057) |
+| `admission.onward.create` | Release v0.8.0, for 0057 | Y | — | — | — | — | — | — | — | Pupils of this school; a guardian for their own child (0057) |
+| `admission.onward.respond` | Release v0.8.0, for 0057 | — | — | — | — | — | — | — | — | Guardian role only: own child (0057) |
+| `admission.central.read` | Release v0.8.0, for 0057 | — | — | — | — | — | — | Y | — | Foundation scope: numbers of every school |
 | `accounting.book.read` | Release v0.8.0, for 0053 | — | Y | — | — | — | Y | Y | — | Journal, ledgers, statements and budget |
 | `accounting.book.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Opens the books; accounts and funds |
 | `accounting.entry.create` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Records and cancels entries |

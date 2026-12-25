@@ -29,6 +29,8 @@ import { Route as AccountingTransfersRouteImport } from "./routes/accounting/tra
 import { Route as AdministrationBooksRouteImport } from "./routes/administration/books";
 import { Route as AdministrationGraduationRouteImport } from "./routes/administration/graduation";
 import { Route as AdministrationLettersRouteImport } from "./routes/administration/letters";
+import { Route as AdmissionsFoundationPageRouteImport } from "./routes/admissions/foundation-page";
+import { Route as AdmissionsOnwardRouteImport } from "./routes/admissions/onward";
 import { Route as AdmissionsWavesRouteImport } from "./routes/admissions/waves";
 import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gradebook";
 import { Route as AssessmentReportCardsRouteImport } from "./routes/assessment/report-cards";
@@ -79,6 +81,7 @@ import { Route as FamilySchoolScheduleRouteImport } from "./routes/family-school
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as FoundationFinanceFinanceRouteImport } from "./routes/foundation-finance/finance";
 import { Route as FoundationFinanceSavingsRouteImport } from "./routes/foundation-finance/savings";
+import { Route as FoundationOrgAdmissionsRouteImport } from "./routes/foundation-org/admissions";
 import { Route as FoundationOrgAuditRouteImport } from "./routes/foundation-org/audit";
 import { Route as FoundationOrgInstitutionsRouteImport } from "./routes/foundation-org/institutions";
 import { Route as FoundationOrgPoliciesRouteImport } from "./routes/foundation-org/policies";
@@ -246,6 +249,17 @@ const AdministrationGraduationRoute =
 const AdministrationLettersRoute = AdministrationLettersRouteImport.update({
   id: "/administration/letters",
   path: "/administration/letters",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AdmissionsFoundationPageRoute =
+  AdmissionsFoundationPageRouteImport.update({
+    id: "/admissions/foundation-page",
+    path: "/admissions/foundation-page",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const AdmissionsOnwardRoute = AdmissionsOnwardRouteImport.update({
+  id: "/admissions/onward",
+  path: "/admissions/onward",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AdmissionsWavesRoute = AdmissionsWavesRouteImport.update({
@@ -503,6 +517,11 @@ const FoundationFinanceSavingsRoute =
     path: "/foundation-finance/savings",
     getParentRoute: () => rootRouteImport,
   } as any);
+const FoundationOrgAdmissionsRoute = FoundationOrgAdmissionsRouteImport.update({
+  id: "/foundation-org/admissions",
+  path: "/foundation-org/admissions",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const FoundationOrgAuditRoute = FoundationOrgAuditRouteImport.update({
   id: "/foundation-org/audit",
   path: "/foundation-org/audit",
@@ -865,6 +884,8 @@ export interface FileRoutesByFullPath {
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
+  "/admissions/foundation-page": typeof AdmissionsFoundationPageRoute;
+  "/admissions/onward": typeof AdmissionsOnwardRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
@@ -915,6 +936,7 @@ export interface FileRoutesByFullPath {
   "/finance/savings": typeof FinanceSavingsRoute;
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/admissions": typeof FoundationOrgAdmissionsRoute;
   "/foundation-org/audit": typeof FoundationOrgAuditRoute;
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
@@ -1004,6 +1026,8 @@ export interface FileRoutesByTo {
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
+  "/admissions/foundation-page": typeof AdmissionsFoundationPageRoute;
+  "/admissions/onward": typeof AdmissionsOnwardRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
@@ -1054,6 +1078,7 @@ export interface FileRoutesByTo {
   "/finance/savings": typeof FinanceSavingsRoute;
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/admissions": typeof FoundationOrgAdmissionsRoute;
   "/foundation-org/audit": typeof FoundationOrgAuditRoute;
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
@@ -1144,6 +1169,8 @@ export interface FileRoutesById {
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
+  "/admissions/foundation-page": typeof AdmissionsFoundationPageRoute;
+  "/admissions/onward": typeof AdmissionsOnwardRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
@@ -1194,6 +1221,7 @@ export interface FileRoutesById {
   "/finance/savings": typeof FinanceSavingsRoute;
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/admissions": typeof FoundationOrgAdmissionsRoute;
   "/foundation-org/audit": typeof FoundationOrgAuditRoute;
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
@@ -1285,6 +1313,8 @@ export interface FileRouteTypes {
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
+    | "/admissions/foundation-page"
+    | "/admissions/onward"
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
@@ -1335,6 +1365,7 @@ export interface FileRouteTypes {
     | "/finance/savings"
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
+    | "/foundation-org/admissions"
     | "/foundation-org/audit"
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
@@ -1424,6 +1455,8 @@ export interface FileRouteTypes {
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
+    | "/admissions/foundation-page"
+    | "/admissions/onward"
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
@@ -1474,6 +1507,7 @@ export interface FileRouteTypes {
     | "/finance/savings"
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
+    | "/foundation-org/admissions"
     | "/foundation-org/audit"
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
@@ -1563,6 +1597,8 @@ export interface FileRouteTypes {
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
+    | "/admissions/foundation-page"
+    | "/admissions/onward"
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
@@ -1613,6 +1649,7 @@ export interface FileRouteTypes {
     | "/finance/savings"
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
+    | "/foundation-org/admissions"
     | "/foundation-org/audit"
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
@@ -1703,6 +1740,8 @@ export interface RootRouteChildren {
   AdministrationBooksRoute: typeof AdministrationBooksRoute;
   AdministrationGraduationRoute: typeof AdministrationGraduationRoute;
   AdministrationLettersRoute: typeof AdministrationLettersRoute;
+  AdmissionsFoundationPageRoute: typeof AdmissionsFoundationPageRoute;
+  AdmissionsOnwardRoute: typeof AdmissionsOnwardRoute;
   AdmissionsWavesRoute: typeof AdmissionsWavesRoute;
   AssessmentGradebookRoute: typeof AssessmentGradebookRoute;
   AssessmentReportCardsRoute: typeof AssessmentReportCardsRoute;
@@ -1753,6 +1792,7 @@ export interface RootRouteChildren {
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
   FoundationFinanceFinanceRoute: typeof FoundationFinanceFinanceRoute;
   FoundationFinanceSavingsRoute: typeof FoundationFinanceSavingsRoute;
+  FoundationOrgAdmissionsRoute: typeof FoundationOrgAdmissionsRoute;
   FoundationOrgAuditRoute: typeof FoundationOrgAuditRoute;
   FoundationOrgInstitutionsRoute: typeof FoundationOrgInstitutionsRoute;
   FoundationOrgPoliciesRoute: typeof FoundationOrgPoliciesRoute;
@@ -1962,6 +2002,20 @@ declare module "@tanstack/react-router" {
       path: "/administration/letters";
       fullPath: "/administration/letters";
       preLoaderRoute: typeof AdministrationLettersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/admissions/foundation-page": {
+      id: "/admissions/foundation-page";
+      path: "/admissions/foundation-page";
+      fullPath: "/admissions/foundation-page";
+      preLoaderRoute: typeof AdmissionsFoundationPageRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/admissions/onward": {
+      id: "/admissions/onward";
+      path: "/admissions/onward";
+      fullPath: "/admissions/onward";
+      preLoaderRoute: typeof AdmissionsOnwardRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/admissions/waves": {
@@ -2312,6 +2366,13 @@ declare module "@tanstack/react-router" {
       path: "/foundation-finance/savings";
       fullPath: "/foundation-finance/savings";
       preLoaderRoute: typeof FoundationFinanceSavingsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-org/admissions": {
+      id: "/foundation-org/admissions";
+      path: "/foundation-org/admissions";
+      fullPath: "/foundation-org/admissions";
+      preLoaderRoute: typeof FoundationOrgAdmissionsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/foundation-org/audit": {
@@ -2807,6 +2868,8 @@ const rootRouteChildren: RootRouteChildren = {
   AdministrationBooksRoute: AdministrationBooksRoute,
   AdministrationGraduationRoute: AdministrationGraduationRoute,
   AdministrationLettersRoute: AdministrationLettersRoute,
+  AdmissionsFoundationPageRoute: AdmissionsFoundationPageRoute,
+  AdmissionsOnwardRoute: AdmissionsOnwardRoute,
   AdmissionsWavesRoute: AdmissionsWavesRoute,
   AssessmentGradebookRoute: AssessmentGradebookRoute,
   AssessmentReportCardsRoute: AssessmentReportCardsRoute,
@@ -2857,6 +2920,7 @@ const rootRouteChildren: RootRouteChildren = {
   FinanceSavingsRoute: FinanceSavingsRoute,
   FoundationFinanceFinanceRoute: FoundationFinanceFinanceRoute,
   FoundationFinanceSavingsRoute: FoundationFinanceSavingsRoute,
+  FoundationOrgAdmissionsRoute: FoundationOrgAdmissionsRoute,
   FoundationOrgAuditRoute: FoundationOrgAuditRoute,
   FoundationOrgInstitutionsRoute: FoundationOrgInstitutionsRoute,
   FoundationOrgPoliciesRoute: FoundationOrgPoliciesRoute,

@@ -1,5 +1,10 @@
 import { ApiError } from "@cendekia/api-client";
 import {
+  type answerChildOnward,
+  getChildOnward,
+  type sendChildOnward,
+} from "@cendekia/api-client/admission";
+import {
   cancelChildLeaveNotice,
   createChildLeaveNotice,
   getChildAttendance,
@@ -38,6 +43,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ChildPage } from "./child-page";
 
+vi.mock("@cendekia/api-client/admission", () => ({
+  answerChildOnward: vi.fn<typeof answerChildOnward>(),
+  getChildOnward: vi.fn<typeof getChildOnward>(),
+  sendChildOnward: vi.fn<typeof sendChildOnward>(),
+}));
 vi.mock("@cendekia/api-client/attendance", () => ({
   cancelChildLeaveNotice: vi.fn<typeof cancelChildLeaveNotice>(),
   createChildLeaveNotice: vi.fn<typeof createChildLeaveNotice>(),
@@ -141,6 +151,9 @@ const day = (date: string, status: "hadir" | "alpa", late = false) => ({ day: da
 const noPreschool = () => new ApiError(403, "Layanan PAUD belum dibuka untuk sekolah ini");
 
 beforeEach(() => {
+  vi.mocked(getChildOnward).mockRejectedValue(
+    new ApiError(409, "Belum dinyalakan", undefined, "https://cendekia.app/problems/central-off"),
+  );
   vi.mocked(getChildPickup).mockRejectedValue(noPreschool());
   vi.mocked(listChildDiary).mockRejectedValue(noPreschool());
   vi.mocked(getChildTahfizh).mockRejectedValue(
@@ -377,6 +390,7 @@ it("shows a student their own record without money, messages or leave", async ()
   expect(listTeacherMessages).not.toHaveBeenCalled();
   expect(listChildLeaveNotices).not.toHaveBeenCalled();
   expect(getChildPickup).not.toHaveBeenCalled();
+  expect(getChildOnward).not.toHaveBeenCalled();
 });
 
 it("leaves out the packs that the school of a child does not have", async () => {
