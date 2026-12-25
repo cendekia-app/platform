@@ -666,6 +666,13 @@ These grants activate only with the requesting release and its feature and scope
 | `inclusive.plan.read` | Release v0.6.0, for 0064 | — | — | — | own | own | — | — | — | Special support teachers only; a guardian for their own child (0064) |
 | `inclusive.plan.update` | Release v0.6.0, for 0064 | — | — | — | own | own | — | — | — | Special support teachers only |
 | `inclusive.plan.approve` | Release v0.6.0, for 0064 | — | — | — | — | — | — | — | — | Guardian role only: own child (0064) |
+| `accounting.book.read` | Release v0.8.0, for 0053 | — | Y | — | — | — | Y | Y | — | Journal, ledgers, statements and budget |
+| `accounting.book.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Opens the books; accounts and funds |
+| `accounting.entry.create` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Records and cancels entries |
+| `accounting.month.close` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | After finance locked the month |
+| `accounting.month.reopen` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | The last closed month, with a reason |
+| `accounting.budget.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | While it is a draft |
+| `accounting.budget.approve` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | Approves a budget or opens it again |
 
 ## Contract
 

@@ -161,3 +161,22 @@ type FeeCollectionHandoff interface {
 	ClaimSettlementCredit(ctx context.Context, tx pgx.Tx, credit VerifiedBankCredit, settlementID value.ID) error
 	PostConfirmedFeeRefund(ctx context.Context, tx pgx.Tx, in ConfirmedFeeRefund) (RecordedFeeRefund, error)
 }
+
+// PostedSum is what one source posted on a day to one kind of account. A debit is positive. MovesCash marks journals that touched
+// cash or a bank.
+type PostedSum struct {
+	Day       value.Date
+	Source    ledger.Source
+	Kind      ledger.Kind
+	Amount    value.Rupiah
+	MovesCash bool
+}
+
+// Books lets the school's accounts read the ledger of fees and savings without copying it.
+type Books interface {
+	// PostedSums has every posting up to to. Those before from stand on the day before it, and a reversal counts under the source
+	// it reverses.
+	PostedSums(ctx context.Context, from, to value.Date) ([]PostedSum, error)
+	// FirstUnlockedDay is the first day with postings up to through that no day close has locked, or nil.
+	FirstUnlockedDay(ctx context.Context, through value.Date) (*value.Date, error)
+}

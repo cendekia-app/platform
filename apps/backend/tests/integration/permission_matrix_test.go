@@ -25,6 +25,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/academic"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/accounting"
 	"github.com/cendekia-app/platform/apps/backend/modules/administration"
 	"github.com/cendekia-app/platform/apps/backend/modules/admission"
 	"github.com/cendekia-app/platform/apps/backend/modules/affairs"
@@ -55,7 +56,7 @@ import (
 // servingModules are the modules that register operations today. The test
 // fails when another module starts to, so it is added here.
 var servingModules = map[string]fx.Option{
-	academic.Name: academic.Module, access.Name: access.Module, administration.Name: administration.Module, affairs.Name: affairs.Module, admission.Name: admission.Module, attendance.Name: attendance.Module, audit.Name: audit.Module, auth.Name: auth.Module,
+	academic.Name: academic.Module, access.Name: access.Module, accounting.Name: accounting.Module, administration.Name: administration.Module, affairs.Name: affairs.Module, admission.Name: admission.Module, attendance.Name: attendance.Module, audit.Name: audit.Module, auth.Name: auth.Module,
 	billing.Name: billing.Module, boarding.Name: boarding.Module, communication.Name: communication.Module, document.Name: document.Module, entitlement.Name: entitlement.Module,
 	exam.Name: exam.Module, finance.Name: finance.Module, grading.Name: grading.Module, importer.Name: importer.Module, inclusive.Name: inclusive.Module, learning.Name: learning.Module, notify.Name: notify.Module, org.Name: org.Module,
 	people.Name: people.Module, preschool.Name: preschool.Module, privacy.Name: privacy.Module, roster.Name: roster.Module,
@@ -106,11 +107,11 @@ func TestPermissionMatrix(t *testing.T) {
 	// features also return 403, independently of the caller's permissions.
 	seed.Queue(`INSERT INTO flag.feature_flags(key,unit_id,enabled)
  VALUES ('finance.cash_custody',$1,true),('finance.day_close',$1,true),
- ('finance.deduction',$1,true),('finance.withdrawal',$1,true),('finance.payout',$1,true),('admission.office',$1,true),('admission.online',$1,true),('attendance.daily_register',$1,true),('attendance.leave_notices',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('communication.family_messages',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('preschool.daily_care',$1,true),('tahfizh.progress',$1,true),('boarding.residence',$1,true),('boarding.health_post',$1,true),('inclusive.learning_plans',$1,true)`, unit)
+ ('finance.deduction',$1,true),('finance.withdrawal',$1,true),('finance.payout',$1,true),('admission.office',$1,true),('admission.online',$1,true),('attendance.daily_register',$1,true),('attendance.leave_notices',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('communication.family_messages',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('preschool.daily_care',$1,true),('tahfizh.progress',$1,true),('boarding.residence',$1,true),('boarding.health_post',$1,true),('inclusive.learning_plans',$1,true),('accounting.books',$1,true)`, unit)
 	agreementID := value.NewID()
 	seed.Queue(`INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
 VALUES($1,$2,'test','test',1000,'2000-01-01','2100-01-01','test')`, agreementID, f)
-	for _, key := range []string{"core", "finance", "attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration", "preschool", "tahfizh", "boarding", "inclusive"} {
+	for _, key := range []string{"core", "finance", "attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration", "preschool", "tahfizh", "boarding", "inclusive", "accounting"} {
 		seed.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
 VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementID, unit, key)
 	}

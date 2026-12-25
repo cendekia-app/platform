@@ -22,6 +22,9 @@ import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as AccessAuditRouteImport } from "./routes/access/audit";
 import { Route as AccessSupportRouteImport } from "./routes/access/support";
 import { Route as AccessUsersRouteImport } from "./routes/access/users";
+import { Route as AccountingBudgetRouteImport } from "./routes/accounting/budget";
+import { Route as AccountingJournalRouteImport } from "./routes/accounting/journal";
+import { Route as AccountingStatementsRouteImport } from "./routes/accounting/statements";
 import { Route as AdministrationBooksRouteImport } from "./routes/administration/books";
 import { Route as AdministrationGraduationRouteImport } from "./routes/administration/graduation";
 import { Route as AdministrationLettersRouteImport } from "./routes/administration/letters";
@@ -188,6 +191,21 @@ const AccessSupportRoute = AccessSupportRouteImport.update({
 const AccessUsersRoute = AccessUsersRouteImport.update({
   id: "/access/users",
   path: "/access/users",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AccountingBudgetRoute = AccountingBudgetRouteImport.update({
+  id: "/accounting/budget",
+  path: "/accounting/budget",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AccountingJournalRoute = AccountingJournalRouteImport.update({
+  id: "/accounting/journal",
+  path: "/accounting/journal",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AccountingStatementsRoute = AccountingStatementsRouteImport.update({
+  id: "/accounting/statements",
+  path: "/accounting/statements",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AdministrationBooksRoute = AdministrationBooksRouteImport.update({
@@ -723,6 +741,9 @@ export interface FileRoutesByFullPath {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/accounting/budget": typeof AccountingBudgetRoute;
+  "/accounting/journal": typeof AccountingJournalRoute;
+  "/accounting/statements": typeof AccountingStatementsRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -840,6 +861,9 @@ export interface FileRoutesByTo {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/accounting/budget": typeof AccountingBudgetRoute;
+  "/accounting/journal": typeof AccountingJournalRoute;
+  "/accounting/statements": typeof AccountingStatementsRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -958,6 +982,9 @@ export interface FileRoutesById {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/accounting/budget": typeof AccountingBudgetRoute;
+  "/accounting/journal": typeof AccountingJournalRoute;
+  "/accounting/statements": typeof AccountingStatementsRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -1077,6 +1104,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/accounting/budget"
+    | "/accounting/journal"
+    | "/accounting/statements"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -1194,6 +1224,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/accounting/budget"
+    | "/accounting/journal"
+    | "/accounting/statements"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -1311,6 +1344,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/accounting/budget"
+    | "/accounting/journal"
+    | "/accounting/statements"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -1429,6 +1465,9 @@ export interface RootRouteChildren {
   AccessAuditRoute: typeof AccessAuditRoute;
   AccessSupportRoute: typeof AccessSupportRoute;
   AccessUsersRoute: typeof AccessUsersRoute;
+  AccountingBudgetRoute: typeof AccountingBudgetRoute;
+  AccountingJournalRoute: typeof AccountingJournalRoute;
+  AccountingStatementsRoute: typeof AccountingStatementsRoute;
   AdministrationBooksRoute: typeof AdministrationBooksRoute;
   AdministrationGraduationRoute: typeof AdministrationGraduationRoute;
   AdministrationLettersRoute: typeof AdministrationLettersRoute;
@@ -1624,6 +1663,27 @@ declare module "@tanstack/react-router" {
       path: "/access/users";
       fullPath: "/access/users";
       preLoaderRoute: typeof AccessUsersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/accounting/budget": {
+      id: "/accounting/budget";
+      path: "/accounting/budget";
+      fullPath: "/accounting/budget";
+      preLoaderRoute: typeof AccountingBudgetRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/accounting/journal": {
+      id: "/accounting/journal";
+      path: "/accounting/journal";
+      fullPath: "/accounting/journal";
+      preLoaderRoute: typeof AccountingJournalRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/accounting/statements": {
+      id: "/accounting/statements";
+      path: "/accounting/statements";
+      fullPath: "/accounting/statements";
+      preLoaderRoute: typeof AccountingStatementsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/administration/books": {
@@ -2357,6 +2417,9 @@ const rootRouteChildren: RootRouteChildren = {
   AccessAuditRoute: AccessAuditRoute,
   AccessSupportRoute: AccessSupportRoute,
   AccessUsersRoute: AccessUsersRoute,
+  AccountingBudgetRoute: AccountingBudgetRoute,
+  AccountingJournalRoute: AccountingJournalRoute,
+  AccountingStatementsRoute: AccountingStatementsRoute,
   AdministrationBooksRoute: AdministrationBooksRoute,
   AdministrationGraduationRoute: AdministrationGraduationRoute,
   AdministrationLettersRoute: AdministrationLettersRoute,
