@@ -6,6 +6,9 @@ import { asRole, school } from "./stack";
 
 const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
 const main = (page: Page) => page.getByRole("main");
+/** The open window, not the calendar that may still be closing beside it. */
+const dialog = (page: Page) =>
+  page.getByRole("dialog").filter({ has: page.getByRole("heading", { level: 2 }) });
 const shot = (page: Page, width: number, name: string, fullPage = false) =>
   shoot(page, "satu-yayasan", width, name, fullPage);
 
@@ -24,7 +27,7 @@ for (const { width, group, guardian: role } of [
     const principal = await asRole(browser, "next_principal", { width });
     const visitor = await asRole(browser, "visitor", { width });
     for (const page of [operator, principal, visitor]) page.setDefaultTimeout(15_000);
-    const form = operator.getByRole("dialog");
+    const form = dialog(operator);
     const next = form.getByRole("button", { name: "Lanjut" });
 
     // The primary school opens its page, then keeps a wave for pupils of the foundation.
@@ -91,7 +94,7 @@ for (const { width, group, guardian: role } of [
     await card.scrollIntoViewIfNeeded();
     await shot(guardian, width, "07-kartu-wali");
     await card.getByRole("button", { name: `Daftarkan ${mine!.name}` }).click();
-    const sheet = guardian.getByRole("dialog");
+    const sheet = dialog(guardian);
     const choice = sheet.getByRole("radio", { name: new RegExp(wave) });
     await choice.click();
     await sheet.getByRole("checkbox").click();
@@ -157,7 +160,7 @@ for (const { width, group, guardian: role } of [
 
 /** Opens the page for families at an address, with its own name where it has one. */
 async function setPage(page: Page, address: string, name?: string) {
-  const form = page.getByRole("dialog");
+  const form = dialog(page);
   await main(page).getByRole("button", { name: "Atur halaman" }).click();
   if (name) await form.getByLabel("Nama yang dibaca keluarga").fill(name);
   await form.getByLabel("Alamat halaman").fill(address);

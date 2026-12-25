@@ -152,9 +152,10 @@ for (const width of [360, 1280]) {
     await expect(money.main.getByRole("button", { name: "Setujui rencana" })).toHaveCount(0);
 
     await head.open("/quality/rkas");
-    await head.page.getByRole("button", { name: "Bantuan", exact: true }).waitFor();
+    const choose = head.main.getByRole("combobox", { name: "Bantuan", exact: true });
+    await choose.waitFor();
     if (!(await head.main.getByText(grant).first().isVisible())) {
-      await head.press("Bantuan");
+      await choose.click();
       await head.page.getByRole("option", { name: grant }).click();
     }
     await head.press("Setujui rencana");
