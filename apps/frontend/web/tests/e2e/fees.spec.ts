@@ -218,6 +218,7 @@ for (const width of [360, 1280]) {
 
 async function open(page: Page, width: number, route: string) {
   await page.setViewportSize({ width, height: 900 });
+  await page.clock.install({ time: new Date("2026-12-24T09:00:00+07:00") }); // the bills are overdue by this day
   const unit = await openSchoolHome(page);
   await page.goto(`/billing/${route}?unit=${unit}`);
   return unit;
