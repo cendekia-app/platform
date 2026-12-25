@@ -47,7 +47,10 @@ type Application struct {
 	Applied      *time.Time // when the family applied online; nil at the counter
 	Submission   *value.ID  // what the family sent online; it holds the answers
 	Seen         []string
-	Score        *int32 // hundredths, 0 to MaxScore
+	Score        *int32     // hundredths, 0 to MaxScore
+	Settled      []StepKind // the steps that are over: done or waived
+	Sittings     []Sitting  // where the child was placed; only read with one application, like Results and History
+	Results      []Result
 	ReservePlace *int32
 	OfferUntil   *value.Date
 	Student      *value.ID
@@ -168,6 +171,9 @@ func (a Application) Live(day value.Date) bool {
 // Ready reports whether the application can be decided in wave i (FR-004).
 func (a Application) Ready(i Intake) bool {
 	if a.Status != Registered || i.Order == ByScore && a.Score == nil {
+		return false
+	}
+	if slices.ContainsFunc(i.Steps, func(s Step) bool { return !a.IsSettled(s.Kind) }) {
 		return false
 	}
 	return !slices.ContainsFunc(i.Documents, func(d string) bool { return !slices.Contains(a.Seen, d) })

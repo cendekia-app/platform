@@ -20,7 +20,7 @@ type Handled struct {
 
 type IntakeCounts struct {
 	Registered int32 `json:"registered" minimum:"0" maximum:"100000"`
-	Ready      int32 `json:"ready" minimum:"0" maximum:"100000" doc:"Registered with every document seen and, where the wave ranks by score, a score."`
+	Ready      int32 `json:"ready" minimum:"0" maximum:"100000" doc:"Registered with every document seen, every step over and, where the wave ranks by score, a score."`
 	Offered    int32 `json:"offered" minimum:"0" maximum:"100000"`
 	Reserve    int32 `json:"reserve" minimum:"0" maximum:"100000"`
 	Accepted   int32 `json:"accepted" minimum:"0" maximum:"100000"`
@@ -74,11 +74,12 @@ type IntakePlan struct {
 
 // WaveForm is what a wave asks beside the child and the guardian, and what it tells families.
 type WaveForm struct {
-	Track          string    `json:"track,omitempty" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$" doc:"Name of the track. Waves with one name, year and grade level stand together."`
-	Form           *FormPlan `json:"form,omitempty" doc:"Empty means only the child and the guardian."`
-	LaterDocuments []string  `json:"laterDocuments,omitempty" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Papers asked once the family has a seat."`
-	Language       string    `json:"language,omitempty" enum:"id,en" maxLength:"2" doc:"Of the questions."`
-	Information    string    `json:"information,omitempty" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b-\\x1f]*$" doc:"What families read about the wave, such as costs and contact."`
+	Track          string          `json:"track,omitempty" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$" doc:"Name of the track. Waves with one name, year and grade level stand together."`
+	Form           *FormPlan       `json:"form,omitempty" doc:"Empty means only the child and the guardian."`
+	LaterDocuments []string        `json:"laterDocuments,omitempty" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20" doc:"Papers asked once the family has a seat."`
+	Language       string          `json:"language,omitempty" enum:"id,en" maxLength:"2" doc:"Of the questions."`
+	Information    string          `json:"information,omitempty" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b-\\x1f]*$" doc:"What families read about the wave, such as costs and contact."`
+	Steps          []SelectionStep `json:"steps,omitempty" maxItems:"7" doc:"What a child goes through before the decision, in this order."`
 }
 
 type ApplicantChild struct {
@@ -100,7 +101,7 @@ type ApplicationForm struct {
 	Child         ApplicantChild    `json:"child"`
 	Guardian      ApplicantGuardian `json:"guardian"`
 	DocumentsSeen []string          `json:"documentsSeen" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20"`
-	Score         *float64          `json:"score,omitempty" minimum:"0" maximum:"100" doc:"At most two decimals. Only where the wave ranks by score."`
+	Score         *float64          `json:"score,omitempty" minimum:"0" maximum:"100" doc:"At most two decimals. Only where the wave ranks by score and no step counts; marks of steps make the score themselves."`
 }
 
 type NewApplication struct {
@@ -148,6 +149,7 @@ type Application struct {
 	ConsentAt  time.Time          `json:"consentAt" format:"date-time"`
 	Registered Handled            `json:"registered"`
 	History    []ApplicationEvent `json:"history" maxItems:"50"`
+	Steps      []StepProgress     `json:"steps" maxItems:"7"`
 }
 
 type SelectionRow struct {
@@ -322,7 +324,7 @@ func (g ApplicantGuardian) domain() domain.Guardian {
 
 func applicationBody(a domain.Application, i domain.Intake, today value.Date, s staff) Application {
 	out := Application{
-		ApplicationRow: rowBody(a, i, today), IntakeID: a.Intake, Seen: a.Seen, ConsentAt: a.ConsentAt, Registered: s.did(a.Made), History: make([]ApplicationEvent, len(a.History)),
+		ApplicationRow: rowBody(a, i, today), IntakeID: a.Intake, Seen: a.Seen, ConsentAt: a.ConsentAt, Registered: s.did(a.Made), History: make([]ApplicationEvent, len(a.History)), Steps: progressBody(a, i, s),
 	}
 	if !a.Erased {
 		out.Child, out.Guardian = childBody(a.Child), guardianBody(a.Guardian)

@@ -71,13 +71,13 @@ func failed(what string, err error) error {
 const readable = "(SELECT coalesce(tenancy.current_unit(),(tenancy.readable_units())[1]))"
 
 // An offer whose last day passed holds no seat, whatever its stored status says.
-const intakes = `SELECT i.id,i.name,i.school_year_id,i.school_year_name,i.grade_level_id,i.grade_level_name,i.first_grade,i.opens_on,i.ends_on,i.seats,
+const intakes = `SELECT i.id,i.name,i.school_year_id,i.school_year_name,i.grade_level_id,i.grade_level_name,i.first_grade,i.untested,i.steps,i.step_weights,i.opens_on,i.ends_on,i.seats,
  i.ranking,i.audience,i.documents,i.later_documents,i.track,i.form,i.language,i.information,i.status,i.version,i.made_by,i.made_staff,i.made_at,i.opened_by,i.opened_staff,i.opened_at,i.closed_by,i.closed_staff,i.closed_at,
  EXISTS (SELECT FROM admission.selection s WHERE (s.unit_id,s.intake_id)=(i.unit_id,i.id) AND s.status='waiting'),
  c.registered,c.ready,c.offered,c.reserve,c.accepted,c.enrolled,c.expired,c.withdrawn,c.declined
  FROM admission.intake i CROSS JOIN LATERAL (SELECT
   count(*) FILTER (WHERE a.status='registered')::int registered,
-  count(*) FILTER (WHERE a.status='registered' AND a.documents_seen@>i.documents AND (i.ranking<>'score' OR a.score IS NOT NULL))::int ready,
+  count(*) FILTER (WHERE a.status='registered' AND a.documents_seen@>i.documents AND a.steps_settled@>i.steps AND (i.ranking<>'score' OR a.score IS NOT NULL))::int ready,
   count(*) FILTER (WHERE a.status='offered' AND a.offer_until>=$1)::int offered,
   count(*) FILTER (WHERE a.status='reserve')::int reserve,
   count(*) FILTER (WHERE a.status='accepted')::int accepted,
@@ -99,10 +99,13 @@ func scanIntake(row pgx.CollectableRow) (d.Intake, error) {
 	var i d.Intake
 	var openedBy, openedStaff, closedBy, closedStaff *value.ID
 	var openedAt, closedAt *time.Time
+	var kinds []string
+	var weights []int32
 	c := &i.Counts
-	err := row.Scan(&i.ID, &i.Name, &i.Year.ID, &i.Year.Name, &i.Year.Grade, &i.Year.GradeName, &i.Year.FirstGrade, &i.OpensOn, &i.EndsOn, &i.Seats,
+	err := row.Scan(&i.ID, &i.Name, &i.Year.ID, &i.Year.Name, &i.Year.Grade, &i.Year.GradeName, &i.Year.FirstGrade, &i.Year.Untested, &kinds, &weights, &i.OpensOn, &i.EndsOn, &i.Seats,
 		&i.Order, &i.Audience, &i.Documents, &i.LaterDocuments, &i.Track, &i.Form, &i.Language, &i.Information, &i.Status, &i.Version, &i.Made.Account, &i.Made.Staff, &i.Made.At, &openedBy, &openedStaff, &openedAt, &closedBy, &closedStaff, &closedAt,
 		&i.WaitingSelection, &c.Registered, &c.Ready, &c.Offered, &c.Reserve, &c.Accepted, &c.Enrolled, &c.Expired, &c.Withdrawn, &c.Declined)
+	i.Steps = stepsOf(kinds, weights)
 	i.Opened, i.Closed = person(openedBy, openedStaff, openedAt), person(closedBy, closedStaff, closedAt)
 	return i, failed("scan intake", err)
 }
@@ -168,10 +171,11 @@ func (s session) exec(ctx context.Context, what, query string, args ...any) erro
 }
 
 func (s session) AddIntake(ctx context.Context, i d.Intake, key, hash string) error {
+	kinds, weights := stepColumns(i.Steps)
 	return s.exec(ctx, "add intake", `INSERT INTO admission.intake(id,name,school_year_id,school_year_name,grade_level_id,grade_level_name,first_grade,opens_on,ends_on,seats,ranking,documents,
- made_by,made_staff,made_at,request_by,request_key,fingerprint,audience,later_documents,track,form,language,information) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$13,$16,$17,$18,$19,$20,$21,$22,$23)`,
+ made_by,made_staff,made_at,request_by,request_key,fingerprint,audience,later_documents,track,form,language,information,untested,steps,step_weights) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$13,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)`,
 		i.ID, i.Name, i.Year.ID, i.Year.Name, i.Year.Grade, i.Year.GradeName, i.Year.FirstGrade, i.OpensOn, i.EndsOn, i.Seats, i.Order, i.Documents,
-		i.Made.Account, i.Made.Staff, i.Made.At, key, hash, i.Audience, i.LaterDocuments, i.Track, i.Form, i.Language, i.Information)
+		i.Made.Account, i.Made.Staff, i.Made.At, key, hash, i.Audience, i.LaterDocuments, i.Track, i.Form, i.Language, i.Information, i.Year.Untested, kinds, weights)
 }
 
 func parts(p *d.Person) (account, staff *value.ID, at *time.Time) {
@@ -184,11 +188,12 @@ func parts(p *d.Person) (account, staff *value.ID, at *time.Time) {
 func (s session) SaveIntake(ctx context.Context, i d.Intake) error {
 	openedBy, openedStaff, openedAt := parts(i.Opened)
 	closedBy, closedStaff, closedAt := parts(i.Closed)
+	kinds, weights := stepColumns(i.Steps)
 	return s.exec(ctx, "save intake", `UPDATE admission.intake SET name=$2,school_year_id=$3,school_year_name=$4,grade_level_id=$5,grade_level_name=$6,first_grade=$7,opens_on=$8,ends_on=$9,
- seats=$10,ranking=$11,documents=$12,status=$13,made_by=$14,made_staff=$15,made_at=$16,opened_by=$17,opened_staff=$18,opened_at=$19,closed_by=$20,closed_staff=$21,closed_at=$22,audience=$23,later_documents=$24,track=$25,form=$26,language=$27,information=$28,version=version+1
+ seats=$10,ranking=$11,documents=$12,status=$13,made_by=$14,made_staff=$15,made_at=$16,opened_by=$17,opened_staff=$18,opened_at=$19,closed_by=$20,closed_staff=$21,closed_at=$22,audience=$23,later_documents=$24,track=$25,form=$26,language=$27,information=$28,untested=$29,steps=$30,step_weights=$31,version=version+1
  WHERE unit_id=tenancy.current_unit() AND id=$1`,
 		i.ID, i.Name, i.Year.ID, i.Year.Name, i.Year.Grade, i.Year.GradeName, i.Year.FirstGrade, i.OpensOn, i.EndsOn, i.Seats, i.Order, i.Documents, i.Status,
-		i.Made.Account, i.Made.Staff, i.Made.At, openedBy, openedStaff, openedAt, closedBy, closedStaff, closedAt, i.Audience, i.LaterDocuments, i.Track, i.Form, i.Language, i.Information)
+		i.Made.Account, i.Made.Staff, i.Made.At, openedBy, openedStaff, openedAt, closedBy, closedStaff, closedAt, i.Audience, i.LaterDocuments, i.Track, i.Form, i.Language, i.Information, i.Year.Untested, kinds, weights)
 }
 
 func (s session) Record(ctx context.Context, c a.Change) error {

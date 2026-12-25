@@ -285,6 +285,11 @@ components:
             - expired
           maxLength: 10
           type: string
+        steps:
+          items:
+            $ref: "#/components/schemas/StepProgress"
+          maxItems: 7
+          type: array
         studentId:
           format: uuid
           maxLength: 36
@@ -300,6 +305,7 @@ components:
         - consentAt
         - registered
         - history
+        - steps
         - id
         - number
         - name
@@ -386,7 +392,7 @@ components:
         guardian:
           $ref: "#/components/schemas/ApplicantGuardian"
         score:
-          description: At most two decimals. Only where the wave ranks by score.
+          description: At most two decimals. Only where the wave ranks by score and no step counts; marks of steps make the score themselves.
           format: double
           maximum: 100
           minimum: 0
@@ -611,9 +617,18 @@ components:
             $ref: "#/components/schemas/FormPreset"
           maxItems: 20
           type: array
+        untested:
+          description: "Grade levels without a test or marks: none, the first one, or all."
+          enum:
+            - none
+            - first
+            - all
+          maxLength: 5
+          type: string
       required:
         - parts
         - presets
+        - untested
       type: object
     FormField:
       additionalProperties: false
@@ -807,6 +822,20 @@ components:
             type: string
           maxItems: 22
           type: array
+        steps:
+          items:
+            enum:
+              - observation
+              - written_test
+              - child_interview
+              - parent_interview
+              - quran
+              - health
+              - placement
+            maxLength: 16
+            type: string
+          maxItems: 7
+          type: array
         suggested:
           description: The usual form for the level of this school.
           type: boolean
@@ -816,6 +845,7 @@ components:
         - form
         - documents
         - laterDocuments
+        - steps
       type: object
     FormSection:
       additionalProperties: false
@@ -1139,6 +1169,12 @@ components:
             - closed
           maxLength: 6
           type: string
+        steps:
+          description: What a child goes through before the decision, in this order.
+          items:
+            $ref: "#/components/schemas/SelectionStep"
+          maxItems: 7
+          type: array
         takesApplicants:
           description: The wave is open and today is one of its days.
           type: boolean
@@ -1206,7 +1242,7 @@ components:
           minimum: 0
           type: integer
         ready:
-          description: Registered with every document seen and, where the wave ranks by score, a score.
+          description: Registered with every document seen, every step over and, where the wave ranks by score, a score.
           format: int32
           maximum: 100000
           minimum: 0
@@ -1352,6 +1388,12 @@ components:
           maximum: 2000
           minimum: 1
           type: integer
+        steps:
+          description: What a child goes through before the decision, in this order.
+          items:
+            $ref: "#/components/schemas/SelectionStep"
+          maxItems: 7
+          type: array
         track:
           description: Name of the track. Waves with one name, year and grade level stand together.
           maxLength: 60
@@ -1367,6 +1409,25 @@ components:
         - order
         - documents
       type: object
+    IntakeSessions:
+      additionalProperties: false
+      description: The sessions of a wave by day.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/SelectionSession"
+          maxItems: 2000
+          type: array
+        unplaced:
+          description: Registered children who still need a session, by step.
+          items:
+            $ref: "#/components/schemas/UnplacedStep"
+          maxItems: 7
+          type: array
+      required:
+        - items
+        - unplaced
+      type: object
     Intakes:
       additionalProperties: false
       description: The unit's waves, newest first.
@@ -1375,6 +1436,18 @@ components:
           items:
             $ref: "#/components/schemas/Intake"
           maxItems: 200
+          type: array
+      required:
+        - items
+      type: object
+    MySessions:
+      additionalProperties: false
+      description: The sessions the caller holds.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/SelectionSession"
+          maxItems: 2000
           type: array
       required:
         - items
@@ -1420,7 +1493,7 @@ components:
         guardian:
           $ref: "#/components/schemas/ApplicantGuardian"
         score:
-          description: At most two decimals. Only where the wave ranks by score.
+          description: At most two decimals. Only where the wave ranks by score and no step counts; marks of steps make the score themselves.
           format: double
           maximum: 100
           minimum: 0
@@ -1430,6 +1503,98 @@ components:
         - child
         - guardian
         - documentsSeen
+      type: object
+    NewSession:
+      additionalProperties: false
+      description: A session to plan.
+      properties:
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        endsAt:
+          maxLength: 5
+          minLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+        examinerId:
+          description: The staff member who holds it and records the results.
+          format: uuid
+          maxLength: 36
+          type: string
+        familyPicks:
+          description: Families choose this session themselves, until the day before.
+          type: boolean
+        place:
+          maxLength: 120
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        room:
+          description: How many children fit.
+          format: int32
+          maximum: 1000
+          minimum: 1
+          type: integer
+        startsAt:
+          maxLength: 5
+          minLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+        step:
+          enum:
+            - observation
+            - written_test
+            - child_interview
+            - parent_interview
+            - quran
+            - health
+            - placement
+          maxLength: 16
+          type: string
+      required:
+        - step
+        - day
+        - startsAt
+        - endsAt
+        - place
+        - room
+      type: object
+    NewStepResult:
+      additionalProperties: false
+      description: The result of a step.
+      properties:
+        mark:
+          description: At most two decimals. Only where the step counts.
+          format: double
+          maximum: 100
+          minimum: 0
+          type: number
+        note:
+          maxLength: 1000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        outcome:
+          enum:
+            - done
+            - absent
+          maxLength: 6
+          type: string
+        replaces:
+          description: The result this one corrects.
+          format: uuid
+          maxLength: 36
+          type: string
+        verdict:
+          description: Required where the step has no mark.
+          enum:
+            - fits
+            - talk
+            - unfit
+          maxLength: 5
+          type: string
+      required:
+        - outcome
       type: object
     NewSubmission:
       additionalProperties: false
@@ -2279,6 +2444,12 @@ components:
             type: string
           maxItems: 400
           type: array
+        number:
+          description: The registration number, once the office took the form in.
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
         offerUntil:
           description: Last day to take the seat.
           format: date
@@ -2354,6 +2525,12 @@ components:
             - expired
           maxLength: 10
           type: string
+        steps:
+          description: What the child goes through before the decision.
+          items:
+            $ref: "#/components/schemas/OwnStep"
+          maxItems: 7
+          type: array
         wave:
           $ref: "#/components/schemas/OpenWave"
       required:
@@ -2361,6 +2538,7 @@ components:
         - wave
         - state
         - sentAt
+        - steps
         - child
         - guardian
         - sections
@@ -2378,6 +2556,36 @@ components:
       required:
         - child
         - guardian
+      type: object
+    OwnStep:
+      additionalProperties: false
+      description: A step as the family sees it.
+      properties:
+        choices:
+          description: Sessions with room that the family may choose now.
+          items:
+            $ref: "#/components/schemas/SessionBrief"
+          maxItems: 2000
+          type: array
+        kind:
+          enum:
+            - observation
+            - written_test
+            - child_interview
+            - parent_interview
+            - quran
+            - health
+            - placement
+          maxLength: 16
+          type: string
+        session:
+          $ref: "#/components/schemas/SessionBrief"
+        settled:
+          type: boolean
+      required:
+        - kind
+        - settled
+        - choices
       type: object
     PartAnswers:
       additionalProperties: false
@@ -2736,6 +2944,316 @@ components:
         - erased
         - version
       type: object
+    SelectionSession:
+      additionalProperties: false
+      description: A session with its children.
+      properties:
+        children:
+          items:
+            $ref: "#/components/schemas/SessionChild"
+          maxItems: 1000
+          type: array
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        endsAt:
+          maxLength: 5
+          minLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+        examinerId:
+          description: The staff member who holds it and records the results.
+          format: uuid
+          maxLength: 36
+          type: string
+        examinerName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        familyPicks:
+          description: Families choose this session themselves, until the day before.
+          type: boolean
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        intakeId:
+          format: uuid
+          maxLength: 36
+          type: string
+        intakeName:
+          maxLength: 80
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        marked:
+          description: A result of this step needs a mark.
+          type: boolean
+        place:
+          maxLength: 120
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        room:
+          description: How many children fit.
+          format: int32
+          maximum: 1000
+          minimum: 1
+          type: integer
+        startsAt:
+          maxLength: 5
+          minLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+        step:
+          enum:
+            - observation
+            - written_test
+            - child_interview
+            - parent_interview
+            - quran
+            - health
+            - placement
+          maxLength: 16
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - step
+        - marked
+        - intakeId
+        - intakeName
+        - children
+        - version
+        - day
+        - startsAt
+        - endsAt
+        - place
+        - room
+      type: object
+    SelectionStep:
+      additionalProperties: false
+      description: A step of the selection of a wave.
+      properties:
+        kind:
+          enum:
+            - observation
+            - written_test
+            - child_interview
+            - parent_interview
+            - quran
+            - health
+            - placement
+          maxLength: 16
+          type: string
+        weight:
+          description: Above 0 the step needs a mark, which counts towards the score. Only where the wave ranks by score.
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+      required:
+        - kind
+      type: object
+    SessionBrief:
+      additionalProperties: false
+      description: The day, time and place of a session.
+      properties:
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        endsAt:
+          maxLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        place:
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        startsAt:
+          maxLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+      required:
+        - id
+        - day
+        - startsAt
+        - endsAt
+        - place
+      type: object
+    SessionChild:
+      additionalProperties: false
+      description: A child in a session.
+      properties:
+        applicationId:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        number:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        result:
+          $ref: "#/components/schemas/StepResult"
+      required:
+        - applicationId
+        - number
+        - name
+      type: object
+    SessionChildren:
+      additionalProperties: false
+      description: Who sits in a session.
+      properties:
+        applicationIds:
+          description: Everybody in the session. One who is left out loses the place.
+          items:
+            format: uuid
+            maxLength: 36
+            type: string
+          maxItems: 1000
+          type: array
+      required:
+        - applicationIds
+      type: object
+    SessionChoice:
+      additionalProperties: false
+      description: The session a family chose.
+      properties:
+        sessionId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - sessionId
+      type: object
+    SessionPlan:
+      additionalProperties: false
+      description: When and where a step is held.
+      properties:
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        endsAt:
+          maxLength: 5
+          minLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+        examinerId:
+          description: The staff member who holds it and records the results.
+          format: uuid
+          maxLength: 36
+          type: string
+        familyPicks:
+          description: Families choose this session themselves, until the day before.
+          type: boolean
+        place:
+          maxLength: 120
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        room:
+          description: How many children fit.
+          format: int32
+          maximum: 1000
+          minimum: 1
+          type: integer
+        startsAt:
+          maxLength: 5
+          minLength: 5
+          pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          type: string
+      required:
+        - day
+        - startsAt
+        - endsAt
+        - place
+        - room
+      type: object
+    StepProgress:
+      additionalProperties: false
+      description: Where a child stands in a step.
+      properties:
+        kind:
+          enum:
+            - observation
+            - written_test
+            - child_interview
+            - parent_interview
+            - quran
+            - health
+            - placement
+          maxLength: 16
+          type: string
+        marked:
+          description: A result needs a mark.
+          type: boolean
+        result:
+          $ref: "#/components/schemas/StepResult"
+        session:
+          $ref: "#/components/schemas/SessionBrief"
+        settled:
+          description: Done or waived.
+          type: boolean
+      required:
+        - kind
+        - marked
+        - settled
+      type: object
+    StepResult:
+      additionalProperties: false
+      description: What was recorded about a child in a step.
+      properties:
+        by:
+          $ref: "#/components/schemas/Handled"
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        mark:
+          format: double
+          maximum: 100
+          minimum: 0
+          type: number
+        note:
+          description: For staff. The reason when the step was waived.
+          maxLength: 1000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        outcome:
+          enum:
+            - done
+            - absent
+            - waived
+          maxLength: 6
+          type: string
+        verdict:
+          description: fits, needs talk, or does not fit.
+          enum:
+            - fits
+            - talk
+            - unfit
+          maxLength: 5
+          type: string
+      required:
+        - id
+        - outcome
+        - by
+      type: object
     TakeFormIn:
       additionalProperties: false
       description: What the office saw when it took a form in.
@@ -2772,6 +3290,30 @@ components:
           type: array
       required:
         - documentsSeen
+      type: object
+    UnplacedStep:
+      additionalProperties: false
+      description: Who still needs a session of a step.
+      properties:
+        children:
+          items:
+            $ref: "#/components/schemas/SessionChild"
+          maxItems: 10000
+          type: array
+        step:
+          enum:
+            - observation
+            - written_test
+            - child_interview
+            - parent_interview
+            - quran
+            - health
+            - placement
+          maxLength: 16
+          type: string
+      required:
+        - step
+        - children
       type: object
     VersionConflictProblem:
       additionalProperties: false
@@ -3609,6 +4151,442 @@ paths:
       tags:
         - admission
       x-permission: admission.ranking.publish
+      x-scope: unit
+  /applications/{applicationId}/results/{step}:
+    delete:
+      description: "The step can be planned again. The old result stays on record as voided. Problems: admission-off, admission-no-staff-record, admission-unavailable, version-conflict, application-state."
+      operationId: voidStepResult
+      parameters:
+        - description: Application ID.
+          in: path
+          name: applicationId
+          required: true
+          schema:
+            description: Application ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Step of the wave.
+          in: path
+          name: step
+          required: true
+          schema:
+            description: Step of the wave.
+            enum:
+              - observation
+              - written_test
+              - child_interview
+              - parent_interview
+              - quran
+              - health
+              - placement
+            maxLength: 16
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Take the result of a step back
+      tags:
+        - admission
+      x-permission: admission.application.review
+      x-scope: unit
+    put:
+      description: "Whoever holds the session, or the office. A correction names the result it replaces, which stays on record as voided. Problems: admission-off, admission-no-staff-record, admission-unavailable, application-state, step-has-result."
+      operationId: recordStepResult
+      parameters:
+        - description: Application ID.
+          in: path
+          name: applicationId
+          required: true
+          schema:
+            description: Application ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Step of the wave.
+          in: path
+          name: step
+          required: true
+          schema:
+            description: Step of the wave.
+            enum:
+              - observation
+              - written_test
+              - child_interview
+              - parent_interview
+              - quran
+              - health
+              - placement
+            maxLength: 16
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewStepResult"
+        description: The result.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StepResult"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record the result of a step
+      tags:
+        - admission
+      x-permission: admission.step_result.update
+      x-scope: unit
+  /applications/{applicationId}/results/{step}/waive:
+    post:
+      description: "At least one step that counts stays. Problems: admission-off, admission-no-staff-record, admission-unavailable, version-conflict, application-state, step-has-result."
+      operationId: waiveStep
+      parameters:
+        - description: Application ID.
+          in: path
+          name: applicationId
+          required: true
+          schema:
+            description: Application ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Step of the wave.
+          in: path
+          name: step
+          required: true
+          schema:
+            description: Step of the wave.
+            enum:
+              - observation
+              - written_test
+              - child_interview
+              - parent_interview
+              - quran
+              - health
+              - placement
+            maxLength: 16
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdmissionReason"
+        description: Why.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Let a child skip a step
+      tags:
+        - admission
+      x-permission: admission.application.review
       x-scope: unit
   /applications/{applicationId}/withdraw:
     post:
@@ -6411,6 +7389,244 @@ paths:
         - admission
       x-permission: admission.ranking.publish
       x-scope: unit
+  /intakes/{intakeId}/sessions:
+    get:
+      description: "By day, with their children and who has no session yet. The read is audited. Problems: admission-off, admission-no-staff-record, admission-unavailable."
+      operationId: listSessions
+      parameters:
+        - description: Wave ID.
+          in: path
+          name: intakeId
+          required: true
+          schema:
+            description: Wave ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntakeSessions"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the sessions of a wave
+      tags:
+        - admission
+      x-permission: admission.application.read
+      x-scope: unit
+    post:
+      description: "Of a step of an open or closed wave. Problems: admission-off, admission-no-staff-record, admission-unavailable, intake-state, session-full, idempotency-key-reused."
+      operationId: createSession
+      parameters:
+        - description: Wave ID.
+          in: path
+          name: intakeId
+          required: true
+          schema:
+            description: Wave ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewSession"
+        description: The step, the day and the place.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectionSession"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Plan a session
+      tags:
+        - admission
+      x-permission: admission.application.review
+      x-scope: unit
   /intakes/{intakeId}/submissions:
     get:
       description: "Waiting ones first. The read is audited. Problems: admission-off, admission-no-staff-record, admission-unavailable."
@@ -6521,6 +7737,108 @@ paths:
       tags:
         - admission
       x-permission: admission.application.read
+      x-scope: unit
+  /my-sessions:
+    get:
+      description: "From the last 30 days on. The read is audited. Problems: admission-off, admission-no-staff-record, admission-unavailable."
+      operationId: listMySessions
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MySessions"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the sessions the caller holds
+      tags:
+        - admission
+      x-permission: admission.step_result.update
       x-scope: unit
   /onward-applications:
     get:
@@ -7806,6 +9124,133 @@ paths:
       x-permission: admission.own_application.update
       x-public: true
       x-scope: global
+  /own-application/sessions/{step}:
+    put:
+      description: "One of those the school lets families choose, until the day before it. Public. Problems: rate-limited, admission-unavailable, own-application-not-found, submission-state, application-state, session-full, step-has-result."
+      operationId: chooseOwnSession
+      parameters:
+        - description: The code of the application. A wrong code answers 404.
+          in: header
+          name: X-Application-Code
+          required: true
+          schema:
+            description: The code of the application. A wrong code answers 404.
+            maxLength: 40
+            minLength: 1
+            pattern: ^[0-9A-Za-z -]+$
+            type: string
+        - description: Step of the wave.
+          in: path
+          name: step
+          required: true
+          schema:
+            description: Step of the wave.
+            enum:
+              - observation
+              - written_test
+              - child_interview
+              - parent_interview
+              - quran
+              - health
+              - placement
+            maxLength: 16
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionChoice"
+        description: The session.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnApplication"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - applicationCode: []
+      summary: Choose a session
+      tags:
+        - admission
+      x-permission: admission.own_application.update
+      x-public: true
+      x-scope: global
   /pages/{address}:
     get:
       description: "The open waves of a school. Public. Problems: rate-limited, admission-unavailable, page-not-found."
@@ -8234,6 +9679,397 @@ paths:
       tags:
         - admission
       x-permission: admission.portal.update
+      x-scope: unit
+  /sessions/{sessionId}:
+    delete:
+      description: "Only while nobody sits in it. Problems: admission-off, admission-no-staff-record, admission-unavailable, version-conflict, session-used."
+      operationId: deleteSession
+      parameters:
+        - description: Session ID.
+          in: path
+          name: sessionId
+          required: true
+          schema:
+            description: Session ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Remove an empty session
+      tags:
+        - admission
+      x-permission: admission.application.review
+      x-scope: unit
+    put:
+      description: "Its children stay in it. Problems: admission-off, admission-no-staff-record, admission-unavailable, intake-state, session-full, version-conflict."
+      operationId: updateSession
+      parameters:
+        - description: Session ID.
+          in: path
+          name: sessionId
+          required: true
+          schema:
+            description: Session ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionPlan"
+        description: The whole plan.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectionSession"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Move a session
+      tags:
+        - admission
+      x-permission: admission.application.review
+      x-scope: unit
+  /sessions/{sessionId}/applicants:
+    put:
+      description: "A child who sat in another session of the step moves here. Problems: admission-off, admission-no-staff-record, admission-unavailable, intake-state, session-full, version-conflict, application-state, step-has-result."
+      operationId: placeApplicants
+      parameters:
+        - description: Session ID.
+          in: path
+          name: sessionId
+          required: true
+          schema:
+            description: Session ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionChildren"
+        description: Everybody in the session.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SelectionSession"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Say who sits in a session
+      tags:
+        - admission
+      x-permission: admission.application.review
       x-scope: unit
   /submissions/{submissionId}:
     get:

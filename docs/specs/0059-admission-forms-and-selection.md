@@ -94,9 +94,10 @@ Pages were opened on 25 December 2026 unless noted.
 
 ### Selection
 
-- FR-014: When an operator prepares a wave, admission shall take up to eight steps: observation, written test, interview with the child, interview with
+- FR-014: When an operator prepares a wave, admission shall take any of seven steps, each once: observation, written test, interview with the child, interview with
   the parents, reading the Qur'an, health check or placement. A step may count towards the score with a weight.
-- FR-015: If the grade is the first of an SD or MI, then admission shall refuse a written test and any step that counts towards a score.
+- FR-015: If the wave is for a TK or RA, or for the first grade of an SD or MI, then admission shall refuse a written test, any step that counts
+  towards a score and an order by score. The first grade of any other school may use them (this replaces the first-grade rule of 0024/FR-001).
 - FR-016: When an operator plans a session of a step with a day, a time, a place and a number of children, admission shall place applicants in it,
   by the office or by the family's own choice where the school allows it, and never more than fit.
 - FR-017: Admission shall show and print a participant card with the number, the child's name, the wave and the sessions.
@@ -192,9 +193,12 @@ Base `/api/v1`. Writes follow 0024 and 0039.
 | `listSessions`             | `GET /admission/intakes/{intakeId}/sessions`                        | `admission.application.read`        |
 | `createSession`            | `POST /admission/intakes/{intakeId}/sessions`                       | `admission.application.review`      |
 | `updateSession`            | `PUT /admission/sessions/{sessionId}`                               | `admission.application.review`      |
+| `deleteSession`            | `DELETE /admission/sessions/{sessionId}`                            | `admission.application.review`      |
 | `placeApplicants`          | `PUT /admission/sessions/{sessionId}/applicants`                    | `admission.application.review`      |
 | `chooseOwnSession`         | `PUT /admission/own-application/sessions/{step}`                    | `admission.own_application.update`  |
 | `recordStepResult`         | `PUT /admission/applications/{applicationId}/results/{step}`        | `admission.step_result.update`      |
+| `voidStepResult`           | `DELETE /admission/applications/{applicationId}/results/{step}`     | `admission.application.review`      |
+| `listMySessions`           | `GET /admission/my-sessions`                                        | `admission.step_result.update`      |
 | `waiveStep`                | `POST /admission/applications/{applicationId}/results/{step}/waive` | `admission.application.review`      |
 | `moveSeats`                | `POST /admission/intakes/{intakeId}/seats`                          | `admission.intake.publish`          |
 
@@ -210,15 +214,16 @@ Reading answers leaves the sensitive parts out and marks them `hidden`. `sensiti
 
 ### Errors
 
-| Code                | Status | Title                                                                       | When           |
-| ------------------- | ------ | --------------------------------------------------------------------------- | -------------- |
-| `biodata-off`       | 403    | Biodata lengkap belum dibuka untuk sekolah ini                              | flag off       |
-| `sensitive-answers` | 403    | Akun Anda tidak bisa membuka data kesehatan, penghasilan, dan nomor dokumen | FR-002, FR-011 |
-| `answers-missing`   | 422    | Masih ada isian wajib yang kosong                                           | FR-010, FR-012 |
-| `step-forbidden`    | 422    | Kelas pertama SD dan MI tidak boleh dites                                   | FR-015         |
-| `session-full`      | 409    | Jadwal ini sudah penuh                                                      | FR-016         |
-| `step-has-result`   | 409    | Tahap ini sudah ada hasilnya                                                | BR-007         |
-| `no-seat-to-move`   | 409    | Tidak ada kursi kosong yang bisa dipindahkan                                | FR-022         |
+| Code                | Status | Title                                                                            | When           |
+| ------------------- | ------ | -------------------------------------------------------------------------------- | -------------- |
+| `biodata-off`       | 403    | Biodata lengkap belum dibuka untuk sekolah ini                                   | flag off       |
+| `sensitive-answers` | 403    | Akun Anda tidak bisa membuka data kesehatan, penghasilan, dan nomor dokumen      | FR-002, FR-011 |
+| `answers-missing`   | 422    | Masih ada isian wajib yang kosong                                                | FR-010, FR-012 |
+| `step-forbidden`    | 422    | TK, RA, dan kelas pertama SD atau MI tidak boleh dites atau dinilai dengan angka | FR-015         |
+| `session-full`      | 409    | Jadwal ini sudah penuh                                                           | FR-016         |
+| `session-used`      | 409    | Pindahkan dulu semua anak dari jadwal ini                                        | FR-016         |
+| `step-has-result`   | 409    | Tahap ini sudah ada hasilnya                                                     | BR-007         |
+| `no-seat-to-move`   | 409    | Tidak ada kursi kosong yang bisa dipindahkan                                     | FR-022         |
 
 ## Data
 

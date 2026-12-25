@@ -14,6 +14,8 @@ type Choices struct {
 	Parts   []form.Part
 	Presets []d.Preset
 	Preset  string // the one for the level of the unit, empty when it has none
+	// Untested names the grade levels without a test or marks: none, first or all (0059/FR-015).
+	Untested string
 }
 
 // Choices lists the questions, papers and presets a wave may use (0059/FR-005).
@@ -25,8 +27,15 @@ func (s *Service) Choices(ctx context.Context) (Choices, error) {
 	if err != nil {
 		return Choices{}, err
 	}
+	untested := "none"
+	switch {
+	case d.Untested(level, false):
+		untested = "all"
+	case d.Untested(level, true):
+		untested = "first"
+	}
 	parts := s.catalogue()
-	return Choices{Parts: parts, Presets: d.Presets(parts), Preset: d.PresetFor(level)}, nil
+	return Choices{Untested: untested, Parts: parts, Presets: d.Presets(parts), Preset: d.PresetFor(level)}, nil
 }
 
 // Given is the whole form of one child with the answers the caller may see.

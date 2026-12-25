@@ -133,6 +133,7 @@ func (h Handler) contracts(c app.Contracts) {
 	h.submissionContracts(c)
 	h.answerContracts(c)
 	h.familyContracts(c)
+	h.stepContracts(c)
 	h.centralContracts(c)
 }
 

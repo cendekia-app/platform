@@ -88,11 +88,14 @@ type FormPreset struct {
 	Form           FormPlan `json:"form"`
 	Documents      []string `json:"documents" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20"`
 	LaterDocuments []string `json:"laterDocuments" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20"`
+	Steps          []string `json:"steps" maxItems:"7" enum:"observation,written_test,child_interview,parent_interview,quran,health,placement" maxLength:"16"`
 }
 
 type FormCatalogue struct {
 	Parts   []FormSection `json:"parts" maxItems:"20" doc:"Every question a wave may ask, in the order of the form."`
 	Presets []FormPreset  `json:"presets" maxItems:"20" doc:"The usual forms per kind of school."`
+	// Untested tells the form which grade levels take no test and no mark (FR-015).
+	Untested string `json:"untested" enum:"none,first,all" maxLength:"5" doc:"Grade levels without a test or marks: none, the first one, or all."`
 }
 
 func (AskedField) SchemaDescription() string     { return "A question of the catalogue in a wave." }
@@ -201,7 +204,7 @@ func formBody(f domain.Form) FormPlan {
 
 func waveForm(i domain.Intake) WaveForm {
 	plan := formBody(i.Form)
-	return WaveForm{Track: i.Track, Form: &plan, LaterDocuments: i.LaterDocuments, Language: i.Language, Information: i.Information}
+	return WaveForm{Track: i.Track, Form: &plan, LaterDocuments: i.LaterDocuments, Language: i.Language, Information: i.Information, Steps: stepBodies(i.Steps)}
 }
 
 func ownPapers(i domain.Intake) []string { return append([]string{}, i.Form.OwnPapers...) }
@@ -251,9 +254,17 @@ func (h Handler) formCatalogue(ctx context.Context, _ *catalogueInput) (*result[
 	for n, p := range x.Parts {
 		sections[n] = domain.Section{Part: p}
 	}
-	out := FormCatalogue{Parts: sectionBodies(sections, nil, nil), Presets: make([]FormPreset, len(x.Presets))}
+	out := FormCatalogue{Parts: sectionBodies(sections, nil, nil), Presets: make([]FormPreset, len(x.Presets)), Untested: x.Untested}
 	for n, p := range x.Presets {
-		out.Presets[n] = FormPreset{Key: p.Key, Suggested: p.Key == x.Preset, Form: formBody(p.Form), Documents: p.Papers, LaterDocuments: p.Later}
+		out.Presets[n] = FormPreset{Key: p.Key, Suggested: p.Key == x.Preset, Form: formBody(p.Form), Documents: p.Papers, LaterDocuments: p.Later, Steps: kindNames(p.Steps)}
 	}
 	return private(out), nil
+}
+
+func kindNames(kinds []domain.StepKind) []string {
+	out := make([]string, len(kinds))
+	for n, k := range kinds {
+		out[n] = string(k)
+	}
+	return out
 }

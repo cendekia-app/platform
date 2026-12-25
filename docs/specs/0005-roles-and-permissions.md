@@ -704,6 +704,7 @@ These grants activate only with the requesting release and its feature and scope
 | `admission.onward.create` | Release v0.8.0, for 0057 | Y | — | — | — | — | — | — | — | Pupils of this school; a guardian for their own child (0057) |
 | `admission.onward.respond` | Release v0.8.0, for 0057 | — | — | — | — | — | — | — | — | Guardian role only: own child (0057) |
 | `admission.central.read` | Release v0.8.0, for 0057 | — | — | — | — | — | — | Y | — | Foundation scope: numbers of every school |
+| `admission.step_result.update` | Release v0.4.0, for 0059 | Y | — | — | own | own | Y | — | — | Teachers: applicants in a selection session they hold |
 | `accounting.book.read` | Release v0.8.0, for 0053 | — | Y | — | — | — | Y | Y | — | Journal, ledgers, statements and budget |
 | `accounting.book.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Opens the books; accounts and funds |
 | `accounting.entry.create` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Records and cancels entries |

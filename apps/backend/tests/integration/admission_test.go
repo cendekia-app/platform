@@ -256,6 +256,7 @@ func TestAdmissionByScoreWaitsForEveryone(t *testing.T) {
 	t.Parallel()
 	w := newAdmissionWorld(t)
 	w.on()
+	w.level("smp")
 	wave := w.open(w.plan(w.later, 1, "score", "2027-02-01", "2027-02-28", ""))
 	score := func(name, points string) string {
 		body := strings.Replace(family(name, "2014-01-01", "", `,"previousSchool":"SD Lama"`), `"consent":true`, `"consent":true,"score":`+points, 1)

@@ -569,6 +569,7 @@ var matrix = []Grant{
 	{Permission: "admission.onward.create", Spec: "0057", Release: "v0.8.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Pupils of this school; a guardian for their own child (0057)"},
 	{Permission: "admission.onward.respond", Spec: "0057", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Guardian role only: own child (0057)"},
 	{Permission: "admission.central.read", Spec: "0057", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone}, Note: "Foundation scope: numbers of every school"},
+	{Permission: "admission.step_result.update", Spec: "0059", Release: "v0.4.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Teachers: applicants in a selection session they hold"},
 	{Permission: "accounting.book.read", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellNone, CellAll, CellAll, CellNone}, Note: "Journal, ledgers, statements and budget"},
 	{Permission: "accounting.book.update", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Opens the books; accounts and funds"},
 	{Permission: "accounting.entry.create", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Records and cancels entries"},

@@ -61,11 +61,13 @@ func (f Families) as(ctx context.Context, page, code, request string, fn func(pg
 }
 
 // ownIntakes are the columns of a wave that a family may read.
-const ownIntakes = `SELECT i.id,i.name,i.school_year_id,i.school_year_name,i.grade_level_name,i.opens_on,i.ends_on,i.seats,i.documents,i.later_documents,i.track,i.form,i.language,i.information,i.status FROM admission.intake i`
+const ownIntakes = `SELECT i.id,i.name,i.school_year_id,i.school_year_name,i.grade_level_name,i.opens_on,i.ends_on,i.seats,i.documents,i.later_documents,i.track,i.form,i.language,i.information,i.status,i.steps FROM admission.intake i`
 
 func scanOwnIntake(row pgx.CollectableRow) (d.Intake, error) {
 	var i d.Intake
-	err := row.Scan(&i.ID, &i.Name, &i.Year.ID, &i.Year.Name, &i.Year.GradeName, &i.OpensOn, &i.EndsOn, &i.Seats, &i.Documents, &i.LaterDocuments, &i.Track, &i.Form, &i.Language, &i.Information, &i.Status)
+	var kinds []string
+	err := row.Scan(&i.ID, &i.Name, &i.Year.ID, &i.Year.Name, &i.Year.GradeName, &i.OpensOn, &i.EndsOn, &i.Seats, &i.Documents, &i.LaterDocuments, &i.Track, &i.Form, &i.Language, &i.Information, &i.Status, &kinds)
+	i.Steps = stepsOf(kinds, nil)
 	return i, failed("scan open wave", err)
 }
 
@@ -206,11 +208,12 @@ func (f Families) readOwn(ctx context.Context, tx pgx.Tx) (a.Own, error) {
 		return out, nil
 	}
 	x := d.Application{}
-	if err := tx.QueryRow(ctx, `SELECT id,status,offer_until,reserve_place FROM admission.application`).Scan(&x.ID, &x.Status, &x.OfferUntil, &x.ReservePlace); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT id,number,status,offer_until,reserve_place,steps_settled FROM admission.application`).Scan(&x.ID, &x.Number, &x.Status, &x.OfferUntil, &x.ReservePlace, &x.Settled); err != nil {
 		return out, failed("read outcome", err)
 	}
+	out.Sittings, x.Sittings, err = ownSittings(ctx, tx)
 	out.Application = &x
-	return out, nil
+	return out, err
 }
 
 type ownWork struct {

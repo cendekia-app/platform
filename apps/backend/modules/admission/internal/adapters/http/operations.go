@@ -28,6 +28,9 @@ func (h Handler) application(ctx context.Context, a domain.Application, i domain
 	for n := range a.History {
 		people = append(people, &a.History[n].By)
 	}
+	for n := range a.Results {
+		people = append(people, &a.Results[n].By)
+	}
 	s, err := h.staff(ctx, people...)
 	if err != nil {
 		return nil, problem(err)
@@ -78,7 +81,7 @@ func plan(p IntakePlan) application.Plan {
 		audience = domain.OwnPupils
 	}
 	return application.Plan{Audience: audience, Name: p.Name, Year: p.SchoolYearID, Grade: p.GradeLevelID, OpensOn: p.OpensOn, EndsOn: p.EndsOn, Seats: p.Seats, Order: domain.Order(p.Order), Documents: p.Documents,
-		Later: p.LaterDocuments, Track: p.Track, Form: p.Form.domain(), Language: p.Language, Information: p.Information}
+		Later: p.LaterDocuments, Track: p.Track, Form: p.Form.domain(), Language: p.Language, Information: p.Information, Steps: stepsOf(p.Steps)}
 }
 
 func (h Handler) createIntake(ctx context.Context, in *createIntakeInput) (*result[Intake], error) {

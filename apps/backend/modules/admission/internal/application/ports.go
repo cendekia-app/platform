@@ -32,6 +32,10 @@ type School interface {
 	Level(ctx context.Context) (string, error)
 	// Sensitive returns ErrSensitive when the caller may not read, or write, answers about health, income or document numbers.
 	Sensitive(ctx context.Context, write bool) error
+	// ReadsAll reports whether the caller reads every application, not only those in a session they hold.
+	ReadsAll(ctx context.Context) (bool, error)
+	// Examines refuses a staff member who cannot hold a session now.
+	Examines(ctx context.Context, staff value.ID) error
 	// UnitName is the name of the caller's school.
 	UnitName(ctx context.Context) (string, error)
 }
@@ -79,6 +83,7 @@ type AnswerBook interface {
 type Session interface {
 	Submissions
 	AnswerBook
+	StepBook
 	// Intakes lists waves with their counts, newest first. A zero ID lists them all.
 	Intakes(ctx context.Context, id value.ID, today value.Date) ([]d.Intake, error)
 	// Hold locks a wave until the transaction ends and returns it as it stands.

@@ -25,9 +25,12 @@ func (f Form) apply(a *d.Application, i d.Intake) error {
 			return &d.FieldError{Field: "body.documentsSeen", Message: "Gelombang ini tidak meminta dokumen itu"}
 		}
 	}
-	a.Score = f.Score
-	if f.Score != nil && i.Order != d.ByScore {
+	switch {
+	case i.ScoredBySteps(): // the marks of the steps make the score
+	case f.Score != nil && i.Order != d.ByScore:
 		return &d.FieldError{Field: "body.score", Message: "Gelombang ini tidak memakai nilai"}
+	default:
+		a.Score = f.Score
 	}
 	return nil
 }
@@ -220,6 +223,16 @@ func (s *Service) UpdateApplication(ctx context.Context, id value.ID, version in
 }
 
 func move(ctx context.Context, q Session, action string, a d.Application, e d.Event) error {
+	if e.To == d.Withdrawn || e.To == d.Declined { // somebody else can have the place
+		for _, x := range a.Sittings {
+			if r := a.Result(x.Step); r != nil && r.Settles() {
+				continue
+			}
+			if err := q.Seat(ctx, a.ID, x.Step, nil); err != nil {
+				return err
+			}
+		}
+	}
 	if err := q.Move(ctx, a, e); err != nil {
 		return err
 	}

@@ -56,6 +56,8 @@ type OwnApplication struct {
 	OfferUntil   *value.Date       `json:"offerUntil,omitempty" format:"date" maxLength:"10" doc:"Last day to take the seat."`
 	ReservePlace *int32            `json:"reservePlace,omitempty" minimum:"1" maximum:"100000"`
 	SentAt       time.Time         `json:"sentAt" format:"date-time"`
+	Number       *int32            `json:"number,omitempty" minimum:"1" maximum:"2147483647" doc:"The registration number, once the office took the form in."`
+	Steps        []OwnStep         `json:"steps" maxItems:"7" doc:"What the child goes through before the decision."`
 	Child        ApplicantChild    `json:"child"`
 	Guardian     ApplicantGuardian `json:"guardian"`
 	Sections     []FormSection     `json:"sections" maxItems:"20" doc:"What the school asks beside the child and the guardian, with what the family wrote."`
@@ -254,8 +256,10 @@ func (h Handler) own(o application.Own, err error) (OwnApplication, error) {
 	}
 	asked := h.families.Asked(o)
 	out.Sections, out.Missing = sectionBodies(asked, o.Answers, nil), domain.Missing(asked, o.Answers)
+	out.Steps = ownSteps(o, h.service.Clock.Now())
 	if a := o.Application; a != nil {
 		out.State, out.OfferUntil, out.ReservePlace = string(a.StatusOn(h.today())), a.OfferUntil, a.ReservePlace
+		out.Number = &a.Number
 	}
 	return out, nil
 }

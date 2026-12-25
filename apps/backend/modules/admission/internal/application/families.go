@@ -20,6 +20,8 @@ type Own struct {
 	// Application is where the office's decision stands, nil before the office took the form in.
 	Application *d.Application
 	Answers     []d.Answers
+	// Sittings are the sessions families pick from, and those the child sits in.
+	Sittings []d.Sitting
 }
 
 // Asked is the form as the family fills it in before the school decides.
@@ -265,9 +267,7 @@ func (f *Families) Answer(ctx context.Context, code string, accept bool) (Own, e
 			return w.Save(ctx, o.Submission)
 		})
 	}
-	office := tenancy.With(ctx, tenancy.Scope{Unit: o.Portal.Unit, Write: true, Subject: applicant})
-	office = tenancy.WithActor(office, tenancy.Actor{Kind: tenancy.ActorSystem, Subject: applicant})
-	if err := f.Office.answerOffer(office, o.Application.ID, accept); err != nil {
+	if err := f.Office.answerOffer(asApplicant(ctx, o.Portal.Unit), o.Application.ID, accept); err != nil {
 		return o, err
 	}
 	return f.Read(ctx, code)
