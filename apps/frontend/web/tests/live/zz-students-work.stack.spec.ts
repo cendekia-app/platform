@@ -24,17 +24,46 @@ const questions = [
   {
     kind: "statement",
     text: "Tentukan benar atau salah.",
-    options: [option("1/2 = 2/4", true), option("1/3 > 1/2")],
+    options: [
+      option(String.raw`\(\frac{1}{2} = \frac{2}{4}\)`, true),
+      option(String.raw`\(\frac{1}{3} > \frac{1}{2}\)`),
+    ],
   },
   {
     kind: "match",
     text: "Pasangkan pecahan yang senilai.",
     options: [option("1/2", false, "3/6"), option("1/3", false, "2/6")],
   },
-  { kind: "short", text: "Berapa 1/4 + 1/4?", options: [] },
-  { kind: "essay", text: "Jelaskan cara membandingkan 2/3 dan 3/4.", options: [] },
+  { kind: "short", text: "Berapa bagian lingkaran yang diarsir?", options: [] },
+  {
+    kind: "essay",
+    text: "**اقرأ الجملة** ثم اكتب معناها بالإندونيسية.\nأَيْنَ الْكِتَابُ؟ الْكِتَابُ عَلَى الْمَكْتَبِ.",
+    options: [],
+  },
 ];
 const key = '"key"|"guide"|"indicator"|"correct"';
+
+/** Where a text has marks of its own, a part of it as a student reads it. */
+const shown = [undefined, undefined, undefined, undefined, undefined, "ثم اكتب معناها"];
+
+/** A circle in four parts, two of them shaded, drawn here so that no file has to be kept. */
+const drawing = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 480;
+    const pen = canvas.getContext("2d")!;
+    pen.lineWidth = 6;
+    for (let part = 0; part < 4; part++) {
+      pen.beginPath();
+      pen.moveTo(240, 240);
+      pen.arc(240, 240, 220, (part * Math.PI) / 2, ((part + 1) * Math.PI) / 2);
+      pen.closePath();
+      pen.fillStyle = part < 2 ? "silver" : "white";
+      pen.fill();
+      pen.stroke();
+    }
+    return canvas.toDataURL("image/png").split(",")[1]!;
+  });
 
 /** The browser of a test never loses the screen by itself, so the page is told that it did. */
 const see = (page: Page, state: "hidden" | "visible") =>
@@ -56,6 +85,10 @@ const windowed = (page: Page) =>
 /** A final paper with every kind of question, as the paper journey leaves one behind. */
 async function writePaper(teacher: Page, subjectId: string, title: string) {
   const rest = { subjectId, grade: "4", shared: false };
+  const file = await call<{ id: string }>(teacher, "POST", "/exam/files", {
+    data: await drawing(teacher),
+  });
+  const picture = { fileId: file.id, alt: "Lingkaran yang dibagi menjadi empat bagian" };
   const saved = await call<{ items: { id: string; text: string }[] }>(
     teacher,
     "POST",
@@ -67,6 +100,7 @@ async function writePaper(teacher: Page, subjectId: string, title: string) {
         passage: "",
         guide: "Samakan penyebutnya.",
         indicator: "Murid membandingkan pecahan",
+        ...(one.kind === "short" ? { picture } : {}),
         ...one,
       })),
     },
@@ -172,6 +206,8 @@ for (const { width, role, index } of [
     expect(room).toContain("2/4");
     expect(room).not.toMatch(new RegExp(key));
     await expect(student.getByText("Soal 1 dari 6")).toBeVisible();
+    // The mark against leaks is not to be seen, so no name lies over the questions.
+    await expect(student.getByText(child.name)).toHaveCount(0);
     await expect(student.getByRole("timer")).toHaveText(/^(59|1:00):/);
 
     // Every question is answered by what it says: the order is this student's own.
@@ -183,7 +219,7 @@ for (const { width, role, index } of [
     };
     const answer = async () => {
       const text = await student.getByRole("main").innerText();
-      const at = questions.findIndex((one) => text.includes(one.text));
+      const at = questions.findIndex((one, i) => text.includes(shown[i] ?? one.text));
       if (at === 0) {
         await student.getByRole("button", { name: "Tandai" }).click();
         await student.getByRole("button", { name: /Ani memakan dua potong/ }).click();
@@ -211,7 +247,15 @@ for (const { width, role, index } of [
       if (at > 3)
         await student
           .getByRole("textbox", { name: "Jawaban" })
-          .fill(at === 4 ? "2/4" : "Samakan penyebut menjadi 12.");
+          .fill(at === 4 ? "2/4" : "Di mana buku itu? Buku itu di atas meja.");
+      if (at === 4)
+        await expect(student.getByRole("button", { name: /^Perbesar gambar/ })).toBeVisible();
+      if (at === 5)
+        await expect(student.locator('[lang="ar"]').first()).toHaveCSS("direction", "rtl");
+      if (at > 3 && width === 1280) {
+        await windowed(student);
+        await gallery(student, width, at === 4 ? "soal-gambar" : "soal-arab");
+      }
       return at;
     };
     for (let i = 0; i < 3; i++) {
@@ -332,7 +376,7 @@ for (const { width, role, index } of [
     await expect(main.getByText("2/4", { exact: true })).toBeVisible();
     await points.fill("1");
     await main.getByRole("tab", { name: /Nomor 6/ }).click();
-    await expect(main.getByText("Samakan penyebut menjadi 12.")).toBeVisible();
+    await expect(main.getByText("Di mana buku itu? Buku itu di atas meja.")).toBeVisible();
     await points.fill("4");
     await shot("12-nilai-uraian");
     await button("Simpan jawaban").click();

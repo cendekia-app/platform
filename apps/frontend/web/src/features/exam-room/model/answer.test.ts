@@ -39,8 +39,23 @@ it("names what is still open by the numbers on the screen", () => {
   expect(openNumbers(questions, { x: "B", y: "A-" })).toEqual([2, 3]);
 });
 
-it("splits a reading into sentences without losing a sign", () => {
-  const text = "Ani membeli 1.500 gram beras. Berapa sisanya?\n\nBudi pergi.";
-  expect(sentences(text)).toHaveLength(3);
-  expect(sentences(text).join("")).toBe(text);
+it("splits a line into sentences without losing a sign", () => {
+  const line = "Ani membeli 1.500 gram beras. Berapa sisanya? Budi pergi.";
+  const parts = sentences(line);
+  expect(parts).toHaveLength(3);
+  expect(parts.map(({ text }) => text).join("")).toBe(line);
+  expect(parts.map(({ at, text }) => line.slice(at, at + text.length))).toEqual(
+    parts.map(({ text }) => text),
+  );
+});
+
+it("splits Arabic at its own question mark", () => {
+  expect(sentences("أين الكتاب؟ الكتاب على المكتب.")).toHaveLength(2);
+});
+
+it("keeps a mark that runs over two sentences in one piece", () => {
+  expect(sentences("**Ani pergi. Budi pulang**. Ibu memasak.").map(({ text }) => text)).toEqual([
+    "**Ani pergi. Budi pulang**. ",
+    "Ibu memasak.",
+  ]);
 });

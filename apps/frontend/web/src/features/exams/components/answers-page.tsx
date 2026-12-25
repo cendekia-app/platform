@@ -86,12 +86,15 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
 
   const missing = pupils.filter(({ complete }) => !complete).length;
   const close = () => ask(undefined);
-  const send = editable && pupils.length > 0 && !(sitting.sentAt && sitting.sentCurrent) && (
-    <Button variant="primary" disabled={dirty} onClick={() => ask(missing ? "short" : "send")}>
-      <PaperPlaneTiltIcon aria-hidden />
-      {sitting.sentAt ? m.exm_send_again() : m.exm_send()}
-    </Button>
-  );
+  const send = editable &&
+    view !== "progress" &&
+    pupils.length > 0 &&
+    !(sitting.sentAt && sitting.sentCurrent) && (
+      <Button variant="primary" disabled={dirty} onClick={() => ask(missing ? "short" : "send")}>
+        <PaperPlaneTiltIcon aria-hidden />
+        {sitting.sentAt ? m.exm_send_again() : m.exm_send()}
+      </Button>
+    );
   return (
     <Page className="wrap-anywhere">
       <PageHeader
@@ -157,6 +160,8 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
           <ProgressView
             {...{ unit, screen, zone, editable }}
             sitting={sitting.id}
+            started={sitting.started}
+            onMoved={() => !dirty && answers.reload()}
             onExtended={answers.reload}
           />
         )}

@@ -3,19 +3,27 @@ import { formatDateTime, formatNumber, formatTime, type TimeZone } from "@cendek
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardBody } from "@cendekia/ui/components/card";
+import { Card } from "@cendekia/ui/components/card";
 import { DataList } from "@cendekia/ui/components/data-list";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Notice } from "@cendekia/ui/components/notice";
+import { Progress } from "@cendekia/ui/components/progress";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
-import { ImageIcon } from "@phosphor-icons/react";
+import { cn } from "@cendekia/ui/lib/utils";
+import { ImageIcon, ProjectorScreenIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { Facts } from "~/components/display/fact-list";
 
 import { examApi, keys } from "../hooks/exam-api";
 import {
@@ -42,6 +50,8 @@ export function ProgressView({
   screen,
   zone,
   editable,
+  started,
+  onMoved,
   onExtended,
 }: {
   unit: string;
@@ -49,6 +59,10 @@ export function ProgressView({
   screen: ExamScreen;
   zone: TimeZone;
   editable: boolean;
+  /** How many had started when the page around this was read. */
+  started: number;
+  /** Somebody started since, so what may still be changed about the exam is out of date. */
+  onMoved: () => void;
   onExtended: () => void;
 }) {
   const client = useQueryClient();
@@ -59,6 +73,11 @@ export function ProgressView({
     refetchInterval: askAgain,
     gcTime: 0,
   });
+  const moved = useEffectEvent(onMoved);
+  const now = query.data?.started ?? started;
+  useEffect(() => {
+    if (now !== started) moved();
+  }, [now, started]);
   const [open, setOpen] = useState<string>();
   const [tracing, trace] = useState(false);
   const held = query.data?.items.filter((one) => workState(one) === "held") ?? [];
@@ -82,7 +101,7 @@ export function ProgressView({
           }
         />
       )}
-      <CodeCard screen={query.data?.screen ?? screen} zone={zone} />
+      <Board screen={query.data?.screen ?? screen} pupils={query.data?.items ?? []} zone={zone} />
       <Card>
         <ListState
           query={query}
@@ -142,32 +161,92 @@ function Name({ pupil: { name, seat } }: { pupil: ExamSeatProgress }) {
   );
 }
 
-function CodeCard({ screen, zone }: { screen: ExamScreen; zone: TimeZone }) {
-  const { code, guard, opensAt, closesAt } = screen;
+/** The code to announce, beside how far the class is. */
+function Board({
+  screen,
+  pupils,
+  zone,
+}: {
+  screen: ExamScreen;
+  pupils: readonly ExamSeatProgress[];
+  zone: TimeZone;
+}) {
+  const { guard, opensAt, closesAt } = screen;
+  const [large, enlarge] = useState(false);
   const at = (moment: string) => formatDateTime(new Date(moment), { timeZone: zone });
+  // Two groups of three are easier to copy from a board.
+  const code = `${screen.code.slice(0, 3)} ${screen.code.slice(3)}`;
+  const parts = shares
+    .map((part) => ({
+      ...part,
+      count: pupils.filter((one) => workState(one) === part.state).length,
+    }))
+    .filter(({ state, count }) => count || state !== "held");
   return (
-    <Card>
-      <CardBody className="grid gap-4 pt-5 sm:grid-cols-2 sm:items-center">
-        <div>
-          <p className="text-sm text-muted-foreground">{m.exm_code()}</p>
-          {/* Two groups of three are easier to copy from a board. */}
-          <p className="text-4xl font-semibold tracking-widest tabular">
-            {code.slice(0, 3)} {code.slice(3)}
-          </p>
-          {guard !== "none" && (
-            <p className="text-sm text-muted-foreground">{m.exm_code_changes()}</p>
+    <Card className="grid overflow-hidden md:grid-cols-2">
+      <div className="flex flex-col items-start gap-1 border-b bg-subtle p-5 md:border-r md:border-b-0 md:p-6">
+        <p className="text-sm text-muted-foreground">{m.exm_code()}</p>
+        <p className="text-4xl font-semibold tracking-widest tabular">{code}</p>
+        {guard !== "none" && (
+          <p className="text-sm text-muted-foreground">{m.exm_code_changes()}</p>
+        )}
+        <Button className="mt-3 min-h-11" onClick={() => enlarge(true)}>
+          <ProjectorScreenIcon aria-hidden />
+          {m.exm_code_large()}
+        </Button>
+      </div>
+      <div className="flex flex-col justify-center gap-4 p-5 md:p-6">
+        <div aria-hidden className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted">
+          {parts.map(
+            ({ state, count, look }) =>
+              count > 0 && <span key={state} className={look} style={{ flexGrow: count }} />,
           )}
         </div>
-        <Facts
-          items={[
-            { label: m.exm_opens(), value: at(opensAt) },
-            { label: m.exm_closes(), value: at(closesAt) },
-          ]}
-        />
-      </CardBody>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+          {parts.map(({ state, count, look }) => (
+            <div key={state} className="flex items-center gap-2">
+              <span aria-hidden className={cn("size-2.5 rounded-full", look)} />
+              <dt className="flex-1 text-muted-foreground">{workStates[state].label()}</dt>
+              <dd className="font-semibold tabular">{formatNumber(count)}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="border-t pt-3 text-sm text-muted-foreground">
+          {m.exr_window({ from: at(opensAt), to: at(closesAt) })}
+        </p>
+      </div>
+      {large && (
+        <Dialog open onOpenChange={enlarge}>
+          <DialogContent size="lg" className="max-w-4xl" aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle>{m.exm_code()}</DialogTitle>
+            </DialogHeader>
+            <DialogBody className="grid place-items-center py-16 text-center">
+              <p className="text-[min(15vw,8rem)] leading-none font-semibold tracking-wider whitespace-nowrap tabular">
+                {code}
+              </p>
+            </DialogBody>
+          </DialogContent>
+        </Dialog>
+      )}
     </Card>
   );
 }
+
+const shares = [
+  { state: "finished", look: "bg-success" },
+  { state: "working", look: "bg-primary" },
+  { state: "held", look: "bg-warning" },
+  { state: "waiting", look: "bg-border-strong" },
+] as const;
+
+/** How many questions have an answer, as a bar and in words. */
+const Answered = ({ pupil, questions }: { pupil: ExamSeatProgress; questions: number }) => (
+  <span className="flex w-full flex-col gap-1.5">
+    {answeredText(pupil, questions)}
+    <Progress aria-hidden size="sm" value={pupil.answered} max={questions} />
+  </span>
+);
 
 function Pupils({
   progress,
@@ -228,7 +307,7 @@ function Pupils({
               onClick: onOpen && (() => onOpen(pupil.studentId)),
               cells: [
                 <Name key="name" pupil={pupil} />,
-                pupil.seat ? answeredText(pupil, questions) : "–",
+                pupil.seat ? <Answered key="answered" {...{ pupil, questions }} /> : "–",
                 times(pupil),
                 pupil.seat ? formatNumber(signalsOf(pupil.seat)) : "–",
                 <Badge key="state" tone={tone}>

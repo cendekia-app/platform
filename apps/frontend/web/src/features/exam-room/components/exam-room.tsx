@@ -26,7 +26,7 @@ import { usePresence } from "../hooks/use-presence";
 import { isText, openNumbers } from "../model/answer";
 import { secondsUntil } from "../model/clock";
 import { HiddenMark } from "./hidden-mark";
-import { NumberGrid, NumberLegend } from "./number-grid";
+import { NumberGrid, NumberLegend, NumberStrip } from "./number-grid";
 import { QuestionPane } from "./question-pane";
 import { ReviewView } from "./review-view";
 import { RoomBar, type TextSize } from "./room-bar";
@@ -103,6 +103,7 @@ export function ExamRoom({
       ) : (
         <>
           {guarded && <HiddenMark trace={trace} />}
+          <NumberStrip {...map} />
           <div className="flex min-h-0 flex-1">
             <main className="@container flex min-w-0 flex-1 flex-col">
               {over && (
@@ -132,10 +133,12 @@ export function ExamRoom({
             {question && (
               <aside
                 aria-label={m.exr_grid()}
-                className="hidden w-64 shrink-0 flex-col gap-5 overflow-y-auto border-l bg-card p-4 lg:flex"
+                className="hidden w-72 shrink-0 overflow-y-auto py-6 pr-6 lg:block"
               >
-                <NumberLegend total={total} open={open.length} unsure={work.unsure.length} />
-                <NumberGrid {...map} />
+                <div className="flex flex-col gap-5 rounded-xl bg-card p-4 shadow-card">
+                  <NumberGrid {...map} />
+                  <NumberLegend total={total} open={open.length} unsure={work.unsure.length} />
+                </div>
               </aside>
             )}
           </div>

@@ -430,3 +430,47 @@
     display: none;
   }
 }
+/*
+ * Words in a script of their own inside a question, by their language. Each stack names what Android, Windows, iOS and
+ * macOS bring along. Vowel signs above and below the letters need the height.
+ */
+@utility script {
+  font-size: 1.25em;
+  line-height: 1.9;
+  &:lang(ar) {
+    font-family:
+      "Noto Naskh Arabic", "Scheherazade New", "Sakkal Majalla", "Traditional Arabic", "Geeza Pro",
+      serif;
+    font-size: 1.4em;
+    line-height: 2.1;
+  }
+  &:lang(he) {
+    font-family: "Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif;
+  }
+  &:lang(jv) {
+    font-family: "Noto Sans Javanese", "Javanese Text", sans-serif;
+    line-height: 2.4;
+  }
+  &:lang(su) {
+    font-family: "Noto Sans Sundanese", sans-serif;
+  }
+  &:lang(ban) {
+    font-family: "Noto Serif Balinese", "Noto Sans Balinese", sans-serif;
+    line-height: 2.4;
+  }
+  &:lang(bug) {
+    font-family: "Noto Sans Buginese", "Leelawadee UI", sans-serif;
+  }
+  &:lang(zh) {
+    font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 1.1em;
+  }
+  &:lang(ja) {
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+    font-size: 1.1em;
+  }
+  &:lang(ko) {
+    font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 1.1em;
+  }
+}

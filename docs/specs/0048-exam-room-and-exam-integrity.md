@@ -132,6 +132,10 @@ cheating is harder and is seen while it happens. A person always decides what an
 - UX-004: Giving an exam takes the steps class, time and guard. A guarded exam is preselected on screen.
 - UX-005: Words: `Mode fokus`, `Pengamanan`, `Terkunci`, `Buka kunci`, `Kejadian`, `Kemiripan`. Never `curang` about a
   student; both lists say that they are a reason to talk and no proof.
+- UX-006: A question lies on one sheet on a quiet desk, with its reading on the same sheet. A strip under the bar shows how
+  far the exam is.
+- UX-007: The teacher sees the code beside how many have finished, work, wait or are locked, and can show the code large
+  for a projector.
 
 ## Contract
 
@@ -203,6 +207,9 @@ the table passes 5 GB, moving the bytes to object storage changes only the adapt
   75, made smaller and cut, the search names the right student of 40 and never one for a screen without a mark.
 - AC-009 (FR-020 to FR-022): a picture goes from the bank into a sealed exam; before the start, after handing in, on another
   device and for a classmate it does not exist.
+- AC-010 (FR-023, FR-024): on the live stack an Arabic question reads from the right, a formula is drawn as one, and a
+  picture opens larger, at 360 and 1280 px. Pasted questions keep their marks, and an exam numbered ١ and lettered أ is
+  read like one numbered 1 and lettered A.
 
 ## Open Questions
 

@@ -1,7 +1,7 @@
 import {
   type finishStudentExam,
   listStudentExams,
-  type openStudentExamFile,
+  openStudentExamFile,
   reportStudentPresence,
   saveStudentAnswer,
   startStudentExam,
@@ -10,7 +10,7 @@ import {
   type StudentExamQuestion,
 } from "@cendekia/api-client/exam";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -78,7 +78,7 @@ const kinds = () =>
     .mock.calls.flatMap(([, { events }]) => events.map((e) => e.kind));
 
 /** Seals the questions as the server does (exam/internal/domain/device.go). */
-async function sealFor(page: string) {
+async function sealFor(page: string, content: string) {
   const agree = { name: "ECDH", namedCurve: "P-256" };
   const raw = Uint8Array.from(atob(page), (sign) => sign.charCodeAt(0));
   const mine = await crypto.subtle.generateKey(agree, true, ["deriveBits"]);
@@ -105,7 +105,7 @@ async function sealFor(page: string) {
   const data = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, additionalData: text.encode("e1") },
     key,
-    text.encode(JSON.stringify({ questions, trace: 7 })),
+    text.encode(content),
   );
   return {
     key: toBase64(await crypto.subtle.exportKey("raw", mine.publicKey)),
@@ -113,11 +113,14 @@ async function sealFor(page: string) {
   };
 }
 
-async function enter(guard: StudentExam["guard"] = "focus") {
+async function enter(guard: StudentExam["guard"] = "focus", asked = questions) {
   const running = { ...exam, guard, state: "running" as const };
   vi.mocked(listStudentExams).mockResolvedValue(ok({ items: [{ ...exam, guard }] }));
   vi.mocked(startStudentExam).mockImplementation(async (_, { seal }) =>
-    ok({ exam: running, sealed: await sealFor(seal) }),
+    ok({
+      exam: running,
+      sealed: await sealFor(seal, JSON.stringify({ questions: asked, trace: 7 })),
+    }),
   );
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -261,4 +264,33 @@ it("starts a locked exam only in the locked browser, with its proof", async () =
     ),
   );
   vi.unstubAllGlobals();
+});
+
+it("shows Arabic, a formula and a picture as a pupil reads them", async () => {
+  vi.mocked(openStudentExamFile).mockImplementation(async (_exam, _file, { seal }) =>
+    ok({ mediaType: "image/png", sealed: await sealFor(seal, "a picture") }),
+  );
+  const [reading, essay] = questions;
+  if (!reading || !essay) throw new Error("two questions");
+  await enter("focus", [
+    {
+      ...reading,
+      passage: "",
+      passagePicture: { fileId: "f1", alt: "Peta kebun" },
+      text: "**أين** الكتاب؟",
+      options: [
+        { letter: "A", text: String.raw`\(\frac{1}{2}\)` },
+        { letter: "B", text: "", picture: { fileId: "f2", alt: "Kue dibagi dua" } },
+      ],
+    },
+    essay,
+  ]);
+  expect(await screen.findByRole("button", { name: "Perbesar gambar: Peta kebun" })).toBeVisible();
+  expect(screen.getByText("أين").closest('[lang="ar"]')).not.toBeNull();
+  const [half, cake] = screen.getAllByRole("radio");
+  expect(half?.querySelector("mfrac")).not.toBeNull();
+  if (!cake) throw new Error("two options");
+  expect(await within(cake).findByAltText("Kue dibagi dua")).toBeVisible();
+  // Read ahead together, once each.
+  expect(openStudentExamFile).toHaveBeenCalledTimes(2);
 });

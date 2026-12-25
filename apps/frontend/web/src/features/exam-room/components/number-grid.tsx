@@ -90,3 +90,27 @@ export function NumberLegend({
     </dl>
   );
 }
+
+/** How far the exam is at a glance, one piece per question. The numbers say the same to a screen reader. */
+export function NumberStrip({
+  questions,
+  open,
+  unsure,
+  index,
+}: Pick<Parameters<typeof NumberGrid>[0], "questions" | "open" | "unsure" | "index">) {
+  return (
+    <div aria-hidden className="flex h-1 shrink-0 gap-px bg-card">
+      {questions.map(({ id }, i) => (
+        <span
+          key={id}
+          className={cn(
+            "flex-1 bg-border transition-colors motion-reduce:transition-none",
+            !open.includes(i + 1) && "bg-primary",
+            unsure.includes(id) && "bg-warning",
+            i === index && open.includes(i + 1) && !unsure.includes(id) && "bg-border-strong",
+          )}
+        />
+      ))}
+    </div>
+  );
+}

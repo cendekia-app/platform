@@ -16,6 +16,7 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { DirectoryCard } from "~/components/directory/directory-card";
+import { plainWords } from "~/lib/rich-text";
 
 import { useQuestionList } from "../hooks/use-question-list";
 import { kindName } from "../model/question";
@@ -75,7 +76,9 @@ export function PickSheet({
                         onCheckedChange={(on) => toggle(question, on === true)}
                       />
                       <span className="min-w-0 flex-1 wrap-anywhere">
-                        <span className="line-clamp-3 font-medium">{question.text}</span>
+                        <span className="line-clamp-3 font-medium">
+                          {plainWords(question.text)}
+                        </span>
                         <Tags
                           items={[
                             question.grade,

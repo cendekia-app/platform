@@ -54,7 +54,9 @@ export function TextsView({
               <li key={pupil.studentId} className="flex items-start gap-4 py-4 text-sm">
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <p className="font-medium">{pupil.name}</p>
-                  <p className="max-w-prose wrap-anywhere whitespace-pre-line">{text}</p>
+                  <p dir="auto" className="max-w-prose wrap-anywhere whitespace-pre-line">
+                    {text}
+                  </p>
                 </div>
                 <Input
                   aria-label={m.exm_cell({ number: item.number, name: pupil.name })}

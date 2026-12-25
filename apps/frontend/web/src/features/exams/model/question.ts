@@ -6,7 +6,15 @@ export type Kind = ExamQuestionForm["kind"];
 /** What a pupil reads and its key, without where it belongs. */
 export type Content = Pick<
   ExamQuestionForm,
-  "kind" | "passage" | "text" | "options" | "guide" | "indicator"
+  | "kind"
+  | "passage"
+  | "passagePicture"
+  | "text"
+  | "picture"
+  | "audio"
+  | "options"
+  | "guide"
+  | "indicator"
 >;
 
 type KindRule = {
@@ -52,13 +60,15 @@ export function contentIssue({ kind, text, options }: Content): string | undefin
   if (!lines) return undefined;
   if (options.length < lines.least) return m.exm_issue_few({ count: lines.least });
   if (options.length > lines.most) return m.exm_issue_many({ count: lines.most });
-  if (options.some((option) => !option.text.trim())) return m.exm_issue_blank();
+  if (options.some(({ text, picture }) => !text.trim() && !picture)) return m.exm_issue_blank();
   if (kind === "match") return pairIssue(options);
   if (kind === "statement") return undefined;
   const right = options.filter(({ correct }) => correct).length;
   if (right === 0) return m.exm_issue_key();
   if (kind === "choice" && right > 1) return m.exm_issue_one_key();
-  return repeats(options.map((option) => option.text.trim())) ? m.exm_issue_same() : undefined;
+  return repeats(options.map(({ text, picture }) => `${text.trim()}\n${picture?.fileId ?? ""}`))
+    ? m.exm_issue_same()
+    : undefined;
 }
 
 function pairIssue(options: readonly ExamOption[]) {

@@ -1,4 +1,5 @@
 import {
+  createExamFile,
   createExamPaper,
   createExamQuestions,
   createExamSitting,
@@ -8,6 +9,7 @@ import {
   finalizeExamPaper,
   getExamAnalysis,
   getExamBrowserFile,
+  getExamFile,
   getExamPaper,
   getExamProgress,
   getExamSitting,
@@ -26,6 +28,8 @@ import {
   type ExamArrangement,
   type ExamBrowserFile,
   type ExamExtraTime,
+  type ExamFile,
+  type ExamFileLine,
   type ExamPaper,
   type ExamPaperForm,
   type ExamPaperPage,
@@ -44,7 +48,7 @@ import {
 } from "@cendekia/api-client/exam";
 
 import { json, ok } from "~/api/desk-requests";
-import { fromBase64 } from "~/lib/bytes";
+import { fromBase64, toBase64 } from "~/lib/bytes";
 
 type Ref = { id: string; version: number };
 
@@ -86,6 +90,15 @@ export const examApi = {
     (await ok<ExamQuestionPage>(createExamQuestions({ items }, once(unit, key)))).items,
   saveQuestion: (unit: string, question: Ref, body: ExamQuestionUpdate) =>
     ok<ExamQuestion>(updateExamQuestion(question.id, body, at(unit, question))),
+
+  addFile: async (unit: string, file: Blob) => {
+    const data = toBase64(await file.arrayBuffer());
+    return ok<ExamFileLine>(createExamFile({ data }, json(unit)));
+  },
+  file: async (unit: string, id: string) => {
+    const { data, mediaType } = await ok<ExamFile>(getExamFile(id, json(unit)));
+    return new Blob([fromBase64(data)], { type: mediaType });
+  },
 
   papers: (unit: string, cursor?: string) =>
     ok<ExamPaperPage>(listExamPapers({ limit: 50, ...(cursor ? { cursor } : {}) }, json(unit))),

@@ -57,13 +57,19 @@ export const openNumbers = (
 /** Whether options can be crossed out, which only helps where one or some are picked. */
 export const canStrike = (kind: Kind) => kind === "choice" || kind === "multiple";
 
-/** The sentences of a reading, each with the space and empty lines after it, so together they are the same text. */
-export const sentences = (text: string) =>
-  Array.from(
-    new Intl.Segmenter("id", { granularity: "sentence" }).segment(text),
-    ({ segment }) => segment,
-  ).reduce<string[]>((all, one) => {
-    if (one.trim() || !all.length) all.push(one);
-    else all[all.length - 1] += one;
-    return all;
-  }, []);
+const balanced = (text: string) =>
+  ["**", "__"].every((sign) => text.split(sign).length % 2 === 1) &&
+  text.split("\\(").length === text.split("\\)").length;
+
+/** The sentences of a line with where each starts. A mark or formula that runs over several keeps them together. */
+export function sentences(line: string) {
+  const out: { at: number; text: string }[] = [];
+  for (const { segment, index } of new Intl.Segmenter("id", { granularity: "sentence" }).segment(
+    line,
+  )) {
+    const last = out.at(-1);
+    if (last && (!balanced(last.text) || !segment.trim())) last.text += segment;
+    else out.push({ at: index, text: segment });
+  }
+  return out;
+}

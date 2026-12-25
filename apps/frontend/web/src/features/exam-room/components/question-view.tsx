@@ -1,4 +1,4 @@
-import type { StudentExamQuestion } from "@cendekia/api-client/exam";
+import type { ExamMedia, StudentExamQuestion } from "@cendekia/api-client/exam";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Checkbox } from "@cendekia/ui/components/checkbox";
@@ -10,6 +10,10 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { cn } from "@cendekia/ui/lib/utils";
 import { ArrowCounterClockwiseIcon, TextStrikethroughIcon } from "@phosphor-icons/react";
 import { type ReactNode, useId } from "react";
+
+import { Picture, Sound } from "~/components/questions/files";
+import { Line, Words } from "~/components/questions/words";
+import { plainWords } from "~/lib/rich-text";
 
 import { lineOf, toggle, withLine } from "../model/answer";
 
@@ -26,11 +30,12 @@ type AnswerProps = {
 };
 
 export function QuestionView(props: AnswerProps) {
+  const { text, picture, audio } = props.question;
   return (
     <div className="flex min-w-0 flex-col gap-5 wrap-anywhere">
-      <p className="text-lg leading-relaxed font-medium whitespace-pre-line">
-        {props.question.text}
-      </p>
+      {audio && <Sound media={audio} />}
+      <Words text={text} className="text-lg leading-relaxed font-medium" />
+      {picture && <Picture zoom media={picture} />}
       <Answer {...props} />
     </div>
   );
@@ -51,6 +56,7 @@ function Answer(props: AnswerProps) {
       return (
         <Input
           aria-label={m.exr_answer()}
+          dir="auto"
           autoComplete="off"
           maxLength={500}
           className="h-11 text-base"
@@ -62,6 +68,7 @@ function Answer(props: AnswerProps) {
       return (
         <Textarea
           aria-label={m.exr_answer()}
+          dir="auto"
           maxLength={10_000}
           className="min-h-64 text-base leading-relaxed"
           value={answer}
@@ -75,11 +82,13 @@ function Answer(props: AnswerProps) {
 function Lettered({
   index,
   text,
+  picture,
   picked,
   struck,
 }: {
   index: number;
   text: string;
+  picture?: ExamMedia;
   picked?: boolean;
   struck?: boolean;
 }) {
@@ -93,7 +102,21 @@ function Lettered({
       >
         {letterAt(index)}
       </span>
-      <span className={cn("min-w-0", struck && "text-muted-foreground line-through")}>{text}</span>
+      <span
+        className={cn(
+          "flex min-w-0 flex-col gap-2 wrap-anywhere",
+          struck && "text-muted-foreground line-through",
+        )}
+      >
+        {text && (
+          <span>
+            <Line text={text} />
+          </span>
+        )}
+        {picture && (
+          <Picture media={picture} className={cn("max-h-40 self-start", struck && "opacity-40")} />
+        )}
+      </span>
     </span>
   );
 }
@@ -112,11 +135,12 @@ function Strikable({
 }) {
   const letter = letterAt(index);
   return (
-    <div className="flex items-stretch gap-2">
+    <div className="flex items-stretch gap-1">
       <div className="min-w-0 flex-1">{children}</div>
       {onStrike && (
         <Button
-          className="h-auto min-h-11 w-11 px-0"
+          variant="ghost"
+          className="h-auto min-h-11 w-11 px-0 aria-pressed:shadow-none"
           aria-pressed={struck}
           aria-label={struck ? m.exr_strike_undo({ letter }) : m.exr_strike_one({ letter })}
           onClick={onStrike}
@@ -140,7 +164,7 @@ function OneOf({ question, answer, onAnswer, struck, onStrike }: AnswerProps) {
       value={answer}
       onValueChange={onAnswer}
     >
-      {question.options.map(({ letter, text }, i) => (
+      {question.options.map(({ letter, text, picture }, i) => (
         <Strikable
           key={letter}
           index={i}
@@ -151,6 +175,7 @@ function OneOf({ question, answer, onAnswer, struck, onStrike }: AnswerProps) {
             <Lettered
               index={i}
               text={text}
+              picture={picture}
               picked={answer === letter}
               struck={struck.includes(letter)}
             />
@@ -165,7 +190,7 @@ function SomeOf({ question, answer, onAnswer, struck, onStrike }: AnswerProps) {
   const id = useId();
   return (
     <fieldset aria-label={m.exr_answer()} className="flex min-w-0 flex-col gap-2.5">
-      {question.options.map(({ letter, text }, i) => {
+      {question.options.map(({ letter, text, picture }, i) => {
         const picked = answer.includes(letter);
         return (
           <Strikable
@@ -182,7 +207,11 @@ function SomeOf({ question, answer, onAnswer, struck, onStrike }: AnswerProps) {
               )}
             >
               <span className="min-w-0 flex-1">
-                <Lettered index={i} {...{ text, picked }} struck={struck.includes(letter)} />
+                <Lettered
+                  index={i}
+                  {...{ text, picture, picked }}
+                  struck={struck.includes(letter)}
+                />
               </span>
               <Checkbox
                 id={`${id}${letter}`}
@@ -197,12 +226,19 @@ function SomeOf({ question, answer, onAnswer, struck, onStrike }: AnswerProps) {
   );
 }
 
+const Numbered = ({ number, text }: { number: number; text: string }) => (
+  <span className="text-base">
+    {number}. <Line text={text} />
+  </span>
+);
+
 function Statements({ question: { options }, answer, onAnswer }: AnswerProps) {
   return (
     <ol className="flex flex-col gap-5">
-      {options.map(({ text }, line) => (
-        <li key={text}>
-          <Field label={<span className="text-base">{`${line + 1}. ${text}`}</span>}>
+      {options.map(({ letter, text, picture }, line) => (
+        <li key={letter} className="flex flex-col gap-2">
+          {picture && <Picture zoom media={picture} className="max-h-48" />}
+          <Field label={<Numbered number={line + 1} text={text} />}>
             <ChoiceGroup
               className="grid grid-cols-2"
               value={lineOf(answer, line)}
@@ -229,9 +265,10 @@ function Pairs({ question: { options, matches }, answer, onAnswer }: AnswerProps
         ))}
       </ol>
       <ol className="flex flex-col gap-5">
-        {options.map(({ text }, line) => (
-          <li key={text}>
-            <Field label={<span className="text-base">{`${line + 1}. ${text}`}</span>}>
+        {options.map(({ letter, text, picture }, line) => (
+          <li key={letter} className="flex flex-col gap-2">
+            {picture && <Picture zoom media={picture} className="max-h-48" />}
+            <Field label={<Numbered number={line + 1} text={text} />}>
               <Select
                 className="h-11 text-base"
                 placeholder={m.exr_pick_pair()}
@@ -239,7 +276,7 @@ function Pairs({ question: { options, matches }, answer, onAnswer }: AnswerProps
                 onValueChange={(letter) => onAnswer(withLine(answer, options.length, line, letter))}
                 options={matches.map((match, i) => ({
                   value: letterAt(i),
-                  label: `${letterAt(i)}. ${match}`,
+                  label: `${letterAt(i)}. ${plainWords(match)}`,
                 }))}
               />
             </Field>

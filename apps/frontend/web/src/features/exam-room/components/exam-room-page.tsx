@@ -9,9 +9,10 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { studentExamsQuery } from "~/api/student-exams";
+import { filesOf, QuestionFiles } from "~/components/questions/files";
 import { type ExamDraft, readExamDraft } from "~/lib/exam-drafts";
 
-import type { OpenRoom } from "../hooks/room-api";
+import { openFile, type OpenRoom } from "../hooks/room-api";
 import { BackToPortal } from "./back-to-portal";
 import { ExamDoor } from "./exam-door";
 import { ExamFrame } from "./exam-frame";
@@ -34,16 +35,22 @@ export function ExamRoomPage({ child, id }: { child: string; id: string }) {
   }
   if (exam && room && exam.state === "running")
     return (
-      <ExamRoom
-        child={child}
-        exam={exam}
-        questions={room.questions}
-        trace={room.trace}
-        draft={room.draft}
-        deadline={query.dataUpdatedAt + exam.secondsLeft * 1000}
-        onLook={() => void query.refetch()}
-        onFinished={(next) => void replace(next)}
-      />
+      <QuestionFiles
+        scope={id}
+        load={(file) => openFile(child, id, file)}
+        ahead={filesOf(room.questions)}
+      >
+        <ExamRoom
+          child={child}
+          exam={exam}
+          questions={room.questions}
+          trace={room.trace}
+          draft={room.draft}
+          deadline={query.dataUpdatedAt + exam.secondsLeft * 1000}
+          onLook={() => void query.refetch()}
+          onFinished={(next) => void replace(next)}
+        />
+      </QuestionFiles>
     );
   return (
     <ExamFrame>

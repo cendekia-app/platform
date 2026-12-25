@@ -38,7 +38,8 @@ export function QuestionPane({
   onMove: (step: 1 | -1) => void;
 }) {
   const [striking, setStriking] = useState(false);
-  const { id, kind, passage, options } = question;
+  const { id, kind, passage, passagePicture, options } = question;
+  const reading = passage || passagePicture;
   const unsure = work.unsure.includes(id);
   const answer = work.answers[id] ?? "";
   function press(event: KeyboardEvent) {
@@ -56,30 +57,41 @@ export function QuestionPane({
     }
   }
   return (
-    <div className={cn("grid min-h-0 flex-1 max-md:content-start", passage && "md:grid-cols-2")}>
-      {passage && (
-        <Passage
-          {...{ size }}
-          text={passage}
-          marked={work.marked[id] ?? []}
-          onMark={(sentence) => work.mark(id, sentence)}
-        />
+    <div
+      className={cn(
+        "flex min-h-0 flex-1 flex-col max-md:bg-card md:p-6",
+        !reading && "md:overflow-y-auto",
       )}
-      {/* Only listens for shortcuts; every one of them has a button or an option as well. */}
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
-      <section
-        aria-labelledby="exam-question"
-        className="min-w-0 px-4 pb-8 md:overflow-y-auto lg:px-6"
-        onKeyDown={press}
+    >
+      <div
+        className={cn(
+          "mx-auto w-full max-w-3xl bg-card md:shrink-0 md:rounded-xl md:shadow-card",
+          reading && "md:grid md:min-h-0 md:max-w-6xl md:flex-1 md:grid-cols-2 md:overflow-hidden",
+        )}
       >
-        <div className={cn("mx-auto w-full", !passage && "max-w-3xl")}>
-          <div className="mb-4 flex min-h-14 flex-wrap items-center justify-between gap-x-3 border-b py-2">
+        {reading && (
+          <Passage
+            {...{ size }}
+            text={passage}
+            picture={passagePicture}
+            marked={work.marked[id] ?? []}
+            onMark={(sentence) => work.mark(id, sentence)}
+          />
+        )}
+        {/* Only listens for shortcuts; every one of them has a button or an option as well. */}
+        {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+        <section
+          aria-labelledby="exam-question"
+          className={cn("min-w-0 px-4 pb-8 md:px-6 lg:px-8", reading && "md:overflow-y-auto")}
+          onKeyDown={press}
+        >
+          <div className="mb-5 flex min-h-16 flex-wrap items-center justify-between gap-x-3 border-b py-3">
             <div className="min-w-0 flex-1 basis-40">
               <h2
                 id="exam-question"
                 ref={focus}
                 tabIndex={-1}
-                className="text-sm font-semibold outline-none"
+                className="text-lg font-semibold outline-none"
               >
                 {m.exr_question_of({ number, total })}
               </h2>
@@ -89,7 +101,7 @@ export function QuestionPane({
               {canStrike(kind) && (
                 <Button
                   variant="ghost"
-                  className="min-h-11"
+                  className="min-h-11 aria-pressed:shadow-none"
                   aria-pressed={striking}
                   onClick={() => setStriking(!striking)}
                 >
@@ -99,7 +111,7 @@ export function QuestionPane({
               )}
               <Button
                 variant="ghost"
-                className={cn("min-h-11", unsure && "bg-warning-soft text-warning-ink")}
+                className="min-h-11 aria-pressed:bg-warning-soft aria-pressed:text-warning-ink aria-pressed:shadow-none"
                 aria-pressed={unsure}
                 onClick={() => work.doubt(id)}
               >
@@ -115,8 +127,8 @@ export function QuestionPane({
               onStrike={striking ? (letter) => work.strike(id, letter) : undefined}
             />
           </fieldset>
-        </div>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

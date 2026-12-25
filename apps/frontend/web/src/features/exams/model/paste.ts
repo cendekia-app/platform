@@ -11,6 +11,23 @@ const label = /^\s*(kunci(?: jawaban)?|jawaban|pembahasan|indikator)\s*:\s*(.*)$
 /** Short options often share a line: "A. 2    B. 4    C. 6". */
 const sameLine = /(?:\t+|\s{2,})(?=[A-Fa-f]\s*[.)]\s*\S)/;
 
+const arabicLetters = ["أ", "ب", "ج", "د", "ه", "و"];
+const arabicOption = /(^|\t|\s{2,})\s*(أ|ا|ب|ج|د|هـ?|و)\s*[.)](?=\s*\S)/g;
+const latinLetter = (sign: string) =>
+  "ABCDEF".charAt(arabicLetters.indexOf(sign === "ا" ? "أ" : sign.charAt(0)));
+
+/** Numbers and letters of an Arabic exam (١. and أ.) in the form the rest reads; its words stay as they are. */
+const withLatinNumbers = (line: string) =>
+  line
+    .replace(/^\s*[٠-٩]{1,3}(?=\s*[.)])/, (digits) =>
+      digits.trim().replace(/./g, (digit) => String(digit.charCodeAt(0) - 0x0660)),
+    )
+    .replace(arabicOption, (_, gap: string, sign: string) => `${gap}${latinLetter(sign)}.`)
+    .replace(
+      /^(\s*(?:kunci(?: jawaban)?|jawaban)\s*:\s*)(أ|ا|ب|ج|د|هـ?|و)\s*$/i,
+      (_, name: string, sign: string) => name + latinLetter(sign),
+    );
+
 type Part = "text" | "option" | "key" | "guide" | "indicator";
 type Reading = {
   number: number;
@@ -44,7 +61,8 @@ const partOf = (word: string): Part => {
  */
 export function readQuestions(pasted: string): Pasted[] {
   const found: Reading[] = [];
-  for (const line of pasted.replaceAll("\r", "").replaceAll("\u00A0", " ").split("\n")) {
+  for (const raw of pasted.replaceAll("\r", "").replaceAll("\u00A0", " ").split("\n")) {
+    const line = withLatinNumbers(raw);
     const last = found.at(-1);
     const next = start.exec(line);
     if (next && (!last || Number(next[1]) === last.number + 1)) {
