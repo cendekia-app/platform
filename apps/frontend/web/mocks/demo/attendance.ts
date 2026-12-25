@@ -32,8 +32,9 @@ function roll(id: string, count: number): Pupil[] {
 function typical(pupils: readonly Pupil[], seed: string): Mark[] {
   const random = createRandom(7).fork(seed);
   return pupils.map(({ id }) => {
-    const roll = random.next();
-    const status = roll < 0.92 ? "hadir" : roll < 0.96 ? "sakit" : roll < 0.985 ? "izin" : "alpa";
+    const chance = random.next();
+    const status =
+      chance < 0.92 ? "hadir" : chance < 0.96 ? "sakit" : chance < 0.985 ? "izin" : "alpa";
     return { studentId: id, status, late: status === "hadir" && random.next() < 0.04 };
   });
 }

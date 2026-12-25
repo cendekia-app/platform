@@ -34,6 +34,18 @@ type Evidence = ConsentDecision["evidence"];
 const oldestDays = 30;
 const largestPhoto = 20 * 1024 * 1024;
 
+/** A withdrawal answers the consent it ends, so it keeps that consent's notice and authority. */
+const groundsOf = (ended: Answer["decision"]) => ({
+  noticeId: ended?.noticeId,
+  authorityId: ended?.authorityId,
+});
+
+/** The first day that can be entered: a month ago, and for a withdrawal never before the consent it ends. */
+function earliest(today: Date, ended: Answer["decision"]) {
+  const monthAgo = formatIsoDate(new Date(today.getTime() - oldestDays * 86_400_000));
+  return ended && ended.decidedOn > monthAgo ? ended.decidedOn : monthAgo;
+}
+
 /** One guardian's answer to one purpose: what stands now and, for the office, the form to record the next one. */
 export function ConsentSheet({
   unit,
@@ -54,9 +66,9 @@ export function ConsentSheet({
   const step = nextStep(guardian, answer);
   const withdraw = step === "withdraw";
   const notice = useQuery({ ...noticeQuery(unit), enabled: canRecord && step === "ask" });
-  // A withdrawal answers the consent it ends, so it keeps that consent's notice and authority.
-  const noticeId = withdraw ? decision?.noticeId : notice.data?.id;
-  const authorityId = withdraw ? decision?.authorityId : guardian.authorityId;
+  const { noticeId, authorityId } = withdraw
+    ? groundsOf(decision)
+    : { noticeId: notice.data?.id, authorityId: guardian.authorityId };
   const open = canRecord && (withdraw || step === "ask") && Boolean(noticeId && authorityId);
 
   const [today] = useState(() => new Date());
@@ -97,9 +109,6 @@ export function ConsentSheet({
     save.reset();
     setKey(crypto.randomUUID());
   };
-  const monthAgo = formatIsoDate(new Date(today.getTime() - oldestDays * 86_400_000));
-  const first =
-    withdraw && decision && decision.decidedOn > monthAgo ? decision.decidedOn : monthAgo;
 
   return (
     <Dialog open onOpenChange={(visible) => !visible && !save.isPending && onClose(false)}>
@@ -109,34 +118,7 @@ export function ConsentSheet({
         </DialogHeader>
         <DialogBody className="flex flex-col gap-6">
           <p className="text-sm wrap-anywhere text-muted-foreground">{purpose.description}</p>
-          <FactGrid
-            className="@lg:grid-cols-1"
-            items={[
-              { label: m.privacy_subject_student(), value: student.name },
-              { label: m.privacy_subject_guardian(), value: guardian.name },
-              {
-                label: m.privacy_answer(),
-                value: <AnswerBadge answer={answer} />,
-              },
-              ...(decision
-                ? [
-                    {
-                      label: m.privacy_date(),
-                      value: formatDate(new Date(decision.decidedOn)),
-                    },
-                    { label: m.privacy_evidence(), value: evidences[decision.evidence]() },
-                  ]
-                : []),
-              ...(notice.data
-                ? [
-                    {
-                      label: m.privacy_notice(),
-                      value: m.privacy_notice_short({ version: notice.data.version }),
-                    },
-                  ]
-                : []),
-            ]}
-          />
+          <Facts student={student} guardian={guardian} answer={answer} notice={notice.data} />
           {canRecord && <Blocked step={step} noticeError={notice.error} />}
           {open && (
             <form
@@ -157,83 +139,181 @@ export function ConsentSheet({
                 <h3 className="font-semibold">
                   {withdraw ? m.privacy_record_withdrawal() : m.privacy_record_answer()}
                 </h3>
-                {!withdraw && (
-                  <Field label={m.privacy_answer()} error={errors.decision}>
-                    <ChoiceGroup name="decision" required onValueChange={changed}>
-                      <ChoiceItem value="given">{m.privacy_consent_give()}</ChoiceItem>
-                      <ChoiceItem value="refused">{m.privacy_consent_refuse()}</ChoiceItem>
-                    </ChoiceGroup>
-                  </Field>
-                )}
-                <Field label={m.privacy_date()} error={errors.day}>
-                  <DatePicker
-                    name="day"
-                    required
-                    defaultValue={formatIsoDate(today)}
-                    min={first}
-                    max={formatIsoDate(today)}
-                  />
-                </Field>
-                <Field label={m.privacy_evidence()}>
-                  <ChoiceGroup
-                    value={evidence}
-                    onValueChange={(value) => {
-                      setEvidence(value as Evidence);
-                      changed();
-                    }}
-                  >
-                    <ChoiceItem value="signed_form">{evidences.signed_form()}</ChoiceItem>
-                    <ChoiceItem value="witnessed_in_person">
-                      {evidences.witnessed_in_person()}
-                    </ChoiceItem>
-                  </ChoiceGroup>
-                </Field>
-                {evidence === "signed_form" && (
-                  <Field
-                    label={m.privacy_photo()}
-                    error={needsPhoto ? m.privacy_photo_needed() : undefined}
-                  >
-                    <FileDrop
-                      multiple={false}
-                      files={photos}
-                      onFiles={(files) => {
-                        setPhotos(files);
-                        changed();
-                      }}
-                      accept="image/jpeg,image/png"
-                      hint={m.privacy_photo_hint()}
-                      maxBytes={largestPhoto}
-                      disabled={save.isPending}
-                    />
-                  </Field>
-                )}
+                <AnswerFields
+                  withdraw={withdraw}
+                  errors={errors}
+                  first={earliest(today, withdraw ? decision : undefined)}
+                  today={formatIsoDate(today)}
+                  evidence={evidence}
+                  onEvidence={setEvidence}
+                  photos={photos}
+                  onPhotos={setPhotos}
+                  photoError={needsPhoto ? m.privacy_photo_needed() : undefined}
+                  disabled={save.isPending}
+                  onChanged={changed}
+                />
               </fieldset>
             </form>
           )}
-          {save.error && (
-            <p role="alert" className="text-sm text-destructive-ink">
-              {save.error instanceof FormError ? save.error.message : errorMessage(save.error)}
-            </p>
-          )}
+          {save.error && <Refusal error={save.error} />}
         </DialogBody>
         {open && (
           <DialogFooter>
-            <Button variant="ghost" disabled={save.isPending} onClick={() => onClose(false)}>
-              {m.period_cancel()}
-            </Button>
-            <Button
-              className="sm:ml-auto"
-              type="submit"
-              form="privacy-consent"
-              variant={withdraw ? "danger" : "primary"}
-              loading={save.isPending}
-            >
-              {withdraw ? m.privacy_save_withdrawal() : m.privacy_save_answer()}
-            </Button>
+            <Buttons withdraw={withdraw} busy={save.isPending} onCancel={() => onClose(false)} />
           </DialogFooter>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Facts({
+  student,
+  guardian,
+  answer,
+  notice,
+}: {
+  student: Found;
+  guardian: Guardian;
+  answer: Answer;
+  notice: { version: number } | undefined;
+}) {
+  const { decision } = answer;
+  return (
+    <FactGrid
+      className="@lg:grid-cols-1"
+      items={[
+        { label: m.privacy_subject_student(), value: student.name },
+        { label: m.privacy_subject_guardian(), value: guardian.name },
+        {
+          label: m.privacy_answer(),
+          value: <AnswerBadge answer={answer} />,
+        },
+        ...(decision
+          ? [
+              {
+                label: m.privacy_date(),
+                value: formatDate(new Date(decision.decidedOn)),
+              },
+              { label: m.privacy_evidence(), value: evidences[decision.evidence]() },
+            ]
+          : []),
+        ...(notice
+          ? [
+              {
+                label: m.privacy_notice(),
+                value: m.privacy_notice_short({ version: notice.version }),
+              },
+            ]
+          : []),
+      ]}
+    />
+  );
+}
+
+/** What the office fills in: the answer itself, its date and the proof of it. */
+function AnswerFields({
+  withdraw,
+  errors,
+  first,
+  today,
+  evidence,
+  onEvidence,
+  photos,
+  onPhotos,
+  photoError,
+  disabled,
+  onChanged,
+}: {
+  withdraw: boolean;
+  errors: ReturnType<typeof useFormCheck>["errors"];
+  first: string;
+  today: string;
+  evidence: Evidence;
+  onEvidence: (evidence: Evidence) => void;
+  photos: File[];
+  onPhotos: (photos: File[]) => void;
+  photoError: string | undefined;
+  disabled: boolean;
+  onChanged: () => void;
+}) {
+  return (
+    <>
+      {!withdraw && (
+        <Field label={m.privacy_answer()} error={errors.decision}>
+          <ChoiceGroup name="decision" required onValueChange={onChanged}>
+            <ChoiceItem value="given">{m.privacy_consent_give()}</ChoiceItem>
+            <ChoiceItem value="refused">{m.privacy_consent_refuse()}</ChoiceItem>
+          </ChoiceGroup>
+        </Field>
+      )}
+      <Field label={m.privacy_date()} error={errors.day}>
+        <DatePicker name="day" required defaultValue={today} min={first} max={today} />
+      </Field>
+      <Field label={m.privacy_evidence()}>
+        <ChoiceGroup
+          value={evidence}
+          onValueChange={(value) => {
+            onEvidence(value as Evidence);
+            onChanged();
+          }}
+        >
+          <ChoiceItem value="signed_form">{evidences.signed_form()}</ChoiceItem>
+          <ChoiceItem value="witnessed_in_person">{evidences.witnessed_in_person()}</ChoiceItem>
+        </ChoiceGroup>
+      </Field>
+      {evidence === "signed_form" && (
+        <Field label={m.privacy_photo()} error={photoError}>
+          <FileDrop
+            multiple={false}
+            files={photos}
+            onFiles={(files) => {
+              onPhotos(files);
+              onChanged();
+            }}
+            accept="image/jpeg,image/png"
+            hint={m.privacy_photo_hint()}
+            maxBytes={largestPhoto}
+            disabled={disabled}
+          />
+        </Field>
+      )}
+    </>
+  );
+}
+
+function Refusal({ error }: { error: Error }) {
+  return (
+    <p role="alert" className="text-sm text-destructive-ink">
+      {error instanceof FormError ? error.message : errorMessage(error)}
+    </p>
+  );
+}
+
+function Buttons({
+  withdraw,
+  busy,
+  onCancel,
+}: {
+  withdraw: boolean;
+  busy: boolean;
+  onCancel: () => void;
+}) {
+  return (
+    <>
+      <Button variant="ghost" disabled={busy} onClick={onCancel}>
+        {m.period_cancel()}
+      </Button>
+      <Button
+        className="sm:ml-auto"
+        type="submit"
+        form="privacy-consent"
+        variant={withdraw ? "danger" : "primary"}
+        loading={busy}
+      >
+        {withdraw ? m.privacy_save_withdrawal() : m.privacy_save_answer()}
+      </Button>
+    </>
   );
 }
 

@@ -91,13 +91,15 @@ function Door({ children }: { children: ReactNode }) {
   );
 }
 
+const refused = (error: unknown) => error instanceof ApiError && error.status === 403;
+
 /** Whether the person is console staff: only an operation of the console can say so. */
 async function isMember() {
   try {
     await listFoundations({ limit: 1 }, readOptions);
     return true;
   } catch (error) {
-    if (error instanceof ApiError && error.status === 403) return false;
+    if (refused(error)) return false;
     throw error;
   }
 }
@@ -115,8 +117,7 @@ function useStanding() {
     queryFn: isMember,
     enabled: verified,
   });
-  const inactive = me.error instanceof ApiError && me.error.status === 403;
-  if (inactive || account?.status === "deactivated") return { is: "inactive" } as const;
+  if (refused(me.error) || account?.status === "deactivated") return { is: "inactive" } as const;
   const failed = [me, member].find((query) => query.isError);
   if (failed) return { is: "unknown", retry: () => void failed.refetch() } as const;
   if (me.isPending) return { is: "checking" } as const;
@@ -182,26 +183,25 @@ function Staff({ children }: { children: ReactNode }) {
           {leave}
         </Entry>
       );
-    case "unverified":
-      // A second step set up during this session, or skipped, only counts after signing in with it.
-      if (user?.twoFactorEnabled)
-        return (
-          <Entry title={m.console_unverified()} description={m.console_unverified_hint()}>
-            <Button variant="primary" onClick={account.leave}>
-              {m.console_sign_in_again()}
-            </Button>
-          </Entry>
-        );
-      return (
-        <Entry title={m.console_second_step()} description={m.console_second_step_hint()}>
-          <Button variant="primary" onClick={account.manage}>
-            {m.console_second_step_go()}
-          </Button>
-          <Button loading={standing.busy} onClick={standing.retry}>
-            {m.console_check_again()}
-          </Button>
-          {quietLeave}
-        </Entry>
-      );
   }
+  // A second step set up during this session, or skipped, only counts after signing in with it.
+  if (user?.twoFactorEnabled)
+    return (
+      <Entry title={m.console_unverified()} description={m.console_unverified_hint()}>
+        <Button variant="primary" onClick={account.leave}>
+          {m.console_sign_in_again()}
+        </Button>
+      </Entry>
+    );
+  return (
+    <Entry title={m.console_second_step()} description={m.console_second_step_hint()}>
+      <Button variant="primary" onClick={account.manage}>
+        {m.console_second_step_go()}
+      </Button>
+      <Button loading={standing.busy} onClick={standing.retry}>
+        {m.console_check_again()}
+      </Button>
+      {quietLeave}
+    </Entry>
+  );
 }

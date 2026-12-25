@@ -107,7 +107,7 @@ function Register({
           actions={
             <Actions
               data={data}
-              canCorrect={data.editable && !!data.accepted && can.correct && !register.editing}
+              canCorrect={data.editable && allowed && !register.editing}
               onCorrect={register.correct}
               onFill={
                 firstEntry && open > 0 && !register.locked
@@ -153,6 +153,7 @@ function Actions({
   onFill,
 }: {
   data: RegisterPreview;
+  /** Read only once the class was sent. */
   canCorrect: boolean;
   onCorrect: () => void;
   onFill?: () => void;

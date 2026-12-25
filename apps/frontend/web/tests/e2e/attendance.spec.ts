@@ -62,22 +62,21 @@ for (const width of [360, 1280]) {
     await page.goto("/attendance/students?persona=homeroom_teacher&unit=" + unit);
     const main = page.getByRole("main");
     await main.getByRole("button", { name: "Tandai sisanya hadir" }).click();
-    const keys: string[] = [];
+    const keys: (string | null)[] = [];
+    await page.exposeFunction("keepKey", (key: string | null) => keys.push(key));
     await page.evaluate(() => {
+      const { keepKey } = window as unknown as { keepKey: (key: string | null) => void };
       const real = window.fetch;
       let dropped = false;
       window.fetch = (input, init) => {
         const request = new Request(input, init);
         if (request.method !== "POST" || !request.url.includes("/registers"))
           return real(input, init);
-        console.info("presence-key", request.headers.get("Idempotency-Key"));
+        keepKey(request.headers.get("Idempotency-Key"));
         if (dropped) return real(input, init);
         dropped = true;
         return Promise.reject(new TypeError("Failed to fetch"));
       };
-    });
-    page.on("console", (message) => {
-      if (message.text().startsWith("presence-key")) keys.push(message.text());
     });
     await main.getByRole("button", { name: "Kirim presensi" }).click();
     await expect(main.getByText(/tidak akan tercatat dua kali/)).toBeVisible();
@@ -86,6 +85,7 @@ for (const width of [360, 1280]) {
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await expect(main.getByText(/^Terkirim /)).toBeVisible();
     expect(keys).toHaveLength(2);
+    expect(keys[0]).toBeTruthy();
     expect(new Set(keys).size).toBe(1);
   });
 

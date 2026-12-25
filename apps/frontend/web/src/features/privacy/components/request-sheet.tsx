@@ -39,6 +39,7 @@ import {
   subjectKinds,
 } from "../model/requests";
 
+type Closing = "complete" | "refuse";
 const wib = (at: string) => `${formatDateTime(new Date(at))} WIB`;
 
 /** One request in full, with the only steps it can take next. */
@@ -56,7 +57,7 @@ export function RequestSheet({
   onClose: () => void;
 }) {
   const cache = useQueryClient();
-  const [closing, setClosing] = useState<"complete" | "refuse">();
+  const [closing, setClosing] = useState<Closing>();
   const { errors, check, clear } = useFormCheck();
   const query = useQuery({
     queryKey: ["privacy-request", unit, id],
@@ -132,48 +133,69 @@ export function RequestSheet({
         </SheetBody>
         {row && isOpen(row) && (can.workRequest || can.refuseRequest) && (
           <SheetFooter>
-            {closing ? (
-              <>
-                <Button variant="ghost" disabled={busy} onClick={() => setClosing(undefined)}>
-                  {m.period_cancel()}
-                </Button>
-                <Button
-                  className="sm:ml-auto"
-                  type="submit"
-                  form="privacy-close"
-                  variant={closing === "refuse" ? "danger" : "primary"}
-                  loading={busy}
-                >
-                  {closing === "refuse" ? m.privacy_refuse() : m.privacy_complete()}
-                </Button>
-              </>
-            ) : (
-              <>
-                {can.refuseRequest && (
-                  <Button variant="ghost" disabled={busy} onClick={() => setClosing("refuse")}>
-                    {m.privacy_refuse()}
-                  </Button>
-                )}
-                {can.workRequest && (
-                  <Button
-                    className="sm:ml-auto"
-                    variant="primary"
-                    loading={busy}
-                    onClick={() =>
-                      row.status === "received"
-                        ? move.mutate({ to: "start" })
-                        : setClosing("complete")
-                    }
-                  >
-                    {row.status === "received" ? m.privacy_start() : m.privacy_complete()}
-                  </Button>
-                )}
-              </>
-            )}
+            <Steps
+              received={row.status === "received"}
+              can={can}
+              busy={busy}
+              closing={closing}
+              onClosing={setClosing}
+              onStart={() => move.mutate({ to: "start" })}
+            />
           </SheetFooter>
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+function Steps({
+  received,
+  can,
+  busy,
+  closing,
+  onClosing,
+  onStart,
+}: {
+  received: boolean;
+  can: Access;
+  busy: boolean;
+  closing: Closing | undefined;
+  onClosing: (closing?: Closing) => void;
+  onStart: () => void;
+}) {
+  return closing ? (
+    <>
+      <Button variant="ghost" disabled={busy} onClick={() => onClosing(undefined)}>
+        {m.period_cancel()}
+      </Button>
+      <Button
+        className="sm:ml-auto"
+        type="submit"
+        form="privacy-close"
+        variant={closing === "refuse" ? "danger" : "primary"}
+        loading={busy}
+      >
+        {closing === "refuse" ? m.privacy_refuse() : m.privacy_complete()}
+      </Button>
+    </>
+  ) : (
+    <>
+      {can.refuseRequest && (
+        <Button variant="ghost" disabled={busy} onClick={() => onClosing("refuse")}>
+          {m.privacy_refuse()}
+        </Button>
+      )}
+      {can.workRequest && (
+        <Button
+          className="sm:ml-auto"
+          variant="primary"
+          loading={busy}
+          onClick={() => (received ? onStart() : onClosing("complete"))}
+        >
+          {received ? m.privacy_start() : m.privacy_complete()}
+        </Button>
+      )}
+    </>
   );
 }
 
