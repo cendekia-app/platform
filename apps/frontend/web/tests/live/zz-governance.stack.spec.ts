@@ -5,6 +5,9 @@ import { asRole, type Role, school } from "./stack";
 const policies = "/foundation-org/policies";
 const audits = "/foundation-org/audit";
 
+/** A day of the calendar is named in full: "1 Desember 2026". */
+const dayName = (day: number) => new RegExp(`(^|\\s)${day} \\p{L}+ \\d{4}$`, "u");
+
 async function as(browser: Browser, role: Role, unit: string | undefined, width: number) {
   const page: Page = await asRole(browser, role, { width });
   page.setDefaultTimeout(15_000);
@@ -29,8 +32,7 @@ async function as(browser: Browser, role: Role, unit: string | undefined, width:
     day: async (label: string, day: number) => {
       await dialog.getByLabel(label, { exact: true }).click();
       await page
-        .getByRole("gridcell", { name: String(day), exact: true })
-        .getByRole("button")
+        .getByRole("button", { name: dayName(day) })
         .first()
         .click();
     },
@@ -127,8 +129,7 @@ for (const width of [360, 1280]) {
     await office.dialog.getByLabel("Batas perbaikan").click();
     await office.page.getByRole("button", { name: "Bulan berikutnya" }).click();
     await office.page
-      .getByRole("gridcell", { name: "15", exact: true })
-      .getByRole("button")
+      .getByRole("button", { name: dayName(15) })
       .first()
       .click();
     await office.dialog.getByRole("button", { name: "Lanjut" }).click();
