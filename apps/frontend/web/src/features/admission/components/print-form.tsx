@@ -29,8 +29,10 @@ type Line = {
 };
 
 const Box = ({ ticked = false }: { ticked?: boolean }) => (
-  <span className="mr-1.5 inline-grid size-[3.4mm] shrink-0 place-items-center border border-current align-[-0.4mm] text-[8pt] leading-none">
-    {ticked && "✓"}
+  <span className="relative mr-1.5 inline-block size-[3.4mm] shrink-0 border border-current align-[-0.4mm]">
+    {ticked && (
+      <span className="absolute inset-0 grid place-items-center text-[8pt] leading-none">✓</span>
+    )}
   </span>
 );
 
@@ -38,9 +40,10 @@ const Box = ({ ticked = false }: { ticked?: boolean }) => (
 const mostBoxes = 8;
 
 const linesOf = (lines: readonly Line[], filled: boolean) => (
-  <dl className="grid grid-cols-[60mm_1fr] gap-x-4">
+  <dl>
     {lines.map(({ key, label, value, choices = [], tall }) => (
-      <div key={key} className="contents break-inside-avoid">
+      // A grid of its own, so a page never ends inside a question.
+      <div key={key} className="grid break-inside-avoid grid-cols-[60mm_1fr] gap-x-4">
         <dt className="pt-2">{label}</dt>
         <dd
           className={cn(
@@ -140,7 +143,7 @@ function formBody(
   school: string,
   wave: Asked,
   sections: readonly FormSection[],
-  row?: Pick<Application, "child" | "guardian" | "seen">,
+  row?: Pick<Application, "child" | "guardian" | "seen" | "agreements">,
 ) {
   const filled = !!row;
   const child = row?.child;
@@ -198,16 +201,21 @@ function formBody(
           </h2>
           {sectionsOf(sections, true, filled)}
           {papersOf(m.adm_sheet_papers_later(), wave.laterDocuments, own, row?.seen ?? [])}
-          {statements.map(({ title, text }) => (
-            <section key={title}>
-              {heading(title)}
-              <p className="mt-2 whitespace-pre-line">{text}</p>
-              <p className="mt-2">
-                <Box />
-                {m.apply_statement_agree()}
-              </p>
-            </section>
-          ))}
+          {statements.map(({ title, text }, at) => {
+            const agreed = row?.agreements.find(({ statement }) => statement === at + 1);
+            return (
+              <section key={title}>
+                {heading(title)}
+                <p className="mt-2 whitespace-pre-line">{text}</p>
+                <p className="mt-2">
+                  <Box ticked={!!agreed} />
+                  {agreed
+                    ? m.apply_statement_agreed_on({ date: day(agreed.by.at) })
+                    : m.apply_statement_agree()}
+                </p>
+              </section>
+            );
+          })}
           {signature()}
         </>
       )}
