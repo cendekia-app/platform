@@ -26,6 +26,8 @@ func allowsFeeAccount(src Source, k Kind) bool {
 		return slices.Contains([]Kind{KindFeeCash, KindFeeBank, KindContributionCash, KindContributionBank}, k)
 	case SourceFeeRefund:
 		return false
+	case SourcePocketDeposit, SourcePocketPayout, SourcePocketSale, SourcePocketRefund, SourceStallPayment, SourcePocketTransfer:
+		return slices.Contains([]Kind{KindPocketMoney, KindCustodyCash, KindBank, KindPayableRecipient}, k)
 	case SourceReversal:
 		return true
 	}
@@ -35,7 +37,7 @@ func nonFeeAccount(k Kind) bool {
 	switch k {
 	case KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient:
 		return true
-	case KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindContributionIncome, KindContributionCash, KindContributionBank, KindOpeningBalance, KindFeeUnallocated:
+	case KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindContributionIncome, KindContributionCash, KindContributionBank, KindOpeningBalance, KindFeeUnallocated, KindPocketMoney:
 		return false
 	}
 	return false
