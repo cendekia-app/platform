@@ -1,0 +1,291 @@
+# Generated from the Go code by `api openapi`. Do not edit.
+components:
+  schemas:
+    ProblemDetail:
+      additionalProperties: false
+      description: Why one request field was rejected, and where it is.
+      properties:
+        location:
+          examples:
+            - body.lines[0].amount
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        message:
+          examples:
+            - expected number >= 1
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - message
+      type: object
+    ProblemDetails:
+      additionalProperties: false
+      description: "An RFC 9457 problem: what went wrong, for the user (title) and for the developer (detail)."
+      properties:
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
+    UnitAttendance:
+      additionalProperties: false
+      properties:
+        counted:
+          description: Pupils in the registers of that day.
+          format: int64
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        day:
+          description: Last day with a register.
+          format: date
+          maxLength: 10
+          type: string
+        present:
+          format: int64
+          maximum: 1000000
+          minimum: 0
+          type: integer
+      required:
+        - day
+        - present
+        - counted
+      type: object
+    UnitFees:
+      additionalProperties: false
+      properties:
+        billed:
+          description: This month.
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        received:
+          description: This month, for bills of any month.
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        unpaid:
+          description: All bills.
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+      required:
+        - billed
+        - received
+        - unpaid
+      type: object
+    UnitPulse:
+      additionalProperties: false
+      properties:
+        attendance:
+          $ref: "#/components/schemas/UnitAttendance"
+          description: Absent without a register in the last two weeks.
+        fees:
+          $ref: "#/components/schemas/UnitFees"
+          description: Absent when the unit bills no fees here.
+        level:
+          maxLength: 20
+          pattern: ^[a-z_]+$
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        pupils:
+          format: int64
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        savings:
+          description: What the unit holds for pupils. Absent when it keeps no savings.
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        staff:
+          format: int64
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+        unlockedSince:
+          description: First day before today whose cash is not closed.
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - unitId
+        - name
+        - level
+        - pupils
+        - staff
+      type: object
+    UnitsOverview:
+      additionalProperties: false
+      properties:
+        month:
+          description: First day of the month the fees cover.
+          format: date
+          maxLength: 10
+          type: string
+        today:
+          format: date
+          maxLength: 10
+          type: string
+        units:
+          items:
+            $ref: "#/components/schemas/UnitPulse"
+          maxItems: 200
+          type: array
+      required:
+        - today
+        - month
+        - units
+      type: object
+  securitySchemes:
+    clerk:
+      bearerFormat: JWT
+      description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
+      scheme: bearer
+      type: http
+info:
+  description: A foundation's units side by side.
+  title: Cendekia Consolidation API
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /foundation/overview:
+    get:
+      description: "Totals only. Units that are not in the view of their foundation are left out. Problems: consolidation-unavailable."
+      operationId: getFoundationOverview
+      parameters:
+        - description: Foundation whose permitted units are read.
+          in: header
+          name: X-Foundation-ID
+          required: true
+          schema:
+            description: Foundation whose permitted units are read.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitsOverview"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read every unit of a foundation today
+      tags:
+        - consolidation
+      x-permission: consolidation.overview.read
+      x-scope: foundation
+servers:
+  - url: /api/v1/consolidation
+tags:
+  - description: The view of a foundation.
+    name: consolidation

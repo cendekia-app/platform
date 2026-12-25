@@ -52,6 +52,8 @@ type Session interface {
 	Latest(context.Context, value.ID, value.Date) (*d.Revision, error)
 	OnDay(context.Context, value.Date) (map[value.ID]*d.Revision, error)
 	Between(ctx context.Context, class value.ID, first, last value.Date) (map[value.Date]*d.Revision, error)
+	// LastDay is the last day in the period with a register of any class, or nil.
+	LastDay(ctx context.Context, first, last value.Date) (*value.Date, error)
 	Replay(context.Context, value.ID, string, string) (*d.Revision, error)
 	Append(context.Context, Entry) error
 	// Leaves returns the notices about these pupils that end on or after from, newest first, without cancelled ones.
@@ -378,6 +380,24 @@ func (s *Service) Absences(ctx context.Context, class value.ID, first, last valu
 			out = d.Recap(cal, first, last, accepted)
 		}
 		return e
+	})
+	return out, err
+}
+
+// LatestDay adds up the registers of the last day that has any. It is nil without one in the period.
+func (s *Service) LatestDay(ctx context.Context, first, last value.Date) (*d.DayCount, error) {
+	var out *d.DayCount
+	err := s.Store.Within(ctx, false, func(tx Session) error {
+		day, err := tx.LastDay(ctx, first, last)
+		if err != nil || day == nil {
+			return err
+		}
+		registers, err := tx.OnDay(ctx, *day)
+		if err != nil {
+			return err
+		}
+		out = new(d.CountDay(*day, registers))
+		return nil
 	})
 	return out, err
 }

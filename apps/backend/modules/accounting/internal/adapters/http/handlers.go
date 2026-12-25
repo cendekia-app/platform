@@ -148,6 +148,10 @@ func (h Handler) statements(ctx context.Context, in *Between) (*app.PrivateBody[
 	return private(h, func() (application.Statements, error) { return h.service.Statements(ctx, in.From, in.To) }, statementsBody)
 }
 
+func (h Handler) foundation(ctx context.Context, in *foundationInput) (*app.PrivateBody[FoundationStatements], error) {
+	return private(h, func() (application.Group, error) { return h.service.Foundation(ctx, in.From, in.To) }, foundationBody)
+}
+
 func (h Handler) budget(ctx context.Context, in *YearPath) (*app.PrivateBody[BookBudget], error) {
 	return private(h, func() (application.BudgetView, error) { return h.service.Budget(ctx, in.Year) }, budgetBody)
 }

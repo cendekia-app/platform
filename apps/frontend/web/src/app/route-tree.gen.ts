@@ -70,6 +70,9 @@ import { Route as FamilySchoolAttendanceRouteImport } from "./routes/family-scho
 import { Route as FamilySchoolReportCardRouteImport } from "./routes/family-school/report-card";
 import { Route as FamilySchoolScheduleRouteImport } from "./routes/family-school/schedule";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
+import { Route as FoundationFinanceFinanceRouteImport } from "./routes/foundation-finance/finance";
+import { Route as FoundationFinanceSavingsRouteImport } from "./routes/foundation-finance/savings";
+import { Route as FoundationOrgInstitutionsRouteImport } from "./routes/foundation-org/institutions";
 import { Route as HrisEmployeesRouteImport } from "./routes/hris/employees";
 import { Route as HrisLeaveRouteImport } from "./routes/hris/leave";
 import { Route as InstitutionHoursRouteImport } from "./routes/institution/hours";
@@ -443,6 +446,24 @@ const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
   path: "/finance/savings",
   getParentRoute: () => rootRouteImport,
 } as any);
+const FoundationFinanceFinanceRoute =
+  FoundationFinanceFinanceRouteImport.update({
+    id: "/foundation-finance/finance",
+    path: "/foundation-finance/finance",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const FoundationFinanceSavingsRoute =
+  FoundationFinanceSavingsRouteImport.update({
+    id: "/foundation-finance/savings",
+    path: "/foundation-finance/savings",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const FoundationOrgInstitutionsRoute =
+  FoundationOrgInstitutionsRouteImport.update({
+    id: "/foundation-org/institutions",
+    path: "/foundation-org/institutions",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 const HrisEmployeesRoute = HrisEmployeesRouteImport.update({
   id: "/hris/employees",
   path: "/hris/employees",
@@ -825,6 +846,9 @@ export interface FileRoutesByFullPath {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
+  "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/hris/employees": typeof HrisEmployeesRoute;
   "/hris/leave": typeof HrisLeaveRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
@@ -951,6 +975,9 @@ export interface FileRoutesByTo {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
+  "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/hris/employees": typeof HrisEmployeesRoute;
   "/hris/leave": typeof HrisLeaveRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
@@ -1078,6 +1105,9 @@ export interface FileRoutesById {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
+  "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/hris/employees": typeof HrisEmployeesRoute;
   "/hris/leave": typeof HrisLeaveRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
@@ -1206,6 +1236,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/foundation-finance/finance"
+    | "/foundation-finance/savings"
+    | "/foundation-org/institutions"
     | "/hris/employees"
     | "/hris/leave"
     | "/institution/hours"
@@ -1332,6 +1365,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/foundation-finance/finance"
+    | "/foundation-finance/savings"
+    | "/foundation-org/institutions"
     | "/hris/employees"
     | "/hris/leave"
     | "/institution/hours"
@@ -1458,6 +1494,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/foundation-finance/finance"
+    | "/foundation-finance/savings"
+    | "/foundation-org/institutions"
     | "/hris/employees"
     | "/hris/leave"
     | "/institution/hours"
@@ -1585,6 +1624,9 @@ export interface RootRouteChildren {
   FamilySchoolReportCardRoute: typeof FamilySchoolReportCardRoute;
   FamilySchoolScheduleRoute: typeof FamilySchoolScheduleRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
+  FoundationFinanceFinanceRoute: typeof FoundationFinanceFinanceRoute;
+  FoundationFinanceSavingsRoute: typeof FoundationFinanceSavingsRoute;
+  FoundationOrgInstitutionsRoute: typeof FoundationOrgInstitutionsRoute;
   HrisEmployeesRoute: typeof HrisEmployeesRoute;
   HrisLeaveRoute: typeof HrisLeaveRoute;
   InstitutionHoursRoute: typeof InstitutionHoursRoute;
@@ -2077,6 +2119,27 @@ declare module "@tanstack/react-router" {
       path: "/finance/savings";
       fullPath: "/finance/savings";
       preLoaderRoute: typeof FinanceSavingsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-finance/finance": {
+      id: "/foundation-finance/finance";
+      path: "/foundation-finance/finance";
+      fullPath: "/foundation-finance/finance";
+      preLoaderRoute: typeof FoundationFinanceFinanceRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-finance/savings": {
+      id: "/foundation-finance/savings";
+      path: "/foundation-finance/savings";
+      fullPath: "/foundation-finance/savings";
+      preLoaderRoute: typeof FoundationFinanceSavingsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-org/institutions": {
+      id: "/foundation-org/institutions";
+      path: "/foundation-org/institutions";
+      fullPath: "/foundation-org/institutions";
+      preLoaderRoute: typeof FoundationOrgInstitutionsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/hris/employees": {
@@ -2585,6 +2648,9 @@ const rootRouteChildren: RootRouteChildren = {
   FamilySchoolReportCardRoute: FamilySchoolReportCardRoute,
   FamilySchoolScheduleRoute: FamilySchoolScheduleRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
+  FoundationFinanceFinanceRoute: FoundationFinanceFinanceRoute,
+  FoundationFinanceSavingsRoute: FoundationFinanceSavingsRoute,
+  FoundationOrgInstitutionsRoute: FoundationOrgInstitutionsRoute,
   HrisEmployeesRoute: HrisEmployeesRoute,
   HrisLeaveRoute: HrisLeaveRoute,
   InstitutionHoursRoute: InstitutionHoursRoute,

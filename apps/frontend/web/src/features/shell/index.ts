@@ -6,6 +6,7 @@ export { shellApi, authenticatedShell } from "./hooks/shell-api";
 export { peopleFinderApi } from "./hooks/people-finder-api";
 export { useAccountIdentity } from "./hooks/use-account-identity";
 export {
+  useScopeFoundation,
   useScopeUnit,
   useCanAct,
   useCanDecide,

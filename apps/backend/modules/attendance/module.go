@@ -44,7 +44,7 @@ const leaveNotices = "attendance.leave_notices"
 // pnpm new:migration its tables.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "people", "roster", "setting", "audit", "entitlement"}},
 	fx.Provide(fx.Private, newService, newFamily, newFamilyLeave, http.NewHandler),
-	fx.Provide(fx.Annotate(func(s *application.Service, in sources) absences { return absences{s, in.Flags} }, fx.As(new(Absences)))),
+	fx.Provide(fx.Annotate(func(s *application.Service, in sources) absences { return absences{s, in.Flags} }, fx.As(new(Absences)), fx.As(new(LatestDays)))),
 	fx.Provide(fx.Annotate(func(in sources) schoolDays { return schoolDays{in} }, fx.As(new(SchoolDays)))),
 	// A changed school day changes who counts as absent, so a second person approves each of these.
 	setting.ProvidePolicies(

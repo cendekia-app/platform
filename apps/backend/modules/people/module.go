@@ -57,7 +57,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newCards, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)), fx.As(new(Workforce)), fx.As(new(Genders)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)), fx.As(new(Workforce)), fx.As(new(Genders)), fx.As(new(Headcount)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -471,6 +471,10 @@ func (s *service) ActiveStudentsInFoundation(ctx context.Context, foundation val
 		return 0, tenancy.ErrForbidden
 	}
 	return s.store.ActiveTotal(ctx, foundation)
+}
+
+func (s *service) Headcount(ctx context.Context, on value.Date) (Heads, error) {
+	return s.store.Headcount(ctx, on)
 }
 
 func (s *service) StudentDays(ctx context.Context, ranges []DayRange) ([]int64, error) {
