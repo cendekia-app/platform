@@ -197,11 +197,12 @@ Email receipts also need the guardian's consent (`privacy.HasConsent`, spec 0009
 | ----------------------------------- | -------- | ---------------------------------------------- |
 | `attendance.calendar_confirmed`     | boolean  | false, confirmed by the principal              |
 | `attendance.school_week`            | weekdays | 1–7 distinct ISO days, confirmed for this unit |
-| `attendance.holidays`               | dates    | sorted, unique, at most 366                    |
+| `attendance.holidays`               | dates    | sorted, unique, at most 50 per change          |
 | `attendance.correction_school_days` | integer  | 3, range 1–10                                  |
 | `attendance.lesson_enabled`         | boolean  | false                                          |
 
-Register the keys through `KeyDef` and use audited effective dates. Holidays override weekdays.
+Register the keys through `KeyDef` and use audited effective dates. Holidays override weekdays. Each change needs a second
+person: the operator proposes, the principal approves.
 Use the unit's effective `finance.school_week` to start only after the unit confirms it is the same week.
 
 ### Communication policies (Release v0.4.0, for 0023)
@@ -280,7 +281,7 @@ components:
             description: Asia/Jakarta.,
           }
         dates:
-          { type: array, maxItems: 12, uniqueItems: true, items: { type: string, format: date } }
+          { type: array, maxItems: 50, uniqueItems: true, items: { type: string, format: date } }
         denominations:
           type: array
           minItems: 1

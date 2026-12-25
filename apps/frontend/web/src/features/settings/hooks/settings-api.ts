@@ -1,5 +1,3 @@
-import { listAccounts } from "@cendekia/api-client/auth";
-import { listStaff } from "@cendekia/api-client/people";
 import {
   approvePolicyChange,
   createPolicyChange,
@@ -10,7 +8,7 @@ import {
   type ListPolicyChangesParams,
 } from "@cendekia/api-client/setting";
 
-import { allPages } from "~/api/all-pages";
+import { memberNames } from "~/api/member-names";
 
 import type { PolicyChange, SettingsRepository } from "../model/settings-repository";
 
@@ -50,25 +48,7 @@ export const settingsApi: SettingsRepository = {
     return [...pending, ...latest.filter((c) => c.status !== "proposed")];
   },
   async people(unit) {
-    const [accounts, staff] = await Promise.all([
-      allPages(async (cursor) => {
-        const response = await listAccounts({ cursor, limit: 100 }, options(unit));
-        if (response.status !== 200) throw new Error("Accounts unavailable");
-        return response.data;
-      }),
-      allPages(async (cursor) => {
-        const response = await listStaff({ cursor, limit: 100, includeEnded: true }, options(unit));
-        if (response.status !== 200) throw new Error("Staff unavailable");
-        return response.data;
-      }),
-    ]);
-    const names = new Map(staff.map((s) => [s.id, s.fullName]));
-    return Object.fromEntries(
-      accounts.flatMap((a) => {
-        const name = a.staffId && names.get(a.staffId);
-        return name ? [[a.id, name]] : [];
-      }),
-    );
+    return Object.fromEntries(await memberNames(unit));
   },
   async propose(unit, body, key) {
     return change(await createPolicyChange(body, options(unit, key)));

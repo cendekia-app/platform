@@ -1,10 +1,18 @@
 import { m } from "@cendekia/i18n/messages";
 
 import { valueItems, valueText } from "../model/policy-text";
-import type { PolicyValue } from "../model/settings-repository";
+import type { Policy, PolicyValue } from "../model/settings-repository";
 
 /** Old and new side by side, so nobody approves a value they have not compared (spec 0010 UX-003). */
-export function PolicyDiff({ before, after }: { before?: PolicyValue; after: PolicyValue }) {
+export function PolicyDiff({
+  policy,
+  before,
+  after,
+}: {
+  policy: Policy["key"];
+  before?: PolicyValue;
+  after: PolicyValue;
+}) {
   const old = before ? valueItems(before) : [];
   const next = valueItems(after);
   const added = next.filter((x) => before && !old.includes(x));
@@ -15,12 +23,14 @@ export function PolicyDiff({ before, after }: { before?: PolicyValue; after: Pol
         <div className="min-w-0 px-4 py-3">
           <dt className="text-xs text-muted-foreground">{m.policy_old()}</dt>
           <dd className="mt-1 text-base font-semibold break-words tabular">
-            {before ? valueText(before) : "-"}
+            {before ? valueText(before, policy) : "-"}
           </dd>
         </div>
         <div className="min-w-0 border-l border-border px-4 py-3">
           <dt className="text-xs text-muted-foreground">{m.policy_new()}</dt>
-          <dd className="mt-1 text-base font-semibold break-words tabular">{valueText(after)}</dd>
+          <dd className="mt-1 text-base font-semibold break-words tabular">
+            {valueText(after, policy)}
+          </dd>
         </div>
       </dl>
       {added.length > 0 && <p className="text-sm">{m.policy_added({ items: added.join(", ") })}</p>}

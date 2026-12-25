@@ -4,6 +4,7 @@ import { findFeature } from "../model/catalogue";
 import { moduleState } from "../model/entitlements";
 import { canAct, lensesFor } from "../model/lenses";
 import { pageLens } from "../model/page-lens";
+import { routeAccess } from "../model/route-access";
 import { useShell } from "./use-shell";
 
 /**
@@ -35,8 +36,8 @@ export function usePageAccess(route: string, permission: string) {
 }
 
 /**
- * True when the person may decide what waits in the module of `route`. The approvals page asks this instead of
- * `useCanAct`: a principal reads the page a request came from in Pantau, or not at all, and still decides on it.
+ * True when the person may decide what waits in the module of `route`. Pages where requests wait ask this
+ * instead of `useCanAct`: a principal reads the page a request came from in Pantau, or not at all, and still decides.
  */
 export function useCanDecide(route: string, permission: string): boolean {
   const { context } = useShell();
@@ -52,6 +53,14 @@ export function useCanDecide(route: string, permission: string): boolean {
 export function useReadPermission(permission: string) {
   const { context } = useShell();
   return context?.access.permissions.some((item) => item.key === permission) ?? false;
+}
+
+/** True when the unit runs the flow behind `route`, whoever may open the page itself. */
+export function useIsOffered(route: string) {
+  const { context } = useShell();
+  if (!context) return false;
+  const access = routeAccess(route, context);
+  return access === "open" || access === "forbidden";
 }
 
 /** Resolved scope, including the default unit when the URL omitted it. */

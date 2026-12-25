@@ -142,6 +142,20 @@ func (s Register) AddPurpose(ctx context.Context, key string, f value.ID, p a.Pu
 	})
 	return out, err
 }
+func (s Register) FoundationPurposes(ctx context.Context, f value.ID, q a.Search) (out []a.Purpose, err error) {
+	err = db.InConsoleTx(ctx, s.Console, func(tx pgx.Tx) error {
+		rows, e := tx.Query(ctx, "SELECT id,code,title,description,active FROM privacy.consent_purpose WHERE foundation_id=$1 ORDER BY code LIMIT $2 OFFSET $3", f, q.Limit+1, q.Offset)
+		if e != nil {
+			return fmt.Errorf("foundation purposes: %w", e)
+		}
+		out, e = pgx.CollectRows(rows, pgx.RowToStructByPos[a.Purpose])
+		if e != nil {
+			return fmt.Errorf("foundation purposes: %w", e)
+		}
+		return nil
+	})
+	return out, err
+}
 func (s Register) Deactivate(ctx context.Context, id value.ID) (p a.Purpose, err error) {
 	err = db.InConsoleTx(ctx, s.Console, func(tx pgx.Tx) error {
 		if err := lock(ctx, tx, id.String()); err != nil {

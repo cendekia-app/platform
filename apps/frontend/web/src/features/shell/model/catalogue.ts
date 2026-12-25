@@ -690,6 +690,8 @@ export const sections: readonly Section[] = [
         icon: FingerprintIcon,
         route: "/attendance/students",
         permission: "attendance.register",
+        actions: ["attendance.register.create", "attendance.correction.create"],
+        flag: "attendance.daily_register",
         lenses: ["kelola", "pantau", "kelas"],
       },
       {
@@ -2291,7 +2293,13 @@ export const sections: readonly Section[] = [
         icon: FingerprintIcon,
         route: "/integration/privacy",
         permission: "privacy.notice",
-        lenses: ["kelola"],
+        actions: [
+          "privacy.consent.record",
+          "privacy.request.create",
+          "privacy.request.update",
+          "privacy.request.refuse",
+        ],
+        lenses: ["kelola", "pantau"],
       },
     ],
   },

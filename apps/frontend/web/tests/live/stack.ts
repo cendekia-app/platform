@@ -2,6 +2,7 @@ import { type Browser, devices } from "@playwright/test";
 
 /** The school TestLiveStack seeded (apps/backend/tests/live/seed_test.go). */
 export interface School {
+  foundation: string;
   units: [string, string];
   accounts: Record<Role, string>;
   classes: Record<string, string>;

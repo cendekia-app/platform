@@ -52,6 +52,14 @@ func ValidateDefinition(d Definition) error {
 func DefaultDefinitions() []Definition {
 	return []Definition{
 		{
+			Key:         "attendance.daily_register",
+			Module:      "attendance",
+			Description: "Rollout daily class attendance and monthly recaps",
+			Default:     false,
+			Client:      true,
+			RemoveBy:    "v0.5.0",
+		},
+		{
 			Key:         "finance.teller_deposit",
 			Module:      "finance",
 			Description: "Rollout individual teller deposit collection",
