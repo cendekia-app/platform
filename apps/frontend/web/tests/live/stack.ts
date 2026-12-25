@@ -22,6 +22,8 @@ export interface School {
   pesantren: string;
   /** A primary school of its own foundation, with the classes 3 Anggrek and 3 Dahlia and no learning plan. */
   inclusive: string;
+  /** A PKBM of its own foundation, with the classes Kelas 7 and Kelas 8 and no programme. */
+  course: string;
   guardianPin: string;
 }
 
@@ -69,7 +71,14 @@ export type Role =
   | "ink_support"
   | "ink_principal"
   | "ink_guardian"
-  | "ink_second_guardian";
+  | "ink_second_guardian"
+  | "lkp_operator"
+  | "lkp_tutor"
+  | "lkp_principal"
+  | "lkp_guardian"
+  | "lkp_second_guardian"
+  | "lkp_student"
+  | "lkp_second_student";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

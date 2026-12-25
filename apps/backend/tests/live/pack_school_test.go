@@ -139,3 +139,18 @@ func (s seeder) verifiedGuardian(operator, unit, student value.ID, name, phone s
 	s.post(operator, unit, "/people/guardians/"+guardian+"/pin", fmt.Sprintf(`{"pin":%q,"pinConfirmation":%q}`, guardianPIN, guardianPIN))
 	return guardian, fmt.Sprint(verified["authorityId"])
 }
+
+// studentAccounts lets the first pupil of each class have an account of their own: the guardian agreed to that too.
+func studentAccounts(t *testing.T, d *testpg.Database, out *school, unit value.ID, classes ...string) {
+	t.Helper()
+	b := &pgx.Batch{}
+	b.Queue(`INSERT INTO privacy.consent_purpose(id,foundation_id,code,title,description,submission_key)
+ SELECT $1,i.foundation_id,'student_account','Akun siswa','Siswa masuk dengan akunnya sendiri','a' FROM org.unit u JOIN org.institution i ON i.id=u.institution_id WHERE u.id=$2`, value.NewID(), unit)
+	for _, class := range classes {
+		b.Queue(`INSERT INTO privacy.consent_decision(id,unit_id,student_id,guardian_id,authority_id,purpose_id,notice_id,controller_ref,processor_ref,decision,evidence,decided_on,recorded_by,submission_key)
+ SELECT $1,d.unit_id,d.student_id,d.guardian_id,d.authority_id,p.id,d.notice_id,d.controller_ref,d.processor_ref,d.decision,d.evidence,d.decided_on,d.recorded_by,d.submission_key||'-a'
+ FROM privacy.consent_decision d JOIN privacy.consent_purpose p ON p.code='student_account' JOIN privacy.notice n ON n.id=d.notice_id AND n.foundation_id=p.foundation_id
+ WHERE d.unit_id=$2 AND d.student_id=$3`, value.NewID(), unit, out.students[class][0].ID)
+	}
+	ownerExec(t, d, b)
+}
