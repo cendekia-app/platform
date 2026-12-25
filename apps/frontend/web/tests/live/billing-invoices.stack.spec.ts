@@ -85,6 +85,8 @@ for (const [width, month, name] of [
     await pay(preview.total - 100_000);
     await principal.getByRole("button", { name: "Kembali ke daftar tagihan" }).click();
     await expect(row).toBeVisible();
+    // The address follows the click a moment later, and a reload reads the address.
+    await expect(principal).not.toHaveURL(/[?&]invoice=/);
     await principal.reload();
     await expect(row).toContainText("Lunas");
     await shot(principal, "lunas");

@@ -1,6 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { expect, it } from "vitest";
 
@@ -34,8 +34,8 @@ it("puts what is due first and opens an invoice with its calculation and payment
   expect(due).toHaveTextContent(/Rp\s580\.000/);
   fireEvent.click(due);
   expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("CDK-2026-0002");
-  expect(screen.getAllByText(/Rata-rata 216 murid × Rp\s2\.500/)).toHaveLength(2);
-  expect(screen.getByText("TRF-1214")).toBeVisible();
+  expect(await screen.findAllByText(/Rata-rata 216 murid × Rp\s2\.500/)).toHaveLength(2);
+  expect(await screen.findByText("TRF-1214")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: m.sub_inv_back() }));
   expect(await screen.findByText(m.sub_inv_history())).toBeVisible();
 });
@@ -43,7 +43,9 @@ it("puts what is due first and opens an invoice with its calculation and payment
 it("prints the invoice in full", async () => {
   show();
   fireEvent.click(await screen.findByRole("button", { name: /CDK-2026-0001/ }));
-  fireEvent.click(await screen.findByRole("button", { name: m.sub_inv_print() }));
+  const print = await screen.findByRole("button", { name: m.sub_inv_print() });
+  await waitFor(() => expect(print).toBeEnabled());
+  fireEvent.click(print);
   const sheet = within(await screen.findByRole("article"));
   expect(sheet.getByText(m.sub_inv_onboarding())).toBeInTheDocument();
   expect(sheet.getAllByText(/Rp\s1\.537\.500/)).toHaveLength(2);
