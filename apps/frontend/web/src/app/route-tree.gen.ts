@@ -92,6 +92,10 @@ import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
 import { Route as MyChildrenChildIdRouteImport } from "./routes/my-children_.$childId";
+import { Route as PayrollComponentsRouteImport } from "./routes/payroll/components";
+import { Route as PayrollPayslipsRouteImport } from "./routes/payroll/payslips";
+import { Route as PayrollRunsRouteImport } from "./routes/payroll/runs";
+import { Route as PayrollTaxRouteImport } from "./routes/payroll/tax";
 import { Route as PeopleDataCardsRouteImport } from "./routes/people-data/cards";
 import { Route as PeopleDataEnrolmentsRouteImport } from "./routes/people-data/enrolments";
 import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/guardians";
@@ -549,6 +553,26 @@ const MyChildrenChildIdRoute = MyChildrenChildIdRouteImport.update({
   path: "/my-children/$childId",
   getParentRoute: () => rootRouteImport,
 } as any);
+const PayrollComponentsRoute = PayrollComponentsRouteImport.update({
+  id: "/payroll/components",
+  path: "/payroll/components",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PayrollPayslipsRoute = PayrollPayslipsRouteImport.update({
+  id: "/payroll/payslips",
+  path: "/payroll/payslips",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PayrollRunsRoute = PayrollRunsRouteImport.update({
+  id: "/payroll/runs",
+  path: "/payroll/runs",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PayrollTaxRoute = PayrollTaxRouteImport.update({
+  id: "/payroll/tax",
+  path: "/payroll/tax",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const PeopleDataCardsRoute = PeopleDataCardsRouteImport.update({
   id: "/people-data/cards",
   path: "/people-data/cards",
@@ -816,6 +840,10 @@ export interface FileRoutesByFullPath {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children/$childId": typeof MyChildrenChildIdRoute;
+  "/payroll/components": typeof PayrollComponentsRoute;
+  "/payroll/payslips": typeof PayrollPayslipsRoute;
+  "/payroll/runs": typeof PayrollRunsRoute;
+  "/payroll/tax": typeof PayrollTaxRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -937,6 +965,10 @@ export interface FileRoutesByTo {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children/$childId": typeof MyChildrenChildIdRoute;
+  "/payroll/components": typeof PayrollComponentsRoute;
+  "/payroll/payslips": typeof PayrollPayslipsRoute;
+  "/payroll/runs": typeof PayrollRunsRoute;
+  "/payroll/tax": typeof PayrollTaxRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -1059,6 +1091,10 @@ export interface FileRoutesById {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children_/$childId": typeof MyChildrenChildIdRoute;
+  "/payroll/components": typeof PayrollComponentsRoute;
+  "/payroll/payslips": typeof PayrollPayslipsRoute;
+  "/payroll/runs": typeof PayrollRunsRoute;
+  "/payroll/tax": typeof PayrollTaxRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -1182,6 +1218,10 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children/$childId"
+    | "/payroll/components"
+    | "/payroll/payslips"
+    | "/payroll/runs"
+    | "/payroll/tax"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1303,6 +1343,10 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children/$childId"
+    | "/payroll/components"
+    | "/payroll/payslips"
+    | "/payroll/runs"
+    | "/payroll/tax"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1424,6 +1468,10 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children_/$childId"
+    | "/payroll/components"
+    | "/payroll/payslips"
+    | "/payroll/runs"
+    | "/payroll/tax"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1546,6 +1594,10 @@ export interface RootRouteChildren {
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
   MyChildrenChildIdRoute: typeof MyChildrenChildIdRoute;
+  PayrollComponentsRoute: typeof PayrollComponentsRoute;
+  PayrollPayslipsRoute: typeof PayrollPayslipsRoute;
+  PayrollRunsRoute: typeof PayrollRunsRoute;
+  PayrollTaxRoute: typeof PayrollTaxRoute;
   PeopleDataCardsRoute: typeof PeopleDataCardsRoute;
   PeopleDataEnrolmentsRoute: typeof PeopleDataEnrolmentsRoute;
   PeopleDataGuardiansRoute: typeof PeopleDataGuardiansRoute;
@@ -2167,6 +2219,34 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof MyChildrenChildIdRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/payroll/components": {
+      id: "/payroll/components";
+      path: "/payroll/components";
+      fullPath: "/payroll/components";
+      preLoaderRoute: typeof PayrollComponentsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/payroll/payslips": {
+      id: "/payroll/payslips";
+      path: "/payroll/payslips";
+      fullPath: "/payroll/payslips";
+      preLoaderRoute: typeof PayrollPayslipsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/payroll/runs": {
+      id: "/payroll/runs";
+      path: "/payroll/runs";
+      fullPath: "/payroll/runs";
+      preLoaderRoute: typeof PayrollRunsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/payroll/tax": {
+      id: "/payroll/tax";
+      path: "/payroll/tax";
+      fullPath: "/payroll/tax";
+      preLoaderRoute: typeof PayrollTaxRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/people-data/cards": {
       id: "/people-data/cards";
       path: "/people-data/cards";
@@ -2506,6 +2586,10 @@ const rootRouteChildren: RootRouteChildren = {
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
   MyChildrenChildIdRoute: MyChildrenChildIdRoute,
+  PayrollComponentsRoute: PayrollComponentsRoute,
+  PayrollPayslipsRoute: PayrollPayslipsRoute,
+  PayrollRunsRoute: PayrollRunsRoute,
+  PayrollTaxRoute: PayrollTaxRoute,
   PeopleDataCardsRoute: PeopleDataCardsRoute,
   PeopleDataEnrolmentsRoute: PeopleDataEnrolmentsRoute,
   PeopleDataGuardiansRoute: PeopleDataGuardiansRoute,

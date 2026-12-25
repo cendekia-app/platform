@@ -180,11 +180,10 @@
   "nav_partnership": "Kerja Sama",
   "nav_partnerships": "Kemitraan",
   "nav_passbook": "Buku Tabungan",
-  "nav_pay_components": "Komponen Gaji",
   "nav_payments": "Pembayaran",
   "nav_payroll": "Penggajian",
   "nav_payroll_runs": "Proses Gaji",
-  "nav_payroll_tax": "Pajak Gaji",
+  "nav_payroll_tax": "Pajak & BPJS",
   "nav_payslips": "Slip Gaji",
   "nav_people": "Orang",
   "nav_performance": "Kinerja",
@@ -287,5 +286,6 @@
   "nav_work": "Kerja",
   "nav_fee_contributions": "Sumbangan",
   "nav_fee_cash": "Kas Biaya Sekolah",
-  "nav_payouts": "Pembagian Tabungan"
+  "nav_payouts": "Pembagian Tabungan",
+  "nav_pay_setup": "Pengaturan Gaji"
 }

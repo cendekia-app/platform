@@ -180,11 +180,10 @@
   "nav_partnership": "Partnership",
   "nav_partnerships": "Partnerships",
   "nav_passbook": "Passbook",
-  "nav_pay_components": "Pay Components",
   "nav_payments": "Payments",
   "nav_payroll": "Payroll",
   "nav_payroll_runs": "Payroll Runs",
-  "nav_payroll_tax": "Payroll Tax",
+  "nav_payroll_tax": "Tax & BPJS",
   "nav_payslips": "Payslips",
   "nav_people": "People",
   "nav_performance": "Performance",
@@ -282,5 +281,6 @@
   "nav_wellbeing": "Wellbeing",
   "nav_wellness": "Health",
   "nav_withdrawals": "Withdrawals",
-  "nav_work": "Work"
+  "nav_work": "Work",
+  "nav_pay_setup": "Pay Setup"
 }

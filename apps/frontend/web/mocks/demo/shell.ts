@@ -345,6 +345,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "administration.office", enabled: true },
           { key: "library.circulation", enabled: true },
           { key: "hr.staff_office", enabled: true },
+          { key: "payroll.pay_runs", enabled: true },
           { key: "accounting.books", enabled: true },
         ],
         access: accessOf(unitId, persona),

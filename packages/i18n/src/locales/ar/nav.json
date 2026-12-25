@@ -180,11 +180,10 @@
   "nav_partnership": "التعاون",
   "nav_partnerships": "الشراكات",
   "nav_passbook": "دفتر الادخار",
-  "nav_pay_components": "مكونات الراتب",
   "nav_payments": "المدفوعات",
   "nav_payroll": "الرواتب",
   "nav_payroll_runs": "إعداد الرواتب",
-  "nav_payroll_tax": "ضريبة الرواتب",
+  "nav_payroll_tax": "الضرائب وBPJS",
   "nav_payslips": "قسائم الرواتب",
   "nav_people": "الأشخاص",
   "nav_performance": "الأداء",
@@ -281,5 +280,6 @@
   "nav_wellbeing": "الرفاه",
   "nav_wellness": "الصحة",
   "nav_withdrawals": "السحوبات",
-  "nav_work": "العمل"
+  "nav_work": "العمل",
+  "nav_pay_setup": "إعداد الرواتب"
 }
