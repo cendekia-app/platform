@@ -16,7 +16,7 @@ export const standings: Record<Standing, { name: () => string; tone: BadgeTone }
 };
 
 /** What asks for work on a pupil's plans now, or undefined for a pupil without one. */
-export function standingOf({ making, review, reviewDue }: PlanPupil): Standing | undefined {
+function standingOf({ making, review, reviewDue }: PlanPupil): Standing | undefined {
   if (making) return making;
   if (reviewDue) return "review";
   return review ? "used" : undefined;
