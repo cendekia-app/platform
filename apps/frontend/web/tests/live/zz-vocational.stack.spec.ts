@@ -22,8 +22,9 @@ const send = (page: Page, name: string) =>
   dialog(page).getByRole("button", { name, exact: true }).click();
 const todayText = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" });
 
+/** Looks in the form only: a step of the dialog can have the name of its field. */
 async function find(page: Page, field: string, name: string) {
-  await dialog(page).getByRole("button", { name: field, exact: true }).click();
+  await dialog(page).locator("form").getByRole("button", { name: field, exact: true }).click();
   await page.getByPlaceholder("Cari").last().fill(name);
   await page.getByRole("option", { name: new RegExp(name) }).click();
 }
