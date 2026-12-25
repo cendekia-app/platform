@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { ExportList } from "~/components/data-transfer/export-list";
 import { ListState } from "~/components/directory/directory-card";
 import { PageMessage } from "~/components/states/page-message";
 import { useRepositories } from "~/providers/repositories";
@@ -124,19 +125,25 @@ function Directory({ unit, open }: { unit: string; open?: (editor: Editor) => vo
         onSearch={setSearch}
         placeholder={m.staff_search()}
         filters={
-          <Select
-            aria-label={m.staff_position()}
-            className="w-48"
-            value={position}
-            onValueChange={setPosition}
-            options={[
-              { value: any, label: m.staff_all_positions() },
-              ...Object.values(FirstAssignmentPosition).map((value) => ({
-                value,
-                label: positions[value](),
-              })),
-            ]}
-          />
+          <>
+            <Select
+              aria-label={m.staff_position()}
+              className="w-48"
+              value={position}
+              onValueChange={setPosition}
+              options={[
+                { value: any, label: m.staff_all_positions() },
+                ...Object.values(FirstAssignmentPosition).map((value) => ({
+                  value,
+                  label: positions[value](),
+                })),
+              ]}
+            />
+            <ExportList
+              source="people.staff"
+              filters={{ q: term, position: position === any ? "" : position }}
+            />
+          </>
         }
       />
       <ListState

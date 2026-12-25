@@ -147,6 +147,7 @@ func TestAuthoritativeAccess(t *testing.T) {
 	check(progress(u), 200, `"state":"staffed"`)
 	check(progress(other), 200, `"state":"none"`)
 	check(call(principal, none, "GET", "console/units/"+u.String()+"/onboarding", ""), 403, "")
+	check(call(console, none, "GET", "console/units/"+value.NewID().String()+"/onboarding", ""), 404, "not-found")
 	check(call(console, none, "POST", "console/units/"+other.String()+"/onboarding-grants", onboard), 201, "onboarding")
 	check(progress(other), 200, `"state":"open"`)
 	support := tenancy.WithConsoleIdentity(tenancy.WithSubject(ctx, console.String()))

@@ -62,6 +62,7 @@ type Product interface {
 }
 
 type Exports struct {
+	Rollout Rollout
 	ExportStore
 	Sources []export.Source
 	Copy    *SchoolCopy
@@ -75,6 +76,10 @@ const exportJob = "importer.export"
 
 func (s *Exports) product(ctx context.Context, name string) (Product, error) {
 	p := s.find(name)
+	// The school's copy has a flag of its own. Without the flag of the lists, nobody learns which lists exist.
+	if _, isCopy := p.(*SchoolCopy); !isCopy && !s.Rollout.Enabled(ctx) {
+		return nil, ErrForbidden
+	}
 	if p == nil {
 		return nil, ErrSource
 	}

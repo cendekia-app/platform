@@ -26,6 +26,7 @@ import (
 
 type invoiceFixture struct {
 	handler   http.Handler
+	members   http.Handler // every module with its own membership and permission checks
 	owner     *pgxpool.Pool
 	scopes    map[value.ID]tenancy.Scope
 	agreement value.ID
@@ -82,6 +83,7 @@ func newInvoiceFixture(t *testing.T) *invoiceFixture {
 		f.scopes[unit] = tenancy.Scope{Foundation: foundation, Unit: unit}
 	}
 	f.start(t, d.AppURL, d.ConsoleURL)
+	f.members = signedInHandler(t, d.AppURL, modules.All)
 	return f
 }
 
@@ -157,6 +159,28 @@ func (f *invoiceFixture) call(t *testing.T, unit *value.ID, method, path, key, b
 		t.Fatal(err)
 	}
 	return w.Code, "", view
+}
+
+func (f *invoiceFixture) member(t *testing.T, subject, role string, unit value.ID) {
+	t.Helper()
+	f.exec(t, `INSERT INTO access.membership(unit_id,subject,read_only) VALUES($1,$2,$3)`, unit, subject, role == "foundation_board")
+	f.exec(t, `INSERT INTO access.membership_role(unit_id,subject,role) VALUES($1,$2,$3)`, unit, subject, role)
+}
+
+// asMember reads the invoices of the foundation the way a signed-in member does, past the real resolver.
+func (f *invoiceFixture) asMember(t *testing.T, subject, path string, into *invoiceView) int {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), "GET", "/api/v1/billing/foundation/invoices"+path, http.NoBody)
+	req.Header.Set(testSubject, subject)
+	req.Header.Set(tenancy.FoundationHeader, f.scopes[f.first].Foundation.String())
+	w := httptest.NewRecorder()
+	f.members.ServeHTTP(w, req)
+	if w.Code == 200 {
+		if err := json.Unmarshal(w.Body.Bytes(), into); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return w.Code
 }
 
 func (f *invoiceFixture) issue(t *testing.T, key, from, to, total string) (int, string, invoiceView) {
@@ -305,13 +329,26 @@ func TestInvoiceStaysWithTheWholeFoundation(t *testing.T) {
 	_, _, invoice := f.issue(t, "one", "2026-11-01", "2026-11-01", "95000")
 	code, problem, _ := f.call(t, &f.first, "GET", "/invoices/"+invoice.ID, "", "")
 	f.want(t, "one of two units", code, problem, 404, "not-found")
-	both := f.scopes[f.first]
-	both.Unit, both.Units = value.ID{}, []value.ID{f.first, f.second}
-	f.scopes[f.first] = both
-	code, problem, seen := f.call(t, &f.first, "GET", "/invoices/"+invoice.ID, "", "")
-	f.want(t, "the whole foundation", code, problem, 200, "")
-	if len(seen.Lines) != len(invoice.Lines) || seen.Total != invoice.Total {
-		t.Fatalf("the board sees %+v", seen)
+	for _, unit := range []value.ID{f.first, f.second} {
+		f.member(t, "board", "foundation_board", unit)
+	}
+	f.member(t, "treasurer", "treasurer", f.first)
+	f.member(t, "teller", "teller", f.first)
+	seen := invoiceView{}
+	if code := f.asMember(t, "board", "/"+invoice.ID, &seen); code != 200 || len(seen.Lines) != len(invoice.Lines) || seen.Total != invoice.Total {
+		t.Fatalf("the board sees %d %+v", code, seen)
+	}
+	for subject, want := range map[string]int{"board": 1, "treasurer": 0} {
+		page := invoiceView{}
+		if code := f.asMember(t, subject, "", &page); code != 200 || len(page.Items) != want {
+			t.Fatalf("%s lists %d %+v", subject, code, page.Items)
+		}
+	}
+	if code := f.asMember(t, "treasurer", "/"+invoice.ID, &seen); code != 404 {
+		t.Fatalf("the treasurer of one of two units: %d", code)
+	}
+	if code := f.asMember(t, "teller", "", &seen); code != 403 {
+		t.Fatalf("a teller: %d", code)
 	}
 	f2 := newInvoiceFixture(t)
 	f2.exec(t, `UPDATE flag.feature_flags SET enabled=false WHERE key='billing.subscription_invoices'`)
@@ -341,6 +378,65 @@ func TestInvoiceOnboardingFeeIsBilledOnce(t *testing.T) {
 	}
 	wg.Wait()
 	if codes[0]+codes[1] != 201+409 || problems[0]+problems[1] != "usage-changed" {
+		t.Fatalf("codes %v, problems %v", codes, problems)
+	}
+}
+
+// TestInvoiceCancelledWhileBilling covers 0051 BR-003: the onboarding fee comes back when its invoice is cancelled, so an
+// invoice priced without the fee is refused.
+func TestInvoiceCancelledWhileBilling(t *testing.T) {
+	f := newInvoiceFixture(t)
+	_, _, first := f.issue(t, "one", "2026-11-01", "2026-11-01", "95000")
+	tx, err := f.owner.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(t.Context(), "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "invoice:"+f.agreement.String()); err != nil {
+		t.Fatal(err)
+	}
+	var cancelled, issued int
+	var problem string
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		cancelled, _, _ = f.call(t, nil, "POST", "/console/invoices/"+first.ID+"/cancel", "", `{"reason":"Salah bulan tagihan"}`)
+	})
+	waitForLock(t, f.owner) // The cancellation is first in line.
+	wg.Go(func() { issued, problem, _ = f.issue(t, "two", "2026-12-01", "2026-12-01", "60000") })
+	time.Sleep(time.Second) // The second invoice is priced without the fee and waits as well.
+	if err = tx.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
+	if cancelled != 200 || issued != 409 || problem != "usage-changed" {
+		t.Fatalf("cancel %d, issue %d %q", cancelled, issued, problem)
+	}
+}
+
+// TestInvoiceKeyOnTwoInvoices covers 0051 BR-004: one key never records two payments, not even at the same moment.
+func TestInvoiceKeyOnTwoInvoices(t *testing.T) {
+	f := newInvoiceFixture(t)
+	_, _, first := f.issue(t, "one", "2026-11-01", "2026-11-01", "95000")
+	_, _, second := f.issue(t, "two", "2026-12-01", "2026-12-01", "60000")
+	tx, err := f.owner.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(t.Context(), "LOCK TABLE billing.invoice_payment IN SHARE MODE"); err != nil {
+		t.Fatal(err)
+	}
+	codes, problems := make([]int, 2), make([]string, 2)
+	var wg sync.WaitGroup
+	for i, id := range []string{first.ID, second.ID} {
+		wg.Go(func() {
+			codes[i], problems[i], _ = f.call(t, nil, "POST", "/console/invoices/"+id+"/payments", "same", `{"amount":1000,"receivedOn":"2027-01-09","bankReference":"TRX-9"}`)
+		})
+	}
+	time.Sleep(time.Second) // Both have looked for the key and wait to write.
+	if err = tx.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	wg.Wait()
+	if codes[0]+codes[1] != 200+422 || problems[0]+problems[1] != "idempotency-key-reused" {
 		t.Fatalf("codes %v, problems %v", codes, problems)
 	}
 }

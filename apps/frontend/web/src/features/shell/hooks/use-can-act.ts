@@ -93,8 +93,23 @@ export function useScopeFoundation() {
   return scope?.kind === "foundation" ? (workspace?.foundationId ?? null) : null;
 }
 
+/** The foundation the person sits on the board of, whichever school is in view. */
+export function useBoardFoundation() {
+  return useShell().workspace?.foundationId ?? null;
+}
+
 /** Resolved scope, including the default unit when the URL omitted it. */
 export function useScopeUnit() {
   const { scope } = useShell();
   return scope?.kind === "unit" ? scope.unit.id : null;
+}
+
+export function useDataReports() {
+  const { workspace, scope, context } = useShell();
+  return {
+    unit: scope?.kind === "unit" ? scope.unit.id : null,
+    units: workspace?.units ?? [],
+    foundation: workspace?.acrossUnits ? workspace.foundationId : undefined,
+    enabled: context?.flags.some((f) => f.key === "importer.reports" && f.enabled) ?? false,
+  };
 }

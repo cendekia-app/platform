@@ -1,3 +1,4 @@
+import { LEVELS } from "@cendekia/core/organization";
 import { describe, expect, it } from "vitest";
 
 import { hasNsm, levelOptions, newUnit, requestOf, studentCount } from "./draft";
@@ -38,8 +39,7 @@ it("sends numbers the server knows, and an NSM only for a madrasah", () => {
   expect(madrasah.units[0]?.nsm).toBe("111122223333");
 });
 
-it("offers only the levels a request may hold", () => {
+it("offers every kind of school and no office of a foundation", () => {
   const offered = levelOptions.map(({ value }) => value);
-  expect(offered).toContain("mts");
-  expect(offered.some((level) => level.startsWith("mdt"))).toBe(false);
+  expect(offered).toEqual(LEVELS.filter((level) => level !== "office"));
 });

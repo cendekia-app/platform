@@ -12,6 +12,7 @@ import type { BillingRepository } from "../model/billing-repository";
 import { splitInvoices } from "../model/invoices";
 import { InvoicesPage } from "./invoices-page";
 
+const all = { unit: null, foundation: "demo-foundation" };
 const show = (over: Partial<BillingRepository> = {}) =>
   render(
     <NuqsTestingAdapter hasMemory>
@@ -21,7 +22,7 @@ const show = (over: Partial<BillingRepository> = {}) =>
         <RepositoriesProvider
           repositories={{ ...apiRepositories, billing: { ...demoBilling(), ...over } }}
         >
-          <InvoicesPage unit={null} />
+          <InvoicesPage from={all} />
         </RepositoriesProvider>
       </QueryClientProvider>
     </NuqsTestingAdapter>,
@@ -52,12 +53,12 @@ it("says so when there is no invoice yet or nothing is due", async () => {
   const { unmount } = show({ invoices: async () => [] });
   expect(await screen.findByText(m.sub_inv_none())).toBeVisible();
   unmount();
-  show({ invoices: async () => (await demoBilling().invoices(null)).slice(1) });
+  show({ invoices: async () => (await demoBilling().invoices(all)).slice(1) });
   expect(await screen.findByText(m.sub_inv_nothing_due())).toBeVisible();
 });
 
 it("orders what is due by its day and leaves cancelled invoices out of it", async () => {
-  const [one] = await demoBilling().invoices(null);
+  const [one] = await demoBilling().invoices(all);
   if (!one) throw new Error("no demo invoice");
   const at = (id: string, dueOn: string, state: typeof one.state) => ({ ...one, id, dueOn, state });
   const { due, done } = splitInvoices([

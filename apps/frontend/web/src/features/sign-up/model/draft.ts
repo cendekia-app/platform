@@ -29,7 +29,7 @@ export type Draft = {
 
 export const maxUnits = 10;
 
-/** What a school can sign up as. The contract decides: a level that joins the product later is not on sale by itself. */
+/** What a school can sign up as. The contract decides: it leaves out the office of a foundation, which teaches nobody. */
 export const levelOptions = Object.values(SignupUnitLevel).map((value) => ({
   value,
   label: levelInfo(value).label,

@@ -64,6 +64,9 @@ import { Route as CourseProgrammesRouteImport } from "./routes/course/programmes
 import { Route as CourseSessionsRouteImport } from "./routes/course/sessions";
 import { Route as CurriculumJournalRouteImport } from "./routes/curriculum/journal";
 import { Route as CurriculumScheduleRouteImport } from "./routes/curriculum/schedule";
+import { Route as DataQualityExportsRouteImport } from "./routes/data-quality/exports";
+import { Route as DataQualityImportRouteImport } from "./routes/data-quality/import";
+import { Route as DataQualityReadinessRouteImport } from "./routes/data-quality/readiness";
 import { Route as DataQualityTransfersRouteImport } from "./routes/data-quality/transfers";
 import { Route as FamilyFeesInvoicesRouteImport } from "./routes/family-fees/invoices";
 import { Route as FamilySavingsCardRouteImport } from "./routes/family-savings/card";
@@ -417,6 +420,21 @@ const CurriculumJournalRoute = CurriculumJournalRouteImport.update({
 const CurriculumScheduleRoute = CurriculumScheduleRouteImport.update({
   id: "/curriculum/schedule",
   path: "/curriculum/schedule",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const DataQualityExportsRoute = DataQualityExportsRouteImport.update({
+  id: "/data-quality/exports",
+  path: "/data-quality/exports",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const DataQualityImportRoute = DataQualityImportRouteImport.update({
+  id: "/data-quality/import",
+  path: "/data-quality/import",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const DataQualityReadinessRoute = DataQualityReadinessRouteImport.update({
+  id: "/data-quality/readiness",
+  path: "/data-quality/readiness",
   getParentRoute: () => rootRouteImport,
 } as any);
 const DataQualityTransfersRoute = DataQualityTransfersRouteImport.update({
@@ -864,6 +882,9 @@ export interface FileRoutesByFullPath {
   "/course/sessions": typeof CourseSessionsRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
+  "/data-quality/exports": typeof DataQualityExportsRoute;
+  "/data-quality/import": typeof DataQualityImportRoute;
+  "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
@@ -997,6 +1018,9 @@ export interface FileRoutesByTo {
   "/course/sessions": typeof CourseSessionsRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
+  "/data-quality/exports": typeof DataQualityExportsRoute;
+  "/data-quality/import": typeof DataQualityImportRoute;
+  "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
@@ -1131,6 +1155,9 @@ export interface FileRoutesById {
   "/course/sessions": typeof CourseSessionsRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
+  "/data-quality/exports": typeof DataQualityExportsRoute;
+  "/data-quality/import": typeof DataQualityImportRoute;
+  "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
@@ -1266,6 +1293,9 @@ export interface FileRouteTypes {
     | "/course/sessions"
     | "/curriculum/journal"
     | "/curriculum/schedule"
+    | "/data-quality/exports"
+    | "/data-quality/import"
+    | "/data-quality/readiness"
     | "/data-quality/transfers"
     | "/family-fees/invoices"
     | "/family-savings/card"
@@ -1399,6 +1429,9 @@ export interface FileRouteTypes {
     | "/course/sessions"
     | "/curriculum/journal"
     | "/curriculum/schedule"
+    | "/data-quality/exports"
+    | "/data-quality/import"
+    | "/data-quality/readiness"
     | "/data-quality/transfers"
     | "/family-fees/invoices"
     | "/family-savings/card"
@@ -1532,6 +1565,9 @@ export interface FileRouteTypes {
     | "/course/sessions"
     | "/curriculum/journal"
     | "/curriculum/schedule"
+    | "/data-quality/exports"
+    | "/data-quality/import"
+    | "/data-quality/readiness"
     | "/data-quality/transfers"
     | "/family-fees/invoices"
     | "/family-savings/card"
@@ -1666,6 +1702,9 @@ export interface RootRouteChildren {
   CourseSessionsRoute: typeof CourseSessionsRoute;
   CurriculumJournalRoute: typeof CurriculumJournalRoute;
   CurriculumScheduleRoute: typeof CurriculumScheduleRoute;
+  DataQualityExportsRoute: typeof DataQualityExportsRoute;
+  DataQualityImportRoute: typeof DataQualityImportRoute;
+  DataQualityReadinessRoute: typeof DataQualityReadinessRoute;
   DataQualityTransfersRoute: typeof DataQualityTransfersRoute;
   FamilyFeesInvoicesRoute: typeof FamilyFeesInvoicesRoute;
   FamilySavingsCardRoute: typeof FamilySavingsCardRoute;
@@ -2129,6 +2168,27 @@ declare module "@tanstack/react-router" {
       path: "/curriculum/schedule";
       fullPath: "/curriculum/schedule";
       preLoaderRoute: typeof CurriculumScheduleRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/data-quality/exports": {
+      id: "/data-quality/exports";
+      path: "/data-quality/exports";
+      fullPath: "/data-quality/exports";
+      preLoaderRoute: typeof DataQualityExportsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/data-quality/import": {
+      id: "/data-quality/import";
+      path: "/data-quality/import";
+      fullPath: "/data-quality/import";
+      preLoaderRoute: typeof DataQualityImportRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/data-quality/readiness": {
+      id: "/data-quality/readiness";
+      path: "/data-quality/readiness";
+      fullPath: "/data-quality/readiness";
+      preLoaderRoute: typeof DataQualityReadinessRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/data-quality/transfers": {
@@ -2722,6 +2782,9 @@ const rootRouteChildren: RootRouteChildren = {
   CourseSessionsRoute: CourseSessionsRoute,
   CurriculumJournalRoute: CurriculumJournalRoute,
   CurriculumScheduleRoute: CurriculumScheduleRoute,
+  DataQualityExportsRoute: DataQualityExportsRoute,
+  DataQualityImportRoute: DataQualityImportRoute,
+  DataQualityReadinessRoute: DataQualityReadinessRoute,
   DataQualityTransfersRoute: DataQualityTransfersRoute,
   FamilyFeesInvoicesRoute: FamilyFeesInvoicesRoute,
   FamilySavingsCardRoute: FamilySavingsCardRoute,

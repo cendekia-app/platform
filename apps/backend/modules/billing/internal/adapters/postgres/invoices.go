@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -177,8 +176,8 @@ func issued(ctx context.Context, tx pgx.Tx, want application.InvoiceRequest, by,
 func (r *Invoices) Issue(ctx context.Context, in domain.Invoice, by, key string, rec domain.AuditRecord) (value.ID, error) {
 	id := in.ID
 	err := inConsoleTx(ctx, r.Console, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "invoice:"+in.AgreementID.String()); err != nil {
-			return fmt.Errorf("lock agreement: %w", err)
+		if err := lockAgreement(ctx, tx, in.AgreementID); err != nil {
+			return err
 		}
 		first, found, err := issued(ctx, tx, application.InvoiceRequest{Agreement: in.AgreementID, From: in.FromMonth, To: in.ToMonth}, by, key)
 		if err != nil {
@@ -199,8 +198,16 @@ func (r *Invoices) Issue(ctx context.Context, in domain.Invoice, by, key string,
 	return id, err
 }
 
+// lockAgreement lets one transaction at a time change what has been billed of an agreement.
+func lockAgreement(ctx context.Context, tx pgx.Tx, agreement value.ID) error {
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "invoice:"+agreement.String()); err != nil {
+		return fmt.Errorf("lock agreement: %w", err)
+	}
+	return nil
+}
+
 // stillAsPriced looks once more under the lock: the lines were priced before it, and another invoice may have taken a
-// month or the onboarding fee since.
+// month or the onboarding fee since, and a cancelled one may have given the fee back.
 func stillAsPriced(ctx context.Context, tx pgx.Tx, in domain.Invoice) error {
 	var month, onboarded bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM billing.invoice_month WHERE agreement_id = $1 AND month = ANY($2)), `+onboardingBilled,
@@ -210,7 +217,7 @@ func stillAsPriced(ctx context.Context, tx pgx.Tx, in domain.Invoice) error {
 	if month {
 		return domain.ErrMonthBilled
 	}
-	if onboarded && slices.ContainsFunc(in.Lines, func(l domain.InvoiceLine) bool { return l.Kind == domain.LineOnboarding }) {
+	if onboarded != in.Onboarded {
 		return domain.ErrUsageChanged
 	}
 	return nil
@@ -272,6 +279,17 @@ func locked(ctx context.Context, tx pgx.Tx, id value.ID) (value.Rupiah, bool, er
 
 func (r *Invoices) Cancel(ctx context.Context, id value.ID, reason, by string, now time.Time, rec domain.AuditRecord) error {
 	return inConsoleTx(ctx, r.Console, func(tx pgx.Tx) error {
+		var agreement value.ID
+		err := tx.QueryRow(ctx, `SELECT agreement_id FROM billing.invoice WHERE id = $1`, id).Scan(&agreement)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return domain.ErrInvoiceNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("read agreement of invoice: %w", err)
+		}
+		if err := lockAgreement(ctx, tx, agreement); err != nil {
+			return err
+		}
 		_, paid, err := locked(ctx, tx, id)
 		if err != nil {
 			return err
@@ -363,8 +381,13 @@ FROM billing.invoice_payment WHERE recorded_by = $1 AND request_key = $2`, p.Rec
 }
 
 func addPayment(ctx context.Context, tx pgx.Tx, p application.Payment) error {
-	if _, err := tx.Exec(ctx, `INSERT INTO billing.invoice_payment (id, invoice_id, amount, received_on, bank_reference, reverses, reason, recorded_by, request_key, recorded_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, p.ID, p.Invoice, int64(p.Amount), p.ReceivedOn, p.BankReference, p.Reverses, p.Reason, p.RecordedBy, p.Key, p.RecordedAt); err != nil {
+	_, err := tx.Exec(ctx, `INSERT INTO billing.invoice_payment (id, invoice_id, amount, received_on, bank_reference, reverses, reason, recorded_by, request_key, recorded_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`, p.ID, p.Invoice, int64(p.Amount), p.ReceivedOn, p.BankReference, p.Reverses, p.Reason, p.RecordedBy, p.Key, p.RecordedAt)
+	var refused *pgconn.PgError
+	if errors.As(err, &refused) && refused.ConstraintName == "invoice_payment_recorded_by_request_key_key" {
+		return domain.ErrKeyReused // Another invoice took the key while this request ran.
+	}
+	if err != nil {
 		return fmt.Errorf("save payment: %w", err)
 	}
 	return nil

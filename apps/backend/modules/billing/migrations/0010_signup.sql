@@ -37,7 +37,7 @@ CREATE TABLE signup_unit (
     signup_id uuid NOT NULL REFERENCES signup (id),
     position  smallint NOT NULL CHECK (position BETWEEN 1 AND 10),
     name      text NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
-    level     text NOT NULL CHECK (level IN ('tk', 'ra', 'sd', 'mi', 'smp', 'mts', 'sma', 'ma', 'smk', 'pesantren')),
+    level     text NOT NULL CHECK (level IN ('tk', 'ra', 'sd', 'mi', 'smp', 'mts', 'sma', 'ma', 'smk', 'pesantren', 'mdt_ula', 'mdt_wustha', 'mdt_ulya', 'pkbm', 'lkp')),
     npsn      text CHECK (npsn ~ '^[0-9A-Z]{8}$'),
     nsm       text CHECK (nsm ~ '^[0-9]{12}$'),
     students  integer NOT NULL CHECK (students BETWEEN 1 AND 100000),
