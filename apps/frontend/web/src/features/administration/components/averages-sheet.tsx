@@ -8,7 +8,7 @@ import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Check } from "~/components/forms/check";
 import { CheckList } from "~/components/forms/check-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { keys, officeApi } from "../hooks/office-api";
 import { toForm, withAverages } from "../model/marks";
@@ -42,7 +42,7 @@ export function AveragesSheet({
     );
   };
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={m.ofc_fill()}
       description={m.ofc_fill_about()}
@@ -84,6 +84,6 @@ export function AveragesSheet({
           )}
         </ListState>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

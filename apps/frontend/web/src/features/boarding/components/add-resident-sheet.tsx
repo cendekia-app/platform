@@ -9,7 +9,7 @@ import { useState } from "react";
 import { readClasses, readClassMembers } from "~/api/class-members";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { boardingApi, keys } from "../hooks/boarding-api";
@@ -46,7 +46,7 @@ export function AddResidentSheet({
     gcTime: 0,
   });
   return (
-    <FormSheet
+    <FormDialog
       title={m.dorm_add()}
       description={m.dorm_add_to({ dormitory: place.dormitory.name, room: place.room.name })}
       submit={m.dorm_add()}
@@ -106,7 +106,7 @@ export function AddResidentSheet({
           )}
         </ListState>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

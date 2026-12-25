@@ -7,6 +7,65 @@ import { Button } from "./button";
 
 export type WizardStep = { key: string; label: string };
 
+/** Where a person is in a task of several steps. A step already done can be opened again. */
+export function StepTrail({
+  steps,
+  current,
+  onStep,
+  className,
+}: {
+  steps: readonly WizardStep[];
+  current: number;
+  onStep: (index: number) => void;
+  className?: string;
+}) {
+  return (
+    <ol className={cn("flex items-center gap-2", className)}>
+      {steps.map((s, i) => {
+        const done = i < current;
+        const now = i === current;
+        const reachable = i <= current;
+        return (
+          <li key={s.key} className="flex min-w-0 flex-1 items-center gap-2 last:flex-none">
+            <button
+              type="button"
+              disabled={!reachable}
+              onClick={() => reachable && onStep(i)}
+              aria-current={now ? "step" : undefined}
+              className="flex min-w-0 items-center gap-2 rounded-md text-left text-sm outline-none focus-visible:shadow-focus disabled:cursor-default"
+            >
+              <span
+                className={cn(
+                  "grid size-6 shrink-0 place-items-center rounded-md text-xs font-semibold tabular",
+                  done && "bg-primary text-primary-foreground",
+                  now && "bg-primary-soft text-primary-ink ring-1 ring-primary",
+                  !done && !now && "bg-muted text-muted-foreground",
+                )}
+              >
+                {done ? <CheckIcon className="size-3.5" aria-hidden /> : i + 1}
+              </span>
+              <span
+                className={cn(
+                  "truncate",
+                  now ? "font-medium text-foreground" : "hidden text-muted-foreground @md:inline",
+                )}
+              >
+                {s.label}
+              </span>
+            </button>
+            {i < steps.length - 1 && (
+              <span
+                aria-hidden
+                className={cn("h-px min-w-4 flex-1", done ? "bg-primary" : "bg-border")}
+              />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /**
  * Numbered multi-step form. The caller owns the step index and the values so input survives a failed save and a
  * step back. `canNext` gates the forward button per step; the last step's button is `finishLabel`.
@@ -35,49 +94,7 @@ export function Wizard({
   const last = current === steps.length - 1;
   return (
     <div className={cn("flex flex-col gap-5", className)}>
-      <ol className="flex items-center gap-2">
-        {steps.map((s, i) => {
-          const done = i < current;
-          const now = i === current;
-          const reachable = i <= current;
-          return (
-            <li key={s.key} className="flex min-w-0 flex-1 items-center gap-2 last:flex-none">
-              <button
-                type="button"
-                disabled={!reachable}
-                onClick={() => reachable && onStep(i)}
-                aria-current={now ? "step" : undefined}
-                className="flex min-w-0 items-center gap-2 rounded-md text-left text-sm outline-none focus-visible:shadow-focus disabled:cursor-default"
-              >
-                <span
-                  className={cn(
-                    "grid size-6 shrink-0 place-items-center rounded-md text-xs font-semibold tabular",
-                    done && "bg-primary text-primary-foreground",
-                    now && "bg-primary-soft text-primary-ink ring-1 ring-primary",
-                    !done && !now && "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {done ? <CheckIcon className="size-3.5" aria-hidden /> : i + 1}
-                </span>
-                <span
-                  className={cn(
-                    "hidden truncate @md:inline",
-                    now ? "font-medium text-foreground" : "text-muted-foreground",
-                  )}
-                >
-                  {s.label}
-                </span>
-              </button>
-              {i < steps.length - 1 && (
-                <span
-                  aria-hidden
-                  className={cn("h-px min-w-4 flex-1", done ? "bg-primary" : "bg-border")}
-                />
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      <StepTrail steps={steps} current={current} onStep={onStep} />
       <div>{children}</div>
       <div className="flex items-center justify-between gap-2 border-t pt-4">
         <Button

@@ -5,7 +5,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { ChoiceField } from "~/components/record-fields";
 
 import { inviteFirstOperator } from "../model/first-operator";
@@ -26,7 +26,7 @@ export function OperatorForm({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_signup_operator_title()}
       description={m.console_signup_operator_about({ school: unit.name })}
       submit={m.console_signup_operator_send()}
@@ -70,6 +70,6 @@ export function OperatorForm({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

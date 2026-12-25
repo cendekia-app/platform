@@ -7,7 +7,7 @@ import { Notice } from "@cendekia/ui/components/notice";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { UnitField } from "~/components/record-fields";
 import { Refusal } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
@@ -30,7 +30,7 @@ export function ActivationForm({
   const offset = (days: number) => formatIsoDate(new Date(today.getTime() + days * 86_400_000));
   const unitOf = (form: FormData) => correction?.unitId ?? text(form, "unitId") ?? "";
   return (
-    <FormSheet
+    <FormDialog
       title={correction ? m.activation_correction() : m.activation_new()}
       description={m.activation_pending()}
       submit={m.activation_save()}
@@ -104,6 +104,6 @@ export function ActivationForm({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

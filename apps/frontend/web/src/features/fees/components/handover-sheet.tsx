@@ -19,7 +19,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Facts, type Fact } from "~/components/display/fact-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { countCash, resolveCash } from "../hooks/fees-api";
 import type { Access } from "../model/access";
@@ -159,7 +159,7 @@ function CountForm({
 }) {
   const [amount, setAmount] = useState(0);
   return (
-    <FormSheet
+    <FormDialog
       title={title}
       description={`${streams[row.stream]()}, ${dayText(row.businessDate)}`}
       submit={m.fee_handover_count_save()}
@@ -176,7 +176,7 @@ function CountForm({
           <RupiahInput name="counted" required value={amount} onValueChange={setAmount} />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 
@@ -198,7 +198,7 @@ function ResolveForm({
     short ? "accept_counted" : "return_to_holder",
   );
   return (
-    <FormSheet
+    <FormDialog
       title={m.fee_handover_decide()}
       submit={m.fee_handover_decide()}
       onClose={onClose}
@@ -248,6 +248,6 @@ function ResolveForm({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

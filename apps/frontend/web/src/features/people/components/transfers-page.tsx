@@ -15,19 +15,19 @@ import { Card } from "@cendekia/ui/components/card";
 import { DataList, NameCell, type DataColumn } from "@cendekia/ui/components/data-list";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -175,16 +175,16 @@ function OfferSheet({ unit, id, can, source, close }: OfferProps) {
   });
   const row = detail.data;
   return (
-    <Sheet
+    <Dialog
       open
       onOpenChange={(visible) => {
         if (!visible && !busy) close();
       }}
     >
-      <SheetContent aria-describedby={undefined}>
-        <SheetHeader>
-          <SheetTitle>{m.transfer_title()}</SheetTitle>
-        </SheetHeader>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{m.transfer_title()}</DialogTitle>
+        </DialogHeader>
         {row ? (
           <DecisionForm
             unit={unit}
@@ -195,12 +195,12 @@ function OfferSheet({ unit, id, can, source, close }: OfferProps) {
             close={close}
           />
         ) : (
-          <SheetBody>
+          <DialogBody>
             <Waiting query={detail} explain={studentProblem} />
-          </SheetBody>
+          </DialogBody>
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -243,7 +243,7 @@ function DecisionForm({
   const act = declining ? can.decline : can.accept;
   return (
     <>
-      <SheetBody className="flex flex-col gap-6">
+      <DialogBody className="flex flex-col gap-6">
         <Facts row={row} source={source} />
         {act && (
           <form
@@ -276,8 +276,8 @@ function DecisionForm({
             {studentProblem(save.error)}
           </p>
         )}
-      </SheetBody>
-      <SheetFooter>
+      </DialogBody>
+      <DialogFooter>
         {can.decline && (
           <Button
             variant="ghost"
@@ -301,7 +301,7 @@ function DecisionForm({
             {declining ? m.transfer_send_decline() : m.transfer_accept()}
           </Button>
         )}
-      </SheetFooter>
+      </DialogFooter>
     </>
   );
 }

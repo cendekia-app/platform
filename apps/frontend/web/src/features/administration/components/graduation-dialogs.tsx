@@ -2,7 +2,7 @@ import type { Graduation } from "@cendekia/api-client/administration";
 import { m } from "@cendekia/i18n/messages";
 
 import { AskDialog, MissingDialog } from "~/components/forms/ask-dialog";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 
 import { officeApi } from "../hooks/office-api";
 import { missingLines } from "../model/graduation";
@@ -83,7 +83,7 @@ export function GraduationDialogs({
       );
     case "return":
       return (
-        <ReasonSheet
+        <ReasonDialog
           title={issued ? m.ofc_reopen() : m.ofc_return()}
           about={issued ? m.ofc_reopen_about() : m.ofc_return_about()}
           action={issued ? m.ofc_reopen() : m.ofc_return()}

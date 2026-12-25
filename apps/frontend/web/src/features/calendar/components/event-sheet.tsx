@@ -9,7 +9,7 @@ import { useState } from "react";
 
 import { FormError } from "~/api/errors";
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { calendarApi } from "../hooks/calendar-api";
@@ -48,7 +48,7 @@ export function EventSheet({
       />
     );
   return (
-    <FormSheet
+    <FormDialog
       title={event ? m.cal_edit() : m.cal_add()}
       submit={m.cal_save()}
       send={(key, form) => {
@@ -124,6 +124,6 @@ export function EventSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

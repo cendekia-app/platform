@@ -8,7 +8,7 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
 import { CheckField } from "~/components/check-field";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { moment, MomentField } from "~/components/moment-field";
 import { ChoiceField, FoundationField } from "~/components/record-fields";
 import { writeOptions } from "~/lib/console-api";
@@ -20,7 +20,7 @@ export function IncidentForm({ onClose }: { onClose: () => void }) {
   const [foundation, setFoundation] = useState("");
   const [units, setUnits] = useState<string[]>([]);
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_incident_new()}
       description={m.console_incident_new_hint()}
       onClose={onClose}
@@ -78,7 +78,7 @@ export function IncidentForm({ onClose }: { onClose: () => void }) {
           <CheckField name="publicNotice" label={m.console_incident_public()} />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

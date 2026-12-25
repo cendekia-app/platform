@@ -20,7 +20,7 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
 import { JuzMap } from "~/components/display/juz-map";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { plainDay } from "~/lib/day-text";
 
 import { keys, tahfizhApi } from "../hooks/tahfizh-api";
@@ -153,7 +153,7 @@ function Asking({
   const { kind, id } = asked;
   const isExam = kind === "exam";
   return (
-    <ReasonSheet
+    <ReasonDialog
       title={isExam ? m.thf_void_exam() : m.thf_void_deposit()}
       about={m.thf_void_about()}
       action={isExam ? m.thf_void_exam() : m.thf_void_deposit()}

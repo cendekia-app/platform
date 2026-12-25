@@ -17,7 +17,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
 import { EvidenceField } from "~/components/evidence-field";
-import { type FormErrors, FormSheet, text } from "~/components/form-sheet";
+import { type FormErrors, FormDialog, text } from "~/components/form-dialog";
 import { ChoiceField } from "~/components/record-fields";
 import { matchOptions, writeOptions } from "~/lib/console-api";
 import { levels } from "~/lib/levels";
@@ -56,7 +56,7 @@ export function UnitForm({
   const [nsm, setNsm] = useState(start?.nsm ?? "");
   const changed = needsCheck({ npsn, nsm }, unit);
   return (
-    <FormSheet
+    <FormDialog
       title={unit ? m.console_unit_edit() : m.console_unit_new()}
       onClose={onClose}
       send={(form, key) => {
@@ -161,7 +161,7 @@ export function UnitForm({
           {changed.length > 0 && <RegisterCheck errors={errors} />}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

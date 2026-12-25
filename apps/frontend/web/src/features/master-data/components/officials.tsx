@@ -10,18 +10,18 @@ import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Notice } from "@cendekia/ui/components/notice";
 import { Select } from "@cendekia/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { Tags } from "@cendekia/ui/components/tag";
 import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { PencilSimpleIcon, PlusIcon, SignatureIcon } from "@phosphor-icons/react";
@@ -191,12 +191,12 @@ function OfficialSheet({
     enabled: staff && !row,
   });
   return (
-    <Sheet open onOpenChange={(open) => !open && !save.isPending && close()}>
-      <SheetContent aria-describedby={undefined}>
-        <SheetHeader>
-          <SheetTitle>{title(editor)}</SheetTitle>
-        </SheetHeader>
-        <SheetBody>
+    <Dialog open onOpenChange={(open) => !open && !save.isPending && close()}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{title(editor)}</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
           <form
             className="flex flex-col gap-4"
             id="official-editor"
@@ -249,8 +249,8 @@ function OfficialSheet({
             )}
             {save.error && <Notice tone="danger" title={profileError(save.error)} />}
           </form>
-        </SheetBody>
-        <SheetFooter>
+        </DialogBody>
+        <DialogFooter>
           <Button variant="ghost" disabled={save.isPending} onClick={close}>
             {m.period_cancel()}
           </Button>
@@ -263,9 +263,9 @@ function OfficialSheet({
           >
             {editor.kind === "cancel" ? m.school_cancel() : m.period_save()}
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

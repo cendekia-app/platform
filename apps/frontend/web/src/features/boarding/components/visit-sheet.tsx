@@ -12,7 +12,7 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 import { outcomes } from "~/lib/health-visit";
 import { addDays } from "~/lib/week";
@@ -50,7 +50,7 @@ export function VisitSheet({
     gcTime: 0,
   });
   return (
-    <FormSheet
+    <FormDialog
       title={m.hps_new()}
       submit={m.hps_new()}
       send={(key, form) => boardingApi.visit(unit, key, visitOf(form, student, outcome))}
@@ -135,7 +135,7 @@ export function VisitSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

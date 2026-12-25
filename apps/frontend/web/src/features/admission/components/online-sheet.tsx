@@ -23,7 +23,7 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
 import { CheckList } from "~/components/forms/check-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { onlineApi, onlineKeys } from "../hooks/online-api";
@@ -218,7 +218,7 @@ type AnswerProps = {
 function TakeSheet({ unit, form, onSaved, onClose }: AnswerProps) {
   const [seen, setSeen] = useState<IntakeDocumentsItem[]>([]);
   return (
-    <FormSheet
+    <FormDialog
       title={m.online_take_title({ name: form.name })}
       description={m.online_take_about()}
       submit={m.online_take()}
@@ -239,7 +239,7 @@ function TakeSheet({ unit, form, onSaved, onClose }: AnswerProps) {
           />
         )
       }
-    </FormSheet>
+    </FormDialog>
   );
 }
 
@@ -253,7 +253,7 @@ function AnswerSheet({
   const refusing = answer === "refuse";
   const { name } = form;
   return (
-    <FormSheet
+    <FormDialog
       title={refusing ? m.adm_decline_title({ name }) : m.online_send_back_title({ name })}
       description={refusing ? m.online_refuse_about() : m.online_send_back_about()}
       submit={refusing ? m.adm_decline() : m.online_send_back()}
@@ -276,6 +276,6 @@ function AnswerSheet({
           />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

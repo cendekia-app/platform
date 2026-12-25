@@ -8,12 +8,13 @@ import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Select } from "@cendekia/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { CheckList } from "~/components/forms/check-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
+import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
 
 import { changePlan, createPlan, gradeLevels, schoolYears } from "../hooks/fees-api";
 import { shortDay, splitTerms } from "../model/periods";
@@ -54,92 +55,159 @@ export function PlanForm({
     years.find(({ id }) => id === chosenYear) ??
     years.find(({ status }) => status === "active") ??
     years[0];
-  return (
-    <FormSheet
-      title={plan ? m.fee_plan_edit() : m.fee_plan_new()}
-      submit={plan ? m.fee_plan_save_changes() : m.fee_plan_save()}
-      onClose={onClose}
-      onSaved={onSaved}
-      send={async (key) => {
-        if (!year) throw new FormError(m.search_select_prompt());
-        if (draft.levels?.length === 0) throw new FormError(m.fee_levels_pick());
-        const body = planBody(draft, year, today);
-        if (!plan) return createPlan(unit, key, body);
-        const { title, amount, schedule, targetScope } = body;
-        return changePlan(unit, key, plan, { title, amount, schedule, targetScope });
-      }}
-    >
-      {(errors, changed) => {
-        const set = (patch: Partial<PlanDraft>) => {
-          changed();
-          setDraft((now) => ({ ...now, ...patch }));
-        };
+  const edit = (changed: () => void) => (patch: Partial<PlanDraft>) => {
+    changed();
+    setDraft((now) => ({ ...now, ...patch }));
+  };
+  const steps: FormStep[] = [
+    {
+      key: "what",
+      label: m.fee_step_what(),
+      missing: () => (year ? undefined : m.search_select_prompt()),
+      fields: (errors, changed) => {
+        const set = edit(changed);
         return (
-          <ListState query={lists} explain={errorMessage}>
-            {({ levels }) => (
-              <>
-                {!plan && (
-                  <Field label={m.fee_type()}>
-                    <Select
-                      value={draft.kind}
-                      onValueChange={(value) => {
-                        const kind = value as PlanKind;
-                        // The usual name follows the type until the person writes their own.
-                        const named = draft.title === kinds[draft.kind]();
-                        set({
-                          kind,
-                          title: named ? (kind === "activity" ? "" : kinds[kind]()) : draft.title,
-                        });
-                      }}
-                      options={options(kinds, planKinds)}
-                    />
-                  </Field>
-                )}
-                <KindNote kind={draft.kind} />
-                <Field label={m.fee_name()} hint={m.fee_name_hint()} error={errors.title}>
-                  <Input
-                    name="title"
-                    required
-                    maxLength={200}
-                    value={draft.title}
-                    onChange={(event) => set({ title: event.target.value })}
-                  />
-                </Field>
-                <Field
-                  label={draft.kind === "spp" ? m.fee_amount_month() : m.fee_amount_total()}
-                  error={errors.amount}
-                >
-                  <RupiahInput
-                    name="amount"
-                    required
-                    value={draft.amount}
-                    onValueChange={(amount) => set({ amount: Math.min(amount, 100_000_000) })}
-                  />
-                </Field>
-                {years.length > 1 && !plan && (
-                  <Field label={m.fee_year()}>
-                    <Select
-                      value={year?.id}
-                      onValueChange={(id) => {
-                        changed();
-                        setChosenYear(id);
-                      }}
-                      options={years.map(({ id, name }) => ({ value: id, label: name }))}
-                    />
-                  </Field>
-                )}
-                <DueFields draft={draft} set={set} year={year} error={errors.due} />
-                <Levels
-                  options={levels.map(({ id, name }) => ({ value: id, label: name }))}
-                  value={draft.levels}
-                  onChange={(next) => set({ levels: next })}
+          <>
+            {!plan && (
+              <Field label={m.fee_type()}>
+                <Select
+                  value={draft.kind}
+                  onValueChange={(value) => {
+                    const kind = value as PlanKind;
+                    // The usual name follows the type until the person writes their own.
+                    const named = draft.title === kinds[draft.kind]();
+                    set({
+                      kind,
+                      title: named ? (kind === "activity" ? "" : kinds[kind]()) : draft.title,
+                    });
+                  }}
+                  options={options(kinds, planKinds)}
                 />
-              </>
+              </Field>
             )}
-          </ListState>
+            <KindNote kind={draft.kind} />
+            <Field label={m.fee_name()} hint={m.fee_name_hint()} error={errors.title}>
+              <Input
+                name="title"
+                required
+                maxLength={200}
+                value={draft.title}
+                onChange={(event) => set({ title: event.target.value })}
+              />
+            </Field>
+            {years.length > 1 && !plan && (
+              <Field label={m.fee_year()}>
+                <Select
+                  value={year?.id}
+                  onValueChange={(id) => {
+                    changed();
+                    setChosenYear(id);
+                  }}
+                  options={years.map(({ id, name }) => ({ value: id, label: name }))}
+                />
+              </Field>
+            )}
+          </>
         );
-      }}
-    </FormSheet>
+      },
+    },
+    {
+      key: "amount",
+      label: m.fee_step_amount(),
+      fields: (errors, changed) => {
+        const set = edit(changed);
+        return (
+          <>
+            <Field
+              label={draft.kind === "spp" ? m.fee_amount_month() : m.fee_amount_total()}
+              error={errors.amount}
+            >
+              <RupiahInput
+                name="amount"
+                required
+                value={draft.amount}
+                onValueChange={(amount) => set({ amount: Math.min(amount, 100_000_000) })}
+              />
+            </Field>
+            <DueFields draft={draft} set={set} year={year} error={errors.due} />
+          </>
+        );
+      },
+    },
+    {
+      key: "who",
+      label: m.fee_step_who(),
+      missing: () => (draft.levels?.length === 0 ? m.fee_levels_pick() : undefined),
+      fields: (_, changed) => (
+        <ListState query={lists} explain={errorMessage}>
+          {({ levels }) => (
+            <Levels
+              options={levels.map(({ id, name }) => ({ value: id, label: name }))}
+              value={draft.levels}
+              onChange={(next) => edit(changed)({ levels: next })}
+            />
+          )}
+        </ListState>
+      ),
+    },
+  ];
+  const send = async (key: string) => {
+    if (!year) throw new FormError(m.search_select_prompt());
+    if (draft.levels?.length === 0) throw new FormError(m.fee_levels_pick());
+    const body = planBody(draft, year, today);
+    if (!plan) return createPlan(unit, key, body);
+    const { title, amount, schedule, targetScope } = body;
+    return changePlan(unit, key, plan, { title, amount, schedule, targetScope });
+  };
+  // A change is often one field, so it shows everything at once; only a new fee is led step by step.
+  if (plan)
+    return (
+      <FormDialog
+        title={m.fee_plan_edit()}
+        submit={m.fee_plan_save_changes()}
+        {...{ send, onSaved, onClose }}
+      >
+        {(errors, changed) =>
+          steps.map(({ key, fields }) => <Fragment key={key}>{fields(errors, changed)}</Fragment>)
+        }
+      </FormDialog>
+    );
+  const monthly = draft.kind === "spp";
+  const inTerms = !monthly && draft.kind !== "activity" && draft.terms > 1;
+  return (
+    <StepDialog
+      title={m.fee_plan_new()}
+      submit={m.fee_plan_save()}
+      steps={steps}
+      review={() => [
+        { label: m.fee_type(), value: kinds[draft.kind]() },
+        { label: m.fee_name(), value: draft.title.trim() },
+        { label: m.fee_year(), value: year?.name },
+        {
+          label: monthly ? m.fee_amount_month() : m.fee_amount_total(),
+          value: formatRupiah(draft.amount),
+        },
+        {
+          label: inTerms ? m.fee_terms_first() : m.fee_due(),
+          value: monthly
+            ? m.fee_due_day_value({ day: draft.dueDay })
+            : draft.dueOn && shortDay(draft.dueOn),
+        },
+        ...(inTerms
+          ? [{ label: m.fee_terms_count(), value: m.fee_terms_value({ count: draft.terms }) }]
+          : []),
+        {
+          label: m.fee_levels(),
+          value: draft.levels
+            ? lists.data?.levels
+                .filter(({ id }) => draft.levels?.includes(id))
+                .map(({ name }) => name)
+                .join(", ")
+            : m.fee_levels_all(),
+        },
+      ]}
+      {...{ send, onSaved, onClose }}
+    />
   );
 }
 

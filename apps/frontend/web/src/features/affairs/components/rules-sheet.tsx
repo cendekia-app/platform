@@ -6,7 +6,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { affairsApi } from "../hooks/affairs-api";
 import { blank, policyOf, type PolicyDraft } from "../model/policy";
@@ -110,7 +110,7 @@ export function RulesSheet({
 }) {
   const [draft, edit] = useState(start);
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={m.aff_rules_edit()}
       submit={m.aff_rules_save()}
@@ -161,6 +161,6 @@ export function RulesSheet({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

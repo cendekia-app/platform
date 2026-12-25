@@ -17,7 +17,7 @@ import { Skeleton } from "@cendekia/ui/components/skeleton";
 import { useState } from "react";
 
 import { Section } from "~/components/detail-sheet";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { UnitField } from "~/components/record-fields";
 import { consoleError, matchOptions, writeOptions } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
@@ -112,7 +112,7 @@ function ModuleForm({
 }) {
   const limits = { min: agreement.startsOn, max: agreement.endsOn };
   return (
-    <FormSheet
+    <FormDialog
       title={title}
       description={activation ? m.console_module_stop_hint() : undefined}
       onClose={onClose}
@@ -168,6 +168,6 @@ function ModuleForm({
           </div>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

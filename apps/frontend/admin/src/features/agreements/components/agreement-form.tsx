@@ -7,7 +7,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { type FormErrors, FormSheet, text } from "~/components/form-sheet";
+import { type FormErrors, FormDialog, text } from "~/components/form-dialog";
 import { FoundationField } from "~/components/record-fields";
 import { matchOptions, writeOptions } from "~/lib/console-api";
 import { usePlans } from "~/lib/use-plans";
@@ -28,7 +28,7 @@ export function AgreementForm({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={agreement ? m.console_agreement_edit() : m.console_agreement_new()}
       description={agreement ? undefined : m.console_agreement_new_hint()}
       onClose={onClose}
@@ -67,7 +67,7 @@ export function AgreementForm({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

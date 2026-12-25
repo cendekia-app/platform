@@ -15,7 +15,7 @@ import { toast } from "sonner";
 
 import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { bankAccounts, cash, deposits, recordDeposit } from "../hooks/fees-api";
 import type { Access } from "../model/access";
@@ -103,7 +103,7 @@ function DepositForm({
   });
   const available = query.data?.safes.find((safe) => safe.stream === stream)?.balance ?? 0;
   return (
-    <FormSheet
+    <FormDialog
       title={m.fee_deposit_new()}
       submit={m.fee_deposit_save()}
       onClose={onClose}
@@ -166,6 +166,6 @@ function DepositForm({
           )}
         </ListState>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

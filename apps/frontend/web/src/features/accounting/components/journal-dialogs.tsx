@@ -2,7 +2,7 @@ import type { BookAccount, BookEntry, BookFund } from "@cendekia/api-client/acco
 import { m } from "@cendekia/i18n/messages";
 
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 
 import { booksApi } from "../hooks/books-api";
 import { monthName, monthOf } from "../model/months";
@@ -68,7 +68,7 @@ export function JournalDialogs({
       );
     case "cancel":
       return (
-        <ReasonSheet
+        <ReasonDialog
           title={m.acc_cancel({ number: step.entry.number })}
           about={m.acc_cancel_about()}
           action={m.acc_cancel_action()}
@@ -94,7 +94,7 @@ export function JournalDialogs({
     case "reopen": {
       const month = monthName(monthOf(step.through));
       return (
-        <ReasonSheet
+        <ReasonDialog
           title={m.acc_reopen_ask({ month })}
           about={m.acc_reopen_about()}
           action={m.acc_reopen()}

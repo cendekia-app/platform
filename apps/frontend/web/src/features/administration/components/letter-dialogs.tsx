@@ -2,7 +2,7 @@ import type { Letter } from "@cendekia/api-client/administration";
 import { m } from "@cendekia/i18n/messages";
 
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 
 import { officeApi } from "../hooks/office-api";
 import { LetterSheet } from "./letter-sheet";
@@ -53,7 +53,7 @@ export function LetterDialogs({
       );
     case "return":
       return (
-        <ReasonSheet
+        <ReasonDialog
           title={m.ofc_return()}
           about={m.ofc_return_about()}
           action={m.ofc_return()}
@@ -65,7 +65,7 @@ export function LetterDialogs({
       );
     case "void":
       return (
-        <ReasonSheet
+        <ReasonDialog
           title={m.ofc_void()}
           about={m.ofc_void_about()}
           action={m.ofc_void()}

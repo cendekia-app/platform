@@ -20,7 +20,7 @@ import { MapPinIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 
 import { DetailSheet, Section } from "~/components/detail-sheet";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { ChoiceField, UnitField } from "~/components/record-fields";
 import { RecordList } from "~/components/record-list";
 import { TwoLine } from "~/components/two-line";
@@ -152,7 +152,7 @@ function RegionalForm({
   const [checked, setChecked] = useState(today);
   const { nameOf } = useDirectory();
   return (
-    <FormSheet
+    <FormDialog
       title={m.regional_save()}
       description={m.regional_scope()}
       submit={m.regional_save()}
@@ -219,6 +219,6 @@ function RegionalForm({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

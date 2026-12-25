@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { PickUnit } from "~/components/states/pick-unit";
 import { formText } from "~/lib/form-text";
 
@@ -129,7 +129,7 @@ function AddKeeper({
 }) {
   const staff = useQuery({ queryKey: keys.staff(unit), queryFn: () => boardingApi.staff(unit) });
   return (
-    <FormSheet
+    <FormDialog
       title={m.hpk_add()}
       description={m.hpk_none_hint()}
       submit={m.hpk_add()}
@@ -158,6 +158,6 @@ function AddKeeper({
           )}
         </ListState>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
