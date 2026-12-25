@@ -157,7 +157,7 @@ var unbuilt = []string{
 }
 
 // builtSpecs are the later specs whose operations exist.
-var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0044"}
+var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0044", "0045"}
 
 // builtRows are the rows whose operations exist while the rest of their spec does not: a school links a guardian to a
 // sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) before the
@@ -171,7 +171,7 @@ var builtRows = []string{
 // granted reports whether the row is in force: every Pilot row, and those of a later spec once its operations are
 // built. Fees (0019), the front office intake (0024), identity cards (0026), the year rollover (0028), savings payouts (0029),
 // report cards (0033), announcements (0034), timetables (0035), student accounts (0038), exams on paper (0040),
-// class work (0041), student affairs (0042), the school office (0043) and the library (0044) stay off behind their feature flags.
+// class work (0041), student affairs (0042), the school office (0043), the library (0044) and staff records (0045) stay off behind their feature flags.
 func (g Grant) granted() bool {
 	return g.Release == "" || slices.Contains(builtRows, g.Permission) ||
 		slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)

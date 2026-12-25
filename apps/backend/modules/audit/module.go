@@ -170,6 +170,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	affairsFields(fields)
 	administrationFields(fields)
 	libraryFields(fields)
+	hrFields(fields)
 	communicationFields(fields)
 	peopleFields(fields)
 	rosterFields(fields)
@@ -308,6 +309,18 @@ func libraryFields(fields map[string][]string) {
 	fields["library.loan.create"] = []string{"dueOn", "againstRules"}
 	fields["library.loan.renew"] = []string{"dueOn"}
 	fields["library.loan.end"] = []string{"status"}
+}
+
+// hrFields keeps states and days. What kind of leave somebody takes can be about their health, so it stays out.
+func hrFields(fields map[string][]string) {
+	fields["hr.employment.update"] = []string{"status"}
+	for _, op := range []string{"create", "update", "end"} {
+		fields["hr.contract."+op] = []string{"kind", "startsOn", "endsOn"}
+	}
+	for _, op := range []string{"create", "decide", "withdraw"} {
+		fields["hr.leave."+op] = []string{"status", "startsOn", "endsOn", "days"}
+	}
+	fields["hr.leave_rule.update"] = []string{"annualDays", "afterMonths"}
 }
 
 // actor reads who acts from ctx: tenancy.ActorFrom, else the signed-in subject as staff. Console scope is a console
