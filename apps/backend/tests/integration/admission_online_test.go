@@ -71,7 +71,7 @@ func newOnlineWorld(t *testing.T, seats int) (admissionWorld, string) {
 // anyone sends a request without an account or a unit.
 func (w admissionWorld) anyone(method, path, body string, headers ...string) *httptest.ResponseRecorder {
 	w.t.Helper()
-	w.last = "anyone: " + method + " " + path
+	w.last.Store("anyone: " + method + " " + path)
 	req := httptest.NewRequestWithContext(w.t.Context(), method, "/api/v1/admission"+path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	for i := 0; i+1 < len(headers); i += 2 {
