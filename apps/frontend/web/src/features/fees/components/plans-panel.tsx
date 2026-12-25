@@ -240,24 +240,45 @@ function PlanSheet({
           </SheetFooter>
         )}
       </SheetContent>
-      <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{m.fee_plan_archive_ask({ name: plan.title })}</AlertDialogTitle>
-            <AlertDialogDescription>{m.fee_plan_archive_note()}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button>{m.period_cancel()}</Button>
-            </AlertDialogCancel>
-            <AlertDialogAction asChild>
-              <Button variant="danger" onClick={() => command.run("archive")}>
-                {m.fee_plan_archive()}
-              </Button>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ArchiveDialog
+        name={plan.title}
+        open={asking}
+        onOpenChange={setAsking}
+        onArchive={() => command.run("archive")}
+      />
     </Sheet>
+  );
+}
+
+function ArchiveDialog({
+  name,
+  open,
+  onOpenChange,
+  onArchive,
+}: {
+  name: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onArchive: () => void;
+}) {
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{m.fee_plan_archive_ask({ name })}</AlertDialogTitle>
+          <AlertDialogDescription>{m.fee_plan_archive_note()}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel asChild>
+            <Button>{m.period_cancel()}</Button>
+          </AlertDialogCancel>
+          <AlertDialogAction asChild>
+            <Button variant="danger" onClick={onArchive}>
+              {m.fee_plan_archive()}
+            </Button>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

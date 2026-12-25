@@ -19,12 +19,14 @@ import { Segmented } from "@cendekia/ui/components/segmented";
 import { useState } from "react";
 
 import { CheckField } from "~/components/check-field";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormSheet, text, type FormErrors } from "~/components/form-sheet";
 import { Refusal, writeOptions } from "~/lib/console-api";
 
 import { feeKinds, type FeeKind } from "../model";
 
 const madrasah = new Set(["ra", "mi", "mts", "ma", "mak"]);
+
+const on = (form: FormData, name: string) => form.get(name) !== null;
 
 /** Copies a signed decree into the console. Another member of staff checks it against the paper before it applies. */
 export function RuleForm({
@@ -43,7 +45,6 @@ export function RuleForm({
   const [from, setFrom] = useState("");
   const [through, setThrough] = useState("");
   const open = ownership === "private";
-  const on = (form: FormData, name: string) => form.get(name) !== null;
   return (
     <FormSheet
       title={m.console_fee_rule_new()}
@@ -114,27 +115,7 @@ export function RuleForm({
               ))}
             </fieldset>
           )}
-          <fieldset className="flex flex-col">
-            <legend className="mb-1 text-sm font-medium">{m.console_fee_rule_terms()}</legend>
-            {open && (
-              <CheckField
-                name="relief"
-                label={m.console_fee_rule_relief_check()}
-                defaultChecked={last?.reliefApproved}
-              />
-            )}
-            <CheckField
-              name="custody"
-              label={m.console_fee_rule_custody_check()}
-              defaultChecked={last?.custodyApproved}
-            />
-            <CheckField
-              name="voluntary"
-              label={m.console_fee_rule_voluntary_check()}
-              defaultChecked={last?.acceptVoluntary}
-            />
-            {open && <CheckField name="opening" label={m.console_fee_rule_opening_check()} />}
-          </fieldset>
+          <TermChecks last={last} open={open} />
           <div className="grid gap-4 sm:grid-cols-2 sm:gap-3">
             <Field label={m.console_fee_rule_from()} error={errors.from}>
               <DatePicker name="from" required value={from} onChange={setFrom} />
@@ -149,45 +130,81 @@ export function RuleForm({
               />
             </Field>
           </div>
-          <Field label={m.console_fee_rule_decree()} error={errors.decree}>
-            <Input
-              name="decree"
-              required
-              maxLength={proposeFeeAuthorityBodyDecreeNumberMax}
-              placeholder="012/SK/2026"
-            />
-          </Field>
-          <Field label={m.console_fee_rule_decreed_on()} error={errors.decreedOn}>
-            <DatePicker name="decreedOn" required />
-          </Field>
-          <Field
-            label={m.console_fee_rule_issuer()}
-            hint={m.console_fee_rule_issuer_hint()}
-            error={errors.issuer}
-          >
-            <Input
-              name="issuer"
-              required
-              defaultValue={last?.issuer}
-              minLength={proposeFeeAuthorityBodyIssuerMin}
-              maxLength={proposeFeeAuthorityBodyIssuerMax}
-            />
-          </Field>
-          <Field
-            label={m.console_fee_rule_office()}
-            hint={m.console_fee_rule_office_hint()}
-            error={errors.office}
-          >
-            <Input
-              name="office"
-              required
-              defaultValue={last?.jurisdiction}
-              minLength={proposeFeeAuthorityBodyJurisdictionMin}
-              maxLength={proposeFeeAuthorityBodyJurisdictionMax}
-            />
-          </Field>
+          <DecreeFields last={last} errors={errors} />
         </>
       )}
     </FormSheet>
+  );
+}
+
+/** What the foundation agreed to; a public school has no relief or opening balances to agree on. */
+function TermChecks({ last, open }: { last: FeeAuthority | undefined; open: boolean }) {
+  return (
+    <fieldset className="flex flex-col">
+      <legend className="mb-1 text-sm font-medium">{m.console_fee_rule_terms()}</legend>
+      {open && (
+        <CheckField
+          name="relief"
+          label={m.console_fee_rule_relief_check()}
+          defaultChecked={last?.reliefApproved}
+        />
+      )}
+      <CheckField
+        name="custody"
+        label={m.console_fee_rule_custody_check()}
+        defaultChecked={last?.custodyApproved}
+      />
+      <CheckField
+        name="voluntary"
+        label={m.console_fee_rule_voluntary_check()}
+        defaultChecked={last?.acceptVoluntary}
+      />
+      {open && <CheckField name="opening" label={m.console_fee_rule_opening_check()} />}
+    </fieldset>
+  );
+}
+
+/** The paper the rule rests on. */
+function DecreeFields({ last, errors }: { last: FeeAuthority | undefined; errors: FormErrors }) {
+  return (
+    <>
+      <Field label={m.console_fee_rule_decree()} error={errors.decree}>
+        <Input
+          name="decree"
+          required
+          maxLength={proposeFeeAuthorityBodyDecreeNumberMax}
+          placeholder="012/SK/2026"
+        />
+      </Field>
+      <Field label={m.console_fee_rule_decreed_on()} error={errors.decreedOn}>
+        <DatePicker name="decreedOn" required />
+      </Field>
+      <Field
+        label={m.console_fee_rule_issuer()}
+        hint={m.console_fee_rule_issuer_hint()}
+        error={errors.issuer}
+      >
+        <Input
+          name="issuer"
+          required
+          defaultValue={last?.issuer}
+          minLength={proposeFeeAuthorityBodyIssuerMin}
+          maxLength={proposeFeeAuthorityBodyIssuerMax}
+        />
+      </Field>
+      <Field
+        label={m.console_fee_rule_office()}
+        hint={m.console_fee_rule_office_hint()}
+        error={errors.office}
+      >
+        <Input
+          name="office"
+          required
+          defaultValue={last?.jurisdiction}
+          minLength={proposeFeeAuthorityBodyJurisdictionMin}
+          maxLength={proposeFeeAuthorityBodyJurisdictionMax}
+        />
+      </Field>
+    </>
   );
 }

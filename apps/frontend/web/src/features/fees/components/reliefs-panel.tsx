@@ -38,6 +38,19 @@ const rangeText = ({ fromOccurrence: from, throughOccurrence: through }: FeeReli
   from === through
     ? periodText(from)
     : m.fee_relief_range({ from: periodText(from), through: periodText(through) });
+const waits = ({ status, revocationStatus }: FeeRelief) =>
+  status === "proposed" || revocationStatus === "proposed";
+const stoppable = ({ status, revocationStatus }: FeeRelief) =>
+  status === "approved" && revocationStatus !== "proposed";
+const emptyText = (view: View, propose: boolean) => ({
+  title:
+    view === "proposed"
+      ? m.fee_relief_none_proposed()
+      : view === "approved"
+        ? m.fee_relief_none_approved()
+        : m.fee_relief_none_all(),
+  description: propose ? m.fee_relief_none_next() : undefined,
+});
 
 /** Discounts and waivers for named children, proposed by the treasurer and decided by the principal. */
 export function ReliefsPanel({ unit, can }: { unit: string; can: Access }) {
@@ -61,13 +74,6 @@ export function ReliefsPanel({ unit, can }: { unit: string; can: Access }) {
     close();
     refresh();
   };
-  const waits = opened && (opened.status === "proposed" || opened.revocationStatus === "proposed");
-  const mayStop =
-    opened &&
-    can.propose &&
-    opened.status === "approved" &&
-    opened.revocationStatus !== "proposed" &&
-    planOf(opened.feePlanId);
   const stoppingPlan = stopping && planOf(stopping.feePlanId);
   return (
     <>
@@ -113,15 +119,7 @@ export function ReliefsPanel({ unit, can }: { unit: string; can: Access }) {
             reliefTerms(row.terms),
           ],
         })}
-        empty={{
-          title:
-            list.view === "proposed"
-              ? m.fee_relief_none_proposed()
-              : list.view === "approved"
-                ? m.fee_relief_none_approved()
-                : m.fee_relief_none_all(),
-          description: can.propose ? m.fee_relief_none_next() : undefined,
-        }}
+        empty={emptyText(list.view, can.propose)}
       />
       {adding && <ReliefForm unit={unit} onSent={saved} onClose={close} />}
       {stopping && stoppingPlan && (
@@ -137,14 +135,16 @@ export function ReliefsPanel({ unit, can }: { unit: string; can: Access }) {
         <DecisionSheet
           title={opened.studentDisplay ?? m.nav_relief()}
           decide={
-            can.decideRelief && waits
+            can.decideRelief && waits(opened)
               ? (key, decision) => decideRelief(unit, key, opened, decision)
               : undefined
           }
           onDecided={saved}
           onClose={close}
           aside={
-            mayStop && (
+            can.propose &&
+            stoppable(opened) &&
+            planOf(opened.feePlanId) && (
               <Button
                 variant="ghost"
                 onClick={() => {

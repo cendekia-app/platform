@@ -22,6 +22,13 @@ import { options, reliefModes, reliefReasons } from "../model/words";
 import { EvidenceField } from "./evidence-field";
 
 type Mode = FeeReliefTerms["mode"];
+/** Both amounts stay as typed while the kind of relief changes; only the chosen one is sent. */
+type Worth = { mode: Mode; amount: number; percent: number };
+const termsOf = ({ mode, amount, percent }: Worth): FeeReliefTerms => ({
+  mode,
+  amount: mode === "amount" ? amount : undefined,
+  basisPoints: mode === "rate" ? Math.round(percent * 100) : undefined,
+});
 
 /** Asks for a discount or a waiver for one child over a run of bills, decided once for the whole run. */
 export function ReliefForm({
@@ -37,9 +44,7 @@ export function ReliefForm({
   const [person, setPerson] = useState<Found>();
   const [planId, setPlanId] = useState<string>();
   const [range, setRange] = useState<{ from?: string; through?: string }>({});
-  const [mode, setMode] = useState<Mode>("rate");
-  const [amount, setAmount] = useState(0);
-  const [percent, setPercent] = useState(50);
+  const [worth, setWorth] = useState<Worth>({ mode: "rate", amount: 0, percent: 50 });
   const query = useQuery({
     queryKey: ["fees", unit, "active-plans"],
     queryFn: () => activePlans(unit),
@@ -70,11 +75,7 @@ export function ReliefForm({
           throughOccurrence: through,
           reason: form.get("reason") as FeeReliefCreate["reason"],
           evidenceReference: reference(form.get("evidence") as string),
-          terms: {
-            mode,
-            amount: mode === "amount" ? amount : undefined,
-            basisPoints: mode === "rate" ? Math.round(percent * 100) : undefined,
-          },
+          terms: termsOf(worth),
         });
       }}
     >
@@ -125,50 +126,35 @@ export function ReliefForm({
                   }}
                 />
               )}
-              <div className="flex flex-col gap-1.5">
-                <span className="text-sm font-medium">{m.fee_relief_terms()}</span>
-                <Segmented<Mode>
-                  fill
-                  label={m.fee_relief_terms()}
-                  value={mode}
-                  onChange={(to) => {
-                    changed();
-                    setMode(to);
-                  }}
-                  options={options(reliefModes, ["rate", "amount", "waiver"])}
-                />
-              </div>
-              {mode === "amount" && (
-                <Field label={m.fee_relief_amount()} error={errors.amount}>
-                  <RupiahInput name="amount" required value={amount} onValueChange={setAmount} />
-                </Field>
-              )}
-              {mode === "rate" && (
-                <Field label={m.fee_relief_rate()} error={errors.percent}>
-                  <NumberInput
-                    name="percent"
-                    required
-                    min={1}
-                    max={100}
-                    value={percent}
-                    onValueChange={setPercent}
-                  />
-                </Field>
-              )}
-              <Field label={m.fee_relief_reason()} error={errors.reason}>
-                <Select
-                  name="reason"
-                  required
-                  placeholder={m.search_select_prompt()}
-                  options={options(reliefReasons)}
-                />
-              </Field>
+              <Terms
+                worth={worth}
+                errors={errors}
+                onMode={(mode) => {
+                  changed();
+                  setWorth((now) => ({ ...now, mode }));
+                }}
+                onChange={(patch) => setWorth((now) => ({ ...now, ...patch }))}
+              />
+              <ReasonField error={errors.reason} />
               <EvidenceField error={errors.evidence} />
             </>
           )}
         </ListState>
       )}
     </FormSheet>
+  );
+}
+
+function ReasonField({ error }: { error: string | undefined }) {
+  return (
+    <Field label={m.fee_relief_reason()} error={error}>
+      <Select
+        name="reason"
+        required
+        placeholder={m.search_select_prompt()}
+        options={options(reliefReasons)}
+      />
+    </Field>
   );
 }
 
@@ -200,5 +186,55 @@ function Range({
         />
       </Field>
     </div>
+  );
+}
+
+/** A share of the fee, a fixed amount, or all of it. */
+function Terms({
+  worth: { mode, amount, percent },
+  errors,
+  onMode,
+  onChange,
+}: {
+  worth: Worth;
+  errors: Readonly<Record<string, string>>;
+  onMode: (mode: Mode) => void;
+  onChange: (patch: Partial<Worth>) => void;
+}) {
+  return (
+    <>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium">{m.fee_relief_terms()}</span>
+        <Segmented<Mode>
+          fill
+          label={m.fee_relief_terms()}
+          value={mode}
+          onChange={onMode}
+          options={options(reliefModes, ["rate", "amount", "waiver"])}
+        />
+      </div>
+      {mode === "amount" && (
+        <Field label={m.fee_relief_amount()} error={errors.amount}>
+          <RupiahInput
+            name="amount"
+            required
+            value={amount}
+            onValueChange={(next) => onChange({ amount: next })}
+          />
+        </Field>
+      )}
+      {mode === "rate" && (
+        <Field label={m.fee_relief_rate()} error={errors.percent}>
+          <NumberInput
+            name="percent"
+            required
+            min={1}
+            max={100}
+            value={percent}
+            onValueChange={(next) => onChange({ percent: next })}
+          />
+        </Field>
+      )}
+    </>
   );
 }

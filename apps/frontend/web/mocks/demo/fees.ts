@@ -88,8 +88,8 @@ const entry = plan({
 
 /** The due date a bill gets: the chosen one, or the schedule's unless it has passed. */
 const dueFor = ({ dueOn, occurrence }: { dueOn?: string; occurrence: string }) => {
-  const [today, scheduled] = [new Date().toISOString().slice(0, 10), `${occurrence}-10`];
-  return dueOn ?? (scheduled < today ? today : scheduled);
+  const [now, scheduled] = [new Date().toISOString().slice(0, 10), `${occurrence}-10`];
+  return dueOn ?? (scheduled < now ? now : scheduled);
 };
 const late = (dueOn: string) => Math.max(0, Math.floor((Date.now() - Date.parse(dueOn)) / day));
 function bill(
@@ -166,6 +166,37 @@ function storeOf(request: Request): Store {
   }
   return store;
 }
+const seedReliefs = (): FeeRelief[] => [
+  {
+    id: "demo-relief-1",
+    studentId: farhan,
+    studentDisplay: nameOf(farhan),
+    feePlanId: spp.id,
+    fromOccurrence: "2026-07",
+    throughOccurrence: "2027-06",
+    reason: "sibling",
+    evidenceReference: "018-SK-2026",
+    terms: { mode: "rate", basisPoints: 5000 },
+    status: "approved",
+    decisionReason: "evidence_confirmed",
+    createdAt: stamp(150),
+    version: 2,
+  },
+  {
+    id: "demo-relief-2",
+    studentId: bagas,
+    studentDisplay: nameOf(bagas),
+    feePlanId: spp.id,
+    fromOccurrence: "2027-01",
+    throughOccurrence: "2027-06",
+    reason: "orphan",
+    evidenceReference: "041-SK-2026",
+    terms: { mode: "waiver" },
+    status: "proposed",
+    createdAt: stamp(1),
+    version: 1,
+  },
+];
 function seed(): Store {
   const invoices = [
     bill(alya, spp, "2026-12", "2026-12-10"),
@@ -188,37 +219,7 @@ function seed(): Store {
     invoices,
     payments,
     receipts,
-    reliefs: [
-      {
-        id: "demo-relief-1",
-        studentId: farhan,
-        studentDisplay: nameOf(farhan),
-        feePlanId: spp.id,
-        fromOccurrence: "2026-07",
-        throughOccurrence: "2027-06",
-        reason: "sibling",
-        evidenceReference: "018-SK-2026",
-        terms: { mode: "rate", basisPoints: 5000 },
-        status: "approved",
-        decisionReason: "evidence_confirmed",
-        createdAt: stamp(150),
-        version: 2,
-      },
-      {
-        id: "demo-relief-2",
-        studentId: bagas,
-        studentDisplay: nameOf(bagas),
-        feePlanId: spp.id,
-        fromOccurrence: "2027-01",
-        throughOccurrence: "2027-06",
-        reason: "orphan",
-        evidenceReference: "041-SK-2026",
-        terms: { mode: "waiver" },
-        status: "proposed",
-        createdAt: stamp(1),
-        version: 1,
-      },
-    ],
+    reliefs: seedReliefs(),
     corrections: [
       {
         id: "demo-correction-1",
@@ -403,9 +404,8 @@ const refuse = (code: string, title: string, status: number) =>
   HttpResponse.json({ type: `https://cendekia.app/problems/${code}`, title, status }, { status });
 const missing = () => refuse("not-found", "Data tidak ditemukan", 404);
 const stale = () => refuse("fee-state-conflict", "Data sudah berubah. Muat ulang halaman", 409);
-const page = <T>(items: T[]) => HttpResponse.json({ items });
+const page = (items: unknown[]) => HttpResponse.json({ items });
 const query = (request: Request) => new URL(request.url).searchParams;
-const body = async <T>(request: Request) => (await request.json()) as T;
 
 const planHandlers = [
   http.get(`${base}/fee-plans`, ({ request }) => {
@@ -415,7 +415,7 @@ const planHandlers = [
   http.post(`${base}/fee-plans`, async ({ request }) => {
     const { plans } = storeOf(request);
     const row = plan({
-      ...(await body<FeePlanCreate>(request)),
+      ...((await request.json()) as FeePlanCreate),
       id: crypto.randomUUID(),
       status: "draft",
       createdAt: stamp(0),
@@ -429,7 +429,7 @@ const planHandlers = [
   http.patch(`${base}/fee-plans/:id`, async ({ request, params }) => {
     const row = storeOf(request).plans.find(({ id }) => id === params.id);
     if (!row) return missing();
-    Object.assign(row, await body<object>(request), { version: row.version + 1 });
+    Object.assign(row, (await request.json()) as object, { version: row.version + 1 });
     return HttpResponse.json(row);
   }),
   http.post(`${base}/fee-plans/:id/:step`, ({ request, params }) => {
@@ -466,7 +466,7 @@ const billHandlers = [
   }),
   http.post(`${base}/fee-bill-runs/preview`, async ({ request }) => {
     const store = storeOf(request);
-    const chosen = await body<FeeBillSelection>(request);
+    const chosen = (await request.json()) as FeeBillSelection;
     const of = store.plans.find(({ id }) => id === chosen.feePlanId);
     if (!of) return missing();
     const billed = new Set(
@@ -508,7 +508,7 @@ const billHandlers = [
   }),
   http.post(`${base}/fee-bill-runs`, async ({ request }) => {
     const store = storeOf(request);
-    const chosen = previews.get((await body<{ previewId: string }>(request)).previewId);
+    const chosen = previews.get(((await request.json()) as { previewId: string }).previewId);
     const of = store.plans.find(({ id }) => id === chosen?.feePlanId);
     if (!chosen || !of) return stale();
     const due = dueFor(chosen);
@@ -550,9 +550,11 @@ const billHandlers = [
   }),
   http.post(`${base}/fee-invoices/early-issue`, async ({ request }) => {
     const store = storeOf(request);
-    const chosen = await body<{ feePlanId: string; studentId: string; occurrences: string[] }>(
-      request,
-    );
+    const chosen = (await request.json()) as {
+      feePlanId: string;
+      studentId: string;
+      occurrences: string[];
+    };
     const of = store.plans.find(({ id }) => id === chosen.feePlanId);
     if (!of) return missing();
     const added = chosen.occurrences.map((at) =>
@@ -583,7 +585,7 @@ const paymentHandlers = [
   }),
   http.post(`${base}/fee-payments`, async ({ request }) => {
     const store = storeOf(request);
-    const { allocations, channel, receivedOn, amount } = await body<FeePaymentCreate>(request);
+    const { allocations, channel, receivedOn, amount } = (await request.json()) as FeePaymentCreate;
     const owner = store.invoices.find(({ id }) => id === allocations[0]?.feeInvoiceId);
     if (!owner || !settle(store, allocations))
       return refuse("allocation-invalid", "Periksa jumlah pembayaran dan sisa tagihan", 422);
@@ -594,7 +596,7 @@ const paymentHandlers = [
   }),
   http.post(`${base}/fee-payment-sessions`, async ({ request }) => {
     const store = storeOf(request);
-    const session = await body<FeePaymentSessionCreate>(request);
+    const session = (await request.json()) as FeePaymentSessionCreate;
     const id = crypto.randomUUID();
     if (!session.pupils.every(({ allocations }) => settle(store, allocations)))
       return refuse("allocation-invalid", "Periksa jumlah pembayaran dan sisa tagihan", 422);
@@ -616,7 +618,7 @@ const paymentHandlers = [
   }),
   http.post(`${base}/fee-contributions`, async ({ request }) => {
     const store = storeOf(request);
-    const { amount, channel, receivedOn } = await body<FeeContributionCreate>(request);
+    const { amount, channel, receivedOn } = (await request.json()) as FeeContributionCreate;
     if (channel === "cash") store.mine.contributions += amount;
     return HttpResponse.json(gift(store, amount, channel, receivedOn), { status: 201 });
   }),
@@ -641,7 +643,7 @@ const proposalHandlers = [
   }),
   http.post(`${base}/fee-corrections`, async ({ request }) => {
     const store = storeOf(request);
-    const wanted = await body<FeeCorrectionCreate>(request);
+    const wanted = (await request.json()) as FeeCorrectionCreate;
     const billed = store.invoices.find(({ id }) => id === wanted.targetId);
     const paper = store.receipts.find((row) =>
       [row.paymentId, row.sessionId, row.contributionId].includes(wanted.targetId),
@@ -661,7 +663,7 @@ const proposalHandlers = [
   http.post(`${base}/fee-corrections/:id/decide`, async ({ request, params }) => {
     const store = storeOf(request);
     const row = store.corrections.find(({ id }) => id === params.id);
-    const { decision, decisionReason } = await body<FeeDecision>(request);
+    const { decision, decisionReason } = (await request.json()) as FeeDecision;
     if (!row) return missing();
     Object.assign(row, {
       status: decision === "approve" ? "approved" : "rejected",
@@ -688,7 +690,7 @@ const proposalHandlers = [
     );
   }),
   http.post(`${base}/fee-reliefs`, async ({ request }) => {
-    const wanted = await body<FeeReliefCreate>(request);
+    const wanted = (await request.json()) as FeeReliefCreate;
     const row: FeeRelief = {
       ...wanted,
       id: crypto.randomUUID(),
@@ -706,7 +708,7 @@ const proposalHandlers = [
     row.version += 1;
     if (params.step === "revoke-request") {
       const { effectiveFromOccurrence, reason, evidenceReference } =
-        await body<FeeReliefRevokeCreate>(request);
+        (await request.json()) as FeeReliefRevokeCreate;
       return HttpResponse.json(
         Object.assign(row, {
           revocationStatus: "proposed",
@@ -716,7 +718,7 @@ const proposalHandlers = [
         }),
       );
     }
-    const { decision, decisionReason } = await body<FeeDecision>(request);
+    const { decision, decisionReason } = (await request.json()) as FeeDecision;
     const status = decision === "approve" ? "approved" : "rejected";
     if (params.step === "decide") Object.assign(row, { status, decisionReason });
     else {
@@ -727,33 +729,35 @@ const proposalHandlers = [
   }),
 ];
 
+const place = (days: number) =>
+  days === 0
+    ? "current"
+    : days <= 30
+      ? "days_1_30"
+      : days <= 60
+        ? "days_31_60"
+        : days <= 90
+          ? "days_61_90"
+          : "days_over_90";
+const net = (rows: FeeInvoice[]) =>
+  rows.reduce((all, row) => all + row.grossAmount - row.reliefAmount, 0);
+const money = (rows: { amount: number }[]) => rows.reduce((all, row) => all + row.amount, 0);
+const part = (rows: FeeInvoice[]) => ({
+  total: rows.reduce((all, row) => all + row.balance, 0),
+  invoiceCount: rows.length,
+  buckets: ["current", "days_1_30", "days_31_60", "days_61_90", "days_over_90"].map((bucket) => {
+    const here = rows.filter((row) => place(row.overdueDays) === bucket);
+    return {
+      bucket,
+      amount: here.reduce((all, row) => all + row.balance, 0),
+      invoiceCount: here.length,
+    };
+  }),
+});
+
 const reportHandlers = [
   http.get(`${base}/fee-aging`, ({ request }) => {
     const owed = storeOf(request).invoices.filter(({ balance }) => balance > 0);
-    const place = (days: number) =>
-      days === 0
-        ? "current"
-        : days <= 30
-          ? "days_1_30"
-          : days <= 60
-            ? "days_31_60"
-            : days <= 90
-              ? "days_61_90"
-              : "days_over_90";
-    const part = (rows: FeeInvoice[]) => ({
-      total: rows.reduce((all, row) => all + row.balance, 0),
-      invoiceCount: rows.length,
-      buckets: ["current", "days_1_30", "days_31_60", "days_61_90", "days_over_90"].map(
-        (bucket) => {
-          const here = rows.filter((row) => place(row.overdueDays) === bucket);
-          return {
-            bucket,
-            amount: here.reduce((all, row) => all + row.balance, 0),
-            invoiceCount: here.length,
-          };
-        },
-      ),
-    });
     const all = part(owed);
     return HttpResponse.json({
       asOf: today(),
@@ -770,9 +774,6 @@ const reportHandlers = [
     const billed = invoices.filter((row) => row.issuedOn.startsWith(month));
     const before = invoices.filter((row) => row.issuedOn < month);
     const paid = payments.filter((row) => row.receivedOn.startsWith(month));
-    const net = (rows: FeeInvoice[]) =>
-      rows.reduce((all, row) => all + row.grossAmount - row.reliefAmount, 0);
-    const money = (rows: { amount: number }[]) => rows.reduce((all, row) => all + row.amount, 0);
     const collected = money(paid);
     const opening = net(before) - money(payments.filter((row) => row.receivedOn < month));
     return HttpResponse.json({
@@ -826,40 +827,41 @@ const banks = [
     createdAt: "2026-07-01T02:00:00Z",
   },
 ];
-const cashHandlers = [
-  http.get(`${base}/fee-cash`, ({ request }) => {
-    const { mine, safe, bank } = storeOf(request);
-    return page(
-      (["fees", "contributions"] as const).flatMap((stream) => [
+const accountsOf = (stream: FeeHandover["stream"], { mine, safe, bank }: Store) => [
+  {
+    id: `mine-${stream}`,
+    stream,
+    kind: "staff",
+    label: "Anda",
+    holderStaffId: me,
+    balance: mine[stream],
+  },
+  ...(stream === "fees"
+    ? [
         {
-          id: `mine-${stream}`,
+          id: "teller",
           stream,
           kind: "staff",
-          label: "Anda",
-          holderStaffId: me,
-          balance: mine[stream],
+          label: "Dewi Lestari",
+          holderStaffId: "demo-staff-teller",
         },
-        ...(stream === "fees"
-          ? [
-              {
-                id: "teller",
-                stream,
-                kind: "staff",
-                label: "Dewi Lestari",
-                holderStaffId: "demo-staff-teller",
-              },
-            ]
-          : []),
-        { id: `safe-${stream}`, stream, kind: "safe", label: "Brankas", balance: safe[stream] },
-        {
-          id: `bank-${stream}`,
-          stream,
-          kind: "bank",
-          label: "BSI operasional",
-          bankAccountId: "demo-bank-1",
-          balance: bank[stream],
-        },
-      ]),
+      ]
+    : []),
+  { id: `safe-${stream}`, stream, kind: "safe", label: "Brankas", balance: safe[stream] },
+  {
+    id: `bank-${stream}`,
+    stream,
+    kind: "bank",
+    label: "BSI operasional",
+    bankAccountId: "demo-bank-1",
+    balance: bank[stream],
+  },
+];
+const cashHandlers = [
+  http.get(`${base}/fee-cash`, ({ request }) => {
+    const store = storeOf(request);
+    return page(
+      (["fees", "contributions"] as const).flatMap((stream) => accountsOf(stream, store)),
     );
   }),
   http.get(`${base}/fee-handovers`, ({ request }) => {
@@ -868,7 +870,7 @@ const cashHandlers = [
   }),
   http.post(`${base}/fee-handovers`, async ({ request }) => {
     const store = storeOf(request);
-    const { stream } = await body<{ stream: FeeHandover["stream"] }>(request);
+    const { stream } = (await request.json()) as { stream: FeeHandover["stream"] };
     const row: FeeHandover = {
       id: crypto.randomUUID(),
       stream,
@@ -886,7 +888,7 @@ const cashHandlers = [
   http.post(`${base}/fee-handovers/:id/count`, async ({ request, params }) => {
     const store = storeOf(request);
     const row = store.handovers.find(({ id }) => id === params.id);
-    const { countedAmount } = await body<{ countedAmount: number }>(request);
+    const { countedAmount } = (await request.json()) as { countedAmount: number };
     if (!row) return missing();
     const expectedAmount = row.expectedAmount ?? store.recorded.get(row.id) ?? countedAmount;
     const match = expectedAmount === countedAmount;
@@ -902,7 +904,7 @@ const cashHandlers = [
   http.post(`${base}/fee-handovers/:id/resolve`, async ({ request, params }) => {
     const store = storeOf(request);
     const row = store.handovers.find(({ id }) => id === params.id);
-    const { outcome, note } = await body<{ outcome: string; note: string }>(request);
+    const { outcome, note } = (await request.json()) as { outcome: string; note: string };
     if (!row) return missing();
     if (outcome === "accept_counted") store.safe[row.stream] += row.countedAmount ?? 0;
     Object.assign(row, {
@@ -915,7 +917,7 @@ const cashHandlers = [
   http.get(`${base}/fee-deposits`, ({ request }) => page(storeOf(request).deposits)),
   http.post(`${base}/fee-deposits`, async ({ request }) => {
     const store = storeOf(request);
-    const wanted = await body<FeeDepositCreate>(request);
+    const wanted = (await request.json()) as FeeDepositCreate;
     if (store.deposits.some(({ reference }) => reference === wanted.reference))
       return refuse("bank-credit-duplicate", "Transfer ini sudah tercatat", 409);
     const row: FeeDeposit = {

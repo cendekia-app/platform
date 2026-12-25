@@ -69,29 +69,34 @@ function stateOf(request: Request) {
   return state;
 }
 
+function classRow(
+  { id, name, grade }: { id: string | undefined; name: string; grade: number | undefined },
+  pupils: RolloverStudent[],
+) {
+  const own = pupils.filter((pupil) => pupil.sourceClassGroupId === id);
+  const count = (outcome?: string) => own.filter((pupil) => pupil.outcome === outcome).length;
+  const names = [...new Set(own.flatMap(({ targetName }) => targetName ?? []))].toSorted();
+  return {
+    ...(id ? { classGroupId: id } : {}),
+    ...(grade === undefined ? {} : { gradeLevelId: grades[grade]! }),
+    name,
+    mayGraduate: grade === 2,
+    pupils: own.length,
+    promoted: count("promote"),
+    repeated: count("repeat"),
+    graduated: count("graduate"),
+    undecided: count(),
+    targets: names.map((targetName) => ({
+      classGroupId: nextClass(targetName),
+      name: targetName,
+      count: own.filter((pupil) => pupil.targetName === targetName).length,
+    })),
+  };
+}
+
 function planOf({ plan, pupils }: State): YearRollover {
-  const rows = [...classes, { id: undefined, name: "", grade: undefined }].map(
-    ({ id, name, grade }) => {
-      const own = pupils.filter((pupil) => pupil.sourceClassGroupId === id);
-      const count = (outcome?: string) => own.filter((pupil) => pupil.outcome === outcome).length;
-      const names = [...new Set(own.flatMap(({ targetName }) => targetName ?? []))].toSorted();
-      return {
-        ...(id ? { classGroupId: id } : {}),
-        ...(grade === undefined ? {} : { gradeLevelId: grades[grade]! }),
-        name,
-        mayGraduate: grade === 2,
-        pupils: own.length,
-        promoted: count("promote"),
-        repeated: count("repeat"),
-        graduated: count("graduate"),
-        undecided: count(),
-        targets: names.map((targetName) => ({
-          classGroupId: nextClass(targetName),
-          name: targetName,
-          count: own.filter((pupil) => pupil.targetName === targetName).length,
-        })),
-      };
-    },
+  const rows = [...classes, { id: undefined, name: "", grade: undefined }].map((row) =>
+    classRow(row, pupils),
   );
   const undecided = pupils.filter(({ outcome }) => !outcome).length;
   const graduates = pupils.filter(({ outcome }) => outcome === "graduate").length;

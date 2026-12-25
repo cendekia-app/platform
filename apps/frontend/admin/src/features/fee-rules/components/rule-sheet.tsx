@@ -94,25 +94,9 @@ export function RuleSheet({
       {past.length > 0 && (
         <Section title={m.console_fee_rule_past()}>
           <ul className="divide-y rounded-lg border text-sm">
-            {past.map((rule) => {
-              const { label, tone } = standing(rule, today);
-              return (
-                <li key={rule.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <span className="grid min-w-0 flex-1">
-                    <span className="truncate font-medium">{rule.decreeNumber}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {m.console_fee_rule_range({
-                        from: dayText(rule.validFrom),
-                        through: dayText(rule.validThrough),
-                      })}
-                    </span>
-                  </span>
-                  <Badge tone={rule.status === "approved" ? "neutral" : tone}>
-                    {rule.status === "approved" ? m.console_fee_rule_replaced() : label}
-                  </Badge>
-                </li>
-              );
-            })}
+            {past.map((rule) => (
+              <PastRule key={rule.id} rule={rule} today={today} />
+            ))}
           </ul>
         </Section>
       )}
@@ -149,8 +133,29 @@ export function RuleSheet({
   );
 }
 
+function PastRule({ rule, today }: { rule: FeeAuthority; today: string }) {
+  const { label, tone } = standing(rule, today);
+  return (
+    <li className="flex items-center gap-3 px-3 py-2.5">
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate font-medium">{rule.decreeNumber}</span>
+        <span className="text-xs text-muted-foreground">
+          {m.console_fee_rule_range({
+            from: dayText(rule.validFrom),
+            through: dayText(rule.validThrough),
+          })}
+        </span>
+      </span>
+      <Badge tone={rule.status === "approved" ? "neutral" : tone}>
+        {rule.status === "approved" ? m.console_fee_rule_replaced() : label}
+      </Badge>
+    </li>
+  );
+}
+
+const yes = (on: boolean) => (on ? m.console_yes() : m.console_no());
+
 function Rule({ rule }: { rule: FeeAuthority }) {
-  const yes = (on: boolean) => (on ? m.console_yes() : m.console_no());
   return (
     <FactGrid
       className="@lg:grid-cols-1"

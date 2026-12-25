@@ -92,28 +92,15 @@ function Plan({ unit, plan, can }: { unit: string; plan: YearRollover; can: Acce
   const [now] = useState(() => Date.now());
   const early = !!plan.opensAt && Date.parse(plan.opensAt) > now;
   const actions = (maySubmit || mayReturn || mayOpen) && (
-    <>
-      {mayReturn && <Button onClick={() => ask("return")}>{m.roll_return()}</Button>}
-      {maySubmit && (
-        <Button
-          variant="primary"
-          disabled={blocked(plan.checks)}
-          loading={submit.busy}
-          onClick={() => submit.run()}
-        >
-          {m.roll_submit()}
-        </Button>
-      )}
-      {mayOpen && (
-        <Button
-          variant="primary"
-          disabled={early || blocked(plan.checks)}
-          onClick={() => ask("open")}
-        >
-          {m.roll_open_action()}
-        </Button>
-      )}
-    </>
+    <PlanActions
+      plan={plan}
+      early={early}
+      submit={submit}
+      maySubmit={maySubmit}
+      mayReturn={mayReturn}
+      mayOpen={mayOpen}
+      onAsk={ask}
+    />
   );
   return (
     <Page>
@@ -200,6 +187,46 @@ function Plan({ unit, plan, can }: { unit: string; plan: YearRollover; can: Acce
         />
       )}
     </Page>
+  );
+}
+
+function PlanActions({
+  plan,
+  early,
+  submit,
+  maySubmit,
+  mayReturn,
+  mayOpen,
+  onAsk,
+}: Pick<ReturnType<typeof usePlanActions>, "submit" | "maySubmit" | "mayReturn" | "mayOpen"> & {
+  plan: YearRollover;
+  /** The new year has not begun yet, so it cannot be opened. */
+  early: boolean;
+  onAsk: (step: "open" | "return") => void;
+}) {
+  return (
+    <>
+      {mayReturn && <Button onClick={() => onAsk("return")}>{m.roll_return()}</Button>}
+      {maySubmit && (
+        <Button
+          variant="primary"
+          disabled={blocked(plan.checks)}
+          loading={submit.busy}
+          onClick={() => submit.run()}
+        >
+          {m.roll_submit()}
+        </Button>
+      )}
+      {mayOpen && (
+        <Button
+          variant="primary"
+          disabled={early || blocked(plan.checks)}
+          onClick={() => onAsk("open")}
+        >
+          {m.roll_open_action()}
+        </Button>
+      )}
+    </>
   );
 }
 

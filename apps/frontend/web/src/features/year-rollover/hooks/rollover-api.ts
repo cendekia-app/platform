@@ -22,9 +22,13 @@ const at = (unit: string, plan: YearRollover) => ({
   headers: { "X-Unit-ID": unit, "If-Match": `"${plan.version}"` },
 });
 
-function ok<T>(name: string, result: { status: number; data: unknown }): T {
+/** The body of a saved or read plan, or an error when the server answered with anything else. */
+function ok<R extends { status: number; data: unknown }>(
+  name: string,
+  result: R,
+): Extract<R, { status: 200 | 201 }>["data"] {
   if (result.status !== 200 && result.status !== 201) throw new Error(name);
-  return result.data as T;
+  return result.data;
 }
 
 export const rolloverApi = {
@@ -41,7 +45,7 @@ export const rolloverApi = {
     return { years, plans: plans.data.items };
   },
   plan: async (unit: string, id: string) =>
-    ok<YearRollover>("getYearRollover", await getYearRollover(id, scope(unit))),
+    ok("getYearRollover", await getYearRollover(id, scope(unit))),
   /** Every pupil of one class, or every pupil without one. */
   students: (unit: string, id: string, classId: string | undefined) =>
     allPages(async (cursor) => {
@@ -71,7 +75,7 @@ export const rolloverApi = {
     return { groups, grades };
   },
   start: async (unit: string, sourceYearId: string, key: string) =>
-    ok<YearRollover>(
+    ok(
       "createYearRollover",
       await createYearRollover(
         { sourceYearId },
@@ -79,11 +83,11 @@ export const rolloverApi = {
       ),
     ),
   decide: async (unit: string, plan: YearRollover, body: DecideYearRolloverRequest) =>
-    ok<YearRollover>("decideYearRollover", await decideYearRollover(plan.id, body, at(unit, plan))),
+    ok("decideYearRollover", await decideYearRollover(plan.id, body, at(unit, plan))),
   submit: async (unit: string, plan: YearRollover) =>
-    ok<YearRollover>("submitYearRollover", await submitYearRollover(plan.id, at(unit, plan))),
+    ok("submitYearRollover", await submitYearRollover(plan.id, at(unit, plan))),
   giveBack: async (unit: string, plan: YearRollover) =>
-    ok<YearRollover>("returnYearRollover", await returnYearRollover(plan.id, at(unit, plan))),
+    ok("returnYearRollover", await returnYearRollover(plan.id, at(unit, plan))),
   open: async (unit: string, plan: YearRollover, body: LockYearRolloverRequest) =>
-    ok<YearRollover>("lockYearRollover", await lockYearRollover(plan.id, body, at(unit, plan))),
+    ok("lockYearRollover", await lockYearRollover(plan.id, body, at(unit, plan))),
 };

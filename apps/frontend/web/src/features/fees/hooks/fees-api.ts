@@ -75,9 +75,9 @@ const keyed = (unit: string, key: string, version?: number) => ({
 const pageSize = 50;
 
 /** The body of a read, or an error when the server answered with anything else. */
-function read<T>(result: { status: number; data: unknown }, name: string) {
+function read(result: { status: number; data: unknown }, name: string) {
   if (result.status !== 200) throw new Error(name);
-  return result.data as T;
+  return result.data;
 }
 
 export const schoolYears = (unit: string) =>
@@ -194,7 +194,7 @@ export async function receipt(unit: string, id: string) {
     cache: "no-store",
     headers: { "X-Unit-ID": unit, Accept: "application/json" },
   });
-  return read<FeeReceipt>(result, "getFeeReceipt");
+  return read(result, "getFeeReceipt") as FeeReceipt;
 }
 export async function printReceipt(unit: string, id: string, number?: string) {
   const result = await getFeeReceipt(id, {

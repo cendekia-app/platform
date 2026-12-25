@@ -64,7 +64,7 @@ export function DecisionForm({
   });
   const { groups = [], grades = [] } = next.data ?? {};
   const outcomes = outcomesOf(row, grades);
-  const outcome = chosen && outcomes.includes(chosen) ? chosen : (outcomes[0] ?? "promote");
+  const outcome = settledOn(chosen, outcomes);
   const targets = targetsFor(outcome, row, groups, grades);
   const target = targets.find(({ id }) => id === goal)?.id ?? likelyTarget(row, targets);
 
@@ -87,12 +87,7 @@ export function DecisionForm({
 
   return (
     <FormSheet
-      title={
-        only?.studentName ??
-        (row.classGroupId
-          ? m.roll_decide_title({ n: students.length, name: row.name })
-          : m.roll_decide_title_loose({ n: students.length }))
-      }
+      title={only?.studentName ?? titleOf(row, students.length)}
       description={plan.status === "submitted" ? m.roll_decide_resubmit() : undefined}
       submit={m.roll_decide_save()}
       send={send}
@@ -102,21 +97,14 @@ export function DecisionForm({
       {(errors, changed) => (
         <>
           {outcomes.length > 1 && (
-            <Field label={m.roll_decision()}>
-              <ChoiceGroup
-                value={outcome}
-                onValueChange={(value) => {
-                  changed();
-                  choose(value as Outcome);
-                }}
-              >
-                {outcomes.map((value) => (
-                  <ChoiceItem key={value} value={value}>
-                    {outcomeWords[value]()}
-                  </ChoiceItem>
-                ))}
-              </ChoiceGroup>
-            </Field>
+            <OutcomeField
+              outcomes={outcomes}
+              value={outcome}
+              onChange={(value) => {
+                changed();
+                choose(value);
+              }}
+            />
           )}
           {outcome !== "graduate" && (
             <Field
@@ -136,17 +124,13 @@ export function DecisionForm({
             </Field>
           )}
           {outcome === "repeat" && (
-            <Field label={m.roll_decide_reason()}>
-              <Select
-                placeholder={m.search_select_prompt()}
-                value={reason ?? ""}
-                onValueChange={(value) => {
-                  changed();
-                  give(value as DecideYearRolloverRequestReason);
-                }}
-                options={reasons.map(({ value, label }) => ({ value, label: label() }))}
-              />
-            </Field>
+            <ReasonField
+              value={reason}
+              onChange={(value) => {
+                changed();
+                give(value);
+              }}
+            />
           )}
           {outcome === "graduate" && (
             <Field label={m.roll_decide_graduated()} error={errors.graduatesOn}>
@@ -172,6 +156,54 @@ export function DecisionForm({
     </FormSheet>
   );
 }
+
+function OutcomeField({
+  outcomes,
+  value,
+  onChange,
+}: {
+  outcomes: Outcome[];
+  value: Outcome;
+  onChange: (outcome: Outcome) => void;
+}) {
+  return (
+    <Field label={m.roll_decision()}>
+      <ChoiceGroup value={value} onValueChange={(next) => onChange(next as Outcome)}>
+        {outcomes.map((each) => (
+          <ChoiceItem key={each} value={each}>
+            {outcomeWords[each]()}
+          </ChoiceItem>
+        ))}
+      </ChoiceGroup>
+    </Field>
+  );
+}
+
+function ReasonField({
+  value,
+  onChange,
+}: {
+  value: DecideYearRolloverRequestReason | undefined;
+  onChange: (reason: DecideYearRolloverRequestReason) => void;
+}) {
+  return (
+    <Field label={m.roll_decide_reason()}>
+      <Select
+        placeholder={m.search_select_prompt()}
+        value={value ?? ""}
+        onValueChange={(next) => onChange(next as DecideYearRolloverRequestReason)}
+        options={reasons.map((each) => ({ value: each.value, label: each.label() }))}
+      />
+    </Field>
+  );
+}
+
+/** The chosen outcome while the class still allows it, otherwise its usual one. */
+const settledOn = (chosen: Outcome | undefined, outcomes: Outcome[]): Outcome =>
+  chosen && outcomes.includes(chosen) ? chosen : (outcomes[0] ?? "promote");
+
+const titleOf = (row: RolloverClass, n: number) =>
+  row.classGroupId ? m.roll_decide_title({ n, name: row.name }) : m.roll_decide_title_loose({ n });
 
 const text = (form: FormData, name: string) => {
   const value = form.get(name);

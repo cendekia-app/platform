@@ -14,8 +14,8 @@ import { FeeList, useListView } from "./fee-list";
 import { ReceiptSheet } from "./receipt-sheet";
 
 type Kind = FeeReceipt["kind"];
-const columns: DataColumn[] = [
-  { label: m.fee_student(), main: true },
+const columnsFor = (who: string): DataColumn[] => [
+  { label: who, main: true },
   { label: m.fee_receipt_number(), width: "w-36", hide: "@2xl" },
   { label: m.fee_receipt_date(), width: "w-28", hide: "@xl" },
   { label: m.fee_channel(), width: "w-36", hide: "@3xl" },
@@ -58,9 +58,7 @@ export function ReceiptsPanel({
           />
         }
         actions={actions}
-        columns={columns.map((column, index) =>
-          index === 0 && gifts ? { ...column, label: m.fee_receipt_contribution() } : column,
-        )}
+        columns={columnsFor(gifts ? m.fee_receipt_contribution() : m.fee_student())}
         row={(row) => ({
           key: row.id,
           onClick: () => setOpened(row.id),
