@@ -105,9 +105,10 @@ test("rupiah typed with thousand dots is read whole and a decimal is refused", a
   for (const wrong of ["2.5", "1234.567", "1.00", "1,5", ""]) assert.ok(Number.isNaN(read(wrong)));
 });
 
+const notice = (id, version, effectiveFrom) => ({ id, version, effectiveFrom });
+
 test("one notice is in force today, later ones wait and the rest were replaced", async (t) => {
   const { noticeStates } = await load(t, "/src/features/privacy/model.ts");
-  const notice = (id, version, effectiveFrom) => ({ id, version, effectiveFrom });
   const states = noticeStates(
     [
       notice("next", 4, "2027-01-01"),

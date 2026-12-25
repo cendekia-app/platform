@@ -126,65 +126,7 @@ export function NewRequestSheet({
                 }}
                 error={errors.subject}
               />
-              <Field label={m.privacy_request()} error={errors.type}>
-                <Select
-                  name="type"
-                  required
-                  placeholder={m.search_select_prompt()}
-                  options={options(requestTypes)}
-                />
-              </Field>
-              <Field label={m.privacy_requester()} error={errors.relation}>
-                <Select
-                  key={kind}
-                  name="relation"
-                  required
-                  defaultValue={relationsFor[kind][0]}
-                  options={relationsFor[kind].map((value) => ({
-                    value,
-                    label: relations[value](),
-                  }))}
-                />
-              </Field>
-              <Field label={m.privacy_identity()} error={errors.identity}>
-                <Select
-                  name="identity"
-                  required
-                  placeholder={m.search_select_prompt()}
-                  options={options(identityChecks)}
-                />
-              </Field>
-              <div className="grid gap-5 sm:grid-cols-[1fr_8rem] sm:gap-3">
-                <Field label={m.privacy_received()} error={errors.day}>
-                  <DatePicker
-                    name="day"
-                    required
-                    defaultValue={formatIsoDate(now)}
-                    min={formatIsoDate(oldestReceipt(now))}
-                    max={formatIsoDate(now)}
-                  />
-                </Field>
-                <Field label={m.privacy_time()} error={errors.time}>
-                  <Input
-                    name="time"
-                    type="time"
-                    required
-                    defaultValue={formatTime(now).slice(0, 5).replace(".", ":")}
-                  />
-                </Field>
-              </div>
-              <Field
-                label={m.privacy_description()}
-                optional
-                hint={m.privacy_description_hint()}
-                error={errors.description}
-              >
-                <Textarea
-                  name="description"
-                  rows={4}
-                  maxLength={createDataSubjectRequestBodyDescriptionMax}
-                />
-              </Field>
+              <Details kind={kind} now={now} errors={errors} />
             </fieldset>
           </form>
           {save.error && (
@@ -209,5 +151,80 @@ export function NewRequestSheet({
         </SheetFooter>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** What is asked, by whom, how they were recognised and when it came in. */
+function Details({
+  kind,
+  now,
+  errors,
+}: {
+  kind: SubjectKind;
+  now: Date;
+  errors: ReturnType<typeof useFormCheck>["errors"];
+}) {
+  return (
+    <>
+      <Field label={m.privacy_request()} error={errors.type}>
+        <Select
+          name="type"
+          required
+          placeholder={m.search_select_prompt()}
+          options={options(requestTypes)}
+        />
+      </Field>
+      <Field label={m.privacy_requester()} error={errors.relation}>
+        <Select
+          key={kind}
+          name="relation"
+          required
+          defaultValue={relationsFor[kind][0]}
+          options={relationsFor[kind].map((value) => ({
+            value,
+            label: relations[value](),
+          }))}
+        />
+      </Field>
+      <Field label={m.privacy_identity()} error={errors.identity}>
+        <Select
+          name="identity"
+          required
+          placeholder={m.search_select_prompt()}
+          options={options(identityChecks)}
+        />
+      </Field>
+      <div className="grid gap-5 sm:grid-cols-[1fr_8rem] sm:gap-3">
+        <Field label={m.privacy_received()} error={errors.day}>
+          <DatePicker
+            name="day"
+            required
+            defaultValue={formatIsoDate(now)}
+            min={formatIsoDate(oldestReceipt(now))}
+            max={formatIsoDate(now)}
+          />
+        </Field>
+        <Field label={m.privacy_time()} error={errors.time}>
+          <Input
+            name="time"
+            type="time"
+            required
+            defaultValue={formatTime(now).slice(0, 5).replace(".", ":")}
+          />
+        </Field>
+      </div>
+      <Field
+        label={m.privacy_description()}
+        optional
+        hint={m.privacy_description_hint()}
+        error={errors.description}
+      >
+        <Textarea
+          name="description"
+          rows={4}
+          maxLength={createDataSubjectRequestBodyDescriptionMax}
+        />
+      </Field>
+    </>
   );
 }
