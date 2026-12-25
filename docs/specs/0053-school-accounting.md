@@ -87,6 +87,7 @@ statements in the form Indonesian nonprofits use, and can compare what was plann
 - BR-005: Cash flows follow the other lines of each entry that moves cash. A transfer between cash accounts is no flow, an opening
   balance is no flow.
 - BR-006: Whoever records may close a month. Only a principal reopens it or approves a budget.
+- BR-007: Income and expense accounts start every year of the books at zero. The other accounts carry their balance on.
 
 ## Quality Requirements
 
@@ -172,3 +173,4 @@ not fit it, so accounting keeps entries only and computes every balance from the
 ## Changes
 
 - 2026-12-25: First version.
+- 2026-12-25: Added BR-007 while building the ledger screen.

@@ -389,6 +389,36 @@ func TestStatementsAndBudget(t *testing.T) {
 }
 
 // AC-001: the chart is the school's own, except where finance posts.
+// Income and expenses count from the start of the year of the books, cash goes on.
+func TestExpensesStartEveryYearFromNothing(t *testing.T) {
+	t.Parallel()
+	w := newBooksWorld(t)
+	books := w.must(w.call(w.post(w.treasurer, "/accounting/books", "open", `{"firstMonth":1,"since":"2026-11-01"}`)), 201)
+	for _, a := range rows(books, "accounts") {
+		w.accounts[a["code"].(string)] = a["id"].(string)
+	}
+	for _, f := range rows(books, "funds") {
+		if f["general"] == true {
+			w.general = f["id"].(string)
+		}
+	}
+	w.record("old", w.entry("2026-12-10", "5310", "1130", w.general, 70_000))
+	w.record("new", w.entry("2027-01-10", "5310", "1130", w.general, 30_000))
+	const february = "from=2027-02-01&to=2027-02-12"
+	for code, want := range map[string]float64{"5310": 30_000, "1130": -100_000} {
+		got := w.must(w.call(w.treasurer, "GET", "/accounting/accounts/"+w.accounts[code]+"/ledger?"+february, ""), 200)
+		if got["start"] != want {
+			t.Errorf("%s starts February with %v, want %v", code, got["start"], want)
+		}
+		all := w.must(w.call(w.treasurer, "GET", "/accounting/statements?"+february, ""), 200)
+		for _, a := range rows(all["current"].(map[string]any), "accounts") {
+			if a["accountId"] == w.accounts[code] && a["start"] != want {
+				t.Errorf("%s starts at %v in the statements, want %v", code, a["start"], want)
+			}
+		}
+	}
+}
+
 func TestBookAccountsAndFunds(t *testing.T) {
 	t.Parallel()
 	w := newBooksWorld(t)

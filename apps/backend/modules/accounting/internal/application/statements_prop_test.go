@@ -23,7 +23,7 @@ func TestStatementsAgree(t *testing.T) {
 		for range entries {
 			moves = append(moves, drawEntry(t, c, start.AddDays(rapid.IntRange(0, 250).Draw(t, "day")))...)
 		}
-		agree(t, d.Prepare(c, moves, from, to))
+		agree(t, d.Prepare(c, moves, start, from, to))
 	})
 }
 

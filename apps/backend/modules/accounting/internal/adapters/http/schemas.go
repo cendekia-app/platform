@@ -125,29 +125,29 @@ type LedgerRow struct {
 	Number  string       `json:"number" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
 	Memo    string       `json:"memo" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Source  string       `json:"source" maxLength:"64" pattern:"^[a-z_.]*$" doc:"What finance did. Empty for entries of the school."`
-	Amount  value.Rupiah `json:"amount" format:"int64" doc:"A debit is positive, a credit negative."`
-	Balance value.Rupiah `json:"balance" format:"int64" doc:"After this row, on the normal side of the account."`
+	Amount  value.Rupiah `json:"amount" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" doc:"A debit is positive, a credit negative."`
+	Balance value.Rupiah `json:"balance" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" doc:"After this row, on the normal side of the account."`
 }
 
 type AccountLedger struct {
 	Account BookAccount  `json:"account"`
 	From    value.Date   `json:"from" format:"date" maxLength:"10"`
 	To      value.Date   `json:"to" format:"date" maxLength:"10"`
-	Start   value.Rupiah `json:"start" format:"int64"`
-	End     value.Rupiah `json:"end" format:"int64"`
+	Start   value.Rupiah `json:"start" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991"`
+	End     value.Rupiah `json:"end" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991"`
 	Rows    []LedgerRow  `json:"rows" maxItems:"100000" nullable:"false"`
 }
 
 // FundColumns are amounts without and with a restriction from the giver.
 type FundColumns struct {
-	Free       value.Rupiah `json:"free" format:"int64"`
-	Restricted value.Rupiah `json:"restricted" format:"int64"`
+	Free       value.Rupiah `json:"free" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991"`
+	Restricted value.Rupiah `json:"restricted" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991"`
 }
 
 type PositionLine struct {
 	Line   string       `json:"line" maxLength:"30" pattern:"^[a-z_]+$"`
 	Kind   string       `json:"kind" enum:"asset,liability"`
-	Amount value.Rupiah `json:"amount" format:"int64"`
+	Amount value.Rupiah `json:"amount" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991"`
 }
 
 type ActivityLine struct {
@@ -158,13 +158,13 @@ type ActivityLine struct {
 
 type CashFlowLine struct {
 	Flow   string       `json:"flow" enum:"pupils,donors,returns,other,staff,suppliers,interest,savings,assets,investments,loans"`
-	Amount value.Rupiah `json:"amount" format:"int64" doc:"Money in is positive."`
+	Amount value.Rupiah `json:"amount" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" doc:"Money in is positive."`
 }
 
 type AccountBalance struct {
 	AccountID value.ID     `json:"accountId" format:"uuid" maxLength:"36"`
-	Start     value.Rupiah `json:"start" format:"int64"`
-	End       value.Rupiah `json:"end" format:"int64"`
+	Start     value.Rupiah `json:"start" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991"`
+	End       value.Rupiah `json:"end" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991"`
 }
 
 // FinancialStatement holds the four statements of one period. Lines without an amount are left out.
@@ -175,11 +175,11 @@ type FinancialStatement struct {
 	Activities []ActivityLine   `json:"activities" maxItems:"30" nullable:"false" doc:"Income and expenses of the period."`
 	NetStart   FundColumns      `json:"netStart" doc:"Net assets at the start."`
 	NetEnd     FundColumns      `json:"netEnd" doc:"Net assets at the end."`
-	Released   value.Rupiah     `json:"released" format:"int64" doc:"Moved from restricted to free net assets."`
+	Released   value.Rupiah     `json:"released" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" doc:"Moved from restricted to free net assets."`
 	Adjusted   FundColumns      `json:"adjusted" doc:"Changes of the opening net assets during the period."`
 	CashFlows  []CashFlowLine   `json:"cashFlows" maxItems:"20" nullable:"false"`
-	CashStart  value.Rupiah     `json:"cashStart" format:"int64"`
-	CashEnd    value.Rupiah     `json:"cashEnd" format:"int64"`
+	CashStart  value.Rupiah     `json:"cashStart" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991"`
+	CashEnd    value.Rupiah     `json:"cashEnd" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991"`
 	Accounts   []AccountBalance `json:"accounts" maxItems:"1000" nullable:"false" doc:"Each account on its normal side."`
 }
 
@@ -199,7 +199,7 @@ type BudgetForm struct {
 
 type RecordedAmount struct {
 	AccountID value.ID     `json:"accountId" format:"uuid" maxLength:"36"`
-	Amount    value.Rupiah `json:"amount" format:"int64"`
+	Amount    value.Rupiah `json:"amount" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991"`
 }
 
 type BookBudget struct {

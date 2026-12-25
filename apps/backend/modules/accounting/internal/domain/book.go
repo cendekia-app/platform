@@ -61,6 +61,14 @@ func (b Book) YearOf(day value.Date) int {
 	return t.Year()
 }
 
+// YearStart is the first day of the books in the year around a day. Income and expense accounts start there from nothing.
+func (b Book) YearStart(day value.Date) value.Date {
+	if from, _ := b.Year(b.YearOf(day)); from.After(b.Since) {
+		return from
+	}
+	return b.Since
+}
+
 // MonthEnd is the last day of the month around a day.
 func MonthEnd(day value.Date) value.Date {
 	t := day.MidnightUTC()

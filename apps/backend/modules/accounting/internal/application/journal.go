@@ -215,20 +215,21 @@ func (s *Service) Ledger(ctx context.Context, account value.ID, from, to value.D
 		if out.From, out.To, err = b.Period(from, to); err != nil {
 			return err
 		}
-		own, err := tx.Movements(ctx, out.From, out.To)
+		year := b.YearStart(out.From)
+		own, err := tx.Movements(ctx, year, out.To)
 		if err != nil {
 			return err
 		}
 		for _, m := range own {
-			if m.Account == account && m.Day.Before(out.From) {
+			if m.Account == account && m.Day.Before(out.From) && out.counts(m.Day, year) {
 				out.Start += m.Amount
 			}
 		}
-		sums, err := s.Finance.Sums(ctx, out.From, out.To)
+		sums, err := s.Finance.Sums(ctx, year, out.To)
 		if err != nil {
 			return err
 		}
-		out.financeRows(sums)
+		out.financeRows(sums, year)
 		rows, err := tx.AccountRows(ctx, account, out.From, out.To)
 		if err != nil {
 			return err
@@ -242,10 +243,15 @@ func (s *Service) Ledger(ctx context.Context, account value.ID, from, to value.D
 	return out, err
 }
 
-func (l *Ledger) financeRows(sums []FinanceSum) {
+// counts tells whether a day belongs to the balance: income and expenses start every year from nothing.
+func (l *Ledger) counts(day, year value.Date) bool {
+	return !l.Account.Line.Kind().Planned() || !day.Before(year)
+}
+
+func (l *Ledger) financeRows(sums []FinanceSum, year value.Date) {
 	for _, sum := range sums {
 		switch {
-		case !slices.Contains(l.Account.Filled, sum.Kind):
+		case !slices.Contains(l.Account.Filled, sum.Kind), !l.counts(sum.Day, year):
 		case sum.Day.Before(l.From):
 			l.Start += sum.Amount
 		default:

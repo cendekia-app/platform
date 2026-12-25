@@ -42,17 +42,17 @@ func (s *Service) Statements(ctx context.Context, from, to value.Date) (Statemen
 			return err
 		}
 		pastFrom, pastTo, past := b.YearBefore(from, to)
-		first := start
+		first := b.YearStart(start)
 		if past {
-			first = pastFrom
+			first = b.YearStart(pastFrom)
 		}
 		moves, err := s.movements(ctx, tx, c, first, end)
 		if err != nil {
 			return err
 		}
-		out.Now = d.Prepare(c, moves, start, end)
+		out.Now = d.Prepare(c, moves, b.YearStart(start), start, end)
 		if past {
-			before := d.Prepare(c, moves, pastFrom, pastTo)
+			before := d.Prepare(c, moves, b.YearStart(pastFrom), pastFrom, pastTo)
 			out.Before = &before
 		}
 		return nil
@@ -84,7 +84,7 @@ func (s *Service) Budget(ctx context.Context, year int32) (BudgetView, error) {
 		if err != nil {
 			return err
 		}
-		done := d.Prepare(c, moves, start, end)
+		done := d.Prepare(c, moves, start, start, end)
 		for _, a := range c.Accounts {
 			if spent := done.Actual(a.ID); a.Line.Kind().Planned() && spent != 0 {
 				out.Actual[a.ID] = spent

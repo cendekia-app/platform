@@ -19,11 +19,13 @@ func (c Columns) plus(o Columns) Columns {
 	return Columns{c.Free + o.Free, c.Restricted + o.Restricted}
 }
 
-// Balance is an account at the start and at the end of a period, on its normal side.
+// Balance is an account at the start and at the end of a period, on its normal side. Income and expenses count from the start of
+// the year.
 type Balance struct{ Start, End value.Rupiah }
 
 // Statement holds the four statements of one period. Amounts are on the normal side of their line.
 type Statement struct {
+	year     value.Date
 	From, To value.Date
 	// Position has the assets and liabilities at the end.
 	Position map[Line]value.Rupiah
@@ -41,10 +43,10 @@ type Statement struct {
 	Accounts           map[value.ID]Balance
 }
 
-// Prepare works the statements out of every movement up to the end of the period.
-func Prepare(c Chart, moves []Movement, from, to value.Date) Statement {
+// Prepare works the statements out of every movement up to the end of the period. The year of the books starts on year.
+func Prepare(c Chart, moves []Movement, year, from, to value.Date) Statement {
 	s := Statement{
-		From: from, To: to, Position: map[Line]value.Rupiah{}, Activities: map[Line]Columns{}, Flows: map[Flow]value.Rupiah{}, Accounts: map[value.ID]Balance{},
+		year: year, From: from, To: to, Position: map[Line]value.Rupiah{}, Activities: map[Line]Columns{}, Flows: map[Flow]value.Rupiah{}, Accounts: map[value.ID]Balance{},
 	}
 	accounts, restricted := map[value.ID]Account{}, map[value.ID]bool{}
 	for _, a := range c.Accounts {
@@ -67,7 +69,9 @@ func (s *Statement) add(m Movement, line Line, restricted bool) {
 	if !kind.Debit() {
 		normal = -normal
 	}
-	s.balance(m.Account, normal, before)
+	if !kind.Planned() || !m.Day.Before(s.year) {
+		s.balance(m.Account, normal, before)
+	}
 	switch kind {
 	case Asset, Liability:
 		s.Position[line] += normal

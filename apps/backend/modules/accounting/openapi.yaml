@@ -10,9 +10,13 @@ components:
           type: string
         end:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         start:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
       required:
         - accountId
@@ -26,6 +30,8 @@ components:
           $ref: "#/components/schemas/BookAccount"
         end:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         from:
           format: date
@@ -38,6 +44,8 @@ components:
           type: array
         start:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         to:
           format: date
@@ -56,6 +64,8 @@ components:
       properties:
         free:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         kind:
           enum:
@@ -68,6 +78,8 @@ components:
           type: string
         restricted:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
       required:
         - line
@@ -539,6 +551,8 @@ components:
         amount:
           description: Money in is positive.
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         flow:
           enum:
@@ -611,6 +625,8 @@ components:
           description: Changes of the opening net assets during the period.
         cashEnd:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         cashFlows:
           items:
@@ -619,6 +635,8 @@ components:
           type: array
         cashStart:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         from:
           format: date
@@ -639,6 +657,8 @@ components:
         released:
           description: Moved from restricted to free net assets.
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         to:
           format: date
@@ -674,9 +694,13 @@ components:
       properties:
         free:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         restricted:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
       required:
         - free
@@ -688,10 +712,14 @@ components:
         amount:
           description: A debit is positive, a credit negative.
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         balance:
           description: After this row, on the normal side of the account.
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         day:
           format: date
@@ -755,6 +783,8 @@ components:
       properties:
         amount:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
         kind:
           enum:
@@ -839,6 +869,8 @@ components:
           type: string
         amount:
           format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
           type: integer
       required:
         - accountId
