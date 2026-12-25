@@ -28,11 +28,13 @@ export type Wallet = {
   tariffs: ServiceTariff[];
   requests: TopUpRequest[];
 };
+/** Whose invoices are read. An invoice for several schools shows only through their foundation, to its board. */
+export type InvoiceReader = { unit: string | null; foundation: string | null };
 export type BillingRepository = {
   subscription: (unit: string) => Promise<Subscription | null>;
-  /** Invoices from Cendekia, newest first; without a unit, those of every school the person may read. */
-  invoices: (unit: string | null) => Promise<InvoiceSummary[]>;
-  invoice: (unit: string | null, id: string) => Promise<Invoice>;
+  /** Invoices from Cendekia, newest first. */
+  invoices: (from: InvoiceReader) => Promise<InvoiceSummary[]>;
+  invoice: (from: InvoiceReader, id: string) => Promise<Invoice>;
   wallet: (unit: string, month: string) => Promise<Wallet>;
   entries: (unit: string, params: ListCreditEntriesParams) => Promise<CreditEntryPage>;
   request: (unit: string, amount: number, key: string) => Promise<TopUpRequest>;

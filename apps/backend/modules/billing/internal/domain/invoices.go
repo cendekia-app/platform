@@ -65,6 +65,7 @@ type Invoice struct {
 	CancelledAt    *time.Time
 	CancelReason   *string
 	Lines          []InvoiceLine
+	Onboarded      bool // whether an earlier invoice carried the onboarding fee when the lines were priced
 	Payments       []InvoicePayment
 }
 

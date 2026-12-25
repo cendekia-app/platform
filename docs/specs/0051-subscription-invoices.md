@@ -74,17 +74,19 @@ of [0018](0018-billing-and-metering.md): meter, invoice, payment by bank transfe
 
 ## Contract
 
-| Operation               | Method and path                                                 | Permission                            | Problems                                                          |
-| ----------------------- | --------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| `listInvoices`          | GET /invoices                                                   | `billing.subscription_invoice.read`   |                                                                   |
-| `getInvoice`            | GET /invoices/{invoiceId}                                       | `billing.subscription_invoice.read`   | `not-found`                                                       |
-| `listConsoleInvoices`   | GET /console/invoices                                           | `billing.subscription_invoice.read`   |                                                                   |
-| `getConsoleInvoice`     | GET /console/invoices/{invoiceId}                               | `billing.subscription_invoice.read`   | `not-found`                                                       |
-| `previewInvoice`        | GET /console/agreements/{agreementId}/invoice-preview           | `billing.subscription_close.read`     | `month-open`, `month-outside-agreement`, `month-billed`           |
-| `issueInvoice`          | POST /console/invoices                                          | `billing.subscription_close.create`   | the same, `usage-changed`, `nothing-to-bill`, `invoices-off`      |
-| `cancelInvoice`         | POST /console/invoices/{invoiceId}/cancel                       | `billing.subscription_invoice.cancel` | `invoice-paid`, `invoice-cancelled`                               |
-| `recordInvoicePayment`  | POST /console/invoices/{invoiceId}/payments                     | `billing.subscription_receipt.create` | `payment-exceeds-due`, `invoice-cancelled`, `bank-reference-used` |
-| `reverseInvoicePayment` | POST /console/invoices/{invoiceId}/payments/{paymentId}/reverse | `billing.subscription_receipt.create` | `payment-reversed`                                                |
+| Operation                | Method and path                                                 | Permission                            | Problems                                                          |
+| ------------------------ | --------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| `listInvoices`           | GET /invoices                                                   | `billing.subscription_invoice.read`   |                                                                   |
+| `getInvoice`             | GET /invoices/{invoiceId}                                       | `billing.subscription_invoice.read`   | `not-found`                                                       |
+| `listFoundationInvoices` | GET /foundation/invoices                                        | `billing.subscription_invoice.read`   |                                                                   |
+| `getFoundationInvoice`   | GET /foundation/invoices/{invoiceId}                            | `billing.subscription_invoice.read`   | `not-found`                                                       |
+| `listConsoleInvoices`    | GET /console/invoices                                           | `billing.subscription_invoice.read`   |                                                                   |
+| `getConsoleInvoice`      | GET /console/invoices/{invoiceId}                               | `billing.subscription_invoice.read`   | `not-found`                                                       |
+| `previewInvoice`         | GET /console/agreements/{agreementId}/invoice-preview           | `billing.subscription_close.read`     | `month-open`, `month-outside-agreement`, `month-billed`           |
+| `issueInvoice`           | POST /console/invoices                                          | `billing.subscription_close.create`   | the same, `usage-changed`, `nothing-to-bill`, `invoices-off`      |
+| `cancelInvoice`          | POST /console/invoices/{invoiceId}/cancel                       | `billing.subscription_invoice.cancel` | `invoice-paid`, `invoice-cancelled`                               |
+| `recordInvoicePayment`   | POST /console/invoices/{invoiceId}/payments                     | `billing.subscription_receipt.create` | `payment-exceeds-due`, `invoice-cancelled`, `bank-reference-used` |
+| `reverseInvoicePayment`  | POST /console/invoices/{invoiceId}/payments/{paymentId}/reverse | `billing.subscription_receipt.create` | `payment-reversed`                                                |
 
 ## Data
 
@@ -132,3 +134,6 @@ second and fourth; only the console login writes.
 - 2026-12-24: First version, taken from 0018 with these changes: students are counted from the status history instead of by
   a daily job; one person records a payment; a wrong invoice is cancelled as long as it has no payment.
 - 2026-12-25: The onboarding fee is checked again under the lock, so two invoices issued together never both carry it.
+- 2026-12-25: The board reads invoices through its foundation (`/foundation/invoices`), because a request for one school
+  never shows an invoice for several schools. A cancelled invoice gives the onboarding fee back also to an invoice that is
+  being issued at that moment.

@@ -60,6 +60,8 @@ vi.mock("@cendekia/api-client/access", () => ({
 }));
 const overview = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
 const governance = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
+const invoices = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
+vi.mock("@cendekia/api-client/billing", () => ({ listFoundationInvoices: invoices }));
 vi.mock("@cendekia/api-client/consolidation", () => ({
   getFoundationOverview: overview,
   getFoundationGovernance: governance,
@@ -204,6 +206,7 @@ it("opens the pages of Yayasan once a school is in the overview, and never for w
       permissions: [
         { key: "consolidation.overview.read", relation: "all" },
         { key: "consolidation.policies.read", relation: "all" },
+        { key: "billing.subscription_invoice.read", relation: "all" },
       ],
     },
   });
@@ -214,6 +217,7 @@ it("opens the pages of Yayasan once a school is in the overview, and never for w
       system.groups.flatMap((group) => group.items.map((item) => item.route)),
     );
   };
+  invoices.mockRejectedValue(new ApiError(403, ""));
   governance.mockRejectedValueOnce(new ApiError(503, ""));
   overview.mockResolvedValueOnce({ status: 200, data: { units: [{ unitId: "a" }] } });
   expect(await pages()).toContain("/foundation-org/institutions");
@@ -222,6 +226,9 @@ it("opens the pages of Yayasan once a school is in the overview, and never for w
   expect(await pages()).not.toContain("/foundation-org/policies");
   governance.mockResolvedValue({ status: 200, data: { policies: [{}], audits: [] } });
   expect(await pages()).toContain("/foundation-org/policies");
+  expect(await pages()).not.toContain("/subscription/invoices");
+  invoices.mockResolvedValue({ status: 200, data: { items: [{}] } });
+  expect(await pages()).toContain("/subscription/invoices");
   overview.mockResolvedValueOnce({ status: 200, data: { units: [] } });
   expect(await pages()).not.toContain("/foundation-org/institutions");
   overview.mockRejectedValueOnce(new ApiError(403, ""));

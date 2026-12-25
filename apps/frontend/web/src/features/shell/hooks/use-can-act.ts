@@ -93,6 +93,11 @@ export function useScopeFoundation() {
   return scope?.kind === "foundation" ? (workspace?.foundationId ?? null) : null;
 }
 
+/** The foundation the person sits on the board of, whichever school is in view. */
+export function useBoardFoundation() {
+  return useShell().workspace?.foundationId ?? null;
+}
+
 /** Resolved scope, including the default unit when the URL omitted it. */
 export function useScopeUnit() {
   const { scope } = useShell();

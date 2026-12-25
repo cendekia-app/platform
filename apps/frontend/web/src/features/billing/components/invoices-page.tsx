@@ -20,26 +20,27 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { useRepositories } from "~/providers/repositories";
 
+import type { InvoiceReader } from "../model/billing-repository";
 import { splitInvoices } from "../model/invoices";
 import { InvoiceView } from "./invoice-view";
 
-/** What the foundation owes Cendekia and what it has paid (spec 0051 UX-002). Without a unit, for every school. */
-export function InvoicesPage({ unit }: { unit: string | null }) {
+/** What the foundation owes Cendekia and what it has paid (spec 0051 UX-002). */
+export function InvoicesPage({ from }: { from: InvoiceReader }) {
   const [opened, open] = useQueryState("invoice", parseAsString.withOptions({ history: "push" }));
-  if (opened) return <InvoiceView unit={unit} id={opened} onBack={() => void open(null)} />;
+  if (opened) return <InvoiceView from={from} id={opened} onBack={() => void open(null)} />;
   return (
     <Page>
       <PageHeader title={m.sub_inv()} />
-      <Invoices unit={unit} onOpen={(id) => void open(id)} />
+      <Invoices from={from} onOpen={(id) => void open(id)} />
     </Page>
   );
 }
 
-function Invoices({ unit, onOpen }: { unit: string | null; onOpen: (id: string) => void }) {
+function Invoices({ from, onOpen }: { from: InvoiceReader; onOpen: (id: string) => void }) {
   const { billing } = useRepositories();
   const query = useQuery({
-    queryKey: ["subscription", unit, "invoices"],
-    queryFn: () => billing.invoices(unit),
+    queryKey: ["subscription", from, "invoices"],
+    queryFn: () => billing.invoices(from),
   });
   if (!query.data?.length)
     return (

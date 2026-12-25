@@ -618,7 +618,7 @@ export const sections: readonly Section[] = [
       },
       {
         key: "exports",
-        label: m.imp_exports,
+        label: m.nav_exports,
         icon: UploadSimpleIcon,
         route: "/data-quality/exports",
         permission: "importer.export",

@@ -20,25 +20,26 @@ import { PrintJob } from "~/components/documents/paper";
 import { BackTitle } from "~/components/page/back-title";
 import { useRepositories } from "~/providers/repositories";
 
+import type { InvoiceReader } from "../model/billing-repository";
 import { InvoicePaper } from "./invoice-paper";
 
 const day = (on: string) => formatDate(new Date(on));
 
 /** One invoice from Cendekia: what is left to pay, how the amount came about and what has arrived. */
 export function InvoiceView({
-  unit,
+  from,
   id,
   onBack,
 }: {
-  unit: string | null;
+  from: InvoiceReader;
   id: string;
   onBack: () => void;
 }) {
   const { billing } = useRepositories();
   const [printing, print] = useState(false);
   const query = useQuery({
-    queryKey: ["subscription", unit, "invoice", id],
-    queryFn: () => billing.invoice(unit, id),
+    queryKey: ["subscription", from, "invoice", id],
+    queryFn: () => billing.invoice(from, id),
   });
   const invoice = query.data;
   return (

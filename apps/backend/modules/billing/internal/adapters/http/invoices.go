@@ -30,6 +30,20 @@ type InvoicePath struct {
 	InvoiceID value.ID `path:"invoiceId" format:"uuid" maxLength:"36" doc:"Invoice ID."`
 }
 
+type foundationHeader struct {
+	FoundationID value.ID `header:"X-Foundation-ID" required:"true" format:"uuid" maxLength:"36" doc:"Foundation whose permitted units are read."`
+}
+
+type foundationInvoicesInput struct {
+	foundationHeader
+	InvoiceQuery
+}
+
+type foundationInvoiceInput struct {
+	foundationHeader
+	InvoicePath
+}
+
 type previewInput struct {
 	AgreementID value.ID `path:"agreementId" format:"uuid" maxLength:"36" doc:"Agreement ID."`
 	FromMonth   string   `query:"fromMonth" required:"true" format:"date" maxLength:"10" doc:"First day of the first month."`
@@ -70,6 +84,18 @@ func (h *Console) registerInvoices(c app.Contracts) {
 		OperationID: "getInvoice", Method: "GET", Path: "/invoices/{invoiceId}", Summary: "Read an invoice of Cendekia",
 		Description: "With its calculation per unit and month, and its payments.",
 	}, h.getInvoice)
+	app.Handle(c, "foundation", invoiceRead, huma.Operation{
+		OperationID: "listFoundationInvoices", Method: "GET", Path: "/foundation/invoices", Summary: "List invoices of Cendekia to a foundation",
+		Description: "Newest first. An invoice is listed when the caller may read every unit on it.",
+	}, func(ctx context.Context, in *foundationInvoicesInput) (*result[InvoicePage], error) {
+		return h.listInvoices(ctx, &in.InvoiceQuery)
+	})
+	app.Handle(c, "foundation", invoiceRead, huma.Operation{
+		OperationID: "getFoundationInvoice", Method: "GET", Path: "/foundation/invoices/{invoiceId}", Summary: "Read an invoice of Cendekia to a foundation",
+		Description: "With its calculation per unit and month, and its payments.",
+	}, func(ctx context.Context, in *foundationInvoiceInput) (*result[Invoice], error) {
+		return h.getInvoice(ctx, &in.InvoicePath)
+	})
 	app.Handle(c, "console", invoiceRead, huma.Operation{
 		OperationID: "listConsoleInvoices", Method: "GET", Path: "/console/invoices", Summary: "List invoices", Description: "Newest first.",
 	}, h.listConsoleInvoices)

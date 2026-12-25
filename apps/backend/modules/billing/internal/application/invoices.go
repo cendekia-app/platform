@@ -128,7 +128,7 @@ func (s *Invoices) Preview(ctx context.Context, r InvoiceRequest) (domain.Invoic
 	}
 	out := domain.Invoice{
 		FoundationID: contract.Foundation, FoundationName: contract.FoundationName, AgreementID: r.Agreement,
-		Reference: contract.Reference, PlanName: plan.Name, FromMonth: r.From, ToMonth: r.To, IssuedOn: today,
+		Reference: contract.Reference, PlanName: plan.Name, FromMonth: r.From, ToMonth: r.To, IssuedOn: today, Onboarded: onboarded,
 	}
 	var usage []domain.Usage
 	for _, unit := range contract.Units {
