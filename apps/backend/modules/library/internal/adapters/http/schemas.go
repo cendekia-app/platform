@@ -137,10 +137,10 @@ type LibraryLoan struct {
 }
 
 type LibraryAccount struct {
-	Reader   LibraryReader `json:"reader"`
-	Loans    []LibraryLoan `json:"loans" maxItems:"200" doc:"First due first."`
-	Room     int32         `json:"room" minimum:"0" maximum:"50" doc:"How many more books the rules allow."`
-	Renewals int32         `json:"renewals" minimum:"0" maximum:"10" doc:"How often the rules let them extend a loan."`
+	Reader    LibraryReader `json:"reader"`
+	Loans     []LibraryLoan `json:"loans" maxItems:"200" doc:"First due first."`
+	Room      int32         `json:"room" minimum:"0" maximum:"50" doc:"How many more books the rules allow."`
+	Renewable []value.ID    `json:"renewable" maxItems:"200" format:"uuid" maxLength:"36" doc:"IDs of the loans that can be extended today."`
 }
 
 type LibraryLoanForm struct {
@@ -264,7 +264,7 @@ func loanBody(l application.LoanView) LibraryLoan {
 }
 
 func accountBody(a application.Account) LibraryAccount {
-	return LibraryAccount{Reader: readerBody(a.Reader), Loans: each(a.Loans, loanBody), Room: a.Room, Renewals: a.Renewals}
+	return LibraryAccount{Reader: readerBody(a.Reader), Loans: each(a.Loans, loanBody), Room: a.Room, Renewable: a.Renewable}
 }
 
 func loanPage(p application.LoanPage) LibraryLoanPage {

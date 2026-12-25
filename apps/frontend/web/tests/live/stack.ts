@@ -27,6 +27,7 @@ export type Role =
   | "closing_principal"
   | "teacher"
   | "counselor"
+  | "librarian"
   | "homeroom_4b"
   | "guardian"
   | "second_guardian"

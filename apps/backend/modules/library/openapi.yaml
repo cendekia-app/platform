@@ -80,12 +80,14 @@ components:
           type: array
         reader:
           $ref: "#/components/schemas/LibraryReader"
-        renewals:
-          description: How often the rules let them extend a loan.
-          format: int32
-          maximum: 10
-          minimum: 0
-          type: integer
+        renewable:
+          description: IDs of the loans that can be extended today.
+          items:
+            format: uuid
+            maxLength: 36
+            type: string
+          maxItems: 200
+          type: array
         room:
           description: How many more books the rules allow.
           format: int32
@@ -96,7 +98,7 @@ components:
         - reader
         - loans
         - room
-        - renewals
+        - renewable
       type: object
     LibraryBook:
       additionalProperties: false

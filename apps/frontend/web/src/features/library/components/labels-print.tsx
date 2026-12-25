@@ -24,7 +24,7 @@ function Label({ code, callNumber, school }: { code: string; callNumber: string;
       </svg>
       <div className="min-w-0 flex-1">
         <p className="doc-card-kind line-clamp-2">{school}</p>
-        <p className="doc-card-name line-clamp-3 wrap-anywhere whitespace-pre-line">
+        <p className="doc-card-name line-clamp-4 wrap-anywhere whitespace-pre-line">
           {/* One part to a line, as on the spine of a book. */}
           {callNumber.replaceAll(" ", "\n")}
         </p>

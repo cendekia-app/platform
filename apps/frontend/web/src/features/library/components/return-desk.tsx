@@ -11,6 +11,7 @@ import { useState } from "react";
 import { errorMessage } from "~/api/errors";
 
 import { libraryApi } from "../hooks/library-api";
+import { inPlace } from "../hooks/use-lending";
 import { groupOf, lateText, nameOf, type Answer } from "../model/loan";
 import { ScanForm } from "./scan-form";
 
@@ -23,6 +24,7 @@ export function ReturnDesk({ unit }: { unit: string }) {
   const [returned, setReturned] = useState<readonly LibraryLoan[]>([]);
   const back = useMutation({
     gcTime: 0,
+    meta: inPlace,
     mutationFn: (code: string) => libraryApi.takeBack(unit, code),
     onSuccess: (loan) => {
       setReturned((before) => [loan, ...before]);

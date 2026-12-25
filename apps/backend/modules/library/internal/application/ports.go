@@ -11,7 +11,6 @@ import (
 
 // Permissions the service checks for reach.
 const (
-	readBooks  = "library.book.read"
 	writeBooks = "library.book.update"
 	writeRules = "library.rules.update"
 	readLoans  = "library.loan.read"

@@ -113,7 +113,7 @@ export const demoLibraryHandlers = [
       reader: first.reader,
       loans,
       room: 1,
-      renewals: 1,
+      renewable: [],
     } satisfies LibraryAccount);
   }),
   http.get(`${base}/loans`, () =>

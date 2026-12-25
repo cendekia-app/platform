@@ -54,6 +54,13 @@ func TestLibraryCatalogue(t *testing.T) {
 		t.Errorf("a retry made %v", again)
 	}
 	w.refused(w.call(w.post(w.librarian, books, "one", bookBody("Bumi", `"count":1`))), 422, "idempotency-key-reused")
+	for who, want := range map[string]bool{w.maths: false, w.librarian: true, w.head: true} {
+		for _, path := range []string{books, books + "/" + id, "/library/lending-rules"} {
+			if got := w.must(w.call(who, "GET", path, ""), 200)["canEdit"]; got != want {
+				t.Errorf("%s offers a change: %v, want %v", path, got, want)
+			}
+		}
+	}
 	w.refused(w.call(w.post(w.librarian, books, "two", bookBody("Bumi", `"codes":["b000002"]`))), 409, "library-code-taken")
 	w.refused(w.call(w.post(w.librarian, books, "two", bookBody("Bumi", `"codes":["=1+1"]`))), 422, "validation-failed")
 	if n := w.count(`SELECT count(*) FROM library.book WHERE unit_id=$1`, w.unit); n != 1 {
@@ -153,13 +160,22 @@ func TestLibraryLending(t *testing.T) {
 	renew := func(loan map[string]any) *httptest.ResponseRecorder {
 		return w.call(w.librarian, "POST", fmt.Sprintf("/library/loans/%v/renewals", loan["id"]), "", "If-Match", fmt.Sprintf(`"%v"`, loan["version"]))
 	}
+	renewable := func(want int, when string) {
+		t.Helper()
+		if got, _ := w.must(lookup(w.librarian, byCard), 200)["renewable"].([]any); len(got) != want {
+			t.Errorf("%s: %d loans can be extended, want %d", when, len(got), want)
+		}
+	}
+	renewable(0, "on the first day")
 	w.refused(renew(loan), 409, "library-no-renewal") // seven days from today is no extension on the first day
 	w.exec(`UPDATE library.loan SET borrowed_on='2027-02-01',due_on='2027-02-13' WHERE id=$1`, loan["id"])
+	renewable(1, "days later")
 	extended := w.must(renew(loan), 200)
 	if extended["dueOn"] != "2027-02-19" || extended["renewals"] != float64(1) {
 		t.Errorf("extended = %v", extended)
 	}
 	w.exec(`UPDATE library.loan SET renewals=0,due_on='2027-02-10' WHERE id=$1`, loan["id"])
+	renewable(0, "when late")
 	w.refused(renew(extended), 409, "library-no-renewal")
 	w.must(w.takeBack("B000003"), 200)
 	w.must(w.takeBack("B000002"), 200)

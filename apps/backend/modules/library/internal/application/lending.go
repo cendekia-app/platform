@@ -17,7 +17,7 @@ type RulesView struct {
 
 // Rules reads the school's lending rules, or those it starts with.
 func (s *Service) Rules(ctx context.Context) (RulesView, error) {
-	me, err := s.School.Caller(ctx, readBooks)
+	me, err := s.School.Caller(ctx, writeRules)
 	if err != nil {
 		return RulesView{}, err
 	}
@@ -68,8 +68,8 @@ type Account struct {
 	Reader
 	Loans []LoanView
 	Room  int32
-	// Renewals is how often the rules let them extend a loan.
-	Renewals int32
+	// Renewable are the loans that can be extended today.
+	Renewable []value.ID
 }
 
 // LoanView is a loan with who has the book and how late it is.
@@ -210,10 +210,13 @@ func (s *Service) account(ctx context.Context, me Person, b d.Borrower) (Account
 		if err != nil {
 			return err
 		}
-		out.Loans, out.Renewals = make([]LoanView, len(open)), rules.For(b).Renewals
+		out.Loans, out.Renewable = make([]LoanView, len(open)), []value.ID{}
 		out.Room = max(rules.For(b).Books-int32(len(open)), 0) //nolint:gosec // a person has few books
 		for i, l := range open {
 			out.Loans[i] = LoanView{Lent: l, Reader: who, LateDays: l.LateDays(me.Today)}
+			if _, err := l.Renew(rules.For(b), me.Today); err == nil && !who.Left {
+				out.Renewable = append(out.Renewable, l.ID)
+			}
 		}
 		return nil
 	})

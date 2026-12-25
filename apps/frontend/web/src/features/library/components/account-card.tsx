@@ -18,7 +18,7 @@ const booksIcon = <BooksIcon />;
 
 /** Whom the desk serves: how many books they may still take, and what they have. */
 export function AccountCard({
-  account: { reader, loans, room, renewals },
+  account: { reader, loans, room, renewable },
   desk,
 }: {
   account: LibraryAccount;
@@ -57,7 +57,7 @@ export function AccountCard({
       {loans.length ? (
         <ul className="flex flex-col divide-y px-5">
           {loans.map((loan) => (
-            <Loan key={loan.id} {...{ loan, desk }} extendable={loan.renewals < renewals} />
+            <Loan key={loan.id} {...{ loan, desk }} extendable={renewable.includes(loan.id)} />
           ))}
         </ul>
       ) : (
@@ -76,7 +76,7 @@ function Loan({
   desk: ReturnType<typeof useLending>;
   extendable: boolean;
 }) {
-  const { title, code, dueOn, lateDays, reader } = loan;
+  const { title, code, dueOn, lateDays } = loan;
   return (
     <li className="flex flex-col gap-3 py-4 text-sm">
       <div className="flex items-start justify-between gap-4">
@@ -102,8 +102,7 @@ function Loan({
         >
           {m.lib_return()}
         </Button>
-        {/* A late book has to come back before it goes out again. */}
-        {extendable && !lateDays && !reader.left && (
+        {extendable && (
           <Button
             disabled={desk.busy}
             aria-label={m.lib_renew_one({ title })}

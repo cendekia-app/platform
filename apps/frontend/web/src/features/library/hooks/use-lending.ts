@@ -13,6 +13,8 @@ import { errorMessage, problemCode } from "~/api/errors";
 import { day, type Answer } from "../model/loan";
 import { libraryApi } from "./library-api";
 
+/** The desk answers beside the field, so no toast repeats it. */
+export const inPlace = { toldInPlace: true };
 /** Refusals the librarian may overrule (spec 0044 FR-010). */
 const overrulable = new Set(["library-limit", "library-borrower-late"]);
 
@@ -33,6 +35,7 @@ export function useLending(unit: string, start: BorrowerLookup["borrower"]) {
 
   const find = useMutation({
     gcTime: 0,
+    meta: inPlace,
     mutationFn: (who: BorrowerLookup) => libraryApi.account(unit, who),
     onSuccess: (found) => {
       setAccount(found);
@@ -42,6 +45,7 @@ export function useLending(unit: string, start: BorrowerLookup["borrower"]) {
   });
   const lend = useMutation({
     gcTime: 0,
+    meta: inPlace,
     mutationFn: (loan: LibraryLoanForm) => {
       const sign = JSON.stringify(loan);
       if (attempt.current.loan !== sign) attempt.current = { loan: sign, key: crypto.randomUUID() };
@@ -66,6 +70,7 @@ export function useLending(unit: string, start: BorrowerLookup["borrower"]) {
   });
   const settle = useMutation({
     gcTime: 0,
+    meta: inPlace,
     mutationFn: async ({ loan, how }: { loan: LibraryLoan; how: "renew" | "return" }) => {
       const done = await (how === "renew"
         ? libraryApi.renew(unit, loan)

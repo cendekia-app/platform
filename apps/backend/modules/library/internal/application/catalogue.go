@@ -16,9 +16,10 @@ type BookPage struct {
 	CanEdit bool
 }
 
-// Books finds titles for anybody who works at the school.
+// Books finds titles for anybody who works at the school. The operation asked for the right to read; the caller here is
+// asked about changes.
 func (s *Service) Books(ctx context.Context, f BookFilter) (BookPage, error) {
-	me, err := s.School.Caller(ctx, readBooks)
+	me, err := s.School.Caller(ctx, writeBooks)
 	if err != nil {
 		return BookPage{}, err
 	}
@@ -45,7 +46,7 @@ type BookDetail struct {
 
 // Book reads one title.
 func (s *Service) Book(ctx context.Context, id value.ID) (BookDetail, error) {
-	me, err := s.School.Caller(ctx, readBooks)
+	me, err := s.School.Caller(ctx, writeBooks)
 	if err != nil {
 		return BookDetail{}, err
 	}
