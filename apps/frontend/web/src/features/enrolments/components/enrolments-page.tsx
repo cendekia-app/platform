@@ -18,6 +18,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { ExportList } from "~/components/data-transfer/export-list";
 import { DirectoryCard, ListState } from "~/components/directory/directory-card";
 import { usePrivateList } from "~/components/directory/use-private-list";
 import { PageMessage } from "~/components/states/page-message";
@@ -206,6 +207,15 @@ function Roster({
         filters={
           <>
             {termFilter(list.restart)}
+            <ExportList
+              source="roster.enrolments"
+              filters={{
+                semesterId: term.id,
+                classGroupId: group === any ? "" : group,
+                status: status === any ? "" : status,
+                q: list.term,
+              }}
+            />
             <Select
               aria-label={m.enrol_class()}
               className="w-40"

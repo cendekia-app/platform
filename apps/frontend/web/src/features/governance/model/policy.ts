@@ -11,7 +11,7 @@ type Read = Pick<FoundationPolicy, "state" | "receipts">;
 export const toConfirm = ({ state, receipts }: Read) =>
   state === "issued" && receipts.some(({ confirmedOn }) => !confirmedOn);
 
-export const confirmed = ({ receipts }: Pick<Read, "receipts">) =>
+const confirmed = ({ receipts }: Pick<Read, "receipts">) =>
   receipts.filter(({ confirmedOn }) => confirmedOn).length;
 
 /** What the state of a policy means for the one who reads it. */

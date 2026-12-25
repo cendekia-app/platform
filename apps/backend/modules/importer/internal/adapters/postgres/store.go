@@ -286,7 +286,7 @@ func (s Store) applyPreview(ctx context.Context, tx pgx.Tx, i a.Import, kind str
 	}
 	return db.InTenantBatch(ctx, tx, func(b *pgx.Batch) {
 		for _, o := range p.Rows {
-			b.Queue(`UPDATE importer.import_row SET action=$4,issues=$5,display=$6,record_id=$7,changed_fields=$8 WHERE import_id=$1 AND sheet=$2 AND row_number=$3`, id, o.Sheet, o.Number, o.Action, o.Issues, o.Display(), o.RecordID, o.ChangedFields)
+			b.Queue(`UPDATE importer.import_row SET action=$4,issues=CASE WHEN excluded THEN issues ELSE $5 END,display=$6,record_id=$7,changed_fields=$8 WHERE import_id=$1 AND sheet=$2 AND row_number=$3`, id, o.Sheet, o.Number, o.Action, o.Issues, o.Display(), o.RecordID, o.ChangedFields)
 		}
 		b.Queue(`UPDATE importer.import SET status=$2,counts=$3,warnings_count=$4,preview_digest=$5,issues=$6,version=version+1,updated_at=now() WHERE id=$1`, id, p.Status, p.Counts, p.Warnings, p.Digest, p.Issues)
 		if kind == "import_commit" {
@@ -381,14 +381,14 @@ func (s Store) List(ctx context.Context, status string, offset, limit int32) (ou
 }
 
 func stagedRows(ctx context.Context, tx pgx.Tx, id value.ID) ([]a.Row, error) {
-	rows, err := tx.Query(ctx, `SELECT sheet,row_number,cells,parse_issues,excluded,CASE WHEN action='create' THEN record_id END FROM importer.import_row WHERE import_id=$1`, id)
+	rows, err := tx.Query(ctx, `SELECT sheet,row_number,cells,parse_issues,excluded,coalesce(issues->0->>'Code',''),CASE WHEN action='create' THEN record_id END FROM importer.import_row WHERE import_id=$1`, id)
 	if err != nil {
 		return nil, fmt.Errorf("read staged rows: %w", err)
 	}
 	data, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (a.Row, error) {
 		var v a.Row
 		var proposed *value.ID
-		e := r.Scan(&v.Sheet, &v.Number, &v.Cells, &v.Problems, &v.Excluded, &proposed)
+		e := r.Scan(&v.Sheet, &v.Number, &v.Cells, &v.Problems, &v.Excluded, &v.ExclusionReason, &proposed)
 		if proposed != nil {
 			v.ProposedID = *proposed
 		}

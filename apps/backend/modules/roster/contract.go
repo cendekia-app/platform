@@ -313,3 +313,8 @@ func (d Desk) Seen(ctx context.Context, operation, target string, ids []value.ID
 	}
 	return nil
 }
+
+// ClassCounter counts unarchived class groups and their current homeroom assignments.
+type ClassCounter interface {
+	ClassCounts(context.Context, SchoolYearID, value.Date) (groups, assigned int32, err error)
+}

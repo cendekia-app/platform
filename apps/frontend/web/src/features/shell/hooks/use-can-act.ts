@@ -98,3 +98,13 @@ export function useScopeUnit() {
   const { scope } = useShell();
   return scope?.kind === "unit" ? scope.unit.id : null;
 }
+
+export function useDataReports() {
+  const { workspace, scope, context } = useShell();
+  return {
+    unit: scope?.kind === "unit" ? scope.unit.id : null,
+    units: workspace?.units ?? [],
+    foundation: workspace?.acrossUnits ? workspace.foundationId : undefined,
+    enabled: context?.flags.some((f) => f.key === "importer.reports" && f.enabled) ?? false,
+  };
+}

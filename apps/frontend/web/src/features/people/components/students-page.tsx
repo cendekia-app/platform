@@ -10,6 +10,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
+import { ExportList } from "~/components/data-transfer/export-list";
 import { DirectoryCard } from "~/components/directory/directory-card";
 import { usePrivateList } from "~/components/directory/use-private-list";
 import { PageMessage } from "~/components/states/page-message";
@@ -96,16 +97,19 @@ function Directory({ unit, can, guardians, more, opened }: Props & { unit: strin
           placeholder={m.enrol_search()}
           explain={studentProblem}
           filters={
-            <Select
-              aria-label={m.student_status()}
-              className="w-44"
-              options={statuses}
-              value={status}
-              onValueChange={(value) => {
-                setStatus(value as StudentStatus);
-                list.restart();
-              }}
-            />
+            <>
+              <Select
+                aria-label={m.student_status()}
+                className="w-44"
+                options={statuses}
+                value={status}
+                onValueChange={(value) => {
+                  setStatus(value as StudentStatus);
+                  list.restart();
+                }}
+              />
+              <ExportList source="people.students" filters={{ q: list.term, status }} />
+            </>
           }
           empty={{ title: filtered ? m.pupil_no_results() : m.pupil_empty() }}
         >

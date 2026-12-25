@@ -8,6 +8,7 @@ export { useAccountIdentity } from "./hooks/use-account-identity";
 export {
   useScopeFoundation,
   useScopeUnit,
+  useDataReports,
   useCanAct,
   useCanDecide,
   useCanWrite,

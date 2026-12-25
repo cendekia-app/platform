@@ -8,7 +8,7 @@ import (
 )
 
 func (h Handler) sources(ctx context.Context, in *PageParams) (*result[ExportSourcePage], error) {
-	if h.Exports == nil {
+	if h.Exports == nil || !h.Exports.Rollout.Enabled(ctx) {
 		return nil, unavailable
 	}
 	start, e := offset(in.Cursor)
@@ -38,7 +38,7 @@ func exportView(x a.Export) Export {
 }
 
 func (h Handler) createExport(ctx context.Context, in *createExportInput) (*accepted[Export], error) {
-	if h.Exports == nil {
+	if h.Exports == nil || !h.Exports.Rollout.Enabled(ctx) {
 		return nil, unavailable
 	}
 	b := in.Body
@@ -58,7 +58,7 @@ func (h Handler) createExport(ctx context.Context, in *createExportInput) (*acce
 }
 
 func (h Handler) exports(ctx context.Context, in *listExportsInput) (*result[ExportPage], error) {
-	if h.Exports == nil {
+	if h.Exports == nil || !h.Exports.Rollout.Enabled(ctx) {
 		return nil, unavailable
 	}
 	start, e := offset(in.Cursor)
@@ -81,7 +81,7 @@ func (h Handler) exports(ctx context.Context, in *listExportsInput) (*result[Exp
 }
 
 func (h Handler) getExport(ctx context.Context, in *ExportPath) (*result[Export], error) {
-	if h.Exports == nil {
+	if h.Exports == nil || !h.Exports.Rollout.Enabled(ctx) {
 		return nil, unavailable
 	}
 	x, e := h.Exports.GetExport(ctx, in.ExportID)

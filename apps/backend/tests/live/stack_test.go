@@ -31,10 +31,8 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/modules"
-	"github.com/cendekia-app/platform/apps/backend/modules/admission"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
-	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
@@ -99,7 +97,10 @@ func TestLiveStack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(ctx, "pnpm", "exec", "playwright", "test", "--config=playwright.live.config.ts")
+	cmd := exec.CommandContext(ctx, "pnpm", "exec", "playwright", "test", "--config=playwright.live.config.ts", "--workers=1")
+	if pattern := os.Getenv("CDK_LIVE_SPEC"); pattern != "" {
+		cmd.Args = append(cmd.Args, pattern)
+	}
 	cmd.Dir = frontend + "web"
 	cmd.Env = append(os.Environ(), "LIVE_ROLES="+string(urls), "LIVE_SCHOOL="+string(fixture))
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
@@ -120,7 +121,7 @@ func settings(url string) config.Config {
 		PrivacyResponseHours: map[string]int{
 			"access": 72, "correction": 72, "deletion": 72, "restriction": 72, "portability": 72, "objection": 72, "other": 72,
 		},
-		PeopleEncryptionKeyV1: key("A"), PeopleDigestKey: key("B"), PeoplePINPepperV1: key("C"),
+		PeopleEncryptionKeyV1: key("A"), PeopleDigestKey: key("B"), PeoplePINPepperV1: key("C"), ImporterDigestKey: key("D"),
 	}
 }
 
@@ -141,13 +142,13 @@ func serveAPI(t *testing.T, d *testpg.Database, idp identity) http.Handler {
 	t.Helper()
 	cfg := settings(d.AppURL)
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
-	store := &files{kept: map[string][]byte{}}
-	provider := fx.Provide(func() auth.IdentityProvider { return idp.mail }, func() auth.SessionKeys { return idp.keys }, func() importer.Objects { return store }, func() admission.Files { return store })
+	files := &browserFiles{data: map[string][]byte{}, links: map[string]fileLease{}}
+	provider := fx.Provide(func() auth.IdentityProvider { return idp.mail }, func() auth.SessionKeys { return idp.keys })
 	var h http.Handler
-	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, app.Handler(&h)))
+	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, files.providers(), app.Handler(&h)))
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), settings(d.WorkerURL), logger()), modules.All, provider,
 		auth.Worker, notify.Worker, finance.Worker, app.Work))
-	return store.over(h)
+	return files.serve(h)
 }
 
 func start(t *testing.T, a *fx.App) {

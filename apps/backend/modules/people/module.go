@@ -49,6 +49,7 @@ var migrations embed.FS
 
 // Module serves students. Guardian, transfer and staff operations follow in their stories.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "audit", "setting", "entitlement"}},
+	fx.Provide(fx.Annotate(http.ExportSources, fx.ResultTags(`group:"export.sources,flatten"`))),
 	fx.Provide(func(s *postgres.StaffStore) org.OfficialVerifier { return s }),
 	// A unit may let the system number its students (spec 0007, FR-026). Off until the unit turns it on.
 	setting.ProvidePolicies(setting.KeyDef{Key: nisAutoNumber, Module: Name, Type: "boolean", Default: false}),
@@ -337,8 +338,6 @@ func (s *service) Genders(ctx context.Context, ids []StudentID) (map[StudentID]s
 	return out, nil
 }
 
-func pending(story string) error { return fmt.Errorf("%s: %w", story, ErrNotImplemented) }
-
 func (s *service) Guardian(ctx context.Context, id GuardianID) (GuardianInfo, error) {
 	g, err := s.store.FindGuardian(ctx, id, s.clock.Now())
 	if errors.Is(err, domain.ErrNotFound) {
@@ -482,8 +481,9 @@ func (s *service) OpenText(ctx context.Context, purpose string, record value.ID,
 	return s.store.Vault.OpenText(ctx, purpose, record, ciphertext, version)
 }
 
-func (*service) CompletenessCounts(context.Context) (Completeness, error) {
-	return Completeness{}, pending("ST-07.7 completeness")
+func (s *service) CompletenessCounts(ctx context.Context) (Completeness, error) {
+	counts, err := s.store.FieldCounts(ctx)
+	return Completeness(counts), err
 }
 
 // PurgeIdentifiers runs the nightly retention routine with the reconcile login.
