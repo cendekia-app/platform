@@ -2411,5 +2411,6 @@
   "signup_need_admission": "Penerimaan murid baru",
   "signup_need_affairs": "Kesiswaan",
   "month_previous": "Bulan sebelumnya",
-  "month_next": "Bulan berikutnya"
+  "month_next": "Bulan berikutnya",
+  "waiting_transfers": "{count} transfer perlu diperiksa"
 }

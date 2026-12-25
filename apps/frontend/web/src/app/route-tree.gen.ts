@@ -25,6 +25,7 @@ import { Route as AccessUsersRouteImport } from "./routes/access/users";
 import { Route as AccountingBudgetRouteImport } from "./routes/accounting/budget";
 import { Route as AccountingJournalRouteImport } from "./routes/accounting/journal";
 import { Route as AccountingStatementsRouteImport } from "./routes/accounting/statements";
+import { Route as AccountingTransfersRouteImport } from "./routes/accounting/transfers";
 import { Route as AdministrationBooksRouteImport } from "./routes/administration/books";
 import { Route as AdministrationGraduationRouteImport } from "./routes/administration/graduation";
 import { Route as AdministrationLettersRouteImport } from "./routes/administration/letters";
@@ -206,6 +207,11 @@ const AccountingJournalRoute = AccountingJournalRouteImport.update({
 const AccountingStatementsRoute = AccountingStatementsRouteImport.update({
   id: "/accounting/statements",
   path: "/accounting/statements",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AccountingTransfersRoute = AccountingTransfersRouteImport.update({
+  id: "/accounting/transfers",
+  path: "/accounting/transfers",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AdministrationBooksRoute = AdministrationBooksRouteImport.update({
@@ -746,6 +752,7 @@ export interface FileRoutesByFullPath {
   "/accounting/budget": typeof AccountingBudgetRoute;
   "/accounting/journal": typeof AccountingJournalRoute;
   "/accounting/statements": typeof AccountingStatementsRoute;
+  "/accounting/transfers": typeof AccountingTransfersRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -866,6 +873,7 @@ export interface FileRoutesByTo {
   "/accounting/budget": typeof AccountingBudgetRoute;
   "/accounting/journal": typeof AccountingJournalRoute;
   "/accounting/statements": typeof AccountingStatementsRoute;
+  "/accounting/transfers": typeof AccountingTransfersRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -987,6 +995,7 @@ export interface FileRoutesById {
   "/accounting/budget": typeof AccountingBudgetRoute;
   "/accounting/journal": typeof AccountingJournalRoute;
   "/accounting/statements": typeof AccountingStatementsRoute;
+  "/accounting/transfers": typeof AccountingTransfersRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -1109,6 +1118,7 @@ export interface FileRouteTypes {
     | "/accounting/budget"
     | "/accounting/journal"
     | "/accounting/statements"
+    | "/accounting/transfers"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -1229,6 +1239,7 @@ export interface FileRouteTypes {
     | "/accounting/budget"
     | "/accounting/journal"
     | "/accounting/statements"
+    | "/accounting/transfers"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -1349,6 +1360,7 @@ export interface FileRouteTypes {
     | "/accounting/budget"
     | "/accounting/journal"
     | "/accounting/statements"
+    | "/accounting/transfers"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -1470,6 +1482,7 @@ export interface RootRouteChildren {
   AccountingBudgetRoute: typeof AccountingBudgetRoute;
   AccountingJournalRoute: typeof AccountingJournalRoute;
   AccountingStatementsRoute: typeof AccountingStatementsRoute;
+  AccountingTransfersRoute: typeof AccountingTransfersRoute;
   AdministrationBooksRoute: typeof AdministrationBooksRoute;
   AdministrationGraduationRoute: typeof AdministrationGraduationRoute;
   AdministrationLettersRoute: typeof AdministrationLettersRoute;
@@ -1686,6 +1699,13 @@ declare module "@tanstack/react-router" {
       path: "/accounting/statements";
       fullPath: "/accounting/statements";
       preLoaderRoute: typeof AccountingStatementsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/accounting/transfers": {
+      id: "/accounting/transfers";
+      path: "/accounting/transfers";
+      fullPath: "/accounting/transfers";
+      preLoaderRoute: typeof AccountingTransfersRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/administration/books": {
@@ -2422,6 +2442,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountingBudgetRoute: AccountingBudgetRoute,
   AccountingJournalRoute: AccountingJournalRoute,
   AccountingStatementsRoute: AccountingStatementsRoute,
+  AccountingTransfersRoute: AccountingTransfersRoute,
   AdministrationBooksRoute: AdministrationBooksRoute,
   AdministrationGraduationRoute: AdministrationGraduationRoute,
   AdministrationLettersRoute: AdministrationLettersRoute,

@@ -6,9 +6,12 @@ import type {
   BookEntry,
   BookEntryList,
   Books,
+  ContributionList,
   FinanceJournal,
   FinancialStatement,
   FinancialStatements,
+  UnitTransfer,
+  UnitTransferList,
 } from "@cendekia/api-client/accounting";
 import { http, HttpResponse } from "msw";
 
@@ -45,9 +48,11 @@ const accounts = [
   account("3110", "Saldo awal aset neto", "equity", "opening"),
   account("4110", "Uang sekolah", "income", "service"),
   account("4130", "Dana BOS", "income", "donation"),
+  account("4310", "Penerimaan dari lembaga lain", "income", "from_units", false),
   account("5110", "Gaji guru dan pegawai", "expense", "salaries"),
   account("5310", "Alat tulis dan perlengkapan", "expense", "administrative"),
   account("5320", "Listrik, air, dan internet", "expense", "administrative"),
+  account("5810", "Penyaluran ke lembaga lain", "expense", "to_units", false),
 ];
 const fund = (id: string, name: string, restricted: boolean) => ({
   id,
@@ -218,6 +223,83 @@ function ledger(id: string, from: string, to: string): AccountLedger | undefined
   return { account: one, from, to, start, end: balance, rows };
 }
 
+const office = { id: "00000000-0000-4000-8000-0000000000a1", name: "Kantor Yayasan" };
+const nextDoor = { id: "00000000-0000-4000-8000-0000000000a2", name: "TK Bina Bangsa" };
+const dues = "demo-contribution";
+const moved = (
+  id: string,
+  day: string,
+  amount: number,
+  memo: string,
+  more: Partial<UnitTransfer>,
+): UnitTransfer => ({
+  id: `demo-transfer-${id}`,
+  day,
+  amount,
+  memo,
+  out: true,
+  other: office,
+  proof: `TRF-${id}`,
+  paysName: "",
+  reason: "",
+  state: "received",
+  receivedOn: day,
+  waiting: false,
+  version: 2,
+  ...more,
+});
+const sent = { state: "sent", receivedOn: undefined, version: 1 } as const;
+const paysDues = (month: string) => ({
+  pays: { contributionId: dues, month },
+  paysName: "Iuran yayasan",
+});
+const transfers = [
+  moved("0107", "2026-12-14", 7_500_000, "Bantuan perbaikan atap", {
+    ...sent,
+    out: false,
+    waiting: true,
+  }),
+  moved("0106", "2026-12-11", 850_000, "Buku cerita bersama", {
+    other: nextDoor,
+    state: "refused",
+    receivedOn: undefined,
+    reason: "Uangnya belum ada di rekening kami",
+    waiting: true,
+  }),
+  moved("0105", "2026-12-04", 800_000, "Iuran yayasan November 2026", {
+    ...sent,
+    ...paysDues("2026-11-01"),
+  }),
+  moved("0104", "2026-11-05", 1_237_500, "Iuran yayasan Oktober 2026", {
+    receivedOn: "2026-11-06",
+    ...paysDues("2026-10-01"),
+  }),
+  moved("0103", "2026-10-07", 1_180_000, "Iuran yayasan September 2026", paysDues("2026-09-01")),
+];
+const contributions: ContributionList = {
+  items: [
+    {
+      id: dues,
+      out: true,
+      other: office,
+      name: "Iuran yayasan",
+      amount: 0,
+      share: 250,
+      firstMonth: "2026-08-01",
+      months: [
+        { month: "2026-12-01", due: 687_500, sent: 0, received: 0 },
+        { month: "2026-11-01", due: 1_210_000, sent: 800_000, received: 0 },
+        { month: "2026-10-01", due: 1_237_500, sent: 1_237_500, received: 1_237_500 },
+        { month: "2026-09-01", due: 1_180_000, sent: 1_180_000, received: 1_180_000 },
+        { month: "2026-08-01", due: 1_150_000, sent: 0, received: 0 },
+      ],
+      version: 1,
+    },
+  ],
+  schools: [],
+  today,
+};
+
 const periodOf = (request: Request) => {
   const { searchParams } = new URL(request.url);
   return { from: searchParams.get("from") ?? "", to: searchParams.get("to") ?? "" };
@@ -251,5 +333,13 @@ export const demoAccountingHandlers = [
     const { from, to } = periodOf(request);
     return HttpResponse.json({ current: demoStatement(from, to) } satisfies FinancialStatements);
   }),
+  http.get(`${base}/transfers`, ({ request }) => {
+    const waiting = new URL(request.url).searchParams.get("waiting") === "true";
+    return HttpResponse.json({
+      items: transfers.filter((one) => !waiting || one.waiting),
+      units: [office, nextDoor],
+    } satisfies UnitTransferList);
+  }),
+  http.get(`${base}/contributions`, () => HttpResponse.json(contributions)),
   http.get(`${base}/budgets/:year`, ({ params }) => HttpResponse.json(budget(Number(params.year)))),
 ];

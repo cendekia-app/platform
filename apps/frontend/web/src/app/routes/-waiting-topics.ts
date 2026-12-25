@@ -1,6 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 
 import type { WaitingTopic } from "~/components/common/waiting-work";
+import { transfersToCheck } from "~/features/accounting";
 import { graduationsToIssue, lettersToIssue } from "~/features/administration";
 import { toEnrol, toSelect } from "~/features/admission";
 import type { ApprovalKind } from "~/features/approvals";
@@ -74,6 +75,14 @@ export function useMoneyTopics(): WaitingTopic[] {
       label: m.nav_payouts,
       to: "/savings/payouts",
       load: payoutsToDecide,
+    },
+    {
+      key: ["accounting", "transfers"],
+      shown: useCanWrite("/accounting/transfers", "accounting.entry.create"),
+      label: m.nav_unit_transfers,
+      waiting: m.waiting_transfers,
+      to: "/accounting/transfers",
+      load: transfersToCheck,
     },
     ...feeTopics(useFeeAccess("/billing/fees")),
   ];
