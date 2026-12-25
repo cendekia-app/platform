@@ -1,17 +1,20 @@
 import type { Student } from "@cendekia/api-client/people";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardBody } from "@cendekia/ui/components/card";
+import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
 import { Checkbox } from "@cendekia/ui/components/checkbox";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
+
+import { ListState } from "~/components/directory/directory-card";
 
 import { studentGuardians } from "../hooks/guardian-api";
 import { guardianProblem, type GuardianAccess } from "../model/guardian";
 import { GuardianAddDialog } from "./guardian-add-dialog";
 import type { Outcome } from "./guardian-form";
 import { GuardianLinks } from "./guardian-links";
-import { focus, Waiting } from "./waiting";
 
 type Props = {
   unit: string;
@@ -26,7 +29,6 @@ type Props = {
 export function StudentGuardians({ unit, student, can, last, open }: Props) {
   const [ended, setEnded] = useState(false);
   const [adding, add] = useState(false);
-  const [saved, setSaved] = useState(false);
   const active = student.status === "active";
   const rows = useQuery({
     queryKey: ["student-guardians", unit, student.id, ended],
@@ -36,52 +38,55 @@ export function StudentGuardians({ unit, student, can, last, open }: Props) {
   const primary = rows.data?.find((row) => row.isPrimary)?.guardianName;
   function close(outcome: Outcome) {
     add(false);
-    setSaved(outcome === "saved");
+    if (outcome === "saved") toast.success(m.family_saved());
     if (outcome) void rows.refetch();
   }
   return (
     <Card>
-      <CardBody className="grid gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">{m.family_title()}</h2>
-          {active && can.add && rows.data && (
-            <Button onClick={() => add(true)}>{m.family_add()}</Button>
-          )}
-        </div>
-        {saved && <output>{m.family_saved()}</output>}
-        {!rows.data ? (
-          <Waiting query={rows} explain={guardianProblem} />
-        ) : rows.data.length ? (
+      <CardHeader
+        title={m.family_title()}
+        actions={
+          active &&
+          can.add &&
+          rows.data && (
+            <Button onClick={() => add(true)}>
+              <PlusIcon aria-hidden />
+              {m.family_add()}
+            </Button>
+          )
+        }
+      />
+      <ListState
+        query={rows}
+        explain={guardianProblem}
+        empty={
+          rows.data?.length === 0 ? (
+            <p className="px-5 pb-5 text-sm text-muted-foreground">{m.family_none()}</p>
+          ) : undefined
+        }
+      >
+        {(links) => (
           <GuardianLinks
             unit={unit}
-            links={rows.data}
-            label={(row) => row.guardianName ?? "—"}
+            links={links}
+            label={(row) => row.guardianName ?? "-"}
             can={{ change: active && can.change, end: can.end }}
             replaces={primary && m.family_replaces({ name: primary })}
-            view={(row) =>
-              !row.endedAt && (
-                <Button
-                  ref={row.guardianId === last ? focus : undefined}
-                  aria-label={m.student_open_named({ name: row.guardianName ?? "—" })}
-                  onClick={() => open(row.guardianId)}
-                >
-                  {m.student_open()}
-                </Button>
-              )
-            }
+            focused={last}
+            open={(row) => open(row.guardianId)}
             done={close}
           />
-        ) : (
-          <p>{m.family_none()}</p>
         )}
-        <label className="flex min-h-10 items-center gap-2 text-sm">
+      </ListState>
+      <CardFooter>
+        <label className="flex min-h-6 items-center gap-2">
           <Checkbox checked={ended} onCheckedChange={(value) => setEnded(value === true)} />
           {m.family_history()}
         </label>
-        {adding && (
-          <GuardianAddDialog unit={unit} student={student} primary={primary} close={close} />
-        )}
-      </CardBody>
+      </CardFooter>
+      {adding && (
+        <GuardianAddDialog unit={unit} student={student} primary={primary} close={close} />
+      )}
     </Card>
   );
 }

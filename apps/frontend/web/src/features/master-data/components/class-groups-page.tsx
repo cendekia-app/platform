@@ -1,28 +1,26 @@
 import { getListClassGroupsQueryKey, type ClassGroup } from "@cendekia/api-client/roster";
 import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Select } from "@cendekia/ui/components/select";
+import { Toolbar } from "@cendekia/ui/components/toolbar";
+import { PlusIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { DataList, type DataColumn } from "~/components/common/data-list";
+import { ListState } from "~/components/directory/directory-card";
 import { Block, Page, PageHeader } from "~/components/page/page";
+import { PageMessage } from "~/components/states/page-message";
 
 import { classGroupsApi, type GroupWrite } from "../hooks/class-groups-api";
 import { groupProblem } from "../model/group-problem";
-import { control, GroupEditor, row, type GroupEditorProps } from "./group-editor";
+import { GroupEditor, type GroupEditorProps } from "./group-editor";
 
 type Permissions = { create: boolean; assign: boolean; staff: boolean };
-
-export function ClassGroupsPage({ unit, can }: { unit: string | null; can: Permissions }) {
-  return (
-    <Page>
-      <PageHeader title={m.nav_class_groups()} />
-      <Block className="grid gap-4">
-        {unit ? <Groups unit={unit} can={can} /> : <p>{m.group_choose()}</p>}
-      </Block>
-    </Page>
-  );
-}
 
 /** The open editor and its save, which keeps one idempotency key per unchanged form. */
 function useEditor(unit: string) {
@@ -80,9 +78,8 @@ function useStructure(unit: string, withStaff: boolean) {
     year,
     groups,
     setSelection,
-    loading: options.isPending,
-    error: options.error ?? groups.error,
-    grades: grades.filter((g) => !g.archived),
+    options,
+    grades,
     teachers: staff.filter((person) => person.positions.length),
     teacher: (id?: string, name?: string) =>
       id
@@ -91,91 +88,120 @@ function useStructure(unit: string, withStaff: boolean) {
   };
 }
 
+const columns: DataColumn[] = [
+  { label: m.group_name(), main: true },
+  { label: m.group_grade(), width: "w-32" },
+  { label: m.group_teacher(), width: "w-56", strong: true },
+  { label: m.group_students(), width: "w-24", align: "right" },
+];
+
+export function ClassGroupsPage({ unit, can }: { unit: string | null; can: Permissions }) {
+  if (unit) return <Groups key={unit} unit={unit} can={can} />;
+  return (
+    <Page>
+      <PageHeader title={m.nav_class_groups()} />
+      <Block>
+        <PageMessage>{m.group_choose()}</PageMessage>
+      </Block>
+    </Page>
+  );
+}
+
 function Groups({ unit, can }: { unit: string; can: Permissions }) {
-  const client = useQueryClient();
-  const { years, year, groups, grades, teachers, teacher, ...structure } = useStructure(
+  const { options, years, year, groups, grades, teachers, teacher, setSelection } = useStructure(
     unit,
     can.staff,
   );
   const { editor, open, form } = useEditor(unit);
-  if (structure.error)
-    return (
-      <>
-        <p role="alert">{groupProblem(structure.error)}</p>
-        <Button onClick={() => void client.invalidateQueries({ queryKey: ["structure", unit] })}>
-          {m.period_retry()}
-        </Button>
-      </>
-    );
-  if (structure.loading) return <p>{m.group_loading()}</p>;
-  if (!year) return <p>{m.period_empty()}</p>;
-  const editable = year.status !== "closed" && can.staff;
+  const editable = !!year && year.status !== "closed" && can.staff;
+  const openGrades = grades.filter((grade) => !grade.archived);
+  const ready = openGrades.length > 0 && teachers.length > 0;
+  const add = editable && can.create && ready && (
+    <Button variant="primary" onClick={() => open("new")}>
+      <PlusIcon aria-hidden />
+      {m.group_add()}
+    </Button>
+  );
+  const gradeName = new Map(grades.map((grade) => [grade.id, grade.name]));
   return (
-    <>
-      <div className={row}>
-        <label>
-          {m.group_year()}
-          <select
-            className={control}
-            value={year.id}
-            onChange={(e) => structure.setSelection(e.target.value)}
+    <Page>
+      <PageHeader
+        title={m.nav_class_groups()}
+        actions={add && <span className="contents max-sm:hidden">{add}</span>}
+      />
+      <Block>
+        <Card>
+          {year && (
+            <Toolbar
+              inset
+              className="border-b"
+              filters={
+                <Select
+                  aria-label={m.group_year()}
+                  className="w-44"
+                  value={year.id}
+                  onValueChange={setSelection}
+                  options={years.map((row) => ({ value: row.id, label: row.name }))}
+                />
+              }
+            />
+          )}
+          <ListState
+            query={options}
+            explain={groupProblem}
+            empty={options.data && !year ? <EmptyState title={m.period_empty()} /> : undefined}
           >
-            {years.map((y) => (
-              <option key={y.id} value={y.id}>
-                {y.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        {editable && can.create && (
-          <AddGroup ready={!!grades.length && !!teachers.length} onAdd={() => open("new")} />
-        )}
-      </div>
-      <GroupList groups={groups.data} teacher={teacher} onOpen={open} />
-      {editor && (
+            {() => (
+              <ListState
+                query={groups}
+                explain={groupProblem}
+                empty={
+                  groups.data?.length === 0 ? (
+                    <EmptyState
+                      title={m.group_empty()}
+                      description={editable && !ready ? m.group_start() : undefined}
+                    />
+                  ) : undefined
+                }
+              >
+                {(rows) => (
+                  <DataList
+                    columns={columns}
+                    rows={rows.map((row) => ({
+                      key: row.id,
+                      cells: [
+                        <span key="name" className="flex min-w-0 items-center gap-2">
+                          <span className="truncate">{row.name}</span>
+                          {row.archived && <Badge>{m.period_archived()}</Badge>}
+                        </span>,
+                        gradeName.get(row.gradeLevelId) ?? "-",
+                        <span key="teacher" className="truncate">
+                          {teacher(row.homeroomStaffId, row.homeroomStaffName)}
+                        </span>,
+                        String(row.enrolledCount),
+                      ],
+                      onClick: () => open(row),
+                    }))}
+                  />
+                )}
+              </ListState>
+            )}
+          </ListState>
+        </Card>
+      </Block>
+      {add && <ActionDock>{add}</ActionDock>}
+      {editor && year && (
         <GroupEditor
           {...form}
           unit={unit}
           year={year}
-          grades={grades}
+          grades={openGrades}
           teachers={teachers}
           teacher={teacher}
           canAssign={editable && can.assign && teachers.length > 0}
           onClose={() => open()}
         />
       )}
-    </>
-  );
-}
-
-function AddGroup({ ready, onAdd }: { ready: boolean; onAdd: () => void }) {
-  return ready ? <Button onClick={onAdd}>{m.group_add()}</Button> : <p>{m.group_start()}</p>;
-}
-
-type ListProps = {
-  groups: ClassGroup[] | undefined;
-  teacher: GroupEditorProps["teacher"];
-  onOpen: (group: ClassGroup) => void;
-};
-
-function GroupList({ groups, teacher, onOpen }: ListProps) {
-  if (!groups) return <p>{m.group_loading()}</p>;
-  if (groups.length === 0) return <p>{m.group_empty()}</p>;
-  return (
-    <Card className="gap-0 divide-y py-0">
-      {groups.map((g) => (
-        <div key={g.id} className={row + " p-4"}>
-          <div className="min-w-0 wrap-anywhere">
-            <h2 className="font-semibold">{g.name}</h2>
-            <p className="text-muted-foreground">
-              {teacher(g.homeroomStaffId, g.homeroomStaffName)}
-            </p>
-          </div>
-          <Button variant="secondary" onClick={() => onOpen(g)}>
-            {m.group_history({ name: g.name })}
-          </Button>
-        </div>
-      ))}
-    </Card>
+    </Page>
   );
 }

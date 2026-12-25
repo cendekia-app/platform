@@ -7,6 +7,7 @@ import { useConversation } from "../hooks/use-conversation";
 import { useMediaQuery } from "../hooks/use-media-query";
 import { ShellProvider, useShell } from "../hooks/use-shell";
 import { AssistantSlot } from "./assistant-slot";
+import { PhoneClassScope } from "./class-scope-select";
 import { RouteGate } from "./route-gate";
 import { ShellSidebar } from "./shell-sidebar";
 import { SiteHeader } from "./site-header";
@@ -66,6 +67,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
               tabIndex={-1}
               className="relative flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-page outline-none sm:rounded-2xl sm:[clip-path:inset(0_round_var(--radius-2xl))]"
             >
+              <PhoneClassScope />
               <div className="flex flex-1 flex-col p-4 sm:p-6">
                 <RouteGate>{children}</RouteGate>
               </div>

@@ -70,7 +70,9 @@ function ImportSteps() {
           </Button>
           <FileDrop
             files={files}
-            onFiles={(next) => setFiles(next.slice(-1))}
+            onFiles={setFiles}
+            multiple={false}
+            maxBytes={10 * 1024 * 1024}
             accept=".csv,.xlsx"
             hint={m.savings_import_hint()}
           />

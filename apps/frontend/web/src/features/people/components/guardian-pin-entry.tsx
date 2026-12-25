@@ -8,15 +8,16 @@ import {
 } from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { PIN_LENGTH } from "@cendekia/ui/components/pin-input";
-import { BackspaceIcon } from "@phosphor-icons/react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { Select } from "@cendekia/ui/components/select";
+import { ArrowRightIcon, CheckIcon, ShieldCheckIcon } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
+
+import { PinForget, PinKeypad } from "~/components/flow/pin-keypad";
 
 import { savePin } from "../hooks/guardian-api";
 import { easyPin, guardianProblem, identityLabel, type IdentityCheck } from "../model/guardian";
-import { control } from "./student-status-dialog";
 import { focus } from "./waiting";
 
-const IDLE_MS = 60_000;
 type Step = "hand-over" | "first" | "second" | "saving" | "done";
 type Props = {
   unit: string;
@@ -106,8 +107,10 @@ export function GuardianPinEntry({ unit, guardian, reset, close }: Props) {
             {notice}
           </p>
           {step === "hand-over" && reset && <Identity value={check} change={setCheck} />}
-          {(typing || step === "saving") && <Forget key={round + "-" + presses} forget={discard} />}
-          {typing && <Keypad count={digits.length} type={type} clear={() => setDigits("")} />}
+          {(typing || step === "saving") && (
+            <PinForget key={round + "-" + presses} forget={discard} />
+          )}
+          {typing && <PinKeypad count={digits.length} onKey={type} onClear={() => setDigits("")} />}
           {step === "hand-over" ? (
             <Button
               variant="primary"
@@ -115,6 +118,7 @@ export function GuardianPinEntry({ unit, guardian, reset, close }: Props) {
               disabled={reset && !check}
               onClick={() => restart("first")}
             >
+              <ShieldCheckIcon aria-hidden />
               {m.family_pin_start()}
             </Button>
           ) : (
@@ -125,6 +129,7 @@ export function GuardianPinEntry({ unit, guardian, reset, close }: Props) {
                 disabled={digits.length < PIN_LENGTH}
                 onClick={submit}
               >
+                {step === "first" ? <ArrowRightIcon aria-hidden /> : <CheckIcon aria-hidden />}
                 {step === "first" ? m.family_pin_continue() : m.family_pin_save()}
               </Button>
             )
@@ -196,23 +201,6 @@ function description(step: Step, name: string) {
   return step === "done" ? m.family_pin_done_note() : m.family_pin_first_note();
 }
 
-/** Calls `forget` 60 seconds after it appears and as soon as the page is hidden; a new key press replaces it. */
-function Forget({ forget }: { forget: () => void }) {
-  const run = useEffectEvent(forget);
-  useEffect(() => {
-    const hidden = () => {
-      if (document.hidden) run();
-    };
-    const timer = setTimeout(() => run(), IDLE_MS);
-    document.addEventListener("visibilitychange", hidden);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("visibilitychange", hidden);
-    };
-  }, []);
-  return null;
-}
-
 function Identity({
   value,
   change,
@@ -221,68 +209,16 @@ function Identity({
   change: (value: IdentityCheck | "") => void;
 }) {
   return (
-    <Field label={m.family_pin_identity()} htmlFor="identity-check" className="text-left">
-      <select
-        id="identity-check"
-        className={control}
+    <Field label={m.family_pin_identity()} className="text-left">
+      <Select
+        placeholder={m.pupil_blank()}
         value={value}
-        onChange={(e) => change(e.target.value as IdentityCheck | "")}
-      >
-        <option value="">{m.pupil_blank()}</option>
-        {Object.entries(identityLabel).map(([key, label]) => (
-          <option key={key} value={key}>
-            {label()}
-          </option>
-        ))}
-      </select>
+        onValueChange={(next) => change(next as IdentityCheck)}
+        options={Object.entries(identityLabel).map(([key, label]) => ({
+          value: key,
+          label: label(),
+        }))}
+      />
     </Field>
-  );
-}
-
-const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
-function Keypad({
-  count,
-  type,
-  clear,
-}: {
-  count: number;
-  type: (key: string) => void;
-  clear: () => void;
-}) {
-  const key = "h-16 w-full text-xl tabular-nums";
-  const digit = (value: string) => (
-    <Button key={value} className={key} onClick={() => type(value)}>
-      {value}
-    </Button>
-  );
-  return (
-    <>
-      <div aria-hidden className="flex justify-center gap-3">
-        {["a", "b", "c", "d", "e", "f"].map((slot, index) => (
-          <span
-            key={slot}
-            className={
-              "size-4 rounded-full border border-border-strong " +
-              (index < count ? "bg-primary" : "")
-            }
-          />
-        ))}
-      </div>
-      <output className="sr-only">{m.family_pin_filled({ count })}</output>
-      <div className="grid grid-cols-3 gap-2">
-        {keys.map(digit)}
-        <Button className="h-16 w-full" onClick={clear}>
-          {m.family_pin_clear()}
-        </Button>
-        {digit("0")}
-        <Button
-          className={key}
-          aria-label={m.family_pin_delete()}
-          onClick={() => type("Backspace")}
-        >
-          <BackspaceIcon aria-hidden />
-        </Button>
-      </div>
-    </>
   );
 }

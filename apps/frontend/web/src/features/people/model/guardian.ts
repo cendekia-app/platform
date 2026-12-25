@@ -43,6 +43,7 @@ export const pinLabel: Record<GuardianSummary["pinStatus"], () => string> = {
   active: m.family_pin_active,
   locked: m.family_pin_locked,
 };
+export const pinTone = { not_set: "neutral", active: "success", locked: "warning" } as const;
 
 /** "0812-3456-7890" and "62 812 3456 7890" both become "+6281234567890". */
 export const phoneNumber = (typed: string) =>

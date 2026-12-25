@@ -91,7 +91,10 @@ it("links an existing guardian in this unit without an identifier", async () => 
   fireEvent.change(screen.getByLabelText("Cari nama wali"), { target: { value: "Wali" } });
   click("Cari");
   fireEvent.click(await screen.findByRole("radio", { name: /Wali Contoh/ }));
-  fireEvent.change(screen.getByLabelText("Hubungan dengan murid"), { target: { value: "mother" } });
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Hubungan dengan murid" }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("option", { name: "Ibu" }));
   click("Hubungkan");
   await waitFor(() =>
     expect(link).toHaveBeenCalledWith(
@@ -101,4 +104,22 @@ it("links an existing guardian in this unit without an identifier", async () => 
       expect.any(String),
     ),
   );
+});
+
+it("renders leading icons on primary buttons in guardian PIN entry and dialogs", () => {
+  const client = new QueryClient();
+  render(
+    <QueryClientProvider client={client}>
+      <GuardianPinEntry
+        unit="unit"
+        guardian={{ id: "guardian", fullName: "Wali Contoh" }}
+        reset={false}
+        close={vi.fn<() => void>()}
+      />
+    </QueryClientProvider>,
+  );
+  const start = screen.getByRole("button", { name: "Saya wali murid, mulai" });
+  expect(start.querySelector("svg")).not.toBeNull();
+  fireEvent.click(start);
+  expect(screen.getByRole("button", { name: "Lanjut" }).querySelector("svg")).not.toBeNull();
 });

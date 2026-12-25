@@ -15,8 +15,9 @@ import { listStaff } from "@cendekia/api-client/people";
 import { m } from "@cendekia/i18n/messages";
 
 import { allPages } from "~/api/all-pages";
+import { FormError } from "~/api/errors";
 
-import { field, FormError, logoIssue, officialChange } from "../model/profile-form";
+import { field, logoIssue, officialChange } from "../model/profile-form";
 
 const scope = (unit: string) => ({ "X-Unit-ID": unit });
 const versioned = (unit: string, version: number) => ({

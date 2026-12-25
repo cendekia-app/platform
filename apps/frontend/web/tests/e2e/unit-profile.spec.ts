@@ -12,7 +12,9 @@ for (const width of [360, 1280]) {
     const save = async () => {
       await dialog.getByRole("button", { name: "Simpan" }).click();
     };
-    await expect(page.getByRole("listitem").getByText("Rina", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("listitem").getByText("Rina", { exact: true }).last(),
+    ).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );
@@ -40,6 +42,8 @@ for (const width of [360, 1280]) {
       ),
     );
     await expect(logo).toBeVisible();
+    // The chosen file shows while it is sent; the saved address replaces it.
+    await expect(button("Ganti logo")).not.toHaveAttribute("aria-busy", "true");
     const previous = await logo.getAttribute("src");
     await invalid("image/png", Buffer.from("%PDF-123"));
     await expect(page.getByText("Logo harus berupa PNG atau JPEG")).toBeVisible();
@@ -69,7 +73,9 @@ for (const width of [360, 1280]) {
     expect(pdf.headers()["content-type"]).toBe("application/pdf");
     await page.goto("/institution/profile?persona=homeroom_teacher&lens=pantau&unit=" + unit);
     await expect(button("Lihat contoh kop surat")).toBeVisible();
-    await expect(page.getByRole("listitem").getByText("Rina", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("listitem").getByText("Rina", { exact: true }).last(),
+    ).toBeVisible();
     await expect(button("Ubah profil")).toHaveCount(0);
     await expect(file).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^(Koreksi|Tetapkan|Batalkan)/ })).toHaveCount(0);

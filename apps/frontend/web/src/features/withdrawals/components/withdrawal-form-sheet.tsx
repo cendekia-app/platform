@@ -1,15 +1,5 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@cendekia/ui/components/alert-dialog";
 import { Button } from "@cendekia/ui/components/button";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
@@ -25,9 +15,12 @@ import {
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
-import { ArrowLeftIcon, CheckIcon, PlusIcon } from "@phosphor-icons/react";
+import { CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useMemo, useRef, useState } from "react";
 
+import type { DeskRequest } from "~/components/desk/desk-request";
+import { DiscardDialog } from "~/components/desk/discard-dialog";
+import { StudentSearch } from "~/components/desk/student-search";
 import { FlowTrail } from "~/components/flow/flow-trail";
 import { CashWriteState } from "~/components/states/cash-write-state";
 import { ErrorState } from "~/components/states/error-state";
@@ -35,11 +28,7 @@ import { useCashWrite } from "~/hooks/use-cash-write";
 import { useRepositories } from "~/providers/repositories";
 
 import { useCashSources, useStudentAccounts } from "../hooks/use-withdrawals";
-import {
-  validateWithdrawalAmount,
-  type StudentAccount,
-  type WithdrawalRequest,
-} from "../model/withdrawal-repository";
+import { validateWithdrawalAmount, type StudentAccount } from "../model/withdrawal-repository";
 
 type Props = {
   unit: string;
@@ -47,7 +36,7 @@ type Props = {
   maxPerTransaction: number | null | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onOpenRequest: (request: WithdrawalRequest) => void;
+  onOpenRequest: (request: DeskRequest) => void;
 };
 
 /** Record a withdrawal: find the student, see balance, limit and what remains, then save. */
@@ -70,11 +59,11 @@ function useWithdrawalForm({ unit, maxPerTransaction, onOpenChange }: Props) {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [offline, setOffline] = useState(false);
   const [discarding, setDiscarding] = useState(false);
-  const [saved, setSaved] = useState<WithdrawalRequest | null>(null);
+  const [saved, setSaved] = useState<DeskRequest | null>(null);
   const studentRef = useRef<HTMLInputElement>(null);
   const amountRef = useRef<HTMLDivElement>(null);
   const sourceRef = useRef<HTMLDivElement>(null);
-  const write = useCashWrite<WithdrawalRequest>(unit, setSaved);
+  const write = useCashWrite<DeskRequest>(unit, setSaved);
 
   const student = students.data?.find((item) => item.accountId === accountId);
   // cashSources keeps only accounts the caller may pay from (safe for a treasurer, own drawer for a teller).
@@ -197,12 +186,17 @@ function Form(props: Props) {
         </SheetBody>
         <Footer form={form} />
       </SheetContent>
-      <Discard open={form.discarding} onOpenChange={form.setDiscarding} onDiscard={form.close} />
+      <DiscardDialog
+        body={m.withdrawal_discard_body()}
+        open={form.discarding}
+        onOpenChange={form.setDiscarding}
+        onDiscard={form.close}
+      />
     </Sheet>
   );
 }
 
-function Recorded({ saved, onOpen }: { saved: WithdrawalRequest; onOpen: () => void }) {
+function Recorded({ saved, onOpen }: { saved: DeskRequest; onOpen: () => void }) {
   const action = useMemo(
     () => <Button onClick={onOpen}>{m.withdrawal_open_request()}</Button>,
     [onOpen],
@@ -344,103 +338,6 @@ function Footer({ form }: { form: FormState }) {
         {m.withdrawal_form_submit()}
       </Button>
     </SheetFooter>
-  );
-}
-
-function Discard({
-  open,
-  onOpenChange,
-  onDiscard,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onDiscard: () => void;
-}) {
-  return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{m.withdrawal_discard_title()}</AlertDialogTitle>
-          <AlertDialogDescription>{m.withdrawal_discard_body()}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel asChild>
-            <Button variant="primary">
-              <ArrowLeftIcon aria-hidden />
-              {m.withdrawal_keep_editing()}
-            </Button>
-          </AlertDialogCancel>
-          <AlertDialogAction asChild>
-            <Button variant="danger" onClick={onDiscard}>
-              {m.withdrawal_discard_confirm()}
-            </Button>
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  );
-}
-
-const shown = 8;
-
-function StudentSearch({
-  ref,
-  students,
-  search,
-  onSearch,
-  onPick,
-  error,
-}: {
-  ref: React.Ref<HTMLInputElement>;
-  students: StudentAccount[];
-  search: string;
-  onSearch: (value: string) => void;
-  onPick: (accountId: string) => void;
-  error: string | undefined;
-}) {
-  const query = search.trim().toLowerCase();
-  const matches = students.filter((item) =>
-    `${item.name} ${item.className ?? ""}`.toLowerCase().includes(query),
-  );
-  return (
-    <div className="flex flex-col gap-2">
-      <Field label={m.withdrawal_search_student()} error={error}>
-        <Input
-          ref={ref}
-          type="search"
-          autoComplete="off"
-          value={search}
-          onChange={(event) => onSearch(event.target.value)}
-        />
-      </Field>
-      {query &&
-        (matches.length ? (
-          <ul className="divide-y rounded-lg border">
-            {matches.slice(0, shown).map((item) => (
-              <li key={item.accountId}>
-                <button
-                  type="button"
-                  className="flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left outline-none hover:bg-subtle focus-visible:shadow-focus"
-                  onClick={() => onPick(item.accountId)}
-                >
-                  <span className="min-w-0">
-                    <span className="block font-medium">{item.name}</span>
-                    <span className="block text-xs text-muted-foreground">{item.className}</span>
-                  </span>
-                  <span className="text-sm tabular">{formatRupiah(item.balance)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">{m.withdrawal_search_none()}</p>
-        ))}
-      {query && matches.length > shown && (
-        <p className="text-xs text-muted-foreground">
-          {m.withdrawal_search_more({ count: matches.length })}
-        </p>
-      )}
-    </div>
   );
 }
 

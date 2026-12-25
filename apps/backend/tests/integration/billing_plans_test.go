@@ -74,9 +74,12 @@ func newPlanFixture(t *testing.T) *planFixture {
 
 	var consoleRoutes app.RoutesIn
 	var consolePlans billing.Plans
+	// As deployed: the app login serves tenants and only the console login writes plans, tariffs and top-ups.
+	cfg := testConfig(d.AppURL)
+	cfg.ConsoleDatabaseURL = d.ConsoleURL
 	consoleApp := fx.New(
 		fx.NopLogger,
-		app.Kernel(ctx, testConfig(d.ConsoleURL), slog.New(slog.DiscardHandler)),
+		app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)),
 		billing.Module,
 		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))),
 		fx.Provide(fx.Annotate(func() audit.Service { return aud }, fx.As(new(audit.Service)))),

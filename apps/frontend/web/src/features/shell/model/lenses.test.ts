@@ -185,3 +185,28 @@ it("offers custody management for related grants and keeps oversight read-only",
   expect(lensesFor(custody, { ...access, readOnly: true })).toEqual(["pantau"]);
   expect(lensesFor(custody, { ...access, permissions: access.permissions.slice(1) })).toEqual([]);
 });
+
+describe("the class ledger, where deposits are put right (spec 0001 FR-018, FR-019)", () => {
+  const ledger = feature("/class-savings/history");
+  const held = (roles: Access["roles"], ...keys: string[]): Access => ({
+    roles,
+    readOnly: false,
+    permissions: keys.map((key) => ({
+      key,
+      relation: roles.includes("homeroom_teacher") ? "own" : "all",
+    })),
+  });
+  it.each([
+    ["treasurer", "create", ["kelola"]],
+    ["homeroom_teacher", "create", ["kelas"]],
+    ["principal", "approve", ["kelola", "pantau"]],
+  ] as const)("opens for the %s, who may %s a correction", (role, action, lenses) => {
+    const access = held([role], "finance.correction.read", `finance.correction.${action}`);
+    expect(lensesFor(ledger, access)).toEqual(lenses);
+  });
+  it("opens read-only for the board", () => {
+    expect(lensesFor(ledger, held(["foundation_board"], "finance.correction.read"))).toEqual([
+      "pantau",
+    ]);
+  });
+});

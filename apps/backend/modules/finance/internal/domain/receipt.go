@@ -18,7 +18,9 @@ type ReceiptSlip struct {
 	Position                             byte
 	ID, Deposit, Account, Student, Class value.ID
 	Number, Channel, Status, Corrects    string
-	Amount, BalanceAfter, Pending        value.Rupiah
+	// CurrentStatus is where the line's money is now; Status stays what the slip printed.
+	CurrentStatus                 string
+	Amount, BalanceAfter, Pending value.Rupiah
 	// PendingHidden withholds Pending from a counter until the student's uncounted cash is counted. The recorded
 	// snapshot is never adjusted: subtracting the hidden part would reveal it.
 	PendingHidden                     bool
