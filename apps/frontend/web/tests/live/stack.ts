@@ -120,6 +120,10 @@ function fromStack(name: string): unknown {
 
 export const school = () => fromStack("LIVE_SCHOOL") as School;
 
+/** An address in the range kept for tests (RFC 2544). */
+const familyAddress = () =>
+  `198.18.${[0, 0].map(() => Math.floor(Math.random() * 254) + 1).join(".")}`;
+
 /**
  * A page signed in as role, at the role's own origin: the origin adds the session, so relative
  * page.goto and page.request calls act as that person. Close page.context() when done.
@@ -131,6 +135,8 @@ export async function asRole(browser: Browser, role: Role, { width }: { width: n
     viewport: { width, height: width < 600 ? 780 : 800 },
     serviceWorkers: "block",
     locale: "id-ID",
+    // Each family sits at an address of its own (tests/live/gateway_test.go), as the limits on public forms expect.
+    ...(role === "visitor" ? { extraHTTPHeaders: { "X-Live-Address": familyAddress() } } : {}),
   });
   return context.newPage();
 }

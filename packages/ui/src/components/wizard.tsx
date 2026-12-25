@@ -20,58 +20,73 @@ export function StepTrail({
   className?: string;
 }) {
   return (
-    <ol className={cn("flex items-center gap-2", className)}>
-      {steps.map((s, i) => {
-        const done = i < current;
-        const now = i === current;
-        const reachable = i <= current;
-        return (
-          <li
-            key={s.key}
-            // The step at hand takes the width of its name first; the others share what is left.
-            className={cn(
-              "flex min-w-0 items-center gap-2 last:flex-none",
-              now ? "flex-auto" : "flex-1",
-            )}
-          >
-            <button
-              type="button"
-              disabled={!reachable}
-              onClick={() => reachable && onStep(i)}
-              aria-current={now ? "step" : undefined}
-              // A narrow screen shows the name of the step at hand only.
-              aria-label={s.label}
-              className="flex min-w-0 items-center gap-2 rounded-md text-left text-sm outline-none focus-visible:shadow-focus disabled:cursor-default"
+    <div className={cn("flex min-w-0 flex-col gap-1", className)}>
+      <ol className="flex items-center gap-1 @md:gap-2">
+        {steps.map((s, i) => {
+          const done = i < current;
+          const now = i === current;
+          const reachable = i <= current;
+          return (
+            <li
+              key={s.key}
+              // The step at hand keeps its whole name; the others give way.
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-2 @md:flex-auto @md:last:grow-0",
+                now && "@md:shrink-0",
+              )}
             >
-              <span
-                className={cn(
-                  "grid size-6 shrink-0 place-items-center rounded-md text-xs font-semibold tabular",
-                  done && "bg-primary text-primary-foreground",
-                  now && "bg-primary-soft text-primary-ink ring-1 ring-primary",
-                  !done && !now && "bg-muted text-muted-foreground",
-                )}
+              <button
+                type="button"
+                disabled={!reachable}
+                onClick={() => reachable && onStep(i)}
+                aria-current={now ? "step" : undefined}
+                // A narrow screen shows bars and the name of the step at hand below them.
+                aria-label={s.label}
+                className="flex min-h-6 min-w-0 flex-1 items-center gap-2 rounded-md text-left text-sm outline-none focus-visible:shadow-focus disabled:cursor-default @md:flex-initial"
               >
-                {done ? <CheckIcon className="size-3.5" aria-hidden /> : i + 1}
-              </span>
-              <span
-                className={cn(
-                  "truncate",
-                  now ? "font-medium text-foreground" : "hidden text-muted-foreground @md:inline",
-                )}
-              >
-                {s.label}
-              </span>
-            </button>
-            {i < steps.length - 1 && (
-              <span
-                aria-hidden
-                className={cn("h-px min-w-4 flex-1", done ? "bg-primary" : "bg-border")}
-              />
-            )}
-          </li>
-        );
-      })}
-    </ol>
+                <span
+                  aria-hidden
+                  className={cn(
+                    "h-1 flex-1 rounded-full @md:hidden",
+                    reachable ? "bg-primary" : "bg-border",
+                  )}
+                />
+                <span
+                  className={cn(
+                    "hidden size-6 shrink-0 place-items-center rounded-md text-xs font-semibold tabular @md:grid",
+                    done && "bg-primary text-primary-foreground",
+                    now && "bg-primary-soft text-primary-ink ring-1 ring-primary",
+                    !done && !now && "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {done ? <CheckIcon className="size-3.5" aria-hidden /> : i + 1}
+                </span>
+                <span
+                  className={cn(
+                    "hidden truncate @md:inline",
+                    now ? "font-medium text-foreground" : "text-muted-foreground",
+                  )}
+                >
+                  {s.label}
+                </span>
+              </button>
+              {i < steps.length - 1 && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "hidden h-px min-w-4 flex-1 @md:block",
+                    done ? "bg-primary" : "bg-border",
+                  )}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <p aria-hidden className="text-sm font-medium @md:hidden">
+        {steps[current]?.label}
+      </p>
+    </div>
   );
 }
 

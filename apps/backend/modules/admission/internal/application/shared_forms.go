@@ -59,29 +59,35 @@ func (c *Central) sharedIn(ctx context.Context, units []Peer) ([]value.ID, error
 	return out, nil
 }
 
-// Forms lists for a school what the office shares. For the office it lists every form it can share, and says which ones it does.
-func (c *Central) Forms(ctx context.Context) ([]SharedForm, error) {
-	out := []SharedForm{}
+// offers returns the schools whose waves count, the waves whose form is shared, and whether this unit is the office that shares them.
+func (c *Central) offers(ctx context.Context) ([]Peer, []value.ID, bool, error) {
 	unit, err := unitOf(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, false, err
 	}
 	if on, err := c.takesPart(ctx, unit); err != nil || !on {
-		return out, err
+		return nil, nil, false, err
 	}
 	office, err := c.Foundation.IsOffice(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, false, err
 	}
 	peers, err := c.taking(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, false, err
 	}
 	keepers := peers
 	if office {
 		keepers = []Peer{{ID: unit}}
 	}
 	shared, err := c.sharedIn(ctx, keepers)
+	return peers, shared, office, err
+}
+
+// Forms lists for a school what the office shares. For the office it lists every form it can share, and says which ones it does.
+func (c *Central) Forms(ctx context.Context) ([]SharedForm, error) {
+	out := []SharedForm{}
+	peers, shared, office, err := c.offers(ctx)
 	if err != nil || len(shared) == 0 && !office {
 		return out, err
 	}

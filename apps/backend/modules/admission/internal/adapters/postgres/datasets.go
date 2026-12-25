@@ -17,6 +17,10 @@ import (
 
 // Datasets are the module's tables in the school's own copy (spec 0050).
 func Datasets(contacts people.Admissions) []export.Dataset {
+	return append(applicantDatasets(contacts), waveDatasets()...)
+}
+
+func applicantDatasets(contacts people.Admissions) []export.Dataset {
 	return []export.Dataset{
 		{
 			Name: "isian-pendaftaran", Title: "Isian formulir pendaftaran", Tables: []string{"admission.answer"},
@@ -67,6 +71,12 @@ FROM admission.step_result WHERE unit_id = tenancy.current_unit() ORDER BY recor
 FROM admission.agreement g JOIN admission.application a ON (a.unit_id, a.id) = (g.unit_id, g.application_id) JOIN admission.intake i ON (i.unit_id, i.id) = (a.unit_id, a.intake_id)
 WHERE g.unit_id = tenancy.current_unit() ORDER BY 1, 2`,
 		},
+	}
+}
+
+// waveDatasets are the tables without a sealed column.
+func waveDatasets() []export.Dataset {
+	return []export.Dataset{
 		{
 			Name: "halaman-pendaftaran", Title: "Halaman pendaftaran online", Tables: []string{"admission.portal"},
 			SQL: `SELECT address AS "Alamat", unit_name AS "Nama sekolah", published AS "Dibuka" FROM admission.portal WHERE unit_id = tenancy.current_unit()`,

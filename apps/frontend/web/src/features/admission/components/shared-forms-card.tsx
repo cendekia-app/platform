@@ -32,7 +32,8 @@ export function SharedFormsCard({ unit, canChange }: { unit: string; canChange: 
   });
   return (
     <Card>
-      <CardHeader icon={false} title={m.shared_forms()} description={m.shared_forms_about()} />
+      <CardHeader icon={false} title={m.shared_forms()} />
+      <p className="px-5 pb-2 text-sm text-muted-foreground">{m.shared_forms_about()}</p>
       <ListState
         query={query}
         explain={errorMessage}

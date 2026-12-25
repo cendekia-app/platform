@@ -489,7 +489,7 @@ async function takeIn(
   wave: string,
   documentsSeen: string[],
 ) {
-  type Row = { id: string; version: number; steps?: { kind: string }[] };
+  type Row = { id: string; version: number; steps: { kind: string }[] };
   const path = "/api/v1/admission";
   const list = async (kind: string) =>
     (
@@ -503,15 +503,14 @@ async function takeIn(
     data: { documentsSeen },
   });
   expect(taken.status(), await taken.text()).toBe(200);
-  let [row] = await list("applications");
-  for (const { kind } of row!.steps ?? []) {
-    const waived = await page.request.post(
-      `${path}/applications/${row!.id}/results/${kind}/waive`,
-      {
-        headers: { ...headers, "If-Match": `"${row!.version}"` },
-        data: { reason: "Sudah bertemu kepala sekolah" },
-      },
-    );
+  const [{ id } = { id: "" }] = await list("applications");
+  const read = await page.request.get(`${path}/applications/${id}`, { headers });
+  let row = (await read.json()) as Row;
+  for (const { kind } of row.steps) {
+    const waived = await page.request.post(`${path}/applications/${id}/results/${kind}/waive`, {
+      headers: { ...headers, "If-Match": `"${row.version}"` },
+      data: { reason: "Sudah bertemu kepala sekolah" },
+    });
     expect(waived.status(), await waived.text()).toBe(200);
     row = (await waived.json()) as Row;
   }
