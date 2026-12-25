@@ -6,7 +6,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { payApi } from "../hooks/pay-api";
@@ -35,7 +35,7 @@ export function ComponentSheet({
   const [kind, pick] = useState<PayComponent["kind"]>(component?.kind ?? "fixed");
   const [archived, archive] = useState(component?.archived ?? false);
   return (
-    <FormSheet<PayComponent>
+    <FormDialog<PayComponent>
       title={component ? m.pay_edit_component() : m.pay_add_component()}
       submit={m.pay_save()}
       send={(key, form) => {
@@ -82,6 +82,6 @@ export function ComponentSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

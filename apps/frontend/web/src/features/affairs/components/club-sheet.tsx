@@ -9,7 +9,7 @@ import { useState } from "react";
 
 import { errorMessage, FormError } from "~/api/errors";
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 import { dayName, weekdays } from "~/lib/week";
 
@@ -31,7 +31,7 @@ export function ClubSheet({
   const [weekday, setDay] = useState(club?.weekday);
   const [archived, archive] = useState(club?.archived ?? false);
   return (
-    <FormSheet
+    <FormDialog
       title={club ? m.aff_club_edit() : m.aff_club_add()}
       submit={m.aff_club_save()}
       send={async (key, form) => {
@@ -111,6 +111,6 @@ export function ClubSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

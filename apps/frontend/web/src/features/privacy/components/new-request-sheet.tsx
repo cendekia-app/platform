@@ -4,18 +4,18 @@ import { formatIsoDate, formatTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Select } from "@cendekia/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { useMutation } from "@tanstack/react-query";
@@ -83,12 +83,12 @@ export function NewRequestSheet({
     setKey(crypto.randomUUID());
   };
   return (
-    <Sheet open onOpenChange={(visible) => !visible && !save.isPending && onClose(false)}>
-      <SheetContent aria-describedby={undefined}>
-        <SheetHeader>
-          <SheetTitle>{m.privacy_new_request()}</SheetTitle>
-        </SheetHeader>
-        <SheetBody>
+    <Dialog open onOpenChange={(visible) => !visible && !save.isPending && onClose(false)}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{m.privacy_new_request()}</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
           <form
             id="privacy-request"
             autoComplete="off"
@@ -193,8 +193,8 @@ export function NewRequestSheet({
               {save.error instanceof FormError ? save.error.message : errorMessage(save.error)}
             </p>
           )}
-        </SheetBody>
-        <SheetFooter>
+        </DialogBody>
+        <DialogFooter>
           <Button variant="ghost" disabled={save.isPending} onClick={() => onClose(false)}>
             {m.period_cancel()}
           </Button>
@@ -207,8 +207,8 @@ export function NewRequestSheet({
           >
             {m.privacy_save_request()}
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

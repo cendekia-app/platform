@@ -7,7 +7,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { useState } from "react";
 
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { hrApi } from "../hooks/hr-api";
@@ -145,7 +145,7 @@ function NoteSheet({
 }) {
   const approves = step === "approved";
   return (
-    <FormSheet
+    <FormDialog
       title={noted[step].title()}
       description={about}
       submit={noted[step].action()}
@@ -164,6 +164,6 @@ function NoteSheet({
           />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

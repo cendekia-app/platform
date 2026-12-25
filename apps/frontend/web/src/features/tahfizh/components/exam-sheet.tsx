@@ -9,7 +9,7 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
 import { FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { TapChoice } from "~/components/forms/tap-choice";
 import { formText } from "~/lib/form-text";
 import { addDays } from "~/lib/week";
@@ -56,7 +56,7 @@ export function ExamSheet({
     });
   };
   return (
-    <FormSheet
+    <FormDialog
       title={m.thf_exam_record()}
       description={`${pupil.studentName}. ${m.thf_exam_hint()}`}
       submit={m.thf_exam_record()}
@@ -111,6 +111,6 @@ export function ExamSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

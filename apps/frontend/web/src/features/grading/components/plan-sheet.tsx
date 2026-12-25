@@ -12,7 +12,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { gradingApi, keys } from "../hooks/grading-api";
@@ -47,7 +47,7 @@ export function PlanSheet({
   );
   const gone = book.plan.filter(({ id }) => !rows.some((row) => row.id === id)).length;
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={m.grd_plan()}
       description={m.grd_plan_about()}
@@ -157,7 +157,7 @@ export function PlanSheet({
           </>
         );
       }}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

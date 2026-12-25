@@ -17,7 +17,7 @@ import { useState } from "react";
 
 import { ConfirmAction } from "~/components/confirm-action";
 import { DetailSheet, Section } from "~/components/detail-sheet";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { moment, MomentField } from "~/components/moment-field";
 import { ChoiceField } from "~/components/record-fields";
 import { matchOptions } from "~/lib/console-api";
@@ -110,7 +110,7 @@ type StepProps = { ticket: SupportTicket; onClose: () => void };
 
 function EditTicket({ ticket, onClose }: StepProps) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_ticket_edit()}
       description={m.console_ticket_privacy_note()}
       onClose={onClose}
@@ -150,13 +150,13 @@ function EditTicket({ ticket, onClose }: StepProps) {
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 
 function RespondTicket({ ticket, onClose }: StepProps) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_ticket_respond()}
       description={m.console_ticket_respond_hint()}
       onClose={onClose}
@@ -176,13 +176,13 @@ function RespondTicket({ ticket, onClose }: StepProps) {
           errors={errors}
         />
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 
 function ResolveTicket({ ticket, onClose }: StepProps) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_ticket_resolve()}
       description={m.console_ticket_privacy_note()}
       onClose={onClose}
@@ -203,6 +203,6 @@ function ResolveTicket({ ticket, onClose }: StepProps) {
           <Textarea name="resolution" required minLength={5} maxLength={500} rows={4} />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

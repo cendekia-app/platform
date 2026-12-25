@@ -5,8 +5,8 @@ import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { FormSheet } from "~/components/forms/form-sheet";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { formText } from "~/lib/form-text";
 
 import { payApi } from "../hooks/pay-api";
@@ -66,7 +66,7 @@ export function RunDialog({
       );
     case "return":
       return (
-        <ReasonSheet
+        <ReasonDialog
           title={m.pay_return_title()}
           about={about}
           action={m.pay_return()}
@@ -78,7 +78,7 @@ export function RunDialog({
       );
     case "void":
       return (
-        <ReasonSheet
+        <ReasonDialog
           title={m.pay_void_title()}
           about={m.pay_void_about({ month })}
           action={m.pay_void()}
@@ -90,7 +90,7 @@ export function RunDialog({
       );
     case "pay":
       return (
-        <FormSheet
+        <FormDialog
           title={m.pay_pay_title()}
           description={about}
           submit={m.pay_pay()}
@@ -103,7 +103,7 @@ export function RunDialog({
               <DatePicker name="paidOn" required onChange={changed} />
             </Field>
           )}
-        </FormSheet>
+        </FormDialog>
       );
   }
 }

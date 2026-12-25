@@ -8,7 +8,7 @@ import { Segmented } from "@cendekia/ui/components/segmented";
 import { useState } from "react";
 
 import { FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { booksApi } from "../hooks/books-api";
@@ -45,7 +45,7 @@ export function MoveSheet({
   const move = moves[kind];
   const accounts = usable(books.accounts);
   return (
-    <FormSheet
+    <FormDialog
       title={m.acc_record()}
       submit={m.acc_save()}
       send={(key, form) => {
@@ -115,6 +115,6 @@ export function MoveSheet({
           </Button>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

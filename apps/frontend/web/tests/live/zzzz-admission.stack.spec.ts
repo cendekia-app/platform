@@ -25,9 +25,12 @@ for (const [index, width] of [360, 1280].entries()) {
     await button(operator, "Buat gelombang").click();
     await form.getByRole("textbox", { name: "Nama gelombang" }).fill(wave);
     await choose(operator, "Masuk ke kelas", "Kelas 4");
+    await form.getByRole("button", { name: "Lanjut" }).click();
     await today(operator, "Hari pertama");
     await today(operator, "Hari terakhir");
     await form.getByRole("textbox", { name: "Jumlah kursi" }).fill("2");
+    await form.getByRole("button", { name: "Lanjut" }).click();
+    await form.getByRole("button", { name: "Lanjut" }).click();
     await shot(operator, width, "1-buat");
     await form.getByRole("button", { name: "Simpan gelombang" }).click();
     await expect(form).toHaveCount(0);

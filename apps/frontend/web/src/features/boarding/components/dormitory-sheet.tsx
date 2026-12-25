@@ -8,12 +8,13 @@ import { NumberStepper } from "@cendekia/ui/components/number-stepper";
 import { SearchSelect } from "@cendekia/ui/components/search-select";
 import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
+import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
 import { formText } from "~/lib/form-text";
 
 import { boardingApi, keys } from "../hooks/boarding-api";
@@ -40,26 +41,11 @@ export function DormitorySheet({
   const [closing, close] = useState(false);
   const staff = useQuery({ queryKey: keys.staff(unit), queryFn: () => boardingApi.staff(unit) });
   const inhabited = rooms.some(({ held }) => held > 0);
-  return (
-    <FormSheet
-      title={dormitory ? m.dorm_change() : m.dorm_new()}
-      submit={dormitory ? m.dorm_change() : m.dorm_new()}
-      send={(_, form) =>
-        boardingApi.save(
-          unit,
-          {
-            name: formText(form, "name"),
-            staffId: formText(form, "staffId"),
-            gender,
-            rooms: formOf(rooms),
-          },
-          dormitory,
-        )
-      }
-      onSaved={() => onSaved(m.dorm_saved())}
-      onClose={onClose}
-    >
-      {(errors, changed) => (
+  const steps: FormStep[] = [
+    {
+      key: "about",
+      label: m.dorm_step_about(),
+      fields: (errors, changed) => (
         <>
           <Field label={m.dorm_name()} error={errors.name}>
             <Input
@@ -100,35 +86,94 @@ export function DormitorySheet({
               </Field>
             )}
           </ListState>
-          <RoomFields
-            rooms={rooms}
-            onChange={(next) => {
-              setRooms(next);
-              changed();
-            }}
-          />
-          {dormitory && !inhabited && (
-            <Button
-              variant="ghost"
-              className="self-start pointer-coarse:min-h-11"
-              onClick={() => close(true)}
-            >
-              {m.dorm_archive()}
-            </Button>
-          )}
-          {dormitory && closing && (
-            <AskDialog
-              title={m.dorm_archive_ask()}
-              about={m.dorm_archive_about()}
-              action={m.dorm_archive()}
-              send={() => boardingApi.close(unit, dormitory)}
-              onDone={() => onSaved(m.dorm_archived())}
-              onClose={() => close(false)}
-            />
-          )}
         </>
-      )}
-    </FormSheet>
+      ),
+    },
+    {
+      key: "rooms",
+      label: m.dorm_rooms(),
+      missing: () => (rooms.some(({ name }) => !name.trim()) ? m.dorm_room_unnamed() : undefined),
+      fields: (_, changed) => (
+        <RoomFields
+          rooms={rooms}
+          onChange={(next) => {
+            setRooms(next);
+            changed();
+          }}
+        />
+      ),
+    },
+  ];
+  const send = (_: string, form: FormData) =>
+    boardingApi.save(
+      unit,
+      {
+        name: formText(form, "name"),
+        staffId: formText(form, "staffId"),
+        gender,
+        rooms: formOf(rooms),
+      },
+      dormitory,
+    );
+  const saved = () => onSaved(m.dorm_saved());
+  if (dormitory)
+    return (
+      <FormDialog
+        title={m.dorm_change()}
+        submit={m.dorm_change()}
+        send={send}
+        onSaved={saved}
+        onClose={onClose}
+      >
+        {(errors, changed) => (
+          <>
+            {steps.map(({ key, fields }) => (
+              <Fragment key={key}>{fields(errors, changed)}</Fragment>
+            ))}
+            {!inhabited && (
+              <Button
+                variant="ghost"
+                className="self-start pointer-coarse:min-h-11"
+                onClick={() => close(true)}
+              >
+                {m.dorm_archive()}
+              </Button>
+            )}
+            {closing && (
+              <AskDialog
+                title={m.dorm_archive_ask()}
+                about={m.dorm_archive_about()}
+                action={m.dorm_archive()}
+                send={() => boardingApi.close(unit, dormitory)}
+                onDone={() => onSaved(m.dorm_archived())}
+                onClose={() => close(false)}
+              />
+            )}
+          </>
+        )}
+      </FormDialog>
+    );
+  return (
+    <StepDialog
+      title={m.dorm_new()}
+      submit={m.dorm_new()}
+      steps={steps}
+      review={(form) => [
+        { label: m.dorm_name(), value: formText(form, "name") },
+        { label: m.dorm_for(), value: gender === "male" ? m.dorm_male() : m.dorm_female() },
+        {
+          label: m.dorm_caretaker(),
+          value: staff.data?.find(({ id }) => id === formText(form, "staffId"))?.fullName,
+        },
+        ...rooms.map(({ name, beds }) => ({
+          label: name,
+          value: m.dorm_beds_count({ count: beds }),
+        })),
+      ]}
+      send={send}
+      onSaved={saved}
+      onClose={onClose}
+    />
   );
 }
 

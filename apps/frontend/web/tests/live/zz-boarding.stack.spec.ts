@@ -53,12 +53,14 @@ for (const { width, group, dormitory, guardian: role } of journeys) {
     await dialog(office).getByLabel("Nama asrama").fill(dormitory);
     await dialog(office).getByRole("radio", { name: "Putri" }).click();
     await find(office, "Pengasuh", "Halimah");
+    await dialog(office).getByRole("button", { name: "Lanjut" }).click();
     await dialog(office).getByLabel("Nama kamar 1").fill("Kamar Mawar");
     await dialog(office).getByRole("textbox", { name: "Tempat tidur di kamar 1" }).fill("2");
     await dialog(office).getByRole("button", { name: "Tambah kamar" }).click();
     await dialog(office).getByLabel("Nama kamar 2").fill("Kamar Melati");
     await shot(office, "01-tambah-asrama");
     await gallery(office, width, "tambah-asrama");
+    await dialog(office).getByRole("button", { name: "Lanjut" }).click();
     await send(office, "Tambah asrama");
     const home = main(office).getByRole("region", { name: dormitory });
     const room = home.getByRole("region", { name: "Kamar Mawar" });

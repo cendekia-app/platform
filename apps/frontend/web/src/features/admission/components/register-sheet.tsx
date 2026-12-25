@@ -14,7 +14,7 @@ import { CheckCircleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { admissionApi } from "../hooks/admission-api";
 import { applicationForm } from "../model/form";
@@ -49,7 +49,7 @@ function Form({ unit, wave, onSaved, onClose }: Props) {
   const [seen, setSeen] = useState<IntakeDocumentsItem[]>([]);
   const [consent, setConsent] = useState(false);
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={m.adm_register()}
       submit={m.adm_register_submit()}
@@ -82,7 +82,7 @@ function Form({ unit, wave, onSaved, onClose }: Props) {
           </label>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

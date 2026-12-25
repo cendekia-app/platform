@@ -4,7 +4,7 @@ import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { hrApi } from "../hooks/hr-api";
@@ -22,7 +22,7 @@ export function EndPaperSheet({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.hr_end()}
       description={m.hr_end_about()}
       submit={m.hr_end_submit()}
@@ -51,6 +51,6 @@ export function EndPaperSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

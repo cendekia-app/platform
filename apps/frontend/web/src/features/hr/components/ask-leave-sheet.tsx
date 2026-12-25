@@ -11,7 +11,7 @@ import { useState } from "react";
 
 import { errorMessage, FormError } from "~/api/errors";
 import { Facts } from "~/components/display/fact-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { hrApi, keys } from "../hooks/hr-api";
@@ -41,7 +41,7 @@ export function AskLeaveSheet({
     enabled: forOthers,
   });
   return (
-    <FormSheet
+    <FormDialog
       title={m.hr_ask_leave()}
       submit={m.hr_ask_leave()}
       send={async (key, form) => {
@@ -132,7 +132,7 @@ export function AskLeaveSheet({
           </>
         );
       }}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

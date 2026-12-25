@@ -6,7 +6,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { hrApi } from "../hooks/hr-api";
@@ -33,7 +33,7 @@ export function PaperSheet({
   const [startsOn, setStart] = useState(paper?.startsOn ?? "");
   const contract = kind === "contract";
   return (
-    <FormSheet
+    <FormDialog
       title={paper ? paperLabel[paper.kind]() : m.hr_add_paper()}
       submit={m.hr_save()}
       send={(key, form) => {
@@ -103,6 +103,6 @@ export function PaperSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

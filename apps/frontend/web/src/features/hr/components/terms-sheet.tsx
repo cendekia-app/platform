@@ -6,7 +6,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { hrApi } from "../hooks/hr-api";
@@ -33,7 +33,7 @@ export function TermsSheet({
   const [education, setEducation] = useState(employment?.education);
   const [certified, setCertified] = useState(employment?.certified ?? false);
   return (
-    <FormSheet
+    <FormDialog
       title={m.hr_terms()}
       submit={m.hr_save()}
       send={(_, form) => {
@@ -91,6 +91,6 @@ export function TermsSheet({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

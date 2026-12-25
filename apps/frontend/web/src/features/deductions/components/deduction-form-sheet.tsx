@@ -2,19 +2,19 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Field } from "@cendekia/ui/components/field";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
@@ -137,29 +137,29 @@ export function DeductionFormSheet({ unit, onClose }: Props) {
     else onClose();
   };
   return (
-    <Sheet open onOpenChange={(open) => !open && close()}>
-      <SheetContent width="lg">
-        <SheetHeader>
-          <SheetTitle>
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent size="lg">
+        <DialogHeader>
+          <DialogTitle>
             {saved
               ? m.deduction_toast_created({ count: saved.count })
               : m.deduction_request_action()}
-          </SheetTitle>
-          {!saved && <SheetDescription>{m.deduction_form_desc()}</SheetDescription>}
-        </SheetHeader>
-        <SheetBody>
+          </DialogTitle>
+          {!saved && <DialogDescription>{m.deduction_form_desc()}</DialogDescription>}
+        </DialogHeader>
+        <DialogBody>
           {saved ? <Created batch={saved} /> : <Fields form={form} />}
           <CashWriteState write={write} />
-        </SheetBody>
+        </DialogBody>
         <Footer form={form} onClose={onClose} onCancel={close} />
-      </SheetContent>
+      </DialogContent>
       <DiscardDialog
         body={m.deduction_discard()}
         open={discarding}
         onOpenChange={setDiscarding}
         onDiscard={onClose}
       />
-    </Sheet>
+    </Dialog>
   );
 }
 
@@ -279,7 +279,7 @@ function Footer({
 }) {
   if (form.saved) {
     return (
-      <SheetFooter>
+      <DialogFooter>
         <Button variant="ghost" onClick={form.again}>
           <PlusIcon aria-hidden />
           {m.deduction_again()}
@@ -287,12 +287,12 @@ function Footer({
         <Button variant="primary" className="sm:ml-auto" onClick={onClose}>
           {m.withdrawal_done_close()}
         </Button>
-      </SheetFooter>
+      </DialogFooter>
     );
   }
   const count = form.preview.charged.length;
   return (
-    <SheetFooter>
+    <DialogFooter>
       <Button variant="ghost" disabled={form.write.busy} onClick={onCancel}>
         {m.deduction_form_cancel()}
       </Button>
@@ -305,6 +305,6 @@ function Footer({
         <CheckIcon aria-hidden />
         {count ? m.deduction_form_submit({ count }) : m.deduction_request_action()}
       </Button>
-    </SheetFooter>
+    </DialogFooter>
   );
 }

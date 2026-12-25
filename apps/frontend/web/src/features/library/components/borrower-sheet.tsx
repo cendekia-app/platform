@@ -7,7 +7,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
 import { errorMessage, FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { usePeople } from "../hooks/use-people";
 
@@ -30,7 +30,7 @@ export function BorrowerSheet({
   const pupil = kind === "student";
   const people = pupil ? pupils : staff;
   return (
-    <FormSheet
+    <FormDialog
       title={m.lib_find_borrower()}
       submit={m.lib_choose()}
       send={async () => {
@@ -89,6 +89,6 @@ export function BorrowerSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

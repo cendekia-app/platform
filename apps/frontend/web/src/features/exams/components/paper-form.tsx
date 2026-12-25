@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { firstPlace, type Lesson } from "~/api/lessons";
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { PlaceFields } from "~/components/forms/place-fields";
 import { formText } from "~/lib/form-text";
 
@@ -30,7 +30,7 @@ export function PaperForm({
   );
   const [shared, share] = useState(paper?.shared ?? false);
   return (
-    <FormSheet
+    <FormDialog
       title={paper ? m.exm_paper_edit() : m.exm_paper_add()}
       submit={paper ? m.exm_paper_save() : m.exm_paper_add()}
       send={(key, form) =>
@@ -96,6 +96,6 @@ export function PaperForm({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

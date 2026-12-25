@@ -1,20 +1,20 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Select } from "@cendekia/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { useMemo, useRef, useState } from "react";
@@ -159,13 +159,13 @@ function Form(props: Props) {
   const form = useWithdrawalForm(props);
   const { saved, write } = form;
   return (
-    <Sheet open={props.open} onOpenChange={form.request}>
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle>{saved ? m.withdrawal_done_recorded() : m.withdrawal_record()}</SheetTitle>
-          {!saved && <SheetDescription>{m.withdrawal_record_hint()}</SheetDescription>}
-        </SheetHeader>
-        <SheetBody>
+    <Dialog open={props.open} onOpenChange={form.request}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{saved ? m.withdrawal_done_recorded() : m.withdrawal_record()}</DialogTitle>
+          {!saved && <DialogDescription>{m.withdrawal_record_hint()}</DialogDescription>}
+        </DialogHeader>
+        <DialogBody>
           {saved ? (
             <Recorded
               saved={saved}
@@ -183,16 +183,16 @@ function Form(props: Props) {
             </p>
           )}
           <CashWriteState write={write} />
-        </SheetBody>
+        </DialogBody>
         <Footer form={form} />
-      </SheetContent>
+      </DialogContent>
       <DiscardDialog
         body={m.withdrawal_discard_body()}
         open={form.discarding}
         onOpenChange={form.setDiscarding}
         onDiscard={form.close}
       />
-    </Sheet>
+    </Dialog>
   );
 }
 
@@ -312,7 +312,7 @@ function Source({ form }: { form: FormState }) {
 function Footer({ form }: { form: FormState }) {
   if (form.saved) {
     return (
-      <SheetFooter>
+      <DialogFooter>
         <Button variant="ghost" onClick={form.close}>
           {m.withdrawal_done_close()}
         </Button>
@@ -320,11 +320,11 @@ function Footer({ form }: { form: FormState }) {
           <PlusIcon aria-hidden />
           {m.withdrawal_new()}
         </Button>
-      </SheetFooter>
+      </DialogFooter>
     );
   }
   return (
-    <SheetFooter>
+    <DialogFooter>
       <Button variant="ghost" disabled={form.write.busy} onClick={() => form.request(false)}>
         {m.withdrawal_form_cancel()}
       </Button>
@@ -337,7 +337,7 @@ function Footer({ form }: { form: FormState }) {
         <CheckIcon aria-hidden />
         {m.withdrawal_form_submit()}
       </Button>
-    </SheetFooter>
+    </DialogFooter>
   );
 }
 

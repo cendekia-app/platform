@@ -4,7 +4,7 @@ import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { Field } from "@cendekia/ui/components/field";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { libraryApi } from "../hooks/library-api";
 import { copyStateLabel, copyStates } from "../model/book";
@@ -26,7 +26,7 @@ export function CopySheet({
   const states = out ? copyStates.filter((state) => state === "lost") : copyStates;
   const [state, pick] = useState(out ? "lost" : copy.state);
   return (
-    <FormSheet
+    <FormDialog
       title={m.lib_copy({ code: copy.code })}
       submit={m.ofc_save()}
       send={() => libraryApi.saveCopy(unit, copy, state)}
@@ -50,6 +50,6 @@ export function CopySheet({
           </ChoiceGroup>
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

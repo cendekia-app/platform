@@ -15,7 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { errorMessage, FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { rolloverApi } from "../hooks/rollover-api";
 import { likelyTarget, outcomesOf, targetsFor, type Outcome } from "../model/plan";
@@ -86,7 +86,7 @@ export function DecisionForm({
   }
 
   return (
-    <FormSheet
+    <FormDialog
       title={
         only?.studentName ??
         (row.classGroupId
@@ -169,7 +169,7 @@ export function DecisionForm({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

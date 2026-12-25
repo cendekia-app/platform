@@ -7,7 +7,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { Switch } from "@cendekia/ui/components/switch";
 import { useId, useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { subjectsApi } from "../hooks/subjects-api";
@@ -32,7 +32,7 @@ export function SubjectSheet({
   const [reporting, report] = useState<SubjectReporting>(subject?.reporting ?? "score");
   const [active, activate] = useState(!subject?.archived);
   return (
-    <FormSheet
+    <FormDialog
       title={subject ? m.sub_edit() : m.sub_add()}
       submit={subject ? m.sub_save() : m.sub_add()}
       send={(_, form) => {
@@ -148,6 +148,6 @@ export function SubjectSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

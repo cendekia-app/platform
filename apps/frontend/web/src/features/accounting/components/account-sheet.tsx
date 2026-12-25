@@ -6,7 +6,7 @@ import { SearchSelect } from "@cendekia/ui/components/search-select";
 import { useState } from "react";
 
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { booksApi } from "../hooks/books-api";
@@ -26,7 +26,7 @@ export function AccountSheet({
 }) {
   const [archived, archive] = useState(one?.archived ?? false);
   return (
-    <FormSheet
+    <FormDialog
       title={one ? m.acc_account_edit() : m.acc_account_add()}
       submit={m.acc_save()}
       send={(key, form) => {
@@ -90,6 +90,6 @@ export function AccountSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -5,7 +5,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { useState } from "react";
 
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { libraryApi } from "../hooks/library-api";
@@ -25,7 +25,7 @@ export function BookSheet({
 }) {
   const [lendable, lend] = useState(one?.lendable ?? true);
   return (
-    <FormSheet
+    <FormDialog
       title={one ? m.lib_book_edit() : m.lib_book_add()}
       submit={m.ofc_save()}
       send={async (key, form) => {
@@ -107,6 +107,6 @@ export function BookSheet({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

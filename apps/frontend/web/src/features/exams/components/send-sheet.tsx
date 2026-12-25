@@ -5,7 +5,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { useState } from "react";
 
 import { BookFields, type BookKind } from "~/components/forms/book-fields";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { examApi } from "../hooks/exam-api";
@@ -25,7 +25,7 @@ export function SendSheet({
 }) {
   const [kind, setKind] = useState<BookKind>("topic");
   return (
-    <FormSheet
+    <FormDialog
       title={m.exm_send()}
       description={m.exm_send_about()}
       submit={m.exm_send()}
@@ -70,6 +70,6 @@ export function SendSheet({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

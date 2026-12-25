@@ -16,7 +16,7 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { PickUnit } from "~/components/states/pick-unit";
 
 import { keys, payApi } from "../hooks/pay-api";
@@ -125,7 +125,7 @@ function NewRun({
 }) {
   const [month, pick] = useState(first);
   return (
-    <FormSheet
+    <FormDialog
       title={m.pay_new_run()}
       submit={m.pay_calculate()}
       send={(key) => payApi.open(unit, key, month)}
@@ -144,6 +144,6 @@ function NewRun({
           />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

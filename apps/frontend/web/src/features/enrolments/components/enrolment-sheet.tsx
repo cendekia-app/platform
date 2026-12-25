@@ -5,17 +5,17 @@ import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { Notice } from "@cendekia/ui/components/notice";
 import { Select } from "@cendekia/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -52,12 +52,12 @@ export function EnrolmentSheet({ unit, term, groups, group = "-", row, canMove, 
   const targets = groups.filter((item) => item.id !== row.classGroupId);
   const movable = canMove && targets.length > 0;
   return (
-    <Sheet open onOpenChange={(open) => !open && !save.isPending && close(false)}>
-      <SheetContent aria-describedby={undefined}>
-        <SheetHeader>
-          <SheetTitle>{row.studentName}</SheetTitle>
-        </SheetHeader>
-        <SheetBody className="flex flex-col gap-6">
+    <Dialog open onOpenChange={(open) => !open && !save.isPending && close(false)}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{row.studentName}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-6">
           <FactGrid
             className="@lg:grid-cols-1"
             items={[
@@ -119,9 +119,9 @@ export function EnrolmentSheet({ unit, term, groups, group = "-", row, canMove, 
             </form>
           )}
           {save.error && <Notice tone="danger" title={problem(save.error)} />}
-        </SheetBody>
+        </DialogBody>
         {movable && (
-          <SheetFooter>
+          <DialogFooter>
             <Button variant="ghost" disabled={save.isPending} onClick={() => close(false)}>
               {m.period_cancel()}
             </Button>
@@ -134,9 +134,9 @@ export function EnrolmentSheet({ unit, term, groups, group = "-", row, canMove, 
             >
               {m.enrol_move()}
             </Button>
-          </SheetFooter>
+          </DialogFooter>
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

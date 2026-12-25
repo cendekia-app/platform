@@ -10,7 +10,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { Facts } from "~/components/display/fact-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { BackTitle } from "~/components/page/back-title";
 import { LoadingPage } from "~/components/page/loading-page";
 
@@ -106,7 +106,7 @@ function Opened({
         <BookSheet unit={unit} one={book} onSaved={saved(m.lib_book_saved)} onClose={close} />
       )}
       {asking === "copies" && (
-        <FormSheet
+        <FormDialog
           title={m.lib_copies_add()}
           submit={m.lib_add()}
           send={(_, form) => libraryApi.addCopies(unit, book, copiesIn(form))}
@@ -114,7 +114,7 @@ function Opened({
           onClose={close}
         >
           {(errors, changed) => <CopiesFields {...{ errors, changed }} />}
-        </FormSheet>
+        </FormDialog>
       )}
       {asking === "print" && (
         <LabelsPrint

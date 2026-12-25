@@ -17,7 +17,7 @@ import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { keys, libraryApi } from "../hooks/library-api";
 
@@ -67,7 +67,7 @@ function RulesForm({
   const set = (who: Reader, next: LendingAllowance) =>
     setDraft((before) => Object.assign({}, before, { [who]: next }));
   return (
-    <FormSheet
+    <FormDialog
       title={m.lib_rules()}
       submit={m.ofc_save()}
       send={() => libraryApi.saveRules(unit, rules.version, draft)}
@@ -93,7 +93,7 @@ function RulesForm({
           ))}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

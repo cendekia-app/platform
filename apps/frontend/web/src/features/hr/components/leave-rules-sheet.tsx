@@ -14,7 +14,7 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { hrApi, keys } from "../hooks/hr-api";
 
@@ -49,7 +49,7 @@ function RulesForm({ unit, rules, onSaved, onClose }: Props & { rules: StaffLeav
   const [annualDays, setDays] = useState(rules.annualDays);
   const [afterMonths, setMonths] = useState(rules.afterMonths);
   return (
-    <FormSheet
+    <FormDialog
       title={m.hr_rules()}
       submit={m.hr_save()}
       send={() => hrApi.saveRules(unit, rules.version, { annualDays, afterMonths })}
@@ -84,6 +84,6 @@ function RulesForm({ unit, rules, onSaved, onClose }: Props & { rules: StaffLeav
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -20,7 +20,7 @@ import { ListState } from "~/components/directory/directory-card";
 import { Steps } from "~/components/display/steps";
 import { AskDialog, MissingDialog } from "~/components/forms/ask-dialog";
 import { Failure } from "~/components/forms/form-sheet";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { useCommand } from "~/components/forms/use-command";
 import { BackTitle } from "~/components/page/back-title";
 
@@ -271,7 +271,7 @@ function Return({
   const issued = report.status === "published";
   const { classGroupName: name } = report;
   return (
-    <ReasonSheet
+    <ReasonDialog
       title={issued ? m.rep_reopen_ask({ name }) : m.rep_return_ask({ name })}
       about={issued ? m.rep_reopen_about() : m.rep_return_about()}
       action={issued ? m.rep_reopen() : m.rep_return()}

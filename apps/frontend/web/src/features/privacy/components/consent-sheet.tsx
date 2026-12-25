@@ -5,16 +5,16 @@ import { Button } from "@cendekia/ui/components/button";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { FileDrop } from "@cendekia/ui/components/file-drop";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -102,12 +102,12 @@ export function ConsentSheet({
     withdraw && decision && decision.decidedOn > monthAgo ? decision.decidedOn : monthAgo;
 
   return (
-    <Sheet open onOpenChange={(visible) => !visible && !save.isPending && onClose(false)}>
-      <SheetContent aria-describedby={undefined}>
-        <SheetHeader>
-          <SheetTitle>{purpose.title}</SheetTitle>
-        </SheetHeader>
-        <SheetBody className="flex flex-col gap-6">
+    <Dialog open onOpenChange={(visible) => !visible && !save.isPending && onClose(false)}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{purpose.title}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-6">
           <p className="text-sm wrap-anywhere text-muted-foreground">{purpose.description}</p>
           <FactGrid
             className="@lg:grid-cols-1"
@@ -215,9 +215,9 @@ export function ConsentSheet({
               {save.error instanceof FormError ? save.error.message : errorMessage(save.error)}
             </p>
           )}
-        </SheetBody>
+        </DialogBody>
         {open && (
-          <SheetFooter>
+          <DialogFooter>
             <Button variant="ghost" disabled={save.isPending} onClick={() => onClose(false)}>
               {m.period_cancel()}
             </Button>
@@ -230,10 +230,10 @@ export function ConsentSheet({
             >
               {withdraw ? m.privacy_save_withdrawal() : m.privacy_save_answer()}
             </Button>
-          </SheetFooter>
+          </DialogFooter>
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 

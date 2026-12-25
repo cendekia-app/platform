@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { keys, payApi } from "../hooks/pay-api";
@@ -176,7 +176,7 @@ function RatesSheet({
   const [pensionCeiling, setCeiling] = useState(from?.pensionCeiling ?? 0);
   const [minimumWage, setWage] = useState(from?.minimumWage ?? 0);
   return (
-    <FormSheet
+    <FormDialog
       title={entry ? m.pay_edit_rates() : m.pay_add_rates()}
       submit={m.pay_save()}
       send={(_, form) =>
@@ -238,6 +238,6 @@ function RatesSheet({
           </>
         );
       }}
-    </FormSheet>
+    </FormDialog>
   );
 }

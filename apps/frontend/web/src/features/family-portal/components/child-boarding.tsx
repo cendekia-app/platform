@@ -12,7 +12,7 @@ import { ListState } from "~/components/directory/directory-card";
 import { type Fact, Facts } from "~/components/display/fact-list";
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { BoardingLeaveFields } from "~/components/forms/boarding-leave-fields";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { companyLine, leaveKinds, momentText, planOf, standingOf } from "~/lib/boarding-leave";
 import { shortPlainDay } from "~/lib/day-text";
 
@@ -120,7 +120,7 @@ function AskLeave({
 }) {
   const [company, setCompany] = useState<LeavePlan["company"]>("guardian");
   return (
-    <FormSheet
+    <FormDialog
       title={m.brd_ask()}
       description={m.brd_ask_hint()}
       submit={m.brd_ask()}
@@ -137,7 +137,7 @@ function AskLeave({
           onCompany={setCompany}
         />
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

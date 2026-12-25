@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { FormError } from "~/api/errors";
 import { Facts } from "~/components/display/fact-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { rolloverApi } from "../hooks/rollover-api";
 import { totals } from "../model/plan";
@@ -29,7 +29,7 @@ export function OpenSheet({
   const sum = totals(plan.classes);
   const warned = plan.checks.length > 0;
   return (
-    <FormSheet
+    <FormDialog
       title={m.roll_open({ year: plan.targetYearName })}
       description={m.roll_open_about({ from: plan.sourceYearName })}
       submit={m.roll_open_action()}
@@ -75,6 +75,6 @@ export function OpenSheet({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
