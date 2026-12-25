@@ -78,9 +78,12 @@ async function openPupil(browser: Browser, role: Role, width: number, name: stri
   page.setDefaultTimeout(15_000);
   const main = page.getByRole("main");
   const open = async () => {
-    await page.goto(`/people-data/students?unit=${school().units[0]}`);
+    // The office opens a pupil from the list of the school, a homeroom teacher from the class.
+    const path = role === "operator" ? "students" : "enrolments";
+    await page.goto(`/people-data/${path}?unit=${school().units[0]}`);
     await main.getByRole("textbox", { name: "Nama, NIS, atau NISN" }).fill(name);
     await main.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    if (role !== "operator") await page.getByRole("button", { name: "Buka data murid" }).click();
     await expect(main.getByText("Biodata lengkap")).toBeVisible();
   };
   await open();

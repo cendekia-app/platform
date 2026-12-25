@@ -48,6 +48,7 @@ for (const { width, group, guardian: role } of [
     await expect(form).toContainText("Khusus murid yayasan");
     await form.getByRole("button", { name: "Simpan gelombang" }).click();
     await expect(form).toHaveCount(0);
+    await operator.waitForURL(/gelombang=/);
     const waveUrl = operator.url();
     await principal.goto(new URL(waveUrl).pathname + new URL(waveUrl).search);
     await principal.getByRole("button", { name: "Buka pendaftaran" }).first().click();

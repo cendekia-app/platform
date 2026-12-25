@@ -30,15 +30,22 @@ import { AddStudent } from "./add-student";
 import { CarryOver } from "./carry-over";
 import { EnrolmentSheet } from "./enrolment-sheet";
 
-type Access = { create: boolean; move: boolean };
+type Access = {
+  create: boolean;
+  move: boolean;
+  /** Opens the record of a pupil; absent for those who may not read it. */
+  openPupil?: ((pupil: { id: string; name: string }) => void) | undefined;
+};
 
 export function EnrolmentsPage({
   unit,
   read,
   create,
   move,
+  openPupil,
 }: Access & { unit: string | null; read: boolean }) {
-  if (unit && read) return <Terms key={unit} unit={unit} create={create} move={move} />;
+  if (unit && read)
+    return <Terms key={unit} unit={unit} create={create} move={move} openPupil={openPupil} />;
   return (
     <Frame>
       <PageMessage alert={!!unit}>{unit ? m.period_denied() : m.group_choose()}</PageMessage>
@@ -59,7 +66,7 @@ function Frame({ action, children }: { action?: ReactNode; children: ReactNode }
   );
 }
 
-function Terms({ unit, create, move }: Access & { unit: string }) {
+function Terms({ unit, create, move, openPupil }: Access & { unit: string }) {
   const [selection, select] = useState("");
   const [today] = useState(() => formatIsoDate(new Date()));
   const years = useQuery({ queryKey: ["enrolment-years", unit], queryFn: () => api.terms(unit) });
@@ -111,6 +118,7 @@ function Terms({ unit, create, move }: Access & { unit: string }) {
       groups={groups.data}
       create={create && open}
       move={move && open}
+      openPupil={openPupil}
       carry={create && carryOverOpen(current.year, current.term, today)}
       termFilter={(restart) => (
         <Select
@@ -149,6 +157,7 @@ function Roster({
   move,
   carry,
   termFilter,
+  openPupil,
 }: Access & {
   unit: string;
   term: Semester;
@@ -304,6 +313,9 @@ function Roster({
           group={names.get(viewing.classGroupId)}
           row={viewing}
           canMove={move && viewing.status === "active"}
+          openPupil={
+            openPupil && (() => openPupil({ id: viewing.studentId, name: viewing.studentName }))
+          }
           close={(saved) => {
             view(undefined);
             if (!saved) return;

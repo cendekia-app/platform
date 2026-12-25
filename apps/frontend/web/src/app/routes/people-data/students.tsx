@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { PupilCards } from "~/features/grading";
 import { StudentsPage } from "~/features/people";
@@ -17,6 +17,7 @@ const path = "/people-data/students";
 function StudentsRoute() {
   const unit = useScopeUnit();
   const opened = useOpenedRecord();
+  const navigate = useNavigate();
   const account = useStudentAccounts(path);
   const readsBiodata = useReadPermission("people.biodata.read");
   const hasBiodata = useIsReleased("people.biodata");
@@ -47,6 +48,7 @@ function StudentsRoute() {
       key={JSON.stringify([unit, can, guardians, opened.key])}
       unit={unit}
       opened={opened.id}
+      onLeave={() => void navigate({ to: "/people-data/enrolments", search: unit ? { unit } : {} })}
       can={can}
       guardians={guardians}
       more={unit && cards ? (student) => <PupilCards unit={unit} student={student} /> : undefined}
