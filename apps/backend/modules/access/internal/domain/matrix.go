@@ -538,4 +538,13 @@ var matrix = []Grant{
 	{Permission: "accounting.month.reopen", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "The last closed month, with a reason"},
 	{Permission: "accounting.budget.update", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "While it is a draft"},
 	{Permission: "accounting.budget.approve", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Approves a budget or opens it again"},
+	{Permission: "course.programme.update", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}},
+	{Permission: "course.accreditation.update", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
+	{Permission: "course.cohort.read", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Groups in which they have a session"},
+	{Permission: "course.cohort.update", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}},
+	{Permission: "course.attendance.update", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Sessions they teach"},
+	{Permission: "course.score.update", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Groups in which they have a session"},
+	{Permission: "course.certificate.create", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}},
+	{Permission: "course.certificate.cancel", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
+	{Permission: "course.progress.read", Spec: "0065", Release: "v1.0.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Guardian and student roles only: own child or oneself (0065)"},
 }

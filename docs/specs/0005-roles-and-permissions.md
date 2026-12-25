@@ -673,6 +673,15 @@ These grants activate only with the requesting release and its feature and scope
 | `accounting.month.reopen` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | The last closed month, with a reason |
 | `accounting.budget.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | While it is a draft |
 | `accounting.budget.approve` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | Approves a budget or opens it again |
+| `course.programme.update` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
+| `course.accreditation.update` | Release v1.0.0, for 0065 | — | — | — | — | — | Y | — | — | |
+| `course.cohort.read` | Release v1.0.0, for 0065 | Y | — | — | own | own | Y | — | — | Groups in which they have a session |
+| `course.cohort.update` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
+| `course.attendance.update` | Release v1.0.0, for 0065 | Y | — | — | own | own | — | — | — | Sessions they teach |
+| `course.score.update` | Release v1.0.0, for 0065 | Y | — | — | own | own | — | — | — | Groups in which they have a session |
+| `course.certificate.create` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
+| `course.certificate.cancel` | Release v1.0.0, for 0065 | — | — | — | — | — | Y | — | — | |
+| `course.progress.read` | Release v1.0.0, for 0065 | — | — | — | — | — | — | — | — | Guardian and student roles only: own child or oneself (0065) |
 
 ## Contract
 
