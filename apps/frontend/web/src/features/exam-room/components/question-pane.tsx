@@ -1,0 +1,122 @@
+import type { StudentExamQuestion } from "@cendekia/api-client/exam";
+import { m } from "@cendekia/i18n/messages";
+import { Button } from "@cendekia/ui/components/button";
+import { cn } from "@cendekia/ui/lib/utils";
+import { FlagIcon, TextStrikethroughIcon } from "@phosphor-icons/react";
+import { type KeyboardEvent, useState } from "react";
+
+import type { ExamAnswers } from "../hooks/use-exam-answers";
+import { canStrike, howTo, toggle } from "../model/answer";
+import { Passage } from "./passage";
+import { QuestionView } from "./question-view";
+import type { TextSize } from "./room-bar";
+
+/** The next question takes the focus, so a screen reader starts at its number. */
+const focus = (heading: HTMLHeadingElement | null) => heading?.focus({ preventScroll: true });
+
+/**
+ * One question, with its reading beside it where there is room. Letters pick an answer, the arrows move and R flags,
+ * but only while the focus is in here, so a shortcut never surprises somebody who uses another control.
+ */
+export function QuestionPane({
+  question,
+  number,
+  total,
+  work,
+  size,
+  disabled,
+  onAnswer,
+  onMove,
+}: {
+  question: StudentExamQuestion;
+  number: number;
+  total: number;
+  work: ExamAnswers;
+  size: TextSize;
+  disabled: boolean;
+  onAnswer: (value: string) => void;
+  onMove: (step: 1 | -1) => void;
+}) {
+  const [striking, setStriking] = useState(false);
+  const { id, kind, passage, options } = question;
+  const unsure = work.unsure.includes(id);
+  const answer = work.answers[id] ?? "";
+  function press(event: KeyboardEvent) {
+    const { key, target } = event;
+    if (event.ctrlKey || event.metaKey || event.altKey || !(target instanceof HTMLElement)) return;
+    if (target.closest("input:not([type=checkbox]), textarea, [role=combobox], [role=listbox]"))
+      return;
+    const inChoice = target.closest("[role=radio]") !== null;
+    if (key === "ArrowRight" && !inChoice) onMove(1);
+    else if (key === "ArrowLeft" && !inChoice) onMove(-1);
+    else if (key.toLowerCase() === "r") work.doubt(id);
+    else if (canStrike(kind) && !disabled && key.length === 1) {
+      const option = options["abcdefghij".indexOf(key.toLowerCase())];
+      if (option) onAnswer(kind === "choice" ? option.letter : toggle(answer, option.letter));
+    }
+  }
+  return (
+    <div className={cn("grid min-h-0 flex-1 max-lg:content-start", passage && "@3xl:grid-cols-2")}>
+      {passage && (
+        <Passage
+          {...{ size }}
+          text={passage}
+          marked={work.marked[id] ?? []}
+          onMark={(sentence) => work.mark(id, sentence)}
+        />
+      )}
+      {/* Only listens for shortcuts; every one of them has a button or an option as well. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+      <section
+        aria-labelledby="exam-question"
+        className="min-w-0 px-4 pb-8 lg:overflow-y-auto lg:px-6"
+        onKeyDown={press}
+      >
+        <div className={cn("mx-auto w-full", !passage && "max-w-3xl")}>
+          <div className="mb-4 flex min-h-14 flex-wrap items-center justify-between gap-x-3 border-b py-2">
+            <div className="min-w-0">
+              <h2
+                id="exam-question"
+                ref={focus}
+                tabIndex={-1}
+                className="text-sm font-semibold outline-none"
+              >
+                {m.exr_question_of({ number, total })}
+              </h2>
+              <p className="text-sm text-muted-foreground">{howTo[kind]()}</p>
+            </div>
+            <div className="-mr-2 flex">
+              {canStrike(kind) && (
+                <Button
+                  variant="ghost"
+                  className="min-h-11"
+                  aria-pressed={striking}
+                  onClick={() => setStriking(!striking)}
+                >
+                  <TextStrikethroughIcon aria-hidden />
+                  {m.exr_strike()}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                className={cn("min-h-11", unsure && "bg-warning-soft text-warning-ink")}
+                aria-pressed={unsure}
+                onClick={() => work.doubt(id)}
+              >
+                <FlagIcon aria-hidden weight={unsure ? "fill" : "regular"} />
+                {m.exr_unsure()}
+              </Button>
+            </div>
+          </div>
+          <fieldset disabled={disabled} className="min-w-0" style={{ zoom: size }}>
+            <QuestionView
+              {...{ question, answer, onAnswer }}
+              struck={work.struck[id] ?? ""}
+              onStrike={striking ? (letter) => work.strike(id, letter) : undefined}
+            />
+          </fieldset>
+        </div>
+      </section>
+    </div>
+  );
+}

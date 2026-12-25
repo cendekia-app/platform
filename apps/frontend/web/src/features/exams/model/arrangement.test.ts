@@ -24,12 +24,14 @@ it("sends the clock of the school and reads it back", () => {
     closesDay: "2027-02-11",
     closes: "10:00",
     shuffled: false,
+    guarded: true,
   };
   const sent = toArrangement(when, 60, zone);
   expect(sent.screen).toEqual({
     opensAt: "2027-02-10T07:30:00+08:00",
     closesAt: "2027-02-11T10:00:00+08:00",
     shuffled: false,
+    guard: "focus",
   });
   const screen = { ...sent.screen!, code: "ABC234" };
   expect(whenOf({ heldOn: sent.heldOn, screen }, zone)).toEqual(when);

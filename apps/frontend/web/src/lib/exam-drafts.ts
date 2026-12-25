@@ -10,11 +10,15 @@ const schema = z.strictObject({
   waiting: z.record(z.uuid(), z.string().max(10_000)),
   /** Questions the student wants to look at again. */
   unsure: z.array(z.uuid()).max(100),
+  /** Letters of the options the student crossed out, by question. */
+  struck: z.record(z.uuid(), z.string().max(10)),
+  /** Sentences of the reading the student highlighted, by question. */
+  marked: z.record(z.uuid(), z.array(z.number().int().nonnegative()).max(500)),
 });
 
-export type ExamDraft = Pick<z.infer<typeof schema>, "waiting" | "unsure">;
+export type ExamDraft = Omit<z.infer<typeof schema>, "expires">;
 
-const nothing: ExamDraft = { waiting: {}, unsure: [] };
+const nothing: ExamDraft = { waiting: {}, unsure: [], struck: {}, marked: {} };
 const keyOf = (child: string, exam: string) => prefix + JSON.stringify([child, exam]);
 
 /** What this device still keeps of an exam. It outlives the tab, so a closed browser loses no answer. */
@@ -28,15 +32,12 @@ export function readExamDraft(child: string, exam: string): ExamDraft {
   return nothing;
 }
 
-export function saveExamDraft(child: string, exam: string, { waiting, unsure }: ExamDraft) {
+export function saveExamDraft(child: string, exam: string, draft: ExamDraft = nothing) {
   const key = keyOf(child, exam);
   try {
-    if (Object.keys(waiting).length + unsure.length === 0) localStorage.removeItem(key);
-    else
-      localStorage.setItem(
-        key,
-        JSON.stringify({ expires: Date.now() + lifetime, waiting, unsure }),
-      );
+    if (Object.values(draft).every((part) => Object.keys(part).length === 0))
+      localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify({ expires: Date.now() + lifetime, ...draft }));
   } catch {
     /* Without storage the answers live as long as the page. */
   }

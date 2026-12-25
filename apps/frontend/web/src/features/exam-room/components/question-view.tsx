@@ -1,5 +1,6 @@
 import type { StudentExamQuestion } from "@cendekia/api-client/exam";
 import { m } from "@cendekia/i18n/messages";
+import { Button } from "@cendekia/ui/components/button";
 import { Checkbox } from "@cendekia/ui/components/checkbox";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { Field } from "@cendekia/ui/components/field";
@@ -7,37 +8,29 @@ import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { cn } from "@cendekia/ui/lib/utils";
+import { ArrowCounterClockwiseIcon, TextStrikethroughIcon } from "@phosphor-icons/react";
+import { type ReactNode, useId } from "react";
 
-import { howTo, lineOf, toggle, withLine } from "../model/answer";
+import { lineOf, toggle, withLine } from "../model/answer";
 
 const letterAt = (index: number) => "ABCDEFGHIJ".charAt(index);
-/** The next question takes the focus, so a screen reader starts at its number. */
-const focus = (heading: HTMLHeadingElement | null) => heading?.focus({ preventScroll: true });
 
 type AnswerProps = {
   question: StudentExamQuestion;
   answer: string;
   onAnswer: (answer: string) => void;
+  /** Letters of the options that are crossed out. */
+  struck: string;
+  /** Only while the student is crossing out. */
+  onStrike?: (letter: string) => void;
 };
 
-export function QuestionView({
-  number,
-  total,
-  ...props
-}: AnswerProps & { number: number; total: number }) {
-  const { passage, text, kind } = props.question;
+export function QuestionView(props: AnswerProps) {
   return (
-    <div className="flex min-w-0 flex-col gap-4 wrap-anywhere">
-      <div>
-        <h2 ref={focus} tabIndex={-1} className="text-sm font-semibold outline-none">
-          {m.exr_question_of({ number, total })}
-        </h2>
-        <p className="text-sm text-muted-foreground">{howTo[kind]()}</p>
-      </div>
-      {passage && (
-        <p className="rounded-md bg-subtle px-3 py-2 text-base whitespace-pre-line">{passage}</p>
-      )}
-      <p className="text-base font-medium whitespace-pre-line">{text}</p>
+    <div className="flex min-w-0 flex-col gap-5 wrap-anywhere">
+      <p className="text-lg leading-relaxed font-medium whitespace-pre-line">
+        {props.question.text}
+      </p>
       <Answer {...props} />
     </div>
   );
@@ -70,7 +63,7 @@ function Answer(props: AnswerProps) {
         <Textarea
           aria-label={m.exr_answer()}
           maxLength={10_000}
-          className="min-h-48 text-base"
+          className="min-h-64 text-base leading-relaxed"
           value={answer}
           onChange={(event) => onAnswer(event.target.value)}
         />
@@ -79,44 +72,125 @@ function Answer(props: AnswerProps) {
 }
 
 /** Options stand under the letters of this screen; the answer carries the letter the server gave. */
-function Lettered({ index, text }: { index: number; text: string }) {
+function Lettered({
+  index,
+  text,
+  picked,
+  struck,
+}: {
+  index: number;
+  text: string;
+  picked?: boolean;
+  struck?: boolean;
+}) {
   return (
-    <span className="flex gap-3 text-base">
-      <span className="w-5 shrink-0 font-semibold">{letterAt(index)}</span>
-      <span className="min-w-0">{text}</span>
+    <span className="flex items-center gap-3 text-base">
+      <span
+        className={cn(
+          "grid size-8 shrink-0 place-items-center rounded-full border border-border-strong text-sm font-semibold",
+          picked && "border-primary bg-primary text-primary-foreground",
+        )}
+      >
+        {letterAt(index)}
+      </span>
+      <span className={cn("min-w-0", struck && "text-muted-foreground line-through")}>{text}</span>
     </span>
   );
 }
 
-function OneOf({ question, answer, onAnswer }: AnswerProps) {
+/** An option with the button that crosses it out beside it, as on paper. */
+function Strikable({
+  index,
+  struck,
+  onStrike,
+  children,
+}: {
+  index: number;
+  struck: boolean;
+  onStrike?: () => void;
+  children: ReactNode;
+}) {
+  const letter = letterAt(index);
   return (
-    <ChoiceGroup aria-label={m.exr_answer()} value={answer} onValueChange={onAnswer}>
+    <div className="flex items-stretch gap-2">
+      <div className="min-w-0 flex-1">{children}</div>
+      {onStrike && (
+        <Button
+          className="h-auto min-h-11 w-11 px-0"
+          aria-pressed={struck}
+          aria-label={struck ? m.exr_strike_undo({ letter }) : m.exr_strike_one({ letter })}
+          onClick={onStrike}
+        >
+          {struck ? (
+            <ArrowCounterClockwiseIcon aria-hidden />
+          ) : (
+            <TextStrikethroughIcon aria-hidden />
+          )}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function OneOf({ question, answer, onAnswer, struck, onStrike }: AnswerProps) {
+  return (
+    <ChoiceGroup
+      aria-label={m.exr_answer()}
+      className="gap-2.5"
+      value={answer}
+      onValueChange={onAnswer}
+    >
       {question.options.map(({ letter, text }, i) => (
-        <ChoiceItem key={letter} value={letter}>
-          <Lettered index={i} text={text} />
-        </ChoiceItem>
+        <Strikable
+          key={letter}
+          index={i}
+          struck={struck.includes(letter)}
+          onStrike={onStrike && (() => onStrike(letter))}
+        >
+          <ChoiceItem value={letter} className="min-h-14">
+            <Lettered
+              index={i}
+              text={text}
+              picked={answer === letter}
+              struck={struck.includes(letter)}
+            />
+          </ChoiceItem>
+        </Strikable>
       ))}
     </ChoiceGroup>
   );
 }
 
-function SomeOf({ question, answer, onAnswer }: AnswerProps) {
+function SomeOf({ question, answer, onAnswer, struck, onStrike }: AnswerProps) {
+  const id = useId();
   return (
-    <fieldset aria-label={m.exr_answer()} className="flex min-w-0 flex-col gap-1.5">
+    <fieldset aria-label={m.exr_answer()} className="flex min-w-0 flex-col gap-2.5">
       {question.options.map(({ letter, text }, i) => {
         const picked = answer.includes(letter);
         return (
-          <label
+          <Strikable
             key={letter}
-            className={cn(
-              "flex min-h-11 cursor-pointer items-center gap-3 rounded-md bg-card px-3 py-2.5 shadow-control hover:bg-subtle",
-              picked && "bg-primary-soft text-primary-ink shadow-selected",
-            )}
+            index={i}
+            struck={struck.includes(letter)}
+            onStrike={onStrike && (() => onStrike(letter))}
           >
-            <span className="w-5 shrink-0 font-semibold">{letterAt(i)}</span>
-            <span className="min-w-0 flex-1 text-base">{text}</span>
-            <Checkbox checked={picked} onCheckedChange={() => onAnswer(toggle(answer, letter))} />
-          </label>
+            <label
+              htmlFor={`${id}${letter}`}
+              className={cn(
+                "flex min-h-14 cursor-pointer items-center gap-3 rounded-md bg-card px-3 py-2.5 shadow-control hover:bg-subtle",
+                picked && "bg-primary-soft text-primary-ink shadow-selected",
+              )}
+            >
+              <span className="min-w-0 flex-1">
+                <Lettered index={i} {...{ text, picked }} struck={struck.includes(letter)} />
+              </span>
+              <Checkbox
+                id={`${id}${letter}`}
+                checked={picked}
+                onCheckedChange={() => onAnswer(toggle(answer, letter))}
+              />
+            </label>
+          </Strikable>
         );
       })}
     </fieldset>
@@ -147,7 +221,7 @@ function Statements({ question: { options }, answer, onAnswer }: AnswerProps) {
 function Pairs({ question: { options, matches }, answer, onAnswer }: AnswerProps) {
   return (
     <>
-      <ol className="flex flex-col gap-1.5 rounded-md bg-subtle px-3 py-2">
+      <ol className="flex flex-col gap-2.5 rounded-md bg-subtle p-3">
         {matches.map((text, i) => (
           <li key={text}>
             <Lettered index={i} text={text} />

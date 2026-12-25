@@ -53,3 +53,17 @@ export const openNumbers = (
   questions.flatMap((question, i) =>
     isComplete(question, answers[question.id] ?? "") ? [] : [i + 1],
   );
+
+/** Whether options can be crossed out, which only helps where one or some are picked. */
+export const canStrike = (kind: Kind) => kind === "choice" || kind === "multiple";
+
+/** The sentences of a reading, each with the space and empty lines after it, so together they are the same text. */
+export const sentences = (text: string) =>
+  Array.from(
+    new Intl.Segmenter("id", { granularity: "sentence" }).segment(text),
+    ({ segment }) => segment,
+  ).reduce<string[]>((all, one) => {
+    if (one.trim() || !all.length) all.push(one);
+    else all[all.length - 1] += one;
+    return all;
+  }, []);

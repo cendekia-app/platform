@@ -1,7 +1,7 @@
 import type { StudentExamQuestion } from "@cendekia/api-client/exam";
 import { expect, it } from "vitest";
 
-import { isComplete, lineOf, openNumbers, toggle, withLine } from "./answer";
+import { isComplete, lineOf, openNumbers, sentences, toggle, withLine } from "./answer";
 
 const question = (id: string, kind: StudentExamQuestion["kind"]): StudentExamQuestion => ({
   id,
@@ -37,4 +37,10 @@ it("calls a question complete only when every line is filled in", () => {
 it("names what is still open by the numbers on the screen", () => {
   const questions = [question("x", "choice"), question("y", "match"), question("z", "essay")];
   expect(openNumbers(questions, { x: "B", y: "A-" })).toEqual([2, 3]);
+});
+
+it("splits a reading into sentences without losing a sign", () => {
+  const text = "Ani membeli 1.500 gram beras. Berapa sisanya?\n\nBudi pergi.";
+  expect(sentences(text)).toHaveLength(3);
+  expect(sentences(text).join("")).toBe(text);
 });

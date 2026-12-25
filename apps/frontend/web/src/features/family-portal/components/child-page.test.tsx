@@ -606,6 +606,8 @@ const exam = {
   secondsLeft: 0,
   opensAt: "2027-01-11T00:30:00Z",
   closesAt: "2027-01-11T01:45:00Z",
+  guard: "none" as const,
+  held: false,
 };
 
 it("lets a student hand in a task and puts the exam they can start before past ones", async () => {

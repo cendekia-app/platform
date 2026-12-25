@@ -11,7 +11,9 @@ import {
   getExamProgress,
   getExamSitting,
   listExamPapers,
+  listExamSeatEvents,
   listExamQuestions,
+  releaseExamSeat,
   reopenExamPaper,
   saveExamAnswers,
   saveExamPaper,
@@ -33,6 +35,7 @@ import {
   type ExamQuestionUpdate,
   type ExamResultForm,
   type ExamResultsSent,
+  type ExamSeatEvents,
   type ExamSitting,
   type ExamSittingForm,
   type ListExamQuestionsParams,
@@ -61,6 +64,7 @@ export const keys = {
   paper: (unit: string, id: string) => ["exam", unit, "paper", id],
   sitting: (unit: string, id: string) => ["exam", unit, "sitting", id],
   progress: (unit: string, id: string) => ["exam", unit, "progress", id],
+  events: (unit: string, id: string, student: string) => ["exam", unit, "events", id, student],
   analysis: (unit: string, paper: string, sitting?: string) => [
     "exam",
     unit,
@@ -100,6 +104,10 @@ export const examApi = {
   progress: (unit: string, id: string) => ok<ExamProgress>(getExamProgress(id, json(unit))),
   extend: (unit: string, sitting: Ref, body: ExamExtraTime) =>
     ok<ExamProgress>(extendExamTime(sitting.id, body, at(unit, sitting))),
+  release: (unit: string, sitting: Ref, studentId: string) =>
+    ok<ExamProgress>(releaseExamSeat(sitting.id, { studentId }, at(unit, sitting))),
+  events: (unit: string, id: string, student: string) =>
+    ok<ExamSeatEvents>(listExamSeatEvents(id, student, json(unit))),
   discardSitting: (unit: string, sitting: Ref) => discardExamSitting(sitting.id, at(unit, sitting)),
   saveAnswers: (unit: string, sitting: Ref, body: ExamAnswerChanges) =>
     ok<ExamSitting>(saveExamAnswers(sitting.id, body, at(unit, sitting))),

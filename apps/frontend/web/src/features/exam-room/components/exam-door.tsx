@@ -5,7 +5,8 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
-import { ExamIcon } from "@phosphor-icons/react";
+import { Notice } from "@cendekia/ui/components/notice";
+import { ExamIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { useState, type SyntheticEvent } from "react";
 
 import { Facts, type Fact } from "~/components/display/fact-list";
@@ -13,6 +14,7 @@ import { useCommand } from "~/components/forms/use-command";
 import { readExamDraft } from "~/lib/exam-drafts";
 import { deviceZone } from "~/lib/zoned-time";
 
+import { enterFullScreen, leaveFullScreen } from "../hooks/full-screen";
 import { startExam } from "../hooks/room-api";
 
 type Props = {
@@ -34,7 +36,7 @@ export function ExamDoor({ child, exam, onStarted }: Props) {
             {instructions && (
               <p className="text-sm wrap-anywhere whitespace-pre-line">{instructions}</p>
             )}
-            <p className="text-sm text-muted-foreground">{m.exr_away_told()}</p>
+            <Rules exam={exam} />
           </>
         ) : (
           <Ending child={child} exam={exam} />
@@ -44,6 +46,31 @@ export function ExamDoor({ child, exam, onStarted }: Props) {
         )}
       </CardBody>
     </Card>
+  );
+}
+
+/** What the exam notes about the student, told before it does. */
+function Rules({ exam: { guard, held } }: Pick<Props, "exam">) {
+  if (held)
+    return (
+      <Notice tone="warning" title={m.exr_held()}>
+        {m.exr_held_about()}
+      </Notice>
+    );
+  if (guard === "none") return <p className="text-sm text-muted-foreground">{m.exr_away_told()}</p>;
+  return (
+    <section className="rounded-lg bg-subtle p-4 text-sm">
+      <h2 className="flex items-center gap-2 font-semibold">
+        <ShieldCheckIcon aria-hidden className="size-5 text-primary" />
+        {m.exr_guarded()}
+      </h2>
+      <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
+        <li>{m.exr_guarded_screen()}</li>
+        <li>{m.exr_guarded_leave()}</li>
+        <li>{m.exr_guarded_copy()}</li>
+        <li>{m.exr_guarded_seen()}</li>
+      </ul>
+    </section>
   );
 }
 
@@ -88,13 +115,20 @@ function Ending({ child, exam: { id, state, mark } }: Pick<Props, "child" | "exa
 function Start({ child, exam, onStarted }: Props) {
   const [code, setCode] = useState("");
   const command = useCommand({
-    send: (_, typed: string) => startExam(child, exam.id, typed),
+    send: (_, typed: string) =>
+      startExam(child, exam.id, typed).catch((error: unknown) => {
+        leaveFullScreen();
+        throw error;
+      }),
     done: (room) => void onStarted(room),
   });
   const again = exam.state === "running";
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    if (again || code.trim()) command.run(code);
+    if (!again && !code.trim()) return;
+    // The browser only allows it as part of this press, so it cannot wait for the server.
+    if (exam.guard !== "none") void enterFullScreen();
+    command.run(code);
   };
   return (
     <form className="flex flex-col gap-5" noValidate onSubmit={submit}>

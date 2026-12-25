@@ -31,8 +31,8 @@ already know. A lost connection or an empty battery costs a student no answers.
 
 ## Non-Goals
 
-- A locked exam app, cameras, and stopping a student from using another device. The screen counts how often the exam was
-  left, and a person decides what that means.
+- A locked exam app and cameras. [0048](0048-exam-room-and-exam-integrity.md) guards an exam, and a person decides what an
+  event means.
 - An exam server in the school without internet. A short loss of connection is covered; a day without is a paper exam.
 - Files and photos as an answer. They need file storage.
 - Showing the key or the right answers to students afterwards. The questions stay usable, and the teacher discusses them.
@@ -101,18 +101,18 @@ already know. A lost connection or an empty battery costs a student no answers.
 
 `child` is the scope of 0036. Permissions are held by the student for themself; reading assignments also by the guardian.
 
-| Operation              | Method and path                                        | Permission                   | Scope | Errors (codes)                          | Covers         |
-| ---------------------- | ------------------------------------------------------ | ---------------------------- | ----- | --------------------------------------- | -------------- |
-| `listChildAssignments` | GET /learning/family/assignments                       | `learning.child_work.read`   | child | —                                       | FR-002         |
-| `handInAssignment`     | PUT /learning/family/assignments/{assignmentId}/answer | `learning.child_work.submit` | child | `not-found`, `learning-closed`          | FR-003         |
-| `listStudentExams`     | GET /exam/family/exams                                 | `exam.student_exam.read`     | child | —                                       | FR-007, FR-015 |
-| `startStudentExam`     | POST /exam/family/exams/{sittingId}/start              | `exam.student_exam.take`     | child | `not-found`, `exam-code`, `exam-closed` | FR-008, FR-010 |
-| `saveStudentAnswer`    | PUT /exam/family/exams/{sittingId}/answers/{itemId}    | `exam.student_exam.take`     | child | `not-found`, `exam-closed`              | FR-009         |
-| `reportStudentAway`    | POST /exam/family/exams/{sittingId}/away               | `exam.student_exam.take`     | child | `exam-closed`                           | FR-012         |
-| `finishStudentExam`    | POST /exam/family/exams/{sittingId}/finish             | `exam.student_exam.take`     | child | `not-found`                             | FR-011         |
-| `updateExamSitting`    | PUT /exam/sittings/{sittingId}                         | `exam.result.update`         | unit  | `exam-has-answers`                      | FR-006         |
-| `getExamProgress`      | GET /exam/sittings/{sittingId}/progress                | `exam.result.read`           | unit  | `not-found`                             | FR-012         |
-| `extendExamTime`       | POST /exam/sittings/{sittingId}/extra-time             | `exam.result.update`         | unit  | `not-found`, `exam-state`               | FR-013         |
+| Operation               | Method and path                                        | Permission                   | Scope | Errors (codes)                          | Covers         |
+| ----------------------- | ------------------------------------------------------ | ---------------------------- | ----- | --------------------------------------- | -------------- |
+| `listChildAssignments`  | GET /learning/family/assignments                       | `learning.child_work.read`   | child | —                                       | FR-002         |
+| `handInAssignment`      | PUT /learning/family/assignments/{assignmentId}/answer | `learning.child_work.submit` | child | `not-found`, `learning-closed`          | FR-003         |
+| `listStudentExams`      | GET /exam/family/exams                                 | `exam.student_exam.read`     | child | —                                       | FR-007, FR-015 |
+| `startStudentExam`      | POST /exam/family/exams/{sittingId}/start              | `exam.student_exam.take`     | child | `not-found`, `exam-code`, `exam-closed` | FR-008, FR-010 |
+| `saveStudentAnswer`     | PUT /exam/family/exams/{sittingId}/answers/{itemId}    | `exam.student_exam.take`     | child | `not-found`, `exam-closed`              | FR-009         |
+| `reportStudentPresence` | POST /exam/family/exams/{sittingId}/presence           | `exam.student_exam.take`     | child | `not-found`                             | FR-012         |
+| `finishStudentExam`     | POST /exam/family/exams/{sittingId}/finish             | `exam.student_exam.take`     | child | `not-found`                             | FR-011         |
+| `updateExamSitting`     | PUT /exam/sittings/{sittingId}                         | `exam.result.update`         | unit  | `exam-has-answers`                      | FR-006         |
+| `getExamProgress`       | GET /exam/sittings/{sittingId}/progress                | `exam.result.read`           | unit  | `not-found`                             | FR-012         |
+| `extendExamTime`        | POST /exam/sittings/{sittingId}/extra-time             | `exam.result.update`         | unit  | `not-found`, `exam-state`               | FR-013         |
 
 `createExamSitting`, `getExamSitting`, `createAssignments`, `getAssignment` and `saveAssignmentWork` gain fields. The flags
 `exam.screen_exams` and `learning.online_work` are off by default and need the flags of 0040 and 0041. What a student does
@@ -170,3 +170,4 @@ unit, class and seat, and never return a key. Writes need `tenancy.family_pupil(
 ## Changes
 
 - 2026-12-25: written and adopted for build.
+- 2026-12-25: 0048 replaces `reportStudentAway` by `reportStudentPresence` and lets one device work at a time.

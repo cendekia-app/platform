@@ -1,0 +1,157 @@
+# 0048. The exam room and exam integrity
+
+Status: Adopted for build under Fariz's delegation, 2026-12-25; awaiting his review
+Owner: Fariz
+Lane: 3
+Release: v0.7.0
+Epics: EP-45
+Modules: exam, audit, apps/frontend/web
+Depends on: 0040 (exams on paper), 0047 (exams on screen)
+Updated: 2026-12-25
+
+## Objective
+
+A student works in a calm room with the tools they know from paper: the reading beside the question, a marker, options
+they can cross out, a clock they can hide, and one last look before handing in. A teacher can guard an exam so that
+cheating is harder and is seen while it happens. A person always decides what an event means.
+
+## Evidence and assumptions
+
+- [Bluebook](https://bluebook.collegeboard.org/students/tools), the app of the digital SAT, lets a student hide the clock
+  until five minutes remain, mark a question for review, cross out options, highlight, zoom, and see skipped and marked
+  questions in a menu. The room takes over those behaviours.
+- Rules of the national test of 2025 name devices, photos of questions and having somebody else take the test as heavy
+  violations ([detik](https://www.detik.com/edu/sekolah/d-8183644/)).
+- A web page cannot lock a computer. It learns that it is hidden or lost the focus, may ask for the full screen, and in
+  Chrome and Edge may keep some keys and see a second screen
+  ([Keyboard.lock](https://developer.mozilla.org/en-US/docs/Web/API/Keyboard/lock),
+  [Screen.isExtended](https://developer.mozilla.org/en-US/docs/Web/API/Screen/isExtended)). It cannot see an overlay of
+  another program, and nothing sees a second phone.
+- [Safe Exam Browser](https://safeexambrowser.org/developer/seb-config-key.html) locks Windows, macOS and iOS. Its config
+  key shows a site that the right settings are in use. It has no Android version.
+- Cameras with automatic judgement wrongly suspect students and record children at home
+  ([EFF](https://www.eff.org/node/105261), [ASEE](https://peer.asee.org/37915.pdf)).
+- Scores of answer similarity find pairs worth a talk, but cannot say who cheated
+  ([arXiv 2607.27978](https://arxiv.org/abs/2607.27978)).
+- Assumption: most students use an Android phone in the classroom with the teacher present. The guard helps that teacher
+  and does not replace them.
+
+## Non-Goals
+
+- Cameras, microphones, recordings of the screen, faces and any automatic verdict. See Open Questions.
+- Reading what a student copied or typed elsewhere. Only that it happened is kept.
+- A Cendekia app that locks Android. It would be a new app under ADR 0018.
+- Changing a mark because of an event or a similarity.
+
+## Requirements
+
+### The room
+
+- FR-001: When a question has a reading, the web shall show it beside the question where there is room, each with its own
+  scroll, and above the question on a narrow screen.
+- FR-002: When a student marks a sentence, crosses out an option, or flags a question, the web shall keep that on the
+  device until the exam is handed in. None of it is sent or changes an answer.
+- FR-003: When a student hides the clock, it shall come back for the last five minutes.
+- FR-004: When a student passes the last question, the web shall show every number with what is answered, open and
+  flagged. Handing in is only possible from there.
+
+### The guard
+
+- FR-005: Where an exam is guarded, exam shall change its code every five minutes, and accept the code before it for five
+  more.
+- FR-006: When a student goes on at another device or tab, exam shall close the first one. Where the exam is guarded, it
+  shall also lock until a teacher releases it.
+- FR-007: While an exam is guarded, the web shall ask for the full screen where the browser has one, cover the questions
+  whenever the page is not in front, show the student's name faintly across the page, and stop copying, printing and
+  pasting text from elsewhere.
+- FR-008: When a student leaves the page, opens another window, tries to copy or paste, gets at least 40 signs into an
+  answer at once, or uses a second screen, exam shall keep the kind and the time, and for departures how long they took.
+- FR-009: When a student leaves a guarded exam for the third time since the last release, exam shall lock it: no question
+  is read and no answer is taken. The clock keeps running, and a teacher can add time.
+- FR-010: While an exam runs, exam shall show the teacher who is locked, who is not connected and how much was noted per
+  student, the locked first, and the events of one student on request.
+- FR-011: When a teacher releases a student, the exam shall go on with all answers, and the count shall start again. The
+  release is audited.
+- FR-012: Before a student starts, the web shall say what is guarded, what the teacher sees, and that no camera,
+  microphone or other screen is recorded.
+
+### Afterwards
+
+- FR-013: When a teacher opens the similarity of a class, the web shall name pairs who gave the same wrong answers far
+  more often than chance, with the number of questions. Right answers do not count. Below 10 students with answers or 5
+  questions with one right answer it shall say that it cannot compare.
+
+## Business Rules
+
+- BR-001: A departure shorter than one second, such as a notification, is not counted.
+- BR-002: Extra time, releasing and marks stay with the teacher. Nothing in this spec changes a mark by itself.
+- BR-003: For FR-013, chance per question is how often two wrong answers in the class are equal, with one more for every
+  option. A pair is named when the chance of at least so many equal mistakes, over all pairs, is below one in a hundred
+  (Bonferroni), and at least five mistakes are equal. The limits 10, 5 and one in a hundred are choices of this spec.
+- BR-004: An exam keeps at most 500 events per student.
+
+## User Experience
+
+- UX-001: From 1024 px the numbers stand beside the question. On a phone they open from the bar at the bottom.
+- UX-002: On a keyboard A to J picks an option, the arrows move and R flags, while the focus is in the question.
+- UX-003: A covered or locked room says calmly what happened, that the answers are safe, and what to do next.
+- UX-004: Giving an exam takes the steps class, time and guard. A guarded exam is preselected on screen.
+- UX-005: Words: `Mode fokus`, `Pengamanan`, `Terkunci`, `Buka kunci`, `Kejadian`, `Kemiripan`. Never `curang` about a
+  student; both lists say that they are a reason to talk and no proof.
+
+## Contract
+
+| Operation               | Method and path                                         | Permission               | Scope | Errors (codes)            | Covers        |
+| ----------------------- | ------------------------------------------------------- | ------------------------ | ----- | ------------------------- | ------------- |
+| `reportStudentPresence` | POST /exam/family/exams/{sittingId}/presence            | `exam.student_exam.take` | child | `not-found`               | FR-006 to 009 |
+| `releaseExamSeat`       | POST /exam/sittings/{sittingId}/release                 | `exam.result.update`     | unit  | `not-found`, `exam-state` | FR-011        |
+| `listExamSeatEvents`    | GET /exam/sittings/{sittingId}/seats/{studentId}/events | `exam.result.read`       | unit  | `not-found`               | FR-010        |
+
+`reportStudentPresence` replaces `reportStudentAway` of 0047. Starting, answering and handing in carry the `device`, and
+gain the errors `exam-held` and `exam-moved`. The screen of a sitting gains `guard`.
+
+## Data
+
+| Table             | Change or content                                                         |
+| ----------------- | ------------------------------------------------------------------------- |
+| `exam.sitting`    | Gains `guard`                                                             |
+| `exam.seat`       | Gains `device`, `seen_at`, `held_at`                                      |
+| `exam.seat_event` | Kind, time and length of an event. No text. The family role reads nothing |
+
+## Threat model
+
+| Risk                                                  | Control                                                                                        |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| The code is sent to somebody outside the room         | It changes every five minutes                                                                  |
+| Somebody else works in the same account               | One device; a second one locks the exam                                                        |
+| A student searches for answers in another tab or app  | Cover, events, and a lock by the database at the third departure                               |
+| A student changes the page so that it reports nothing | The teacher sees who is not connected; a page that lies stays possible, so rooms need a person |
+| A program fills in an answer                          | Noted as text that came in at once; typing it over stays possible                              |
+| Questions are photographed                            | The name across the page; shuffled questions; not prevented                                    |
+| A student releases themself                           | A policy lets only a teacher clear the lock, tested as the family role                         |
+| An event is taken as proof                            | Words, no verdict, no effect on the mark                                                       |
+| Watching children goes too far                        | Only during the exam, only kinds and times, told before the start, seen by who may mark        |
+
+## Acceptance Criteria
+
+- AC-001 (FR-005): a code works for five to ten minutes in a guarded exam, and all day in another one.
+- AC-002 (FR-006, FR-009, FR-011): the third departure locks; answers and starts are refused until a release; a second
+  device locks and the first is out; the family role cannot clear the lock or read events.
+- AC-003 (FR-008): a report sent twice counts once and only adds the length.
+- AC-004 (FR-002): marks, crossed out options and flags survive a reload and are gone after handing in or signing out.
+- AC-005 (FR-013): two equal sheets are found in a class of 24; 60 made-up classes without copying give at most two
+  false pairs; a mistake of the whole class names nobody.
+- AC-006 (UX-001 to UX-004): on the live stack a guarded exam is given, started, left three times, released and handed
+  in, at 360 and 1280 px.
+
+## Open Questions
+
+- For Fariz with a lawyer: may a school note these events about children under the consent text of 0038, and for how long
+  are they kept? Built as: like the marks, until a rule exists.
+- For Fariz: camera proctoring needs children's biometric data, a provider and a person who checks each case. Built as:
+  not at all, and advised against for schools.
+- For Fariz: is an Android app that locks the phone worth building? It is the only real lock for most students here.
+
+## Changes
+
+- 2026-12-25: written and adopted for build after Fariz asked for a better exam room and current protection.

@@ -29,6 +29,7 @@ import { missingCount } from "../model/answers";
 import { answerTable } from "../model/export";
 import { sittingState, type ExamAccess } from "../model/paper";
 import { textItems } from "../model/progress";
+import { AlikeView } from "./alike-view";
 import { AnswerList } from "./answer-list";
 import { AnswerTable } from "./answer-table";
 import { ScreenTag, SittingBadge } from "./class-list";
@@ -64,7 +65,7 @@ export function AnswersPage(props: Props) {
 }
 
 type Asking = "import" | "send" | "short" | "discard" | "arrange";
-type View = "progress" | "answers" | "texts";
+type View = "progress" | "answers" | "texts" | "alike";
 
 function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamSitting }) {
   const answers = useAnswers(unit, sitting);
@@ -148,6 +149,7 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
               ...(textItems(sitting).length
                 ? [{ value: "texts" as const, label: m.exm_view_texts() }]
                 : []),
+              ...(can.result ? [{ value: "alike" as const, label: m.exm_view_alike() }] : []),
             ]}
           />
         )}
@@ -160,6 +162,7 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
         )}
         {(!screen || view === "answers") && <Entry {...{ sitting, answers, editable }} />}
         {screen && view === "texts" && <TextsView {...{ sitting, answers, editable }} />}
+        {screen && view === "alike" && <AlikeView sitting={sitting} />}
         {editable && dirty && <SaveBar work={answers.work} action={m.exm_answers_save()} />}
       </Block>
       {send && !dirty && <ActionDock>{send}</ActionDock>}

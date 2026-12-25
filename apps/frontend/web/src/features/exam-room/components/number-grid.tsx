@@ -1,4 +1,5 @@
 import type { StudentExamQuestion } from "@cendekia/api-client/exam";
+import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { cn } from "@cendekia/ui/lib/utils";
 import { FlagIcon } from "@phosphor-icons/react";
@@ -14,11 +15,12 @@ export function NumberGrid({
   questions: readonly StudentExamQuestion[];
   open: readonly number[];
   unsure: readonly string[];
-  index: number;
+  /** The question on the screen, if one is. */
+  index?: number;
   onPick: (index: number) => void;
 }) {
   return (
-    <ol className="grid grid-cols-5 gap-2 sm:grid-cols-6">
+    <ol className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-2">
       {questions.map(({ id }, i) => {
         const answered = !open.includes(i + 1);
         const doubted = unsure.includes(id);
@@ -36,9 +38,9 @@ export function NumberGrid({
                 .join(", ")}
               onClick={() => onPick(i)}
               className={cn(
-                "relative grid h-12 w-full place-items-center rounded-md text-sm font-semibold tabular shadow-control outline-none focus-visible:shadow-focus",
-                answered ? "bg-primary-soft text-primary-ink" : "bg-card",
-                i === index && "ring-2 ring-primary",
+                "relative grid h-11 w-full place-items-center rounded-md text-sm font-semibold tabular shadow-control outline-none focus-visible:shadow-focus",
+                answered ? "bg-primary text-primary-foreground" : "bg-card",
+                i === index && "outline-2 outline-offset-2 outline-primary",
               )}
             >
               {i + 1}
@@ -46,7 +48,7 @@ export function NumberGrid({
                 <FlagIcon
                   aria-hidden
                   weight="fill"
-                  className="absolute top-1 right-1 size-3 text-warning"
+                  className="absolute -top-1.5 -right-1 size-4 text-warning"
                 />
               )}
             </button>
@@ -54,5 +56,37 @@ export function NumberGrid({
         );
       })}
     </ol>
+  );
+}
+
+/** What the looks of the numbers mean, with how many there are of each. */
+export function NumberLegend({
+  total,
+  open,
+  unsure,
+}: {
+  total: number;
+  open: number;
+  unsure: number;
+}) {
+  const lines = [
+    { swatch: "bg-primary", label: m.exr_answered(), count: total - open },
+    { swatch: "bg-card shadow-control", label: m.exr_open(), count: open },
+  ];
+  return (
+    <dl className="flex flex-col gap-1.5 text-sm">
+      {lines.map(({ swatch, label, count }) => (
+        <div key={label} className="flex items-center gap-2">
+          <span aria-hidden className={cn("size-4 rounded-xs", swatch)} />
+          <dt className="flex-1 text-muted-foreground first-letter:uppercase">{label}</dt>
+          <dd className="font-medium tabular">{formatNumber(count)}</dd>
+        </div>
+      ))}
+      <div className="flex items-center gap-2">
+        <FlagIcon aria-hidden weight="fill" className="size-4 text-warning" />
+        <dt className="flex-1 text-muted-foreground">{m.exr_unsure()}</dt>
+        <dd className="font-medium tabular">{formatNumber(unsure)}</dd>
+      </div>
+    </dl>
   );
 }

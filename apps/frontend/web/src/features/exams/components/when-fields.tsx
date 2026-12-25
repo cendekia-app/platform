@@ -1,4 +1,5 @@
 import { m } from "@cendekia/i18n/messages";
+import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
@@ -56,11 +57,6 @@ export function WhenFields({
             onDay={(closesDay) => set({ closesDay })}
             onClock={(closes) => set({ closes })}
           />
-          <Check
-            label={m.exm_shuffled()}
-            checked={when.shuffled}
-            onChange={(shuffled) => set({ shuffled })}
-          />
         </>
       ) : (
         <Field label={m.exm_held_on()} error={errors.heldOn}>
@@ -70,6 +66,39 @@ export function WhenFields({
     </>
   );
 }
+
+/** How far an exam on screen protects itself. */
+export function GuardFields({ when, onChange }: { when: When; onChange: (when: When) => void }) {
+  return (
+    <>
+      <Field label={m.exm_guard()}>
+        <ChoiceGroup
+          value={when.guarded ? "focus" : "none"}
+          onValueChange={(value) => onChange({ ...when, guarded: value === "focus" })}
+        >
+          <ChoiceItem value="focus">
+            <Choice title={m.exm_guard_focus()} about={m.exm_guard_focus_about()} />
+          </ChoiceItem>
+          <ChoiceItem value="none">
+            <Choice title={m.exm_guard_none()} about={m.exm_guard_none_about()} />
+          </ChoiceItem>
+        </ChoiceGroup>
+      </Field>
+      <Check
+        label={m.exm_shuffled()}
+        checked={when.shuffled}
+        onChange={(shuffled) => onChange({ ...when, shuffled })}
+      />
+    </>
+  );
+}
+
+const Choice = ({ title, about }: { title: string; about: string }) => (
+  <span className="flex flex-col gap-0.5">
+    <span className="font-medium">{title}</span>
+    <span className="text-muted-foreground">{about}</span>
+  </span>
+);
 
 type Part = { label: string; name: string; value: string };
 

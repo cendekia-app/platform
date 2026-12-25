@@ -1,0 +1,184 @@
+import {
+  type finishStudentExam,
+  listStudentExams,
+  reportStudentPresence,
+  saveStudentAnswer,
+  startStudentExam,
+  type StudentExam,
+  type StudentExamPresence,
+  type StudentExamQuestion,
+} from "@cendekia/api-client/exam";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { ExamRoomPage } from "./exam-room-page";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: ReactNode }) => <a href="/my-children">{children}</a>,
+}));
+vi.mock("@cendekia/api-client/access", () => ({
+  listMyChildren: () =>
+    Promise.resolve({
+      status: 200,
+      data: { items: [{ id: "c1", fullName: "Alya Putri", className: "4B", self: true }] },
+    }),
+}));
+vi.mock("@cendekia/api-client/exam", () => ({
+  finishStudentExam: vi.fn<typeof finishStudentExam>(),
+  listStudentExams: vi.fn<typeof listStudentExams>(),
+  reportStudentPresence: vi.fn<typeof reportStudentPresence>(),
+  saveStudentAnswer: vi.fn<typeof saveStudentAnswer>(),
+  startStudentExam: vi.fn<typeof startStudentExam>(),
+}));
+
+const first = "0198c5f0-0000-7000-8000-000000000001";
+const second = "0198c5f0-0000-7000-8000-000000000002";
+const exam: StudentExam = {
+  id: "e1",
+  title: "Ulangan pecahan",
+  subjectName: "Matematika",
+  instructions: "",
+  state: "open",
+  minutes: 60,
+  questions: 2,
+  secondsLeft: 3600,
+  opensAt: "2027-01-11T00:30:00Z",
+  closesAt: "2027-01-11T01:45:00Z",
+  guard: "focus",
+  held: false,
+};
+const base = { points: 1, matches: [], answer: "", passage: "" };
+const questions: StudentExamQuestion[] = [
+  {
+    ...base,
+    id: first,
+    kind: "choice",
+    passage: "Ani punya dua kue. Budi punya satu.",
+    text: "Berapa kue Ani?",
+    options: [
+      { letter: "C", text: "Dua" },
+      { letter: "A", text: "Satu" },
+    ],
+  },
+  { ...base, id: second, kind: "essay", text: "Jelaskan.", options: [] },
+];
+const ok = <T,>(data: T) => ({ status: 200 as const, data, headers: new Headers() });
+const says = (standing: StudentExamPresence["standing"], leaves = 0) =>
+  vi.mocked(reportStudentPresence).mockResolvedValue(ok({ standing, leaves, secondsLeft: 3600 }));
+const kinds = () =>
+  vi
+    .mocked(reportStudentPresence)
+    .mock.calls.flatMap(([, { events }]) => events.map((e) => e.kind));
+
+async function enter(guard: StudentExam["guard"] = "focus") {
+  const running = { ...exam, guard, state: "running" as const };
+  vi.mocked(listStudentExams).mockResolvedValue(ok({ items: [{ ...exam, guard }] }));
+  vi.mocked(startStudentExam).mockResolvedValue(ok({ exam: running, questions }));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ExamRoomPage child="c1" id="e1" />
+    </QueryClientProvider>,
+  );
+  fireEvent.change(await screen.findByLabelText("Kode ujian"), { target: { value: "abc 234" } });
+  vi.mocked(listStudentExams).mockResolvedValue(ok({ items: [running] }));
+  fireEvent.click(screen.getByRole("button", { name: "Mulai ujian" }));
+  await screen.findByText("Soal 1 dari 2");
+}
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+
+const hasFocus = vi.spyOn(document, "hasFocus");
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.clearAllMocks();
+  hasFocus.mockReturnValue(true);
+  vi.mocked(saveStudentAnswer).mockResolvedValue({
+    status: 204,
+    data: undefined,
+    headers: new Headers(),
+  });
+  says("working");
+});
+
+it("picks by the letter on the screen, and sends the letter of the paper with this device", async () => {
+  await enter();
+  fireEvent.keyDown(screen.getByRole("radio", { name: /Dua/ }), { key: "a" });
+  const device = sessionStorage.getItem("exam-device");
+  await waitFor(() =>
+    expect(saveStudentAnswer).toHaveBeenCalledWith(
+      "e1",
+      first,
+      { answer: "C", device },
+      expect.anything(),
+    ),
+  );
+});
+
+it("crosses out an option and marks a sentence without answering", async () => {
+  await enter();
+  press("Coret pilihan");
+  press("Coret pilihan B");
+  expect(screen.getByRole("button", { name: "Batalkan coretan B" })).toBeVisible();
+  press("Tandai");
+  press("Budi punya satu.");
+  expect(screen.getByRole("button", { name: "Budi punya satu." })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(saveStudentAnswer).not.toHaveBeenCalled();
+  expect(localStorage.getItem('exam:v1:["c1","e1"]')).toContain(`"struck":{"${first}":"A"}`);
+});
+
+it("looks back at every number before handing in", async () => {
+  await enter();
+  fireEvent.click(screen.getByRole("radio", { name: /Dua/ }));
+  press("Berikutnya");
+  expect(screen.queryByRole("button", { name: "Kumpulkan" })).toBeNull();
+  press("Periksa jawaban");
+  expect(screen.getByText(/1 soal belum lengkap/)).toBeVisible();
+  press("Kumpulkan");
+  expect(await screen.findByRole("alertdialog")).toHaveTextContent("nomor 2");
+});
+
+it("covers a guarded exam while another window is in front, and tells the server", async () => {
+  await enter();
+  hasFocus.mockReturnValue(false);
+  fireEvent.blur(window);
+  expect(screen.getByText("Soal ditutup sementara")).toBeVisible();
+  expect(screen.queryByText("Berapa kue Ani?")).toBeNull();
+  await waitFor(() => expect(kinds()).toContain("windowed"), { timeout: 2000 });
+  hasFocus.mockReturnValue(true);
+  fireEvent.focus(window);
+  expect(screen.getByText("Berapa kue Ani?")).toBeVisible();
+});
+
+it("shows a locked exam instead of its questions", async () => {
+  says("held", 3);
+  await enter();
+  expect(await screen.findByText("Ujian terkunci.")).toBeVisible();
+  expect(screen.queryByText("Berapa kue Ani?")).toBeNull();
+});
+
+it("refuses text from elsewhere, but lets a student move their own", async () => {
+  await enter();
+  press("Berikutnya");
+  const field = screen.getByRole("textbox", { name: "Jawaban" });
+  const paste = (text: string) =>
+    fireEvent.paste(field, { clipboardData: { getData: () => text } });
+  expect(paste("Dari tempat lain")).toBe(false);
+  await waitFor(() => expect(kinds()).toContain("pasted"));
+  vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "Milikku" } as Selection);
+  fireEvent.copy(field);
+  expect(paste("Milikku")).toBe(true);
+});
+
+it("only counts departures where the exam is not guarded", async () => {
+  await enter("none");
+  hasFocus.mockReturnValue(false);
+  fireEvent.blur(window);
+  expect(screen.getByText("Berapa kue Ani?")).toBeVisible();
+  expect(kinds()).toEqual([]);
+});

@@ -1,5 +1,5 @@
 import type { ExamProgress, ExamScreen, ExamSeatProgress } from "@cendekia/api-client/exam";
-import { formatDateTime, formatTime, type TimeZone } from "@cendekia/i18n";
+import { formatDateTime, formatNumber, formatTime, type TimeZone } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Card, CardBody } from "@cendekia/ui/components/card";
@@ -17,8 +17,9 @@ import { Facts } from "~/components/display/fact-list";
 import { examApi, keys } from "../hooks/exam-api";
 import {
   answeredText,
-  awayText,
+  byNeed,
   endOf,
+  signalsOf,
   workState,
   workStates,
   type WorkState,
@@ -62,7 +63,7 @@ export function ProgressView({
   };
   return (
     <>
-      <CodeCard screen={screen} zone={zone} />
+      <CodeCard screen={query.data?.screen ?? screen} zone={zone} />
       <Card>
         <ListState
           query={query}
@@ -76,12 +77,18 @@ export function ProgressView({
       </Card>
       {query.data && pupil && (
         <SeatDialog
-          pupil={pupil}
+          {...{ unit, pupil }}
+          sitting={query.data}
           questions={query.data.questions}
           zone={zone}
           send={(minutes) =>
             examApi.extend(unit, query.data, { studentId: pupil.studentId, minutes })
           }
+          onReleased={(next) => {
+            client.setQueryData(key, next);
+            setOpen(undefined);
+            toast.success(m.exm_released({ name: pupil.name }));
+          }}
           onSaved={(next) => {
             client.setQueryData(key, next);
             setOpen(undefined);
@@ -95,8 +102,20 @@ export function ProgressView({
   );
 }
 
+/** A pupil who works but is not heard from may have lost the connection. */
+function Name({ pupil: { name, seat } }: { pupil: ExamSeatProgress }) {
+  return (
+    <span className="flex min-w-0 flex-col">
+      {name}
+      {seat && !seat.over && !seat.connected && (
+        <span className="text-xs font-normal text-warning-ink">{m.exm_not_connected()}</span>
+      )}
+    </span>
+  );
+}
+
 function CodeCard({ screen, zone }: { screen: ExamScreen; zone: TimeZone }) {
-  const { code, opensAt, closesAt } = screen;
+  const { code, guard, opensAt, closesAt } = screen;
   const at = (moment: string) => formatDateTime(new Date(moment), { timeZone: zone });
   return (
     <Card>
@@ -107,6 +126,9 @@ function CodeCard({ screen, zone }: { screen: ExamScreen; zone: TimeZone }) {
           <p className="text-4xl font-semibold tracking-widest tabular">
             {code.slice(0, 3)} {code.slice(3)}
           </p>
+          {guard === "focus" && (
+            <p className="text-sm text-muted-foreground">{m.exm_code_changes()}</p>
+          )}
         </div>
         <Facts
           items={[
@@ -132,7 +154,7 @@ function Pupils({
   const [shown, show] = useState<Shown>("all");
   const [term, search] = useState("");
   const inState = (state: Shown) => items.filter((pupil) => workState(pupil) === state);
-  const pupils = (shown === "all" ? items : inState(shown)).filter(({ name }) =>
+  const pupils = byNeed(shown === "all" ? items : inState(shown)).filter(({ name }) =>
     name.toLowerCase().includes(term.trim().toLowerCase()),
   );
   const option = (value: Exclude<Shown, "all">) => ({
@@ -157,6 +179,7 @@ function Pupils({
             { value: "all", label: m.grd_everyone() },
             option("waiting"),
             option("working"),
+            ...(inState("held").length || shown === "held" ? [option("held")] : []),
             option("finished"),
           ],
         }}
@@ -167,7 +190,7 @@ function Pupils({
             { label: m.grd_pupil(), main: true },
             { label: m.exm_answered(), width: "w-28", hide: "@xl" },
             { label: m.exm_end(), width: "w-28", hide: "@xl" },
-            { label: m.exm_away(), width: "w-32", hide: "@2xl" },
+            { label: m.exm_signals(), width: "w-32", hide: "@xl" },
             { label: m.exm_status(), width: "w-32" },
           ]}
           rows={pupils.map((pupil) => {
@@ -176,10 +199,10 @@ function Pupils({
               key: pupil.studentId,
               onClick: onOpen && (() => onOpen(pupil.studentId)),
               cells: [
-                pupil.name,
+                <Name key="name" pupil={pupil} />,
                 pupil.seat ? answeredText(pupil, questions) : "–",
                 times(pupil),
-                pupil.seat ? awayText(pupil.seat) : "–",
+                pupil.seat ? formatNumber(signalsOf(pupil.seat)) : "–",
                 <Badge key="state" tone={tone}>
                   {label()}
                 </Badge>,

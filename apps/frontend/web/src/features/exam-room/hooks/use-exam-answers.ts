@@ -3,12 +3,15 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { readExamDraft, saveExamDraft } from "~/lib/exam-drafts";
 
-import { given, isText } from "../model/answer";
+import { given, isText, toggle } from "../model/answer";
 import { createOutbox } from "../model/outbox";
 import { sendAnswer } from "./room-api";
 
 /** How long after the last key a text is sent. */
 const typingPause = 800;
+
+const flip = <T>(list: T[], one: T) =>
+  list.includes(one) ? list.filter((other) => other !== one) : [...list, one];
 
 /** What a student answered. Every answer goes to the server at once and stays on the device until it is there. */
 export function useExamAnswers(
@@ -20,7 +23,9 @@ export function useExamAnswers(
   const [answers, setAnswers] = useState<Readonly<Record<string, string>>>(() =>
     Object.fromEntries(questions.map((one) => [one.id, draft.waiting[one.id] ?? given(one)])),
   );
-  const [unsure, setUnsure] = useState<readonly string[]>(draft.unsure);
+  const [unsure, setUnsure] = useState(draft.unsure);
+  const [struck, setStruck] = useState(draft.struck);
+  const [marked, setMarked] = useState(draft.marked);
   const [box] = useState(() =>
     createOutbox({
       waiting: draft.waiting,
@@ -29,8 +34,8 @@ export function useExamAnswers(
   );
   const { waiting, stuck, refused } = useSyncExternalStore(box.subscribe, box.state);
   useEffect(
-    () => saveExamDraft(child, exam, { waiting, unsure: [...unsure] }),
-    [child, exam, waiting, unsure],
+    () => saveExamDraft(child, exam, { waiting, unsure, struck, marked }),
+    [child, exam, waiting, unsure, struck, marked],
   );
   useEffect(() => {
     const send = () => void box.flush();
@@ -42,6 +47,8 @@ export function useExamAnswers(
   return {
     answers,
     unsure,
+    struck,
+    marked,
     /** How many answers the server does not have yet. */
     waits,
     stuck,
@@ -51,8 +58,11 @@ export function useExamAnswers(
       setAnswers((now) => ({ ...now, [id]: value }));
       box.put(id, value, isText(kind) ? typingPause : 0);
     },
-    doubt: (id: string) =>
-      setUnsure((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id])),
+    doubt: (id: string) => setUnsure((now) => flip(now, id)),
+    strike: (id: string, letter: string) =>
+      setStruck((now) => ({ ...now, [id]: toggle(now[id] ?? "", letter) })),
+    mark: (id: string, sentence: number) =>
+      setMarked((now) => ({ ...now, [id]: flip(now[id] ?? [], sentence) })),
   };
 }
 

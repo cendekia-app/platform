@@ -11,6 +11,7 @@ export type When = {
   closesDay?: string;
   closes?: string;
   shuffled: boolean;
+  guarded: boolean;
 };
 
 /** Minutes between the end of the first pupil and closing, for those who start late. */
@@ -22,6 +23,7 @@ export const firstWhen = (day: string): When => ({
   day,
   opens: "07:30",
   shuffled: true,
+  guarded: true,
 });
 
 export function whenOf(
@@ -37,6 +39,7 @@ export function whenOf(
     closesDay: dayOf(screen.closesAt),
     closes: clockOf(screen.closesAt, zone),
     shuffled: screen.shuffled,
+    guarded: (screen.guard ?? "none") !== "none",
   };
 }
 
@@ -60,6 +63,7 @@ export function toArrangement(when: When, minutes: number, zone: TimeZone): Exam
       opensAt: instantOf(when.day, when.opens, zone),
       closesAt: instantOf(end.day, end.clock, zone),
       shuffled: when.shuffled,
+      guard: when.guarded ? "focus" : "none",
     },
   };
 }
