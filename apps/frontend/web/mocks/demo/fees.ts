@@ -630,7 +630,7 @@ const paymentHandlers = [
   http.post(`${base}/fee-payments`, async ({ request }) => {
     const store = storeOf(request);
     const { allocations, channel, receivedOn, amount, replacesPaymentId } =
-      await body<FeePaymentCreate>(request);
+      (await request.json()) as FeePaymentCreate;
     const owner = store.invoices.find(({ id }) => id === allocations[0]?.feeInvoiceId);
     if (!owner || !settle(store, allocations))
       return refuse("allocation-invalid", "Periksa jumlah pembayaran dan sisa tagihan", 422);
@@ -736,7 +736,7 @@ const proposalHandlers = [
     return page(storeOf(request).arrears.filter((row) => !status || row.status === status));
   }),
   http.post(`${base}/fee-opening-arrears/preview`, async ({ request }) => {
-    const { cutoffOn, rows } = await body<FeeOpeningBatchCreate>(request);
+    const { cutoffOn, rows } = (await request.json()) as FeeOpeningBatchCreate;
     return HttpResponse.json({
       previewId: crypto.randomUUID(),
       previewDigest: "demo",
@@ -753,7 +753,7 @@ const proposalHandlers = [
     });
   }),
   http.post(`${base}/fee-opening-arrears`, async ({ request }) => {
-    const { cutoffOn, evidenceReference, rows } = await body<FeeOpeningBatchCreate>(request);
+    const { cutoffOn, evidenceReference, rows } = (await request.json()) as FeeOpeningBatchCreate;
     const row: FeeOpeningBatch = {
       id: crypto.randomUUID(),
       cutoffOn,

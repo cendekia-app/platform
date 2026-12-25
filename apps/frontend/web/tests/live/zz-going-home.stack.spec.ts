@@ -45,9 +45,9 @@ async function housed(office: Page, unit: string, name: string, pupils: readonly
     expect(answer.ok(), `${path}: ${await answer.text()}`).toBe(true);
     return answer.status() === 204 ? {} : ((await answer.json()) as Record<string, unknown>);
   };
-  type Staff = { id: string; name: string };
+  type Staff = { id: string; fullName: string };
   const staff = (await call("GET", "/people/staff?limit=100")).items as Staff[];
-  const staffId = staff.find((one) => one.name.startsWith("Halimah"))?.id;
+  const staffId = staff.find((one) => one.fullName.startsWith("Halimah"))?.id;
   await call("POST", "/boarding/dormitories", {
     name,
     gender: "female",
