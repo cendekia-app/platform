@@ -171,6 +171,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	administrationFields(fields)
 	libraryFields(fields)
 	hrFields(fields)
+	payrollFields(fields)
 	preschoolFields(fields)
 	tahfizhFields(fields)
 	boardingFields(fields)
@@ -324,6 +325,17 @@ func hrFields(fields map[string][]string) {
 		fields["hr.leave."+op] = []string{"status", "startsOn", "endsOn", "days"}
 	}
 	fields["hr.leave_rule.update"] = []string{"annualDays", "afterMonths"}
+}
+
+// payrollFields keeps months, states and counts. No amount of a person enters the trail.
+func payrollFields(fields map[string][]string) {
+	fields["payroll.component.create"] = []string{"kind"}
+	fields["payroll.component.update"] = []string{"archived"}
+	fields["payroll.setup.update"] = []string{"components"}
+	fields["payroll.rate.update"] = []string{"month"}
+	for _, op := range []string{"create", "rebuild", "adjust", "submit", "decide", "pay"} {
+		fields["payroll.run."+op] = []string{"month", "status"}
+	}
 }
 
 // preschoolFields keeps counts, days and ways; names of collectors, notes and observations stay out of the trail.

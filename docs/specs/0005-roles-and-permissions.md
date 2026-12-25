@@ -649,6 +649,12 @@ These grants activate only with the requesting release and its feature and scope
 | `hr.leave.create` | Release v0.8.0, for 0045 | Y | own | own | own | own | own | — | — | Only the operator records leave for somebody else |
 | `hr.leave.approve` | Release v0.8.0, for 0045 | own | — | — | — | — | Y | — | — | Operator: leave of the principal only, as the foundation decided |
 | `hr.leave_rule.update` | Release v0.8.0, for 0045 | — | — | — | — | — | Y | — | — | Days of annual leave |
+| `payroll.setup.read` | Release v0.8.0, for 0046 | — | Y | — | — | — | Y | — | — | How staff are paid, and the rates |
+| `payroll.setup.update` | Release v0.8.0, for 0046 | — | Y | — | — | — | — | — | — | How staff are paid, and the rates |
+| `payroll.run.read` | Release v0.8.0, for 0046 | — | Y | — | — | — | Y | — | — | Pay of everybody, by month |
+| `payroll.run.update` | Release v0.8.0, for 0046 | — | Y | — | — | — | — | — | — | Prepare, submit and pay a month |
+| `payroll.run.approve` | Release v0.8.0, for 0046 | — | — | — | — | — | Y | — | — | Never by who prepared it |
+| `payroll.payslip.read` | Release v0.8.0, for 0046 | own | own | own | own | own | own | — | — | Only their own payslips |
 | `administration.letter.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Outgoing and incoming letters |
 | `administration.letter.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Drafts and incoming letters |
 | `administration.letter.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Returns, numbers or voids a letter |
