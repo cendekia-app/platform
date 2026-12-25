@@ -14,6 +14,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/privacy/internal/application"
 )
 
@@ -44,6 +45,62 @@ func (c Consent) Latest(ctx context.Context, student, guardian value.ID, purpose
 		})
 	})
 	return id, err
+}
+
+// ChildProcessing answers other modules' question about one child inside their own transaction.
+type ChildProcessing struct {
+	Consent Consent
+	People  people.Service
+	Clock   value.Clock
+	Enabled bool
+}
+
+// CheckChildProcessing returns application.Refused without consent, and any other error when the check could not run.
+func (c ChildProcessing) CheckChildProcessing(ctx context.Context, tx pgx.Tx, student value.ID, purpose string) error {
+	if !c.Enabled {
+		return application.Refused
+	}
+	if c.People == nil {
+		return application.Unavailable
+	}
+	standing, err := c.Consent.standing(ctx, tx, student, purpose)
+	if err != nil {
+		return err
+	}
+	current := map[value.ID]value.ID{}
+	for _, s := range standing {
+		id, _, _, err := c.People.GuardianAuthority(ctx, student, s.Guardian, value.Today(c.Clock))
+		if errors.Is(err, people.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("check guardian authority: %w", err)
+		}
+		current[s.Guardian] = id
+	}
+	if !application.MayProcess(standing, current) {
+		return application.Refused
+	}
+	return nil
+}
+
+// standing reads each guardian's latest decision in tx and holds the purpose, so a withdrawal waits for tx to end.
+func (c Consent) standing(ctx context.Context, tx pgx.Tx, student value.ID, purpose string) ([]application.Standing, error) {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock_shared(hashtextextended(id::text,0)) FROM privacy.consent_purpose WHERE code=$1 AND active`, purpose); err != nil {
+		return nil, fmt.Errorf("hold consent purpose: %w", err)
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (d.guardian_id) d.guardian_id,d.authority_id,d.decision
+ FROM privacy.consent_decision d JOIN privacy.consent_purpose p ON p.id=d.purpose_id
+ WHERE d.unit_id=tenancy.current_unit() AND d.student_id=$1 AND p.code=$2 AND p.active
+ ORDER BY d.guardian_id,d.decided_on DESC,d.recorded_at DESC,d.id DESC`, student, purpose)
+	if err != nil {
+		return nil, fmt.Errorf("read child consent: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowToStructByPos[application.Standing])
+	if err != nil {
+		return nil, fmt.Errorf("read child consent: %w", err)
+	}
+	return out, nil
 }
 
 func (c Consent) Append(ctx context.Context, d application.Decision, key string, controller, processor value.ID) (application.Decision, error) {

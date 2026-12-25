@@ -51,6 +51,11 @@ func ValidateDefinition(d Definition) error {
 // fx group.
 func DefaultDefinitions() []Definition {
 	return []Definition{
+		{Key: "finance.fees", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Student fee writes"},
+		{Key: "org.fee_authority_approval", Module: "org", Default: false, Client: false, RemoveBy: "v0.4.0", Description: "Console staff put a school's signed fee rule in force"},
+		{Key: "finance.guardian_fee_web", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Verified guardian fee access"},
+		{Key: "finance.gateway_applied_refunds", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Confirmed full fee refunds"},
+
 		{
 			Key:         "attendance.daily_register",
 			Module:      "attendance",

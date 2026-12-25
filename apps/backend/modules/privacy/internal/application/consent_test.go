@@ -40,6 +40,29 @@ func (f *consentFixture) Latest(_ context.Context, student, guardian value.ID, _
 	return value.ID{}, nil
 }
 
+func TestMayProcess(t *testing.T) {
+	t.Parallel()
+	mother, father, live, old := value.NewID(), value.NewID(), value.NewID(), value.NewID()
+	both := map[value.ID]value.ID{mother: live, father: live}
+	agreed, withdrew := Standing{mother, live, "given"}, Standing{father, live, "withdrawn"}
+	for name, c := range map[string]struct {
+		standing []Standing
+		current  map[value.ID]value.ID
+		want     bool
+	}{
+		"nobody asked":                    {nil, both, false},
+		"a guardian agreed":               {[]Standing{agreed}, both, true},
+		"one agreed, one withdrew":        {[]Standing{agreed, withdrew}, both, false},
+		"agreed under an older authority": {[]Standing{{mother, old, "given"}}, both, false},
+		"agreed but lost authority":       {[]Standing{agreed}, nil, false},
+		"withdrew, then lost authority":   {[]Standing{agreed, withdrew}, map[value.ID]value.ID{mother: live}, true},
+	} {
+		if got := MayProcess(c.standing, c.current); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+}
+
 func TestConsentRequiresApprovedRolesAndLiveAuthority(t *testing.T) {
 	t.Parallel()
 	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: value.NewID(), Foundation: value.NewID(), Write: true})

@@ -37,6 +37,8 @@ type Structure struct {
 	Created func(context.Context, pgx.Tx, domain.Summary) error
 	Moved   func(context.Context, pgx.Tx, domain.Summary, value.ID) error
 	Changed func(context.Context, pgx.Tx, value.ID, []string) error
+	// Approvals reports whether staff may put a fee rule in force for a unit. Nil refuses.
+	Approvals func(context.Context, value.ID) (bool, error)
 }
 
 func one[T any](ctx context.Context, tx pgx.Tx, query string, args ...any) (T, error) {
