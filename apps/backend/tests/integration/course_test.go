@@ -40,7 +40,11 @@ func (w *familyWorld) office(path, body string) string {
 
 func (w *familyWorld) programme(name, kind string) string {
 	w.t.Helper()
-	return w.office(courseProgrammes, fmt.Sprintf(`{"name":"%s","kind":"%s","pass":70,"share":50,"archived":false,"materials":[{"name":"Pola"},{"name":"Jahit"}]}`, name, kind))
+	credits := ""
+	if strings.HasPrefix(kind, "paket_") {
+		credits = `"credits":115,`
+	}
+	return w.office(courseProgrammes, fmt.Sprintf(`{"name":"%s","kind":"%s",%s"pass":70,"share":50,"archived":false,"materials":[{"name":"Pola"},{"name":"Jahit"}]}`, name, kind, credits))
 }
 
 func (w *familyWorld) cohort(programme, name, more string) string {
@@ -249,14 +253,14 @@ func TestAttendanceNamesTheLearnersOfTheDay(t *testing.T) {
 	if n := agenda(); n != 0 {
 		t.Errorf("%d sessions lack attendance", n)
 	}
-	for child, want := range map[string]string{"a1": "map[attended:2 creditTenths:40 held:2]", "a2": "map[attended:1 creditTenths:20 held:1]"} {
+	for child, want := range map[string]string{"a1": "map[attended:2 held:2 load:map[creditTenths:1 credits:115 hourTenths:40]]", "a2": "map[attended:1 held:1 load:map[creditTenths:0 credits:115 hourTenths:20]]"} {
 		if got := fmt.Sprint(w.learner(cohort, child)["progress"]); got != want {
 			t.Errorf("%s: %s, want %s", child, got, want)
 		}
 	}
 	w.must(w.teacher("operator", "POST", courseSessions+"/"+both+"/cancel", `{"reason":"Salah catat"}`), 204)
 	wantProblem(t, w.came("homeroom_a", cohort, both, 2, "a1", "present", "a2", "present"), 409, "session-cancelled")
-	if got := fmt.Sprint(w.learner(cohort, "a2")["progress"]); got != "map[attended:0 creditTenths:0 held:0]" {
+	if got := fmt.Sprint(w.learner(cohort, "a2")["progress"]); got != "map[attended:0 held:0 load:map[creditTenths:0 credits:115 hourTenths:0]]" {
 		t.Errorf("a cancelled session counts: %s", got)
 	}
 	w.must(w.grade("homeroom_a", cohort, "a1", 90, 90), 204)

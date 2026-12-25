@@ -11,7 +11,7 @@ func Datasets() []export.Dataset {
 		},
 		{
 			Name: "program-kursus", Title: "Program kursus", Tables: []string{"course.programme"},
-			SQL: `SELECT id AS "ID", name AS "Nama", kind AS "Jenis", materials AS "Materi", pass AS "Nilai lulus", share AS "Kehadiran paling sedikit (%)", archived AS "Diarsipkan"
+			SQL: `SELECT id AS "ID", name AS "Nama", kind AS "Jenis", materials AS "Materi", pass AS "Nilai lulus", share AS "Kehadiran paling sedikit (%)", credits AS "Beban belajar (SKK)", archived AS "Diarsipkan"
 FROM course.programme WHERE unit_id = tenancy.current_unit() ORDER BY name, id`,
 		},
 		{

@@ -19,6 +19,8 @@ type CourseRules struct {
 	Kind  string `json:"kind" enum:"skill,tutoring,life_skill,paket_a,paket_b,paket_c"`
 	Pass  int32  `json:"pass" minimum:"0" maximum:"100" doc:"The lowest score that passes a material."`
 	Share int32  `json:"share" minimum:"0" maximum:"100" doc:"The lowest percentage of sessions a learner attends."`
+	// Credits is only for Paket A, B and C.
+	Credits *int32 `json:"credits,omitempty" minimum:"1" maximum:"999" nullable:"false" doc:"The load in credits (SKK), as the school's curriculum has it. Only for Paket A, B and C."`
 }
 
 type CourseProgrammeForm struct {
@@ -105,9 +107,15 @@ type CourseReasonForm struct {
 }
 
 type CourseProgress struct {
-	Held         int32  `json:"held" minimum:"0" maximum:"100000" doc:"Sessions with attendance while the learner was in the group."`
-	Attended     int32  `json:"attended" minimum:"0" maximum:"100000"`
-	CreditTenths *int32 `json:"creditTenths,omitempty" minimum:"0" maximum:"1073741824" nullable:"false" doc:"Tenths of a credit (SKK). Only for Paket A, B and C."`
+	Held     int32       `json:"held" minimum:"0" maximum:"100000" doc:"Sessions with attendance while the learner was in the group."`
+	Attended int32       `json:"attended" minimum:"0" maximum:"100000"`
+	Load     *CourseLoad `json:"load,omitempty" nullable:"false" doc:"Only for Paket A, B and C."`
+}
+
+type CourseLoad struct {
+	HourTenths   int32  `json:"hourTenths" minimum:"0" maximum:"1073741824" doc:"Tenths of a lesson hour face to face. A tutorial counts half and independent study a third."`
+	CreditTenths int32  `json:"creditTenths" minimum:"0" maximum:"1073741824" doc:"Tenths of a credit (SKK): 36 lesson hours make one."`
+	Credits      *int32 `json:"credits,omitempty" minimum:"1" maximum:"999" nullable:"false" doc:"The load of the programme."`
 }
 
 type CourseScore struct {

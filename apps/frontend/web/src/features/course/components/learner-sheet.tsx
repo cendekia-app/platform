@@ -22,7 +22,7 @@ import { useState } from "react";
 import { Facts } from "~/components/display/fact-list";
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { ReasonDialog } from "~/components/forms/reason-dialog";
-import { attendedText, certificateKinds, creditText } from "~/lib/course";
+import { attendedText, certificateKinds, loadText } from "~/lib/course";
 import { shortPlainDay } from "~/lib/day-text";
 
 import { courseApi } from "../hooks/course-api";
@@ -147,9 +147,7 @@ const factsOf = ({ joined, left, leaveReason, progress }: CourseLearner) => [
   ...(left ? [{ label: m.crs_left_on(), value: shortPlainDay(left) }] : []),
   ...(leaveReason ? [{ label: m.grd_reason(), value: leaveReason }] : []),
   { label: m.crs_attendance(), value: attendedText(progress) },
-  ...(progress.creditTenths === undefined
-    ? []
-    : [{ label: m.crs_credits(), value: creditText(progress.creditTenths) }]),
+  ...(progress.load ? [{ label: m.crs_credits(), value: loadText(progress.load) }] : []),
 ];
 
 const scoreLines = ({ scores }: CourseLearner, { materials, pass }: CourseProgramme) =>

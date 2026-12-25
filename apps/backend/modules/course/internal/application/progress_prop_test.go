@@ -42,9 +42,9 @@ func TestProgressCountsOnlyTheLearnersOwnDays(t *testing.T) {
 		if got.Held != held || got.Attended != attended {
 			t.Fatalf("counted %d of %d, want %d of %d", got.Attended, got.Held, attended, held)
 		}
-		// Two hours of 40 minutes face to face make 2 credits.
-		if got.CreditTenths != attended*20 {
-			t.Fatalf("%d tenths of a credit for %d sessions", got.CreditTenths, attended)
+		// 80 minutes face to face are two hours of 40 minutes.
+		if got.HourTenths != attended*20 {
+			t.Fatalf("%d tenths of an hour for %d sessions", got.HourTenths, attended)
 		}
 		if enough := held > 0 && attended*100 >= p.Share*held; p.Attended(got) != enough {
 			t.Fatalf("attended enough: %t with %d of %d and %d%%", !enough, attended, held, p.Share)

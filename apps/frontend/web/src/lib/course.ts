@@ -1,6 +1,7 @@
 import type {
   ChildCourseKind,
   CourseCertificate,
+  CourseLoad,
   CourseMarkStatus,
   CourseProgress,
   CourseSessionMode,
@@ -51,4 +52,10 @@ export const attendedText = ({ attended, held }: CourseProgress) =>
     ? m.cou_no_session_yet()
     : m.cou_attended_of({ attended: formatNumber(attended), held: formatNumber(held) });
 
-export const creditText = (tenths: number) => m.cou_credits({ count: formatNumber(tenths / 10) });
+/** "0,5 dari 115 SKK (18 jam pelajaran)": the hours come along, because one credit takes a year of weekly lessons. */
+export function loadText({ creditTenths, hourTenths, credits }: CourseLoad) {
+  const done = { credits: formatNumber(creditTenths / 10), hours: formatNumber(hourTenths / 10) };
+  return credits === undefined
+    ? m.cou_credits(done)
+    : m.cou_credits_of({ ...done, all: formatNumber(credits) });
+}

@@ -9,7 +9,7 @@ import { Facts } from "~/components/display/fact-list";
 import {
   attendedText,
   certificateKinds,
-  creditText,
+  loadText,
   isEquivalency,
   meetingModes,
   meetingTime,
@@ -71,9 +71,7 @@ function Course({ course, today }: { course: ChildCourse; today: string }) {
             { label: m.cou_joined(), value: shortPlainDay(course.joined) },
             { label: m.cou_attendance(), value: attendedText(progress) },
             { label: m.cou_share(), value: `${formatNumber(share)}%` },
-            ...(progress.creditTenths === undefined
-              ? []
-              : [{ label: m.cou_credit(), value: creditText(progress.creditTenths) }]),
+            ...(progress.load ? [{ label: m.cou_credit(), value: loadText(progress.load) }] : []),
           ]}
         />
         {certificate && (

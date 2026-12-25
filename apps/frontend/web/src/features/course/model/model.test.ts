@@ -6,7 +6,7 @@ import type {
 } from "@cendekia/api-client/course";
 import { expect, test } from "vitest";
 
-import { attendedText, creditText, meetingTime } from "~/lib/course";
+import { attendedText, loadText, meetingTime } from "~/lib/course";
 
 import { completeMarks, marksOf, materialRows, materialsOf, restPresent, scoresOf } from "./forms";
 import { agendaOf, cohortStanding, isReady, learnerStanding } from "./standing";
@@ -116,5 +116,7 @@ test("times, attendance and credits read as people say them", () => {
   expect(meetingTime({ begins: "23:30", minutes: 45 })).toBe("23.30–00.15");
   expect(attendedText({ held: 0, attended: 0 })).toBe("Belum ada sesi");
   expect(attendedText({ held: 10, attended: 8 })).toBe("8 dari 10 sesi");
-  expect(creditText(25)).toBe("2,5 SKK");
+  const load = { creditTenths: 5, hourTenths: 180 };
+  expect(loadText(load)).toBe("0,5 SKK (18 jam pelajaran)");
+  expect(loadText({ ...load, credits: 115 })).toBe("0,5 dari 115 SKK (18 jam pelajaran)");
 });

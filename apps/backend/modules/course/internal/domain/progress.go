@@ -38,12 +38,19 @@ func (s Session) Attendance(learners []Learner, marks map[value.ID]string) error
 // Progress is how far a learner is.
 type Progress struct {
 	Held, Attended int32
-	// CreditTenths counts tenths of a credit (SKK), rounded down, and is 0 outside Paket A, B and C.
-	CreditTenths int32
+	// HourTenths counts tenths of a lesson hour face to face, rounded down, and is 0 outside Paket A, B and C.
+	HourTenths int32
 }
 
-// perCredit is how many hours of each way of learning make one credit (Permendiknas 14/2007).
-var perCredit = map[string]int64{FaceToFace: 1, Tutorial: 2, Independent: 3}
+// yearOfHours is what one credit (SKK) stands for: an hour a week in a school year of 36 weeks. The rule gives a class
+// about as many credits as weekly hours, and learning centres plan 36 hours for each (spec 0065).
+const yearOfHours = 36
+
+// CreditTenths counts tenths of a credit, rounded down.
+func (r Progress) CreditTenths() int32 { return r.HourTenths / yearOfHours }
+
+// perHour is how many hours of each way of learning are worth one face to face (Permendikdasmen 13/2025, annex II).
+var perHour = map[string]int64{FaceToFace: 1, Tutorial: 2, Independent: 3}
 
 // Follow counts the sessions held while the learner was in the group (FR-011, BR-001).
 func (p Programme) Follow(l Learner, sessions []Session, marks Marks) Progress {
@@ -56,11 +63,11 @@ func (p Programme) Follow(l Learner, sessions []Session, marks Marks) Progress {
 		out.Held++
 		if marks[s.ID][l.ID] == Present {
 			out.Attended++
-			sixths += int64(s.Minutes) * 6 / perCredit[s.Mode]
+			sixths += int64(s.Minutes) * 6 / perHour[s.Mode]
 		}
 	}
 	if hour := int64(lessonMinutes[p.Kind]); hour > 0 {
-		out.CreditTenths = int32(min(sixths*10/(6*hour), 1<<30)) //nolint:gosec // bounded
+		out.HourTenths = int32(min(sixths*10/(6*hour), 1<<30)) //nolint:gosec // bounded
 	}
 	return out
 }
