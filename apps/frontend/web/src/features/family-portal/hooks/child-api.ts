@@ -1,4 +1,12 @@
 import {
+  answerChildOnward,
+  getChildOnward,
+  type OnwardChild,
+  type OnwardWave,
+  type OwnAnswerAnswer,
+  sendChildOnward,
+} from "@cendekia/api-client/admission";
+import {
   cancelChildLeaveNotice,
   createChildLeaveNotice,
   getChildAttendance,
@@ -113,6 +121,37 @@ export const leaveChanged = (client: QueryClient, child: string) =>
   Promise.all(
     [childLeaveQuery(child), childAttendanceQuery(child)].map(({ queryKey }) =>
       client.invalidateQueries({ queryKey }),
+    ),
+  );
+
+/** A school of a foundation without a next school, or without an open wave, has nothing here. */
+export const childOnwardQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "onward"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildOnward(about(child));
+        if (result.status !== 200) throw new Error("getChildOnward");
+        const { waves, applications } = result.data;
+        return waves.length || applications.length ? result.data : { absent: "" };
+      }),
+  });
+
+export const sendOnward = (child: string, idempotencyKey: string, wave: OnwardWave) =>
+  ok<OnwardChild>(
+    sendChildOnward(
+      { schoolId: wave.schoolId, intakeId: wave.id, consent: true },
+      { headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey } },
+    ),
+  );
+
+/** The same answer to the same application changes nothing twice, so its ID and answer are the key. */
+export const answerOnward = (child: string, id: string, answer: OwnAnswerAnswer) =>
+  ok<OnwardChild>(
+    answerChildOnward(
+      id,
+      { answer },
+      { headers: { "X-Child-ID": child, "Idempotency-Key": `${id}-${answer}` } },
     ),
   );
 

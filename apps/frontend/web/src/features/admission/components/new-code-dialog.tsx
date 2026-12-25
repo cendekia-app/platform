@@ -11,10 +11,9 @@ import {
 import { Button } from "@cendekia/ui/components/button";
 import { useState } from "react";
 
+import { CodeCard } from "~/components/display/code-card";
 import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
-
-import { CodeCard } from "./code-card";
 
 /** A family lost its code. The office checks who they are, and the new code ends the old one. */
 export function NewCodeDialog({

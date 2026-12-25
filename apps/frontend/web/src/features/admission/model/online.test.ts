@@ -23,6 +23,7 @@ const can: Access = {
   enrol: true,
   online: true,
   page: true,
+  central: false,
 };
 
 test("the queue keeps what still needs an answer", () => {

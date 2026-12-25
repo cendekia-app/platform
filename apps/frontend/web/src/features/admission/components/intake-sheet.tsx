@@ -24,12 +24,15 @@ import { documentKeys, documents, orders } from "../model/intake";
 export function IntakeSheet({
   unit,
   wave,
+  central,
   onSaved,
   onClose,
 }: {
   unit: string;
   /** The draft to change; without one a new wave is made. */
   wave?: Intake;
+  /** The foundation may keep a wave for its own pupils. */
+  central: boolean;
   onSaved: (wave: Intake) => void;
   onClose: () => void;
 }) {
@@ -38,6 +41,7 @@ export function IntakeSheet({
   );
   const [gradeId, setGrade] = useState(wave?.gradeLevelId ?? "");
   const [order, setOrder] = useState<IntakeOrder>(wave?.order ?? "registered");
+  const [own, setOwn] = useState(wave?.ownPupils ?? false);
   const [opensOn, setOpensOn] = useState(wave?.opensOn ?? "");
   const [now] = useState(() => new Date());
   const today = formatIsoDate(now, {
@@ -102,6 +106,15 @@ export function IntakeSheet({
               </div>
             )}
           </ListState>
+          {central && (
+            <AudienceField
+              own={own}
+              onChange={(next) => {
+                changed();
+                setOwn(next);
+              }}
+            />
+          )}
         </>
       ),
     },
@@ -190,6 +203,7 @@ export function IntakeSheet({
       seats: Number(text(form, "seats")),
       order: ranked,
       documents: seen,
+      ownPupils: own,
     };
     return wave ? admissionApi.change(unit, wave, plan) : admissionApi.prepare(unit, key, plan);
   };
@@ -220,6 +234,14 @@ export function IntakeSheet({
         { label: m.adm_wave_name(), value: text(form, "name") },
         { label: m.adm_year(), value: named(choices.data?.years, text(form, "schoolYearId")) },
         { label: m.adm_grade(), value: named(choices.data?.grades, gradeId) },
+        ...(central
+          ? [
+              {
+                label: m.adm_audience(),
+                value: own ? m.adm_audience_own() : m.adm_audience_everyone(),
+              },
+            ]
+          : []),
         {
           label: m.adm_step_when(),
           value: m.adm_step_days({
@@ -236,5 +258,26 @@ export function IntakeSheet({
       ]}
       {...{ send, onSaved, onClose }}
     />
+  );
+}
+
+/** Whether every family may apply, or only pupils of the foundation (spec 0057 FR-001). */
+function AudienceField({ own, onChange }: { own: boolean; onChange: (own: boolean) => void }) {
+  return (
+    <Field label={m.adm_audience()}>
+      <ChoiceGroup
+        value={own ? "foundation" : "everyone"}
+        onValueChange={(value) => onChange(value === "foundation")}
+      >
+        <ChoiceItem value="everyone">
+          <span className="block font-medium">{m.adm_audience_everyone()}</span>
+          <span className="block text-muted-foreground">{m.adm_audience_everyone_hint()}</span>
+        </ChoiceItem>
+        <ChoiceItem value="foundation">
+          <span className="block font-medium">{m.adm_audience_own()}</span>
+          <span className="block text-muted-foreground">{m.adm_audience_own_hint()}</span>
+        </ChoiceItem>
+      </ChoiceGroup>
+    </Field>
   );
 }

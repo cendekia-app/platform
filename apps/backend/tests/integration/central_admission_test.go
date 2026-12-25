@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -85,6 +86,17 @@ func (w *centralWorld) send(key, body string) *httptest.ResponseRecorder {
 	w.t.Helper()
 	w.unit = w.origin
 	return w.call(w.operator, "POST", "/admission/onward-applications", body, "Idempotency-Key", key)
+}
+
+// check asks who can go to the wave for own pupils, without sending anyone.
+func (w *centralWorld) check(children ...string) map[string]any {
+	w.t.Helper()
+	w.unit = w.origin
+	path := "/admission/onward-checks?schoolId=" + w.next.String() + "&intakeId=" + w.onlyOwn
+	for _, c := range children {
+		path += "&studentId=" + w.students[c].String()
+	}
+	return w.must(w.call(w.operator, "GET", path, ""), 200)
 }
 
 func (w *centralWorld) outcome(out map[string]any, child string) map[string]any {
@@ -182,11 +194,17 @@ func TestSendAClassOnward(t *testing.T) {
 	w.must(w.send("no", w.class(w.onlyOwn, false, "a1")), 422)
 	w.refused(w.send("gone", w.class(value.NewID().String(), true, "a1")), 404, "not-found")
 	body := w.class(w.onlyOwn, true, "a1", "a2", "b1", "a1")
+	if seen := w.check("a1", "a2", "b1"); w.outcome(seen, "a1")["gap"] != nil || w.outcome(seen, "a1")["code"] != nil || w.outcome(seen, "a2")["gap"] != "no_phone" || w.outcome(seen, "b1")["gap"] != "no_guardian" || w.count(`SELECT count(*) FROM admission.submission`) != 0 {
+		t.Errorf("checked = %v", seen)
+	}
 	first := w.must(w.send("one", body), 201)
 	if len(rows(first, "items")) != 3 || w.outcome(first, "a2")["gap"] != "no_phone" || w.outcome(first, "b1")["gap"] != "no_guardian" {
 		t.Fatalf("sent = %v", first)
 	}
 	code, _ := w.outcome(first, "a1")["code"].(string)
+	if seen := w.check("a1"); w.outcome(seen, "a1")["gap"] != "already_sent" {
+		t.Errorf("checked after sending = %v", seen)
+	}
 	again := w.must(w.send("one", body), 201)
 	fresh, _ := w.outcome(again, "a1")["code"].(string)
 	if fresh == "" || fresh == code || w.count(`SELECT count(*) FROM admission.submission`) != 1 || w.count(`SELECT count(*) FROM admission.onward`) != 1 {
@@ -305,5 +323,37 @@ func TestGuardianSendsAChildOnward(t *testing.T) {
 	// The door started after the module was switched on for the origin; the other instance still remembers it without.
 	if row := w.outcome(w.must(w.as(w.operator, "GET", "/admission/onward-applications", "", tenancy.Header, w.origin.String()), 200), "a1"); row["state"] != "accepted" {
 		t.Errorf("the origin reads %v", row)
+	}
+}
+
+// NFR-001 of 0057: a large class goes in one request without a wait.
+func TestSendFortyPupilsAtOnce(t *testing.T) {
+	t.Parallel()
+	w := newCentralWorld(t, newFamilyWorld(t, "admission"))
+	class := make([]string, 40)
+	for n := range class {
+		class[n] = fmt.Sprintf("p%d", n)
+		made := w.must(w.call(w.operator, "POST", "/people/students", fmt.Sprintf(`{"fullName":"Siswa %s","nis":"90%04d","gender":"female","birthDate":"2016-03-04","admission":{"kind":"new"}}`, class[n], n)), 201)
+		id, err := value.ParseID(made["id"].(string))
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.students[class[n]] = id
+		w.phone(class[n], fmt.Sprintf("+62812%08d", 5000+n))
+	}
+	w.unit = w.next
+	made := w.must(w.call(w.operator, "POST", "/admission/intakes", strings.Replace(w.wave("Besar", true), `"seats":5`, `"seats":60`, 1)), 201)
+	wave := w.must(w.call(w.head, "POST", "/admission/intakes/"+made["id"].(string)+"/open", "", "If-Match", match(made)), 200)["id"].(string)
+	started := time.Now()
+	sent := rows(w.must(w.send("class", w.class(wave, true, class...)), 201), "items")
+	took := time.Since(started)
+	t.Logf("40 pupils in %s", took)
+	for _, one := range sent {
+		if one["code"] == nil {
+			t.Errorf("left out: %v", one)
+		}
+	}
+	if len(sent) != 40 || took > 5*time.Second {
+		t.Errorf("%d pupils in %s", len(sent), took)
 	}
 }

@@ -81,6 +81,7 @@ import {
   NotePencilIcon,
   NotebookIcon,
   PaperPlaneTiltIcon,
+  GlobeSimpleIcon,
   PresentationChartIcon,
   PulseIcon,
   PuzzlePieceIcon,
@@ -308,7 +309,8 @@ export type GroupKey =
   | "reports"
   | "graduation"
   | "bos-fund"
-  | "health-services";
+  | "health-services"
+  | "foundation-org";
 
 export const groupLabel: Record<GroupKey, () => string> = {
   "child-school": m.nav_child_school,
@@ -319,6 +321,7 @@ export const groupLabel: Record<GroupKey, () => string> = {
   graduation: m.nav_graduation,
   "bos-fund": m.nav_bos_fund,
   "health-services": m.nav_health_services,
+  "foundation-org": m.nav_organisation,
 };
 
 /** A permission resource, `module.resource` (spec 0005 BR-001): holding any of its actions opens the feature. */
@@ -390,6 +393,7 @@ export const itemOrder: Partial<Record<SystemKey, readonly string[]>> = {
     "/teller-desk/mine",
     "/class-savings/recap",
   ],
+  foundation: ["/foundation-org/institutions", "/foundation-org/admissions"],
 };
 
 /** The catalogue (prototype catalogue v3, specs 0005 and 0006): every section and its features, in sidebar order. */
@@ -2152,6 +2156,36 @@ export const sections: readonly Section[] = [
         ],
         flag: "admission.office",
         lenses: ["kelola", "pantau"],
+      },
+      {
+        key: "onward",
+        label: m.nav_onward,
+        icon: PaperPlaneTiltIcon,
+        route: "/admissions/onward",
+        permission: "admission.onward",
+        flag: "admission.central",
+        lenses: ["kelola", "pantau"],
+      },
+      {
+        key: "foundation-page",
+        label: m.nav_central_page,
+        icon: GlobeSimpleIcon,
+        route: "/admissions/foundation-page",
+        permission: "admission.central_page",
+        flag: "admission.central",
+        office: true,
+        lenses: ["kelola", "pantau"],
+      },
+      {
+        key: "all-schools",
+        label: m.nav_central_admissions,
+        icon: CalendarDotsIcon,
+        route: "/foundation-org/admissions",
+        permission: "admission.central",
+        flag: "admission.central",
+        office: true,
+        lenses: ["kelola", "pantau"],
+        place: { system: "foundation", group: "foundation-org" },
       },
       {
         key: "marketing",

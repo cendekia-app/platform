@@ -14,11 +14,11 @@ import { Facts } from "~/components/display/fact-list";
 import { Failure, FormDialog } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 import { admissionCode, followLink } from "~/lib/admission-paths";
+import { ownMoves, standingOf } from "~/lib/admission-standing";
 
 import { ownApplicationApi } from "../hooks/own-application-api";
 import { familyFacts } from "../model/family-facts";
 import { familyForm } from "../model/form";
-import { ownMoves, standingOf } from "../model/own-application";
 import { FamilyFields } from "./family-fields";
 import { PhotoList } from "./photo-list";
 import { PublicFailure, PublicPage } from "./public-page";

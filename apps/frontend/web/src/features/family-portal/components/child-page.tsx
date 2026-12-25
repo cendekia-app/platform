@@ -11,13 +11,14 @@ import { ChildHealth } from "./child-health";
 import { ChildLeave } from "./child-leave";
 import { ChildMemorisation } from "./child-memorisation";
 import { ChildMessages } from "./child-messages";
+import { ChildOnward } from "./child-onward";
 import { ChildPickup } from "./child-pickup";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildSavings } from "./child-savings";
 
 /**
  * What the school shows a guardian about one child, or a student about themself. Every part asks for itself, so one that
- * fails leaves the rest. Money, messages, leave, health and pickup stay with the guardian (0038 FR-007).
+ * fails leaves the rest. Money, messages, leave, health, pickup and the next school stay with the guardian (0038 FR-007).
  */
 export function ChildPage({ child }: { child: MyChild }) {
   return (
@@ -40,6 +41,7 @@ export function ChildPage({ child }: { child: MyChild }) {
         <>
           <ChildPickup child={child.id} />
           <ChildDiary child={child.id} />
+          <ChildOnward child={child.id} name={child.fullName} />
           <ChildLeave child={child.id} />
           <ChildMessages child={child.id} />
         </>

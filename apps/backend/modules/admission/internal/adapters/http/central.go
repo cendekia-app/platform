@@ -159,6 +159,11 @@ type (
 		Key
 		Body OnwardTarget
 	}
+	checkOnwardInput struct {
+		SchoolID   value.ID   `query:"schoolId" required:"true" format:"uuid" maxLength:"36" doc:"The other school."`
+		IntakeID   value.ID   `query:"intakeId" required:"true" format:"uuid" maxLength:"36" doc:"Its wave."`
+		StudentIDs []value.ID `query:"studentId,explode" required:"true" format:"uuid" maxLength:"36" minItems:"1" maxItems:"60" doc:"Pupils of the school."`
+	}
 	answerChildInput struct {
 		ID value.ID `path:"onwardId" format:"uuid" maxLength:"36" doc:"Application ID at the school of origin."`
 		Key
@@ -188,6 +193,9 @@ func (h Handler) centralContracts(c app.Contracts) {
 	app.Handle[struct{}, result[OnwardPupils]](c, "unit", "admission.onward.read", huma.Operation{
 		OperationID: "listOnwardApplications", Method: "GET", Path: "/onward-applications", Summary: "List the pupils who were sent onward", Description: "With where each application stands. The read is audited." + always + ", central-off.", Errors: []int{409},
 	}, h.listOnward)
+	app.Handle[checkOnwardInput, result[OnwardResults]](c, "unit", "admission.onward.read", huma.Operation{
+		OperationID: "checkOnwardPupils", Method: "GET", Path: "/onward-checks", Summary: "Check who can go on to a wave", Description: "Sends nobody. A pupil without a gap can go now; the result never has a code." + always + ", central-off, online-closed.", Errors: []int{409},
+	}, h.checkOnward)
 	app.Handle[sendOnwardInput, app.CreatedBody[OnwardResults]](c, "unit", "admission.onward.create", huma.Operation{
 		OperationID: "sendOnwardApplications", Method: "POST", Path: "/onward-applications", Summary: "Send pupils to a wave of another school", DefaultStatus: 201, RequestBody: body("The wave, the pupils and the consent."),
 		Description: "Each pupil stands on their own: one who cannot go is left out with the reason. The same request again returns new codes for the same applications." + always + ", central-off, online-closed.", Errors: []int{409},
@@ -298,13 +306,21 @@ func (h Handler) sendOnward(ctx context.Context, in *sendOnwardInput) (*app.Crea
 	b := in.Body
 	return created(answer(h, func(c *application.Central) ([]application.Departure, error) {
 		return c.Send(ctx, b.SchoolID, b.IntakeID, b.StudentIDs, b.Consent, in.Key.Key)
-	}, func(rows []application.Departure) OnwardResults {
-		out := OnwardResults{Items: make([]OnwardResult, len(rows))}
-		for n, r := range rows {
-			out.Items[n] = OnwardResult{StudentID: r.Student, Code: r.Code, Gap: string(r.Gap)}
-		}
-		return out
-	}))
+	}, onwardResults))
+}
+
+func (h Handler) checkOnward(ctx context.Context, in *checkOnwardInput) (*result[OnwardResults], error) {
+	return privately(answer(h, func(c *application.Central) ([]application.Departure, error) {
+		return c.Check(ctx, in.SchoolID, in.IntakeID, in.StudentIDs)
+	}, onwardResults))
+}
+
+func onwardResults(rows []application.Departure) OnwardResults {
+	out := OnwardResults{Items: make([]OnwardResult, len(rows))}
+	for n, r := range rows {
+		out.Items[n] = OnwardResult{StudentID: r.Student, Code: r.Code, Gap: string(r.Gap)}
+	}
+	return out
 }
 
 func (h Handler) childBody(c application.ChildOnward) OnwardChild {

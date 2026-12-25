@@ -78,6 +78,7 @@ func TestLiveStack(t *testing.T) {
 	seeder{t, api, idp}.feeRule(school)
 	seedClosing(t, d, api, idp, &school)
 	seedPreschool(t, d, api, idp, &school)
+	seedNextSchool(t, d, &school)
 	seedMadrasah(t, d, api, idp, &school)
 	seedDiniyah(t, d, api, idp, &school)
 	seedPesantren(t, d, api, idp, &school)

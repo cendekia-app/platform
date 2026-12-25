@@ -17,7 +17,7 @@ async function as(browser: Browser, role: Role, width: number) {
     press: (name: string | RegExp) =>
       main.getByRole("button", { name, exact: true }).first().click(),
     pick: async (label: string, option: string) => {
-      await dialog.getByRole("button", { name: label, exact: true }).click();
+      await dialog.getByRole("combobox", { name: label, exact: true }).click();
       await page.getByRole("option", { name: option, exact: true }).click();
     },
     /** Sends the open window and waits until the page took the answer. */

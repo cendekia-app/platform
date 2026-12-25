@@ -189,7 +189,13 @@ export function WavePage({
         />
       )}
       {asking === "edit" && (
-        <IntakeSheet unit={unit} wave={data} onSaved={done(m.adm_saved())} onClose={close} />
+        <IntakeSheet
+          central={can.central}
+          unit={unit}
+          wave={data}
+          onSaved={done(m.adm_saved())}
+          onClose={close}
+        />
       )}
       {asking === "register" && (
         <RegisterSheet unit={unit} wave={data} onSaved={() => refresh()} onClose={close} />

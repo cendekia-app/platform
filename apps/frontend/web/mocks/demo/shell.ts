@@ -177,7 +177,7 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "notify.delivery.retry",
             "notify.notification.update",
           ]
-        : []),
+        : ["admission.central.read"]),
     ].map((key) => ({
       key,
       relation: "all",
@@ -346,6 +346,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "roster.rollover", enabled: true },
           { key: "finance.payout", enabled: true },
           { key: "admission.office", enabled: true },
+          { key: "admission.central", enabled: true },
           { key: "grading.report_cards", enabled: true },
           { key: "communication.announcements", enabled: true },
           { key: "people.cards", enabled: true },

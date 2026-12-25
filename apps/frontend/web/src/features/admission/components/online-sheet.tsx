@@ -158,6 +158,7 @@ function Details({ unit, form }: { unit: string; form: OnlineForm }) {
             value: <Badge tone={state.tone}>{state.label()}</Badge>,
           },
           { label: m.online_sent_at(), value: formatDateTime(new Date(form.sentAt), { timeZone }) },
+          ...(form.fromSchool ? [{ label: m.online_from(), value: form.fromSchool }] : []),
           ...(form.reason ? [{ label: m.online_told_family(), value: form.reason }] : []),
           ...familyFacts(form),
         ]}

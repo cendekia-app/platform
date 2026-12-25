@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -299,47 +300,96 @@ func (c *Central) Send(ctx context.Context, school, intake value.ID, students []
 	return c.send(ctx, sender{d.Origin{Unit: unit, Name: name}, nil, &by.Account, key}, school, intake, slices.Compact(students), consent)
 }
 
+// Check says who of the pupils could go to a wave now, and sends nobody (0057/UX-001). A pupil on the way there cannot go again.
+func (c *Central) Check(ctx context.Context, school, intake value.ID, students []value.ID) ([]Departure, error) {
+	_, unit, err := c.staff(ctx)
+	if err != nil {
+		return nil, err
+	}
+	from := sender{origin: d.Origin{Unit: unit}}
+	class, err := c.class(ctx, from, school, intake, students)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Departure, 0, len(students))
+	for _, student := range students {
+		_, _, gap := class.ready(from, student, c.Office.Clock.Now(), c.Office.today())
+		out = append(out, Departure{Student: student, Gap: gap})
+	}
+	return out, nil
+}
+
 func (c *Central) send(ctx context.Context, from sender, school, intake value.ID, students []value.ID, consent bool) ([]Departure, error) {
 	if !consent {
 		return nil, &d.FieldError{Field: "body.consent", Message: "Wali harus setuju dulu"}
 	}
-	wave, room, err := c.wave(ctx, from.origin.Unit, school, intake)
+	class, err := c.class(ctx, from, school, intake, students)
 	if err != nil {
 		return nil, err
 	}
-	guardian := value.ID{}
-	if from.guardian != nil {
-		guardian = *from.guardian
-	}
-	// The details of the pupil are read in the pupil's own school, for a submission and never for an answer.
-	home := ctx
-	if from.guardian != nil {
-		home = inSchool(ctx, from.origin.Unit)
-	}
-	leavers, err := c.Pupils.Leavers(home, students, guardian)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := c.onwards(ctx, students...)
-	if err != nil {
-		return nil, err
-	}
-	earlier, err := c.trips(ctx, from.origin.Unit, slices.DeleteFunc(rows, func(o d.Onward) bool { return o.Intake != intake }))
-	if err != nil {
-		return nil, err
-	}
-	if len(students) > room {
+	if len(students) > class.room {
 		return nil, d.ErrOnlineClosed
 	}
 	out := make([]Departure, 0, len(students))
 	for _, student := range students {
-		one, err := c.depart(ctx, from, wave, student, leavers[student], earlier)
+		one, err := c.depart(ctx, from, class, student)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, one)
 	}
 	return out, nil
+}
+
+// class is everything that decides which of its pupils may go to one wave.
+type class struct {
+	wave    NextWave
+	room    int // submissions that still fit
+	leavers map[value.ID]Leaver
+	earlier []Trip // to the same wave
+}
+
+func (c *Central) class(ctx context.Context, from sender, school, intake value.ID, students []value.ID) (class, error) {
+	var out class
+	var err error
+	if out.wave, out.room, err = c.wave(ctx, from.origin.Unit, school, intake); err != nil {
+		return out, err
+	}
+	guardian := value.ID{}
+	// The details of the pupil are read in the pupil's own school, for a submission and never for an answer.
+	home := ctx
+	if from.guardian != nil {
+		guardian, home = *from.guardian, inSchool(ctx, from.origin.Unit)
+	}
+	if out.leavers, err = c.Pupils.Leavers(home, students, guardian); err != nil {
+		return out, err
+	}
+	rows, err := c.onwards(ctx, students...)
+	if err != nil {
+		return out, err
+	}
+	out.earlier, err = c.trips(ctx, from.origin.Unit, slices.DeleteFunc(rows, func(o d.Onward) bool { return o.Intake != intake }))
+	return out, err
+}
+
+// ready fills the submission of one pupil and counts the attempt, or says why the pupil cannot go.
+func (k class) ready(from sender, student value.ID, now time.Time, today value.Date) (d.Submission, int32, d.Gap) {
+	s := d.Submission{ID: value.NewID(), State: d.SubmissionWaiting, Intake: k.wave.Intake.ID, ConsentAt: now, SentAt: now, Version: 1, From: &from.origin}
+	attempt := int32(1)
+	for _, t := range k.earlier {
+		if t.Student != student || t.Attempt < attempt {
+			continue
+		}
+		attempt = t.Attempt
+		if t.Standing.Again() {
+			attempt++
+		} else if from.key == "" || t.Key != from.key {
+			return s, attempt, d.GapSent
+		}
+	}
+	who := k.leavers[student]
+	who.Child.From = from.origin.Name
+	return s, attempt, gapOf(who, &s, today)
 }
 
 // wave finds an open wave of a school beside the origin and how many submissions still fit.
@@ -372,28 +422,11 @@ func (c *Central) wave(ctx context.Context, origin, school, intake value.ID) (Ne
 }
 
 // depart sends one pupil. The request is the same for the same pupil, wave and attempt, so a repeat never makes a second form.
-func (c *Central) depart(ctx context.Context, from sender, wave NextWave, student value.ID, who Leaver, earlier []Trip) (Departure, error) {
-	out := Departure{Student: student}
-	attempt := int32(1)
-	for _, t := range earlier {
-		if t.Student != student {
-			continue
-		}
-		if t.Attempt >= attempt {
-			attempt = t.Attempt
-			switch {
-			case t.Standing.Again():
-				attempt++
-			case t.Key != from.key:
-				out.Gap = d.GapSent
-				return out, nil
-			}
-		}
-	}
-	now := c.Office.Clock.Now()
-	s := d.Submission{ID: value.NewID(), State: d.SubmissionWaiting, Intake: wave.Intake.ID, ConsentAt: now, SentAt: now, Version: 1, From: &from.origin}
-	who.Child.From = from.origin.Name
-	if out.Gap = gapOf(who, &s, c.Office.today()); out.Gap != d.NoGap {
+func (c *Central) depart(ctx context.Context, from sender, k class, student value.ID) (Departure, error) {
+	out, wave, now := Departure{Student: student}, k.wave, c.Office.Clock.Now()
+	s, attempt, gap := k.ready(from, student, now, c.Office.today())
+	if gap != d.NoGap {
+		out.Gap = gap
 		return out, nil
 	}
 	school := wave.School.ID

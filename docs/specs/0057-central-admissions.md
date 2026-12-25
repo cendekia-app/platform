@@ -86,6 +86,7 @@ Base `/api/v1/admission`.
 | `showCentralPage`         | `GET /central-pages/{address}`                       | public     | `admission.portal.read`         |
 | `listOnwardWaves`         | `GET /onward-waves`                                  | unit       | `admission.onward.read`         |
 | `listOnwardApplications`  | `GET /onward-applications`                           | unit       | `admission.onward.read`         |
+| `checkOnwardPupils`       | `GET /onward-checks`                                 | unit       | `admission.onward.read`         |
 | `sendOnwardApplications`  | `POST /onward-applications`                          | unit       | `admission.onward.create`       |
 | `getChildOnward`          | `GET /family/onward-applications`                    | child      | `admission.onward.read`         |
 | `sendChildOnward`         | `POST /family/onward-applications`                   | child      | `admission.onward.create`       |

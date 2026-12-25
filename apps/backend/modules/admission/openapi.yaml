@@ -5599,6 +5599,142 @@ paths:
         - admission
       x-permission: admission.onward.create
       x-scope: unit
+  /onward-checks:
+    get:
+      description: "Sends nobody. A pupil without a gap can go now; the result never has a code. Problems: admission-off, admission-no-staff-record, admission-unavailable, central-off, online-closed."
+      operationId: checkOnwardPupils
+      parameters:
+        - description: The other school.
+          explode: false
+          in: query
+          name: schoolId
+          required: true
+          schema:
+            description: The other school.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Its wave.
+          explode: false
+          in: query
+          name: intakeId
+          required: true
+          schema:
+            description: Its wave.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Pupils of the school.
+          explode: true
+          in: query
+          name: studentId
+          required: true
+          schema:
+            description: Pupils of the school.
+            items:
+              format: uuid
+              maxLength: 36
+              type: string
+            maxItems: 60
+            minItems: 1
+            type: array
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnwardResults"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Applicants' data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Check who can go on to a wave
+      tags:
+        - admission
+      x-permission: admission.onward.read
+      x-scope: unit
   /onward-waves:
     get:
       description: "Of the other schools of the foundation that take applications today. Problems: admission-off, admission-no-staff-record, admission-unavailable, central-off."

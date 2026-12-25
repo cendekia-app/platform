@@ -26,6 +26,8 @@ export type Access = {
   online: boolean;
   /** Open or close the public page. */
   page: boolean;
+  /** The schools of the foundation take in each other's pupils (spec 0057). */
+  central: boolean;
 };
 
 type Label = { label: () => string; tone: BadgeTone };
@@ -37,7 +39,10 @@ const waveStates: Record<IntakeStatus, Label> = {
 };
 
 /** An open wave before its first day or after its last takes nobody, so it does not say "Dibuka". */
-export function waveState(wave: Intake, today: string): Label {
+export function waveState(
+  wave: Pick<Intake, "status" | "opensOn" | "takesApplicants">,
+  today: string,
+): Label {
   if (wave.status !== "open" || wave.takesApplicants) return waveStates[wave.status];
   return today < wave.opensOn
     ? { label: m.adm_wave_soon, tone: "info" }
