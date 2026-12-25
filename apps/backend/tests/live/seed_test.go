@@ -32,6 +32,8 @@ type seededStudent struct {
 	Guardian  string   `json:"guardian"`
 	ID        value.ID `json:"studentId"`
 	AccountID value.ID `json:"accountId"`
+	guardian  string   // guardian ID
+	authority string   // the guardian's verified authority
 }
 
 type school struct {
@@ -70,7 +72,9 @@ func (s seeder) call(method string, account, unit value.ID, path, body string, h
 	s.t.Helper()
 	req := httptest.NewRequestWithContext(s.t.Context(), method, "/api/v1"+path, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+s.idp.token(s.t, account))
-	req.Header.Set(tenancy.Header, unit.String())
+	if unit != (value.ID{}) { // console staff act on no unit
+		req.Header.Set(tenancy.Header, unit.String())
+	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Idempotency-Key", value.NewID().String())
 	for i := 0; i+1 < len(headers); i += 2 {
@@ -155,7 +159,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)
 		}
-		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true)", unit)
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true)", unit)
 	}
 	if now.Year() > start {
 		semesterStart = from(start+1, time.January, 1)
@@ -213,6 +217,8 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 	console := account("console", "console", nil, nil)
 	staffOfCendekia := &pgx.Batch{}
 	staffOfCendekia.Queue("INSERT INTO access.console_member(account_id,created_by) VALUES($1,$1)", console)
+	checker := account("console_checker", "console", nil, nil)
+	staffOfCendekia.Queue("INSERT INTO access.console_member(account_id,created_by) VALUES($1,$2)", checker, console)
 	ownerExec(t, d, staffOfCendekia)
 
 	// 4A is the homeroom teacher's class. 4B and 7A (the second unit) have teachers who do not sign in.
@@ -251,17 +257,18 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			proof.Queue("INSERT INTO people.guardian_evidence(id,unit_id) VALUES($1,$2)", evidence, unit)
 			ownerExec(t, d, proof)
 			link := linked["links"].([]any)[0].(map[string]any)
-			s.call(http.MethodPatch, operator, unit, fmt.Sprintf("/people/guardian-links/%s", link["id"]),
+			verified := s.call(http.MethodPatch, operator, unit, fmt.Sprintf("/people/guardian-links/%s", link["id"]),
 				fmt.Sprintf(`{"authority":{"basis":"parental_authority","evidenceRef":%q,"validFrom":%q}}`, evidence, from(start, time.July, 1)),
 				"If-Match", fmt.Sprintf(`"%v"`, link["version"]))
 			s.post(operator, unit, "/people/guardians/"+guardian+"/pin", fmt.Sprintf(`{"pin":%q,"pinConfirmation":%q}`, guardianPIN, guardianPIN))
-			entry := seededStudent{Name: names[0], Guardian: names[1], ID: student}
+			entry := seededStudent{Name: names[0], Guardian: names[1], ID: student, guardian: guardian, authority: fmt.Sprint(verified["authorityId"])}
 			out.students[c.name] = append(out.students[c.name], entry)
 		}
 	}
 	s.openAccounts(out)
 	s.openingBalances(out)
 	s.schoolWeek(out)
+	s.feeConsent(out)
 	return out
 }
 

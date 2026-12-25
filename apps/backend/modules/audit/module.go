@@ -110,11 +110,13 @@ type service struct {
 // fields remain redacted by default (0009 FR-005).
 func NewService(pool *pgxpool.Pool) Service {
 	fields := map[string][]string{
-		"org.institution.create":   {"foundationId"},
-		"org.unit.create":          {"institutionId", "level", "npsn", "nsm"},
-		"org.unit.move":            {"institutionId"},
-		"org.unit.update":          {"timeZone", "level", "npsn", "nsm"},
-		"org.unit_identity.update": {"npsn", "nsm"},
+		"org.institution.create":    {"foundationId"},
+		"org.unit.create":           {"institutionId", "level", "npsn", "nsm"},
+		"org.unit.move":             {"institutionId"},
+		"org.fee_authority.propose": {"authorityId", "revision", "status", "ownership", "allowedFeeKinds", "validFrom", "validThrough"},
+		"org.fee_authority.decide":  {"authorityId", "revision", "status", "ownership", "allowedFeeKinds", "validFrom", "validThrough"},
+		"org.unit.update":           {"timeZone", "level", "npsn", "nsm"},
+		"org.unit_identity.update":  {"npsn", "nsm"},
 		"billing.activation_record.create": {
 			"id", "unitId", "foundationId", "activatedOn", "studentsSubmitted", "studentsRecorded",
 			"classGroupsSubmitted", "classGroupsRecorded", "studentCompleteness", "classGroupCompleteness",
@@ -337,13 +339,13 @@ func (a officialAudit) RecordStructure(ctx context.Context, tx pgx.Tx, action st
 		entry.TargetType = "org.foundation"
 	case "org.institution.create", "org.institution.update":
 		entry.TargetType = "org.institution"
-	case "org.unit.create", "org.unit.update", "org.unit.move", "org.unit_identity.update":
+	case "org.unit.create", "org.unit.update", "org.unit.move", "org.unit_identity.update", "org.fee_authority.propose", "org.fee_authority.decide":
 		entry.TargetType = "org.unit"
 		entry.Unit = &id
 	default:
 		return fmt.Errorf("unknown structure action %q", action)
 	}
-	return a.recordFields(ctx, tx, entry, before, after, []string{"foundationId", "institutionId", "name", "level", "npsn", "nsm", "regency"})
+	return a.recordFields(ctx, tx, entry, before, after, []string{"foundationId", "institutionId", "name", "level", "npsn", "nsm", "regency", "authorityId", "revision", "status", "ownership", "allowedFeeKinds", "validFrom", "validThrough"})
 }
 
 type exportOptions struct {

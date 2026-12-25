@@ -17,6 +17,32 @@ type ConsoleIdempotency struct {
 	CreatedAt   pgtype.Timestamptz
 }
 
+type FeeAuthority struct {
+	ID              uuid.UUID
+	UnitID          uuid.UUID
+	Revision        int32
+	Ownership       string
+	EducationStream string
+	AllowedFeeKinds []string
+	AcceptVoluntary bool
+	ReliefApproved  bool
+	CustodyApproved bool
+	OpeningApproved bool
+	ValidFrom       pgtype.Date
+	ValidThrough    pgtype.Date
+	Issuer          string
+	DecreeNumber    string
+	DecreedOn       pgtype.Date
+	Jurisdiction    string
+	Status          string
+	ProposedBy      uuid.UUID
+	ProposedAt      pgtype.Timestamptz
+	DecidedBy       pgtype.UUID
+	DecidedAt       pgtype.Timestamptz
+	DecisionNote    pgtype.Text
+	Version         int32
+}
+
 type Foundation struct {
 	ID        uuid.UUID
 	Name      string

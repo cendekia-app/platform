@@ -247,3 +247,13 @@ func scanMovement(id AccountID, kind Kind) pgx.RowToFunc[Movement] {
 		return m, nil
 	}
 }
+
+// FeeReceivables reads the unit control total in the caller's report snapshot.
+func (b *Book) FeeReceivables(ctx context.Context, tx pgx.Tx, on value.Date) (value.Rupiah, error) {
+	var total value.Rupiah
+	err := tx.QueryRow(ctx, `SELECT coalesce(sum(p.amount),0)::bigint FROM ledger_posting p JOIN ledger_account a ON a.id=p.account_id WHERE a.kind=$1 AND p.posted_on<=$2`, string(KindFeeReceivable), on).Scan(&total)
+	if err != nil {
+		return 0, fmt.Errorf("fee receivables: %w", err)
+	}
+	return total, nil
+}

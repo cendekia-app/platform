@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -62,6 +63,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		func(d *postgres.Directory) TransferDirectory { return d },
 		func(d *postgres.Directory) Jurisdiction { return &service{d} },
 		func(d *postgres.Directory) Service { return &service{d} },
+		func() FeeAuthorityReader { return feeAuthority{} },
 		fx.Annotate(newConsole, fx.As(new(Console))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleOwnership))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleTargets))),
@@ -94,7 +96,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 						return fmt.Errorf("encode appointment event: %w", err)
 					}
 					return event.Publish(ctx, tx, Name, event.Event{ID: value.NewID(), Name: OfficialAppointed, UnitID: unit, OccurredAt: d.Clock.Now(), Payload: data})
-				}}, structure(d, in.Structure))
+				}}, structure(d, in.Structure, in.Flags))
 			},
 		}
 	}),
@@ -103,7 +105,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 )
 
 // structure is nil without an auditor: a console write that cannot be audited is not offered.
-func structure(d *postgres.Directory, auditor StructureAuditor) http.StructureStore {
+func structure(d *postgres.Directory, auditor StructureAuditor, flags *flag.Store) http.StructureStore {
 	if auditor == nil {
 		return nil
 	}
@@ -116,6 +118,12 @@ func structure(d *postgres.Directory, auditor StructureAuditor) http.StructureSt
 	}
 	return postgres.Structure{
 		Pool: d.ConsolePool(), Clock: d.Clock, Audit: auditor,
+		Approvals: func(ctx context.Context, unit value.ID) (bool, error) {
+			if flags == nil {
+				return false, nil
+			}
+			return flags.Enabled(ctx, "org.fee_authority_approval", unit, false)
+		},
 		Created: func(ctx context.Context, tx pgx.Tx, u domain.Summary) error {
 			return publish(ctx, tx, UnitCreated, u.ID, UnitCreatedV1{UnitID: u.ID, InstitutionID: u.InstitutionID, FoundationID: u.FoundationID, Level: u.Level})
 		},
@@ -126,6 +134,20 @@ func structure(d *postgres.Directory, auditor StructureAuditor) http.StructureSt
 			return publish(ctx, tx, UnitIdentityChanged, unit, UnitIdentityChangedV1{UnitID: unit, ChangedFields: fields})
 		},
 	}
+}
+
+// feeAuthority reads the rule in force inside the caller's transaction.
+type feeAuthority struct{}
+
+func (feeAuthority) FeeAuthority(ctx context.Context, tx pgx.Tx, on value.Date) (FeeAuthority, error) {
+	r, err := postgres.CurrentFeeAuthority(ctx, tx, on)
+	if err != nil {
+		return FeeAuthority{}, err
+	}
+	return FeeAuthority{
+		Ownership: r.Ownership, EducationStream: r.Stream, AllowedFeeKinds: r.Kinds, AcceptVoluntary: r.Voluntary, ReliefApproved: r.Relief,
+		CustodyApproved: r.Custody, OpeningApproved: r.Opening, ValidFrom: r.From, ValidThrough: r.Through, AuthorityRecordID: r.ID, Revision: r.Revision,
+	}, nil
 }
 
 type consoleService struct{ app *application.Console }
@@ -269,6 +291,7 @@ func (s *service) Regency(ctx context.Context, unit UnitID) (string, error) {
 type accessIn struct {
 	fx.In
 	Log          *slog.Logger       `optional:"true"`
+	Flags        *flag.Store        `optional:"true"`
 	Preview      LetterheadRenderer `optional:"true"`
 	Logos        LogoStore          `optional:"true"`
 	ProfileAudit ProfileAuditor     `optional:"true"`

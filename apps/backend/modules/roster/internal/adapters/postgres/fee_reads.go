@@ -1,0 +1,133 @@
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
+)
+
+// holdRoster keeps years and placements still until a writing transaction ends. A read takes no lock.
+func holdRoster(ctx context.Context, tx pgx.Tx) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || scope.Unit == (value.ID{}) {
+		return tenancy.ErrForbidden
+	}
+	if !scope.Write {
+		return nil
+	}
+	return lockGroups(ctx, New(tx), scope.Unit)
+}
+
+// FeeYear reads a school year and its semesters in the caller's transaction.
+func FeeYear(ctx context.Context, tx pgx.Tx, year value.ID) (application.FeeYear, error) {
+	out := application.FeeYear{ID: year}
+	if err := holdRoster(ctx, tx); err != nil {
+		return out, err
+	}
+	err := tx.QueryRow(ctx, `SELECT name,starts_on,ends_on,status,version FROM roster.school_year WHERE id=$1 AND unit_id=tenancy.current_unit()`, year).
+		Scan(&out.Name, &out.StartsOn, &out.EndsOn, &out.Status, &out.Revision)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, domain.ErrNotFound
+	}
+	if err != nil {
+		return out, fmt.Errorf("read fee year: %w", err)
+	}
+	rows, err := tx.Query(ctx, `SELECT starts_on,ends_on FROM roster.semester WHERE school_year_id=$1 AND unit_id=tenancy.current_unit() ORDER BY number`, year)
+	if err != nil {
+		return out, fmt.Errorf("read fee semesters: %w", err)
+	}
+	out.Semesters, err = pgx.CollectRows(rows, pgx.RowToStructByPos[application.FeeSemester])
+	if err != nil {
+		return out, fmt.Errorf("read fee semesters: %w", err)
+	}
+	return out, nil
+}
+
+// A placement that only the semester's end closed still holds through the break, until the next semester starts. An exit, a
+// move or a semester that began without the student ends it. The first year a unit records says nothing about who is new:
+// everyone in it arrives in the system together, so their admission year stays unknown.
+const feePlacement = `WITH spans AS (
+ SELECT p.class_group_id,p.effective_from,p.through_day,p.revision,s.number,s.ends_on
+ FROM roster.placement_span p JOIN roster.semester s ON (s.unit_id,s.id)=(p.unit_id,p.semester_id)
+ WHERE p.unit_id=tenancy.current_unit() AND p.student_id=$2 AND s.school_year_id=$1 AND p.through_day>=p.effective_from
+), latest AS (
+ SELECT * FROM spans WHERE effective_from<=$3 ORDER BY number DESC,effective_from DESC,revision DESC LIMIT 1
+), years AS (
+ SELECT y.id,y.starts_on,bool_or(e.student_id=$2) AS here
+ FROM roster.enrolment e JOIN roster.semester s ON (s.unit_id,s.id)=(e.unit_id,e.semester_id)
+ JOIN roster.school_year y ON (y.unit_id,y.id)=(s.unit_id,s.school_year_id)
+ WHERE e.unit_id=tenancy.current_unit() AND e.end_reason IS DISTINCT FROM 'entered_in_error' GROUP BY y.id,y.starts_on
+), admission AS (
+ SELECT id,id=(SELECT id FROM years ORDER BY starts_on LIMIT 1) AS unknown FROM years WHERE here ORDER BY starts_on LIMIT 1
+)
+SELECT EXISTS(SELECT FROM years WHERE here),
+ coalesce(l.through_day>=$3 OR (l.through_day=l.ends_on AND $3<=y.ends_on AND NOT EXISTS(
+  SELECT FROM roster.semester n WHERE n.unit_id=y.unit_id AND n.school_year_id=y.id AND n.number>l.number AND n.starts_on<=$3)),false),
+ g.grade_level_id,coalesce(g.name,''),coalesce(l.revision,0),(SELECT min(effective_from) FROM spans),
+ a.id,coalesce(a.unknown,true)
+FROM roster.school_year y LEFT JOIN latest l ON true
+LEFT JOIN roster.class_group g ON g.unit_id=y.unit_id AND g.id=l.class_group_id
+LEFT JOIN admission a ON true
+WHERE y.unit_id=tenancy.current_unit() AND y.id=$1`
+
+// FeePlacement reads where one student stands in a school year on a day.
+func FeePlacement(ctx context.Context, tx pgx.Tx, year, student value.ID, on value.Date) (application.FeePlacement, error) {
+	var out application.FeePlacement
+	if err := holdRoster(ctx, tx); err != nil {
+		return out, err
+	}
+	var known, unknown bool
+	var grade, admission *value.ID
+	var from *value.Date
+	err := tx.QueryRow(ctx, feePlacement, year, student, on).Scan(&known, &out.Active, &grade, &out.ClassGroupName, &out.Revision, &from, &admission, &unknown)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && !known {
+		return out, domain.ErrNotFound
+	}
+	if err != nil {
+		return out, fmt.Errorf("read fee placement: %w", err)
+	}
+	if grade != nil {
+		out.GradeLevelID = *grade
+	}
+	if from != nil {
+		out.EnrolledOn = *from
+	}
+	out.Admission = "unknown"
+	switch {
+	case admission == nil || unknown && *admission == year:
+	case *admission == year:
+		out.Admission, out.AdmissionYearID = "first_admission", *admission
+	default:
+		out.Admission = "returning"
+		if !unknown {
+			out.AdmissionYearID = *admission
+		}
+	}
+	return out, nil
+}
+
+// FeeCandidates lists the students placed at any time in a school year, in the given classes or in all of them, by ID.
+func FeeCandidates(ctx context.Context, tx pgx.Tx, year value.ID, classes []value.ID, limit int32) ([]value.ID, error) {
+	if err := holdRoster(ctx, tx); err != nil {
+		return nil, err
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT p.student_id FROM roster.placement_span p
+ JOIN roster.semester s ON (s.unit_id,s.id)=(p.unit_id,p.semester_id)
+ WHERE p.unit_id=tenancy.current_unit() AND s.school_year_id=$1 AND p.through_day>=p.effective_from
+ AND (cardinality($2::uuid[])=0 OR p.class_group_id=ANY($2)) ORDER BY p.student_id LIMIT $3`, year, append([]value.ID{}, classes...), limit)
+	if err != nil {
+		return nil, fmt.Errorf("list fee candidates: %w", err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[value.ID])
+	if err != nil {
+		return nil, fmt.Errorf("list fee candidates: %w", err)
+	}
+	return out, nil
+}

@@ -1,0 +1,272 @@
+package http
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	nethttp "net/http"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+)
+
+func feeOperation[I, O any](h *Savings, c app.Contracts, permission string, op huma.Operation) {
+	if h.Fees == nil {
+		app.Stub[I, result[O]](c, "unit", permission, op)
+		return
+	}
+	app.Handle[I, result[O]](c, "unit", permission, op, func(ctx context.Context, in *I) (*result[O], error) {
+		if err := h.Fees.Authorize(ctx, permission, op.Method != nethttp.MethodGet); err != nil {
+			return nil, feeProblem(err)
+		}
+		if strings.HasPrefix(permission, "finance.fee_opening_arrear.") {
+			return nil, feeProblem(application.FeeCustodyUnavailable)
+		}
+		cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == nethttp.MethodGet}
+		if !bindFee(&cmd, in) {
+			return nil, feeProblem(application.FeeInvalid)
+		}
+		raw, e := h.Fees.Execute(ctx, cmd)
+		if e != nil {
+			return nil, feeProblem(e)
+		}
+		var response result[O]
+		if e = json.Unmarshal(raw, &response.Body); e != nil {
+			return nil, feeProblem(e)
+		}
+		return &response, nil
+	})
+}
+
+func feeProblem(err error) error {
+	var code application.FeeError
+	if !errors.As(err, &code) {
+		code = application.FeeDependency
+	}
+	p, ok := feeProblems[code]
+	if !ok {
+		p.status = 503
+		p.title = "Perubahan belum tersimpan. Coba lagi"
+	}
+	return &app.ProblemDetails{Type: "https://cendekia.app/problems/" + string(code), Status: p.status, Title: p.title}
+}
+
+var feeProblems = map[application.FeeError]struct {
+	status int
+	title  string
+}{
+	application.FeeAllocationInvalid:  {422, "Periksa jumlah pembayaran dan sisa tagihan"},
+	"bank-credit-duplicate":           {409, "Transfer ini sudah tercatat"},
+	"bank-credit-unverified":          {422, "Pastikan dana sudah masuk ke rekening sekolah"},
+	"session-reversal-required":       {409, "Pembayaran beberapa anak harus dibatalkan satu sesi"},
+	"preview-stale":                   {409, "Data sudah berubah. Muat ulang halaman"},
+	application.FeeConflict:           {409, "Data sudah berubah. Muat ulang halaman"},
+	"idempotency-conflict":            {409, "Data sudah berubah. Muat ulang halaman"},
+	"plan-scope-overlap":              {409, "Data sudah berubah. Muat ulang halaman"},
+	application.FeeVersion:            {412, "Data sudah berubah. Muat ulang halaman"},
+	application.FeeInvalid:            {422, "Periksa tahun ajaran, periode, dan tanggal"},
+	application.FeeMaker:              {422, "Persetujuan harus dilakukan petugas lain"},
+	"child-processing-refused":        {422, "Dasar pencatatan data murid belum terverifikasi"},
+	application.FeeNotFound:           {404, "Data tidak ditemukan"},
+	"module-not-active":               {403, "Modul keuangan belum aktif"},
+	"module-read-only":                {403, "Tagihan hanya dapat dilihat saat ini"},
+	application.FeeReadOnly:           {403, "Tagihan hanya dapat dilihat saat ini"},
+	application.FeeForbidden:          {403, "Anda tidak punya akses"},
+	application.FeeUnauthorised:       {422, "Unit ini belum diizinkan memungut biaya tersebut"},
+	application.FeeHandoverOpen:       {409, "Setoran sebelumnya belum selesai dihitung"},
+	application.FeeCashEmpty:          {422, "Belum ada uang tunai untuk disetor"},
+	application.FeeCustodyUnavailable: {409, "Kas atau rekening tujuan tidak tersedia"},
+}
+
+func bindFee(cmd *application.FeeCommand, input any) bool {
+	return bindPlan(cmd, input) || bindBill(cmd, input) || bindCollection(cmd, input) || bindReceipt(cmd, input) || bindCash(cmd, input)
+}
+func bindCash(cmd *application.FeeCommand, input any) bool {
+	switch v := input.(type) {
+	case *listFeeCashInput:
+	case *listFeeHandoversInput:
+		cmd.Input = v.FeeHandoverQuery
+	case *listFeeDepositsInput:
+		cmd.Input = v.FeeDepositQuery
+	case *submitFeeHandoverInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *countFeeHandoverInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.FeeHandoverID
+		cmd.Input = v.Body
+	case *resolveFeeHandoverInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.FeeHandoverID
+		cmd.Input = v.Body
+	case *recordFeeDepositInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	default:
+		return false
+	}
+	return true
+}
+func bindPlan(cmd *application.FeeCommand, input any) bool {
+	switch v := input.(type) {
+	case *listFeePlansInput:
+		cmd.Input = v.FeePlanQuery
+	case *createFeePlanInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *updateFeePlanInput:
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.FeePlanID
+		cmd.Input = v.Body
+	case *publishFeePlanInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.FeePlanID
+		cmd.Input = v.Body
+	case *archiveFeePlanInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.FeePlanID
+		cmd.Input = v.Body
+	case *listFeeReliefsInput:
+		cmd.Input = v.FeeReliefQuery
+	case *proposeFeeReliefInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *decideFeeReliefInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.FeeReliefID
+		cmd.Input = v.Body
+	case *proposeFeeReliefRevocationInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.FeeReliefID
+		cmd.Input = v.Body
+	case *decideFeeReliefRevocationInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.FeeReliefID
+		cmd.Input = v.Body
+	default:
+		return false
+	}
+	return true
+}
+func bindBill(cmd *application.FeeCommand, input any) bool {
+	switch v := input.(type) {
+	case *previewFeeBillRunInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *issueFeeBillRunInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *getFeeBillRunInput:
+		cmd.Target = v.BillRunID
+	case *resumeFeeBillRunInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.BillRunID
+		cmd.Input = v.Body
+	case *issueEarlyFeeInvoicesInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *previewOpeningArrearsInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *listOpeningArrearBatchesInput:
+		cmd.Input = v.FeeOpeningBatchQuery
+	case *proposeOpeningArrearsInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *decideOpeningArrearsInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.BatchID
+		cmd.Input = v.Body
+	default:
+		return false
+	}
+	return true
+}
+func bindCollection(cmd *application.FeeCommand, input any) bool {
+	switch v := input.(type) {
+	case *listFeeInvoicesInput:
+		cmd.Input = v.FeeInvoiceQuery
+	case *getFeeInvoiceInput:
+		cmd.Target = v.FeeInvoiceID
+	case *listFeePaymentsInput:
+		cmd.Input = v.FeePaymentQuery
+	case *recordFeePaymentInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *recordFeePaymentSessionInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *recordFeeContributionInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *listFeeCorrectionsInput:
+		cmd.Input = v.FeeCorrectionQuery
+	case *proposeFeeCorrectionInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Input = v.Body
+	case *decideFeeCorrectionInput:
+		cmd.Key = v.IdempotencyKey
+		cmd.Version = cashVersion(v.IfMatch)
+		cmd.Target = v.FeeCorrectionID
+		cmd.Input = v.Body
+	default:
+		return false
+	}
+	return true
+}
+func bindReceipt(cmd *application.FeeCommand, input any) bool {
+	switch v := input.(type) {
+	case *listFeeReceiptsInput:
+		cmd.Input = v.FeeReceiptQuery
+	case *getFeeReceiptInput:
+		cmd.Target = v.FeeReceiptID
+	case *getFeeAgingInput:
+		cmd.Input = v.FeeAgingQuery
+	case *getFeeMonthlySummaryInput:
+		cmd.Input = v.FeeMonthlySummaryQuery
+	case *listGuardianFeeInvoicesInput:
+		cmd.Input = v.GuardianFeeQuery
+	case *listGuardianFeeReceiptsInput:
+		cmd.Input = v.GuardianFeeQuery
+	case *getGuardianFeeReceiptInput:
+		cmd.Target = v.FeeReceiptID
+	default:
+		return false
+	}
+	return true
+}
+func registerFeeReceipt(h *Savings, c app.Contracts, permission string, op huma.Operation) {
+	if h.Fees == nil {
+		app.Stub[getFeeReceiptInput, result[FeeReceipt]](c, "unit", permission, op)
+		return
+	}
+	app.Handle[getFeeReceiptInput, pdfOutput](c, "unit", permission, op, func(ctx context.Context, in *getFeeReceiptInput) (*pdfOutput, error) {
+		if e := h.Fees.Authorize(ctx, permission, false); e != nil {
+			return nil, feeProblem(e)
+		}
+		raw, e := h.Fees.Execute(ctx, application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: true, Target: in.FeeReceiptID})
+		if e != nil {
+			return nil, feeProblem(e)
+		}
+		if in.Accept == pdfType {
+			var r FeeReceipt
+			if e = json.Unmarshal(raw, &r); e != nil {
+				return nil, feeProblem(e)
+			}
+			return reportDocument(pdfType, application.FeePDF(r)), nil
+		}
+		return reportDocument("application/json", raw), nil
+	})
+}

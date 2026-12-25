@@ -31,7 +31,19 @@
     ],
     "targets": {
       "gen": {
+        "dependsOn": [
+          "^gen",
+          {
+            "projects": [
+              "backend"
+            ],
+            "target": "gen"
+          }
+        ],
         "inputs": [
+          {
+            "dependentTasksOutputFiles": "**/openapi.yaml"
+          },
           "{workspaceRoot}/apps/backend/**/openapi.yaml",
           "{projectRoot}/orval.config.ts"
         ],
