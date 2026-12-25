@@ -53,6 +53,21 @@ func (f *feeTx) checkReplacement(ctx context.Context, m *collection, ids []value
 	return nil
 }
 
+// fitsHeldMoney refuses a credit that leaves the pupil owing less than the money held after a billing error. That money is
+// recorded again in full or not at all, so nothing could take it any more.
+func (f *feeTx) fitsHeldMoney(ctx context.Context, student value.ID, credit value.Rupiah) error {
+	var left bool
+	err := f.tx.QueryRow(ctx, "SELECT COALESCE(sum(p.amount),0)>0 AND COALESCE(sum(p.amount),0)>(SELECT sum(b.balance) FROM fee_invoice i JOIN fee_invoice_balance b ON b.invoice_id=i.id WHERE i.student_id=$1)-$2"+
+		reservedFunds+" AND c.reason='billing_error' AND p.student_id=$1", student, credit).Scan(&left)
+	if err != nil {
+		return feeStorageError("read held money", err)
+	}
+	if left {
+		return a.FeeCreditLeavesMoney
+	}
+	return nil
+}
+
 // reallocates reports whether a payment is taken back only to record it on the right bill: no money moves.
 func reallocates(reason string) bool {
 	return reason == "wrong_allocation" || reason == "billing_error"

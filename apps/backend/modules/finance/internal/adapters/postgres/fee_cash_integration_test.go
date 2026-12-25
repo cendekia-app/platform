@@ -97,6 +97,8 @@ func TestFeeCashReachesTheBank(t *testing.T) {
 	f.call(t, treasurer, "recordFeeDeposit", value.ID{}, 0, slip, nil, a.FeeError("bank-credit-duplicate"))
 	slip.Reference, slip.Amount = "SLIP-2", 5_001
 	f.call(t, treasurer, "recordFeeDeposit", value.ID{}, 0, slip, nil, a.FeeCustodyUnavailable)
+	slip.Reference, slip.Amount = "slip-1", 1
+	f.call(t, treasurer, "recordFeeDeposit", value.ID{}, 0, slip, nil, a.FeeError("bank-credit-duplicate"))
 	slip.Stream, slip.Amount = "contributions", 1
 	f.call(t, treasurer, "recordFeeDeposit", value.ID{}, 0, slip, nil, a.FeeCustodyUnavailable)
 	if safe, in := f.held(t, treasurer, "safe"), f.held(t, treasurer, "bank"); *safe != 5_000 || *in != 90_000 {

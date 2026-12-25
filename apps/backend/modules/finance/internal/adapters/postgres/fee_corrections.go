@@ -220,8 +220,8 @@ func (f *feeTx) credit(ctx context.Context, r correctionRecord, day value.Date, 
 	if !child.Permitted || r.Reason == "pupil_withdrawn" && child.Active {
 		return a.FeeConflict
 	}
-	if !apply {
-		return nil
+	if err = f.fitsHeldMoney(ctx, i.StudentID, amount); err != nil || !apply {
+		return err
 	}
 	return f.postCredit(ctx, r, day, i, amount)
 }
@@ -306,7 +306,24 @@ func (f *feeTx) undo(ctx context.Context, r correctionRecord, id value.ID, day v
 	if err != nil {
 		return 0, err
 	}
+	if err = f.coversHandover(ctx, t.custody); err != nil {
+		return 0, err
+	}
 	return t.amount, f.note(ctx, r, day, &t.journal, j, t.amount, t.student, &t.slip, nil)
+}
+
+// coversHandover refuses to take cash back that waits in a handover: the count could never be booked. The posting just
+// made holds the account, so no handover starts in between.
+func (f *feeTx) coversHandover(ctx context.Context, custody value.ID) error {
+	var short bool
+	if err := f.tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fee_handover h JOIN ledger_account l ON l.id=h.custody_account_id
+ WHERE h.custody_account_id=$1 AND h.status IN ('open','disputed') AND l.balance<h.expected_amount)`, custody).Scan(&short); err != nil {
+		return feeStorageError("read open handover", err)
+	}
+	if short {
+		return a.FeeCashMoved
+	}
+	return nil
 }
 
 // owedAgain puts what a payment settled back on its bills.

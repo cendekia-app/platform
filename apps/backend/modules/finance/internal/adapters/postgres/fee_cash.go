@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -208,7 +209,8 @@ func (f *feeTx) submitCash(ctx context.Context, r feeReader, in a.FeeHandoverCre
 
 func (f *feeTx) changeHandover(ctx context.Context, r feeReader, change func(*a.FeeHandover) error) (any, error) {
 	// The period lock comes first, as in every posting, so a day close cannot pass between the check and the journal.
-	if _, err := f.book().OpenDayShared(ctx, f.tx); err != nil {
+	open, err := f.book().OpenDayShared(ctx, f.tx)
+	if err != nil {
 		return nil, err
 	}
 	h, err := scanFeeHandover(f.tx.QueryRow(ctx, feeHandoverSelect+" WHERE h.id=$1 FOR UPDATE OF h", f.c.Target))
@@ -227,7 +229,7 @@ func (f *feeTx) changeHandover(ctx context.Context, r feeReader, change func(*a.
 	}
 	var journal, closer *value.ID
 	if h.Status == "settled" || h.Status == "settled_short" {
-		id, err := f.toSafe(ctx, h)
+		id, err := f.toSafe(ctx, h, open)
 		if err != nil {
 			return nil, err
 		}
@@ -244,10 +246,18 @@ func (f *feeTx) changeHandover(ctx context.Context, r feeReader, change func(*a.
 	return f.shown(ctx, r, h.FeeHandover)
 }
 
-func (f *feeTx) toSafe(ctx context.Context, h feeHandoverRow) (value.ID, error) {
+// toSafe books the counted cash on the day it was handed over, or on the open day when that day is closed by now.
+func (f *feeTx) toSafe(ctx context.Context, h feeHandoverRow, open value.Date) (value.ID, error) {
 	on, err := value.ParseDate(h.BusinessDate)
 	if err != nil {
 		return value.ID{}, feeStorageError("read handover day", err)
+	}
+	locked, ok, err := f.book().LockedThrough(ctx, f.tx)
+	if err != nil {
+		return value.ID{}, err
+	}
+	if ok && !on.After(locked) {
+		on = open
 	}
 	kind, _ := feeStreamKinds(h.Stream)
 	safe, err := f.book().EnsureAccount(ctx, f.tx, ledger.AccountSpec{Kind: kind, Holder: ledger.HolderSafe})
@@ -291,7 +301,7 @@ func (f *feeTx) deposit(ctx context.Context, in a.FeeDepositCreate) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	d := a.FeeDeposit{ID: value.NewID(), Stream: in.Stream, BankAccountID: bank.HolderID, Amount: in.Amount, Reference: in.Reference, BusinessDate: day.String(), RecordedAt: f.clock.Now()}
+	d := a.FeeDeposit{ID: value.NewID(), Stream: in.Stream, BankAccountID: bank.HolderID, Amount: in.Amount, Reference: strings.ToUpper(in.Reference), BusinessDate: day.String(), RecordedAt: f.clock.Now()}
 	f.c.Target = d.ID
 	journal, err := f.move(ctx, ledger.SourceFeeDeposit, d.ID, safe, to, in.Amount, day)
 	if err != nil {

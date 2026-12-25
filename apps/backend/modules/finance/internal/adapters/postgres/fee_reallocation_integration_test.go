@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 )
@@ -165,5 +166,67 @@ func TestFeeReallocationOfATransfer(t *testing.T) {
 	var credits int
 	if e := f.owner.QueryRow(t.Context(), "SELECT count(DISTINCT bank_credit_id) FROM finance.fee_payment WHERE channel='bank_transfer'").Scan(&credits); e != nil || credits != 1 {
 		t.Fatalf("%d bank credits: %v", credits, e)
+	}
+}
+
+// Cash handed over yesterday is still counted after a later day was closed; it is booked on the open day.
+func TestFeeHandoverCountedAfterDayClose(t *testing.T) {
+	f := newFees(t)
+	f.repo.Desk = office{teller: f.maker.Staff, principal: f.checker.Staff}
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(f.bill(t).InvoiceIDs[0], 50_000), nil, nil)
+	var h a.FeeHandover
+	f.call(t, f.maker, "submitFeeHandover", value.ID{}, 0, a.FeeHandoverCreate{Stream: "fees"}, &h, nil)
+	scope, _ := tenancy.From(f.ctx)
+	if _, err := f.owner.Exec(f.ctx, `INSERT INTO finance.ledger_period(unit_id,locked_through,updated_at) VALUES($1,'2026-12-10',now())
+ ON CONFLICT (unit_id) DO UPDATE SET locked_through=excluded.locked_through`, scope.Unit); err != nil {
+		t.Fatal(err)
+	}
+	f.call(t, f.checker, "countFeeHandover", h.ID, h.Version, a.FeeHandoverCount{CountedAmount: 50_000}, &h, nil)
+	var on string
+	if err := f.owner.QueryRow(f.ctx, `SELECT j.posted_on::text FROM finance.ledger_journal j JOIN finance.fee_handover h ON h.journal_id=j.id WHERE h.id=$1`, h.ID).Scan(&on); err != nil {
+		t.Fatal(err)
+	}
+	if safe := *f.held(t, f.checker, "safe"); h.Status != "settled" || safe != 50_000 || on != "2026-12-11" {
+		t.Fatalf("%s, safe %d, booked on %s", h.Status, safe, on)
+	}
+}
+
+// Cash that waits to be counted stays on the desk until the count: taking the payment back would leave a handover nobody
+// can finish. Cash taken after the handover may still go back.
+func TestFeeReversalDuringHandover(t *testing.T) {
+	f := newFees(t)
+	f.repo.Desk = office{teller: f.maker.Staff, principal: f.checker.Staff}
+	id := f.bill(t).InvoiceIDs[0]
+	var first, later a.FeePayment
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(id, 50_000), &first, nil)
+	var h a.FeeHandover
+	f.call(t, f.maker, "submitFeeHandover", value.ID{}, 0, a.FeeHandoverCreate{Stream: "fees"}, &h, nil)
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(id, 20_000), &later, nil)
+	var r a.FeeCorrection
+	approve := a.FeeDecision{Decision: "approve", DecisionReason: "evidence_confirmed"}
+	f.call(t, f.maker, "proposeFeeCorrection", value.ID{}, 0, a.FeeCorrectionCreate{Kind: "payment_reversal", TargetID: first.ID, Reason: "duplicate_record", EvidenceReference: "REF1"}, &r, nil)
+	f.call(t, f.checker, "decideFeeCorrection", r.ID, 1, approve, nil, a.FeeCashMoved)
+	f.approve(t, a.FeeCorrectionCreate{Kind: "payment_reversal", TargetID: later.ID, Reason: "duplicate_record", EvidenceReference: "REF2"})
+	f.call(t, f.checker, "countFeeHandover", h.ID, h.Version, a.FeeHandoverCount{CountedAmount: 50_000}, &h, nil)
+	if desk, safe := *f.held(t, f.checker, "staff"), *f.held(t, f.checker, "safe"); h.Status != "settled" || desk > 0 || safe != 50_000 {
+		t.Fatalf("%s, desk %d, safe %d", h.Status, desk, safe)
+	}
+}
+
+// A paid bill was too high. The credit may not leave the pupil owing less than the money that waits to be recorded again.
+func TestFeeCreditLeavesRoomForHeldMoney(t *testing.T) {
+	f := newFees(t)
+	f.repo.Desk = office{teller: f.maker.Staff, principal: f.checker.Staff}
+	id := f.bill(t).InvoiceIDs[0]
+	in := cashPayment(id, 150_003)
+	var p a.FeePayment
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, in, &p, nil)
+	f.approve(t, a.FeeCorrectionCreate{Kind: "payment_reversal", TargetID: p.ID, Reason: "billing_error", EvidenceReference: "REF1"})
+	over := value.Rupiah(20_000)
+	f.call(t, f.maker, "proposeFeeCorrection", value.ID{}, 0, a.FeeCorrectionCreate{Kind: "invoice_credit", TargetID: id, Amount: &over, Reason: "billing_error", EvidenceReference: "REF2"}, nil, a.FeeCreditLeavesMoney)
+	in.ReplacesPaymentID = &p.ID
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, in, nil, nil)
+	if i := f.invoice(t, id); i.Balance != 0 || f.unallocated(t) != 0 {
+		t.Fatalf("balance %d, held %d", i.Balance, f.unallocated(t))
 	}
 }

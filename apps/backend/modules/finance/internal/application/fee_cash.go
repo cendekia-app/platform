@@ -14,6 +14,8 @@ const (
 	// FeeCashEmpty refuses a handover from a desk that holds nothing.
 	// FeePaymentHeld means the money of a corrected payment on the bill still has to be recorded again.
 	FeePaymentHeld FeeError = "fee-payment-held"
+	// FeeCreditLeavesMoney means the pupil would owe less than the corrected payment that still has to be recorded again.
+	FeeCreditLeavesMoney FeeError = "fee-credit-leaves-money"
 	// FeeCashMoved means the money of a wrong record already left the desk that took it.
 	FeeCashMoved FeeError = "fee-cash-moved"
 	FeeCashEmpty FeeError = "fee-cash-empty"
