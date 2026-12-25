@@ -2,6 +2,7 @@ import { formatRupiah } from "@cendekia/i18n";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Facts } from "@cendekia/ui/components/tag";
+import { motionReady } from "@cendekia/ui/lib/motion-features";
 import { cn } from "@cendekia/ui/lib/utils";
 import {
   ArrowUturnLeftIcon,
@@ -13,8 +14,6 @@ import {
 } from "@heroicons/react/20/solid";
 import { useReducedMotion } from "motion/react";
 import * as motion from "motion/react-m";
-
-import { motionReady } from "~/lib/motion-features";
 
 export type TxKind = "handover" | "deposit" | "spend" | "withdrawal" | "bank" | "reversal";
 

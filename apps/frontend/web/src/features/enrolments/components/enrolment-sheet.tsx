@@ -3,9 +3,10 @@ import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
 import { Field } from "@cendekia/ui/components/field";
-import { Input } from "@cendekia/ui/components/input";
+import { Notice } from "@cendekia/ui/components/notice";
 import { Select } from "@cendekia/ui/components/select";
 import {
   Sheet,
@@ -17,8 +18,6 @@ import {
 } from "@cendekia/ui/components/sheet";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-
-import { Notice } from "~/components/feedback/notice";
 
 import { api } from "../hooks/enrolments-api";
 import { problem } from "../model/problem";
@@ -105,14 +104,12 @@ export function EnrolmentSheet({ unit, term, groups, group = "-", row, canMove, 
                   label={m.enrol_date()}
                   error={tried && outside ? m.enrol_outside() : undefined}
                 >
-                  <Input
-                    type="date"
-                    required
+                  <DatePicker
                     min={term.startsOn}
                     max={term.endsOn}
                     value={from}
-                    onChange={(event) => {
-                      setFrom(event.target.value);
+                    onChange={(date) => {
+                      setFrom(date);
                       save.reset();
                     }}
                   />

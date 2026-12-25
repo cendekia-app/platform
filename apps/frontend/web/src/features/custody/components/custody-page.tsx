@@ -6,6 +6,9 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { DataList } from "@cendekia/ui/components/data-list";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { Tag } from "@cendekia/ui/components/tag";
 import {
@@ -20,11 +23,8 @@ import {
 } from "@phosphor-icons/react";
 import { useState } from "react";
 
-import { DataList } from "~/components/common/data-list";
 import { Money } from "~/components/dashboard/money";
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { CashWriteState } from "~/components/states/cash-write-state";
-import { ErrorState } from "~/components/states/error-state";
 import { NotFoundScreen } from "~/components/states/not-found-screen";
 
 import { useAccounts, useCustodyChange, useShortages, useTransfers } from "../hooks/use-custody";

@@ -11,7 +11,7 @@ const render = (status: "ok" | "difference" | "never_run" | "failed") =>
     />,
   );
 it("distinguishes never checked, stale matches and differences in Jakarta time", () => {
-  expect(render("never_run")).toContain("Belum pernah diperiksa.");
+  expect(render("never_run")).toContain("Pemeriksaan saldo otomatis belum pernah berjalan.");
   expect(render("ok")).toContain("Sabtu, 9 Januari 2027 01.04 WIB.");
   expect(render("ok")).toContain("Semua cocok.");
   expect(render("ok")).toContain("lebih dari sehari");

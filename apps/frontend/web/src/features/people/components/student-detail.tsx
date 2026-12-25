@@ -6,6 +6,8 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { DetailHeader, FactGrid } from "@cendekia/ui/components/detail-header";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@cendekia/ui/components/menu";
+import { Notice } from "@cendekia/ui/components/notice";
+import { Block, Page } from "@cendekia/ui/components/page";
 import { Tag } from "@cendekia/ui/components/tag";
 import { Trail, type TrailEntry } from "@cendekia/ui/components/timeline-trail";
 import {
@@ -22,8 +24,6 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { ListState } from "~/components/directory/directory-card";
-import { Notice } from "~/components/feedback/notice";
-import { Block, Page } from "~/components/page/page";
 
 import { read } from "../hooks/student-api";
 import { classHistory, revealNik, statusHistory } from "../hooks/student-status-api";

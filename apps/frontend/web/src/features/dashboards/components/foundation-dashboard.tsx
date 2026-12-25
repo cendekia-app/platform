@@ -9,6 +9,7 @@ import { m } from "@cendekia/i18n/messages";
 import { RadialGoal } from "@cendekia/ui/charts/radial-goal";
 import { SegmentRing } from "@cendekia/ui/charts/segment-ring";
 import { StackColumns } from "@cendekia/ui/charts/stack-columns";
+import { Block } from "@cendekia/ui/components/page";
 import { cn } from "@cendekia/ui/lib/utils";
 import {
   BanknotesIcon,
@@ -27,7 +28,6 @@ import { ChipLegend } from "~/components/dashboard/chip-legend";
 import { MeterList } from "~/components/dashboard/meter-list";
 import { StatCard } from "~/components/dashboard/stat-card";
 import { Bento, type BentoItem } from "~/components/page/bento";
-import { Block } from "~/components/page/page";
 
 import type { FoundationOverview } from "../model/dashboard-repository";
 import { toneOfLevel } from "../model/institution-tones";

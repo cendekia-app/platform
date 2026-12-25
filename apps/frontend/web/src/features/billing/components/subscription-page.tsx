@@ -4,14 +4,14 @@ import { m } from "@cendekia/i18n/messages";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { termNames } from "@cendekia/ui/components/credit-wallet";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { CalendarDotsIcon, CardsIcon, StudentIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { StatCard } from "~/components/dashboard/stat-card";
-import { Block, Page, PageHeader } from "~/components/page/page";
-import { ErrorState } from "~/components/states/error-state";
 import { PageMessage } from "~/components/states/page-message";
 import { useRepositories } from "~/providers/repositories";
 

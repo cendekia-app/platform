@@ -27,6 +27,9 @@ func NewDirectory(pool *pgxpool.Pool, clock value.Clock) *Directory {
 	return &Directory{pool: pool, Clock: clock}
 }
 
+// ConsolePool is the login console callers read and write with.
+func (d *Directory) ConsolePool() *pgxpool.Pool { return d.Console.Or(d.pool) }
+
 // Bindings identifies the stored foundation of each readable unit.
 func (d *Directory) Bindings(ctx context.Context) (map[value.ID]value.ID, error) {
 	out := map[value.ID]value.ID{}

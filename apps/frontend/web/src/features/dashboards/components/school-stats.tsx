@@ -1,5 +1,6 @@
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Block } from "@cendekia/ui/components/page";
 import { cn } from "@cendekia/ui/lib/utils";
 import {
   BanknotesIcon,
@@ -12,7 +13,6 @@ import {
 import { Fragment, type ReactNode } from "react";
 
 import { StatCard } from "~/components/dashboard/stat-card";
-import { Block } from "~/components/page/page";
 
 import type { SchoolOverview } from "../model/dashboard-repository";
 import { formatPct, monthName, pct, shortDate } from "../model/overview-figures";

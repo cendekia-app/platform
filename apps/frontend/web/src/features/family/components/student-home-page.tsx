@@ -1,7 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 
 import { Bento } from "~/components/page/bento";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { demoFamilyData, useFamilyState } from "../hooks/demo-family";
 import {

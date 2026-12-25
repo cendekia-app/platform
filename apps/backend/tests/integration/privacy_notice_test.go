@@ -1,0 +1,163 @@
+//go:build integration
+
+package integration
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"go.uber.org/fx"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
+	"github.com/cendekia-app/platform/apps/backend/modules/privacy"
+)
+
+func TestPrivacyNoticeAndDecision(t *testing.T) {
+	ctx := t.Context()
+	d := pg.NewDatabase(t)
+	mods := fx.Options(access.Module, org.Module, audit.Module, privacy.Module)
+	migrate(t, d.OwnerURL, mods)
+	f, u, actor := value.NewID(), value.NewID(), value.NewID()
+	seedOrgUnits(t, d.Owner, f, u)
+	if _, err := d.Owner.Exec(ctx, "INSERT INTO access.console_member(account_id,created_by) VALUES($1,$1)", actor); err != nil {
+		t.Fatal(err)
+	}
+	cfg := testConfig(d.AppURL)
+	cfg.ConsoleDatabaseURL = d.ConsoleURL
+	cfg.PrivacyEnabled = true
+	cfg.PrivacyConsentEnabled = true
+	authority := &privacyAuthority{id: value.NewID()}
+	for _, stmt := range []string{
+		"INSERT INTO access.membership(unit_id,subject,read_only) VALUES($1,'operator',false)",
+		"INSERT INTO access.membership_role(unit_id,subject,role) VALUES($1,'operator','operator')",
+	} {
+		if _, err := d.Owner.Exec(ctx, stmt, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.Owner.Exec(ctx, "INSERT INTO privacy.consent_roles(foundation_id,effective_from,controller_ref,processor_ref) VALUES($1,'2026-01-01',uuidv7(),uuidv7())", f); err != nil {
+		t.Fatal(err)
+	}
+
+	var h http.Handler
+	var svc privacy.Service
+	middleware := server.Middleware(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get(tenancy.Header) != "" {
+				next.ServeHTTP(w, r.WithContext(tenancy.WithSubject(r.Context(), "operator")))
+				return
+			}
+			next.ServeHTTP(w, r.WithContext(tenancy.WithConsoleIdentity(tenancy.WithSubject(r.Context(), actor.String()))))
+		})
+	})
+	now := time.Date(2027, 3, 1, 5, 0, 0, 0, time.UTC)
+	clock := &value.FixedClock{T: now}
+	kernel := fx.New(app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, fx.Provide(func() people.Service { return authority }), app.Handler(&h), fx.Populate(&svc), fx.Supply(fx.Annotated{Group: "api_middleware", Target: middleware}), fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
+	if err := kernel.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = kernel.Stop(context.Background()) }()
+	callP := func(method, path, body, key string, want int) string {
+		t.Helper()
+		req := httptest.NewRequestWithContext(ctx, method, "/api/v1/privacy/console/"+path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", key)
+		if method == "PATCH" {
+			req.Header.Set("If-Match", `"`+key+`"`)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Fatalf("want %d got %d %s", want, w.Code, w.Body)
+		}
+		return w.Body.String()
+	}
+
+	tenant := func(path, body, key, accept string, want int) string {
+		t.Helper()
+		method := "GET"
+		if body != "" {
+			method = "POST"
+		}
+		req := httptest.NewRequestWithContext(ctx, method, "/api/v1/privacy/"+path, strings.NewReader(body))
+		req.Header.Set(tenancy.Header, u.String())
+		req.Header.Set("Accept", accept)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", key)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != want {
+			t.Fatalf("%s %d: %s", path, w.Code, w.Body)
+		}
+		return w.Body.String()
+	}
+	base := "foundations/" + f.String() + "/"
+	tenant("notices/current", "", "", "application/json", 404)
+	notice := func(day string) string {
+		return fmt.Sprintf(`{"title":"Privasi","body":"%s","effectiveFrom":"%s"}`, strings.Repeat("Isi pemberitahuan. ", 10), day)
+	}
+	callP("POST", base+"notices", notice("2027-02-01"), "past", 422)
+	key := func(data string) string {
+		t.Helper()
+		var r struct{ ID string }
+		if json.Unmarshal([]byte(data), &r) != nil || r.ID == "" {
+			t.Fatal("missing id")
+		}
+		return r.ID
+	}
+	first := key(callP("POST", base+"notices", notice("2027-03-01"), "today", 201))
+	next := key(callP("POST", base+"notices", notice("2027-03-02"), "future", 201))
+	if key(tenant("notices/current", "", "", "application/json", 200)) != first || !strings.HasPrefix(tenant("notices/current", "", "", "application/pdf", 200), "%PDF") {
+		t.Fatal("current notice")
+	}
+	clock.T = clock.T.Add(24 * time.Hour)
+	if key(tenant("notices/current", "", "", "application/json", 200)) != next {
+		t.Fatal("notice version")
+	}
+	purpose := key(callP("POST", base+"consent-purposes", `{"code":"guardian_email","title":"Kabar","description":"Kabar untuk wali"}`, "new", 201))
+	student, guardian := value.NewID(), value.NewID()
+	decision := fmt.Sprintf(`{"studentId":"%s","guardianId":"%s","authorityId":"%s","purposeId":"%s","decision":"given","noticeId":"%s","evidence":"witnessed_in_person","decidedOn":"2027-03-02"}`, student, guardian, authority.id, purpose, next)
+	tenant("consent-decisions", strings.Replace(decision, next, first, 1), "wrong", "", 422)
+	tenant("consent-decisions", decision, "grant", "", 201)
+	scoped := tenancy.With(ctx, tenancy.Scope{Unit: u, Foundation: f, Write: true, Subject: "operator"})
+	check := func(student value.ID, want bool) {
+		t.Helper()
+		got, e := svc.HasConsent(scoped, student, guardian, "guardian_email")
+		if e != nil || got != want {
+			t.Fatal(got, e)
+		}
+	}
+	check(student, true)
+	check(value.NewID(), false)
+	authority.id = value.NewID()
+	check(student, false)
+	callP("POST", "consent-purposes/"+purpose+"/deactivate", "{}", "off", 200)
+	tenant("consent-decisions", strings.Replace(decision, "given", "withdrawn", 1), "withdraw", "", 201)
+	check(student, false)
+}
+
+type privacyAuthority struct {
+	people.Service
+	id value.ID
+}
+
+func (p *privacyAuthority) Guardian(context.Context, value.ID) (people.GuardianInfo, error) {
+	return people.GuardianInfo{}, nil
+}
+func (p *privacyAuthority) GuardianAuthority(context.Context, value.ID, value.ID, value.Date) (value.ID, value.Date, *value.Date, error) {
+	return p.id, value.Date{}, nil, nil
+}

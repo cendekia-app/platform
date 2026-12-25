@@ -123,6 +123,25 @@ func (s *StaffStore) Get(ctx context.Context, id value.ID) (domain.Staff, error)
 	return out, err
 }
 
+// Names maps staff who have or had an assignment in the unit to their full names.
+func (s *StaffStore) Names(ctx context.Context, ids []value.ID) (map[value.ID]string, error) {
+	names := make(map[value.ID]string, len(ids))
+	err := s.inTx(ctx, func(tx pgx.Tx, unit value.ID) error {
+		rows, err := tx.Query(ctx, `SELECT s.id, s.full_name FROM staff s WHERE s.id = ANY($1)
+ AND EXISTS (SELECT 1 FROM staff_assignment a WHERE a.staff_id = s.id AND a.unit_id = $2)`, ids, unit)
+		if err != nil {
+			return fmt.Errorf("read staff names: %w", err)
+		}
+		var id value.ID
+		var name string
+		if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error { names[id] = name; return nil }); err != nil {
+			return fmt.Errorf("read staff names: %w", err)
+		}
+		return nil
+	})
+	return names, err
+}
+
 // List implements application.StaffStore (FR-056): name by substring of the normalized name, NIP and NUPTK by prefix,
 // among staff with an assignment in the unit.
 func (s *StaffStore) List(ctx context.Context, q application.StaffQuery) ([]domain.Staff, string, error) {

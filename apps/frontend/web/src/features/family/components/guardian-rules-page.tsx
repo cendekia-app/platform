@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@cendekia/ui/components/dialog";
+import { Block, Page } from "@cendekia/ui/components/page";
 import { Switch } from "@cendekia/ui/components/switch";
 import { cn } from "@cendekia/ui/lib/utils";
 import {
@@ -22,8 +23,6 @@ import {
 } from "@heroicons/react/24/outline";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-
-import { Block, Page } from "~/components/page/page";
 
 import { demoFamilyData, useFamilyState } from "../hooks/demo-family";
 import type { CardStatus, ChildProfile, StudentCard } from "../model/family-repository";

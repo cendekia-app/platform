@@ -5,13 +5,13 @@ import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { DetailHeader, FactGrid } from "@cendekia/ui/components/detail-header";
+import { Notice } from "@cendekia/ui/components/notice";
+import { Block, Page } from "@cendekia/ui/components/page";
 import { ArrowLeftIcon, KeyIcon, PencilSimpleIcon, PhoneIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { Notice } from "~/components/feedback/notice";
-import { Block, Page } from "~/components/page/page";
 import { pinLockedText, unitZoneQuery } from "~/lib/pin-lock";
 
 import { editGuardian, guardian } from "../hooks/guardian-api";
