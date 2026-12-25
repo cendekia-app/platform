@@ -39,7 +39,7 @@ export type DeskRequest = {
   version: number;
 };
 
-export type DeskPage = { items: DeskRequest[]; nextCursor?: string | undefined };
+type DeskPage = { items: DeskRequest[]; nextCursor?: string | undefined };
 export type DeskDecision = { approve: boolean; guardianId: string; pin: string };
 
 /** Sent with every write; the hooks keep them unchanged across a retry. */
