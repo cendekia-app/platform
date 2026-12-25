@@ -29,6 +29,10 @@ func (s session) Audit(ctx context.Context, id value.ID) (d.Audit, error) {
 	return one(db.List(ctx, s.tx, "read audit", auditQuery+` WHERE id=$1`, []any{id}, scanAudit))
 }
 
+func (s session) HoldAudit(ctx context.Context, id value.ID) (d.Audit, error) {
+	return one(db.List(ctx, s.tx, "hold audit", auditQuery+` WHERE id=$1 FOR UPDATE`, []any{id}, scanAudit))
+}
+
 func (s session) AddAudit(ctx context.Context, a d.Audit, key string) (value.ID, bool, error) {
 	n, err := s.tx.Run(ctx, "add audit", `INSERT INTO consolidation.audit(id,school_id,subject,checked_from,checked_to,starts_on,ends_on,lead,submission_key) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
  ON CONFLICT ON CONSTRAINT audit_key DO NOTHING`, a.ID, a.School, a.Subject, a.CheckedFrom, a.CheckedTo, a.StartsOn, a.EndsOn, a.Lead, key)
@@ -47,8 +51,8 @@ func scanFinding(row pgx.CollectableRow) (d.Finding, error) {
 	return f, db.Doing("scan finding", err)
 }
 
-func (s session) Findings(ctx context.Context, audit value.ID) ([]d.Finding, error) {
-	return db.List(ctx, s.tx, "read findings", findingQuery+` WHERE $1::uuid='00000000-0000-0000-0000-000000000000' OR audit_id=$1 ORDER BY id LIMIT 5000`, []any{audit}, scanFinding)
+func (s session) Findings(ctx context.Context, audits ...value.ID) ([]d.Finding, error) {
+	return db.List(ctx, s.tx, "read findings", findingQuery+` WHERE audit_id=ANY($1) ORDER BY id`, []any{audits}, scanFinding)
 }
 
 func (s session) Finding(ctx context.Context, id value.ID) (d.Finding, error) {

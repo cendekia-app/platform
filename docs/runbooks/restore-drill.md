@@ -5,7 +5,7 @@
 
 ## Before starting
 
-Check the production Cloud Run execution history and the [backup manifest](restore-from-backup.md). Confirm the maintenance database is marked production, the direct login can create databases and bypass RLS, and the job alone has the private identity from Secret Manager. Verify space for the encrypted download and a full temporary database. Expect additional database load. No traffic moves.
+Check the production Cloud Run execution history and the [backup manifest](restore-from-backup.md). Check the [role and transport requirements](restore-from-backup.md). Confirm the maintenance database is marked production, the direct login can create databases and bypass RLS, and the job alone has the private identity from Secret Manager. Verify space for the encrypted download and a full temporary database. Expect additional database load. No traffic moves.
 
 ## Run and verify
 
@@ -30,7 +30,7 @@ Open a major incident using [Respond to an incident](respond-to-an-incident.md) 
 - For `download`, check bucket access and the 48-hour limit. For `checksum`, isolate the object and verify the independent copy. Never bypass the check.
 - For `decrypt`, check key versions with Fariz. For `restore`, check the production marker, database privileges and client version.
 - For `row_counts` or `reconcile`, keep service connections unchanged and follow [ledger differences](ledger-difference.md).
-- For `cleanup` or a hard process termination, confirm the execution stopped. Have Fariz verify the exact generated database, owner and execution before removing that scratch database from the maintenance connection. Never drop by pattern. Repeat the query above. Escalate ambiguous ownership to Neon support.
+- For `cleanup` or a hard process termination, confirm the execution stopped. Find the `scratch planned` log for this execution. Have Fariz compare its generated database name and execution ID with the stopped job, the maintenance marker and the OID and owner in `pg_database`. Treat a missing OID, including a lost CREATE acknowledgement, as ambiguous. Remove only a verified scratch database from the maintenance connection. Never drop by pattern. Repeat the query above. Escalate ambiguous ownership to Neon support.
 - If the result could not be written, preserve the job failure log and repair bucket access.
 
 Retry after correction. Require one passing result per calendar month. No service rollback is needed because the drill never changes serving connections.

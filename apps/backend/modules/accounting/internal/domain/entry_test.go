@@ -137,6 +137,9 @@ func TestAccountChanges(t *testing.T) {
 	if err := own.Change(AccountText{Code: "5910", Name: "Beban lain", Line: OtherIncome}, true); !errors.Is(err, ErrAccountInUse) {
 		t.Errorf("another kind: %v", err)
 	}
+	if err := (&Account{AccountText: AccountText{Line: Cash}}).Change(AccountText{Code: "1130", Name: "Bank", Line: OtherCurrent}, true); !errors.Is(err, ErrAccountInUse) {
+		t.Errorf("a used cash account became something else: %v", err)
+	}
 	if err := own.Change(AccountText{Code: "5910", Name: "Beban lain", Line: Administrative}, true); err != nil {
 		t.Errorf("another line of the same kind: %v", err)
 	}

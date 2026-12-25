@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -10,9 +9,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"net/url"
 	"os"
-	"os/exec"
 	"regexp"
 	"strings"
 	"time"
@@ -31,10 +28,12 @@ type bucket interface {
 }
 
 type archiveJob struct {
-	store    bucket
-	clock    value.Clock
-	log      *slog.Logger
-	database string
+	store     bucket
+	clock     value.Clock
+	log       *slog.Logger
+	database  string
+	policy    archivePolicy
+	execution string
 }
 
 type manifest struct {
@@ -60,7 +59,15 @@ func newArchive(cfg config.Config, log *slog.Logger) (archiveJob, error) {
 		return archiveJob{}, errors.New("archive jobs require production")
 	}
 	store, err := r2.NewBackups(os.Getenv("R2_ACCOUNT_ID"), os.Getenv("R2_BACKUP_BUCKET"), os.Getenv("R2_BACKUP_ACCESS_KEY_ID"), os.Getenv("R2_BACKUP_SECRET_ACCESS_KEY"), clock)
-	return archiveJob{store, clock, log, cfg.DatabaseURL}, err
+	if err != nil {
+		return archiveJob{}, err
+	}
+	direct, err := archiveURL(cfg.DatabaseURL)
+	if err != nil {
+		return archiveJob{}, err
+	}
+	policy := archivePolicy{os.Getenv("BACKUP_LOGIN"), os.Getenv("DRILL_LOGIN"), os.Getenv("SERVING_DATABASE"), os.Getenv("MAINTENANCE_DATABASE")}
+	return archiveJob{store: store, clock: clock, log: log, database: direct, policy: policy, execution: os.Getenv("CLOUD_RUN_EXECUTION")}, nil
 }
 
 func backup(ctx context.Context, cfg config.Config, log *slog.Logger) error {
@@ -119,58 +126,26 @@ func (j archiveJob) writeJSON(ctx context.Context, key string, v any) error {
 	return j.store.Put(ctx, key, bytes.NewReader(data), int64(len(data)))
 }
 
-// Pass only the direct connection settings to libpq. Never inherit the job's
-// private key, bucket credentials or PG* overrides.
-func pgCommand(ctx context.Context, raw, binary string, args ...string) (*exec.Cmd, error) {
-	u, err := url.Parse(raw)
-	if err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Hostname() == "" || strings.Contains(strings.ToLower(u.Hostname()), "-pooler") || u.User.Username() == "" || len(u.Path) < 2 || strings.Contains(u.Host, ",") {
-		return nil, errors.New("direct database URL required")
-	}
-	q := u.Query()
-	for k := range q {
-		if k != "sslmode" && k != "channel_binding" {
-			return nil, errors.New("unsupported database URL option")
-		}
-	}
-	mode := q.Get("sslmode")
-	if mode == "" {
-		mode = "require"
-	}
-	pass, _ := u.User.Password()
-	var cmd *exec.Cmd
-	switch binary {
-	case "pg_dump":
-		cmd = exec.CommandContext(ctx, "pg_dump")
-	case "pg_restore":
-		cmd = exec.CommandContext(ctx, "pg_restore")
-	default:
-		return nil, errors.New("unknown archive client")
-	}
-	cmd.Args = append(cmd.Args, args...)
-	cmd.Env = []string{"PGHOST=" + u.Hostname(), "PGPORT=" + u.Port(), "PGUSER=" + u.User.Username(), "PGPASSWORD=" + pass, "PGDATABASE=" + u.Path[1:], "PGSSLMODE=" + mode, "PGCHANNELBINDING=" + cmp.Or(q.Get("channel_binding"), "prefer")}
-	return cmd, nil
-}
-
 func (j archiveJob) dump(ctx context.Context, m *manifest, recipient age.Recipient, f *os.File) error {
-	cmd, err := pgCommand(ctx, j.database, "pg_dump", "-Fc", "--no-password")
+	cmd, err := clientCommand(ctx, j.database, "pg_dump", "-Fc", "--no-password")
 	if err != nil {
 		return err
 	}
-	conn, err := pgx.Connect(ctx, j.database)
+	conn, err := j.connect(ctx, false)
 	if err != nil {
 		return errors.New("connect to backup database")
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
-	if CheckDatabaseMarker(ctx, conn, config.Production, j.database) != nil {
-		return errors.New("production database marker required")
-	}
 	tx, err := conn.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return errors.New("begin backup transaction")
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	if err := checkReadOnly(ctx, tx); err != nil {
+		return err
+	}
 	var snapshot string
-	err = tx.QueryRow(ctx, `SELECT pg_export_snapshot(), current_setting('server_version_num') FROM pg_roles WHERE rolname=current_user AND rolbypassrls AND pg_has_role('pg_read_all_data','USAGE') AND NOT rolsuper`).Scan(&snapshot, &m.Version)
+	err = tx.QueryRow(ctx, `SELECT pg_export_snapshot(), current_setting('server_version_num')`).Scan(&snapshot, &m.Version)
 	if err != nil {
 		return errors.New("backup snapshot requires the dedicated backup role")
 	}
@@ -230,7 +205,7 @@ func inventory(ctx context.Context, db readerDB) (map[string]int64, map[string]i
 			versions[t.Schema] = n
 		}
 	}
-	if len(versions) == 0 {
+	if checkCatalogue(ctx, versions) != nil {
 		return nil, nil, errors.New("no migrated schemas")
 	}
 	return counts, versions, nil

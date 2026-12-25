@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -56,7 +57,8 @@ type Policies interface {
 	AddPolicy(ctx context.Context, p d.Policy, key string) (value.ID, bool, error)
 	SavePolicy(ctx context.Context, p d.Policy) error
 	AddReceipts(ctx context.Context, p d.Policy) error
-	Confirm(ctx context.Context, policy, account value.ID, on value.Date) error
+	// Confirm tells whether this call recorded it. Another one may have been first.
+	Confirm(ctx context.Context, policy, account value.ID, on value.Date) (bool, error)
 }
 
 // Audits is a transaction on audits and their findings. A school finds its own, without drafts.
@@ -64,10 +66,11 @@ type Audits interface {
 	Trail
 	Audits(ctx context.Context) ([]d.Audit, error)
 	Audit(ctx context.Context, id value.ID) (d.Audit, error)
+	// HoldAudit reads an audit for the office and lets nobody else write to it until the transaction ends.
+	HoldAudit(ctx context.Context, id value.ID) (d.Audit, error)
 	AddAudit(ctx context.Context, a d.Audit, key string) (value.ID, bool, error)
 	SaveAudit(ctx context.Context, a d.Audit) error
-	// Findings are those of one audit, or of every audit when it is zero.
-	Findings(ctx context.Context, audit value.ID) ([]d.Finding, error)
+	Findings(ctx context.Context, audits ...value.ID) ([]d.Finding, error)
 	Finding(ctx context.Context, id value.ID) (d.Finding, error)
 	AddFinding(ctx context.Context, f d.Finding, key string) (value.ID, bool, error)
 	SaveFinding(ctx context.Context, f d.Finding) error
@@ -112,7 +115,7 @@ type Board struct {
 	Audits   []AuditView
 }
 
-// Board reads the offices of the foundation, without drafts.
+// Board reads the office of the foundation, without drafts and without schools that the caller may not read.
 func (g *Governance) Board(ctx context.Context) (Board, error) {
 	today := value.Today(g.Clock)
 	out := Board{Today: today, Policies: []PolicyView{}, Audits: []AuditView{}}
@@ -120,6 +123,8 @@ func (g *Governance) Board(ctx context.Context) (Board, error) {
 	if err != nil {
 		return out, err
 	}
+	scope, _ := tenancy.From(ctx)
+	hidden := func(school value.ID) bool { return !slices.Contains(scope.Units, school) }
 	err = tenancy.EachUnit(ctx, func(ctx context.Context, id value.ID) error {
 		if units[id].Level != officeLevel {
 			return nil
@@ -141,7 +146,8 @@ func (g *Governance) Board(ctx context.Context) (Board, error) {
 			return err
 		}
 		for _, p := range policies {
-			if p.State != d.PolicyDraft && p.IssuedOn != nil {
+			p.Receipts = slices.DeleteFunc(p.Receipts, func(r d.Receipt) bool { return hidden(r.School) })
+			if p.IssuedOn != nil && len(p.Receipts) > 0 {
 				out.Policies = append(out.Policies, p)
 			}
 		}
@@ -150,8 +156,9 @@ func (g *Governance) Board(ctx context.Context) (Board, error) {
 			return err
 		}
 		for _, a := range audits {
-			a.Findings = sent(a.Findings)
-			out.Audits = append(out.Audits, a)
+			if a.Findings = sent(a.Findings); !hidden(a.AuditText.School) {
+				out.Audits = append(out.Audits, a)
+			}
 		}
 		return nil
 	})

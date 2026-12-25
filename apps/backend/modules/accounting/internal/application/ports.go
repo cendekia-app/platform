@@ -112,7 +112,7 @@ type Journal interface {
 	Entries(ctx context.Context, f EntryFilter) ([]d.Entry, error)
 	// Entry returns ErrNotFound for an unknown entry.
 	Entry(ctx context.Context, id value.ID) (d.Entry, error)
-	// Earlier finds what the key recorded before, or ErrNotFound.
+	// Earlier finds what the key recorded before, or ErrNotFound. It waits for another request with the key.
 	Earlier(ctx context.Context, by value.ID, key string) (d.Entry, error)
 	HasOpening(ctx context.Context) (bool, error)
 	AddEntry(ctx context.Context, e d.Entry, key string) error
@@ -148,8 +148,9 @@ type Transfers interface {
 	TransferOf(ctx context.Context, entry value.ID) (d.Transfer, error)
 	AddTransfer(ctx context.Context, t d.Transfer) error
 	SaveTransfer(ctx context.Context, t d.Transfer) error
-	// Contribution returns ErrNotFound for a contribution of other units.
-	Contribution(ctx context.Context, id value.ID) (d.Contribution, error)
+	// HoldContribution reads a contribution and keeps the other side from ending or paying it until the transaction ends. It returns
+	// ErrNotFound for a contribution of other units.
+	HoldContribution(ctx context.Context, id value.ID) (d.Contribution, error)
 }
 
 // Paid is what a school sent for one month of a contribution.
@@ -163,6 +164,10 @@ type Contributions interface {
 	Shelf
 	Contributions(ctx context.Context) ([]d.Contribution, error)
 	Contribution(ctx context.Context, id value.ID) (d.Contribution, error)
+	HoldContribution(ctx context.Context, id value.ID) (d.Contribution, error)
+	// LastSent is the last month that money was sent for and not cancelled, or nil. Refused money still counts: its receiver may change
+	// their mind.
+	LastSent(ctx context.Context, id value.ID) (*value.Date, error)
 	// Paid leaves out what was refused or cancelled.
 	Paid(ctx context.Context) ([]Paid, error)
 	// AddContribution returns the ID the key was used for first, and whether this request added it.

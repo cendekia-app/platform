@@ -21,7 +21,7 @@ WHERE p.unit_id = ANY (tenancy.readable_units()) OR u.school_id = ANY (tenancy.r
 			SQL: `SELECT a.id AS "ID audit", a.school_id AS "ID sekolah", a.subject AS "Yang diperiksa", a.checked_from AS "Periode dari", a.checked_to AS "Periode sampai", a.starts_on AS "Mulai", a.ends_on AS "Selesai", a.lead AS "Ketua pemeriksa", a.closed_on AS "Ditutup pada", a.conclusion AS "Kesimpulan",
  f.id AS "ID temuan", f.title AS "Temuan", f.condition AS "Kondisi", f.criterion AS "Kriteria", f.cause AS "Sebab", f.effect AS "Akibat", f.recommendation AS "Saran", f.weight AS "Bobot", f.due_on AS "Batas", f.state AS "Status temuan", f.sent_on AS "Dikirim pada", f.answer AS "Jawaban", f.answered_on AS "Dijawab pada", f.reason AS "Alasan"
 FROM consolidation.audit a LEFT JOIN consolidation.finding f ON f.audit_id = a.id
-WHERE a.unit_id = ANY (tenancy.readable_units()) OR (a.school_id = ANY (tenancy.readable_units()) AND (a.starts_on <= current_date OR f.id IS NOT NULL)) ORDER BY a.id, f.id`,
+WHERE a.unit_id = ANY (tenancy.readable_units()) OR (a.school_id = ANY (tenancy.readable_units()) AND (a.starts_on <= (now() AT TIME ZONE 'Asia/Jakarta')::date OR a.closed_on IS NOT NULL OR f.id IS NOT NULL)) ORDER BY a.id, f.id`,
 		},
 	}
 }

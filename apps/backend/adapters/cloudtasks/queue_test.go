@@ -64,8 +64,13 @@ func TestRelayTask(t *testing.T) {
 		return w.Result(), nil
 	})
 	for _, second := range []int64{101, 104} {
-		q.clock = value.FixedClock{T: time.Unix(second, 0)}
-		if err := event.RequestRelay(t.Context(), q); err != nil {
+		// A second instance has an independent cache and receives HTTP 409.
+		peer, err := New(cfg, value.FixedClock{T: time.Unix(second, 0)}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		peer.client.Transport = q.client.Transport
+		if err := event.RequestRelay(t.Context(), peer); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -110,5 +115,36 @@ func TestInvoker(t *testing.T) {
 		if v.Valid(r) != (claim == "valid") {
 			t.Fatal(claim)
 		}
+	}
+}
+
+func TestRelayCache(t *testing.T) {
+	q, err := New(config.Config{RelayURL: "https://worker.invalid", RelayQueue: "projects/example/locations/test/queues/relay", RelayInvoker: "synthetic"}, value.FixedClock{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tokens, tasks int
+	q.client.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+		w := httptest.NewRecorder()
+		if r.URL.Host == "metadata.google.internal" {
+			tokens++
+			w.Header().Set("Metadata-Flavor", "Google")
+			_, _ = io.WriteString(w, `{"access_token":"fake","expires_in":120}`)
+		} else {
+			tasks++
+			if tasks == 1 {
+				w.WriteHeader(503)
+			}
+		}
+		return w.Result(), nil
+	})
+	for i, sec := range []int64{100, 101, 102, 106, 172} {
+		q.clock = value.FixedClock{T: time.Unix(sec, 0)}
+		if err := event.RequestRelay(t.Context(), q); (i == 0) != (err != nil) {
+			t.Fatal(i, err)
+		}
+	}
+	if tokens != 2 || tasks != 4 {
+		t.Fatalf("tokens=%d tasks=%d", tokens, tasks)
 	}
 }

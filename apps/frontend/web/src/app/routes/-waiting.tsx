@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { WaitingWork, type WaitingTopic } from "~/components/common/waiting-work";
 
-import { useMoneyTopics, useSchoolTopics } from "./-waiting-topics";
+import { useGovernanceTopics, useMoneyTopics, useSchoolTopics } from "./-waiting-topics";
 
 /** What waits for this person on the pages of the unit. `more` adds topics only this place shows. */
 export function Waiting({
@@ -14,6 +14,6 @@ export function Waiting({
   more?: readonly WaitingTopic[];
   empty?: ReactNode;
 }) {
-  const topics = [...more, ...useMoneyTopics(), ...useSchoolTopics()];
+  const topics = [...more, ...useMoneyTopics(), ...useSchoolTopics(), ...useGovernanceTopics()];
   return <WaitingWork unit={unit} topics={topics} empty={empty} />;
 }

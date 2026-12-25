@@ -162,7 +162,7 @@ function GroupTable({ kind, group }: { kind: ReportKind; group: FoundationStatem
           <caption className="px-5 pt-5 pb-2 text-left">
             <span className="block text-md font-semibold">{reportTitle[kind]()}</span>
             <span className="text-muted-foreground">
-              {periodText(kind, group.total)} · {m.acc_in_rupiah()}
+              {periodText(kind, group.total)}, {m.acc_in_rupiah()}
             </span>
           </caption>
           <thead>

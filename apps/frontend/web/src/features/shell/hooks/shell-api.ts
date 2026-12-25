@@ -1,7 +1,7 @@
 import { ApiError } from "@cendekia/api-client";
 import { getMyAccess } from "@cendekia/api-client/access";
 import { getMyAccount } from "@cendekia/api-client/auth";
-import { getFoundationOverview } from "@cendekia/api-client/consolidation";
+import { getFoundationGovernance, getFoundationOverview } from "@cendekia/api-client/consolidation";
 import { listUnitEntitlements, listUnitFlags } from "@cendekia/api-client/entitlement";
 import {
   countUnreadNotifications,
@@ -65,20 +65,29 @@ export const shellApi: ShellRepository = {
     };
   },
   async getFoundationContext(foundation, unit) {
-    const [access, overview] = await Promise.all([
+    const headers = { "X-Foundation-ID": foundation };
+    // A refusal means that no unit has the module.
+    const orNone = (error: unknown) => {
+      if (error instanceof ApiError && error.status < 500) return null;
+      throw error;
+    };
+    const [access, overview, governance] = await Promise.all([
       getMyAccess(scoped(unit)),
-      getFoundationOverview({ headers: { "X-Foundation-ID": foundation } }).catch(
-        (error: unknown) => {
-          if (error instanceof ApiError && error.status < 500) return null; // no unit has the module
-          throw error;
-        },
-      ),
+      getFoundationOverview({ headers }).catch(orNone),
+      // One part of the view must not close the rest of it.
+      getFoundationGovernance({ headers }).catch(() => null),
     ]);
     if (access.status !== 200) throw new Error("Access unavailable");
     const shown = overview?.status === 200 && overview.data.units.length > 0;
+    const governed =
+      governance?.status === 200 &&
+      !!(governance.data.profile ?? governance.data.policies[0] ?? governance.data.audits[0]);
     return {
       entitlements: shown ? [{ module: "consolidation", state: "active" }] : [],
-      flags: [{ key: "consolidation.foundation", enabled: shown }],
+      flags: [
+        { key: "consolidation.foundation", enabled: shown },
+        { key: "consolidation.governance", enabled: shown && governed },
+      ],
       access: { ...access.data, readOnly: true },
     };
   },
@@ -170,6 +179,7 @@ export const authenticatedShell: ShellRepository = {
         id: unit.id,
         name: unit.name,
         level: levelInfo(unit.level).label,
+        ...(unit.level === "office" && { office: true }),
       })),
       person: me.data.displayName ?? null,
       trial: null,

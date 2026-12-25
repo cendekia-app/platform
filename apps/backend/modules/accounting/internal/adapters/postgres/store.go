@@ -99,6 +99,12 @@ func (s session) Number(ctx context.Context, on value.Date) (string, error) {
 	return number, nil
 }
 
+// hold makes other transactions that ask for the same name wait until this one ends.
+func (s session) hold(ctx context.Context, name string) error {
+	_, err := s.tx.Run(ctx, "wait for another request", `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, name)
+	return err
+}
+
 // first returns the one row of a query, or missing.
 func first[T any](rows []T, err, missing error) (T, error) {
 	var none T

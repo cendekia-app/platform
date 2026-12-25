@@ -160,7 +160,7 @@ func (g *Governance) ConfirmPolicy(ctx context.Context, id value.ID, read int32)
 		if err != nil || !first {
 			return err
 		}
-		if err := tx.Confirm(ctx, p.ID, me.Account, me.Today); err != nil {
+		if first, err = tx.Confirm(ctx, p.ID, me.Account, me.Today); err != nil || !first {
 			return err
 		}
 		return tx.Record(ctx, policyChange("confirm", p))

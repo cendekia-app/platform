@@ -349,6 +349,8 @@ export type Feature = {
   classScoped?: boolean;
   /** The rollout flag that hides the page until its flow is released. */
   flag?: FlagKey;
+  /** True for a page of the foundation itself, which a school does not have. */
+  office?: boolean;
   /** Lists the page in another system's group; its module, access and flag stay with its section. */
   place?: { system: SystemKey; group: GroupKey };
 };
@@ -2410,8 +2412,10 @@ export const sections: readonly Section[] = [
         label: m.nav_foundation_profile,
         icon: FileIcon,
         route: "/foundation-org/profile",
-        permission: "org.foundation",
-        lenses: ["kelola"],
+        permission: "consolidation.profile",
+        flag: "consolidation.governance",
+        office: true,
+        lenses: ["kelola", "pantau"],
       },
       {
         key: "policies",
@@ -2419,6 +2423,7 @@ export const sections: readonly Section[] = [
         icon: ScalesIcon,
         route: "/foundation-org/policies",
         permission: "consolidation.policies",
+        flag: "consolidation.governance",
         lenses: ["kelola", "pantau"],
       },
       {
@@ -2427,6 +2432,7 @@ export const sections: readonly Section[] = [
         icon: FileMagnifyingGlassIcon,
         route: "/foundation-org/audit",
         permission: "consolidation.audit",
+        flag: "consolidation.governance",
         lenses: ["kelola", "pantau"],
       },
     ],

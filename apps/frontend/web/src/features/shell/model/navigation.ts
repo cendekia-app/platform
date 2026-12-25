@@ -21,6 +21,8 @@ export type NavigationContext = {
   entitlements: readonly UnitEntitlement[];
   flags: readonly UnitFlag[];
   access: Access;
+  /** True in the office of a foundation and in the view of the whole foundation, not in a school. */
+  office?: boolean;
 };
 
 /** A page's glyph: a catalogue page's Phosphor icon, or the Heroicons outline glyph of a Beranda page. */
@@ -49,6 +51,7 @@ export function navigationFor(context: NavigationContext): NavSystem[] {
     if (!isEntitled(context.entitlements, section)) continue;
     for (const feature of section.features) {
       if (!isReleased(context.flags, feature.flag)) continue;
+      if (feature.office && !context.office) continue;
       const lenses = lensesFor(feature, context.access);
       if (lenses.length === 0) continue;
 

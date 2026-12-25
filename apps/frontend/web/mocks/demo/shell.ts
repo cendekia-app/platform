@@ -130,6 +130,10 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "academic.journal.update",
             "accounting.book.update",
             "accounting.entry.create",
+            "consolidation.policies.read",
+            "consolidation.policies.confirm",
+            "consolidation.audit.read",
+            "consolidation.audit.answer",
             "roster.rollover.create",
             "roster.rollover.rollback",
             "audit.sensitive_read.read",
@@ -348,6 +352,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "administration.office", enabled: true },
           { key: "accounting.books", enabled: true },
           { key: "consolidation.foundation", enabled: true },
+          { key: "consolidation.governance", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };

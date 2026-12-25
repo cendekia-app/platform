@@ -34,6 +34,10 @@ export function totalsOf({ units }: UnitsOverview) {
   };
 }
 
+/** The units that teach. The office of the foundation has staff and money but no pupils. */
+export const schoolsOf = (units: UnitsOverview["units"]) =>
+  units.filter((unit) => unit.level !== "office");
+
 /** The schools whose cash was left open on an earlier day, the longest first. */
 export const leftOpen = ({ units }: UnitsOverview) =>
   units
