@@ -1,271 +1,253 @@
-import type { Import, ImportRow, ListImportRowsOutcome } from "@cendekia/api-client/importer";
+import type { Import } from "@cendekia/api-client/importer";
+import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
-import { Checkbox } from "@cendekia/ui/components/checkbox";
-import { Block } from "@cendekia/ui/components/page";
+import { DataList } from "@cendekia/ui/components/data-list";
+import { FigureStrip } from "@cendekia/ui/components/figure-strip";
+import { Notice } from "@cendekia/ui/components/notice";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Progress } from "@cendekia/ui/components/progress";
-import { Select } from "@cendekia/ui/components/select";
-import { Skeleton } from "@cendekia/ui/components/skeleton";
-import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
+import {
+  ArrowsClockwiseIcon,
+  EqualsIcon,
+  HourglassIcon,
+  PlusCircleIcon,
+  StackIcon,
+  WarningCircleIcon,
+} from "@phosphor-icons/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { PageMessage } from "~/components/states/page-message";
+import { errorMessage } from "~/api/errors";
+import { ListState } from "~/components/directory/directory-card";
+import { AskDialog } from "~/components/forms/ask-dialog";
+import { BackTitle } from "~/components/page/back-title";
 import { useRepositories } from "~/providers/repositories";
 
+import { importTotals, isOpen, isRunning, sheetText } from "../model/import-text";
 import { ErrorDownload } from "./error-download";
+import { ReviewRows } from "./review-rows";
 
 type Props = { unit: string; id: string; write: boolean; back: () => void };
-const sheets = {
-  students: m.imp_students,
-  guardians: m.imp_guardians,
-  staff: m.imp_staff,
-  class_groups: m.imp_class_groups,
-};
-const filters = {
-  all: m.imp_all,
-  error: m.imp_error,
-  warning: m.imp_warning,
-  excluded: m.imp_skip,
-};
-const processing = (i?: Import) => i?.status === "validating" || i?.status === "committing";
-export function Review(props: Props) {
+
+/** One file: what it would change, the rows that need attention, and the step that saves it. */
+export function Review({ unit, id, write, back }: Props) {
   const { importer } = useRepositories();
-  const { unit, id, back } = props;
-  const q = useQuery({
+  const query = useQuery({
     queryKey: ["import", unit, id],
     queryFn: () => importer.record(unit, id),
-    refetchInterval: (q) => (processing(q.state.data) ? 1200 : false),
+    refetchInterval: ({ state }) => (isRunning(state.data) ? 1200 : false),
     gcTime: 0,
   });
-  const record = q.data;
+  const record = query.data;
+  const [step, go] = useState<"save" | "cancel" | null>(null);
+  const actions = record && write && isOpen(record) && (
+    <>
+      <Button onClick={() => go("cancel")}>{m.imp_cancel()}</Button>
+      <Button variant="primary" disabled={record.status !== "ready"} onClick={() => go("save")}>
+        {m.imp_approve()}
+      </Button>
+    </>
+  );
+  return (
+    <Page>
+      <PageHeader
+        title={
+          <BackTitle back={m.imp_back()} onBack={back}>
+            {record?.fileName ?? m.imp_title()}
+          </BackTitle>
+        }
+        actions={actions && <span className="contents max-sm:hidden">{actions}</span>}
+      />
+      {!record ? (
+        <Block>
+          <Card>
+            <ListState query={query} explain={errorMessage}>
+              {() => null}
+            </ListState>
+          </Card>
+        </Block>
+      ) : isRunning(record) ? (
+        <Block>
+          <Working unit={unit} record={record} />
+        </Block>
+      ) : (
+        <Result unit={unit} record={record} write={write} />
+      )}
+      {actions && <ActionDock>{actions}</ActionDock>}
+      {step && record && (
+        <Decide unit={unit} record={record} step={step} back={back} onClose={() => go(null)} />
+      )}
+    </Page>
+  );
+}
+
+function Working({ unit, record }: { unit: string; record: Import }) {
+  const { importer } = useRepositories();
   const job = useQuery({
-    queryKey: ["import-job", unit, record?.jobId],
-    queryFn: () => importer.progress(unit, record!.jobId!),
-    enabled: !!record?.jobId && processing(record),
+    queryKey: ["import-job", unit, record.jobId],
+    queryFn: () => importer.progress(unit, record.jobId ?? ""),
+    enabled: !!record.jobId,
     refetchInterval: 1200,
   });
-  if (q.isPending) return <Skeleton className="h-48 w-full" />;
-  if (!record)
-    return (
-      <PageMessage
-        alert
-        description={<Button onClick={() => void q.refetch()}>{m.imp_retry()}</Button>}
-      >
-        {m.imp_failed()}
-      </PageMessage>
-    );
-  if (processing(record))
-    return (
-      <Block>
-        <Card>
-          <CardHeader title={m.imp_busy()} />
-          <CardBody>
-            <Progress aria-label={m.imp_busy()} value={job.data} />
-          </CardBody>
-        </Card>
-      </Block>
-    );
-  const editable = record.status === "ready" || record.status === "has_errors";
+  const text = record.status === "committing" ? m.imp_saving() : m.imp_busy();
+  return (
+    <Card>
+      <CardHeader icon={<HourglassIcon />} title={text} description={m.imp_busy_hint()} />
+      <CardBody>
+        <Progress aria-label={text} value={job.data} />
+      </CardBody>
+    </Card>
+  );
+}
+
+function Result({ unit, record, write }: { unit: string; record: Import; write: boolean }) {
+  const totals = importTotals(record);
   return (
     <>
-      <Block>
-        <Card>
-          <CardHeader
-            title={record.status === "committed" ? m.imp_committed() : m.imp_review()}
-            actions={<Button onClick={back}>{m.imp_again()}</Button>}
+      <Outcome unit={unit} record={record} />
+      {record.counts.length > 0 && (
+        <Block>
+          <FigureStrip
+            items={[
+              {
+                label: m.imp_new_rows(),
+                value: formatNumber(totals.created),
+                icon: <PlusCircleIcon />,
+              },
+              {
+                label: m.imp_updated(),
+                value: formatNumber(totals.updated),
+                icon: <ArrowsClockwiseIcon />,
+              },
+              { label: m.imp_same(), value: formatNumber(totals.same), icon: <EqualsIcon /> },
+              {
+                label: m.imp_error(),
+                value: formatNumber(totals.errors),
+                icon: <WarningCircleIcon />,
+                warn: totals.errors > 0,
+              },
+            ]}
           />
-          <CardBody>
-            <p className="wrap-anywhere">{record.fileName}</p>
-            {!editable && record.status !== "committed" && (
-              <output>{record.status === "expired" ? m.imp_expired() : m.imp_invalid()}</output>
-            )}
-            {record.issues.map((x, n) => (
-              <p key={n} role="alert">
-                {x.message}
-              </p>
-            ))}
-            <dl className="divide-y">
-              {record.counts.map((c) => (
-                <div className="grid gap-1 py-3 text-sm sm:grid-cols-4" key={c.sheet}>
-                  <dt className="font-semibold">{sheets[c.sheet]()}</dt>
-                  <dd className="sm:col-span-3">
-                    {m.imp_summary({
-                      created: c.create,
-                      updated: c.update,
-                      same: c.unchanged,
-                      errors: c.error,
-                      skipped: c.excluded,
-                    })}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            {editable && (record.warningsCount > 0 || record.status === "has_errors") && (
-              <ErrorDownload unit={unit} id={id} />
-            )}
-          </CardBody>
-        </Card>
-      </Block>
-      {editable && <Rows {...props} key={record.version} record={record} />}
+        </Block>
+      )}
+      {record.counts.length > 1 && (
+        <Block>
+          <Sheets record={record} />
+        </Block>
+      )}
+      {isOpen(record) && (
+        <Block>
+          <ReviewRows key={record.version} unit={unit} record={record} write={write} />
+        </Block>
+      )}
     </>
   );
 }
-function Rows({ unit, id, record, write, back }: Props & { record: Import }) {
+
+/** What happened to the file and what to do next. */
+function Outcome({ unit, record }: { unit: string; record: Import }) {
+  const issues = record.issues.map((issue) => <p key={issue.message}>{issue.message}</p>);
+  const report = <ErrorDownload unit={unit} id={record.id} />;
+  const notice = {
+    ready: record.warningsCount > 0 && (
+      <Notice tone="warning" title={m.imp_has_warnings()} action={report}>
+        {issues}
+      </Notice>
+    ),
+    has_errors: (
+      <Notice tone="warning" title={m.imp_has_errors()} action={report}>
+        {issues}
+      </Notice>
+    ),
+    committed: <Notice tone="success" title={m.imp_committed()} />,
+    cancelled: <Notice title={m.imp_was_cancelled()} />,
+    expired: <Notice title={m.imp_was_expired()} />,
+    failed: (
+      <Notice tone="danger" title={m.imp_invalid()}>
+        {issues}
+      </Notice>
+    ),
+    validating: null,
+    committing: null,
+  }[record.status];
+  return notice && <Block>{notice}</Block>;
+}
+
+function Sheets({ record }: { record: Import }) {
+  return (
+    <Card>
+      <CardHeader icon={<StackIcon />} title={m.imp_per_kind()} />
+      <DataList
+        columns={[
+          { label: m.imp_kind(), main: true },
+          { label: m.imp_new_rows(), width: "w-20", align: "right", strong: true },
+          { label: m.imp_updated(), width: "w-24", align: "right", hide: "@xl" },
+          { label: m.imp_same(), width: "w-28", align: "right", hide: "@2xl" },
+          { label: m.imp_error(), width: "w-28", align: "right", hide: "@xl" },
+          { label: m.imp_skip(), width: "w-24", align: "right", hide: "@2xl" },
+        ]}
+        rows={record.counts.map((sheet) => ({
+          key: sheet.sheet,
+          tone: sheet.error > 0 ? "warning" : undefined,
+          cells: [
+            sheetText[sheet.sheet](),
+            ...[sheet.create, sheet.update, sheet.unchanged, sheet.error, sheet.excluded].map((n) =>
+              formatNumber(n),
+            ),
+          ],
+        }))}
+      />
+    </Card>
+  );
+}
+
+function Decide({
+  unit,
+  record,
+  step,
+  back,
+  onClose,
+}: {
+  unit: string;
+  record: Import;
+  step: "save" | "cancel";
+  back: () => void;
+  onClose: () => void;
+}) {
   const { importer } = useRepositories();
   const client = useQueryClient();
-  const [filter, setFilter] = useState<ListImportRowsOutcome | "all">(
-    record.status === "has_errors" ? "error" : record.warningsCount ? "warning" : "all",
-  );
-  const [sheet, setSheet] = useState<"all" | ImportRow["sheet"]>("all");
-  const [ack, setAck] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const [key] = useState(() => crypto.randomUUID());
-  const q = useInfiniteQuery({
-    queryKey: ["import-rows", unit, id, record.version, filter, sheet],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      importer.rows(
-        unit,
-        id,
-        filter === "all" ? undefined : filter,
-        pageParam,
-        sheet === "all" ? undefined : sheet,
-      ),
-    getNextPageParam: (p) => p.nextCursor,
-    gcTime: 0,
+  const totals = importTotals(record);
+  if (step === "cancel")
+    return (
+      <AskDialog
+        title={m.imp_cancel_ask()}
+        about={m.imp_cancel_about()}
+        action={m.imp_cancel()}
+        send={() => importer.cancel(unit, record)}
+        onDone={back}
+        onClose={onClose}
+      />
+    );
+  const about = m.imp_save_about({
+    created: formatNumber(totals.created),
+    updated: formatNumber(totals.updated),
+    skipped: formatNumber(totals.skipped),
   });
-  const action = useMutation({
-    mutationFn: async (item: ImportRow | "commit" | "cancel") => {
-      if (item === "cancel") {
-        await importer.cancel(unit, record);
-        return;
-      }
-      return item === "commit"
-        ? importer.approve(unit, record, ack, key)
-        : importer.exclude(unit, record, item, !item.excluded);
-    },
-    onSuccess: (result) => {
-      if (!result) {
-        back();
-        return;
-      }
-      client.setQueryData(["import", unit, id], result);
-      void client.invalidateQueries({ queryKey: ["import", unit, id] });
-    },
-    onError: () => {
-      void client.invalidateQueries({ queryKey: ["import", unit, id] });
-    },
-  });
-  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
   return (
-    <Block>
-      <Card>
-        <CardHeader
-          title={confirm ? m.imp_commit() : m.imp_review()}
-          actions={
-            <div className="flex flex-wrap gap-2">
-              <Select
-                aria-label={m.imp_kind()}
-                value={sheet}
-                onValueChange={(v) => setSheet(v as typeof sheet)}
-                options={[
-                  { value: "all", label: m.imp_workbook() },
-                  ...record.counts.map((c) => ({ value: c.sheet, label: sheets[c.sheet]() })),
-                ]}
-              />
-              <Select
-                aria-label={m.imp_all()}
-                value={filter}
-                onValueChange={(v) => setFilter(v as keyof typeof filters)}
-                options={Object.entries(filters).map(([value, label]) => ({
-                  value,
-                  label: label(),
-                }))}
-              />
-            </div>
-          }
-        />
-        <CardBody>
-          {q.isPending ? (
-            <Skeleton className="h-40 w-full" />
-          ) : q.isError ? (
-            <Button onClick={() => void q.refetch()}>{m.imp_retry()}</Button>
-          ) : !items.length ? (
-            <p>{m.imp_no_rows()}</p>
-          ) : (
-            <ul className="divide-y">
-              {items.map((r) => (
-                <li
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
-                  key={r.sheet + r.rowNumber}
-                >
-                  <div className="grid min-w-0 gap-1 text-sm">
-                    <strong>
-                      {sheets[r.sheet]()} ({m.imp_row({ n: r.rowNumber })})
-                    </strong>
-                    <span className="wrap-anywhere">
-                      {Object.values(r.display).filter(Boolean).join(", ")}
-                    </span>
-                    {r.issues.map((issue, i) => (
-                      <p key={i}>
-                        {issue.column && <strong>{issue.column}. </strong>}
-                        {issue.message}
-                      </p>
-                    ))}
-                  </div>
-                  {write && !confirm && (
-                    <Button disabled={action.isPending} onClick={() => action.mutate(r)}>
-                      {r.excluded ? m.imp_restore() : m.imp_omit()}
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {q.hasNextPage && (
-            <Button disabled={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
-              {m.imp_more()}
-            </Button>
-          )}
-          {action.isError && <p role="alert">{m.imp_changed()}</p>}
-          {write && (
-            <div className="mt-4 grid gap-4">
-              {record.warningsCount > 0 && (
-                <label className="flex items-center gap-2">
-                  <Checkbox
-                    aria-label={m.imp_ack()}
-                    checked={ack}
-                    onCheckedChange={(v) => setAck(v === true)}
-                  />
-                  {m.imp_ack()}
-                </label>
-              )}
-              <div className="flex flex-wrap justify-end gap-2">
-                <Button
-                  disabled={action.isPending}
-                  onClick={() => (confirm ? setConfirm(false) : action.mutate("cancel"))}
-                >
-                  {confirm ? m.imp_review() : m.imp_cancel()}
-                </Button>
-                <Button
-                  variant="primary"
-                  disabled={
-                    action.isPending ||
-                    record.status !== "ready" ||
-                    (record.warningsCount > 0 && !ack) ||
-                    q.isError ||
-                    q.isPending
-                  }
-                  onClick={() => (confirm ? action.mutate("commit") : setConfirm(true))}
-                >
-                  {confirm ? m.imp_approve() : m.imp_commit()}
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardBody>
-      </Card>
-    </Block>
+    <AskDialog
+      title={m.imp_save_ask()}
+      about={record.warningsCount > 0 ? `${about} ${m.imp_save_warned()}` : about}
+      action={m.imp_approve()}
+      send={() => importer.approve(unit, record, record.warningsCount > 0, key)}
+      onDone={(next) => {
+        client.setQueryData(["import", unit, record.id], next);
+        onClose();
+      }}
+      onClose={onClose}
+    />
   );
 }

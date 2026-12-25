@@ -1,15 +1,16 @@
 import type { CompletenessReport } from "@cendekia/api-client/importer";
 import { m } from "@cendekia/i18n/messages";
-import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader, CardBody } from "@cendekia/ui/components/card";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Page, PageHeader, Block } from "@cendekia/ui/components/page";
 import { Progress } from "@cendekia/ui/components/progress";
-import { Skeleton } from "@cendekia/ui/components/skeleton";
+import { Segmented } from "@cendekia/ui/components/segmented";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { errorMessage } from "~/api/errors";
+import { ListState } from "~/components/directory/directory-card";
 import { NotFoundScreen } from "~/components/states/not-found-screen";
-import { PageMessage } from "~/components/states/page-message";
 import { percentage } from "~/lib/import-report";
 import { useRepositories } from "~/providers/repositories";
 
@@ -51,30 +52,31 @@ export function CompletenessPage({
     <Page>
       <PageHeader title={m.imp_ready()} />
       {foundation && (
-        <Block>
-          <Button aria-pressed={all} onClick={() => setAcross(!across)}>
-            {m.shell_all_units()}
-          </Button>
+        <Block className="flex flex-wrap items-center justify-between gap-3">
+          <Segmented
+            label={m.imp_reach()}
+            value={all ? "all" : "one"}
+            onChange={(next) => setAcross(next === "all")}
+            options={[
+              { value: "one", label: m.imp_one_unit() },
+              { value: "all", label: m.shell_all_units() },
+            ]}
+          />
           {all && q.data && (
-            <output>
-              {m.imp_target()} · {percentage(q.data.studentAndClassPercentTenths)}
+            <output className="text-sm tabular">
+              {m.imp_across({ percent: percentage(q.data.studentAndClassPercentTenths) })}
             </output>
           )}
         </Block>
       )}
-      {q.isPending ? (
+      {!q.data?.units.length ? (
         <Block>
-          <Skeleton className="h-40 w-full" />
+          <Card>
+            <ListState query={q} explain={errorMessage}>
+              {() => <EmptyState title={m.imp_no_data()} description={m.imp_no_data_hint()} />}
+            </ListState>
+          </Card>
         </Block>
-      ) : q.isError ? (
-        <PageMessage
-          alert
-          description={<Button onClick={() => void q.refetch()}>{m.imp_retry()}</Button>}
-        >
-          {m.imp_failed()}
-        </PageMessage>
-      ) : q.data.units.length === 0 ? (
-        <PageMessage>{m.imp_empty()}</PageMessage>
       ) : (
         q.data.units.map((report) => (
           <Report
@@ -110,7 +112,7 @@ function Report({ report: r, title }: { report: CompletenessReport; title?: stri
         <CardBody>
           <div className="grid gap-5">
             {r.kinds.every((k) => !k.submitted) ? (
-              <p>{m.imp_empty()}</p>
+              <EmptyState title={m.imp_no_data()} description={m.imp_no_data_hint()} />
             ) : (
               r.kinds.map((k) => (
                 <div className="grid gap-2 text-sm" key={k.kind}>

@@ -26,10 +26,10 @@ untuk memperbaiki kiriman. Isi tanggal data diambil, pilih berkas, lalu tekan **
 Belum ada perubahan pada daftar sekolah.
 
 Buka **Bermasalah** dan cocokkan lembar, nomor baris dan kolom. Misalnya, bila tanggal 31/02/2015 ditolak,
-periksa dokumen sumber. Unduh laporan kesalahan bila perlu. Perbaiki berkas asli dan pilih **Pilih berkas lain**.
+periksa dokumen sumber. Unduh laporan kesalahan bila perlu. Perbaiki berkas asli dan impor lagi lewat **Impor berkas**.
 Jika sekolah memutuskan menunda baris, pilih **Lewati baris**. Untuk membatalkannya buka **Dilewati**
 dan pilih **Sertakan lagi**.
 
-Periksa setiap **Peringatan** sebelum mencentang konfirmasi. Cocokkan jumlah baru, diperbarui dan dilewati.
-Tekan **Simpan** lalu **Simpan data** sekali. Tunggu **Data sudah tersimpan**. Buka **Kelengkapan data**
+Periksa setiap **Peringatan** sebelum menyimpan. Cocokkan jumlah baru, diperbarui dan dilewati.
+Tekan **Simpan data**, lalu setujui sekali. Tunggu **Data sudah tersimpan**. Buka **Kelengkapan data**
 dan catat baris yang masih harus diperbaiki. Simpan laporan di tempat yang hanya bisa diakses petugas berwenang.
