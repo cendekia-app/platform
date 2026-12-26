@@ -170,7 +170,7 @@ components:
           maxLength: 36
           type: string
         resultUrl:
-          description: Only from getExport, valid for 15 minutes.
+          description: Only from getExport, valid for 15 minutes and never past expiresAt.
           format: uri
           maxLength: 2048
           type: string

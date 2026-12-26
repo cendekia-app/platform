@@ -118,12 +118,16 @@ func TestExportLinkLifetime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := c.DownloadURL(t.Context(), "units/"+value.NewID().String()+"/importer.export/"+value.NewID().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Query().Get("X-Amz-Expires") != "900" {
-		t.Fatal("incorrect export lifetime")
+	key := "units/" + value.NewID().String() + "/importer.export/" + value.NewID().String()
+	now := c.clock.Now()
+	for left, want := range map[time.Duration]string{24 * time.Hour: "900", 15 * time.Minute: "900", 90 * time.Second: "90", time.Millisecond: "", -time.Minute: ""} {
+		raw, err := c.DownloadUntil(t.Context(), key, now.Add(left))
+		if (err != nil) != (want == "") {
+			t.Fatalf("%s left: %v", left, err)
+		}
+		u, err := url.Parse(raw)
+		if err != nil || u.Query().Get("X-Amz-Expires") != want {
+			t.Errorf("%s left: the link lives %q seconds, want %q", left, u.Query().Get("X-Amz-Expires"), want)
+		}
 	}
 }
