@@ -219,8 +219,8 @@ func (f *feeTx) credit(ctx context.Context, r correctionRecord, day value.Date, 
 	if !child.Permitted || r.Reason == "pupil_withdrawn" && child.Active {
 		return a.FeeConflict
 	}
-	if !apply {
-		return nil
+	if err = f.fitsHeldMoney(ctx, i.StudentID, amount); err != nil || !apply {
+		return err
 	}
 	return f.postCredit(ctx, r, day, i, amount)
 }
