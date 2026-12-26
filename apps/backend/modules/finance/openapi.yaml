@@ -7740,7 +7740,7 @@ paths:
       x-scope: unit
   /fee-bill-runs/{billRunId}/resume:
     post:
-      description: "Issue the next chunk of a paused bill run. Without a preview the chunk must still match the reviewed one; with a fresh preview, that preview replaces every chunk not issued yet. Problems: fee-state-conflict, preview-stale, fee-not-authorised, child-processing-refused, dependency-unavailable."
+      description: "Issue the next chunk of a paused bill run. Without a preview the chunk must still match the reviewed one; with a fresh preview, that preview replaces every chunk not issued yet. Problems: fee-state-conflict, preview-stale, bill-run-too-large, fee-not-authorised, child-processing-refused, dependency-unavailable."
       operationId: resumeFeeBillRun
       parameters:
         - description: Reuse this key only for retries of the same submission.

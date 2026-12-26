@@ -16,6 +16,7 @@ import (
 const (
 	stalePreview a.FeeError = "preview-stale"
 	activeRun    a.FeeError = "bill-run-active"
+	runTooLarge  a.FeeError = "bill-run-too-large"
 	// chunkPupils is how many pupils one request bills. It holds the unit's fee income account until it commits, so a small
 	// chunk keeps a payment or another posting from waiting long (spec 0019 allows 200).
 	chunkPupils  = 50
@@ -89,12 +90,18 @@ func (f *feeTx) resume(ctx context.Context, in a.FeeBillRunResume) (any, error) 
 	if e != nil {
 		return nil, e
 	}
+	if run.IssuedCount+review.TotalEligibleCount > maxRunPupils {
+		return nil, runTooLarge
+	}
+	run.SkippedCount, e = f.skippedOnResume(ctx, run.ID, review)
+	if e != nil {
+		return nil, e
+	}
 	if _, e = f.tx.Exec(ctx, `UPDATE fee_bill_run_chunk SET status='superseded' WHERE run_id=$1 AND status='pending'`, run.ID); e != nil {
 		return nil, feeStorageError("resume", e)
 	}
 	run.TotalChunks = run.CompletedChunks + review.ChunkCount
 	run.TotalEligibleCount = run.IssuedCount + review.TotalEligibleCount
-	run.SkippedCount = max(0, skipped(review)-run.IssuedCount)
 	if e = f.planChunks(ctx, run.ID, s.Lines); e != nil {
 		return nil, e
 	}
@@ -103,6 +110,25 @@ func (f *feeTx) resume(ctx context.Context, in a.FeeBillRunResume) (any, error) 
 
 func skipped(p a.FeeBillPreview) int32 {
 	return p.AlreadyBilledCount + p.NotEligibleCount + p.ProcessingRefusedCount
+}
+
+// A fresh selection can cover different classes. Exclude only pupils it skips who already have a bill from this run.
+func (f *feeTx) skippedOnResume(ctx context.Context, run value.ID, review a.FeeBillPreview) (int32, error) {
+	ids := make([]value.ID, 0, skipped(review))
+	for _, row := range review.Rows {
+		if row.RowStatus != "eligible" {
+			ids = append(ids, row.StudentID)
+		}
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	var issued int32
+	err := f.tx.QueryRow(ctx, `SELECT count(*) FROM fee_invoice WHERE run_id=$1 AND student_id=ANY($2)`, run, ids).Scan(&issued)
+	if err != nil {
+		return 0, feeStorageError("count bills in refreshed selection", err)
+	}
+	return skipped(review) - issued, nil
 }
 
 // openRun finds the unfinished run for one plan and period, if any.
