@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"net"
 	"net/url"
 	"os/exec"
 	"regexp"
@@ -51,6 +52,8 @@ func archiveURL(raw string) (string, error) {
 			return "", errors.New("unsupported archive database option")
 		}
 	}
+	// Without a port, pgx would read PGPORT and the archive client would not.
+	u.Host = net.JoinHostPort(u.Hostname(), cmp.Or(u.Port(), "5432"))
 	q.Set("sslmode", "verify-full")
 	q.Set("sslrootcert", "system")
 	q.Set("channel_binding", cmp.Or(q.Get("channel_binding"), "prefer"))
