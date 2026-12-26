@@ -1660,6 +1660,7 @@
   "payout_class_none": "Tidak ada yang dibayar",
   "payout_same_person": "Anda yang merencanakan pembagian ini, jadi orang lain yang menyetujuinya.",
   "payout_approve": "Setujui",
+  "payout_amount_today": "Jumlah ini adalah saldo tabungan hari ini dan masih bisa berubah sampai hari pembagian.",
   "payout_approved": "Pembagian disetujui",
   "payout_send_back": "Kembalikan",
   "payout_send_back_title": "Kembalikan rencana ini?",
