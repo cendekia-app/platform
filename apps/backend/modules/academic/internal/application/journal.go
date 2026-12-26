@@ -20,6 +20,15 @@ type Journal struct {
 	Today    value.Date
 }
 
+// reader refuses a caller who reads only their own journals when nobody knows who they are.
+func (s *Service) reader(ctx context.Context) (bool, value.ID, error) {
+	all, staff, err := s.School.Reader(ctx)
+	if err == nil && !all && staff == (value.ID{}) {
+		err = d.ErrNotFound
+	}
+	return all, staff, err
+}
+
 // Journal lists the lessons the caller may read: their own, or everybody's.
 func (s *Service) Journal(ctx context.Context, year value.ID, first, last value.Date) (Journal, error) {
 	out := Journal{Classes: map[value.ID]string{}, Today: s.School.Today()}
@@ -36,7 +45,7 @@ func (s *Service) Journal(ctx context.Context, year value.ID, first, last value.
 	if err := s.School.Timetable(ctx); err != nil {
 		return out, err
 	}
-	if out.All, out.Staff, err = s.School.Reader(ctx); err != nil {
+	if out.All, out.Staff, err = s.reader(ctx); err != nil {
 		return out, err
 	}
 	if out.Days, out.Known, err = s.School.SchoolDays(ctx, first, last); err != nil {

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 )
 
 const schoolDay = `[{"startsAt":"07:00","endsAt":"07:40"},{"startsAt":"07:40","endsAt":"08:20"},{"label":"Istirahat","startsAt":"08:20","endsAt":"08:35"},{"startsAt":"08:35","endsAt":"09:15"}]`
@@ -80,6 +82,9 @@ func TestTimetableAndJournal(t *testing.T) {
 	if rec := w.call(w.head, "PUT", entry, text, "If-Match", `"2"`); rec.Code != 403 {
 		t.Errorf("a principal wrote a teacher's journal: %d", rec.Code)
 	}
+
+	keptApart(t, w.db, w.unit, pgx.Identifier{"academic", "school_week"}, pgx.Identifier{"academic", "lesson_hour"},
+		pgx.Identifier{"academic", "timetable"}, pgx.Identifier{"academic", "lesson"}, pgx.Identifier{"academic", "journal_entry"})
 
 	// The principal reads everybody's, a colleague only their own, the office none.
 	all := w.must(w.call(w.head, "GET", week, ""), 200)
