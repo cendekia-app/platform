@@ -318,6 +318,10 @@ func TestAdmissionExpiryAndErasure(t *testing.T) {
 	if got := w.read(a); got["erased"] != true || got["child"] != nil || got["guardian"] != nil || got["name"] != "" || got["number"] != float64(1) {
 		t.Errorf("after the retention period: %v", got)
 	}
+	// A hash of the form would still let someone confirm a guess about the child.
+	if n := w.count(`SELECT count(*) FROM admission.application WHERE unit_id=$1 AND erased_at IS NOT NULL AND fingerprint=repeat('0',64)`, w.unit); n != 1 {
+		t.Error("the hash of an erased form must go too")
+	}
 	if got := w.read(b); got["erased"] != false || got["studentId"] == nil {
 		t.Errorf("the enrolled child: %v", got)
 	}

@@ -1,6 +1,7 @@
 -- +goose Up
 -- FR-013. A non-login owner erases what a wave no longer needs: every application that did not become a student, 180
--- days after the wave closed, with the free-text reasons beside it. Numbers, dates and outcomes stay.
+-- days after the wave closed, with the hash of its form and the free-text reasons beside it. Numbers, dates and
+-- outcomes stay.
 -- +goose StatementBegin
 DO $$
 BEGIN
@@ -21,7 +22,7 @@ GRANT USAGE ON SCHEMA tenancy TO cendekia_admission_erase;
 GRANT SELECT (id, unit_id, status, closed_at) ON intake TO cendekia_admission_erase;
 GRANT SELECT (id, unit_id, intake_id, status, erased_at) ON application TO cendekia_admission_erase;
 GRANT UPDATE (child_name, name_key, gender, birth_date, birth_place, nisn, previous_school, guardian_name, relationship,
-    phone_ciphertext, phone_key_version, score, erased_at) ON application TO cendekia_admission_erase;
+    phone_ciphertext, phone_key_version, score, fingerprint, erased_at) ON application TO cendekia_admission_erase;
 GRANT SELECT (unit_id, application_id), UPDATE (reason) ON application_event TO cendekia_admission_erase;
 
 -- Discovery returns only unit IDs. Updates still require the transaction's write unit.
@@ -46,7 +47,7 @@ SET search_path = pg_catalog, pg_temp AS $$
         UPDATE admission.application a
         SET child_name = NULL, name_key = NULL, gender = NULL, birth_date = NULL, birth_place = NULL, nisn = NULL,
             previous_school = NULL, guardian_name = NULL, relationship = NULL, phone_ciphertext = NULL,
-            phone_key_version = NULL, score = NULL, erased_at = now()
+            phone_key_version = NULL, score = NULL, fingerprint = repeat('0', 64), erased_at = now()
         FROM admission.intake i
         WHERE (i.unit_id, i.id) = (a.unit_id, a.intake_id) AND a.unit_id = (SELECT tenancy.current_unit())
           AND a.erased_at IS NULL AND a.status <> 'enrolled' AND i.closed_at <= now() - interval '180 days'
