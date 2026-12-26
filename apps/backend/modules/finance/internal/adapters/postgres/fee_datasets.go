@@ -75,6 +75,16 @@ FROM finance.fee_applied_refund WHERE unit_id = tenancy.current_unit() ORDER BY 
 FROM finance.fee_receipt WHERE unit_id = tenancy.current_unit() ORDER BY created_at, id`,
 		},
 		{
+			Name: "permintaan-pembayaran", Title: "Permintaan pembayaran daring", Tables: []string{"finance.collection_request", "finance.collection_instruction"},
+			SQL: `SELECT q.id AS "ID permintaan",q.student_id AS "ID murid",q.invoice_id AS "ID tagihan",q.channel AS "Cara",q.created_at AS "Diminta",i.amount AS "Jumlah (Rp)",i.expires_at AS "Berlaku hingga",i.bank_account_id AS "ID rekening"
+FROM finance.collection_request q LEFT JOIN finance.collection_instruction i USING(unit_id,id)
+WHERE q.unit_id=tenancy.current_unit() ORDER BY q.id`,
+		}, {
+			Name: "pembayaran-daring", Title: "Pembayaran daring", Tables: []string{"finance.gateway_notice", "finance.gateway_capture"},
+			SQL: `SELECT n.id AS "ID pemberitahuan",n.instruction_id AS "ID permintaan",n.received_at AS "Diterima",n.amount AS "Dilaporkan (Rp)",n.disputed AS "Perlu diperiksa",c.id AS "ID dana masuk",c.journal_id AS "ID jurnal",c.gross AS "Diterima (Rp)",c.applied AS "Dicatat (Rp)",c.receipt_id AS "ID kuitansi",c.reason AS "Hasil"
+FROM finance.gateway_notice n LEFT JOIN finance.gateway_capture c ON (c.unit_id,c.notice_id)=(n.unit_id,n.id)
+WHERE n.unit_id=tenancy.current_unit() ORDER BY n.id`,
+		}, {
 			Name: "mutasi-iuran", Title: "Mutasi bank untuk iuran", Tables: []string{"finance.fee_statement_line", "finance.fee_statement_claim"},
 			SQL: `SELECT s.id AS "ID mutasi", s.bank_account_id AS "ID rekening", s.received_on AS "Tanggal", s.reference_suffix AS "Akhir referensi", s.amount AS "Nominal (Rp)", s.importer_subject AS "ID pengimpor", c.bank_credit_id AS "ID uang masuk", c.disagrees AS "Tanggal atau jumlah berbeda"
 FROM finance.fee_statement_line s LEFT JOIN finance.fee_statement_claim c ON (c.unit_id,c.line_id)=(s.unit_id,s.id)
