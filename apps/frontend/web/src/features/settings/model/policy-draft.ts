@@ -14,7 +14,11 @@ const sorted = (v: PolicyValue) =>
   });
 const same = (a: PolicyValue, b: PolicyValue) => sorted(a) === sorted(b);
 
-type Check = (draft: PolicyValue, limits: Policy["constraints"]) => string | null;
+type Check = (
+  draft: PolicyValue,
+  limits: Policy["constraints"],
+  key: Policy["key"],
+) => string | null;
 
 const amountLimit: Check = (draft, c) => {
   const min = c.minAmount ?? 1;
@@ -30,12 +34,12 @@ const integer: Check = ({ integer: n }, c) => {
   return m.policy_need_number({ min, max });
 };
 
-const timeOfDay: Check = (draft, c) => {
+const timeOfDay: Check = (draft, c, key) => {
   const t = draft.timeOfDay ?? "";
   const earliest = c.earliest ?? "00:00";
   const latest = c.latest ?? "23:55";
   if (/^\d\d:\d[05]$/.test(t) && t >= earliest && t <= latest) return null;
-  return m.policy_need_time({ earliest: clock(earliest), latest: clock(latest) });
+  return m.policy_need_time({ earliest: clock(earliest, key), latest: clock(latest, key) });
 };
 
 const checks: Partial<Record<Policy["type"], Check>> = {
@@ -52,7 +56,7 @@ const checks: Partial<Record<Policy["type"], Check>> = {
 /** What is wrong with a new value, in words that say how to fix it; null when the server will take it. */
 export function draftProblem(policy: Policy, draft: PolicyValue): string | null {
   return (
-    checks[policy.type]?.(draft, policy.constraints) ??
+    checks[policy.type]?.(draft, policy.constraints, policy.key) ??
     (same(policy.value, draft) ? m.policy_unchanged() : null)
   );
 }

@@ -119,10 +119,15 @@ type receipt struct {
 }
 
 // Handler serves daily registers. It has no service until the module has a database.
-type Handler struct{ service *application.Service }
+type Handler struct {
+	service *application.Service
+	family  *application.Family
+}
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service) Handler { return Handler{service: s} }
+func NewHandler(s *application.Service, f *application.Family) Handler {
+	return Handler{service: s, family: f}
+}
 
 // Routes describes the module's operations.
 func (h Handler) Routes() app.Routes {
@@ -130,6 +135,7 @@ func (h Handler) Routes() app.Routes {
 }
 
 func (h Handler) contracts(c app.Contracts) {
+	h.familyContracts(c)
 	app.Handle[DayQuery, Result[Classes]](c, "unit", "attendance.register.read", huma.Operation{
 		OperationID: "listAttendanceClasses", Method: "GET", Path: "/classes", Summary: "List classes available on a school day",
 		Description: "The classes the caller may open, each with the totals of its accepted register. Problems: attendance-off, attendance-day-closed, attendance-no-staff-record, attendance-semester-missing, attendance-source-unavailable.", Errors: []int{409, 422},

@@ -58,7 +58,7 @@ func failed(what string, err error) error {
 }
 
 // readable names the caller's unit in a read, where tenancy.current_unit() is NULL for a read-only scope.
-const readable = "(SELECT coalesce(tenancy.current_unit(),(tenancy.readable_units())[1]))"
+const readable = "(SELECT coalesce(tenancy.current_unit(),tenancy.family_unit(),(tenancy.readable_units())[1]))"
 
 func (s session) exec(ctx context.Context, what, query string, args ...any) error {
 	_, err := s.tx.Exec(ctx, query, args...)
