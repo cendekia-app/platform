@@ -463,6 +463,14 @@ func isConsolePath(path string) bool {
 
 // serveHTTP starts the HTTP server with the application and drains it on stop.
 func serveHTTP(lc fx.Lifecycle, h http.Handler, cfg config.Config, log *slog.Logger) {
+	if !cfg.IsLocal() && cfg.RelayURL != "" {
+		next := h
+		h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx, finish := db.DeferRelay(r.Context())
+			defer finish()
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
 	srv := server.New(fmt.Sprintf(":%d", cfg.Port), "api", h)
 	lc.Append(fx.Hook{
 		OnStart: func(ctx context.Context) error {

@@ -46,16 +46,28 @@ type Router struct {
 	handler http.Handler
 }
 
+// Health and Version are public root responses outside module OpenAPI documents.
+type Health struct {
+	Status string `json:"status"`
+	Unit   string `json:"unit"`
+}
+
+type Version struct {
+	Commit  string `json:"commit"`
+	Unit    string `json:"unit"`
+	Version string `json:"version"`
+}
+
 // NewRouter returns a Router with the standard middleware stack. Modules
 // register routes such as "GET /api/v1/<module>/..." on API().
 func NewRouter(o Options) *Router {
 	root := http.NewServeMux()
 	api := http.NewServeMux()
 	root.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "unit": o.Unit})
+		WriteJSON(w, http.StatusOK, Health{Status: "ok", Unit: o.Unit})
 	})
 	root.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
-		WriteJSON(w, http.StatusOK, map[string]string{"version": o.Version, "commit": o.Commit, "unit": o.Unit})
+		WriteJSON(w, http.StatusOK, Version{Version: o.Version, Commit: o.Commit, Unit: o.Unit})
 	})
 	root.Handle("/api/", chain(api, o.APIMiddleware...))
 
