@@ -148,7 +148,8 @@ func (r *SavingsRepository) SweepLeavers(ctx context.Context) error {
 			}
 			accounts, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Account, error) {
 				var a domain.Account
-				return a, scanAccount(row, &a)
+				err := scanAccount(row, &a)
+				return a, err
 			})
 			if err != nil {
 				return fmt.Errorf("read leavers: %w", err)
