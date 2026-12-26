@@ -31,6 +31,13 @@ stall what it is owed. The money stays with the school: Cendekia only keeps the 
   [Abingdon](https://www.abingdon.org.uk/wp-content/uploads/2025/05/Boarding-Handbook/19) runs a house bank and lets parents
   limit what the child may take each week. [Rochester](https://sites.google.com/rochester-college.org.uk/boarding2022-23/day-by-day/safety-and-security/finances)
   recommends a weekly maximum and pays it out at fixed hours.
+- Tills look alike. [Moka](https://play.google.com/store/apps/details?id=com.mokapos.android),
+  [majoo](https://majoo.id/panduan-pengguna/detail/326), [Loyverse](https://help.loyverse.com/help/make-sales) and
+  [Shopify](https://play.google.com/store/apps/details?id=com.shopify.pos) show goods on the left and the order on the right of a
+  tablet, with the customer on top and the pay button in the bottom corner. Shopify made the order
+  [always visible](https://changelog.shopify.com/posts/shopify-pos-split-screen-home-layout-for-tablet) beside the search to
+  save scrolling. On a phone the goods fill the screen and the order opens from a button that shows the sum. Microsoft
+  switches to its [compact layout](https://learn.microsoft.com/en-us/dynamics365/commerce/pos-screen-layouts) below 1024 by 768.
 - Law: [PBI 23/6/PBI/2021](https://perpajakan.ddtc.co.id/id/sumber-hukum/peraturan-pusat/peraturan-bank-indonesia-236pbi2021)
   article 158 calls electronic money closed loop when it only pays goods and services of the party that issued it. Article
   162 frees a closed loop below Rp1.000.000.000 in total from a licence, counts every closed loop of the same party
@@ -131,8 +138,11 @@ stall what it is owed. The money stays with the school: Cendekia only keeps the 
 ## User Experience
 
 - UX-001: The menu group `Kantin` holds `Uang Saku`, `Kasir`, `Stan` and `Laporan Uang Saku`; each person sees their own.
-- UX-002: `Kasir` has large targets and works with one hand on a phone. The menu comes first, then the pupil, then one press.
-  After it, the name, the amount and what is left to spend stay on the screen until the next purchase.
+- UX-002: `Kasir` is laid out as tills are everywhere, so that somebody who sold with another one knows this one. With room for
+  two panes the menu is on the left with its search, and the order on the right: the pupil on top, what is in it, and the total
+  with the button always in the same corner. The panes scroll by themselves. Without that room the menu fills the page, a bar
+  with the number of things and the sum stays in view, and a press on it opens the order. An amount off the menu is a tile
+  among the others. After a sale the name, the amount and what is left to spend stay in view until the next one.
 - UX-003: Without a connection `Kasir` says so in words, with the number of purchases that wait. A purchase the server
   refused stays in a list with the name, the amount and the reason until the cashier has dealt with it.
 - UX-004: In `Uang Saku` several pupils can be chosen and get the same amount, which can be changed for each before saving.

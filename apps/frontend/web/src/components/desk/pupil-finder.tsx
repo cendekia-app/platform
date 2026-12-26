@@ -5,6 +5,7 @@ import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Tags } from "@cendekia/ui/components/tag";
+import { cn } from "@cendekia/ui/lib/utils";
 import { QrCodeIcon, UserIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { type ReactNode, type Ref, useImperativeHandle, useRef, useState } from "react";
 
@@ -14,7 +15,7 @@ import { scannedCode } from "~/lib/card-code";
 const userIcon = <UserIcon />;
 const shown = 8;
 
-export type Findable = {
+type Findable = {
   key: string;
   name: string;
   className: string | null;
@@ -23,19 +24,35 @@ export type Findable = {
   aside: ReactNode;
 };
 
-/** One field finds a pupil by name or by card; a USB card reader types into the same field. */
-export function PupilFinder({
-  ref,
-  pupils,
-  onPick,
-  onCard,
-}: {
+type FinderProps = {
   /** The search field, for a desk that serves a queue without a click in between. */
   ref?: Ref<Pick<HTMLInputElement, "focus">>;
   pupils: readonly Findable[];
   onPick: (key: string) => void;
   /** Serves the owner of a card, or answers why it cannot. */
   onCard: (code: string) => Promise<string | undefined>;
+};
+
+/** Finding a pupil as a card of its own, for a desk that starts with it. */
+export const PupilFinder = (props: FinderProps) => (
+  <Card>
+    <CardHeader icon={userIcon} title={m.teller_student()} />
+    <div className="p-5">
+      <PupilSearch {...props} />
+    </div>
+  </Card>
+);
+
+/** One field finds a pupil by name or by card; a USB card reader types into the same field. */
+export function PupilSearch({
+  ref,
+  pupils,
+  onPick,
+  onCard,
+  compact = false,
+}: FinderProps & {
+  /** Keeps the field and the card button on one line, for a narrow panel. */
+  compact?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }), []);
@@ -69,66 +86,71 @@ export function PupilFinder({
   }
 
   return (
-    <Card>
-      <CardHeader icon={userIcon} title={m.teller_student()} />
-      <form
-        className="flex flex-col gap-4 p-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const code = scannedCode(text.trim().toUpperCase());
-          if (code) void lookup(code);
-          else if (open.length === 1 && open[0]) onPick(open[0].key);
-        }}
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const code = scannedCode(text.trim().toUpperCase());
+        if (code) void lookup(code);
+        else if (open.length === 1 && open[0]) onPick(open[0].key);
+      }}
+    >
+      <div
+        className={cn(
+          "flex gap-3",
+          compact ? "items-end gap-2" : "flex-col sm:flex-row sm:items-end",
+        )}
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <Field label={m.teller_find()} className="min-w-0 flex-1">
-            <Input
-              ref={input}
-              type="search"
-              autoComplete="off"
-              spellCheck={false}
-              value={text}
-              onChange={(event) => {
-                setNote(undefined);
-                setText(event.target.value);
-              }}
-            />
-          </Field>
-          {!camera && (
-            <Button
-              type="button"
-              variant="primary"
-              loading={reading}
-              onClick={() => {
-                setNote(undefined);
-                setCamera(true);
-              }}
-            >
-              <QrCodeIcon />
-              {m.teller_scan_card()}
-            </Button>
-          )}
-        </div>
-        {note && (
-          <p role="alert" className="flex items-center gap-2 text-sm text-destructive-ink">
-            <WarningCircleIcon aria-hidden weight="fill" className="size-4 shrink-0" />
-            {note}
-          </p>
-        )}
-        {camera && (
-          <CodeCamera
-            label={m.teller_scan()}
-            accept={scannedCode}
-            onRead={(code) => void lookup(code)}
-            onDenied={() => refuse(m.teller_camera_denied())}
-            onClose={() => setCamera(false)}
+        <Field label={m.teller_find()} className="min-w-0 flex-1">
+          <Input
+            ref={input}
+            type="search"
+            autoComplete="off"
+            spellCheck={false}
+            value={text}
+            onChange={(event) => {
+              setNote(undefined);
+              setText(event.target.value);
+            }}
           />
+        </Field>
+        {!camera && (
+          <Button
+            type="button"
+            variant={compact ? "secondary" : "primary"}
+            size={compact ? "icon" : undefined}
+            className={cn(compact && "shrink-0 pointer-coarse:size-11")}
+            aria-label={m.teller_scan_card()}
+            loading={reading}
+            onClick={() => {
+              setNote(undefined);
+              setCamera(true);
+            }}
+          >
+            <QrCodeIcon />
+            {!compact && m.teller_scan_card()}
+          </Button>
         )}
-        {query.length >= 2 && !scannedCode(text.trim().toUpperCase()) && (
-          <Matches matches={matches} onPick={onPick} />
-        )}
-      </form>
-    </Card>
+      </div>
+      {note && (
+        <p role="alert" className="flex items-center gap-2 text-sm text-destructive-ink">
+          <WarningCircleIcon aria-hidden weight="fill" className="size-4 shrink-0" />
+          {note}
+        </p>
+      )}
+      {camera && (
+        <CodeCamera
+          label={m.teller_scan()}
+          accept={scannedCode}
+          onRead={(code) => void lookup(code)}
+          onDenied={() => refuse(m.teller_camera_denied())}
+          onClose={() => setCamera(false)}
+        />
+      )}
+      {query.length >= 2 && !scannedCode(text.trim().toUpperCase()) && (
+        <Matches matches={matches} onPick={onPick} />
+      )}
+    </form>
   );
 }
 

@@ -95,6 +95,17 @@ function Counter({
         actions={
           <>
             {choice}
+            <Segmented<View>
+              fill
+              className="@3xl:w-fit"
+              label={m.nav_till()}
+              value={view}
+              onChange={show}
+              options={[
+                { value: "sell", label: m.cnt_sell() },
+                { value: "sold", label: m.cnt_sold() },
+              ]}
+            />
             <Button className="pointer-coarse:min-h-11" onClick={() => change(true)}>
               <ListBulletsIcon aria-hidden />
               {m.cnt_menu_change()}
@@ -102,18 +113,8 @@ function Counter({
           </>
         }
       />
-      <Segmented<View>
-        className="self-start"
-        label={m.nav_till()}
-        value={view}
-        onChange={show}
-        options={[
-          { value: "sell", label: m.cnt_sell() },
-          { value: "sold", label: m.cnt_sold() },
-        ]}
-      />
       {/* The till stays, so that a purchase that waits goes on being sent. */}
-      <div hidden={view !== "sell"}>
+      <div className={view === "sell" ? "flex flex-1 flex-col" : "hidden"}>
         <Till unit={unit} account={account} stall={stall} onMenu={() => change(true)} />
       </div>
       {view === "sold" && <SalesCard unit={unit} stall={stall.id} canRefund />}

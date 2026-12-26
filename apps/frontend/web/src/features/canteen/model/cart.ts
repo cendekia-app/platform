@@ -21,6 +21,10 @@ export const linesOf = (menu: readonly StallMenuItem[], { picks }: Cart) =>
     return quantity ? [{ item, quantity }] : [];
   });
 
+/** How many things are in the order; an amount off the menu is one. */
+export const countOf = (menu: readonly StallMenuItem[], cart: Cart) =>
+  linesOf(menu, cart).reduce((sum, { quantity }) => sum + quantity, cart.other > 0 ? 1 : 0);
+
 /** The sum, and the part of it that counts for the limit of the day (0070 BR-002). */
 export function sumsOf(menu: readonly StallMenuItem[], cart: Cart) {
   const lines = linesOf(menu, cart);

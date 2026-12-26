@@ -25,7 +25,7 @@ export function NumberStepper({
 }) {
   const clamp = (n: number) => Math.max(min, max === undefined ? n : Math.min(max, n));
   const stepClass =
-    "grid size-7 shrink-0 place-items-center rounded-xs text-muted-foreground outline-none transition-colors enabled:hover:bg-subtle enabled:hover:text-foreground enabled:active:translate-y-px focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5";
+    "grid size-7 pointer-coarse:size-11 shrink-0 place-items-center rounded-xs text-muted-foreground outline-none transition-colors enabled:hover:bg-subtle enabled:hover:text-foreground enabled:active:translate-y-px focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-40 [&_svg]:size-3.5";
 
   return (
     <fieldset
