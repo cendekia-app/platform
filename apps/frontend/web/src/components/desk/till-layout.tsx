@@ -6,7 +6,10 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+
+/** From here both panes fit; the same width as `@2xl` below. */
+const twoPanes = 672;
 
 /**
  * A till laid out as tills are everywhere (0070 UX-002): the goods on the left, and the order on the right with its
@@ -34,9 +37,23 @@ export function TillLayout({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const frame = useRef<HTMLDivElement>(null);
+  // Unknown until it is measured, so that no order opens over a pane that already shows it.
+  const [narrow, setNarrow] = useState(typeof ResizeObserver === "undefined");
+  useEffect(() => {
+    if (!frame.current || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setNarrow(entry.contentRect.width < twoPanes);
+    });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, []);
   return (
     <>
-      <div className="flex flex-1 flex-col @2xl:grid @2xl:min-h-112 @2xl:basis-0 @2xl:grid-cols-[minmax(0,1fr)_20rem] @2xl:grid-rows-[minmax(0,1fr)] @2xl:gap-3 @5xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div
+        ref={frame}
+        className="flex flex-1 flex-col @2xl:grid @2xl:min-h-112 @2xl:basis-0 @2xl:grid-cols-[minmax(0,1fr)_20rem] @2xl:grid-rows-[minmax(0,1fr)] @2xl:gap-3 @5xl:grid-cols-[minmax(0,1fr)_24rem]"
+      >
         {/* The padding leaves room for shadows and focus rings, which a scroller cuts off. */}
         <div className="@container min-w-0 @2xl:-m-1 @2xl:overflow-y-auto @2xl:overscroll-contain @2xl:p-1">
           {goods}
@@ -54,7 +71,7 @@ export function TillLayout({
           {bar}
         </ActionDock>
       )}
-      <Sheet open={open} onOpenChange={onOpenChange}>
+      <Sheet open={open && narrow} onOpenChange={onOpenChange}>
         <SheetContent>
           <SheetHeader>
             <SheetTitle>{title}</SheetTitle>

@@ -17,16 +17,15 @@ export const RecordRow = ({
   badges?: ReactNode;
   action?: ReactNode;
 }) => (
-  <li className="flex items-start justify-between gap-3 py-2.5 text-sm">
-    <div className="flex min-w-0 flex-col gap-0.5">
+  <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1.5 py-2.5 text-sm">
+    <div className="flex min-w-0 flex-col gap-0.5 sm:row-span-2">
       <span className="font-medium">{title}</span>
       {about && <span className="wrap-anywhere">{about}</span>}
       <span className="text-muted-foreground">{when}</span>
       {badges && <span className="mt-1 flex flex-wrap gap-1.5">{badges}</span>}
     </div>
-    <div className="flex shrink-0 flex-col items-end gap-1.5">
-      <span className="font-medium tabular">{amount}</span>
-      {action}
-    </div>
+    <span className="text-right font-medium tabular">{amount}</span>
+    {/* Under the text on a phone, where beside it would leave no room to read. */}
+    {action && <div className="col-span-2 sm:col-span-1 sm:justify-self-end">{action}</div>}
   </li>
 );
