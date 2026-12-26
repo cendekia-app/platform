@@ -8,21 +8,22 @@
 
 FROM postgres:18-alpine@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d AS clients
 # Resolve symlinks in the source stage. Include the interpreter and transitive dependencies for this architecture.
+# /bin and /lib of the final image are links into /usr, and COPY cannot replace a link with a directory.
 SHELL ["/bin/ash", "-eo", "pipefail", "-c"]
-RUN set -eu; mkdir -p /clients/bin; \
-    cp /usr/local/bin/pg_dump /usr/local/bin/pg_restore /clients/bin/; \
-    for binary in /clients/bin/*; do ldd "$binary"; done | awk '/=>/ {print $3} /^[[:space:]]*\/lib\/ld-musl/ {print $1}' | sort -u | \
-    while read -r lib; do mkdir -p "/clients$(dirname "$lib")"; cp -L "$lib" "/clients$lib"; done
+RUN set -eu; mkdir -p /clients/usr/local/bin; \
+    cp /usr/local/bin/pg_dump /usr/local/bin/pg_restore /clients/usr/local/bin/; \
+    for binary in /clients/usr/local/bin/*; do ldd "$binary"; done | awk '/=>/ {print $3} /^[[:space:]]*\/lib\/ld-musl/ {print $1}' | sort -u | \
+    while read -r lib; do copy="/clients/usr${lib#/usr}"; mkdir -p "$(dirname "$copy")"; cp -L "$lib" "$copy"; done
 # The official Alpine image builds PostgreSQL from source. Everything
 # outside /usr/local must be owned by a package in the pinned APK database.
 RUN set -eu; mkdir -p /clients/usr/share/cendekia; \
     inventory=/clients/usr/share/cendekia/postgres-clients.tsv; \
-    for copy in /clients/bin/* /clients/lib/* /clients/usr/lib/* /clients/usr/local/lib/*; do \
+    for copy in /clients/usr/local/bin/* /clients/usr/lib/* /clients/usr/local/lib/*; do \
         path="${copy#/clients}"; source="$path"; \
         case "$path" in \
-            /bin/pg_dump|/bin/pg_restore) source="/usr/local$path"; pkg=postgresql; version="$PG_VERSION" ;; \
-            /usr/local/lib/libpq.so.*) pkg=postgresql; version="$PG_VERSION" ;; \
-            *) owner="$(apk info -W "$(readlink -f "$source")" | awk '{print $NF}')"; \
+            /usr/local/bin/*|/usr/local/lib/libpq.so.*) pkg=postgresql; version="$PG_VERSION" ;; \
+            *) test -e "$source" || source="${path#/usr}"; \
+               owner="$(apk info -W "$(readlink -f "$source")" | awk '{print $NF}')"; \
                pkg="$(echo "$owner" | sed -E 's/-[0-9][^-]*-r[0-9]+$//')"; version="${owner#"$pkg"-}"; \
                test -n "$pkg" && test "$pkg" != "$owner" || exit 1 ;; \
         esac; \
