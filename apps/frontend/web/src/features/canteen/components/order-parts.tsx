@@ -6,6 +6,7 @@ import { NumberStepper } from "@cendekia/ui/components/number-stepper";
 import { CheckCircleIcon, TrashIcon, WifiSlashIcon } from "@phosphor-icons/react";
 
 import { TillLine } from "~/components/desk/till-line";
+import { unbroken } from "~/lib/rupiah";
 
 import type { Sold } from "../hooks/use-till";
 import { type Cart, emptyCart, linesOf, mostOfOne, withQuantity } from "../model/cart";
@@ -120,7 +121,7 @@ export function Receipt({ sold: { buyer, amount, kept }, left }: { sold: Sold; l
           <span className="shrink-0 text-lg font-semibold tabular">{formatRupiah(amount)}</span>
         </span>
         <span className="block text-sm text-muted-foreground">
-          {kept ? m.cnt_kept() : m.cnt_left_today({ amount: formatRupiah(left) })}
+          {kept ? m.cnt_kept() : m.cnt_left_today({ amount: unbroken(left) })}
         </span>
       </span>
     </output>

@@ -9,10 +9,10 @@ export function Facts({ items, className }: { items: Fact[]; className?: string 
     <dl className={cn("flex flex-col divide-y text-sm", className)}>
       {items.map(({ label, value, strong }) => (
         <div key={label} className="flex items-baseline justify-between gap-4 py-2.5">
-          <dt className="min-w-24 shrink-[99] text-muted-foreground">{label}</dt>
+          <dt className="min-w-0 text-muted-foreground">{label}</dt>
           <dd
             className={cn(
-              "min-w-0 text-right wrap-anywhere tabular",
+              "max-w-[65%] shrink-0 text-right wrap-anywhere tabular",
               strong ? "text-base font-semibold" : "font-medium",
             )}
           >

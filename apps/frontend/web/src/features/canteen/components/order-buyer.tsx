@@ -7,6 +7,7 @@ import { type Ref, useEffect, useRef } from "react";
 import { errorMessage } from "~/api/errors";
 import { PupilSearch } from "~/components/desk/pupil-finder";
 import { ListState } from "~/components/directory/directory-card";
+import { unbroken } from "~/lib/rupiah";
 
 import { canteenApi } from "../hooks/canteen-api";
 import type { useTill } from "../hooks/use-till";
@@ -83,7 +84,7 @@ function Chosen({
       <div className="min-w-0">
         <p className="text-lg font-semibold wrap-anywhere">{name}</p>
         <p className="text-sm text-muted-foreground">{className}</p>
-        <p className="mt-1 text-sm">{m.cnt_left_today({ amount: formatRupiah(left) })}</p>
+        <p className="mt-1 text-sm">{m.cnt_left_today({ amount: unbroken(left) })}</p>
       </div>
       <Button ref={change} className="shrink-0 pointer-coarse:min-h-11" onClick={onChange}>
         {m.cnt_other_pupil()}

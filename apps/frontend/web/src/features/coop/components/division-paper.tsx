@@ -34,7 +34,11 @@ export function DivisionSheet({
 }
 
 const Cell = ({ end, children }: { end?: boolean; children: ReactNode }) => (
-  <td className={end ? "border px-1.5 py-0.5 text-right tabular" : "border px-1.5 py-0.5"}>
+  <td
+    className={
+      end ? "border px-1.5 py-0.5 text-right whitespace-nowrap tabular" : "border px-1.5 py-0.5"
+    }
+  >
     {children}
   </td>
 );
@@ -85,7 +89,7 @@ function DivisionPaper({
         <thead>
           <tr>
             {heads.map((head) => (
-              <th key={head} className="border px-1.5 py-0.5 text-left">
+              <th key={head} className="border px-1.5 py-0.5 text-left first:whitespace-nowrap">
                 {head}
               </th>
             ))}

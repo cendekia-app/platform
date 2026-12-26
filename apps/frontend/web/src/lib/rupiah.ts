@@ -1,3 +1,5 @@
+import { formatRupiah } from "@cendekia/i18n";
+
 /** Reject imprecise input and keep arithmetic exact until a display or export needs a number. */
 export function asRupiah(value: number): bigint {
   if (!Number.isSafeInteger(value)) throw new RangeError("Expected safe integer rupiah");
@@ -20,3 +22,6 @@ export function sumRupiah(values: readonly number[]): number {
 export function compareRupiah(a: number, b: number): number {
   return a === b ? 0 : a < b ? -1 : 1;
 }
+
+/** An amount inside a sentence or a narrow tile, where "Rp" must not end up on another line than its number. */
+export const unbroken = (amount: number) => formatRupiah(amount).replace(" ", "\u00a0");

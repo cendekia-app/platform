@@ -14,6 +14,7 @@ import {
 import { useState } from "react";
 
 import { Tile, TileGrid } from "~/components/desk/tiles";
+import { unbroken } from "~/lib/rupiah";
 
 /** The products as large targets. One with several sizes asks which. */
 export function ProductTiles({
@@ -40,7 +41,7 @@ export function ProductTiles({
           const price =
             Math.min(...prices) === Math.max(...prices)
               ? formatRupiah(prices[0] ?? 0)
-              : m.cps_price_from({ price: formatRupiah(Math.min(...prices)) });
+              : m.cps_price_from({ price: unbroken(Math.min(...prices)) });
           return (
             <Tile
               key={key}
@@ -53,7 +54,7 @@ export function ProductTiles({
             >
               <span className="font-medium wrap-anywhere">{product.name}</span>
               <span className="flex flex-wrap justify-between gap-x-2 tabular">
-                <span>{price}</span>
+                <span className="wrap-break-word">{price}</span>
                 <span className="text-muted-foreground">
                   {left === 0 ? m.cps_sold_out() : m.cps_pieces({ count: formatNumber(left) })}
                 </span>
