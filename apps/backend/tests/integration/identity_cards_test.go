@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -101,4 +103,13 @@ func TestIdentityCardFromIssueToReplacement(t *testing.T) {
 	if n := w.count(`SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND action LIKE 'people.card.%' AND changes::text LIKE '%'||$2||'%'`, w.unit, code); n != 0 {
 		t.Errorf("%d card entries in the trail, want 0", n)
 	}
+}
+
+// Another unit neither reads nor writes a card (spec 0026, AC-008).
+func TestIdentityCardIsolation(t *testing.T) {
+	t.Parallel()
+	w := reportWorld{savingsWorld: savingsWorldOn(t, nil)}
+	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('people.cards',$1,true)`, w.unit)
+	w.must(w.call(w.subjects["operator"], "POST", cardsPath, issueBody("student", w.students["a1"])), 200)
+	keptApart(t, w.db, w.unit, pgx.Identifier{"people", "card"})
 }
