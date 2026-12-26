@@ -96,20 +96,24 @@ func (c Consent) Append(ctx context.Context, d application.Decision, key string,
 }
 
 func validate(ctx context.Context, tx pgx.Tx, d application.Decision) error {
-	var valid bool
 	if d.Decision == "withdrawn" {
-		err := tx.QueryRow(ctx, `SELECT decision='given' AND authority_id=$4 AND notice_id=$5 AND decided_on<=$6 FROM consent_decision
- WHERE student_id=$1 AND guardian_id=$2 AND purpose_id=$3 ORDER BY decided_on DESC,recorded_at DESC,id DESC LIMIT 1`, d.StudentID, d.GuardianID, d.PurposeID, d.AuthorityID, d.NoticeID, d.DecidedOn).Scan(&valid)
-		if err != nil || !valid {
-			return application.Authority
-		}
-		return nil
+		return allowed(tx.QueryRow(ctx, `SELECT decision='given' AND authority_id=$4 AND notice_id=$5 AND decided_on<=$6 FROM consent_decision
+ WHERE student_id=$1 AND guardian_id=$2 AND purpose_id=$3 ORDER BY decided_on DESC,recorded_at DESC,id DESC LIMIT 1`, d.StudentID, d.GuardianID, d.PurposeID, d.AuthorityID, d.NoticeID, d.DecidedOn), application.Authority)
 	}
-	if err := tx.QueryRow(ctx, `SELECT active FROM consent_purpose WHERE id=$1`, d.PurposeID).Scan(&valid); err != nil || !valid {
-		return application.Inactive
+	if err := allowed(tx.QueryRow(ctx, `SELECT active FROM consent_purpose WHERE id=$1`, d.PurposeID), application.Inactive); err != nil {
+		return err
 	}
-	if err := tx.QueryRow(ctx, `SELECT id=$1 FROM notice WHERE effective_from<=$2 ORDER BY effective_from DESC,version DESC LIMIT 1`, d.NoticeID, d.DecidedOn).Scan(&valid); err != nil || !valid {
-		return application.WrongNotice
+	return allowed(tx.QueryRow(ctx, `SELECT id=$1 FROM notice WHERE effective_from<=$2 ORDER BY effective_from DESC,version DESC LIMIT 1`, d.NoticeID, d.DecidedOn), application.WrongNotice)
+}
+
+// allowed answers refusal when the row is missing or says no. A query that failed keeps its own error.
+func allowed(row pgx.Row, refusal error) error {
+	var ok bool
+	if err := row.Scan(&ok); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("check consent: %w", err)
+	}
+	if !ok {
+		return refusal
 	}
 	return nil
 }
