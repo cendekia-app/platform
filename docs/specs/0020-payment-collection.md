@@ -47,6 +47,62 @@ bookkeeping guides apply across school years.
   design notes only. The proposed 0019 confirmation port is absent. Finance owns both flows and can reuse its locked
   allocation and receipt transaction. Keep production rails off until the school and provider sign off.
 
+### Invoice payments in the local provider trial
+
+This section replaces the draft wire details and asynchronous enquiry design below for the stand-in only.
+No real merchant or payment credential works in the trial. There is no provider in the production wiring.
+
+- Checked 26 December 2026. [SIT Nurul Fikri](https://ppdb.nurulfikri.sch.id/tata_cara_bayar_spp)
+  (2026/27) has families enter a VA and amount. [Insan Kamil](https://www.insankamil.sch.id/informasi/smart-billing)
+  (undated) uses a recurring pupil number. Show a copyable account and payee, keep pupil numbers out of new references.
+- [School Bytes at Farrer](https://www.farrer.nsw.edu.au/student-and-parent-support/student-accounts/) (undated)
+  and [QParents at Sunshine Beach](https://sunshinebeachhigh.eq.edu.au/support-and-resources/payments)
+  (12 December 2025) allow part payment. [Compass at Somerville](https://www.somervillesc.vic.edu.au/wp-content/uploads/2026/02/Invoice_SAMPLE-Y7.pdf)
+  (Year 7 example) shows the remaining balance and a receipt. Keep both visible after payment.
+- [Xendit QRIS](https://docs.xendit.co/docs/qris) and [Midtrans VA](https://docs.midtrans.com/docs/coreapi-core-api-bank-transfer-integration)
+  document different expiry conventions. Display the actual provider deadline. Uji coba identifiers and QR symbols
+  have no value outside the stand-in. Never send a pupil name, identity or school memo to the payment adapter.
+
+FR-021 and UX-005. In the family portal the guardian opens one child's bills, checks the balance, and chooses VA or
+QRIS. Show the school merchant, amount and local expiry with an accessible alternative to scanning. Refresh the
+status from the server. A verified allocation opens a numbered school receipt. A browser action cannot mark a bill
+paid. A school without an active private fee rule, approved school bank destination and enabled provider cannot issue.
+Check the child afresh via X-Child-ID for every read, issuance and replay, with no staff, pupil or foundation override.
+Family responses are private and audit is required. Staff never read a VA or QR through the capture list.
+
+FR-022. Use an opaque instruction ID as the provider request key and one economic credit per provider payment ID.
+A VA permits a part payment. Apply at most the original unpaid amount and the current balance, whichever is lower.
+A fixed QR must pay its exact quoted amount. A second payment, an expired instruction at provider receipt time,
+changed QR balance, inactive entitlement, withdrawn authority or missing billing permission leaves money in suspense.
+A delayed notification of an on-time credit can still pay. Use the first open posting day and keep the actual instant.
+On a verified credit debit fee clearing and credit gateway suspense. On application debit that suspense and credit
+the pupil receivable. Reuse 0019 for the receipt and allocations. A desk correction cannot reverse an online payment.
+
+FR-023. The signed event from the in-process stand-in is its authoritative payment record. Check the binding, raw
+bytes, freshness, IDR, instruction identity and quoted terms before applying any payment. A repeat with changed facts
+leaves the first event unchanged and records a discrepancy. An invalid signature or merchant creates nothing.
+Return success only after the atomic evidence, audit and postings commit. On storage failure the provider must retry.
+For an external provider retain the draft inbox, authenticated enquiry, key rotation and durable dispatch requirements.
+The stand-in has no network or external side effect. It can reproduce a lost instruction by its request ID.
+
+| Operation                   | Method and path under finance                          | Access and result                                                                 |
+| --------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| getChildBills               | GET /family/bills                                      | Guardian, family scope, bills and receipt summaries for this child                |
+| createCollectionInstruction | POST /collection-instructions                          | Guardian, Idempotency-Key, invoiceId, version and channel, instruction and expiry |
+| getCollectionInstruction    | GET /collection-instructions/{collectionInstructionId} | Guardian, same child, status and any applied receipt                              |
+| receiveCollectionWebhook    | POST /gateway-webhooks/{collectionBindingId}           | Provider signature over a bounded event, 204 after commit                         |
+| listGatewayPayments         | GET /gateway-payments                                  | Treasurer or principal, gross, applied, held and reason                           |
+
+A missing child or target returns 404. Use existing 0019 titles for denied access, stale version and reused key.
+An invalid signature returns 401 "Pemberitahuan pembayaran tidak sah". Unavailable issuance returns 503
+"Petunjuk pembayaran belum tersedia. Coba lagi". History stays available on lapse. Issuance and application
+require finance.fees and finance.online_payments. Guardian views require finance.guardian_fee_web.
+
+AC-024 supersedes AC-008 for per-invoice VA. A part payment issues a receipt for its share only. Overpayment leaves
+exact excess for review. A second event for the same payment cannot allocate it again. A conflicting signed event
+must leave the journal unchanged. A QR amount mismatch never creates a receipt. The no-network trial tests
+AC-001–007, AC-017–018 and AC-020–021 with this scope. External delivery and performance remain rollout gates.
+
 ## Non-Goals
 
 - Fee assessment, manual cash, ordinary confirmed direct school bank transfers and original fee receipt rendering belong to [0019](0019-student-fees.md). Cendekia SaaS billing and online donations are separate.
