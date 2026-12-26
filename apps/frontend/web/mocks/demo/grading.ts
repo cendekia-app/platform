@@ -110,6 +110,7 @@ function seed(): State {
             subjectId: s.id,
             subjectName: s.name,
             staffId: i % 3 ? "demo-rina" : "demo-dedi",
+            staffName: i % 3 ? "Rina Lestari" : "Dedi Kurniawan",
           })),
   }));
   const books = teaching.flatMap((row, index) =>
@@ -322,6 +323,9 @@ const onReport = (
     for (const book of booksOf(state, report.classGroupId)) book.reportStatus = report.status;
     return HttpResponse.json(reportOf(state, report.classGroupId));
   });
+
+/** Who teaches what in the demo classes. */
+export const demoTeaching = (request: Request): readonly ClassTeaching[] => open(request).teaching;
 
 export const demoGradingHandlers = [
   http.get(`${academic}/subjects`, ({ request }) =>

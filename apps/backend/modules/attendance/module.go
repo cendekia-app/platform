@@ -38,6 +38,7 @@ const Name = "attendance"
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "people", "roster", "setting", "audit", "entitlement"}},
 	fx.Provide(fx.Private, newService, http.NewHandler),
 	fx.Provide(fx.Annotate(func(s *application.Service, in sources) absences { return absences{s, in.Flags} }, fx.As(new(Absences)))),
+	fx.Provide(fx.Annotate(func(in sources) schoolDays { return schoolDays{in} }, fx.As(new(SchoolDays)))),
 	// A changed school day changes who counts as absent, so a second person approves each of these.
 	setting.ProvidePolicies(
 		setting.KeyDef{Key: "attendance.calendar_confirmed", Module: Name, Money: true, Type: "boolean", Default: false},

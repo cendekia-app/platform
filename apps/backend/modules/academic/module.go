@@ -19,6 +19,8 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/attendance"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
@@ -32,7 +34,7 @@ var migrations embed.FS
 const Name = "academic"
 
 // Module is the academic module. Everything it serves stays behind ReportsFlag.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "org", "people", "roster", "audit", "entitlement"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "attendance", "org", "people", "roster", "audit", "entitlement"}},
 	fx.Provide(fx.Private, newService, http.NewHandler),
 	fx.Provide(fx.Annotate(func(s *application.Service) teaching { return teaching{s} }, fx.As(new(Teaching)))),
 	app.ProvideRoutes(http.Handler.Routes),
@@ -56,10 +58,12 @@ func newService(in storage, owners sources, clock value.Clock) *application.Serv
 // sources are the modules that own the facts. Each is optional, so the contract builds without them.
 type sources struct {
 	fx.In
-	Units  org.Service    `optional:"true"`
-	People people.Service `optional:"true"`
-	Terms  roster.Terms   `optional:"true"`
-	Flags  *flag.Store    `optional:"true"`
+	Access access.Service        `optional:"true"`
+	Units  org.Service           `optional:"true"`
+	People people.Service        `optional:"true"`
+	Terms  roster.Terms          `optional:"true"`
+	Days   attendance.SchoolDays `optional:"true"`
+	Flags  *flag.Store           `optional:"true"`
 }
 
 type school struct {
@@ -83,6 +87,46 @@ func (s school) Open(ctx context.Context) error {
 		return domain.ErrUnavailable
 	}
 	return nil
+}
+
+func (s school) Timetable(ctx context.Context) error {
+	if err := s.Open(ctx); err != nil {
+		return err
+	}
+	scope, _ := tenancy.From(ctx)
+	on, err := s.Flags.Enabled(ctx, TimetableFlag, scope.Unit, false)
+	if err != nil {
+		return fmt.Errorf("read timetable flag: %w", err)
+	}
+	if !on {
+		return domain.ErrTimetableOff
+	}
+	if s.Access == nil || s.Days == nil {
+		return domain.ErrUnavailable
+	}
+	return nil
+}
+
+func (s school) Today() value.Date { return value.Today(s.clock) }
+
+func (s school) Reader(ctx context.Context) (bool, value.ID, error) {
+	staff, err := s.Access.CurrentStaff(ctx)
+	if err != nil && !errors.Is(err, access.ErrForbidden) {
+		return false, staff, fmt.Errorf("find caller: %w", err)
+	}
+	f, err := s.Access.Filter(ctx, "academic.journal.read", s.Today())
+	if err != nil && !errors.Is(err, access.ErrForbidden) {
+		return false, staff, fmt.Errorf("limit journals: %w", err)
+	}
+	return f.All, staff, nil
+}
+
+func (s school) SchoolDays(ctx context.Context, first, last value.Date) ([]value.Date, bool, error) {
+	days, known, err := s.Days.SchoolDays(ctx, first, last)
+	if err != nil {
+		return nil, false, fmt.Errorf("read school days: %w", err)
+	}
+	return days, known, nil
 }
 
 func (s school) Level(ctx context.Context) (string, error) {

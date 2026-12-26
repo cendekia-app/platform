@@ -120,8 +120,8 @@ func private[T any](body T) *result[T] { return &result[T]{Cache: "private, no-s
 
 // Routes describes the module's operations.
 func (h Handler) Routes() app.Routes {
-	return app.Routes{Module: "academic", Title: "Cendekia Academic API", Description: "What a unit teaches and who teaches it.", WriteConventions: true,
-		Tags: []*huma.Tag{{Name: "academic", Description: "Subjects and teaching."}}, Contracts: h.contracts}
+	return app.Routes{Module: "academic", Title: "Cendekia Academic API", Description: "What a unit teaches, who teaches it, when, and what was taught.", WriteConventions: true,
+		Tags: []*huma.Tag{{Name: "academic", Description: "Subjects, teaching, timetables and journals."}}, Contracts: h.contracts}
 }
 
 const always = " Problems: grading-off, academic-unavailable"
@@ -149,8 +149,9 @@ func (h Handler) contracts(c app.Contracts) {
 	}, h.listTeaching)
 	app.Handle[saveTeachingInput, result[ClassTeaching]](c, "unit", "academic.teaching.update", huma.Operation{
 		OperationID: "saveClassTeaching", Method: "PUT", Path: "/classes/{classGroupId}/teaching", Summary: "Save the subjects and teachers of a class", RequestBody: body("The whole list."),
-		Description: "A subject left out leaves the class; its scores come back with it." + always + ", teaching-invalid, version-conflict.", Errors: []int{412, 428},
+		Description: "A subject left out leaves the class; its scores come back with it." + always + ", teaching-invalid, teacher-clash, version-conflict.", Errors: []int{409, 412, 428},
 	}, h.saveTeaching)
+	h.timetables(c)
 }
 
 const problemType = "https://cendekia.app/problems/"
@@ -164,7 +165,18 @@ var errNoDatabase = fault(501, "not-implemented", "Fitur ini belum tersedia")
 func problem(err error) error {
 	var version *domain.VersionError
 	var field *domain.FieldError
+	var clash *domain.ClashError
 	switch {
+	case errors.As(err, &clash):
+		return clashProblem(clash.Clashes)
+	case errors.Is(err, domain.ErrTimetableOff):
+		return fault(403, "timetable-off", "Jadwal pelajaran belum dibuka untuk sekolah ini")
+	case errors.Is(err, domain.ErrHoursInUse):
+		return fault(409, "lesson-hours-in-use", "Jam yang dihapus masih dipakai di jadwal kelas")
+	case errors.Is(err, domain.ErrNoHour):
+		return fault(422, "lesson-hour-missing", "Jam pelajaran ini tidak ada di jam sekolah")
+	case errors.Is(err, domain.ErrJournalShut):
+		return fault(422, "journal-closed", "Jurnal ditulis paling lambat 14 hari setelah mengajar")
 	case errors.As(err, &version):
 		return &app.VersionConflict{ProblemDetails: *fault(412, "version-conflict", "Data ini baru saja diubah orang lain"), CurrentVersion: version.Current}
 	case errors.As(err, &field):
