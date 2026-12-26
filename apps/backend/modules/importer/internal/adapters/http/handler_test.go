@@ -194,3 +194,15 @@ func TestJobMatchesGrant(t *testing.T) {
 		}
 	}
 }
+
+// When roles cannot be read, the caller is asked to try again, not told that access is missing.
+func TestJobWithoutAnAnswerOnAccess(t *testing.T) {
+	for _, kind := range []string{"import_commit", "export"} {
+		h := Handler{Validation: &a.Validation{Repository: oneJob{kind: kind}}, Exports: &a.Exports{Auth: authz.Func(func(context.Context, string) error { return errors.New("roles unavailable") })}}
+		_, e := h.job(t.Context(), &JobPath{})
+		var p *app.ProblemDetails
+		if !errors.As(e, &p) || p.Status != 503 {
+			t.Error(kind, e)
+		}
+	}
+}

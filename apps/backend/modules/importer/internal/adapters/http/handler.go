@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
@@ -207,6 +208,15 @@ func (h Handler) exclude(ctx context.Context, in *setExclusionsInput) (*accepted
 	return started(h.Recheck(ctx, in.ImportID, int32(v), refs, in.Body.Excluded))
 }
 
+// mayRead tells a refusal from an answer nobody could give, which becomes a 503.
+func (h Handler) mayRead(ctx context.Context, permission string) error {
+	err := h.Exports.Auth.Authorize(ctx, permission)
+	if errors.Is(err, authz.ErrForbidden) {
+		return a.ErrForbidden
+	}
+	return err
+}
+
 func (h Handler) job(ctx context.Context, in *JobPath) (*result[ImporterJob], error) {
 	if h.Validation == nil {
 		return nil, unavailable
@@ -217,8 +227,11 @@ func (h Handler) job(ctx context.Context, in *JobPath) (*result[ImporterJob], er
 	}
 	out := ImporterJob{ID: j.ID, Kind: j.Kind, Status: j.Status, Progress: j.Progress, CreatedAt: j.Created, FinishedAt: j.Finished, ErrorCode: j.Code}
 	if j.Kind == "export" {
-		if h.Exports == nil || h.Exports.Auth.Authorize(ctx, "importer.export.read") != nil {
+		if h.Exports == nil {
 			return nil, problem(a.ErrForbidden)
+		}
+		if err := h.mayRead(ctx, "importer.export.read"); err != nil {
+			return nil, problem(err)
 		}
 		out.ExportID = &j.ExportID
 		if j.Status == "succeeded" {
@@ -229,8 +242,10 @@ func (h Handler) job(ctx context.Context, in *JobPath) (*result[ImporterJob], er
 			out.ResultURL = x.URL
 		}
 	} else {
-		if h.Exports != nil && h.Exports.Auth.Authorize(ctx, "importer.import.read") != nil {
-			return nil, problem(a.ErrForbidden)
+		if h.Exports != nil {
+			if err := h.mayRead(ctx, "importer.import.read"); err != nil {
+				return nil, problem(err)
+			}
 		}
 		out.ImportID = &j.ImportID
 	}

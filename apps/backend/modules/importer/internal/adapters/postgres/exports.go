@@ -210,7 +210,7 @@ func (s Store) Link(ctx context.Context, x a.Export) (string, error) {
 		DownloadUntil(ctx context.Context, key string, until time.Time) (string, error)
 	})
 	scope, _ := tenancy.From(ctx)
-	if !ok || x.Key != exportKey(scope.Unit, x.ID) || x.Expires == nil || !s.Clock.Now().Before(*x.Expires) {
+	if !ok || x.Key != exportKey(scope.Unit, x.ID) || x.Expires == nil || x.Expires.Sub(s.Clock.Now()) < time.Second {
 		return "", a.ErrMissing
 	}
 	if s.Audit == nil || s.Audit.RecordRead(ctx, audit.Read{Operation: "getExport", Purpose: "export", TargetType: "importer.export", TargetIDs: []value.ID{x.ID}, TargetCount: 1}) != nil {
