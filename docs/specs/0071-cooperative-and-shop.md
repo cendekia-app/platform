@@ -136,8 +136,9 @@ goes to the members by the rules they voted for. The money stays with the cooper
 
 ## User Experience
 
-- UX-001: The menu group `Koperasi` holds `Anggota`, `Toko`, `Barang`, `Kas Koperasi` and `Hasil Usaha`. Staff without a task find
-  their own savings under `Anggota`.
+- UX-001: Everybody who works at the school finds one page, `Koperasi`. An officer gets the tabs `Toko`, `Anggota`, `Barang`,
+  `Kas` and `Hasil usaha`, a supervisor and the principal the same without the till, and a member without a task their own
+  savings. Five entries in the menu of every teacher would be noise for the two or three people who need them.
 - UX-002: `Toko` works like `Kasir` (0070): products as large targets, sizes after a press, then who buys, then one press.
 - UX-003: In `Anggota` several members can be chosen and get the same saving. A filter shows who has not paid this month.
 - UX-004: The division shows the sum of each part next to its percentage while it is typed, and each member's share before it is

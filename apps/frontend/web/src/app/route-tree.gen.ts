@@ -65,6 +65,7 @@ import { Route as ConfigurationCreditsRouteImport } from "./routes/configuration
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as ConfigurationSubscriptionRouteImport } from "./routes/configuration/subscription";
+import { Route as CoopCooperativeRouteImport } from "./routes/coop/cooperative";
 import { Route as CounselingCasesRouteImport } from "./routes/counseling/cases";
 import { Route as CourseCohortsRouteImport } from "./routes/course/cohorts";
 import { Route as CourseProgrammesRouteImport } from "./routes/course/programmes";
@@ -449,6 +450,11 @@ const ConfigurationSubscriptionRoute =
     path: "/configuration/subscription",
     getParentRoute: () => rootRouteImport,
   } as any);
+const CoopCooperativeRoute = CoopCooperativeRouteImport.update({
+  id: "/coop/cooperative",
+  path: "/coop/cooperative",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const CounselingCasesRoute = CounselingCasesRouteImport.update({
   id: "/counseling/cases",
   path: "/counseling/cases",
@@ -1011,6 +1017,7 @@ export interface FileRoutesByFullPath {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/coop/cooperative": typeof CoopCooperativeRoute;
   "/counseling/cases": typeof CounselingCasesRoute;
   "/course/cohorts": typeof CourseCohortsRoute;
   "/course/programmes": typeof CourseProgrammesRoute;
@@ -1168,6 +1175,7 @@ export interface FileRoutesByTo {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/coop/cooperative": typeof CoopCooperativeRoute;
   "/counseling/cases": typeof CounselingCasesRoute;
   "/course/cohorts": typeof CourseCohortsRoute;
   "/course/programmes": typeof CourseProgrammesRoute;
@@ -1326,6 +1334,7 @@ export interface FileRoutesById {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/coop/cooperative": typeof CoopCooperativeRoute;
   "/counseling/cases": typeof CounselingCasesRoute;
   "/course/cohorts": typeof CourseCohortsRoute;
   "/course/programmes": typeof CourseProgrammesRoute;
@@ -1485,6 +1494,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/coop/cooperative"
     | "/counseling/cases"
     | "/course/cohorts"
     | "/course/programmes"
@@ -1642,6 +1652,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/coop/cooperative"
     | "/counseling/cases"
     | "/course/cohorts"
     | "/course/programmes"
@@ -1799,6 +1810,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/coop/cooperative"
     | "/counseling/cases"
     | "/course/cohorts"
     | "/course/programmes"
@@ -1957,6 +1969,7 @@ export interface RootRouteChildren {
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   ConfigurationSubscriptionRoute: typeof ConfigurationSubscriptionRoute;
+  CoopCooperativeRoute: typeof CoopCooperativeRoute;
   CounselingCasesRoute: typeof CounselingCasesRoute;
   CourseCohortsRoute: typeof CourseCohortsRoute;
   CourseProgrammesRoute: typeof CourseProgrammesRoute;
@@ -2450,6 +2463,13 @@ declare module "@tanstack/react-router" {
       path: "/configuration/subscription";
       fullPath: "/configuration/subscription";
       preLoaderRoute: typeof ConfigurationSubscriptionRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/coop/cooperative": {
+      id: "/coop/cooperative";
+      path: "/coop/cooperative";
+      fullPath: "/coop/cooperative";
+      preLoaderRoute: typeof CoopCooperativeRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/counseling/cases": {
@@ -3205,6 +3225,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   ConfigurationSubscriptionRoute: ConfigurationSubscriptionRoute,
+  CoopCooperativeRoute: CoopCooperativeRoute,
   CounselingCasesRoute: CounselingCasesRoute,
   CourseCohortsRoute: CourseCohortsRoute,
   CourseProgrammesRoute: CourseProgrammesRoute,
