@@ -125,16 +125,17 @@ type PlacementSpan struct {
 }
 
 type RolloverDecision struct {
-	UnitID        uuid.UUID
-	PlanID        uuid.UUID
-	StudentID     uuid.UUID
-	SourceClassID pgtype.UUID
-	Outcome       string
-	TargetClassID pgtype.UUID
-	Reason        pgtype.Text
-	DecisionRef   pgtype.Text
-	GraduatesOn   pgtype.Date
-	UpdatedAt     pgtype.Timestamptz
+	UnitID         uuid.UUID
+	PlanID         uuid.UUID
+	StudentID      uuid.UUID
+	SourceClassID  pgtype.UUID
+	Outcome        string
+	TargetClassID  pgtype.UUID
+	Reason         pgtype.Text
+	DecisionRef    pgtype.Text
+	GraduatesOn    pgtype.Date
+	ExcludedAtLock bool
+	UpdatedAt      pgtype.Timestamptz
 }
 
 type RolloverPlan struct {

@@ -394,6 +394,26 @@ func TestRolloverOpensTheNextYear(t *testing.T) {
 	}
 }
 
+// BR-005: the history contains only the pupils the principal actually approved.
+func TestRolloverLeavesOutWithdrawnPupils(t *testing.T) {
+	f := newRolloverFixture(t)
+	four := f.pupils(f.fourA, f.second, 2)
+	f.pupils(f.sixA, f.second, 1)
+	v := f.start()
+	f.graduate(v)
+	f.exec("UPDATE people.student SET status='withdrawn', status_since='2027-06-10' WHERE id=$1", four[0])
+	f.submit(v, 200, "")
+	if v.Classes[0].Promoted != 1 {
+		t.Fatal("expected one promotion at submission")
+	}
+	f.firstDay()
+	f.lock("principal", v, true, 200, "")
+	f.refresh(v)
+	if v.Classes[0].Pupils != 1 || v.Classes[0].Promoted != 1 || v.Classes[4].Graduated != 1 {
+		t.Fatalf("locked history has %d pupils in 4A, %d promoted and %d graduates", v.Classes[0].Pupils, v.Classes[0].Promoted, v.Classes[4].Graduated)
+	}
+}
+
 // AC-005: the audit log refusing the last record undoes everything.
 func TestRolloverFailureLeavesTheOldYear(t *testing.T) {
 	f := newRolloverFixture(t)

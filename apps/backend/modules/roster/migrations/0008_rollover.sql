@@ -31,6 +31,7 @@ CREATE TABLE rollover_decision (
     reason          text CHECK (reason IN ('school_decision', 'continued_learning', 'attendance')),
     decision_ref    text CHECK (length(decision_ref) BETWEEN 1 AND 100),
     graduates_on    date,
+    excluded_at_lock boolean NOT NULL DEFAULT false,
     updated_at      timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (unit_id, plan_id, student_id),
     FOREIGN KEY (unit_id, plan_id) REFERENCES rollover_plan (unit_id, id),

@@ -37,6 +37,9 @@ var (
 	ErrUnavailable = errors.New("attendance: source unavailable")
 )
 
+// MaxHolidays is the number of holidays a school can specify in one calendar.
+const MaxHolidays = 50
+
 // Calendar is the unit's effective school days and how long a register stays open.
 type Calendar struct {
 	Confirmed bool
@@ -55,14 +58,22 @@ func (c Calendar) Open(day value.Date) bool {
 }
 
 // Deadline is the Nth school day after today, the last day a routine entry or correction is accepted.
-func (c Calendar) Deadline(today value.Date) (value.Date, error) {
+func (c Calendar) Deadline(today value.Date, effective func(value.Date) (Calendar, error)) (value.Date, error) {
 	if !c.Confirmed || c.Window < 1 || c.Window > 10 || len(c.Week) == 0 {
 		return value.Date{}, ErrCalendar
 	}
 	left := c.Window
-	for i := 1; i <= 7*(len(c.Holidays)+int(c.Window)); i++ {
+	// A later policy may add holidays. Bound the search even if successive weeks never open.
+	for i := 1; i <= 7*(MaxHolidays+int(c.Window)); i++ {
 		day := today.AddDays(i)
-		if c.Open(day) {
+		cal, err := effective(day)
+		if err != nil {
+			return value.Date{}, err
+		}
+		if !cal.Confirmed {
+			return value.Date{}, ErrCalendar
+		}
+		if cal.Open(day) {
 			left--
 			if left == 0 {
 				return day, nil
