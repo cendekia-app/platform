@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/application"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -67,51 +69,19 @@ type StaffInfo struct {
 type Purpose string
 
 // StaffRow is one row of the import template's Pegawai sheet (0008).
-type StaffRow struct {
-	Row                  int32
-	FullName, Gender     string
-	NIK, NIP, NUPTK      string // empty when absent
-	Email, Phone         string // empty when absent
-	Position             string
-	StartsOn             value.Date
-	AcknowledgedWarnings []string
-}
+type StaffRow = application.StaffRow
 
 // StudentRow is one row of the Siswa sheet without its placement columns,
 // which roster imports as a PlacementRow.
-type StudentRow struct {
-	Row                                 int32
-	FullName, Gender                    string
-	BirthDate                           value.Date
-	BirthPlace, NIS, NISN, NIK, Address string // empty when absent
-	OriginSchoolName, OriginSchoolNPSN  string // present for a transfer_in admission
-	AcknowledgedWarnings                []string
-}
+type StudentRow = application.StudentRow
 
 // GuardianRow is one row of the Wali sheet: one guardian–student link.
-type GuardianRow struct {
-	Row                     int32
-	StudentNIS, StudentNISN string // one required
-	FullName, Relationship  string
-	IsPrimary               bool
-	NIK, Phone, Email       string // empty when absent
-	AcknowledgedWarnings    []string
-}
+type GuardianRow = application.GuardianRow
 
 // RowIssue never echoes a cell value.
-type RowIssue struct {
-	Column   string
-	Code     string
-	Severity string // error | warning
-	Message  string // Indonesian
-}
+type RowIssue = application.RowIssue
 
-type RowOutcome struct {
-	Row      int32
-	Action   string    // created | updated | unchanged | rejected
-	RecordID *value.ID // nil when rejected
-	Issues   []RowIssue
-}
+type RowOutcome = application.RowOutcome
 
 // Completeness holds the people counts of the completeness report (0008/FR-027).
 type Completeness struct {
@@ -145,4 +115,8 @@ type Service interface {
 // Only trusted intake adapters receive this port. No document contents enter people.
 type EvidenceRegistry interface {
 	RegisterGuardianEvidence(context.Context, value.ID) error
+}
+
+type ImportTeachers interface {
+	ImportTeacher(context.Context, pgx.Tx, string) (value.ID, error)
 }
