@@ -229,9 +229,9 @@ func (s *Service) CountShelf(ctx context.Context, reason string, counted []d.Pic
 		return false, err
 	}
 	m := me.movement(d.Count, key, 1)
-	m.Note = reason
+	m.Note, m.Counted = reason, counted
 	same := func(before []d.Movement) bool {
-		return before[0].Kind == d.Count && before[0].Note == reason && before[0].Staff == me.Staff
+		return before[0].Kind == d.Count && before[0].Note == reason && before[0].Staff == me.Staff && slices.Equal(before[0].Counted, counted)
 	}
 	return s.once(ctx, me, key, same, func(tx Session) error {
 		known, err := goodsOf(ctx, tx)
@@ -246,9 +246,6 @@ func (s *Service) CountShelf(ctx context.Context, reason string, counted []d.Pic
 			if quantity, cost := v.Counted(x.Quantity); quantity != 0 {
 				m.Lines = append(m.Lines, d.Line{Variant: x.Variant, Name: v.Product.Called(v.Variant), Quantity: quantity, Cost: cost})
 			}
-		}
-		if len(m.Lines) == 0 {
-			return nil
 		}
 		m.Amount = max(m.Cost(), -m.Cost())
 		return post(ctx, tx, m)
@@ -298,7 +295,7 @@ func (s *Service) Sell(ctx context.Context, c Cart, key string) (bool, error) {
 	}
 	m := me.movement(d.Sale, key, 1)
 	m.Via, m.Order, m.Student, m.Amount = c.Via, c.Order, c.Student, c.Total
-	return s.once(ctx, me, key, func(before []d.Movement) bool { return sold(before[0], m, c.Picks) }, func(tx Session) error {
+	return s.once(ctx, me, key, c.replay(me.Staff), func(tx Session) error {
 		if err := buyer(ctx, tx, &m, c.Member); err != nil {
 			return err
 		}
@@ -352,12 +349,35 @@ func buyer(ctx context.Context, tx Session, m *d.Movement, member *value.ID) err
 	return nil
 }
 
-// sold compares a sale on record with a repeated request. Prices and members may have changed since.
-func sold(before, m d.Movement, picks []d.Pick) bool {
-	if before.Kind != d.Sale || before.Amount != m.Amount || before.Via != m.Via || before.Staff != m.Staff || id(before.Order) != id(m.Order) || m.Student != nil && id(before.Student) != *m.Student {
-		return false
+func (c Cart) replay(staff value.ID) func([]d.Movement) bool {
+	return func(before []d.Movement) bool {
+		return len(before) == 1 && before[0].Staff == staff && before[0].Via == c.Via &&
+			id(before[0].Order) == id(c.Order) && c.sameBuyer(before[0]) && sold(before[0], c.Total, c.Picks)
 	}
-	return slices.EqualFunc(before.Lines, picks, func(l d.Line, p d.Pick) bool { return l.Variant == p.Variant && l.Quantity == -p.Quantity })
+}
+
+// The till may have filled in a pupil's membership or a member's pupil ID.
+func (c Cart) sameBuyer(before d.Movement) bool {
+	if c.Student == nil && c.Member == nil {
+		return before.Student == nil && before.Member == nil
+	}
+	return (c.Student == nil || before.Student != nil && *c.Student == *before.Student) &&
+		(c.Member == nil || before.Member != nil && *c.Member == *before.Member)
+}
+
+func sold(before d.Movement, total value.Rupiah, picks []d.Pick) bool {
+	return before.Kind == d.Sale && before.Amount == total &&
+		slices.EqualFunc(before.Lines, picks, func(l d.Line, p d.Pick) bool { return l.Variant == p.Variant && l.Quantity == -p.Quantity })
+}
+
+func (x Back) replay(staff value.ID) func([]d.Movement) bool {
+	return func(before []d.Movement) bool {
+		last := before[len(before)-1]
+		exchanged := len(before) == 2 && len(x.Exchange) > 0 && sold(before[0], x.Total, x.Exchange)
+		refunded := len(before) == 1 && len(x.Exchange) == 0 && x.Total == 0
+		return (exchanged || refunded) && last.Kind == d.Return && last.Staff == staff && *last.ReturnOf == x.Sale && last.Via == x.Via &&
+			slices.EqualFunc(last.Lines, x.Items, func(l d.Line, p d.Pick) bool { return l.Variant == p.Variant && l.Quantity == p.Quantity })
+	}
 }
 
 // TakeBack returns the money of what comes back, and sells what goes out for it in the same step (FR-014).
@@ -366,12 +386,7 @@ func (s *Service) TakeBack(ctx context.Context, x Back, key string) (bool, error
 	if err != nil {
 		return false, err
 	}
-	same := func(before []d.Movement) bool {
-		last := before[len(before)-1]
-		return last.Kind == d.Return && *last.ReturnOf == x.Sale && last.Via == x.Via && (len(before) == 2) == (len(x.Exchange) > 0) &&
-			slices.EqualFunc(last.Lines, x.Items, func(l d.Line, p d.Pick) bool { return l.Variant == p.Variant && l.Quantity == p.Quantity })
-	}
-	return s.once(ctx, me, key, same, func(tx Session) error {
+	return s.once(ctx, me, key, x.replay(me.Staff), func(tx Session) error {
 		sale, err := tx.Movement(ctx, x.Sale)
 		if err != nil {
 			return err
@@ -388,6 +403,9 @@ func (s *Service) TakeBack(ctx context.Context, x Back, key string) (bool, error
 			m.Amount += l.Price * value.Rupiah(l.Quantity)
 		}
 		if len(x.Exchange) == 0 {
+			if x.Total != 0 {
+				return d.ErrPriceChanged
+			}
 			return post(ctx, tx, m)
 		}
 		known, err := goodsOf(ctx, tx)

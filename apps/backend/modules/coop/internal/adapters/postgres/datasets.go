@@ -23,7 +23,7 @@ FROM coop.product p JOIN coop.variant v ON (v.unit_id, v.product_id) = (p.unit_i
 		{
 			Name: "catatan-koperasi", Title: "Catatan uang dan barang koperasi", Tables: []string{"coop.movement", "coop.fund"},
 			SQL: `SELECT m.id AS "ID", m.kind AS "Jenis", m.member_id AS "ID anggota", m.student_id AS "ID siswa", m.from_staff_id AS "Diterima dari pegawai", f.name AS "Dana", m.order_id AS "ID pesanan", m.return_of AS "Pengembalian untuk",
- m.via AS "Lewat", m.amount AS "Jumlah", m.note AS "Catatan", m.day AS "Hari", m.staff_id AS "ID petugas", m.recorded_at AS "Dicatat pada", m.journal_id AS "ID jurnal"
+ m.via AS "Lewat", m.amount AS "Jumlah", m.note AS "Catatan", m.day AS "Hari", m.staff_id AS "ID petugas", m.recorded_at AS "Dicatat pada", m.journal_id AS "ID jurnal", m.counted AS "Hasil hitung stok"
 FROM coop.movement m LEFT JOIN coop.fund f ON (f.unit_id, f.id) = (m.unit_id, m.fund_id) WHERE m.unit_id = tenancy.current_unit() ORDER BY m.recorded_at, m.id`,
 		},
 		{

@@ -59,13 +59,13 @@ func (s session) Fund(ctx context.Context, name string) (value.ID, error) {
 	return one(db.List(ctx, s.tx, "find fund", `SELECT id FROM coop.fund WHERE unit_id=tenancy.current_unit() AND lower(name)=lower($1)`, []any{name}, pgx.RowTo[value.ID]))
 }
 
-const movements = `SELECT m.id,m.journal_id,m.kind,m.member_id,m.student_id,m.from_staff_id,m.fund_id,m.order_id,m.return_of,coalesce(m.via,''),m.amount,m.note,m.day,m.submission_key,m.place,m.staff_id,m.recorded_by,m.recorded_at,
+const movements = `SELECT m.id,m.journal_id,m.kind,m.member_id,m.student_id,m.from_staff_id,m.fund_id,m.order_id,m.return_of,coalesce(m.via,''),m.amount,m.note,m.day,m.submission_key,m.place,m.staff_id,m.recorded_by,m.recorded_at,m.counted,
  coalesce((SELECT c.state FROM coop.correction c WHERE c.unit_id=m.unit_id AND c.movement_id=m.id ORDER BY c.requested_at DESC,c.id DESC LIMIT 1),'')
  FROM coop.movement m WHERE m.unit_id=tenancy.current_unit()`
 
 func scanMovement(row pgx.CollectableRow) (a.Kept, error) {
 	var m a.Kept
-	err := row.Scan(&m.ID, &m.Journal, &m.Kind, &m.Member, &m.Student, &m.From, &m.Fund, &m.Order, &m.ReturnOf, &m.Via, &m.Amount, &m.Note, &m.Day, &m.Key, &m.Place, &m.Staff, &m.Account, &m.At, &m.Corrected)
+	err := row.Scan(&m.ID, &m.Journal, &m.Kind, &m.Member, &m.Student, &m.From, &m.Fund, &m.Order, &m.ReturnOf, &m.Via, &m.Amount, &m.Note, &m.Day, &m.Key, &m.Place, &m.Staff, &m.Account, &m.At, &m.Counted, &m.Corrected)
 	return m, db.Doing("scan movement", err)
 }
 
@@ -155,9 +155,9 @@ func (s session) Post(ctx context.Context, ms []d.Movement) error {
 func (s session) insert(ctx context.Context, ms []d.Movement) error {
 	batch := &pgx.Batch{}
 	for _, m := range ms {
-		batch.Queue(`INSERT INTO coop.movement(id,kind,member_id,student_id,from_staff_id,fund_id,order_id,return_of,via,amount,note,day,submission_key,place,staff_id,recorded_by,recorded_at,journal_id)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,nullif($9,''),$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
-			m.ID, m.Kind, m.Member, m.Student, m.From, m.Fund, m.Order, m.ReturnOf, m.Via, m.Amount, m.Note, m.Day, m.Key, m.Place, m.Staff, m.Account, m.At, m.Journal)
+		batch.Queue(`INSERT INTO coop.movement(id,kind,member_id,student_id,from_staff_id,fund_id,order_id,return_of,via,amount,note,day,submission_key,place,staff_id,recorded_by,recorded_at,journal_id,counted)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,nullif($9,''),$10,$11,$12,$13,$14,$15,$16,$17,$18,nullif($19::jsonb,'null'::jsonb))`,
+			m.ID, m.Kind, m.Member, m.Student, m.From, m.Fund, m.Order, m.ReturnOf, m.Via, m.Amount, m.Note, m.Day, m.Key, m.Place, m.Staff, m.Account, m.At, m.Journal, m.Counted)
 		for line, l := range m.Lines {
 			batch.Queue(`INSERT INTO coop.movement_line(movement_id,line,variant_id,name,price,quantity,cost) VALUES($1,$2,$3,$4,$5,$6,$7)`, m.ID, line+1, l.Variant, l.Name, l.Price, l.Quantity, l.Cost)
 		}

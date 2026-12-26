@@ -286,6 +286,47 @@ func TestCoopMoneyAndCorrections(t *testing.T) {
 	wantProblem(t, decide("homeroom_a", true), 422, "savings-short")
 }
 
+// AC-006 and NFR-001. A retry after a lost response must leave later stock movements intact.
+func TestCoopShopRetries(t *testing.T) {
+	t.Parallel()
+	w := newCoopWorld(t, true)
+	w.must(w.saves("teller", "voluntary", "v", "homeroom_b", 500_000), 201)
+	w.must(w.brings("pens", w.pen, 3, 12_000), 201)
+	w.must(w.brings("shirts", w.small, 1, 50_000), 201)
+	count := func(key string, pieces int) *httptest.ResponseRecorder {
+		return w.once("teller", "/coop/counts", key, fmt.Sprintf(`{"reason":"Hitung ulang","items":[{"variantId":"%s","quantity":%d}]}`, w.pen, pieces))
+	}
+	w.must(count("same", 3), 201)
+	member := fmt.Sprintf(`"memberId":"%s",`, w.member["homeroom_b"])
+	w.must(w.buys("teller", "sale", member, w.pen, 1, 5000), 201)
+	sale := w.sales()[0]["id"]
+	t.Run("buyer", func(t *testing.T) {
+		wantProblem(t, w.buys("teller", "sale", "", w.pen, 1, 5000), 422, "idempotency-key-reused")
+		wantProblem(t, w.buys("teller", "sale", fmt.Sprintf(`"memberId":"%s",`, w.member["a1"]), w.pen, 1, 5000), 422, "idempotency-key-reused")
+	})
+	t.Run("unchanged count before a sale", func(t *testing.T) {
+		again := count("same", 3)
+		if again.Code != 201 || again.Header().Get("Idempotent-Replayed") != "true" {
+			t.Errorf("retry after a sale got %d without replay", again.Code)
+		}
+		w.wantShelf("Pulpen", 0, 2, 8000)
+	})
+	shirt := fmt.Sprintf(`{"variantId":"%s","quantity":1}`, w.small)
+	wantProblem(t, w.returns("swap", sale, w.pen, 1, "", 80_000), 409, "price-changed")
+	w.must(w.returns("swap", sale, w.pen, 1, shirt, 80_000), 201)
+	t.Run("exchange", func(t *testing.T) {
+		wantProblem(t, w.returns("swap", sale, w.pen, 1, shirt, 79_000), 422, "idempotency-key-reused")
+		other := fmt.Sprintf(`{"variantId":"%s","quantity":1}`, w.wide)
+		wantProblem(t, w.returns("swap", sale, w.pen, 1, other, 80_000), 422, "idempotency-key-reused")
+		wantProblem(t, w.buys("teller", "swap", member, w.small, 1, 80_000), 422, "idempotency-key-reused")
+	})
+	t.Run("changed count", func(t *testing.T) {
+		w.must(count("recount", 1), 201)
+		wantProblem(t, count("recount", 2), 422, "idempotency-key-reused")
+		w.wantShelf("Pulpen", 0, 1, 4000)
+	})
+}
+
 // AC-006 and AC-010.
 func TestCoopShop(t *testing.T) {
 	t.Parallel()

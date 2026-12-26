@@ -52,6 +52,7 @@ type (
 		Staff, Account              value.ID // who recorded it, as staff and as an account
 		At                          time.Time
 		Lines                       []Line
+		Counted                     []Pick  // Original quantities, including items that needed no adjustment.
 		Saved                       Savings // what a member gets back when leaving
 		Shares, Funds               map[value.ID]value.Rupiah
 	}
