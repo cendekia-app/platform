@@ -55,7 +55,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -374,6 +374,18 @@ func (s *service) ImportStudents(ctx context.Context, tx pgx.Tx, rows []StudentR
 
 func (s *service) ImportGuardians(ctx context.Context, tx pgx.Tx, rows []GuardianRow) ([]RowOutcome, error) {
 	return s.store.ImportGuardians(ctx, tx, rows, s.clock.Now())
+}
+
+func (s *service) Admit(ctx context.Context, tx pgx.Tx, a Applicant) (StudentID, *AdmissionRefusal, error) {
+	return s.store.Admit(ctx, tx, s.students, a, s.clock.Now())
+}
+
+func (s *service) SealText(ctx context.Context, purpose string, record value.ID, plain string) ([]byte, int16, error) {
+	return s.store.Vault.SealText(ctx, purpose, record, plain)
+}
+
+func (s *service) OpenText(ctx context.Context, purpose string, record value.ID, ciphertext []byte, version int16) (string, error) {
+	return s.store.Vault.OpenText(ctx, purpose, record, ciphertext, version)
 }
 
 func (*service) CompletenessCounts(context.Context) (Completeness, error) {

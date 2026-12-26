@@ -12,6 +12,7 @@ import {
   updateGuardianLink,
   type CreateGuardianRequest,
   type GuardianLink,
+  type UpdateGuardianLinkRequest,
   type UpdateGuardianRequest,
 } from "@cendekia/api-client/people";
 
@@ -27,8 +28,21 @@ const versioned = (unit: string, version: number) => ({
   headers: { "X-Unit-ID": unit, "If-Match": '"' + version + '"' },
 });
 
-export async function guardians(unit: string, search: string, cursor?: string) {
-  const result = await listGuardians({ q: search || undefined, cursor, limit: 20 }, scope(unit));
+export async function guardians(
+  unit: string,
+  search: string,
+  cursor?: string,
+  unverified?: boolean,
+) {
+  const result = await listGuardians(
+    {
+      q: search || undefined,
+      cursor,
+      limit: 20,
+      authority: unverified ? "unverified" : undefined,
+    },
+    scope(unit),
+  );
   if (result.status !== 200) throw new Error("listGuardians");
   return result.data;
 }
@@ -84,7 +98,7 @@ export async function editGuardian(
   await updateGuardian(row.id, body, versioned(unit, row.version));
 }
 
-export async function editLink(unit: string, row: GuardianLink, body: Relation) {
+export async function editLink(unit: string, row: GuardianLink, body: UpdateGuardianLinkRequest) {
   await updateGuardianLink(row.id, body, versioned(unit, row.version));
 }
 

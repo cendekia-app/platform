@@ -1,0 +1,85 @@
+// Package application runs an intake from the first wave to the last student.
+package application
+
+import (
+	"context"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	d "github.com/cendekia-app/platform/apps/backend/modules/admission/internal/domain"
+)
+
+// School is what admission asks of the modules that own people, years and accounts.
+type School interface {
+	// Caller is the signed-in staff member, or ErrOff when the unit does not use admission yet.
+	Caller(ctx context.Context) (d.Person, error)
+	// Year describes a school year and one of its grade levels in the unit.
+	Year(ctx context.Context, year, grade value.ID) (d.Year, error)
+	// StaffNames maps staff to names; one that is gone is left out.
+	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
+	// Seen records that the caller read these applications.
+	Seen(ctx context.Context, operation string, applications []value.ID) error
+}
+
+// Filter selects applications of one wave, by number.
+type Filter struct {
+	Intake value.ID
+	Status []d.Status
+	Query  string
+	After  int32
+	Limit  int32
+	Today  value.Date
+}
+
+// Refusal is why people did not make a student of an application.
+type Refusal struct{ Code, Message string }
+
+// Change is one audited write. It never carries a name.
+type Change struct {
+	Action, Target string
+	ID             value.ID
+	Fields         map[string]any
+}
+
+type Session interface {
+	// Intakes lists waves with their counts, newest first. A zero ID lists them all.
+	Intakes(ctx context.Context, id value.ID, today value.Date) ([]d.Intake, error)
+	// Hold locks a wave until the transaction ends and returns it as it stands.
+	Hold(ctx context.Context, id value.ID, today value.Date) (d.Intake, error)
+	// Replay returns what an earlier request with this key created, or ErrReused when the request differs.
+	Replay(ctx context.Context, table string, account value.ID, key, hash string) (*value.ID, error)
+	AddIntake(ctx context.Context, i d.Intake, key, hash string) error
+	SaveIntake(ctx context.Context, i d.Intake) error
+
+	// Applications lists the applications of a wave without phone or history.
+	Applications(ctx context.Context, f Filter) ([]d.Application, error)
+	// Application reads one with phone and history.
+	Application(ctx context.Context, id value.ID) (d.Application, error)
+	// Known reports whether another live application of the unit names the same child for the same year.
+	Known(ctx context.Context, i d.Intake, a d.Application, today value.Date) (bool, error)
+	// AddApplication gives the next number of the wave, which the caller holds.
+	AddApplication(ctx context.Context, i d.Intake, a *d.Application, key, hash string) error
+	SaveApplication(ctx context.Context, a d.Application) error
+	// Move saves where an application stands and appends the change.
+	Move(ctx context.Context, a d.Application, e d.Event) error
+
+	// Selection is the latest proposal of a wave with its rows, nil when there is none.
+	Selection(ctx context.Context, intake value.ID) (*d.Selection, error)
+	AddSelection(ctx context.Context, s d.Selection) error
+	DecideSelection(ctx context.Context, s d.Selection) error
+
+	// Enrol makes a student and guardian of an application, all or nothing. A refusal changes nothing.
+	Enrol(ctx context.Context, i d.Intake, a d.Application, confirmed bool) (value.ID, *Refusal, error)
+	Record(ctx context.Context, c Change) error
+}
+
+type Store interface {
+	Within(ctx context.Context, write bool, fn func(Session) error) error
+}
+
+type Service struct {
+	School School
+	Store  Store
+	Clock  value.Clock
+}
+
+func (s *Service) today() value.Date { return value.Today(s.Clock) }

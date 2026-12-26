@@ -58,6 +58,7 @@ func linkBody(l application.Link, authority bool) GuardianLink {
 	if authority {
 		out.AuthorityStatus = optional(l.Status)
 		out.AuthorityID = l.AuthorityID
+		out.AuthorityDocument, out.AuthorityCheckedAt, out.AuthorityUntil = l.Document, l.Checked, l.Until
 	}
 	return out
 }
@@ -101,7 +102,10 @@ func (h *Students) listGuardians(ctx context.Context, in *listGuardiansInput) (*
 	if err := h.guardianAccess(ctx, ".list", nil, false); err != nil {
 		return nil, err
 	}
-	rows, next, err := h.Guardians.ListGuardians(ctx, in.Q, in.Cursor, in.Limit, h.Clock.Now())
+	if in.Authority != "" && !h.canAttest(ctx) {
+		return nil, studentError(access.ErrForbidden)
+	}
+	rows, next, err := h.Guardians.ListGuardians(ctx, application.GuardianFilter{Name: in.Q, Cursor: in.Cursor, Limit: in.Limit, Unverified: in.Authority != ""}, h.Clock.Now())
 	if err != nil {
 		return nil, studentError(err)
 	}
@@ -238,7 +242,8 @@ func (h *Students) updateGuardianLink(ctx context.Context, in *updateGuardianLin
 		}
 		a := &application.Authority{Verifier: staff, Revoke: get(b.RevokeAuthority)}
 		if x := b.Authority.Value; x != nil {
-			a.Basis, a.Evidence, a.From = x.Basis, x.EvidenceRef, x.ValidFrom
+			a.Basis, a.From, a.Document = x.Basis, x.ValidFrom, get(x.Document)
+			a.Evidence, a.SeenOn = get(x.EvidenceRef), get(x.SeenOn)
 			if x.ValidUntil.Value != nil {
 				d, err := value.ParseDate(get(x.ValidUntil))
 				if err != nil {

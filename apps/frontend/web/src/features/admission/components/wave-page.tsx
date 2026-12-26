@@ -1,0 +1,321 @@
+import type { Intake } from "@cendekia/api-client/admission";
+import { formatIsoDate, formatNumber } from "@cendekia/i18n";
+import { m } from "@cendekia/i18n/messages";
+import { ActionDock } from "@cendekia/ui/components/action-dock";
+import { Badge } from "@cendekia/ui/components/badge";
+import { Button } from "@cendekia/ui/components/button";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { FigureStrip } from "@cendekia/ui/components/figure-strip";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
+import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
+import {
+  ArmchairIcon,
+  ArrowLeftIcon,
+  HourglassMediumIcon,
+  ListChecksIcon,
+  PencilSimpleIcon,
+  UserCheckIcon,
+  UserPlusIcon,
+} from "@phosphor-icons/react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { errorMessage } from "~/api/errors";
+import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
+
+import { admissionApi, keys } from "../hooks/admission-api";
+import {
+  day,
+  documents,
+  orders,
+  tasksOf,
+  waveState,
+  type Access,
+  type Move,
+} from "../model/intake";
+import { ApplicantsCard } from "./applicants-card";
+import { ApplicationSheet } from "./application-sheet";
+import { DecisionSheet } from "./decision-sheet";
+import { EnrolSheet } from "./enrol-sheet";
+import { IntakeSheet } from "./intake-sheet";
+import { OfferSheet } from "./offer-sheet";
+import { ProposeSheet } from "./propose-sheet";
+import { RegisterSheet } from "./register-sheet";
+import { WaveDialog } from "./wave-dialog";
+
+type Asking = Move | "register" | "edit" | "close" | { application: string };
+
+/** One wave: seats left, what it waits for, and every family in it. */
+export function WavePage({
+  unit,
+  id,
+  can,
+  back,
+}: {
+  unit: string;
+  id: string;
+  can: Access;
+  back: () => void;
+}) {
+  const client = useQueryClient();
+  const wave = useQuery({
+    queryKey: keys.wave(unit, id),
+    queryFn: () => admissionApi.wave(unit, id),
+  });
+  const [asking, ask] = useState<Asking>();
+  const [now] = useState(() => new Date());
+  const timeZone = asTimeZone(useQuery(unitZoneQuery(unit)).data);
+  /** Everything inside a wave moves together: one family's seat is another family's turn. */
+  const refresh = (next?: Intake) => {
+    if (next) client.setQueryData(keys.wave(unit, id), next);
+    else void client.invalidateQueries({ queryKey: keys.wave(unit, id) });
+    void client.invalidateQueries({ queryKey: keys.inside(unit, id) });
+    void client.invalidateQueries({ queryKey: keys.waves(unit) });
+  };
+  const done = (message: string) => (next?: Intake) => {
+    ask(undefined);
+    toast.success(message);
+    refresh(next);
+  };
+  /** A refused step often means somebody else moved first, so leaving a sheet reads the wave again. */
+  const close = () => {
+    ask(undefined);
+    refresh();
+  };
+  const title = (name: string) => (
+    <span className="flex items-center gap-2">
+      <Button variant="ghost" size="icon" aria-label={m.adm_back()} onClick={back}>
+        <ArrowLeftIcon aria-hidden />
+      </Button>
+      {name}
+    </span>
+  );
+  const data = wave.data;
+  if (!data)
+    return (
+      <Page>
+        <PageHeader title={title(m.adm_wave())} />
+        <Block>
+          <Card>
+            {wave.isError ? (
+              <ErrorState title={errorMessage(wave.error)} onRetry={() => void wave.refetch()} />
+            ) : (
+              <SkeletonGroup className="flex flex-col gap-3 p-4">
+                <Skeleton className="h-24" />
+                <Skeleton className="h-12" />
+                <Skeleton className="h-12" />
+              </SkeletonGroup>
+            )}
+          </Card>
+        </Block>
+      </Page>
+    );
+  const state = waveState(data, formatIsoDate(now, { timeZone }));
+  const register = can.register && data.takesApplicants && (
+    <Button variant="primary" onClick={() => ask("register")}>
+      <UserPlusIcon aria-hidden />
+      {m.adm_register()}
+    </Button>
+  );
+  const draft = data.status === "draft";
+  return (
+    <Page className="wrap-anywhere">
+      <PageHeader
+        title={title(data.name)}
+        meta={[
+          <Badge key="state" tone={state.tone}>
+            {state.label()}
+          </Badge>,
+          m.adm_grade_year({ grade: data.gradeLevelName, year: data.schoolYearName }),
+          m.adm_range({ from: day(data.opensOn), to: day(data.endsOn) }),
+        ]}
+        actions={
+          <>
+            {can.prepare && draft && (
+              <Button onClick={() => ask("edit")}>
+                <PencilSimpleIcon aria-hidden />
+                {m.adm_wave_edit()}
+              </Button>
+            )}
+            {can.publish && data.status === "open" && (
+              <Button onClick={() => ask("close")}>{m.adm_close()}</Button>
+            )}
+            {register && <span className="contents max-sm:hidden">{register}</span>}
+          </>
+        }
+      />
+      {draft ? (
+        <Tasks wave={data} can={can} onMove={ask} />
+      ) : (
+        <div className="grid gap-3 @4xl:grid-cols-5">
+          <Block className={tasksOf(data, can).length ? "@4xl:col-span-3" : "@4xl:col-span-5"}>
+            <div className="@container">
+              <Figures wave={data} />
+            </div>
+          </Block>
+          <Tasks className="@4xl:col-span-2" wave={data} can={can} onMove={ask} />
+        </div>
+      )}
+      <Block>
+        {draft ? (
+          <Rules wave={data} />
+        ) : (
+          <ApplicantsCard unit={unit} wave={data} onOpen={(application) => ask({ application })} />
+        )}
+      </Block>
+      {register && <ActionDock>{register}</ActionDock>}
+
+      {(asking === "open" || asking === "close") && (
+        <WaveDialog
+          unit={unit}
+          wave={data}
+          kind={asking}
+          onSaved={done(asking === "open" ? m.adm_opened() : m.adm_closed())}
+          onClose={close}
+        />
+      )}
+      {asking === "edit" && (
+        <IntakeSheet unit={unit} wave={data} onSaved={done(m.adm_saved())} onClose={close} />
+      )}
+      {asking === "register" && (
+        <RegisterSheet unit={unit} wave={data} onSaved={() => refresh()} onClose={close} />
+      )}
+      {asking === "propose" && (
+        <ProposeSheet unit={unit} wave={data} onSaved={done(m.adm_proposed())} onClose={close} />
+      )}
+      {asking === "decide" && (
+        <DecisionSheet unit={unit} wave={data} can={can} onSaved={done} onClose={close} />
+      )}
+      {asking === "offer" && (
+        <OfferSheet
+          unit={unit}
+          wave={data}
+          onSaved={({ application, intake }) =>
+            done(m.adm_offered({ name: application.name }))(intake)
+          }
+          onClose={close}
+        />
+      )}
+      {asking === "enrol" && (
+        <EnrolSheet unit={unit} wave={data} onSaved={refresh} onClose={close} />
+      )}
+      {typeof asking === "object" && (
+        <ApplicationSheet
+          unit={unit}
+          wave={data}
+          id={asking.application}
+          can={can}
+          onChanged={() => refresh()}
+          onClose={close}
+        />
+      )}
+    </Page>
+  );
+}
+
+function Figures({ wave }: { wave: Intake }) {
+  const { counts, seats, freeSeats } = wave;
+  return (
+    <FigureStrip
+      items={[
+        {
+          icon: <ArmchairIcon />,
+          label: m.adm_free_seats(),
+          value: formatNumber(freeSeats),
+          of: m.adm_of_seats({ seats: formatNumber(seats) }),
+          meter: Math.round(((seats - freeSeats) / seats) * 100),
+        },
+        {
+          icon: <ListChecksIcon />,
+          label: m.adm_state_ready(),
+          value: formatNumber(counts.ready),
+          of: m.adm_of_registered({ count: formatNumber(counts.registered) }),
+        },
+        {
+          icon: <HourglassMediumIcon />,
+          label: m.adm_state_offered(),
+          value: formatNumber(counts.offered),
+          of: m.adm_of_reserve({ count: formatNumber(counts.reserve) }),
+        },
+        {
+          icon: <UserCheckIcon />,
+          label: m.adm_state_accepted(),
+          value: formatNumber(counts.accepted),
+          of: m.adm_of_enrolled({ count: formatNumber(counts.enrolled) }),
+        },
+      ]}
+    />
+  );
+}
+
+/** What the wave waits for, so nobody has to work out the next step from the counts. */
+function Tasks({
+  wave,
+  can,
+  onMove,
+  className,
+}: {
+  wave: Intake;
+  can: Access;
+  onMove: (move: Move) => void;
+  className?: string;
+}) {
+  const tasks = tasksOf(wave, can);
+  if (!tasks.length) return null;
+  return (
+    <Block className={className}>
+      <Card className="@container h-full">
+        <CardHeader icon={false} title={m.adm_next()} />
+        <ul className="divide-y px-5 pb-1.5">
+          {tasks.map((task) => (
+            <li
+              key={task.key}
+              className="flex min-h-14 flex-col gap-2 py-3 text-sm @sm:flex-row @sm:items-center @sm:gap-4"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{task.text}</span>
+                {task.note && <span className="block text-muted-foreground">{task.note}</span>}
+              </span>
+              {task.move && (
+                <Button className="@max-sm:w-full" onClick={() => onMove(task.key)}>
+                  {task.move}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </Block>
+  );
+}
+
+/** What the principal reads before opening a wave: seats, order and papers cannot change after that. */
+function Rules({ wave }: { wave: Intake }) {
+  const facts = [
+    { label: m.adm_seats(), value: formatNumber(wave.seats) },
+    { label: m.adm_order(), value: orders[wave.order].label(), note: orders[wave.order].hint() },
+    {
+      label: m.adm_documents(),
+      value: wave.documents.map((key) => documents[key]()).join(", ") || m.adm_no_documents(),
+    },
+    { label: m.adm_prepared_by(), value: wave.made.name ?? "-" },
+  ];
+  return (
+    <Card>
+      <CardHeader icon={false} title={m.adm_rules()} />
+      <dl className="grid gap-x-8 gap-y-5 px-5 pt-2 pb-5 text-sm @2xl:grid-cols-2">
+        {facts.map(({ label, value, note }) => (
+          <div key={label} className="flex flex-col gap-1">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd>
+              <span className="block font-medium">{value}</span>
+              {note && <span className="block text-muted-foreground">{note}</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}

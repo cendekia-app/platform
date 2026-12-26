@@ -48,6 +48,8 @@ type GuardianEvidence struct {
 	ID           uuid.UUID
 	UnitID       uuid.UUID
 	RegisteredAt pgtype.Timestamptz
+	Document     pgtype.Text
+	SeenOn       pgtype.Date
 }
 
 type GuardianLink struct {
