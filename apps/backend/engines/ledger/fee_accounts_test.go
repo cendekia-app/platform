@@ -61,3 +61,17 @@ func TestTheCooperativeStaysApart(t *testing.T) {
 		}
 	}
 }
+
+func TestGatewayAccounts(t *testing.T) {
+	for _, src := range []Source{SourceGatewayCapture, SourceGatewayApplication} {
+		for _, kind := range []Kind{KindStudentSavings, KindPocketMoney, KindContributionBank, KindFeeBank, KindFeeCash, KindFeeIncome, KindCoopStock, KindFeeClearing, KindGatewaySuspense, KindFeeReceivable} {
+			want := kind == KindGatewaySuspense || src == SourceGatewayCapture && kind == KindFeeClearing || src == SourceGatewayApplication && kind == KindFeeReceivable
+			if allowsFeeAccount(src, kind) != want || allowsSavingsSource(src) {
+				t.Errorf("invalid gateway pairing %s %s", src, kind)
+			}
+		}
+	}
+	if KindFeeClearing.NormalSide() != Debit || KindGatewaySuspense.NormalSide() != Credit || KindFeeClearing.AllowsNegative() || KindGatewaySuspense.AllowsNegative() {
+		t.Fatal("invalid online account side")
+	}
+}

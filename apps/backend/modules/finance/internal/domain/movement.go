@@ -23,7 +23,9 @@ func MovementKind(source ledger.Source) (kind, channel string, err error) {
 	case ledger.SourceDepositCredit:
 		// A counted handover credits the student; the passbook shows it as the deposit.
 		return "deposit", "", nil
-	case ledger.SourceFeeInvoice, ledger.SourceFeePayment, ledger.SourceFeeContribution, ledger.SourceFeeOpeningArrear, ledger.SourceInvoiceReduction, ledger.SourceFeeReallocation, ledger.SourceFeeRefund, ledger.SourceFeeHandover, ledger.SourceFeeDeposit, ledger.SourceHandover, ledger.SourceHandoverCorrection, ledger.SourceCashTransfer, ledger.SourceShortageSettlement, ledger.SourceDayCloseDifference:
+	case ledger.SourcePocketDeposit, ledger.SourcePocketPayout, ledger.SourcePocketSale, ledger.SourcePocketRefund, ledger.SourceStallPayment, ledger.SourcePocketTransfer, ledger.SourceCoopSaving, ledger.SourceCoopWithdrawal, ledger.SourceCoopLeaving, ledger.SourceCoopGoods, ledger.SourceCoopSale, ledger.SourceCoopReturn, ledger.SourceCoopCount, ledger.SourceCoopExpense, ledger.SourceCoopIncome, ledger.SourceCoopProfit, ledger.SourceCoopFundUse, ledger.SourceCoopTransfer:
+		return "", "", fmt.Errorf("unsupported savings movement %q", source)
+	case ledger.SourceGatewayCapture, ledger.SourceGatewayApplication, ledger.SourceFeeInvoice, ledger.SourceFeePayment, ledger.SourceFeeContribution, ledger.SourceFeeOpeningArrear, ledger.SourceInvoiceReduction, ledger.SourceFeeReallocation, ledger.SourceFeeRefund, ledger.SourceFeeHandover, ledger.SourceFeeDeposit, ledger.SourceHandover, ledger.SourceHandoverCorrection, ledger.SourceCashTransfer, ledger.SourceShortageSettlement, ledger.SourceDayCloseDifference:
 		// Cash custody moves never touch a student's savings.
 		return "", "", fmt.Errorf("unsupported savings movement %q", source)
 	default:
