@@ -43,7 +43,8 @@ classes once, the principal approves it once, and the desk works through one lis
   that day, holds savings and was not yet paid in it.
 - FR-004: When a pupil graduates, withdraws or transfers out, finance shall close a savings account with no balance,
   no deposit waiting to be counted and no debit request waiting for a guardian, and shall otherwise list the account
-  as money to hand back, once per status entry. This also runs while the finance entitlement has lapsed.
+  as money to hand back, once per status entry, from the day the status entry takes effect. A daily sweep handles
+  leavings dated ahead. This also runs while the finance entitlement has lapsed.
 - FR-005: When that status entry is reversed, finance shall take an unpaid account off the list, and open again the
   account that the leaving had closed. The card stays blocked until someone issues a new one.
 - FR-006: When a teller, from their own cash, or a treasurer, from the safe, pays a listed account with a guardian of

@@ -464,6 +464,9 @@ var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s sweeper, ent en
 					if err := s.SweepDeductions(run); err != nil {
 						log.ErrorContext(run, "deduction expiry failed", "err", err)
 					}
+					if err := s.SweepLeavers(run); err != nil {
+						log.ErrorContext(run, "leaver sweep failed", "err", err)
+					}
 				}
 			}
 		}()
