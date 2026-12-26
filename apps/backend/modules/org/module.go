@@ -66,6 +66,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		func() FeeAuthorityReader { return feeAuthority{} },
 		fx.Annotate(newConsole, fx.As(new(Console))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleOwnership))),
+		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleNames))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleTargets))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleUnits))),
 	),
