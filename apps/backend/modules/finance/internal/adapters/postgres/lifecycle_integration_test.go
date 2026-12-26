@@ -111,7 +111,7 @@ func TestAccountUnitIsolation(t *testing.T) {
 	}
 	var allowed bool
 	err = owner.QueryRow(ctx, `SELECT bool_and(has_column_privilege('cendekia_app', attrelid, attname, 'UPDATE')
-		= (attname IN ('status','frozen_reason','closed_on','version')))
+		= (attname IN ('status','frozen_reason','closed_on','version','left_on','left_entry_id','left_reason','left_class_id','left_at')))
 		FROM pg_attribute WHERE attrelid='finance.savings_account'::regclass AND attnum>0 AND NOT attisdropped`).Scan(&allowed)
 	if err != nil || !allowed {
 		t.Errorf("unexpected savings account update grants: %v", err)

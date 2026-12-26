@@ -39,6 +39,13 @@ var savingsTasksSQL = `WITH tasks(kind,target,holder,on_date,amount,since) AS (
  UNION ALL
  SELECT 'deduction_awaiting_guardian',id,NULL,(requested_at AT TIME ZONE 'Asia/Jakarta')::date,amount,requested_at
  FROM debit_request WHERE $9 AND $3 AND kind='deduction' AND status='pending_approval' AND requested_by<>$2 AND expires_at>$11
+ UNION ALL
+ SELECT 'payout_awaiting_approval',id,NULL,pay_on,NULL,requested_at
+ FROM payout_batch WHERE $13 AND $10 AND status='waiting' AND requested_by<>$2
+ UNION ALL
+ SELECT 'leaver_savings',NULL,NULL,min(a.left_on),sum(l.balance)::bigint,min(a.left_at)
+ FROM savings_account a JOIN ledger_account l ON (l.unit_id,l.id)=(a.unit_id,a.ledger_account_id)
+ WHERE $13 AND $3 AND a.left_on<=$12 AND a.status<>'closed' AND l.balance>0 HAVING count(*)>0
 )
 SELECT * FROM tasks WHERE (since,coalesce(target,'00000000-0000-0000-0000-000000000000'::uuid))>($6,$7)
 ORDER BY since,target NULLS FIRST LIMIT $8`
@@ -117,9 +124,13 @@ func (s CashStore) taskPage(ctx context.Context, a domain.CashActor, q applicati
 	if flag != nil && !errors.Is(flag, domain.ErrCustodyDisabled) {
 		return nil, flag
 	}
+	payout := s.enabled(ctx, payoutFlag)
+	if payout != nil && !errors.Is(payout, domain.ErrCustodyDisabled) {
+		return nil, payout
+	}
 	var out []application.SavingsTask
 	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
-		b.Queue(savingsTasksSQL, custody, a.Staff, a.Treasurer, q.Treasurers, deadlines, q.After, q.ID, q.Limit+1, flag == nil, a.Principal, s.Repo.clock.Now(), value.Today(s.Repo.clock)).Query(func(rows pgx.Rows) error {
+		b.Queue(savingsTasksSQL, custody, a.Staff, a.Treasurer, q.Treasurers, deadlines, q.After, q.ID, q.Limit+1, flag == nil, a.Principal, s.Repo.clock.Now(), value.Today(s.Repo.clock), payout == nil).Query(func(rows pgx.Rows) error {
 			for rows.Next() {
 				var task application.SavingsTask
 				if err := rows.Scan(&task.Kind, &task.Target, &task.Holder, &task.On, &task.Amount, &task.Since); err != nil {

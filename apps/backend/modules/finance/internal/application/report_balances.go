@@ -64,7 +64,7 @@ func (p ReportPosting) Kind() string {
 		return "deduction"
 	case "finance.withdrawal":
 		return "withdrawal"
-	case "finance.payout":
+	case "finance.savings_payout":
 		return "payout"
 	default:
 		return "deposit_correction"

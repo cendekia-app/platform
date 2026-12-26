@@ -37,28 +37,34 @@ func (h *Savings) decideDebit(ctx context.Context, c application.DeskCommand, bo
 	c.GuardianID = body.GuardianID
 	d, replay, err := h.Requests.Store.DecideDebit(ctx, a, c, body.PIN)
 	markReplay(response, replay)
+	if err != nil {
+		return d, h.deskProblem(err, response)
+	}
+	return d, nil
+}
+
+// deskProblem explains a refused PIN with what is left to try, and anything else as requestProblem does.
+func (h *Savings) deskProblem(err error, response huma.Context) error {
 	var wrong *people.ErrPINIncorrect
 	var locked *people.ErrPINLocked
 	switch {
-	case err == nil:
-		return d, nil
 	case errors.As(err, &wrong):
-		return d, &pinProblem{ProblemDetails: &app.ProblemDetails{Status: 422, Title: "PIN salah", Type: "https://cendekia.app/problems/pin-incorrect"}, AttemptsLeft: &wrong.AttemptsLeft}
+		return &pinProblem{ProblemDetails: &app.ProblemDetails{Status: 422, Title: "PIN salah", Type: "https://cendekia.app/problems/pin-incorrect"}, AttemptsLeft: &wrong.AttemptsLeft}
 	case errors.As(err, &locked):
 		seconds := max(1, int((locked.Until.Sub(h.Requests.Clock.Now())+time.Second-1)/time.Second))
 		if response != nil {
 			response.SetHeader("Retry-After", strconv.Itoa(seconds))
 		}
-		return d, &pinProblem{ProblemDetails: &app.ProblemDetails{Status: 429, Title: "PIN terkunci sementara", Type: "https://cendekia.app/problems/pin-locked"}, LockedUntil: &locked.Until}
+		return &pinProblem{ProblemDetails: &app.ProblemDetails{Status: 429, Title: "PIN terkunci sementara", Type: "https://cendekia.app/problems/pin-locked"}, LockedUntil: &locked.Until}
 	case errors.Is(err, people.ErrPINNotSet):
-		return d, cashError(422, "pin-not-set", "Wali belum membuat PIN")
+		return cashError(422, "pin-not-set", "Wali belum membuat PIN")
 	case errors.Is(err, people.ErrPINRateLimited):
 		if response != nil {
 			response.SetHeader("Retry-After", "60")
 		}
-		return d, cashError(429, "pin-rate-limited", "Terlalu banyak percobaan PIN")
+		return cashError(429, "pin-rate-limited", "Terlalu banyak percobaan PIN")
 	default:
-		return d, requestProblem(err)
+		return requestProblem(err)
 	}
 }
 

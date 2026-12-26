@@ -34,6 +34,25 @@ func TestSavingsDebitContractsReturn501Problem(t *testing.T) {
 	})
 }
 
+func TestSavingsPayoutContractsReturn501Problem(t *testing.T) {
+	t.Parallel()
+	const batches, payouts = "finance/savings/payout-batches", "finance/savings/payouts"
+	const pay = `{"accountId":"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69","paidFromAccountId":"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69","amount":10000,"channel":"teller_pin","guardianId":"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69","pin":"123456"}`
+	checkSavingsStubs(t, []savingsStub{
+		{"listPayoutBatches", "GET", batches, "unit", "finance.payout.read", ``},
+		{"createPayoutBatch", "POST", batches, "unit", "finance.payout_batch.create", `{"payOn":"2027-06-14","classGroupIds":["0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"]}`},
+		{"getPayoutBatch", "GET", batches + "/" + testAccountID, "unit", "finance.payout.read", ``},
+		{"approvePayoutBatch", "POST", batches + "/" + testAccountID + "/approve", "unit", "finance.payout_batch.approve", ``},
+		{"rejectPayoutBatch", "POST", batches + "/" + testAccountID + "/reject", "unit", "finance.payout_batch.approve", `{"reason":"Ganti hari"}`},
+		{"cancelPayoutBatch", "POST", batches + "/" + testAccountID + "/cancel", "unit", "finance.payout_batch.cancel", `{"reason":"Ganti hari"}`},
+		{"closePayoutBatch", "POST", batches + "/" + testAccountID + "/close", "unit", "finance.payout_batch.close", ``},
+		{"listDuePayouts", "GET", "finance/savings/due-payouts", "unit", "finance.payout.read", ``},
+		{"listPayouts", "GET", payouts, "unit", "finance.payout.read", ``},
+		{"payPayout", "POST", payouts, "unit", "finance.payout_line.pay", pay},
+		{"getPayout", "GET", payouts + "/" + testAccountID, "unit", "finance.payout.read", ``},
+	})
+}
+
 func TestDeductionSelectorsAndDeskPIN(t *testing.T) {
 	t.Parallel()
 	h := financeRouter(t, allowFinance)

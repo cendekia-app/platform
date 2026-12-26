@@ -320,6 +320,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "attendance.daily_register", enabled: true },
           { key: "finance.fees", enabled: true },
           { key: "roster.rollover", enabled: true },
+          { key: "finance.payout", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };
