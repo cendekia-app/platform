@@ -65,13 +65,16 @@ func (r *Recorder) Record(ctx context.Context, chain Chain, actor Actor, unit *v
 	case utf8.RuneCountInString(note) > 500:
 		return fmt.Errorf("%w: note longer than 500 characters", ErrInvalid)
 	}
-	actor.Subject = clip(actor.Subject, 100)
-	actor.Role = clip(actor.Role, 80)
-	actor.UserAgent = clip(actor.UserAgent, 300)
 	return chain.Append(ctx, Append{
-		Actor: actor, Unit: unit, Action: action, TargetType: targetType, TargetID: target,
+		Actor: actor.Clipped(), Unit: unit, Action: action, TargetType: targetType, TargetID: target,
 		Changes: r.policy.Redact(action, changes), Note: note,
 	})
+}
+
+// Clipped cuts each text to what the trail's columns hold, so a long browser name never refuses an entry.
+func (a Actor) Clipped() Actor {
+	a.Subject, a.Role, a.UserAgent = clip(a.Subject, 100), clip(a.Role, 80), clip(a.UserAgent, 300)
+	return a
 }
 
 // clip cuts s to n characters on a rune boundary.

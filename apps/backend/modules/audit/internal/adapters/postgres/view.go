@@ -40,6 +40,7 @@ type ReadRow struct {
 // LogRead adds a read entry under unit in the caller's transaction. The unit is explicit because a read-only or
 // foundation scope has no write unit for the column default; row-level security still bounds it.
 func LogRead(ctx context.Context, tx pgx.Tx, who application.Actor, unit value.ID, r ReadRow) error {
+	who = who.Clipped()
 	var ip any
 	if who.IP.IsValid() {
 		ip = who.IP.Unmap().String()

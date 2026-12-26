@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/netip"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -160,6 +161,11 @@ func TestAuditRecordRead(t *testing.T) {
 	}
 	if unit != mts || kept != 200 || count != 250 {
 		t.Fatalf("read entry unit %v keeps %d of %d, want %v 200 of 250", unit, kept, count, mts)
+	}
+	// Browsers inside other apps send long names. The entry keeps the first 300 characters.
+	long := tenancy.WithActor(ctx, tenancy.Actor{Kind: tenancy.ActorUser, Subject: "user_1", UserAgent: strings.Repeat("é", 400)})
+	if err := svc.RecordRead(long, audit.Read{Operation: "getStudent", Purpose: "view", TargetType: "people.student", TargetIDs: targets[:1]}); err != nil {
+		t.Fatalf("read from a browser with a long name: %v", err)
 	}
 	if err := svc.RecordRead(ctx, audit.Read{Operation: "getStudent", Purpose: "support", TargetType: "people.student"}); err == nil {
 		t.Fatal("support read without a grant was recorded")
