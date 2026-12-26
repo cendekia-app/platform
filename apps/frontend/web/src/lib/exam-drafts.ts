@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { fromBase64, toBase64 } from "./bytes";
-import { forgetKeys, keptKey } from "./key-store";
+import { forgetKeys } from "./key-store";
+import { lockText, unlockText } from "./locked-text";
 
 const prefix = "exam:v2:";
 /** An exam lasts at most five hours, and extra time three more. */
@@ -24,11 +24,7 @@ export type ExamDraft = Omit<z.infer<typeof schema>, "expires">;
 const nothing: ExamDraft = { waiting: {}, unsure: [], struck: {}, marked: {} };
 const keyOf = (child: string, exam: string) => prefix + JSON.stringify([child, exam]);
 
-/** Only this browser opens a draft: the storage of a shared computer shows no answer. */
-const lock = () =>
-  keptKey("exam-drafts", () =>
-    crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]),
-  );
+const lock = "exam-drafts";
 
 /** What this device still keeps of an exam. It outlives the tab, so a closed browser loses no answer. */
 export async function readExamDraft(child: string, exam: string): Promise<ExamDraft> {
@@ -37,18 +33,13 @@ export async function readExamDraft(child: string, exam: string): Promise<ExamDr
     const key = keyOf(child, exam);
     const kept = localStorage.getItem(key);
     if (!kept) return nothing;
-    const bytes = fromBase64(kept);
-    const box = { name: "AES-GCM", iv: bytes.subarray(0, 12), additionalData: aboutIt(key) };
-    const text = await crypto.subtle.decrypt(box, await lock(), bytes.subarray(12));
-    const parsed = schema.safeParse(JSON.parse(new TextDecoder().decode(text)));
+    const parsed = schema.safeParse(JSON.parse(await unlockText(lock, key, kept)));
     if (parsed.success && parsed.data.expires > Date.now()) return parsed.data;
   } catch {
     /* Browser storage is disabled, damaged or locked with a key that is gone. */
   }
   return nothing;
 }
-
-const aboutIt = (key: string) => new TextEncoder().encode(key);
 
 /** One after the other, so the newest draft is the one that stays. */
 let saving = Promise.resolve();
@@ -63,11 +54,8 @@ export function saveExamDraft(child: string, exam: string, draft: ExamDraft = no
     try {
       if (Object.values(draft).every((part) => Object.keys(part).length === 0))
         return localStorage.removeItem(key);
-      const iv = crypto.getRandomValues(new Uint8Array(12));
-      const box = { name: "AES-GCM", iv, additionalData: aboutIt(key) };
-      const text = new TextEncoder().encode(JSON.stringify({ expires, ...draft }));
-      const data = new Uint8Array(await crypto.subtle.encrypt(box, await lock(), text));
-      if (before === forgotten) localStorage.setItem(key, toBase64(iv) + toBase64(data));
+      const locked = await lockText(lock, key, JSON.stringify({ expires, ...draft }));
+      if (before === forgotten) localStorage.setItem(key, locked);
     } catch {
       /* Without storage the answers live as long as the page. */
     }

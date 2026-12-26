@@ -180,7 +180,6 @@
   "nav_organisation": "Organisation",
   "nav_organisation_chart": "Organisation Chart",
   "nav_orientation": "Orientation",
-  "nav_outlets": "Outlets",
   "nav_partnership": "Partnership",
   "nav_partnerships": "Partnerships",
   "nav_passbook": "Passbook",
@@ -222,7 +221,6 @@
   "nav_rooms": "Rooms",
   "nav_rules": "Rules",
   "nav_safe_school": "Safe School",
-  "nav_sales": "Sales",
   "nav_schedule": "Schedule",
   "nav_school_budget_plan": "School Budget Plan",
   "nav_school_business": "School Business",
@@ -240,7 +238,6 @@
   "nav_setup": "Settings",
   "nav_snbp_data": "SNBP Data",
   "nav_social_media": "Social Media",
-  "nav_spending_limits": "Spending Limits",
   "nav_staff": "Staff",
   "nav_staff_meetings": "Staff Meetings",
   "nav_staff_protection": "Staff Protection",
@@ -294,5 +291,9 @@
   "nav_vocational_placements": "Internships",
   "nav_vocational_partners": "Partners",
   "nav_vocational_tests": "Competency Tests",
-  "nav_pay_setup": "Pay Setup"
+  "nav_pay_setup": "Pay Setup",
+  "nav_pocket": "Pocket Money",
+  "nav_till": "Till",
+  "nav_stalls": "Stalls",
+  "nav_pocket_report": "Pocket Money Report"
 }

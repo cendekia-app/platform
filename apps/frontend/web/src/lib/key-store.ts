@@ -41,11 +41,15 @@ export async function keptKey<T extends Kept>(name: string, make: () => Promise<
   return first as T;
 }
 
+/** Keys that stay after signing out: what they lock exists nowhere else until it is sent. */
+const stays = (name: unknown) => typeof name === "string" && name.startsWith("unsent-");
+
 /** What was locked with these keys can never be opened again. */
 export async function forgetKeys() {
-  pageOnly.clear();
+  for (const name of pageOnly.keys()) if (!stays(name)) pageOnly.delete(name);
   try {
-    await asked((await store("readwrite")).clear());
+    const keys = await store("readwrite");
+    for (const name of await asked(keys.getAllKeys())) if (!stays(name)) keys.delete(name);
   } catch {
     /* There was nothing to forget. */
   }

@@ -180,7 +180,6 @@
   "nav_organisation": "التنظيم",
   "nav_organisation_chart": "الهيكل التنظيمي",
   "nav_orientation": "التوجيه",
-  "nav_outlets": "المنافذ",
   "nav_partnership": "التعاون",
   "nav_partnerships": "الشراكات",
   "nav_passbook": "دفتر الادخار",
@@ -221,7 +220,6 @@
   "nav_rooms": "القاعات",
   "nav_rules": "القواعد",
   "nav_safe_school": "المدرسة الآمنة",
-  "nav_sales": "المبيعات",
   "nav_schedule": "الجدول",
   "nav_school_budget_plan": "خطة ميزانية المدرسة",
   "nav_school_business": "أعمال المدرسة",
@@ -239,7 +237,6 @@
   "nav_setup": "الإعدادات",
   "nav_snbp_data": "بيانات SNBP",
   "nav_social_media": "وسائل التواصل",
-  "nav_spending_limits": "حدود الإنفاق",
   "nav_staff": "الموظفون",
   "nav_staff_meetings": "اجتماعات الموظفين",
   "nav_staff_protection": "حماية الموظفين",
@@ -293,5 +290,9 @@
   "nav_vocational_placements": "التدريب الميداني",
   "nav_vocational_partners": "الشركاء",
   "nav_vocational_tests": "اختبارات الكفاءة",
-  "nav_pay_setup": "إعداد الرواتب"
+  "nav_pay_setup": "إعداد الرواتب",
+  "nav_pocket": "مصروف الجيب",
+  "nav_till": "نقطة البيع",
+  "nav_stalls": "الأكشاك",
+  "nav_pocket_report": "تقرير مصروف الجيب"
 }
