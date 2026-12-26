@@ -124,10 +124,9 @@ func (s *Exports) Start(ctx context.Context, key string, req ExportRequest) (Exp
 		return x, err
 	}
 	if err = s.Queue.Enqueue(ctx, exportJob, x.ID); err != nil {
-		if e := s.Reject(ctx, x.ID, "export-failed"); e != nil {
-			return Export{}, e
-		}
-		return Export{}, err
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		return Export{}, errors.Join(err, s.Reject(cleanup, x.ID, "export-failed"))
 	}
 	return x, nil
 }
