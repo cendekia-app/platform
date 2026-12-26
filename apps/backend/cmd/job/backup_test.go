@@ -41,7 +41,7 @@ func TestArchiveTransport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"PGSSLMODE=verify-full", "PGSSLROOTCERT=system", "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt"} {
+	for _, want := range []string{"PGPORT=5432", "PGSSLMODE=verify-full", "PGSSLROOTCERT=system", "SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt"} {
 		if !strings.Contains(strings.Join(cmd.Env, " "), want) {
 			t.Errorf("missing %s", want)
 		}

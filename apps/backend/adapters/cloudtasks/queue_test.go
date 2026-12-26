@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
@@ -147,4 +149,31 @@ func TestRelayCache(t *testing.T) {
 	if tokens != 2 || tasks != 4 {
 		t.Fatalf("tokens=%d tasks=%d", tokens, tasks)
 	}
+}
+
+// A slow provider may not queue up the responses of every write behind it.
+func TestRelayWaitIsBounded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		q, err := New(config.Config{RelayURL: "https://worker.invalid", RelayQueue: "projects/example/locations/test/queues/relay", RelayInvoker: "synthetic"}, value.FixedClock{T: time.Unix(101, 0)}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		q.client.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		})
+		start := time.Now()
+		var all sync.WaitGroup
+		for range 20 {
+			all.Go(func() {
+				if event.RequestRelay(t.Context(), q) == nil {
+					t.Error("the failure was hidden")
+				}
+			})
+		}
+		all.Wait()
+		if waited := time.Since(start); waited > 4*time.Second {
+			t.Fatalf("the last write waited %s", waited)
+		}
+	})
 }

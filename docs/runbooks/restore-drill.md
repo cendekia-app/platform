@@ -9,10 +9,15 @@ Check the production Cloud Run execution history and the [backup manifest](resto
 
 ## Run and verify
 
-1. Check the scheduled execution. For an approved retry, first preserve the failed result in the restricted incident record. A retry replaces the same month's result.
+1. Check the scheduled execution.
 
    ```sh
    gcloud run jobs executions list --job=restore-drill --project=<production-project> --region=<region> --limit=3
+   ```
+
+   Only for a retry that Fariz approved: first preserve the failed result in the restricted incident record, because the retry replaces the same month's result and adds load to production.
+
+   ```sh
    gcloud run jobs execute restore-drill --project=<production-project> --region=<region> --wait
    ```
 
