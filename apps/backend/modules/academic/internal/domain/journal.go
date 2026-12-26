@@ -86,6 +86,10 @@ func Journal(first, last value.Date, blocks []Block, since map[value.ID]value.Da
 			}
 			k := key{b.Teaching, day, b.First}
 			g := Given{On: day, First: b.First, Last: b.Last, Class: b.Class, Teaching: b.Teaching, Planned: true, Entry: written[k]}
+			// A timetable changed later the same day leaves the hours that were taught as written.
+			if g.Entry != nil {
+				g.Last = g.Entry.Last
+			}
 			delete(written, k)
 			out = append(out, g)
 		}

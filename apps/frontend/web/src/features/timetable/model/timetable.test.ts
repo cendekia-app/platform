@@ -2,7 +2,16 @@ import type { JournalLesson, JournalWeek, Timetable } from "@cendekia/api-client
 import { describe, expect, it } from "vitest";
 
 import { dayGroups, daysName, part, planFits, planOf, timed, withPlan } from "./hours";
-import { byDay, canWriteOn, missing, mondayOf, perTeacher, weekName } from "./journal";
+import {
+  byDay,
+  canWriteOn,
+  joinWeek,
+  missing,
+  mondayOf,
+  perTeacher,
+  weekName,
+  weekParts,
+} from "./journal";
 import { cellsOf, elsewhere, gridRows, lessonsOf, placed, sameCells } from "./schedule";
 
 const monday = {
@@ -158,6 +167,31 @@ describe("journals", () => {
       true,
       false,
     ]);
+  });
+
+  it("joins a week that crosses two school years, and leaves out the days between them", () => {
+    const old = { id: "old", startsOn: "2026-07-13", endsOn: "2027-02-09" };
+    const next = { id: "next", startsOn: "2027-02-11", endsOn: "2027-12-18" };
+    const parts = [
+      { year: "old", from: "2027-02-08", to: "2027-02-09" },
+      { year: "next", from: "2027-02-11", to: "2027-02-14" },
+    ];
+    expect(weekParts([next, old], "2027-02-08", "2027-02-14")).toEqual(parts);
+    expect(weekParts([old, next], "2027-02-08", "2027-02-14")).toEqual(parts);
+    expect(weekParts([old, next], "2027-02-10", "2027-02-10")).toEqual([]);
+
+    const wednesday = lesson("2027-02-10", "budi");
+    const joined = joinWeek(
+      [
+        { ...journal, items: [wednesday], calendarConfirmed: false, schoolDays: [] },
+        { ...journal, items: [lesson("2027-02-12", "budi")], schoolDays: ["2027-02-11"] },
+      ],
+      "2027-02-12",
+    );
+    // The first part has no confirmed calendar, the second closed its Friday.
+    expect(joined.items.map((item) => missing(item, joined))).toEqual([true, false]);
+    expect(joined).toMatchObject({ scope: "all", staffId: "budi" });
+    expect(joinWeek([], "2027-02-12").items).toEqual([]);
   });
 
   it("finds the week of a day", () => {
