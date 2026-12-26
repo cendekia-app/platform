@@ -43,6 +43,8 @@ teh = "teh"
 mata = "mata"
 lokal = "lokal"
 profesional = "profesional"
+# Berita acara, the official record of a delivery or retirement of school goods.
+BA = "BA"
 # Column abbreviations in permission matrices (treasurer) and diagram node IDs (worker).
 tre = "tre"
 WRK = "WRK"

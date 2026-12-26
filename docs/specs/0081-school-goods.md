@@ -116,7 +116,7 @@ components:
 | ---------------- | ---- | -------------------------------------------------- | ----------------------------------------- |
 | operations-off   | 403  | Fitur ini belum dibuka untuk sekolah Anda          | Flag off                                  |
 | operations-state | 409  | Status sudah berubah. Muat ulang untuk melanjutkan | Out of order                              |
-| operations-staff | 403  | Akun Anda belum terhubung ke data pegawai          | No staff link                             |
+| operations-staff | 409  | Akun Anda belum terhubung ke data pegawai          | No staff link                             |
 | goods-code       | 409  | Kode barang sudah dipakai. Pilih kode lain         | Duplicate code                            |
 | goods-quantity   | 422  | Periksa jumlah barang dan sisa stok                | Negative or excessive balance             |
 | goods-staff      | 422  | Pilih pegawai yang masih bertugas                  | Unknown or inactive custodian or borrower |

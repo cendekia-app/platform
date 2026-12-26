@@ -153,7 +153,7 @@ components:
 | ----------------- | ---- | --------------------------------------------------- | --------------------------- |
 | operations-off    | 403  | Fitur ini belum dibuka untuk sekolah Anda           | Flag off                    |
 | operations-state  | 409  | Status sudah berubah. Muat ulang untuk melanjutkan  | Out of order                |
-| operations-staff  | 403  | Akun Anda belum terhubung ke data pegawai           | No staff link               |
+| operations-staff  | 409  | Akun Anda belum terhubung ke data pegawai           | No staff link               |
 | own-request       | 403  | Orang lain yang harus menyetujui                    | Same maker or checker       |
 | purchase-policy   | 409  | Kepala sekolah perlu mencatat aturan pengadaan dulu | Missing rules               |
 | purchase-total    | 422  | Periksa jumlah dan harga barang                     | Bad sum, award or invoice   |
