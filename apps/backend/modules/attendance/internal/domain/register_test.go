@@ -44,3 +44,28 @@ func TestSchoolWindow(t *testing.T) {
 		t.Fatal("unconfirmed calendar")
 	}
 }
+
+func TestRecap(t *testing.T) {
+	day := func(s string) value.Date {
+		v, err := value.ParseDate(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	a, b := value.NewID(), value.NewID()
+	cal := Calendar{Confirmed: true, Week: []int32{1, 2, 3, 4, 5}, Holidays: []value.Date{day("2026-07-15")}}
+	registers := map[value.Date]*Revision{
+		day("2026-07-13"): {Marks: []Mark{{Student: a, Status: "sakit"}, {Student: b, Status: "hadir"}}},
+		day("2026-07-14"): {Marks: []Mark{{Student: a, Status: "izin"}, {Student: b, Status: "alpa"}}},
+		day("2026-07-15"): {Marks: []Mark{{Student: a, Status: "alpa"}}},
+		day("2026-07-16"): {Marks: []Mark{{Student: a, Status: "hadir"}}},
+	}
+	got := Recap(cal, day("2026-07-13"), day("2026-07-16"), registers)
+	if want := (AbsenceRecap{Sick: 1, Excused: 1, Complete: true}); got[a] != want {
+		t.Errorf("pupil on every register = %+v, want %+v", got[a], want)
+	}
+	if want := (AbsenceRecap{Unexcused: 1}); got[b] != want {
+		t.Errorf("pupil missing from one register = %+v, want %+v", got[b], want)
+	}
+}

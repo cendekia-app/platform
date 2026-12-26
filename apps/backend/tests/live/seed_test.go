@@ -160,7 +160,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction", "payout"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)
 		}
-		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true)", unit)
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true)", unit)
 	}
 	if now.Year() > start {
 		semesterStart = from(start+1, time.January, 1)
@@ -201,6 +201,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		{"teller", "Tono Teller", "male", "administration"},
 		{"homeroom_teacher", "Wati Wali Kelas", "female", "teacher"},
 		{"principal", "Sri Kepala Sekolah", "female", "principal"},
+		{"teacher", "Tari Guru Mapel", "female", "teacher"},
 	} {
 		staff := s.create(operator, out.units[0], "/people/staff", fmt.Sprintf(`{"fullName":%q,"gender":%q,"assignment":{"position":%q,"startsOn":%q}}`, p.name, p.gender, p.position, from(start, time.July, 1)))
 		member(account(p.role, "staff", &staff, &foundation), out.units[0], p.role, false)
@@ -222,7 +223,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 	staffOfCendekia.Queue("INSERT INTO access.console_member(account_id,created_by) VALUES($1,$2)", checker, console)
 	ownerExec(t, d, staffOfCendekia)
 
-	// 4A is the homeroom teacher's class. 4B and 7A (the second unit) have teachers who do not sign in.
+	// 4A is the homeroom teacher's class and 4B that of a colleague. The teacher of 7A (the second unit) does not sign in.
 	number := 0
 	for _, c := range []struct {
 		name     string
@@ -241,6 +242,9 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		teacher := homeroomStaff
 		if c.teacher != "" {
 			teacher = s.create(operator, unit, "/people/staff", fmt.Sprintf(`{"fullName":%q,"gender":"female","assignment":{"position":"teacher","startsOn":%q}}`, c.teacher, from(start, time.July, 1)))
+			if c.name == "4B" {
+				member(account("homeroom_4b", "staff", &teacher, &foundation), unit, "homeroom_teacher", false)
+			}
 		}
 		class := s.create(operator, unit, "/roster/class-groups", fmt.Sprintf(`{"schoolYearId":%q,"gradeLevelId":%q,"name":%q,"homeroomStaffId":%q}`, years[c.unit], grades[c.unit], c.name, teacher))
 		out.classes[c.name] = class
@@ -338,9 +342,9 @@ func entitle(t *testing.T, d *testpg.Database, foundation value.ID, units []valu
 		if err := grants.Seed(tenancy.WithConsole(t.Context()), foundation, unit); err != nil {
 			t.Fatal(err)
 		}
-		// The seeder activates what the first schools buy; attendance and admission are on trial.
+		// The seeder activates what the first schools buy; the modules of the later specs are on trial.
 		trial := &pgx.Batch{}
-		for _, module := range []string{"attendance", "admission"} {
+		for _, module := range []string{"attendance", "admission", "academic", "grading"} {
 			trial.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
  SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit, module)
 		}

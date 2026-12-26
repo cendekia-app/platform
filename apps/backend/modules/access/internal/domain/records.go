@@ -10,7 +10,7 @@ type Membership struct {
 	AccountID     value.ID   `json:"accountId" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a71"`
 	StaffID       *value.ID  `json:"staffId,omitempty" format:"uuid" maxLength:"36" nullable:"false" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a72"`
 	DisplayName   *string    `json:"displayName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" doc:"From people; absent for board accounts without a staff record."`
-	Roles         []string   `json:"roles" minItems:"1" maxItems:"8" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,principal,foundation_board,guardian,console_staff"`
+	Roles         []string   `json:"roles" minItems:"1" maxItems:"9" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal,foundation_board,guardian,console_staff"`
 	ReadOnly      bool       `json:"readOnly"`
 	Status        string     `json:"status" enum:"active,revoked" example:"active"`
 	AccountStatus string     `json:"accountStatus" enum:"active,deactivated" example:"active"`

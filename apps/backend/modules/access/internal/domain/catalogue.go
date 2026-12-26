@@ -17,6 +17,7 @@ const (
 	Treasurer       Role = "treasurer"
 	Teller          Role = "teller"
 	HomeroomTeacher Role = "homeroom_teacher"
+	Teacher         Role = "teacher"
 	Principal       Role = "principal"
 	FoundationBoard Role = "foundation_board"
 	Guardian        Role = "guardian"
@@ -25,7 +26,7 @@ const (
 
 // matrixRoles are the roles with a column in the matrix, in column order.
 // The guardian holds no Pilot permission, so it has no column.
-var matrixRoles = [...]Role{Operator, Treasurer, Teller, HomeroomTeacher, Principal, FoundationBoard, ConsoleStaff}
+var matrixRoles = [...]Role{Operator, Treasurer, Teller, HomeroomTeacher, Teacher, Principal, FoundationBoard, ConsoleStaff}
 
 // LoginRoles are the roles someone signs in with during the Pilot: one per
 // matrix column (NFR-003).
@@ -33,7 +34,7 @@ func LoginRoles() []Role { return slices.Clone(matrixRoles[:]) }
 
 // Roles are every built-in role in display order (spec 0005, listRoles).
 func Roles() []Role {
-	return []Role{Operator, Principal, Treasurer, Teller, HomeroomTeacher, FoundationBoard, Guardian, ConsoleStaff}
+	return []Role{Operator, Principal, Treasurer, Teller, HomeroomTeacher, Teacher, FoundationBoard, Guardian, ConsoleStaff}
 }
 
 // ParseRole returns the built-in role named key.
@@ -56,7 +57,7 @@ func (r Role) ReadOnly() bool { return r == FoundationBoard || r == Guardian }
 // The board, guardian and console roles are never granted that way.
 func (r Role) GrantableBy() []Role {
 	switch r {
-	case Operator, Treasurer, Teller, HomeroomTeacher:
+	case Operator, Treasurer, Teller, HomeroomTeacher, Teacher:
 		return []Role{Operator, Principal}
 	case Principal:
 		return []Role{Principal}
@@ -122,10 +123,10 @@ var unbuilt = []string{
 }
 
 // builtSpecs are the later specs whose operations exist.
-var builtSpecs = []string{"0019", "0024", "0028", "0029"}
+var builtSpecs = []string{"0019", "0024", "0028", "0029", "0033"}
 
 // granted reports whether the row is in force: every Pilot row, and those of a later spec once its operations are
-// built. Fees (0019), the front office intake (0024), the year rollover (0028) and savings payouts (0029) stay off behind their feature flags.
+// built. Fees (0019), the front office intake (0024), the year rollover (0028), savings payouts (0029) and report cards (0033) stay off behind their feature flags.
 func (g Grant) granted() bool {
 	return g.Release == "" || slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)
 }

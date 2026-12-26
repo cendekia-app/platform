@@ -185,6 +185,7 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
             type: string
           maxItems: 6
@@ -245,11 +246,12 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
               - foundation_board
               - console_staff
             type: string
-          maxItems: 7
+          maxItems: 8
           minItems: 1
           type: array
           uniqueItems: true
@@ -324,11 +326,12 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
               - foundation_board
               - console_staff
             type: string
-          maxItems: 7
+          maxItems: 8
           type: array
         status:
           enum:

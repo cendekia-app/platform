@@ -170,7 +170,7 @@ func (MoveUnitRequest) SchemaDescription() string {
 type MyUnit struct {
 	Unit           UnitSummary `json:"unit"`
 	FoundationName string      `json:"foundationName" pattern:"^[^\\x00-\\x1f]*$" minLength:"1" maxLength:"200"`
-	Roles          []string    `json:"roles" enum:"operator,treasurer,teller,homeroom_teacher,principal,foundation_board,console_staff" minItems:"1" maxItems:"8"`
+	Roles          []string    `json:"roles" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal,foundation_board,console_staff" minItems:"1" maxItems:"9"`
 	ReadOnly       bool        `json:"readOnly"`
 }
 

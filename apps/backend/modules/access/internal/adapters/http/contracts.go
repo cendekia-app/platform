@@ -71,7 +71,7 @@ var bodyErrors = []int{nethttp.StatusRequestTimeout, nethttp.StatusRequestEntity
 
 type listMembershipsInput struct {
 	PageParams
-	Role   string `query:"role" enum:"operator,treasurer,teller,homeroom_teacher,principal,foundation_board,guardian,console_staff" doc:"Only memberships holding this role."`
+	Role   string `query:"role" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal,foundation_board,guardian,console_staff" doc:"Only memberships holding this role."`
 	Status string `query:"status" enum:"active,revoked" default:"active" doc:"Membership state to list."`
 }
 
