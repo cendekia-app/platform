@@ -161,6 +161,12 @@ func (s *Service) facts(ctx context.Context, actor Actor, class value.ID, day, t
 	return f, cal, err
 }
 
+func (s *Service) deadline(ctx context.Context, cal d.Calendar, from value.Date) (value.Date, error) {
+	return cal.Deadline(from, func(day value.Date) (d.Calendar, error) {
+		return s.School.Calendar(ctx, day)
+	})
+}
+
 // Preview returns the dated roster and the marks already accepted for it.
 func (s *Service) Preview(ctx context.Context, class value.ID, day value.Date) (Preview, error) {
 	var p Preview
@@ -171,10 +177,6 @@ func (s *Service) Preview(ctx context.Context, class value.ID, day value.Date) (
 	today := s.Today()
 	var cal d.Calendar
 	p.Facts, cal, err = s.facts(ctx, actor, class, day, today)
-	if err != nil {
-		return p, err
-	}
-	p.Through, err = cal.Deadline(day)
 	if err != nil {
 		return p, err
 	}
@@ -194,8 +196,13 @@ func (s *Service) Preview(ctx context.Context, class value.ID, day value.Date) (
 		}
 		return nil
 	})
+	if err != nil {
+		return p, err
+	}
 	if p.Accepted != nil {
 		p.Through = p.Accepted.Deadline
+	} else {
+		p.Through, err = s.deadline(ctx, cal, day)
 	}
 	inTime := !today.After(p.Through) || p.Accepted == nil && actor.Principal
 	p.Editable = p.Facts.Open && !p.Stale && len(p.Facts.Pupils) > 0 && inTime
@@ -245,7 +252,7 @@ func (s *Service) Submit(ctx context.Context, c Command) (Receipt, error) {
 		if e != nil {
 			return e
 		}
-		next, late, e := advance(c, current, cal, now, actor.Principal)
+		next, late, e := s.advance(ctx, c, current, cal, now, actor.Principal)
 		if e != nil {
 			return e
 		}
@@ -259,11 +266,11 @@ func (s *Service) Submit(ctx context.Context, c Command) (Receipt, error) {
 }
 
 // advance builds the next revision, and reports a principal's first entry made after the routine window.
-func advance(c Command, current *d.Revision, cal d.Calendar, now time.Time, principal bool) (d.Revision, bool, error) {
+func (s *Service) advance(ctx context.Context, c Command, current *d.Revision, cal d.Calendar, now time.Time, principal bool) (d.Revision, bool, error) {
 	today := value.DayOf(now)
 	next := d.Revision{At: now, Marks: c.Marks, Basis: c.Basis, Version: 1}
 	if c.Register == (value.ID{}) {
-		return first(c, next, current, cal, today, principal)
+		return s.first(ctx, c, next, current, cal, today, principal)
 	}
 	if current == nil || current.ID != c.Register {
 		return next, false, d.ErrDenied
@@ -288,11 +295,11 @@ func advance(c Command, current *d.Revision, cal d.Calendar, now time.Time, prin
 	return next, false, nil
 }
 
-func first(c Command, next d.Revision, current *d.Revision, cal d.Calendar, today value.Date, principal bool) (d.Revision, bool, error) {
+func (s *Service) first(ctx context.Context, c Command, next d.Revision, current *d.Revision, cal d.Calendar, today value.Date, principal bool) (d.Revision, bool, error) {
 	if current != nil {
 		return next, false, d.ErrExists
 	}
-	routine, err := cal.Deadline(c.Day)
+	routine, err := s.deadline(ctx, cal, c.Day)
 	if err != nil {
 		return next, false, err
 	}
@@ -301,7 +308,10 @@ func first(c Command, next d.Revision, current *d.Revision, cal d.Calendar, toda
 		return next, false, d.ErrWindow
 	}
 	next.ID = value.NewID()
-	next.Deadline, err = cal.Deadline(today)
+	next.Deadline = routine
+	if today != c.Day {
+		next.Deadline, err = s.deadline(ctx, cal, today)
+	}
 	return next, late, err
 }
 
@@ -324,13 +334,18 @@ func (s *Service) Month(ctx context.Context, class value.ID, first value.Date) (
 		return totals, last, d.ErrDenied
 	}
 	var days []d.Facts
+	var confirmed bool
 	for day := first; !day.After(last); day = day.AddDays(1) {
 		f, _, e := s.facts(ctx, actor, class, day, today)
-		if errors.Is(e, d.ErrDenied) || errors.Is(e, d.ErrNoSemester) || errors.Is(e, d.ErrCalendar) {
+		switch {
+		case errors.Is(e, d.ErrDenied), errors.Is(e, d.ErrNoSemester):
 			continue
-		}
-		if e != nil {
+		case errors.Is(e, d.ErrCalendar):
+			// The class is still in scope. Count holds any submitted marks for this day.
+		case e != nil:
 			return totals, last, e
+		default:
+			confirmed = true
 		}
 		days = append(days, f)
 	}
@@ -344,6 +359,9 @@ func (s *Service) Month(ctx context.Context, class value.ID, first value.Date) (
 		}
 		for _, f := range days {
 			totals.Count(f, accepted[f.Day])
+		}
+		if !confirmed && totals.Held == 0 {
+			return d.ErrCalendar
 		}
 		return nil
 	})
