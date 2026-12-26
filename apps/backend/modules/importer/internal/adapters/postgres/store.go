@@ -235,6 +235,10 @@ func (s Store) Validate(ctx context.Context, job value.ID) error {
 	}
 
 	return s.run(ctx, func(tx pgx.Tx, subject string) error {
+		// The commit holds the unit's only slot. The sweep recovers a job that this limit stops.
+		if _, err := tx.Exec(ctx, "SET LOCAL transaction_timeout='120s'"); err != nil {
+			return fmt.Errorf("limit import: %w", err)
+		}
 		var id value.ID
 		var kind string
 		err := tx.QueryRow(ctx, `UPDATE importer.job SET status='running' WHERE id=$1 AND subject=$2 AND status='queued' RETURNING import_id,kind`, job, subject).Scan(&id, &kind)
