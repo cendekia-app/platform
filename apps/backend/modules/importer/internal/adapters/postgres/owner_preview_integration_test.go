@@ -182,6 +182,10 @@ func TestOwnerPreview(t *testing.T) {
 	exec("DELETE FROM people.active_student_total WHERE unit_id=$1", otherUnit)
 	checkCommit(t, ctx, store, clock, school, seed(data), scope.Unit)
 	checkCandidateCommits(t, ctx, store, clock, seed)
+	// The commit above gave student 1002 this verified number. A guardian file may name the child by it alone.
+	if i := seed([]a.Row{{Sheet: "guardians", Number: 2, Cells: map[string]string{"Nama Wali": "Wali Baru", "Hubungan": "father", "NISN Siswa": "0161234567"}}}); i.Counts["guardians"]["create"] != 1 {
+		t.Fatalf("guardian by NISN %v", i.Counts)
+	}
 	update := seed([]a.Row{{Sheet: "students", Number: 2, Cells: map[string]string{"Nama Lengkap": "Siswa 3", "NIS": "1003", "Jenis Kelamin": "male", "Tanggal Lahir": "2014-01-12", "Alamat": "Alamat baru"}}})
 	checkConcurrentField(t, ctx, store, clock, update)
 
@@ -406,17 +410,19 @@ func checkCandidateCommits(t *testing.T, ctx context.Context, s postgres.Store, 
 	t.Helper()
 	s.DigestKey = make([]byte, 32)
 	s.Clock = clock
-	for i, nik := range []string{"", "1111222233334444", "1111222233334444"} {
+	// The latest number counts: a return to an earlier one is a new correction.
+	for i, nik := range []string{"", "1111222233334444", "1111222233334444", "1111222233335555", "1111222233334444"} {
 		rows := []a.Row{
 			{Sheet: "staff", Number: 2, Cells: map[string]string{"Nama Lengkap": "Guru 0", "Jenis Kelamin": "female", "Email": "guru0@example.invalid", "Jabatan": "teacher", "NIK": nik}},
 			{Sheet: "guardians", Number: 2, Cells: map[string]string{"Nama Wali": "Wali 0", "NIS Siswa": "1000", "Hubungan": "mother", "No. HP Wali": "+628123450000", "NIK Wali": nik}},
+			{Sheet: "students", Number: 2, Cells: map[string]string{"Nama Lengkap": "Siswa 3", "NIS": "1003", "Jenis Kelamin": "male", "Tanggal Lahir": "2014-01-12", "NIK": nik}},
 		}
 		preview := seed(rows)
-		want := "unchanged"
-		if i == 1 {
-			want = "update"
+		want := "update"
+		if i == 0 || i == 2 {
+			want = "unchanged"
 		}
-		for _, sheet := range []string{"staff", "guardians"} {
+		for _, sheet := range []string{"staff", "guardians", "students"} {
 			if preview.Counts[sheet][want] != 1 {
 				t.Errorf("candidate round %d %s want %s got %v", i, sheet, want, preview.Counts)
 			}
@@ -437,13 +443,13 @@ func checkCandidateCommits(t *testing.T, ctx context.Context, s postgres.Store, 
 		if e := db.ScopeTx(ctx, tx); e != nil {
 			return e
 		}
-		for _, kind := range []string{"staff", "guardian"} {
+		for _, kind := range []string{"staff", "guardian", "student"} {
 			var candidates, entries int
 			if e := tx.QueryRow(ctx, `SELECT (SELECT count(*) FROM people.identifier_candidate WHERE entity_kind=$1 AND namespace='nik'),
  (SELECT count(*) FROM audit.entry WHERE action=$2 AND changes='[{"field":"nik","secret":true}]'::jsonb)`, kind, "people."+kind+".update").Scan(&candidates, &entries); e != nil {
 				return e
 			}
-			if candidates != 1 || entries != 1 {
+			if candidates != 3 || entries != 3 {
 				t.Errorf("%s candidates %d audit %d", kind, candidates, entries)
 			}
 		}

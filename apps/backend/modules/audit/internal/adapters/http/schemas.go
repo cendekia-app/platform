@@ -28,7 +28,7 @@ type AuditEntry struct {
 	ActorKind    string        `json:"actorKind" enum:"staff,console,system,guardian_pin"`
 	ActorSubject string        `json:"actorSubject,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
 	ActorName    string        `json:"actorName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Resolved at read time, not stored."`
-	Role         string        `json:"role,omitempty" maxLength:"50" pattern:"^[a-z_]+$"`
+	Role         string        `json:"role,omitempty" maxLength:"80" pattern:"^[a-z_,]+$" doc:"The role that allowed it. Several own roles that allow it together are separated by commas."`
 	SourceIP     string        `json:"sourceIp,omitempty" maxLength:"45" pattern:"^[0-9A-Fa-f:.]*$"`
 	UserAgent    string        `json:"userAgent,omitempty" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$"`
 	Action       string        `json:"action" maxLength:"100" pattern:"^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*){2}$" example:"finance.deposit.create"`
@@ -58,7 +58,7 @@ type SensitiveRead struct {
 	ActorKind    string     `json:"actorKind" enum:"staff,console,system,guardian_pin"`
 	ActorSubject string     `json:"actorSubject,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
 	ActorName    string     `json:"actorName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
-	Role         string     `json:"role,omitempty" maxLength:"50" pattern:"^[a-z_]+$"`
+	Role         string     `json:"role,omitempty" maxLength:"80" pattern:"^[a-z_,]+$" doc:"The role that allowed it. Several own roles that allow it together are separated by commas."`
 	SourceIP     string     `json:"sourceIp,omitempty" maxLength:"45" pattern:"^[0-9A-Fa-f:.]*$"`
 	Operation    string     `json:"operation" maxLength:"80" pattern:"^[a-z][A-Za-z0-9]*$" example:"getStudent"`
 	Purpose      string     `json:"purpose" enum:"view,export,print,support"`
