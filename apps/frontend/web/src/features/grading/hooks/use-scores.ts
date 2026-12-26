@@ -1,5 +1,6 @@
 import { ApiError } from "@cendekia/api-client";
 import type { Gradebook, GradebookPupil, ScoreChanges } from "@cendekia/api-client/grading";
+import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -43,6 +44,7 @@ export function useScores(unit: string, book: Gradebook) {
     },
   });
   const stale = save.error instanceof ApiError && save.error.status === 412;
+  const invalid = invalidCount(drafts);
   const edited = () => {
     if (save.isError) save.reset();
   };
@@ -50,7 +52,7 @@ export function useScores(unit: string, book: Gradebook) {
     drafts,
     words,
     changes: changeCount(drafts, words),
-    invalid: invalidCount(drafts),
+    invalid: invalid > 0 ? m.grd_invalid({ count: formatNumber(invalid) }) : undefined,
     saving: save.isPending,
     failure: save.error,
     stale,
