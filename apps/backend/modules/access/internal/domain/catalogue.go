@@ -115,6 +115,7 @@ var implicit = []string{
 	"billing.signup_catalogue.read", "billing.signup_application.read", "billing.signup_application.submit",
 	"billing.signup_application.cancel",
 	// A program proves itself with a key of the school it reads (0058).
+	"attendance.device.connect",
 	"integration.open.read",
 	// Anybody reads what a school put on its public site (0072).
 	"communication.public_site.read",

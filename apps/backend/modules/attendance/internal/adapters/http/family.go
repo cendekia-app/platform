@@ -21,6 +21,7 @@ func (ChildDay) SchemaDescription() string { return "The child's mark on one sch
 
 // ChildAttendance is what a guardian sees of the daily register.
 type ChildAttendance struct {
+	Arrival     *GateArrival `json:"arrival,omitempty"`
 	Present     int          `json:"hadir" minimum:"0" maximum:"200"`
 	Sick        int          `json:"sakit" minimum:"0" maximum:"200"`
 	Excused     int          `json:"izin" minimum:"0" maximum:"200"`

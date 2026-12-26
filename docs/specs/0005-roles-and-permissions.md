@@ -776,6 +776,9 @@ These grants activate only with the requesting release and its feature and scope
 | `communication.site.update` | Release v1.0.0, for 0072 | Y | — | — | — | — | Y | — | — | Prepares pages and photos |
 | `communication.site.publish` | Release v1.0.0, for 0072 | — | — | — | — | — | Y | — | — | Only the principal shows something to visitors |
 | `communication.public_site.read` | Release v1.0.0, for 0072 | — | — | — | — | — | — | — | — | Any visitor, without an account |
+| `attendance.device.read` | Release v1.0.0, for 0073 | Y | — | — | — | — | Y | — | — | Gate desk |
+| `attendance.device.manage` | Release v1.0.0, for 0073 | Y | — | — | — | — | Y | — | — | Pair, revoke and link chips |
+| `attendance.device.connect` | Release v1.0.0, for 0073 | — | — | — | — | — | — | — | — | A device proves its own credential |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |

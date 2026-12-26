@@ -13,6 +13,7 @@ import (
 )
 
 type Class struct {
+	Arrived  *int32       `json:"arrived,omitempty" minimum:"0" maximum:"200" doc:"Pupils already at the gate."`
 	ID       value.ID     `json:"id" format:"uuid" maxLength:"36"`
 	Name     string       `json:"name" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
 	Register *ClassTotals `json:"register,omitempty" doc:"Totals of the accepted register; absent until the class is submitted."`
@@ -32,9 +33,10 @@ type Classes struct {
 	Calendar string     `json:"calendar" enum:"open,closed,unconfirmed" maxLength:"11" doc:"Whether the day is a school day, or the principal has yet to confirm the calendar."`
 }
 type Pupil struct {
-	ID    value.ID    `json:"id" format:"uuid" maxLength:"36"`
-	Name  string      `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
-	Leave *PupilLeave `json:"leave,omitempty" doc:"What a guardian said about this day. A suggestion; the mark the teacher sends counts."`
+	Arrival *GateArrival `json:"arrival,omitempty"`
+	ID      value.ID     `json:"id" format:"uuid" maxLength:"36"`
+	Name    string       `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	Leave   *PupilLeave  `json:"leave,omitempty" doc:"What a guardian said about this day. A suggestion; the mark the teacher sends counts."`
 }
 type Register struct {
 	ID        value.ID      `json:"id" format:"uuid" maxLength:"36"`
@@ -137,6 +139,7 @@ func (h Handler) Routes() app.Routes {
 }
 
 func (h Handler) contracts(c app.Contracts) {
+	h.gateContracts(c)
 	h.familyContracts(c)
 	h.leaveContracts(c)
 	app.Handle[DayQuery, Result[Classes]](c, "unit", "attendance.register.read", huma.Operation{
