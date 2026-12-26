@@ -244,9 +244,19 @@ func (s session) SaveEntries(ctx context.Context, report value.ID, entries []d.E
 	return nil
 }
 
+const cardsQuery = ` student_id,semester_id,class_group_id,revision,issued_on,content FROM grading.report_card WHERE unit_id=` + readable
+
+// cards reads the latest card of each pupil and semester.
 func (s session) cards(ctx context.Context, where string, args ...any) ([]d.Card, error) {
-	rows, err := s.tx.Query(ctx, `SELECT DISTINCT ON (student_id,semester_id) student_id,semester_id,class_group_id,revision,issued_on,content
- FROM grading.report_card WHERE unit_id=`+readable+` AND `+where+` ORDER BY student_id,semester_id,revision DESC`, args...)
+	return s.issued(ctx, `SELECT DISTINCT ON (student_id,semester_id)`+cardsQuery+` AND `+where+` ORDER BY student_id,semester_id,revision DESC`, args...)
+}
+
+func (s session) Revisions(ctx context.Context, student, semester value.ID) ([]d.Card, error) {
+	return s.issued(ctx, `SELECT`+cardsQuery+` AND student_id=$1 AND semester_id=$2 ORDER BY revision DESC`, student, semester)
+}
+
+func (s session) issued(ctx context.Context, query string, args ...any) ([]d.Card, error) {
+	rows, err := s.tx.Query(ctx, query, args...)
 	if err != nil {
 		return nil, failed("read report cards", err)
 	}
@@ -319,6 +329,6 @@ func Unreported(ctx context.Context, tx pgx.Tx, pupils []value.ID) (int32, error
 	var n int32
 	err := tx.QueryRow(ctx, `SELECT count(*)::int FROM unnest($1::uuid[]) AS p(id)
  WHERE EXISTS (SELECT 1 FROM grading.gradebook WHERE unit_id=tenancy.current_unit())
- AND NOT EXISTS (SELECT 1 FROM grading.report_card c WHERE c.unit_id=tenancy.current_unit() AND c.student_id=p.id AND c.issued_at>now()-interval '120 days')`, pupils).Scan(&n)
+ AND NOT EXISTS (SELECT 1 FROM grading.report_card c WHERE c.unit_id=tenancy.current_unit() AND c.student_id=p.id AND c.issued_at>now()-interval '4 months')`, pupils).Scan(&n)
 	return n, failed("count pupils without a report", err)
 }

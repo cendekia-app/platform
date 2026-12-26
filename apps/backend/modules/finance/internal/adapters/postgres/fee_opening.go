@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -102,9 +103,9 @@ func (f *feeTx) arrearStatus(ctx context.Context, rule org.FeeAuthority, cutoff 
 	if !child.Permitted {
 		return "processing_refused", nil
 	}
-	key := row.StudentID.String() + "/" + row.LegacyReference
+	key := row.StudentID.String() + "/" + strings.ToUpper(row.LegacyReference) // "L-1" and "l-1" name one debt
 	var recorded bool
-	if e = f.tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fee_invoice WHERE student_id=$1 AND legacy_reference=$2)`, row.StudentID, row.LegacyReference).Scan(&recorded); e != nil {
+	if e = f.tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM fee_invoice WHERE student_id=$1 AND upper(legacy_reference)=upper($2))`, row.StudentID, row.LegacyReference).Scan(&recorded); e != nil {
 		return "", feeStorageError("arrear status", e)
 	}
 	if recorded || seen[key] {

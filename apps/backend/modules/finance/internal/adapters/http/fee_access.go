@@ -91,6 +91,7 @@ var feeProblems = map[application.FeeError]struct {
 	"preview-stale":                   {409, "Data berubah sejak diperiksa. Periksa lagi sebelum melanjutkan"},
 	"opening-arrear-duplicate":        {409, "Referensi tunggakan awal sudah tercatat"},
 	"bill-run-active":                 {409, "Penerbitan sebelumnya untuk biaya dan periode ini belum selesai. Periksa lagi untuk melanjutkannya"},
+	"bill-run-too-large":              {409, "Jumlah tagihan dalam satu penerbitan melebihi 2.000. Pilih lebih sedikit kelas lalu periksa lagi"},
 	application.FeeConflict:           {409, "Data sudah berubah. Muat ulang halaman"},
 	"idempotency-conflict":            {409, "Data sudah berubah. Muat ulang halaman"},
 	"plan-scope-overlap":              {409, "Sudah ada biaya sejenis untuk tingkat ini"},
@@ -106,7 +107,7 @@ var feeProblems = map[application.FeeError]struct {
 	application.FeeForbidden:          {403, "Anda tidak punya akses"},
 	application.FeeUnauthorised:       {422, "Unit ini belum diizinkan memungut biaya tersebut"},
 	application.FeeHandoverOpen:       {409, "Setoran sebelumnya belum selesai dihitung"},
-	application.FeeCreditLeavesMoney:  {409, "Sisa tagihan murid jadi lebih kecil dari uang yang dikoreksi. Terbitkan tagihan berikutnya dulu, atau catat ulang pembayarannya"},
+	application.FeeCreditLeavesMoney:  {409, "Sisa tagihan murid tidak cukup untuk pembayaran yang dikoreksi. Catat ulang pembayaran itu dulu"},
 	application.FeeCashEmpty:          {422, "Belum ada uang tunai untuk disetor"},
 	application.FeeCustodyUnavailable: {409, "Kas atau rekening tujuan tidak tersedia"},
 }

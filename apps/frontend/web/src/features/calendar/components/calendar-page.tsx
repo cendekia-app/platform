@@ -6,7 +6,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card, CardFooter } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
-import { isDate, longDate } from "@cendekia/ui/lib/calendar";
+import { isDate, longDate, weekday } from "@cendekia/ui/lib/calendar";
 import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon, PlusIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -96,7 +96,11 @@ function SchoolCalendar({ unit, can }: { unit: string; can: Can }) {
             <MonthGrid
               month={month}
               entries={calendar.data?.entries ?? []}
-              weekdays={calendar.data?.weekdays ?? []}
+              isSchoolDay={(date) => {
+                // Every day looks open while the school week is unknown.
+                const week = calendar.data?.weekdays(date) ?? [];
+                return !week.length || week.includes(weekday(date) + 1);
+              }}
               today={today}
               picked={day}
               onPick={(date) => toDay(date === day ? null : date)}

@@ -34,8 +34,8 @@ func (s session) Selection(ctx context.Context, intake value.ID) (*d.Selection, 
 }
 
 func (s session) AddSelection(ctx context.Context, x d.Selection) error {
-	if err := s.exec(ctx, "add selection", `INSERT INTO admission.selection(id,intake_id,offer_until,reserves,tie_reason,proposed_by,proposed_staff,proposed_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-		x.ID, x.Intake, x.OfferUntil, x.Reserves, x.TieReason, x.Proposed.Account, x.Proposed.Staff, x.Proposed.At); err != nil {
+	if err := s.exec(ctx, "add selection", `INSERT INTO admission.selection(id,intake_id,offer_until,reserves,tie_reason,proposed_by,proposed_staff,proposed_at,version) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		x.ID, x.Intake, x.OfferUntil, x.Reserves, x.TieReason, x.Proposed.Account, x.Proposed.Staff, x.Proposed.At, x.Version); err != nil {
 		return err
 	}
 	n := len(x.Rows)

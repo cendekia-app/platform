@@ -1,14 +1,17 @@
 import type { SchoolEvent, SchoolYear } from "@cendekia/api-client/roster";
+import type { PolicyValue } from "@cendekia/api-client/setting";
 import { expect, it } from "vitest";
 
 import {
   fromEvents,
   fromHolidays,
   fromYears,
+  holidaysOf,
   isMonth,
   monthSpan,
   monthTitle,
   moveMonth,
+  policyOn,
   spanText,
   weeksOf,
   within,
@@ -27,6 +30,37 @@ const event = (id: string, startsOn: string, endsOn = startsOn): SchoolEvent => 
 it("reads neighbouring days off as one break", () => {
   const breaks = fromHolidays(["2026-12-25", "2026-12-24", "2026-12-31"]);
   expect(breaks.map(spanText)).toEqual(["24 sampai 25 Desember 2026", "31 Desember 2026"]);
+});
+
+it("reads the school week and the days off that hold on their own day", () => {
+  const change = (effectiveFrom: string, previousValue: PolicyValue, value: PolicyValue) => ({
+    effectiveFrom,
+    previousValue,
+    value,
+  });
+  const [six, five] = [{ weekdays: [1, 2, 3, 4, 5, 6] }, { weekdays: [1, 2, 3, 4, 5] }];
+  // Today's value is the five-day week; the change came with February, another waits in March.
+  const week = policyOn({ value: five }, [
+    change("2027-03-01", five, six),
+    change("2027-02-01", six, five),
+  ]);
+  expect(
+    ["2027-01-31", "2027-02-01", "2027-02-28", "2027-03-01"].map((day) => week(day)?.weekdays),
+  ).toEqual([six, five, five, six].map(({ weekdays }) => weekdays));
+  expect(policyOn({ value: six }, [])("2027-01-01")).toEqual(six);
+
+  // The March list drops 5 March and adds the 8th; what February closed stays closed.
+  const [none, february, march] = [
+    { dates: [] },
+    { dates: ["2027-02-08", "2027-03-05"] },
+    { dates: ["2027-02-09", "2027-03-08"] },
+  ];
+  expect(
+    holidaysOf({ value: february }, [
+      change("2027-02-01", none, february),
+      change("2027-03-01", february, march),
+    ]).toSorted(),
+  ).toEqual(["2027-02-08", "2027-03-08"]);
 });
 
 it("marks where each semester begins and ends", () => {

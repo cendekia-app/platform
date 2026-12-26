@@ -300,7 +300,10 @@ func TestAdmissionExpiryAndErasure(t *testing.T) {
 	w.must(w.post(w.operator, wave, "/offers", `{"offerUntil":"2027-02-25"}`), 200)
 	w.must(w.post(w.operator, b, "/accept", ""), 200)
 	w.must(w.post(w.operator, wave, "/enrolments", `{"applicationIds":["`+strings.TrimPrefix(b, "/applications/")+`"]}`), 200)
+	c, late := w.register(wave, "Gita", "2020-03-01", ""), w.register(wave, "Hana", "2020-04-01", "")
+	w.exec(`UPDATE admission.application SET status='reserve', reserve_place=9 WHERE unit_id=$1 AND id=$2`, w.unit, strings.TrimPrefix(late, "/applications/"))
 	w.must(w.post(w.head, wave, "/close", ""), 200)
+	w.exec(`UPDATE admission.intake SET seats=9 WHERE unit_id=$1`, w.unit)
 
 	w.exec(`UPDATE admission.intake SET closed_at=now()-interval '179 days' WHERE unit_id=$1`, w.unit)
 	erase := func() {
@@ -319,10 +322,36 @@ func TestAdmissionExpiryAndErasure(t *testing.T) {
 		t.Errorf("after the retention period: %v", got)
 	}
 	// A hash of the form would still let someone confirm a guess about the child.
-	if n := w.count(`SELECT count(*) FROM admission.application WHERE unit_id=$1 AND erased_at IS NOT NULL AND fingerprint=repeat('0',64)`, w.unit); n != 1 {
+	if n := w.count(`SELECT count(*) FROM admission.application WHERE unit_id=$1 AND erased_at IS NOT NULL AND fingerprint=repeat('0',64)`, w.unit); n != 3 {
 		t.Error("the hash of an erased form must go too")
 	}
 	if got := w.read(b); got["erased"] != false || got["studentId"] == nil {
 		t.Errorf("the enrolled child: %v", got)
 	}
+	// Nobody can say who an erased form was about, so it takes no seat, by ranking or from the reserve list.
+	if got := w.read(c); got["ready"] != false {
+		t.Errorf("an erased form is ready to be decided: %v", got)
+	}
+	w.counts(wave, "free 8 registered 1 ready 0 offered 0 reserve 1 accepted 0 enrolled 1")
+	w.refused(w.post(w.operator, wave, "/selection", `{"offerUntil":"2027-02-25"}`), 422, "selection-empty")
+	w.refused(w.post(w.operator, wave, "/offers", `{"offerUntil":"2027-02-25"}`), 409, "no-reserve")
+}
+
+// FR-006: the principal answers the proposal on their screen, never one that replaced it.
+func TestAdmissionAnswersTheProposalThatWasRead(t *testing.T) {
+	t.Parallel()
+	w := newAdmissionWorld(t)
+	w.on()
+	wave := w.open(w.plan(w.first, 1, "registered", "2027-02-01", "2027-02-28", ""))
+	w.register(wave, "Eka", "2020-01-01", "")
+	w.must(w.post(w.operator, wave, "/selection", `{"offerUntil":"2027-02-20"}`), 200)
+	read := match(w.read(wave + "/selection"))
+	back := func(version string) *httptest.ResponseRecorder {
+		return w.call(w.head, "POST", "/admission"+wave+"/selection/reject", `{"reason":"Ubah batasnya"}`, "If-Match", version)
+	}
+	w.must(back(read), 200)
+	w.must(w.post(w.operator, wave, "/selection", `{"offerUntil":"2027-02-27"}`), 200)
+	w.refused(w.call(w.head, "POST", "/admission"+wave+"/selection/approve", "", "If-Match", read), 412, "version-conflict")
+	w.refused(back(read), 412, "version-conflict")
+	w.must(back(match(w.read(wave+"/selection"))), 200)
 }

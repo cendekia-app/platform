@@ -1,5 +1,5 @@
 import { m } from "@cendekia/i18n/messages";
-import { longDate, parts, shift, WEEKDAYS, weekday } from "@cendekia/ui/lib/calendar";
+import { longDate, parts, shift, WEEKDAYS } from "@cendekia/ui/lib/calendar";
 import { cn } from "@cendekia/ui/lib/utils";
 import { type KeyboardEvent, useRef } from "react";
 
@@ -13,15 +13,15 @@ const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -
 export function MonthGrid({
   month,
   entries,
-  weekdays,
+  isSchoolDay,
   today,
   picked,
   onPick,
 }: {
   month: Month;
   entries: readonly Entry[];
-  /** The school days, Monday 1 to Sunday 7; empty while unknown. */
-  weekdays: readonly number[];
+  /** Whether a day belongs to the school week in force on it. */
+  isSchoolDay: (day: string) => boolean;
   today: string;
   picked: string | null;
   onPick: (day: string) => void;
@@ -57,7 +57,7 @@ export function MonthGrid({
                   date={date}
                   entries={within(entries, date, date)}
                   faded={!inMonth}
-                  schoolDay={!weekdays.length || weekdays.includes(weekday(date) + 1)}
+                  schoolDay={isSchoolDay(date)}
                   today={date === today}
                   picked={date === picked}
                   tabIndex={date === entrance ? 0 : -1}

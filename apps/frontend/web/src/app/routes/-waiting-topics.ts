@@ -9,6 +9,7 @@ import { reportsToHandIn, reportsToPublish, returnedBooks } from "~/features/gra
 import { incomingTransfers } from "~/features/people";
 import { openRequests } from "~/features/privacy";
 import { payoutsToDecide } from "~/features/savings-payout";
+import { policiesToDecide } from "~/features/settings";
 import {
   useCanAct,
   useCanDecide,
@@ -16,6 +17,7 @@ import {
   useIsOffered,
   useLeadsClass,
 } from "~/features/shell";
+import { useShell } from "~/features/shell/hooks/use-shell";
 import { openHandovers } from "~/hooks/use-live-handovers";
 import { useRepositories } from "~/providers/repositories";
 
@@ -35,6 +37,7 @@ export function useApprovalKinds(): ApprovalKind[] {
 export function useApprovalTopics(): WaitingTopic[] {
   const { approvals, settings } = useRepositories();
   const kinds = useApprovalKinds();
+  const me = useShell().workspace?.accountId;
   const policies = useCanDecide("/configuration/policies", "setting.policy.approve");
   return [
     {
@@ -49,9 +52,7 @@ export function useApprovalTopics(): WaitingTopic[] {
       shown: policies,
       label: m.nav_policies,
       to: "/configuration/policies",
-      load: async (unit) => ({
-        items: (await settings.changes(unit)).filter(({ status }) => status === "proposed"),
-      }),
+      load: async (unit) => ({ items: policiesToDecide(await settings.changes(unit), me) }),
     },
   ];
 }
