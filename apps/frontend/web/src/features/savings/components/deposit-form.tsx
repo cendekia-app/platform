@@ -139,7 +139,13 @@ export function DepositForm({ unit, pending }: { unit: string; pending: PendingD
           return (
             <>
               {retry && <p className="text-sm text-muted-foreground">{m.deposit_unconfirmed()}</p>}
-              <Button type="submit" variant="primary" loading={sending} className="self-start">
+              <Button
+                type="submit"
+                variant="primary"
+                loading={sending}
+                disabled={sending}
+                className="self-start"
+              >
                 {retry ? m.deposit_retry() : m.deposit_submit()}
               </Button>
             </>
