@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -97,7 +98,7 @@ func (c *Client) Credit(id, event, payment value.ID, amount value.Rupiah, paidAt
 	}
 	body, err := json.Marshal(notice{Binding: order.Binding, Order: id, Event: event, Payment: payment, Amount: amount, Quoted: order.Amount, Channel: order.Channel, Currency: "IDR", Status: "paid", PaidAt: paidAt.UTC()})
 	if err != nil {
-		return value.ID{}, nil, "", err
+		return value.ID{}, nil, "", fmt.Errorf("encode provider event: %w", err)
 	}
 	stamp := strconv.FormatInt(now.Unix(), 10)
 	return order.Binding, body, stamp + "." + hex.EncodeToString(c.mac(stamp, body)), nil
@@ -114,7 +115,7 @@ func (c *Client) Verify(binding value.ID, raw []byte, signature string, now time
 		return finance.ProviderCredit{}, errInvalid
 	}
 	var n notice
-	if json.Unmarshal(raw, &n) != nil || n.Binding != binding || n.Currency != "IDR" || n.Status != "paid" || n.Amount < 1 || n.Amount > 100000000 || n.PaidAt.IsZero() || n.PaidAt.After(now) || n.Payment == (value.ID{}) || n.Event == (value.ID{}) {
+	if json.Unmarshal(raw, &n) != nil || n.invalid(binding, now) {
 		return finance.ProviderCredit{}, errInvalid
 	}
 	c.mu.RLock()
@@ -124,4 +125,8 @@ func (c *Client) Verify(binding value.ID, raw []byte, signature string, now time
 		return finance.ProviderCredit{}, errInvalid
 	}
 	return finance.ProviderCredit{Merchant: c.merchants[binding], Event: n.Event, Payment: n.Payment, Order: n.Order, Amount: n.Amount, Quoted: n.Quoted, Channel: n.Channel, PaidAt: n.PaidAt}, nil
+}
+
+func (n notice) invalid(binding value.ID, now time.Time) bool {
+	return n.Binding != binding || n.Currency != "IDR" || n.Status != "paid" || n.Amount < 1 || n.Amount > 100000000 || n.PaidAt.IsZero() || n.PaidAt.After(now) || n.Payment == (value.ID{}) || n.Event == (value.ID{})
 }

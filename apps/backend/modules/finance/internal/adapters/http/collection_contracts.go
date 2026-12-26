@@ -27,12 +27,18 @@ type gatewayEventInput struct {
 }
 
 func (h *Savings) registerCollections(c app.Contracts) {
-	app.Stub[childBillsInput, app.PrivateBody[a.ChildBills]](c, app.ChildScope, "finance.guardian_fee_invoice.read", huma.Operation{
-		OperationID: "getChildBills", Method: "GET", Path: "/family/bills", Summary: "Tagihan anak saya", Description: "The selected child's bills and most recent payment instructions. Each read is audited."})
-	app.Stub[instructionInput, app.PrivateBody[a.CollectionInstruction]](c, app.ChildScope, "finance.collection_instruction.create", huma.Operation{
-		OperationID: "createCollectionInstruction", Method: "POST", Path: "/collection-instructions", DefaultStatus: 201, Summary: "Minta petunjuk pembayaran", Description: "Issue an invoice-specific VA or QR for the selected child. Reuse the key after a lost response. Problems: fee-not-authorised, idempotency-conflict.", Errors: []int{409, 412}})
-	app.Stub[getInstructionInput, app.PrivateBody[a.CollectionInstruction]](c, app.ChildScope, "finance.collection_instruction.read", huma.Operation{
-		OperationID: "getCollectionInstruction", Method: "GET", Path: "/collection-instructions/{collectionInstructionId}", Summary: "Periksa pembayaran", Description: "Read current status, an unexpired instrument or the child's numbered receipt."})
+	familyOperation(h, c, "finance.guardian_fee_invoice.read", huma.Operation{
+		OperationID: "getChildBills", Method: "GET", Path: "/family/bills", Summary: "Tagihan anak saya", Description: "The selected child's bills and most recent payment instructions. Each read is audited."}, func(ctx context.Context, in *childBillsInput) (a.ChildBills, error) {
+		return h.Collections.Bills(ctx, in.Cursor)
+	})
+	familyOperation(h, c, "finance.collection_instruction.create", huma.Operation{
+		OperationID: "createCollectionInstruction", Method: "POST", Path: "/collection-instructions", DefaultStatus: 201, Summary: "Minta petunjuk pembayaran", Description: "Issue an invoice-specific VA or QR for the selected child. Reuse the key after a lost response. Problems: fee-not-authorised, idempotency-conflict.", Errors: []int{409, 412}}, func(ctx context.Context, in *instructionInput) (a.CollectionInstruction, error) {
+		return h.Collections.Create(ctx, in.Body, in.IdempotencyKey)
+	})
+	familyOperation(h, c, "finance.collection_instruction.read", huma.Operation{
+		OperationID: "getCollectionInstruction", Method: "GET", Path: "/collection-instructions/{collectionInstructionId}", Summary: "Periksa pembayaran", Description: "Read current status, an unexpired instrument or the child's numbered receipt."}, func(ctx context.Context, in *getInstructionInput) (a.CollectionInstruction, error) {
+		return h.Collections.Get(ctx, in.ID)
+	})
 	feeOperation[a.GatewayQuery, a.GatewayPage](h, c, "finance.gateway_payment.read", huma.Operation{
 		OperationID: "listGatewayPayments", Method: "GET", Path: "/gateway-payments", Summary: "Lihat pembayaran daring", Description: "List verified receipts and unapplied amounts in this school, without payment credentials.", DefaultStatus: 200})
 	if c.Global != nil {
@@ -57,5 +63,25 @@ func (h *Savings) registerGatewayEvents(api huma.API) {
 }
 
 func (h *Savings) receiveCollectionWebhook(ctx context.Context, in *gatewayEventInput) (*struct{}, error) {
+	if h.Collections != nil {
+		if err := h.Collections.Receive(ctx, in.Binding, in.RawBody, in.Signature); err != nil {
+			return nil, feeProblem(err)
+		}
+		return nil, nil
+	}
 	return nil, &app.ProblemDetails{Type: "https://cendekia.app/problems/not-implemented", Title: "Fitur ini belum tersedia", Status: 501}
+}
+
+func familyOperation[I, O any](h *Savings, c app.Contracts, permission string, op huma.Operation, fn func(context.Context, *I) (O, error)) {
+	if h.Collections == nil {
+		app.Stub[I, app.PrivateBody[O]](c, app.ChildScope, permission, op)
+		return
+	}
+	app.Handle(c, app.ChildScope, permission, op, func(ctx context.Context, in *I) (*app.PrivateBody[O], error) {
+		out, err := fn(ctx, in)
+		if err != nil {
+			return nil, feeProblem(err)
+		}
+		return app.Private(out), nil
+	})
 }

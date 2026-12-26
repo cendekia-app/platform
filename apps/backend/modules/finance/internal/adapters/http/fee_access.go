@@ -96,6 +96,8 @@ var feeProblems = map[application.FeeError]struct {
 	status int
 	title  string
 }{
+	application.InvalidSignature:      {401, "Pemberitahuan pembayaran tidak sah"},
+	application.GatewayUnavailable:    {503, "Petunjuk pembayaran belum tersedia. Coba lagi"},
 	application.FeeAllocationInvalid:  {422, "Periksa jumlah pembayaran dan sisa tagihan"},
 	"bank-statement-invalid":          {422, "Periksa rekening, tanggal, referensi, dan jumlah di berkas mutasi"},
 	"bank-statement-conflict":         {409, "Tanggal atau jumlah berbeda untuk referensi yang sama. Periksa mutasi bank"},
@@ -244,6 +246,8 @@ func bindCollection(cmd *application.FeeCommand, input any) bool {
 	switch v := input.(type) {
 	case *importFeeStatementInput:
 		cmd.Key, cmd.Input = v.IdempotencyKey, v.Body
+	case *application.GatewayQuery:
+		cmd.Input = *v
 	case *listFeeStatementLinesInput:
 		cmd.Input = v.FeeStatementQuery
 	case *confirmFeeStatementLineInput:

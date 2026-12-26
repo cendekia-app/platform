@@ -1,8 +1,9 @@
 package domain
 
 import (
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
 // CollectionTerms binds one received payment to the bill and price quoted at issuance.

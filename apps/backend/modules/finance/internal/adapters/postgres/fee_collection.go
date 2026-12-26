@@ -229,7 +229,11 @@ func (f *feeTx) postPupil(ctx context.Context, m collection, p a.FeePaymentSessi
 	if e != nil {
 		return out, e
 	}
-	j, e := b.Post(ctx, f.tx, ledger.Journal{Source: ledger.SourceFeePayment, SourceRef: out.ID, On: m.posted, RecordedBy: f.c.Staff, Postings: []ledger.Posting{{Account: m.account, Amount: p.Amount}, {Account: ar, Amount: -p.Amount}}})
+	source, origin, by, staff := ledger.SourceFeePayment, "counter", f.c.Staff, &f.c.Staff
+	if m.channel == "online" {
+		source, origin, by, staff = ledger.SourceGatewayApplication, "gateway", f.c.Subject, nil
+	}
+	j, e := b.Post(ctx, f.tx, ledger.Journal{Source: source, SourceRef: out.ID, On: m.posted, RecordedBy: by, Postings: []ledger.Posting{{Account: m.account, Amount: p.Amount}, {Account: ar, Amount: -p.Amount}}})
 	if e != nil {
 		return out, e
 	}
@@ -238,7 +242,7 @@ func (f *feeTx) postPupil(ctx context.Context, m collection, p a.FeePaymentSessi
 			return out, e
 		}
 	}
-	_, e = f.tx.Exec(ctx, `INSERT INTO fee_payment(id,channel,received_on,posted_on,recorder_subject,recorder_staff,custody_account_id,bank_credit_id,student_id,amount,session_id,journal_id,replaces_payment_id,origin) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'counter')`, out.ID, m.channel, m.received, m.posted, f.c.Subject, f.c.Staff, m.account, m.credit, p.StudentID, p.Amount, m.session, j, m.replaces)
+	_, e = f.tx.Exec(ctx, `INSERT INTO fee_payment(id,channel,received_on,posted_on,recorder_subject,recorder_staff,custody_account_id,bank_credit_id,student_id,amount,session_id,journal_id,replaces_payment_id,origin) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`, out.ID, m.channel, m.received, m.posted, f.c.Subject, staff, m.account, m.credit, p.StudentID, p.Amount, m.session, j, m.replaces, origin)
 	if e != nil {
 		return out, feeStorageError("post pupil", e)
 	}
@@ -266,7 +270,7 @@ func (f *feeTx) postPupil(ctx context.Context, m collection, p a.FeePaymentSessi
 	}
 	out.ReceiptID = receipt.ID
 	scope, _ := tenancy.From(ctx)
-	return out, f.publish(ctx, f.tx, "finance.fee_payment_recorded", map[string]any{"unit_id": scope.Unit, "payment_id": out.ID, "receipt_id": out.ReceiptID, "session_id": m.session, "posted_on": m.posted, "amount": p.Amount, "origin": "counter"})
+	return out, f.publish(ctx, f.tx, "finance.fee_payment_recorded", map[string]any{"unit_id": scope.Unit, "payment_id": out.ID, "receipt_id": out.ReceiptID, "session_id": m.session, "posted_on": m.posted, "amount": p.Amount, "origin": origin})
 }
 func (f *feeTx) number(ctx context.Context, r a.FeeReceipt, payment, contribution, adjustment *value.ID) (a.FeeReceipt, error) {
 	if f.Desk == nil {

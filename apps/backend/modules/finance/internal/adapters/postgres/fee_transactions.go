@@ -170,6 +170,8 @@ func (f *feeTx) apply(ctx context.Context, target string, result *json.RawMessag
 }
 func (f *feeTx) dispatch(ctx context.Context) (any, error) {
 	switch f.c.Operation {
+	case "listGatewayPayments":
+		return f.gatewayPayments(ctx, f.c.Input.(a.GatewayQuery))
 	case "importFeeStatement":
 		return f.importStatement(ctx, f.c.Input.(a.FeeStatementImport))
 	case "listFeeStatementLines":

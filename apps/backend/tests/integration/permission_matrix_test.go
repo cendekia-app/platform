@@ -113,7 +113,7 @@ var loginRoles = []string{"operator", "treasurer", "teller", "homeroom_teacher",
 // implicitPermissions belong to every signed-in account (spec 0005).
 var implicitPermissions = []string{
 	"auth.me.read", "auth.invitation.inspect", "auth.invitation.accept",
-	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive",
+	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive", "finance.gateway_event.receive",
 	"access.mobile_child.read", // the caller's own children, empty for everybody else (spec 0036)
 	// A family without an account proves itself with a code (spec 0039).
 	"admission.portal.read", "admission.own_application.read", "admission.own_application.create",

@@ -179,14 +179,15 @@ func (s *service) FirstUnlockedDay(ctx context.Context, through value.Date) (*va
 type accountInputs struct {
 	Console db.ConsolePool `optional:"true"`
 	fx.In
-	Org         org.Service             `optional:"true"`
-	FeeRules    org.FeeAuthorityReader  `optional:"true"`
-	FeeRoster   roster.FeeRoster        `optional:"true"`
-	Consent     privacy.ChildProcessing `optional:"true"`
-	Classes     roster.ClassNames       `optional:"true"`
-	Placements  roster.ReportPlacements `optional:"true"`
-	Entitlement entitlement.Service     `optional:"true"`
-	Setting     setting.Service         `optional:"true"`
+	Org         org.Service                `optional:"true"`
+	Gateway     application.PaymentGateway `optional:"true"`
+	FeeRules    org.FeeAuthorityReader     `optional:"true"`
+	FeeRoster   roster.FeeRoster           `optional:"true"`
+	Consent     privacy.ChildProcessing    `optional:"true"`
+	Classes     roster.ClassNames          `optional:"true"`
+	Placements  roster.ReportPlacements    `optional:"true"`
+	Entitlement entitlement.Service        `optional:"true"`
+	Setting     setting.Service            `optional:"true"`
 	Repo        *postgres.SavingsRepository
 	Savings     *application.Savings
 	Clock       value.Clock
@@ -270,7 +271,11 @@ func newHTTP(in accountInputs) *http.Savings {
 			Rules: in.FeeRules, Org: in.Org, Roster: in.FeeRoster, Calendar: in.Roster, Consent: in.Consent, People: in.People,
 			Access: in.Access, Numbers: in.Setting, Clock: in.Clock,
 		}
-		h.Fees = &application.FeeAccess{Store: &postgres.FeeRepository{SavingsRepository: in.Repo, Basis: sources, Desk: sources}, Access: in.Access, Entitlement: in.Entitlement, Flags: in.Flags}
+		fees := &postgres.FeeRepository{SavingsRepository: in.Repo, Basis: sources, Desk: sources}
+		if in.Flags != nil {
+			h.Collections = &application.Collections{Store: fees, Gateway: in.Gateway, Flags: in.Flags, Entitlement: in.Entitlement, Audit: in.Audit, Clock: in.Clock}
+		}
+		h.Fees = &application.FeeAccess{Store: fees, Access: in.Access, Entitlement: in.Entitlement, Flags: in.Flags}
 	}
 	h.Reports = application.Reports{Org: in.Org, Origin: config.SchoolOrigin(in.Config), Setting: in.Setting, Store: in.Repo, Placements: in.Placements, Roster: in.Roster, People: in.People, Access: in.Access, Roles: in.Access, Audit: in.Audit, Entitlement: in.Entitlement, Clock: in.Clock}
 	if in.Audit != nil {
