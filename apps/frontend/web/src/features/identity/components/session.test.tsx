@@ -1,7 +1,7 @@
 import { ApiError } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { apiRepositories } from "~/api/repositories";
@@ -114,6 +114,27 @@ it("distinguishes deactivation from a temporary service failure", async () => {
   me.mockRejectedValue(refusal("account-deactivated"));
   await screen.findByText(m.entry_disabled());
   expect(getWorkspace).not.toHaveBeenCalled();
+});
+it("goes on while the internet is gone, but not after a refusal", async () => {
+  const { me, client, getWorkspace } = setup(true);
+  await screen.findByText("workspace");
+  // The query client tells the screen in the next task, so wait for it before looking.
+  const again = () =>
+    act(async () => {
+      await client.refetchQueries();
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+  me.mockRejectedValue(new TypeError("Failed to fetch"));
+  getWorkspace.mockRejectedValue(new TypeError("Failed to fetch"));
+  await again();
+  expect(screen.getByText("workspace")).toBeVisible();
+  getWorkspace.mockRejectedValue(refusal("forbidden"));
+  await again();
+  await screen.findByText(m.entry_unavailable());
+  // What was read before the refusal does not come back with the next dropped request.
+  getWorkspace.mockRejectedValue(new TypeError("Failed to fetch"));
+  await again();
+  expect(screen.queryByText("workspace")).toBeNull();
 });
 it("can recheck an invitation after a network interruption and stops on expiry", async () => {
   window.history.replaceState(null, "", "/invitations");

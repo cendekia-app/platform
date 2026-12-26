@@ -22,6 +22,7 @@ import {
 } from "react";
 
 import { isClientError, isNetworkError } from "~/api/errors";
+import { orBefore } from "~/api/or-before";
 import { useUnitParameter } from "~/hooks";
 import { workspaceKey } from "~/lib/workspace-choice";
 import { useRepositories } from "~/providers/repositories";
@@ -280,7 +281,7 @@ function useWorkspaceChoice() {
 
   const workspace = useQuery({
     queryKey: [...shellQueryKey, "workspace"],
-    queryFn: () => shell.getWorkspace(),
+    queryFn: orBefore(() => shell.getWorkspace()),
   });
   const accountId = workspace.data?.accountId;
   const storageKey = accountId ? workspaceKey(accountId) : null;
@@ -312,14 +313,14 @@ function useShellState() {
 
   const context = useQuery({
     queryKey: [...shellQueryKey, "context", unit],
-    queryFn: async () => {
+    queryFn: orBefore(async () => {
       const { foundationId, units } = workspace.data ?? {};
       const member = units?.[0]?.id;
       if (scope?.kind === "foundation" && foundationId && member && shell.getFoundationContext)
         return { ...(await shell.getFoundationContext(foundationId, member)), office: true };
       const office = scope?.kind === "foundation" || scope?.unit.office === true;
       return { ...(await shell.getContext(unit)), office };
-    },
+    }),
     enabled: workspace.isSuccess,
   });
   const counts = useQuery({

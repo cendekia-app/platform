@@ -8,6 +8,7 @@ import { useSignUp } from "@clerk/react/legacy";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { orBefore } from "~/api/or-before";
 import type { Repositories } from "~/api/repositories";
 import { AppVersion } from "~/components/app-version";
 import { invitation } from "~/entry-invitation";
@@ -260,7 +261,11 @@ function InvitationAttempt({ retry }: { retry: () => void }) {
 
 function Workspace({ children }: { children: ReactNode }) {
   const { identity, shell } = useRepositories();
-  const me = useQuery({ queryKey: ["identity"], queryFn: () => identity.me(), retry: false });
+  const me = useQuery({
+    queryKey: ["identity"],
+    queryFn: orBefore(() => identity.me()),
+    retry: false,
+  });
   const active = me.data?.linked && me.data.account?.status === "active";
   const portal = isPortalPath(window.location.pathname);
   const kind = active ? me.data?.account?.kind : undefined;
@@ -271,7 +276,7 @@ function Workspace({ children }: { children: ReactNode }) {
   const challenge = me.data?.mfa.required && !me.data.mfa.verified;
   const units = useQuery({
     queryKey: ["shell", "workspace"],
-    queryFn: () => shell.getWorkspace(),
+    queryFn: orBefore(() => shell.getWorkspace()),
     refetchInterval: 45_000,
     enabled: !!active && !challenge && !family && !portal,
     retry: false,
