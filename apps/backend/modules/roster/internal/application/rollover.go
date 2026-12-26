@@ -28,7 +28,7 @@ type RolloverTx interface {
 	Create(ctx context.Context, p domain.RolloverPlan) error
 	Decide(ctx context.Context, plan value.ID, decisions []domain.RolloverDecision) error
 	// Save stores the plan if its version is still previous, and records action in the audit log.
-	Save(ctx context.Context, p domain.RolloverPlan, previous int32, action string) error
+	Save(ctx context.Context, r domain.Rollover, previous int32, action string) error
 	// Money asks the finance owner what graduates and continuing pupils still have open.
 	Money(ctx context.Context, r domain.Rollover) ([]domain.RolloverCheck, error)
 	// Graduate ends a pupil's time in the unit and their placements in the source year.
@@ -278,7 +278,7 @@ func (u *Rollovers) change(ctx context.Context, id value.ID, version int32, acti
 			return err
 		}
 		b.Version++
-		if err := tx.Save(ctx, b.RolloverPlan, version, action); err != nil {
+		if err := tx.Save(ctx, b.Rollover, version, action); err != nil {
 			return err
 		}
 		b, err = u.board(ctx, tx, id)
