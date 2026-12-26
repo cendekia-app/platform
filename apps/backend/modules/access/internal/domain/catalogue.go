@@ -177,6 +177,7 @@ var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034"
 // sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) before the
 // rest of attendance (0022).
 var builtRows = []string{
+	"finance.gateway_bank_import.create", "finance.gateway_bank_import.read",
 	"auth.guardian_pairing.confirm", "auth.guardian_account_link.read", "auth.guardian_account_link.revoke",
 	"communication.thread.read", "communication.thread.create", "communication.message.read", "communication.message.create",
 	"attendance.leave_notice.read", "attendance.leave_notice.create", "attendance.leave_notice.cancel",
