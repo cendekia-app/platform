@@ -13,7 +13,7 @@ import { WaitingWork, type WaitingTopic } from "./waiting-work";
 
 type Load = WaitingTopic["load"];
 const topic = (key: string, load: Load, shown = true): WaitingTopic => ({
-  key,
+  key: ["t", key],
   shown,
   label: () => key,
   to: "/savings/payouts",
@@ -24,7 +24,7 @@ function show(topics: WaitingTopic[]) {
   const root = createRootRoute({
     component: () => (
       <>
-        <WaitingWork unit="u1" title="Judul" failed="Gagal" queryKey={["t"]} topics={topics} />
+        <WaitingWork unit="u1" topics={topics} empty={<p>kosong</p>} />
         <p>siap</p>
       </>
     ),
@@ -57,10 +57,28 @@ it("never asks for a topic the person cannot decide", async () => {
   show([topic("Pembagian", load, false)]);
   expect(await screen.findByText("siap")).toBeVisible();
   expect(load).not.toHaveBeenCalled();
-  expect(screen.queryByText("Judul")).toBeNull();
+  expect(screen.queryByText(m.waiting_elsewhere())).toBeNull();
 });
 
-it("says when the count could not be read, instead of showing nothing", async () => {
-  show([topic("Pembagian", async () => Promise.reject(new Error("down")))]);
-  expect(await screen.findByRole("alert")).toHaveTextContent("Gagal");
+it("names what could not be read and still shows the rest", async () => {
+  show([
+    topic("Pembagian", async () => Promise.reject(new Error("down"))),
+    topic("Mutasi", async () => ({ items: [1] })),
+  ]);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    m.waiting_unread({ topics: "Pembagian" }),
+  );
+  expect(screen.getByText("Mutasi")).toBeVisible();
+});
+
+it("says that nothing waits only after every topic was read", async () => {
+  let finish = () => {};
+  const slow = new Promise<{ items: unknown[] }>((resolve) => {
+    finish = () => resolve({ items: [] });
+  });
+  show([topic("Pembagian", async () => ({ items: [] })), topic("Mutasi", () => slow)]);
+  expect(await screen.findByText("siap")).toBeVisible();
+  expect(screen.queryByText("kosong")).toBeNull();
+  finish();
+  expect(await screen.findByText("kosong")).toBeVisible();
 });

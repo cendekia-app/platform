@@ -282,6 +282,34 @@ func (q *Queries) InsertGroup(ctx context.Context, arg InsertGroupParams) error 
 	return err
 }
 
+const insertSchoolEvent = `-- name: InsertSchoolEvent :exec
+INSERT INTO school_event (id, title, kind, starts_on, ends_on, note, version)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type InsertSchoolEventParams struct {
+	ID       uuid.UUID
+	Title    string
+	Kind     string
+	StartsOn pgtype.Date
+	EndsOn   pgtype.Date
+	Note     string
+	Version  int32
+}
+
+func (q *Queries) InsertSchoolEvent(ctx context.Context, arg InsertSchoolEventParams) error {
+	_, err := q.db.Exec(ctx, insertSchoolEvent,
+		arg.ID,
+		arg.Title,
+		arg.Kind,
+		arg.StartsOn,
+		arg.EndsOn,
+		arg.Note,
+		arg.Version,
+	)
+	return err
+}
+
 const insertSchoolYear = `-- name: InsertSchoolYear :exec
 INSERT INTO school_year (id, name, starts_on, ends_on, status, version)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -345,6 +373,16 @@ func (q *Queries) LockGradeLevels(ctx context.Context, lockKey string) error {
 	return err
 }
 
+const lockSchoolEvents = `-- name: LockSchoolEvents :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// LockSchoolEvents serialises the unit's calendar writes, so a repeated request waits for the first one's key.
+func (q *Queries) LockSchoolEvents(ctx context.Context, lockKey string) error {
+	_, err := q.db.Exec(ctx, lockSchoolEvents, lockKey)
+	return err
+}
+
 const lockSchoolYears = `-- name: LockSchoolYears :exec
 
 SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
@@ -386,6 +424,97 @@ func (q *Queries) SaveKey(ctx context.Context, arg SaveKeyParams) (int64, error)
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const schoolEvent = `-- name: SchoolEvent :one
+SELECT id, title, kind, starts_on, ends_on, note, (removed_at IS NOT NULL)::boolean AS removed, version
+FROM school_event
+WHERE unit_id = $1 AND id = $2
+FOR UPDATE
+`
+
+type SchoolEventParams struct {
+	UnitID uuid.UUID
+	ID     uuid.UUID
+}
+
+type SchoolEventRow struct {
+	ID       uuid.UUID
+	Title    string
+	Kind     string
+	StartsOn pgtype.Date
+	EndsOn   pgtype.Date
+	Note     string
+	Removed  bool
+	Version  int32
+}
+
+func (q *Queries) SchoolEvent(ctx context.Context, arg SchoolEventParams) (SchoolEventRow, error) {
+	row := q.db.QueryRow(ctx, schoolEvent, arg.UnitID, arg.ID)
+	var i SchoolEventRow
+	err := row.Scan(
+		&i.ID,
+		&i.Title,
+		&i.Kind,
+		&i.StartsOn,
+		&i.EndsOn,
+		&i.Note,
+		&i.Removed,
+		&i.Version,
+	)
+	return i, err
+}
+
+const schoolEvents = `-- name: SchoolEvents :many
+SELECT id, title, kind, starts_on, ends_on, note, version
+FROM school_event
+WHERE unit_id = $1 AND removed_at IS NULL AND starts_on <= $2 AND ends_on >= $3
+ORDER BY starts_on, id
+`
+
+type SchoolEventsParams struct {
+	UnitID uuid.UUID
+	Until  pgtype.Date
+	Since  pgtype.Date
+}
+
+type SchoolEventsRow struct {
+	ID       uuid.UUID
+	Title    string
+	Kind     string
+	StartsOn pgtype.Date
+	EndsOn   pgtype.Date
+	Note     string
+	Version  int32
+}
+
+// SchoolEvents reads the calendar entries that touch the asked days (FR-075).
+func (q *Queries) SchoolEvents(ctx context.Context, arg SchoolEventsParams) ([]SchoolEventsRow, error) {
+	rows, err := q.db.Query(ctx, schoolEvents, arg.UnitID, arg.Until, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SchoolEventsRow{}
+	for rows.Next() {
+		var i SchoolEventsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.Kind,
+			&i.StartsOn,
+			&i.EndsOn,
+			&i.Note,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const schoolYears = `-- name: SchoolYears :many
@@ -466,6 +595,43 @@ func (q *Queries) UpdateGradeLevel(ctx context.Context, arg UpdateGradeLevelPara
 		arg.Position,
 		arg.Version,
 		arg.Archived,
+		arg.ID,
+		arg.Previous,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateSchoolEvent = `-- name: UpdateSchoolEvent :execrows
+UPDATE school_event
+SET title = $1, kind = $2, starts_on = $3, ends_on = $4, note = $5, version = $6,
+    updated_at = now(), removed_at = CASE WHEN $7::boolean THEN now() END
+WHERE id = $8 AND version = $9
+`
+
+type UpdateSchoolEventParams struct {
+	Title    string
+	Kind     string
+	StartsOn pgtype.Date
+	EndsOn   pgtype.Date
+	Note     string
+	Version  int32
+	Removed  bool
+	ID       uuid.UUID
+	Previous int32
+}
+
+func (q *Queries) UpdateSchoolEvent(ctx context.Context, arg UpdateSchoolEventParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateSchoolEvent,
+		arg.Title,
+		arg.Kind,
+		arg.StartsOn,
+		arg.EndsOn,
+		arg.Note,
+		arg.Version,
+		arg.Removed,
 		arg.ID,
 		arg.Previous,
 	)

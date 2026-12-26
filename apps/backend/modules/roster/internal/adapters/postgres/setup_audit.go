@@ -101,3 +101,11 @@ func (s *GroupStore) auditGroup(ctx context.Context, q *Queries, previous, g dom
 	}
 	return recordSetup(ctx, s.trail, q, "roster.class_group", op, g.ID, before, after)
 }
+
+// The title and the note are free text and may name a person, so they stay out of the trail.
+func eventFields(e domain.SchoolEvent) map[string]string {
+	return map[string]string{
+		"kind": string(e.Kind), "startsOn": e.Period.Start.String(), "endsOn": e.Period.End.String(),
+		"removed": strconv.FormatBool(e.Removed),
+	}
+}

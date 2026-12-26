@@ -156,7 +156,10 @@ for (const { width, name, homeroom, teacher } of journeys) {
 
     // The principal reads the paper before publishing it.
     const principal = await as(browser, "principal", width);
-    await principal.goto(`/assessment/report-cards?unit=${unit}`);
+    await principal.goto(`/tasks?unit=${unit}`);
+    await expect(main(principal).getByText("1 kelas menunggu diterbitkan")).toBeVisible();
+    await shot(principal, width, "10-tugas");
+    await main(principal).getByRole("link", { name: "Buka Rapor" }).click();
     await shot(principal, width, "11-daftar");
     await row(principal, name).click();
     await button(principal, "Lihat rapor").click();

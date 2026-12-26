@@ -5,7 +5,9 @@ import { Field } from "@cendekia/ui/components/field";
 import { XMarkIcon } from "@heroicons/react/20/solid";
 import { useId, useState } from "react";
 
-import { dateRanges, daysBetween, rangeText } from "../model/policy-text";
+import { dateRanges, daysBetween } from "~/lib/day-ranges";
+
+import { rangeText } from "../model/policy-text";
 import type { PolicyValue } from "../model/settings-repository";
 
 /** A list of days, added one day or one break at a time and read back as ranges. */
