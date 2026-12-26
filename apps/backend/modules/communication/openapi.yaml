@@ -426,6 +426,40 @@ components:
         - title
         - status
       type: object
+    SchoolSite:
+      additionalProperties: false
+      properties:
+        name:
+          description: Of the school, as its profile says.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        news:
+          description: The announcements for the whole school, newest first.
+          items:
+            $ref: "#/components/schemas/SiteNewsOffer"
+          maxItems: 100
+          type: array
+        pages:
+          items:
+            $ref: "#/components/schemas/SitePage"
+          maxItems: 200
+          type: array
+        photos:
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/SitePhoto"
+          maxItems: 100
+          type: array
+        settings:
+          $ref: "#/components/schemas/SiteSettings"
+          description: Absent until somebody chooses an address.
+      required:
+        - name
+        - pages
+        - news
+        - photos
+      type: object
     ServiceHours:
       additionalProperties: false
       description: The hours at which messages reach a teacher.
@@ -492,6 +526,259 @@ components:
       required:
         - until
       type: object
+    SiteForm:
+      additionalProperties: false
+      properties:
+        address:
+          description: The last part of the address of the site. Unique across Cendekia.
+          maxLength: 40
+          minLength: 3
+          pattern: ^[A-Za-z0-9-]*$
+          type: string
+        tagline:
+          description: One line under the name of the school.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - address
+        - tagline
+      type: object
+    SiteItemState:
+      additionalProperties: false
+      properties:
+        state:
+          description: live shows the draft to visitors, draft takes it down, removed deletes it.
+          enum:
+            - live
+            - draft
+            - removed
+          type: string
+      required:
+        - state
+      type: object
+    SiteNewsChange:
+      additionalProperties: false
+      properties:
+        "on":
+          type: boolean
+      required:
+        - "on"
+      type: object
+    SiteNewsOffer:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        "on":
+          description: It is on the site.
+          type: boolean
+        publishedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        title:
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - title
+        - publishedAt
+        - "on"
+      type: object
+    SiteOpening:
+      additionalProperties: false
+      properties:
+        open:
+          type: boolean
+      required:
+        - open
+      type: object
+    SitePage:
+      additionalProperties: false
+      properties:
+        body:
+          description: "Plain text. A line that starts with ## is a heading, one with - an entry of a list."
+          maxLength: 10000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        changed:
+          description: The draft differs from what visitors read.
+          type: boolean
+        live:
+          description: Visitors read a version of it.
+          type: boolean
+        place:
+          description: Lower ones come first.
+          format: int32
+          maximum: 1000
+          minimum: 0
+          type: integer
+        publishedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        slug:
+          maxLength: 40
+          pattern: ^[a-z0-9-]*$
+          type: string
+        title:
+          maxLength: 80
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - slug
+        - live
+        - changed
+        - title
+        - body
+        - place
+      type: object
+    SitePageForm:
+      additionalProperties: false
+      properties:
+        body:
+          description: "Plain text. A line that starts with ## is a heading, one with - an entry of a list."
+          maxLength: 10000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        place:
+          description: Lower ones come first.
+          format: int32
+          maximum: 1000
+          minimum: 0
+          type: integer
+        title:
+          maxLength: 80
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - title
+        - body
+        - place
+      type: object
+    SitePhoto:
+      additionalProperties: false
+      properties:
+        caption:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        children:
+          description: Who can be recognised.
+          items:
+            $ref: "#/components/schemas/SitePupil"
+          maxItems: 50
+          type: array
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        live:
+          type: boolean
+        url:
+          description: Opens the photo for a few minutes.
+          format: uri-reference
+          maxLength: 2048
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - caption
+        - url
+        - live
+        - children
+      type: object
+    SitePhotoAdded:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - id
+      type: object
+    SitePhotoUpload:
+      additionalProperties: false
+      properties:
+        caption:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        children:
+          description: The pupils who can be recognised.
+          items:
+            format: uuid
+            maxLength: 36
+            type: string
+          maxItems: 50
+          type: array
+        data:
+          contentEncoding: base64
+          description: A JPEG or PNG of at most 2 MB and 2,400 pixels a side, in base64.
+          format: byte
+          maxLength: 2796204
+          minLength: 4
+          type: string
+        nobody:
+          description: States that no pupil can be recognised. Needed when children is empty.
+          type: boolean
+      required:
+        - data
+        - caption
+        - children
+        - nobody
+      type: object
+    SitePupil:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    SiteSettings:
+      additionalProperties: false
+      properties:
+        address:
+          description: The last part of the address of the site. Unique across Cendekia.
+          maxLength: 40
+          minLength: 3
+          pattern: ^[A-Za-z0-9-]*$
+          type: string
+        open:
+          description: Visitors can read it.
+          type: boolean
+        tagline:
+          description: One line under the name of the school.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - open
+        - version
+        - address
+        - tagline
+      type: object
     TeacherInbox:
       additionalProperties: false
       description: The conversation with the child's homeroom teacher, the newest message first.
@@ -551,6 +838,187 @@ components:
         - title
         - status
         - currentVersion
+      type: object
+    VisitedNews:
+      additionalProperties: false
+      properties:
+        body:
+          maxLength: 4000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        publishedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        title:
+          maxLength: 120
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - title
+        - body
+        - publishedAt
+      type: object
+    VisitedPage:
+      additionalProperties: false
+      properties:
+        body:
+          maxLength: 10000
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        publishedAt:
+          format: date-time
+          maxLength: 64
+          type: string
+        slug:
+          maxLength: 40
+          pattern: ^[a-z0-9-]*$
+          type: string
+        title:
+          maxLength: 80
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - slug
+        - title
+        - body
+        - publishedAt
+      type: object
+    VisitedPhoto:
+      additionalProperties: false
+      properties:
+        caption:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        height:
+          format: int32
+          maximum: 4000
+          minimum: 1
+          type: integer
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        width:
+          format: int32
+          maximum: 4000
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - caption
+        - width
+        - height
+      type: object
+    VisitedPhotoLink:
+      additionalProperties: false
+      properties:
+        url:
+          description: Opens the photo for a few minutes.
+          format: uri-reference
+          maxLength: 2048
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - url
+      type: object
+    VisitedSchool:
+      additionalProperties: false
+      properties:
+        address:
+          maxLength: 40
+          pattern: ^[a-z0-9-]*$
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - address
+        - name
+      type: object
+    VisitedSite:
+      additionalProperties: false
+      properties:
+        address:
+          maxLength: 40
+          pattern: ^[a-z0-9-]*$
+          type: string
+        email:
+          maxLength: 254
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        foundationName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        location:
+          description: The postal address, line by line.
+          items:
+            maxLength: 300
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+          maxItems: 5
+          type: array
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        news:
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/VisitedNews"
+          maxItems: 50
+          type: array
+        pages:
+          items:
+            $ref: "#/components/schemas/VisitedPage"
+          maxItems: 200
+          type: array
+        phone:
+          maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        photos:
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/VisitedPhoto"
+          maxItems: 60
+          type: array
+        schoolNumber:
+          description: NPSN, or NSM without one.
+          maxLength: 20
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        schools:
+          description: The other open sites of the foundation, on the site of its office.
+          items:
+            $ref: "#/components/schemas/VisitedSchool"
+          maxItems: 200
+          type: array
+        tagline:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - address
+        - name
+        - tagline
+        - foundationName
+        - schoolNumber
+        - location
+        - phone
+        - email
+        - pages
+        - news
+        - photos
+        - schools
       type: object
   securitySchemes:
     clerk:
@@ -2315,6 +2783,964 @@ paths:
         - communication
       x-permission: communication.thread.read
       x-scope: unit
+  /site:
+    get:
+      description: "Pages, announcements that can be news, and photos. Problems: site-off, communication-unavailable."
+      operationId: getSite
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchoolSite"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the site with its drafts
+      tags:
+        - communication
+      x-permission: communication.site.read
+      x-scope: unit
+    put:
+      description: "The first time makes the site. It stays closed. Problems: site-off, communication-unavailable, address-taken, version-conflict."
+      operationId: saveSite
+      parameters:
+        - description: The version that was read, "0" for the first time.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: The version that was read, "0" for the first time.
+            maxLength: 20
+            pattern: ^"[0-9]+"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteForm"
+        description: The address and the line under the name.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Save the address of the site
+      tags:
+        - communication
+      x-permission: communication.site.update
+      x-scope: unit
+  /site/news/{announcementId}:
+    put:
+      description: "Only a published one for the whole school. Problems: site-off, communication-unavailable, site-not-found, not-found, child-no-consent."
+      operationId: setSiteNews
+      parameters:
+        - description: Announcement ID.
+          in: path
+          name: announcementId
+          required: true
+          schema:
+            description: Announcement ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteNewsChange"
+        description: Whether it is news.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Put an announcement on the site or take it off
+      tags:
+        - communication
+      x-permission: communication.site.publish
+      x-scope: unit
+  /site/opening:
+    post:
+      description: "All of it at once. Problems: site-off, communication-unavailable, site-not-found."
+      operationId: openSite
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteOpening"
+        description: Whether visitors can read it.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Open or close the site
+      tags:
+        - communication
+      x-permission: communication.site.publish
+      x-scope: unit
+  /site/pages/{slug}:
+    put:
+      description: "Visitors go on reading what was published. Problems: site-off, communication-unavailable, site-not-found."
+      operationId: saveSitePage
+      parameters:
+        - description: The last part of the address of the page.
+          in: path
+          name: slug
+          required: true
+          schema:
+            description: The last part of the address of the page.
+            maxLength: 40
+            minLength: 1
+            pattern: ^[a-z0-9-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SitePageForm"
+        description: The title and the text.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Save the draft of a page
+      tags:
+        - communication
+      x-permission: communication.site.update
+      x-scope: unit
+  /site/pages/{slug}/state:
+    post:
+      description: "A name of a pupil without consent refuses it and is named. Problems: site-off, communication-unavailable, site-not-found, not-found, child-no-consent."
+      operationId: publishSitePage
+      parameters:
+        - description: The last part of the address of the page.
+          in: path
+          name: slug
+          required: true
+          schema:
+            description: The last part of the address of the page.
+            maxLength: 40
+            minLength: 1
+            pattern: ^[a-z0-9-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteItemState"
+        description: The new state.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Publish a page, take it down or remove it
+      tags:
+        - communication
+      x-permission: communication.site.publish
+      x-scope: unit
+  /site/photos:
+    post:
+      description: "It is drawn again, so nothing the camera wrote stays. The principal publishes it. Problems: site-off, communication-unavailable, site-not-found, not-found, photo-invalid."
+      operationId: addSitePhoto
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SitePhotoUpload"
+        description: The photo, its caption and who can be recognised.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SitePhotoAdded"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Add a photo
+      tags:
+        - communication
+      x-permission: communication.site.update
+      x-scope: unit
+  /site/photos/{photoId}:
+    put:
+      description: "A pupil on it without consent refuses it and is named. Problems: site-off, communication-unavailable, site-not-found, not-found, child-no-consent."
+      operationId: changeSitePhoto
+      parameters:
+        - description: Photo ID.
+          in: path
+          name: photoId
+          required: true
+          schema:
+            description: Photo ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteItemState"
+        description: The new state.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Publish a photo, take it down or remove it
+      tags:
+        - communication
+      x-permission: communication.site.publish
+      x-scope: unit
+  /sites/{address}:
+    get:
+      description: "What is about a child whose guardian does not agree now is left out. Public. Problems: rate-limited, site-not-found."
+      operationId: showSite
+      parameters:
+        - description: The address of the site.
+          in: path
+          name: address
+          required: true
+          schema:
+            description: The address of the site.
+            maxLength: 40
+            minLength: 3
+            pattern: ^[a-z0-9-]+$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitedSite"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security: []
+      summary: Read what a school published
+      tags:
+        - communication
+      x-permission: communication.public_site.read
+      x-public: true
+      x-scope: global
+  /sites/{address}/photos/{photoId}:
+    get:
+      description: "The link lasts for a few minutes. Public. Problems: rate-limited, site-not-found."
+      operationId: showSitePhoto
+      parameters:
+        - description: The address of the site.
+          in: path
+          name: address
+          required: true
+          schema:
+            description: The address of the site.
+            maxLength: 40
+            minLength: 3
+            pattern: ^[a-z0-9-]+$
+            type: string
+        - description: Photo ID.
+          in: path
+          name: photoId
+          required: true
+          schema:
+            description: Photo ID.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VisitedPhotoLink"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security: []
+      summary: Open a photo a school published
+      tags:
+        - communication
+      x-permission: communication.public_site.read
+      x-public: true
+      x-scope: global
 servers:
   - url: /api/v1/communication
 tags:

@@ -772,6 +772,10 @@ These grants activate only with the requesting release and its feature and scope
 | `coop.profit.approve` | Release v1.0.0, for 0071 | own | own | own | own | own | Y | — | — | Supervisors of the cooperative; holder-not (checker) |
 | `coop.shop.read` | Release v1.0.0, for 0071 | — | — | — | — | — | — | — | — | A guardian reads what the cooperative has for their child |
 | `coop.order.create` | Release v1.0.0, for 0071 | — | — | — | — | — | — | — | — | A guardian orders for their child |
+| `communication.site.read` | Release v1.0.0, for 0072 | Y | — | — | — | — | Y | — | — | The drafts and what visitors read |
+| `communication.site.update` | Release v1.0.0, for 0072 | Y | — | — | — | — | Y | — | — | Prepares pages and photos |
+| `communication.site.publish` | Release v1.0.0, for 0072 | — | — | — | — | — | Y | — | — | Only the principal shows something to visitors |
+| `communication.public_site.read` | Release v1.0.0, for 0072 | — | — | — | — | — | — | — | — | Any visitor, without an account |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |

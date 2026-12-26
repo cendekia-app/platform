@@ -25,6 +25,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/communication/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
+	"github.com/cendekia-app/platform/apps/backend/modules/privacy"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
@@ -40,6 +41,9 @@ const announcementsFlag = "communication.announcements"
 
 // messagesFlag switches messages between guardians and homeroom teachers on for a unit (0037).
 const messagesFlag = "communication.family_messages"
+
+// siteFlag switches the public site on for a unit (0072).
+const siteFlag = "communication.school_site"
 
 // The policies that make the service hours of a unit (0037 BR-003).
 const (
@@ -59,8 +63,8 @@ func serviceHours() fx.Option {
 }
 
 // Module is the communication module.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "people", "roster", "org", "setting", "audit"}},
-	fx.Provide(fx.Private, newService, newFamily, newTeacherMessages, newGuardianMessages, http.NewHandler),
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "people", "roster", "org", "privacy", "setting", "audit"}},
+	fx.Provide(fx.Private, newService, newFamily, newTeacherMessages, newGuardianMessages, newSites, http.NewHandler),
 	serviceHours(),
 	app.ProvideRoutes(http.Handler.Routes),
 	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
@@ -378,4 +382,81 @@ func (s childSchool) Hours(ctx context.Context) (domain.Hours, error) {
 		return out, fmt.Errorf("read time zone: %w", err)
 	}
 	return out, nil
+}
+
+// Files is private storage for the photos of school sites.
+type Files = postgres.Files
+
+type siteStorage struct {
+	fx.In
+	Files   Files                   `optional:"true"`
+	Consent privacy.ChildProcessing `optional:"true"`
+	Org     org.Service             `optional:"true"`
+}
+
+// newSites returns nil without a database, like newService.
+func newSites(in storage, more siteStorage, desk roster.Desk) *application.Sites {
+	if in.Pool == nil {
+		return nil
+	}
+	return &application.Sites{Store: postgres.Sites{Pool: in.Pool, Audit: in.Audit, Files: more.Files, Consent: more.Consent}, School: siteSchool{desk, more.Org}}
+}
+
+// siteSchool implements application.SiteSchool.
+type siteSchool struct {
+	roster.Desk
+	profiles org.Service
+}
+
+func (s siteSchool) Open(ctx context.Context) (value.ID, time.Time, error) {
+	scope, _ := tenancy.From(ctx)
+	err := s.Desk.Open(ctx, siteFlag)
+	if errors.Is(err, roster.ErrOff) {
+		err = domain.ErrSiteOff
+	} else if errors.Is(err, roster.ErrUnavailable) || err == nil && s.profiles == nil {
+		err = domain.ErrUnavailable
+	}
+	return scope.Unit, s.Clock.Now(), err
+}
+
+func (s siteSchool) Card(ctx context.Context) (application.Card, error) {
+	scope, _ := tenancy.From(ctx)
+	l, err := s.profiles.Letterhead(ctx, scope.Unit)
+	if err != nil {
+		return application.Card{}, fmt.Errorf("read school profile: %w", err)
+	}
+	return application.Card{
+		Name: l.Unit.Name, Foundation: l.FoundationName, Number: l.SchoolNumber(), Phone: l.Phone, Email: l.Email, Address: l.AddressLines,
+		FoundationID: l.Unit.FoundationID, Office: l.Unit.Level == org.OfficeLevel,
+	}, nil
+}
+
+func (s siteSchool) Pupils(ctx context.Context) (map[value.ID]string, error) {
+	today := value.Today(s.Clock)
+	spans, err := s.Spans.ReportSpans(ctx, today, today)
+	if err != nil {
+		return nil, fmt.Errorf("read who is in class: %w", err)
+	}
+	ids := make([]value.ID, len(spans))
+	for i, x := range spans {
+		ids[i] = x.Student
+	}
+	return s.Named(ctx, ids)
+}
+
+func (s siteSchool) Named(ctx context.Context, ids []value.ID) (map[value.ID]string, error) {
+	pupils, err := s.PupilsByID(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("name pupils: %w", err)
+	}
+	out := make(map[value.ID]string, len(pupils))
+	for id, p := range pupils {
+		out[id] = p.Name
+	}
+	return out, nil
+}
+
+// As has Write, because only then the database knows the unit that consent and the names on a site are kept under.
+func (siteSchool) As(ctx context.Context, unit, foundation value.ID) context.Context {
+	return tenancy.With(ctx, tenancy.Scope{Unit: unit, Foundation: foundation, Write: true, Subject: "system:site-visitor"})
 }

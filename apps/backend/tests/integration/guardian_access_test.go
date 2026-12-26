@@ -35,6 +35,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
+	"github.com/cendekia-app/platform/apps/backend/modules/communication"
 )
 
 const familyPIN = "739214"
@@ -132,7 +133,7 @@ func (w *familyWorld) openDoor() {
 	cfg.PrivacyEnabled, cfg.PrivacyConsentEnabled = true, true
 	a := fx.New(append(mods, app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), modules.BindRelations,
 		fx.Replace(fx.Annotate(w.clock, fx.As(new(value.Clock)))),
-		fx.Provide(func() auth.IdentityProvider { return w.idp }, func() auth.SessionKeys { return w.idp.keys }),
+		fx.Provide(func() auth.IdentityProvider { return w.idp }, func() auth.SessionKeys { return w.idp.keys }, func() communication.Files { return w.files }),
 		app.Handler(&w.door), fx.Populate(&w.families))...)
 	if err := a.Start(t.Context()); err != nil {
 		t.Fatal(err)

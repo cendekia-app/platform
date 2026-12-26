@@ -23,6 +23,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
 	"github.com/cendekia-app/platform/apps/backend/modules/admission"
+	"github.com/cendekia-app/platform/apps/backend/modules/communication"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
@@ -140,7 +141,7 @@ func savingsWorldOn(t *testing.T, d *testpg.Database, also ...string) *savingsWo
 
 	w.clock = &movingClock{time.Date(2027, 2, 12, 3, 0, 0, 0, time.UTC)}
 	w.router = signedInHandlerWithLog(t, d.AppURL, slog.New(slog.NewJSONHandler(w.logs, nil)), append(mods, modules.BindRelations,
-		fx.Replace(fx.Annotate(w.clock, fx.As(new(value.Clock)))), fx.Provide(func() admission.Files { return w.files }),
+		fx.Replace(fx.Annotate(w.clock, fx.As(new(value.Clock)))), fx.Provide(func() admission.Files { return w.files }, func() communication.Files { return w.files }),
 	)...)
 
 	w.subjects["operator"] = "operator" // the console grants the first operator; they then act as their own account

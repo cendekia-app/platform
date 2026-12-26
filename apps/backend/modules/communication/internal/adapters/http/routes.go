@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/communication/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/communication/internal/domain"
@@ -24,11 +25,13 @@ type Handler struct {
 	family   *application.Family
 	teacher  *application.TeacherMessages
 	guardian *application.GuardianMessages
+	sites    *application.Sites
+	visits   *server.RollingLimit
 }
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service, f *application.Family, t *application.TeacherMessages, g *application.GuardianMessages) Handler {
-	return Handler{service: s, family: f, teacher: t, guardian: g}
+func NewHandler(s *application.Service, f *application.Family, t *application.TeacherMessages, g *application.GuardianMessages, w *application.Sites) Handler {
+	return Handler{service: s, family: f, teacher: t, guardian: g, sites: w, visits: newVisits()}
 }
 
 // AnnouncementKey makes a retry return what the first attempt wrote.
@@ -135,6 +138,7 @@ func body(what string) *huma.RequestBody { return &huma.RequestBody{Description:
 func (h Handler) contracts(c app.Contracts) {
 	h.familyContracts(c)
 	h.messageContracts(c)
+	h.siteContracts(c)
 	const one = "/announcements/{announcementId}"
 	app.Handle[listInput, result[AnnouncementPage]](c, "unit", "communication.announcement.read", huma.Operation{
 		OperationID: "listAnnouncements", Method: "GET", Path: "/announcements", Summary: "List the announcements the caller reads",
