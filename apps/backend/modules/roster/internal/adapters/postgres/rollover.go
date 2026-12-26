@@ -120,7 +120,7 @@ func (w *rolloverTx) Rollover(ctx context.Context, id value.ID) (domain.Rollover
 
 func (w *rolloverTx) decisions(ctx context.Context, plan value.ID) (map[value.ID]domain.RolloverDecision, error) {
 	rows, err := w.tx.Query(ctx, `SELECT student_id,source_class_id,outcome,target_class_id,coalesce(reason,''),coalesce(decision_ref,''),graduates_on
- FROM rollover_decision WHERE unit_id=$1 AND plan_id=$2`, w.unit, plan)
+ FROM rollover_decision WHERE unit_id=$1 AND plan_id=$2 AND NOT excluded_at_lock`, w.unit, plan)
 	if err != nil {
 		return nil, fmt.Errorf("read rollover decisions: %w", err)
 	}
@@ -257,7 +257,20 @@ func (w *rolloverTx) Decide(ctx context.Context, plan value.ID, decisions []doma
 	return nil
 }
 
-func (w *rolloverTx) Save(ctx context.Context, p domain.RolloverPlan, previous int32, action string) error {
+func (w *rolloverTx) Save(ctx context.Context, r domain.Rollover, previous int32, action string) error {
+	p := r.RolloverPlan
+	// Preserve old decisions for audit, but keep only the approved cohort in locked history.
+	// The plan and its decisions become immutable together in this transaction.
+	if p.Status == "locked" {
+		approved := make([]value.ID, len(r.Pupils))
+		for i, pupil := range r.Pupils {
+			approved[i] = pupil.Student
+		}
+		if _, err := w.tx.Exec(ctx, `UPDATE rollover_decision SET excluded_at_lock=true
+ WHERE unit_id=tenancy.current_unit() AND plan_id=$1 AND NOT (student_id=ANY($2::uuid[]))`, p.ID, approved); err != nil {
+			return fmt.Errorf("freeze rollover cohort: %w", err)
+		}
+	}
 	var before string
 	err := w.tx.QueryRow(ctx, `UPDATE rollover_plan n SET status=$3,editor=$4,submitter=nullif($5,''),digest=$6,approval_ref=nullif($7,''),
  first_submitted_at=$8,locked_at=$9,version=$10 FROM rollover_plan o

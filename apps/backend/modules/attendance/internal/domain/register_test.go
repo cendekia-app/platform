@@ -35,7 +35,7 @@ func TestSchoolWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := Calendar{Confirmed: true, Window: 3, Week: []int32{1, 2, 3, 4, 5}, Holidays: []value.Date{friday.AddDays(3)}}
-	last, err := c.Deadline(friday)
+	last, err := c.Deadline(friday, func(value.Date) (Calendar, error) { return c, nil })
 	if err != nil || last != friday.AddDays(6) {
 		t.Fatal(last, err)
 	}
