@@ -47,8 +47,8 @@ describe("who did it", () => {
     });
   });
   it("names every role that allowed a read together", () => {
-    const read = entry({ actorSubject: "a1", role: "teller,homeroom_teacher" });
-    expect(whoDid(read, people).role).toBe("Petugas kas, Wali kelas");
+    const together = entry({ actorSubject: "a1", role: "teller,homeroom_teacher" });
+    expect(whoDid(together, people).role).toBe("Petugas kas, Wali kelas");
   });
   it("falls back to the role, once, for an account without a name", () => {
     expect(whoDid(entry({ actorSubject: "a2", role: "principal" }), people)).toEqual({
