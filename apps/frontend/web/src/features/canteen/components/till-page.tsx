@@ -42,7 +42,7 @@ function Stalls({ unit, account }: { unit: string; account: string }) {
           mine.length > 1 && (
             <Select
               aria-label={m.cnt_stall()}
-              className="w-52 max-w-full"
+              className="w-52 max-w-full min-w-40"
               value={stall.id}
               onValueChange={pick}
               options={mine.map(({ id, name }) => ({ value: id, label: name }))}
@@ -106,9 +106,13 @@ function Counter({
                 { value: "sold", label: m.cnt_sold() },
               ]}
             />
-            <Button className="pointer-coarse:min-h-11" onClick={() => change(true)}>
+            {/* Rarely used, so on a phone it leaves the room to the menu itself. */}
+            <Button
+              className="max-sm:size-11 max-sm:flex-none! max-sm:p-0 pointer-coarse:min-h-11"
+              onClick={() => change(true)}
+            >
               <ListBulletsIcon aria-hidden />
-              {m.cnt_menu_change()}
+              <span className="max-sm:sr-only">{m.cnt_menu_change()}</span>
             </Button>
           </>
         }
