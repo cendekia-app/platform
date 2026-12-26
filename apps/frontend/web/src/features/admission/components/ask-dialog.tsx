@@ -40,8 +40,8 @@ export function AskDialog<T>({
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{about}</AlertDialogDescription>
+          <Failure text={command.failure} />
         </AlertDialogHeader>
-        <Failure text={command.failure} />
         <AlertDialogFooter>
           <AlertDialogCancel asChild>
             <Button disabled={command.busy}>{keep}</Button>
