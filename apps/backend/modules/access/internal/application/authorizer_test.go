@@ -196,6 +196,10 @@ func TestFoundationPermission(t *testing.T) {
 	if err := az.Authorize(tenancy.WithSubject(ctx, "other"), "org.foundation_unit.read"); !errors.Is(err, authz.ErrForbidden) {
 		t.Fatalf("wrong subject: %v", err)
 	}
+	repo.access["principal"] = member(false)
+	if err := az.Authorize(authz.FreshReads(ctx), "org.foundation_unit.read"); !errors.Is(err, authz.ErrForbidden) {
+		t.Fatalf("deferred read kept a revoked role: %v", err)
+	}
 }
 
 func TestMembershipExpiresAfterTTL(t *testing.T) {

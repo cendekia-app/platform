@@ -122,6 +122,18 @@ func (s Store) recoverStalled(ctx context.Context, now time.Time) error {
 		if err != nil {
 			return fmt.Errorf("recover stalled imports: %w", err)
 		}
+		// Lock the export before its job, as Claim and Deliver do. A late Deliver finds no running export and stops.
+		if _, err = tx.Exec(ctx, `WITH stalled AS (
+ SELECT e.id FROM importer.export e JOIN importer.job j ON j.export_id=e.id AND j.unit_id=e.unit_id
+ WHERE e.unit_id=tenancy.current_unit() AND e.status IN ('queued','running') AND j.created_at<$1 FOR UPDATE OF e SKIP LOCKED
+ ), failed AS (
+ UPDATE importer.export e SET status='failed',filters='{}',error_code='export-failed',updated_at=$2
+ FROM stalled WHERE e.id=stalled.id RETURNING e.id
+ )
+ UPDATE importer.job j SET status='failed',finished_at=$2,error_code='export-failed'
+ FROM failed WHERE j.export_id=failed.id`, now.Add(-15*time.Minute), now); err != nil {
+			return fmt.Errorf("recover stalled exports: %w", err)
+		}
 		return nil
 	})
 }
