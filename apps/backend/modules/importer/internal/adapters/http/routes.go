@@ -129,7 +129,7 @@ func (h Handler) RegisterContracts(c app.Contracts) {
 	h.registerTemplates(c)
 	h.registerImports(c)
 	registerCompleteness(c)
-	registerExports(c)
+	h.registerExports(c)
 }
 
 func (h Handler) registerTemplates(c app.Contracts) {
@@ -209,23 +209,23 @@ func registerCompleteness(c app.Contracts) {
 	})
 }
 
-func registerExports(c app.Contracts) {
-	app.Stub[PageParams, result[ExportSourcePage]](c, "unit", "importer.export.read", huma.Operation{
+func (h Handler) registerExports(c app.Contracts) {
+	app.Handle[PageParams, result[ExportSourcePage]](c, "unit", "importer.export.read", huma.Operation{
 		OperationID: "listExportSources", Method: nethttp.MethodGet, Path: "/export-sources",
 		Summary: "Daftar yang bisa diekspor", Description: "Only the lists the caller may read.",
-	})
-	app.Stub[createExportInput, accepted[Export]](c, "unit", "importer.export.create", huma.Operation{
+	}, h.sources)
+	app.Handle[createExportInput, accepted[Export]](c, "unit", "importer.export.create", huma.Operation{
 		OperationID: "createExport", Method: nethttp.MethodPost, Path: "/exports", DefaultStatus: nethttp.StatusAccepted,
 		Summary: "Ekspor daftar", Description: "Also needs the list's own permission. Problems: export-source-unknown, export-filter-invalid, export-limit-reached.",
 		Errors:      []int{nethttp.StatusConflict},
 		RequestBody: &huma.RequestBody{Description: "The list, its filters and the file format."},
-	})
-	app.Stub[listExportsInput, result[ExportPage]](c, "unit", "importer.export.read", huma.Operation{
+	}, h.createExport)
+	app.Handle[listExportsInput, result[ExportPage]](c, "unit", "importer.export.read", huma.Operation{
 		OperationID: "listExports", Method: nethttp.MethodGet, Path: "/exports",
 		Summary: "Riwayat ekspor", Description: "The caller's own exports, newest first, then ID.",
-	})
-	app.Stub[ExportPath, result[Export]](c, "unit", "importer.export.read", huma.Operation{
+	}, h.exports)
+	app.Handle[ExportPath, result[Export]](c, "unit", "importer.export.read", huma.Operation{
 		OperationID: "getExport", Method: nethttp.MethodGet, Path: "/exports/{exportId}",
 		Summary: "Detail ekspor", Description: "Carries a fresh 15-minute link once the export succeeded. Problems: audit-unavailable.",
-	})
+	}, h.getExport)
 }

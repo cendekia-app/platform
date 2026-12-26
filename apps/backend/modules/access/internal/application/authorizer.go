@@ -88,7 +88,8 @@ func (a *Authorizer) holdTenant(ctx context.Context, subject, permission string)
 		return a.holdFoundation(ctx, scope, subject, permission)
 	}
 	fresh := !domain.IsRead(permission)
-	acc, err := a.access(ctx, subject, scope.Unit, inUnit, !fresh)
+	refresh := fresh || authz.NeedsFreshReads(ctx)
+	acc, err := a.access(ctx, subject, scope.Unit, inUnit, !refresh)
 	if err != nil {
 		return holding{}, err
 	}
@@ -96,7 +97,7 @@ func (a *Authorizer) holdTenant(ctx context.Context, subject, permission string)
 		return holding{}, fmt.Errorf("%w: %s in this unit", authz.ErrForbidden, permission)
 	}
 	h, held := holdingOf(acc.Roles, permission)
-	h.fresh = fresh
+	h.fresh = refresh
 	if !held {
 		return holding{}, fmt.Errorf("%w: no role holds %s", authz.ErrForbidden, permission)
 	}
@@ -109,7 +110,7 @@ func (a *Authorizer) holdFoundation(ctx context.Context, scope tenancy.Scope, su
 		return holding{}, authz.ErrForbidden
 	}
 	for _, unit := range scope.Units {
-		acc, err := a.access(ctx, subject, unit, true, true)
+		acc, err := a.access(ctx, subject, unit, true, !authz.NeedsFreshReads(ctx))
 		if err != nil {
 			return holding{}, err
 		}
