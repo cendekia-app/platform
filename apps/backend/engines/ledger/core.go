@@ -139,7 +139,9 @@ func checkDay(on, lockedThrough value.Date, locked bool, open value.Date) error 
 func allowsSavingsSource(source Source) bool {
 	switch source {
 	case SourceFeeInvoice, SourceFeePayment, SourceFeeContribution, SourceFeeOpeningArrear, SourceInvoiceReduction, SourceFeeReallocation, SourceFeeRefund, SourceFeeHandover, SourceFeeDeposit, SourceHandover, SourceHandoverCorrection, SourceCashTransfer, SourceShortageSettlement, SourceDayCloseDifference, SourceReversal,
-		SourcePocketDeposit, SourcePocketPayout, SourcePocketSale, SourcePocketRefund, SourceStallPayment, SourcePocketTransfer:
+		SourcePocketDeposit, SourcePocketPayout, SourcePocketSale, SourcePocketRefund, SourceStallPayment, SourcePocketTransfer,
+		SourceCoopSaving, SourceCoopWithdrawal, SourceCoopLeaving, SourceCoopGoods, SourceCoopSale, SourceCoopReturn, SourceCoopCount, SourceCoopExpense, SourceCoopIncome,
+		SourceCoopProfit, SourceCoopFundUse, SourceCoopTransfer:
 		return false
 	case SourceTellerDeposit, SourceCollectiveDeposit, SourceDepositCredit, SourceDepositCorrection, SourceMigration,
 		"finance.withdrawal", "finance.deduction", "finance.payout", "finance.savings_payout":

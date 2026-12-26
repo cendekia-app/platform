@@ -586,29 +586,34 @@ beyond the API above.
 
 ### Later-release account kinds and sources
 
-| Kind                     | Holder            | Normal side | Release                  |
-| ------------------------ | ----------------- | ----------- | ------------------------ |
-| `student_fee_receivable` | `student`         | debit       | Release v0.3.0, for 0019 |
-| `fee_income`             | `unit`            | credit      | Release v0.3.0, for 0019 |
-| `fee_cash`               | `staff` or `safe` | debit       | Release v0.3.0, for 0019 |
-| `fee_bank`               | `bank_account`    | debit       | Release v0.3.0, for 0019 |
-| `contribution_income`    | `unit`            | credit      | Release v0.3.0, for 0019 |
-| `contribution_cash`      | `staff` or `safe` | debit       | Release v0.3.0, for 0019 |
-| `contribution_bank`      | `bank_account`    | debit       | Release v0.3.0, for 0019 |
-| `fee_unallocated`        | `unit`            | credit      | Release v0.3.0, for 0019 |
-| `fee_clearing`           | `unit`            | debit       | Release v0.3.0, for 0020 |
-| `fee_gateway_suspense`   | `unit`            | credit      | Release v0.3.0, for 0020 |
-| `fee_refund_payable`     | `unit`            | credit      | Release v0.3.0, for 0020 |
-| `fee_gateway_expense`    | `unit`            | debit       | Release v0.3.0, for 0020 |
-| `pocket_money`           | `student`         | credit      | Release v1.0.0, for 0070 |
+| Kind                                           | Holder            | Normal side             | Release                  |
+| ---------------------------------------------- | ----------------- | ----------------------- | ------------------------ |
+| `student_fee_receivable`                       | `student`         | debit                   | Release v0.3.0, for 0019 |
+| `fee_income`                                   | `unit`            | credit                  | Release v0.3.0, for 0019 |
+| `fee_cash`                                     | `staff` or `safe` | debit                   | Release v0.3.0, for 0019 |
+| `fee_bank`                                     | `bank_account`    | debit                   | Release v0.3.0, for 0019 |
+| `contribution_income`                          | `unit`            | credit                  | Release v0.3.0, for 0019 |
+| `contribution_cash`                            | `staff` or `safe` | debit                   | Release v0.3.0, for 0019 |
+| `contribution_bank`                            | `bank_account`    | debit                   | Release v0.3.0, for 0019 |
+| `fee_unallocated`                              | `unit`            | credit                  | Release v0.3.0, for 0019 |
+| `fee_clearing`                                 | `unit`            | debit                   | Release v0.3.0, for 0020 |
+| `fee_gateway_suspense`                         | `unit`            | credit                  | Release v0.3.0, for 0020 |
+| `fee_refund_payable`                           | `unit`            | credit                  | Release v0.3.0, for 0020 |
+| `fee_gateway_expense`                          | `unit`            | debit                   | Release v0.3.0, for 0020 |
+| `pocket_money`                                 | `student`         | credit                  | Release v1.0.0, for 0070 |
+| `coop_entry`, `coop_regular`, `coop_voluntary` | `member`          | credit                  | Release v1.0.0, for 0071 |
+| `coop_fund`                                    | `recipient`       | credit                  | Release v1.0.0, for 0071 |
+| `coop_stock`                                   | `unit`            | debit                   | Release v1.0.0, for 0071 |
+| `coop_result`                                  | `unit`            | credit, may be negative | Release v1.0.0, for 0071 |
 
 All added kinds disallow negative normal balances and use integer rupiah. If the optional settled Savings path is approved, use separate Savings clearing and expense accounts with debit normal sides and suspense and refund payable accounts with credit normal sides.
 
-| Release                  | Journal sources                                                                                                                                  |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Release v0.3.0, for 0019 | `finance.fee_invoice`, `finance.fee_payment`, `finance.fee_credit`, `finance.fee_contribution`, `finance.fee_refund`, `finance.fee_reallocation` |
-| Release v0.3.0, for 0020 | `finance.gateway_capture`, `finance.gateway_application`, `finance.gateway_settlement`, `finance.gateway_refund`, `finance.gateway_refund_debit` |
-| Release v1.0.0, for 0070 | `canteen.deposit`, `canteen.payout`, `canteen.sale`, `canteen.refund`, `canteen.stall_payment`, `canteen.transfer`                               |
+| Release                  | Journal sources                                                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Release v0.3.0, for 0019 | `finance.fee_invoice`, `finance.fee_payment`, `finance.fee_credit`, `finance.fee_contribution`, `finance.fee_refund`, `finance.fee_reallocation`                                         |
+| Release v0.3.0, for 0020 | `finance.gateway_capture`, `finance.gateway_application`, `finance.gateway_settlement`, `finance.gateway_refund`, `finance.gateway_refund_debit`                                         |
+| Release v1.0.0, for 0070 | `canteen.deposit`, `canteen.payout`, `canteen.sale`, `canteen.refund`, `canteen.stall_payment`, `canteen.transfer`                                                                       |
+| Release v1.0.0, for 0071 | `coop.saving`, `coop.withdrawal`, `coop.leaving`, `coop.goods`, `coop.sale`, `coop.return`, `coop.count`, `coop.expense`, `coop.income`, `coop.profit`, `coop.fund_use`, `coop.transfer` |
 
 Use the existing `ledger.reversal` for reversals. These names identify journal sources.
 
@@ -1174,3 +1179,4 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - 25 December 2026: added the kind `fee_unallocated` and the source `finance.fee_reallocation`, which hold fee money between a corrected and a right bill (0019/FR-012).
 
 - 26 December 2026: added the kind `pocket_money` and the `canteen` sources (0070). `canteen` is the second module with these tables in its own schema.
+- 26 December 2026: added the six `coop` kinds, the holder kind `member` and the `coop` sources (0071). `coop_result` is the second kind that may be negative, because a cooperative can make a loss.
