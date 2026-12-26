@@ -86,7 +86,11 @@ for (const { width, group, stall, guardian: role } of journeys) {
     const keeper = await as("ktn_keeper");
     await keeper.goto(`/canteen/pocket-money?unit=${unit}`);
     for (const pupil of [child, friend])
-      await main(keeper).getByRole("row").filter({ hasText: pupil }).getByRole("checkbox").click();
+      await main(keeper)
+        .getByRole("listitem")
+        .filter({ hasText: pupil })
+        .getByRole("checkbox")
+        .click();
     await shot(keeper, "05-pilih-murid");
     await gallery(keeper, width, "pilih-murid");
     await keeper
