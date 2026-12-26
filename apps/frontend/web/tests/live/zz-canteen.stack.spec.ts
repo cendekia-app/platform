@@ -11,7 +11,8 @@ const journeys = [
 ] as const;
 
 const main = (page: Page) => page.getByRole("main");
-const dialog = (page: Page) => page.getByRole("dialog").last();
+/** The form on top, or the question it asks. */
+const dialog = (page: Page) => page.locator("[role=dialog],[role=alertdialog]").last();
 const button = (page: Page, name: string | RegExp) => main(page).getByRole("button", { name });
 const send = (page: Page, name: string) =>
   dialog(page).getByRole("button", { name, exact: true }).click();
@@ -161,6 +162,7 @@ for (const { width, group, stall, guardian: role } of journeys) {
     await gallery(cashier, width, "kasir");
     await sell("18.000");
     await expect(receipt).toContainText("Masih bisa jajan Rp 10.000 hari ini");
+    await expect(receipt).toBeInViewport();
     await shot(cashier, "10-terjual");
 
     // Too much for today is refused, and the cart stays. A purchase of today is taken back.
