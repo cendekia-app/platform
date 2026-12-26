@@ -757,6 +757,21 @@ These grants activate only with the requesting release and its feature and scope
 | `canteen.payment.create` | Release v1.0.0, for 0070 | — | Y | — | — | — | — | — | — | |
 | `canteen.sale.create` | Release v1.0.0, for 0070 | own | own | own | own | own | — | — | — | The stall they sell at |
 | `canteen.sale.read` | Release v1.0.0, for 0070 | own | Y | own | own | own | Y | — | — | The stall they sell at |
+| `coop.rules.read` | Release v1.0.0, for 0071 | — | — | — | — | — | Y | — | — | The usual savings and who has a task |
+| `coop.rules.update` | Release v1.0.0, for 0071 | — | — | — | — | — | Y | — | — | |
+| `coop.mine.read` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Their own savings, purchases and shares |
+| `coop.book.read` | Release v1.0.0, for 0071 | own | own | own | own | own | Y | — | — | Officers and supervisors of the cooperative |
+| `coop.member.update` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.money.create` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.stock.update` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.sale.create` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.order.update` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.correction.create` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.correction.approve` | Release v1.0.0, for 0071 | own | own | own | own | own | Y | — | — | Supervisors of the cooperative; holder-not (checker) |
+| `coop.profit.create` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.profit.approve` | Release v1.0.0, for 0071 | own | own | own | own | own | Y | — | — | Supervisors of the cooperative; holder-not (checker) |
+| `coop.shop.read` | Release v1.0.0, for 0071 | — | — | — | — | — | — | — | — | A guardian reads what the cooperative has for their child |
+| `coop.order.create` | Release v1.0.0, for 0071 | — | — | — | — | — | — | — | — | A guardian orders for their child |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |

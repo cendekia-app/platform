@@ -9,6 +9,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/modules/billing"
 	"github.com/cendekia-app/platform/apps/backend/modules/canteen"
+	"github.com/cendekia-app/platform/apps/backend/modules/coop"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 
@@ -71,7 +72,7 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if _, err := n.Run(ctx); err != nil {
 		return fmt.Errorf("reconcile: %w", err)
 	}
-	pocketErr := reconcilePocketMoney(ctx, cfg, log)
+	ownErr := errors.Join(reconcileOwn(ctx, cfg, log, canteen.Name), reconcileOwn(ctx, cfg, log, coop.Name))
 	feesErr := finance.ReconcileFees(ctx, pool, value.SystemClock{}, log)
 	notifyErr := notify.Retain(ctx, cfg.DatabaseURL, value.SystemClock{})
 	consoleErr := billing.Retain(ctx, cfg.ConsoleDatabaseURL, value.SystemClock{})
@@ -92,18 +93,18 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	} else if uploadErr == nil {
 		log.WarnContext(ctx, "upload purge disabled without R2")
 	}
-	return errors.Join(sweep(ctx, cfg, log), pocketErr, feesErr, uploadErr, authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr, noticesErr)
+	return errors.Join(sweep(ctx, cfg, log), ownErr, feesErr, uploadErr, authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr, noticesErr)
 }
 
-// reconcilePocketMoney checks the second ledger, which canteen keeps in its own schema (0070 NFR-003).
-func reconcilePocketMoney(ctx context.Context, cfg config.Config, log *slog.Logger) error {
-	pool, err := db.OpenPool(ctx, cfg.DatabaseURL, canteen.Name, 2)
+// reconcileOwn checks a ledger that a module keeps in its own schema (0070 NFR-003, 0071 NFR-002).
+func reconcileOwn(ctx context.Context, cfg config.Config, log *slog.Logger, schema string) error {
+	pool, err := db.OpenPool(ctx, cfg.DatabaseURL, schema, 2)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	if _, err := (ledger.Nightly{Pool: pool, Clock: value.SystemClock{}, Log: log, Schema: canteen.Name}).Run(ctx); err != nil {
-		return fmt.Errorf("reconcile pocket money: %w", err)
+	if _, err := (ledger.Nightly{Pool: pool, Clock: value.SystemClock{}, Log: log, Schema: schema}).Run(ctx); err != nil {
+		return fmt.Errorf("reconcile %s: %w", schema, err)
 	}
 	return nil
 }

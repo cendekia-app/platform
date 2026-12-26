@@ -150,11 +150,11 @@ goes to the members by the rules they voted for. The money stays with the cooper
 | ---------------------- | --------------------------------------- | ------------------------- | ----- |
 | `getCoopRules`         | GET /coop/rules                         | `coop.rules.read`         | unit  |
 | `setCoopRules`         | PUT /coop/rules                         | `coop.rules.update`       | unit  |
-| `listCoopStaff`        | GET /coop/staff                         | `coop.rules.read`         | unit  |
+| `listCoopStaff`        | GET /coop/staff                         | `coop.rules.update`       | unit  |
 | `getMyCoop`            | GET /coop/me                            | `coop.mine.read`          | unit  |
 | `listCoopMembers`      | GET /coop/members                       | `coop.book.read`          | unit  |
 | `getCoopMember`        | GET /coop/members/{id}                  | `coop.book.read`          | unit  |
-| `listCoopCandidates`   | GET /coop/candidates                    | `coop.member.update`      | unit  |
+| `listCoopPeople`       | GET /coop/people                        | `coop.sale.create`        | unit  |
 | `addCoopMember`        | POST /coop/members                      | `coop.member.update`      | unit  |
 | `endCoopMembership`    | POST /coop/members/{id}/leaving         | `coop.member.update`      | unit  |
 | `recordCoopSavings`    | POST /coop/savings                      | `coop.money.create`       | unit  |
@@ -183,30 +183,31 @@ goes to the members by the rules they voted for. The money stays with the cooper
 Everything is behind the flag `coop.cooperative`; uniforms and textbooks also need `coop.school_goods`. Both are off. The
 guardian's side also needs `access.family_portal`.
 
-| Code                  | Status | Title (shown to users)                                     | When                    |
-| --------------------- | ------ | ---------------------------------------------------------- | ----------------------- |
-| `coop-off`            | 403    | Koperasi belum dibuka untuk sekolah ini                    | The flag is off         |
-| `coop-task-only`      | 403    | Hanya pengurus dan pengawas koperasi yang bisa membuka ini | FR-021                  |
-| `officer-only`        | 403    | Hanya pengurus koperasi yang bisa mencatat                 | A supervisor writes     |
-| `officer-holds-money` | 409    | Pengurus ini masih memegang uang koperasi                  | FR-001                  |
-| `already-member`      | 409    | Orang ini sudah menjadi anggota                            | FR-002                  |
-| `savings-short`       | 422    | Simpanan sukarela tidak cukup                              | FR-008                  |
-| `cash-short`          | 422    | Uang yang tercatat tidak cukup                             | FR-008                  |
-| `stock-short`         | 422    | Stoknya tidak cukup                                        | FR-008                  |
-| `price-changed`       | 409    | Harganya sudah berubah                                     | FR-013                  |
-| `product-name-taken`  | 409    | Nama barang ini sudah dipakai                              | FR-010                  |
-| `school-goods-off`    | 422    | Seragam dan buku pelajaran belum bisa dijual di sini       | BR-008                  |
-| `already-returned`    | 409    | Barang ini sudah dikembalikan                              | FR-014                  |
-| `order-changed`       | 409    | Status pesanan ini sudah berubah                           | FR-015                  |
-| `too-many-orders`     | 409    | Selesaikan dulu pesanan yang ada                           | More than 5 open orders |
-| `correction-open`     | 409    | Koreksi untuk catatan ini sudah diajukan                   | FR-009                  |
-| `correction-decided`  | 409    | Koreksi ini sudah diputuskan                               | FR-009                  |
-| `own-request`         | 403    | Orang lain yang harus menyetujui                           | BR-007                  |
-| `year-open`           | 409    | Hasil usaha dibagi setelah tahunnya selesai                | FR-018                  |
-| `nothing-to-divide`   | 409    | Tidak ada hasil usaha yang bisa dibagi                     | BR-004                  |
-| `nobody-to-share`     | 422    | Belum ada anggota yang berhak atas bagian ini              | A part without a base   |
-| `profit-divided`      | 409    | Hasil usaha tahun ini sudah dibagi                         | FR-019                  |
-| `profit-changed`      | 409    | Hitungannya berubah. Siapkan lagi pembagiannya             | FR-019                  |
+| Code                  | Status | Title (shown to users)                                      | When                           |
+| --------------------- | ------ | ----------------------------------------------------------- | ------------------------------ |
+| `coop-off`            | 403    | Koperasi belum dibuka untuk sekolah ini                     | The flag is off                |
+| `coop-task-only`      | 403    | Hanya pengurus dan pengawas koperasi yang bisa membuka ini  | FR-021                         |
+| `officer-only`        | 403    | Hanya pengurus koperasi yang bisa mencatat                  | A supervisor writes            |
+| `officer-holds-money` | 409    | Pengurus ini masih memegang uang koperasi                   | FR-001                         |
+| `already-member`      | 409    | Orang ini sudah menjadi anggota                             | FR-002                         |
+| `savings-short`       | 422    | Simpanannya tidak cukup                                     | FR-008                         |
+| `cash-short`          | 422    | Uang yang tercatat tidak cukup                              | FR-008                         |
+| `stock-short`         | 422    | Stoknya tidak cukup                                         | FR-008                         |
+| `stock-left`          | 409    | Barang ini masih ada di rak. Hitung stoknya sampai nol dulu | Taking away a size with pieces |
+| `price-changed`       | 409    | Harganya sudah berubah                                      | FR-013                         |
+| `product-name-taken`  | 409    | Nama barang ini sudah dipakai                               | FR-010                         |
+| `school-goods-off`    | 422    | Seragam dan buku pelajaran belum bisa dijual di sini        | BR-008                         |
+| `already-returned`    | 409    | Barang ini sudah dikembalikan                               | FR-014                         |
+| `order-changed`       | 409    | Status pesanan ini sudah berubah                            | FR-015                         |
+| `too-many-orders`     | 409    | Selesaikan dulu pesanan yang ada                            | More than 5 open orders        |
+| `correction-open`     | 409    | Koreksi untuk catatan ini sudah diajukan                    | FR-009                         |
+| `correction-decided`  | 409    | Koreksi ini sudah diputuskan                                | FR-009                         |
+| `own-request`         | 403    | Orang lain yang harus menyetujui                            | BR-007                         |
+| `year-open`           | 409    | Yang bisa dibagi hanya hasil usaha tahun lalu               | FR-018                         |
+| `nothing-to-divide`   | 409    | Tidak ada hasil usaha yang bisa dibagi                      | BR-004                         |
+| `nobody-to-share`     | 422    | Belum ada anggota yang berhak atas salah satu bagian        | A part without a base          |
+| `profit-divided`      | 409    | Hasil usaha tahun ini sudah dibagi                          | FR-019                         |
+| `profit-changed`      | 409    | Hitungannya berubah. Siapkan lagi pembagiannya              | FR-019                         |
 
 The ledger engine gains the account kinds `coop_entry`, `coop_regular` and `coop_voluntary` (what a member saved), `coop_fund`,
 `coop_stock` (an asset) and `coop_result`, which alone may be negative, the holder kind `member`, and the sources `coop.saving`,

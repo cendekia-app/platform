@@ -32,6 +32,8 @@ var leftOut = map[string]string{
 	"inclusive.progress":                 "data on a disability, for the special support teachers and the guardian only (spec 0064)",
 	"affairs.counselling_note":           "confidential to the counsellors, never exported (spec 0042)",
 	"canteen.ledger_period":              "never locked; the journals are copied",
+	"coop.ledger_period":                 "never locked; the journals are copied",
+	"coop.ledger_reconciliation":         "Cendekia's own nightly check",
 	"canteen.ledger_reconciliation":      "Cendekia's own nightly check",
 	"communication.announcement_opening": "how often families read a text; the school sees a number and no names",
 	"communication.guardian_message":     "a private conversation the principal may not read (0037 FR-006)",
