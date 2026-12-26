@@ -167,7 +167,7 @@ for (const { width, group, stall, guardian: role } of journeys) {
     for (let i = 0; i < 3; i++) await pick("Roti isi");
     await serve(child);
     await sell("15.000");
-    await expect(main(cashier).getByRole("alert")).toContainText("batas");
+    await expect(main(cashier).getByRole("alert")).toContainText("Batas jajan");
     await shot(cashier, "11-ditolak", true);
     await cashier.reload();
     await stand();
