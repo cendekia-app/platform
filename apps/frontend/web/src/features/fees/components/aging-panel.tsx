@@ -61,7 +61,7 @@ export function AgingPanel({ unit, can }: { unit: string; can: Access }) {
                   : []),
               ]}
             />
-            <Reconciliation state={report.reconciliation} />
+            <Reconciliation state={report.reconciliation} through={report.reconciledThrough} />
             <div className="grid gap-3 @5xl:grid-cols-2">
               <Ages title={m.fee_aging_running()} part={report.currentBills} />
               {report.openingArrears.invoiceCount > 0 && (

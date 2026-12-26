@@ -83,6 +83,17 @@ type DayCloseCount struct {
 	CountedAt     pgtype.Timestamptz
 }
 
+type DayCloseStream struct {
+	UnitID         uuid.UUID
+	ID             uuid.UUID
+	DayCloseID     uuid.UUID
+	Attempt        int32
+	Stream         string
+	OpeningAmount  int64
+	ExpectedAmount int64
+	CountedAmount  int64
+}
+
 type DebitApproval struct {
 	UnitID        uuid.UUID
 	ID            uuid.UUID

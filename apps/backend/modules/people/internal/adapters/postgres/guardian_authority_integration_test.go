@@ -4,11 +4,14 @@ package postgres_test
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 // TestGuardianAuthorityFromDocument proves FR-072 for an operator who saw the original paper: it verifies, shows what
@@ -40,6 +43,33 @@ func TestGuardianAuthorityFromDocument(t *testing.T) {
 		}
 	}
 	waiting(true)
+	other := a.createChild("A2")
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: a.unit, Write: true})
+	// Reading many pairs gives what reading one pair gives, and never a child who is not linked to the guardian.
+	agree := func(want bool) {
+		t.Helper()
+		pair, stranger := people.ChildGuardian{Student: child, Guardian: g.ID}, people.ChildGuardian{Student: other, Guardian: g.ID}
+		for _, on := range []string{"2025-01-01", "2025-01-02", "2026-06-01"} {
+			day, err := value.ParseDate(on)
+			if err != nil {
+				t.Fatal(err)
+			}
+			many, err := a.people.GuardianAuthorities(ctx, []people.ChildGuardian{stranger, pair, pair}, day)
+			if err != nil {
+				t.Fatal(err)
+			}
+			one, _, _, err := a.people.GuardianAuthority(ctx, child, g.ID, day)
+			if err != nil && !errors.Is(err, people.ErrNotFound) {
+				t.Fatal(err)
+			}
+			id, found := many[pair]
+			_, leaked := many[stranger]
+			if found != (err == nil) || id != one || found != (want && on >= "2025-01-02") || leaked {
+				t.Fatalf("on %s: together %v %s, alone %s (%v), stranger %v", on, found, id, one, err, leaked)
+			}
+		}
+	}
+	agree(false)
 
 	for name, body := range map[string]string{
 		"no proof":              `{"basis":"parental_authority","validFrom":"2025-01-01"}`,
@@ -60,6 +90,7 @@ func TestGuardianAuthorityFromDocument(t *testing.T) {
 		t.Fatalf("verify: %d %s", code, out)
 	}
 	waiting(false)
+	agree(true)
 	var kept int
 	if err := a.d.Owner.QueryRow(t.Context(), `SELECT count(*) FROM people.guardian_evidence WHERE document='family_card' AND seen_on='2025-01-02'`).Scan(&kept); err != nil || kept != 1 {
 		t.Fatalf("evidence rows = %d (%v), want only the accepted one", kept, err)
@@ -70,4 +101,5 @@ func TestGuardianAuthorityFromDocument(t *testing.T) {
 		t.Fatalf("revoke: %d %s", code, out)
 	}
 	waiting(true)
+	agree(false)
 }

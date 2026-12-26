@@ -73,7 +73,7 @@ payment receipts.
 - FR-005: When a treasurer proposes fee relief for a student and published plan across a contiguous occurrence range (`fromOccurrence` through `throughOccurrence`, 1–12 occurrences within the plan's calendar), the system shall save the reason code (sibling, orphan, scholarship, KIP/PIP or other approved relief), reference to the school's restricted evidence register, and exactly one fixed amount, rate or full waiver.
 - FR-006: When a principal decides a pending relief request, the system shall require a distinct maker and shall approve or reject the entire occurrence range in one decision with a decision reason code. If any occurrence in the range has already been invoiced, the rule is stale, or another active approved relief covers any occurrence in the range for that pupil, year and fee code, the system shall refuse approval with `fee-state-conflict`. Post-issue relief uses FR-012. To stop an approved relief for unbilled future occurrences, a treasurer shall propose revocation from a stated `effectiveFromOccurrence` with a reason code and evidence reference, and a distinct principal shall decide it; revocation shall leave already-invoiced occurrences unchanged and shall refuse with `fee-state-conflict` if `effectiveFromOccurrence` or any later occurrence in the revoked tail is already invoiced. [PIP/KIP and data minimisation](../architecture/external-systems.md#sipintar-pip-and-kip)
 - FR-007: When staff preview a bill run for one published plan, occurrence and selection scope (`plan_eligible` for all eligible pupils matching the plan's target scope, `class_groups`, or explicit `studentIds`), the system shall resolve eligible amounts, approved relief, late-joiner flags, and skipped rows (`not_eligible`, `already_billed`, `processing_refused`) across up to 2,000 pupils, partition eligible pupils into deterministic <= 200-pupil chunks sorted by `studentId`, and seal a 15-minute digest of plan, authority, roster and relief state for the eligible selection. Skipped rows are reported separately for review and do not block issuing the eligible set; if zero pupils are eligible, the preview marks `ready: false`. The preview shall create no receivable. [School calendar](../architecture/external-systems.md#6-field-practices-the-specs-must-model)
-- FR-008: When a treasurer issues a ready preview, the system shall create one logical bill run for the whole selection and execute each <= 200-pupil chunk in its own atomic write transaction, rebuilding and verifying plan, authority, roster, relief and uniqueness under lock before committing that chunk. For single-chunk runs (<= 200 eligible pupils) the system may commit synchronously; for multi-chunk runs it shall expose progress (`GET /fee-bill-runs/{billRunId}`) and one final run result. Each committed chunk shall post each positive net as a receivable with an income offset and preserve fully waived invoices at zero with no journal. If a chunk fails transiently (`dependency-unavailable`) or hits changed state (`preview-stale`), previously committed chunks remain immutable and the run enters `paused`; `POST /fee-bill-runs/{billRunId}/resume` shall safely execute only uncommitted chunks (requiring a fresh remaining-delta preview when state changed) without duplicating any previously issued invoice.
+- FR-008: When a treasurer issues a ready preview, the system shall create one logical bill run for the whole selection and execute each <= 200-pupil chunk in its own atomic write transaction, rebuilding and verifying plan, authority, roster, relief and uniqueness under lock before committing that chunk. Issuing commits the first chunk; while the run is `paused`, each `POST /fee-bill-runs/{billRunId}/resume` commits the next one and answers 202 until the last. The screen sends these calls one after another and shows progress, so no background worker takes part and a closed browser leaves a paused run. Each committed chunk shall post each positive net as a receivable with an income offset and preserve fully waived invoices at zero with no journal. If a call fails, that chunk rolls back, previously committed chunks remain immutable and the run stays `paused`. A chunk whose day, plan, authority, roster or relief differs from the reviewed preview is refused with `preview-stale`. A new preview for the same plan and occurrence then returns the unfinished run in `openRun`, and resuming with that preview replaces every uncommitted chunk without duplicating any issued invoice; if nobody is left to bill, it closes the run.
 - FR-009: If a scheduled occurrence or term boundary does not fit the plan's calendar, the eligible selection is empty, or a bulk run targets a future eligibility day (`eligibleOn > today`), then the system shall refuse issuance. A pupil is eligible for a monthly occurrence if they hold active placement in the unit matching the plan's target scope on `eligibleOn` or enrolled during that calendar month on or before `today` (flagged as a late joiner, with no automatic proration); for an admission occurrence, a first-admission pupil active on `eligibleOn` or `today` is eligible. If the scheduled due date precedes `max(issuedOn, postedOn)` (for example, late joiners or delayed billing), the preview and issue shall use `max(issuedOn, postedOn)`, or a later `dueOn` the treasurer chooses, on or before the school year end; the preview shows that date before anything is issued. A chosen date before `max(issuedOn, postedOn)` is refused with `fee-due-too-early`. When a pupil transfers or graduates, the system shall leave existing invoices in the originating unit and exclude the pupil from occurrences for which they lack active placement.
 
 ### Counter, corrections and receipts
@@ -131,7 +131,7 @@ payment receipts.
 
 ## Quality Requirements
 
-- NFR-001: On the v0.3.0 staging baseline with 1,000 billed pupils and 12 monthly periods, each <= 200-row bill-run chunk transaction and preview shall complete in at most 5 seconds at p95 (with a 1,000-pupil 5-chunk run finishing within 30 seconds at p95), single-pupil counter recording (up to 12 allocations) and multi-pupil session recording (up to 6 pupils / 24 allocations) shall complete in at most 2 seconds at p95, and month-end summary reads in at most 2 seconds at p95, with 10 concurrent desk sessions (draft budget set by this spec).
+- NFR-001: On the v0.3.0 staging baseline with 1,000 billed pupils and 12 monthly periods, each <= 200-row bill-run chunk transaction and preview shall complete in at most 5 seconds at p95 (with a 1,000-pupil run finishing within 30 seconds at p95), single-pupil counter recording (up to 12 allocations) and multi-pupil session recording (up to 6 pupils / 24 allocations) shall complete in at most 2 seconds at p95, and month-end summary reads in at most 2 seconds at p95, with 10 concurrent desk sessions (draft budget set by this spec).
 - NFR-002: A receipt PDF read shall render in under 2 seconds at p95 for a receipt with 12 allocations on the staging baseline. Web critical paths shall meet WCAG 2.2 AA at 360 CSS pixels and at 200% zoom (roadmap cross-cutting track).
 - NFR-003: Every money command and every bill-run chunk either commits journal, domain evidence and audit together or commits none. Across 1,000 synthetic replay and interleaving trials (including sibling sessions and chunk resumes), duplicate money or negative outstanding totals shall be zero (draft budget set by this spec).
 
@@ -285,7 +285,7 @@ the bank against a slip. The two streams never share an account with savings or 
   accepted once per bank account.
 
 Limit of the blind count: a treasurer may read payments, so they can still add up a teller's receipts. The count screen
-hides the amount; it does not make it unknowable. The fee safe is not yet part of the day close in 0012.
+hides the amount; it does not make it unknowable. The day close in 0012 counts the fee and contribution money in the safe apart from savings.
 
 ### Schemas
 
@@ -706,9 +706,10 @@ components:
           {
             type: array,
             minItems: 0,
-            maxItems: 200,
+            maxItems: 2000,
             items: { $ref: "#/components/schemas/FeeBillPreviewRow" },
           }
+        openRun: { $ref: "#/components/schemas/FeeBillRun" }
     FeeBillRun:
       type: object
       additionalProperties: false
@@ -744,7 +745,7 @@ components:
           {
             type: array,
             minItems: 0,
-            maxItems: 200,
+            maxItems: 2000,
             uniqueItems: true,
             items: { $ref: "#/components/schemas/FeeID" },
           }
@@ -864,11 +865,31 @@ components:
             maxItems: 200,
             items: { $ref: "#/components/schemas/FeeOpeningArrearRowInput" },
           }
+    FeeOpeningBatchRow:
+      type: object
+      additionalProperties: false
+      required: [underlyingKind, label, legacyReference, originalDueOn, amount]
+      properties:
+        studentDisplay: { type: string, minLength: 1, maxLength: 200 }
+        underlyingKind:
+          { type: string, maxLength: 12, enum: [spp, admission, reenrolment, activity] }
+        label: { type: string, minLength: 1, maxLength: 200 }
+        legacyReference: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$" }
+        originalDueOn: { $ref: "#/components/schemas/FeeDate" }
+        amount: { type: integer, format: int64, minimum: 1, maximum: 100000000 }
     FeeOpeningBatch:
       type: object
       additionalProperties: false
-      required: [id, cutoffOn, evidenceReference, rowCount, totalAmount, status, version, createdAt]
+      required:
+        [id, cutoffOn, evidenceReference, rows, rowCount, totalAmount, status, version, createdAt]
       properties:
+        rows:
+          {
+            type: array,
+            minItems: 0,
+            maxItems: 200,
+            items: { $ref: "#/components/schemas/FeeOpeningBatchRow" },
+          }
         id: { $ref: "#/components/schemas/FeeID" }
         cutoffOn: { $ref: "#/components/schemas/FeeDate" }
         evidenceReference: { $ref: "#/components/schemas/FeeReference" }
@@ -2066,8 +2087,8 @@ result expiry belong to 0008.
 Each night in Asia/Jakarta, run a repeatable-read scoped check through the last complete day. Compare posted
 invoice net, credits, allocation originals, reversals and confirmed applied refunds with the receivable journals, and verify that every
 confirmed collection has a unique receipt whose total matches the journal. Compare custody by stream against the
-applicable count and verified bank proof when present. Persist reconciled-through and mismatch state. Use the last result only if its through-day equals the requested as-of day. Reconciliation is unit-wide even when the report has a year filter. The reminder job claims a unique recipient/day summary and
-does not repeat `enqueue` if the claim committed. Include invoices that became overdue since the last completed
+applicable count and verified bank proof when present. Persist reconciled-through and mismatch state. A matching result covers only its own through-day, so a report for a later day stays `pending` and names the last matched day in `reconciledThrough`. A mismatch stands for every later day until a later check matches. The job reads amounts, dates and links on the reconcile login, never names, notes or receipt snapshots. Reconciliation is unit-wide even when the report has a year filter. The reminder job claims a unique recipient/day summary and
+does not repeat it if the claim committed. The claim and the `finance.fees_overdue` event commit in one transaction; notify (0015) delivers it in-app only, to treasurers holding `finance.fee_aging.read`. The event carries a count, never a pupil or an amount. Include invoices that became overdue since the last completed
 reminder day and are still unpaid. If a worker was unavailable, the next run coalesces outstanding days into one
 summary per recipient. The guardian reminder appears alongside the bill on access with no independent delivery
 credential.
@@ -2278,7 +2299,7 @@ Given a private unit onboarding in January 2027 with valid SPP fee authority and
 
 Covers: FR-007, FR-008, FR-009, BR-001, NFR-001, NFR-003, UX-005
 
-Given 1,000 active pupils (including 10 already billed and 5 ineligible), When the treasurer previews `scopeMode: plan_eligible` and issues the run, Then skipped rows do not block issuance, one logical `fee_bill_run` executes five `<= 200`-pupil atomic chunks and reports progress through completion with 985 invoices and zero duplicates. When a transient error interrupts chunk 3, Then chunks 1–2 remain committed, the run pauses, a second concurrent run for the same plan and month is refused with `bill-run-active`, and `resumeFeeBillRun` commits chunks 3–5 cleanly with exact final totals.
+Given 1,000 active pupils (including 10 already billed and 5 ineligible), When the treasurer previews `scopeMode: plan_eligible` and issues the run, Then skipped rows do not block issuance, one logical `fee_bill_run` executes `<= 200`-pupil atomic chunks and reports progress through completion with 985 invoices and zero duplicates. When a transient error interrupts chunk 3, Then chunks 1–2 remain committed, the run pauses, a second concurrent run for the same plan and month is refused with `bill-run-active`, and `resumeFeeBillRun` commits chunks 3–5 cleanly with exact final totals.
 
 ### AC-032: C6 money and C2 validation: single-pupil early issuance and pupil exit
 
@@ -2353,6 +2374,7 @@ new approvals without erasing posted or pending verified refund evidence.
 
 ## Changes
 
+- 2026-12-24: The opening-arrears form reads its rows from an Excel or CSV file as well (FR-026). The browser matches pupils by exact NIS, checks the name when the file has one, names every wrong row and adds nothing until all rows are right; preview, proposal and the principal's decision are unchanged (reason: a school that moves mid-year has its unpaid bills in a spreadsheet).
 - 2026-12-23: Clarified per-pupil journals and independent decisions, protected count secrecy across derived reads, bound retries to the original command, prevented reallocation gaps and double billing, and specified the three activation refusals.
 
 - 2026-12-05: Drafted EP-26 plans, relief, invoice issue, counter collection, aging and guardian proof.
@@ -2372,3 +2394,9 @@ new approvals without erasing posted or pending verified refund evidence.
 - 2026-12-24: Billing a pupil needs a current `fee_administration` consent from a guardian with verified authority (0009). This is the strictest reading. Whether another legal basis applies waits for Fariz.
 - 2026-12-24: A bill's title names its period (`SPP Desember 2026`, `Uang pangkal, cicilan 3`) (reason: every month shared the plan's title, so a family could not tell bills or receipt lines apart).
 - 2026-12-24: A bill whose scheduled due date has passed takes the earliest day it can be posted when the treasurer chooses none, and a chosen date before that day has its own error (reason: after the day's cash is closed, bills post on the next open day and the form's date of today was refused without saying why).
+- 2026-12-24: The arrears report names the last matched day, and an unresolved mismatch carries over to later days (reason: a report for today could never be matched, so it always warned, and yesterday's mismatch disappeared behind that warning).
+- 2026-12-24: The treasurer's reminder goes through an event instead of a direct call to notify (reason: finance does not depend on notify, and the outbox already retries).
+- 2026-12-24: The billing screen drives a bill run chunk by chunk through `resumeFeeBillRun`, and a preview names the unfinished run in `openRun` (reason: no background worker is needed, a stopped run is found again from the same screen, and a retry with the same key never bills twice).
+- 2026-12-24: Opening arrears can be previewed, proposed, listed and decided once a unit's authority record approves opening books; without it they stay refused with `custody-unavailable`. `schoolYearId` names a school year the pupil is placed in at Cendekia, usually the current one, because older years are not in the system. A batch lists its debts, so the principal sees each pupil and amount before deciding.
+- 2026-12-24: A chunk now holds 50 pupils, within the `<= 200` limit, so it holds the fee income account only briefly. The
+  chunk count is no longer fixed in NFR-001 and AC-031. Awaiting Fariz's review.

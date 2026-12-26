@@ -173,9 +173,11 @@
   "shell_scope_all_classes": "Semua kelas",
   "shell_scope_class": "Kelas {name}",
   "shell_search": "Cari",
-  "shell_search_label": "Cari halaman",
-  "shell_search_placeholder": "Cari halaman atau perintah…",
-  "shell_search_empty": "Tidak ada halaman yang cocok.",
+  "shell_search_label": "Cari halaman, murid, wali, atau pegawai",
+  "shell_search_placeholder": "Cari halaman, murid, wali, pegawai…",
+  "shell_search_empty": "Tidak ada yang cocok.",
+  "shell_search_people_busy": "Mencari orang",
+  "shell_search_people_failed": "Data orang belum bisa dicari. Coba lagi sebentar.",
   "shell_search_pages": "Halaman",
   "shell_account": "Akun",
   "shell_account_settings": "Pengaturan akun",
@@ -1845,6 +1847,8 @@
   "ann_empty_hint": "Tulis pengumuman pertama untuk guru, staf, atau wali murid.",
   "ann_empty_draft": "Tidak ada draf",
   "ann_empty_withdrawn": "Tidak ada pengumuman yang ditarik",
+  "ann_latest_all": "Lihat semua",
+  "ann_latest_failed": "Pengumuman belum bisa dimuat. Muat ulang halaman ini.",
   "ann_more": "Tampilkan lebih banyak",
   "ann_pick_unit": "Pilih satu sekolah untuk membaca pengumumannya.",
   "ann_publish": "Terbitkan",
@@ -1948,5 +1952,8 @@
   "tt_print_one": "Jadwal {name}",
   "tt_print_all": "Semua rombel ({count} lembar)",
   "tt_print_title": "Jadwal Pelajaran {name}",
-  "tt_print_year": "Tahun ajaran {year}"
+  "tt_print_year": "Tahun ajaran {year}",
+  "waiting_to_count": "{count} perlu dihitung",
+  "waiting_elsewhere": "Menunggu Anda",
+  "waiting_elsewhere_failed": "Daftar yang menunggu Anda belum bisa dimuat. Muat ulang halaman ini."
 }

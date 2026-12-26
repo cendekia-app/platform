@@ -30,7 +30,9 @@ const dayCloseSelect = `SELECT c.id,c.business_date,c.status,c.opening_amount,c.
  c.journal_mark,c.count_attempts,coalesce(c.note,''),coalesce(c.report_number,''),c.staff_custody,c.created_by,c.created_at,
  c.locked_by,c.locked_at,c.version,
  (SELECT coalesce(jsonb_agg(DISTINCT n.counted_by),'[]'::jsonb) FROM day_close_count n WHERE n.day_close_id=c.id AND n.attempt>1),
- (SELECT n.denominations FROM day_close_count n WHERE n.day_close_id=c.id ORDER BY n.attempt DESC LIMIT 1)
+ (SELECT n.denominations FROM day_close_count n WHERE n.day_close_id=c.id ORDER BY n.attempt DESC LIMIT 1),
+ (SELECT jsonb_agg(jsonb_build_object('Stream',s.stream,'Opening',s.opening_amount,'Expected',s.expected_amount,'Counted',s.counted_amount) ORDER BY s.stream DESC)
+  FROM day_close_stream s WHERE s.day_close_id=c.id AND s.attempt=c.count_attempts)
  FROM day_close c WHERE `
 
 type storedLine struct {
@@ -52,10 +54,10 @@ type storedCustody struct {
 
 func scanDayClose(row pgx.Row) (domain.DayClose, error) {
 	var d domain.DayClose
-	var lines, custody, counts []byte
+	var lines, custody, counts, streams []byte
 	var lockedBy *value.ID
 	err := row.Scan(&d.ID, &d.Date, &d.Status, &d.Opening, &d.Expected, &d.Counted, &lines, &d.Mark, &d.Attempts, &d.Note, &d.Report,
-		&custody, &d.CreatedBy, &d.Created, &lockedBy, &d.Locked, &d.Version, &d.Recounters, &counts)
+		&custody, &d.CreatedBy, &d.Created, &lockedBy, &d.Locked, &d.Version, &d.Recounters, &counts, &streams)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, domain.ErrCashMissing
 	}
@@ -77,13 +79,16 @@ func scanDayClose(row pgx.Row) (domain.DayClose, error) {
 	for _, part := range []struct {
 		raw []byte
 		to  any
-	}{{lines, &sl}, {counts, &sc}, {custody, &cu}} {
+	}{{lines, &sl}, {counts, &sc}, {custody, &cu}, {streams, &d.Streams}} {
 		if len(part.raw) == 0 {
 			continue
 		}
 		if err = json.Unmarshal(part.raw, part.to); err != nil {
 			return d, fmt.Errorf("decode day close: %w", err)
 		}
+	}
+	if err = exactStreams(d.Streams); err != nil {
+		return d, err
 	}
 	for _, l := range sl {
 		if _, err := ledger.ExactSum(0, l.Amount); err != nil {
@@ -187,7 +192,16 @@ func (s CashStore) BusinessDay(ctx context.Context) (domain.BusinessDay, error) 
 			return fmt.Errorf("find oldest unlocked date: %w", err)
 		}
 		out.OldestUnlocked = oldest
-		return nil
+		// After today is locked, money already posts to a later day.
+		through := out.Today
+		if out.Posting.After(through) {
+			through = out.Posting
+		}
+		streams, err := safeStreams(ctx, tx, through)
+		for _, s := range streams {
+			out.Streams = append(out.Streams, s.Stream)
+		}
+		return err
 	})
 	return out, err
 }
@@ -328,6 +342,9 @@ func (x *cashTx) openClose(ctx context.Context, c application.DayCloseCommand) (
 	if d.Opening, d.Expected, d.Lines, d.Mark, err = x.safeMovements(ctx, c.Date); err != nil {
 		return d, err
 	}
+	if err = x.countStreams(ctx, &d, c.Streams); err != nil {
+		return d, err
+	}
 	lines, err := json.Marshal(d.Lines)
 	if err != nil {
 		return d, fmt.Errorf("encode lines: %w", err)
@@ -359,7 +376,7 @@ func (x *cashTx) appendCount(ctx context.Context, d domain.DayClose, counts []do
 		value.NewID(), d.ID, d.Attempts, raw, d.Counted, x.actor.Staff, x.store.Repo.clock.Now()); err != nil {
 		return fmt.Errorf("record count: %w", err)
 	}
-	return nil
+	return x.appendStreams(ctx, d)
 }
 
 func (x *cashTx) recount(ctx context.Context, c application.DayCloseCommand) (domain.DayClose, error) {
@@ -377,6 +394,9 @@ func (x *cashTx) recount(ctx context.Context, c application.DayCloseCommand) (do
 		return d, err
 	}
 	if d.Opening, d.Expected, d.Lines, d.Mark, err = x.safeMovements(ctx, d.Date); err != nil {
+		return d, err
+	}
+	if err = x.countStreams(ctx, &d, c.Streams); err != nil {
 		return d, err
 	}
 	d.Attempts++

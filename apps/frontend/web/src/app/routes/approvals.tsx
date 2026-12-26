@@ -5,6 +5,8 @@ import { ApprovalsPage, type ApprovalKind } from "~/features/approvals";
 import { useCanDecide } from "~/features/shell";
 import { useActiveUnit } from "~/hooks";
 
+import { Waiting } from "./-waiting";
+
 function ApprovalsRoute() {
   const [unit] = useActiveUnit();
   const payment = useCanDecide("/savings/purpose-payments", "finance.purpose_payment.approve");
@@ -23,6 +25,7 @@ function ApprovalsRoute() {
       key={unit}
       unit={unit ?? null}
       kinds={kinds}
+      elsewhere={unit && <Waiting unit={unit} />}
       canDecidePolicies={useCanDecide("/configuration/policies", "setting.policy.approve")}
     />
   );

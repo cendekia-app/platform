@@ -192,6 +192,8 @@ func (f *feeTx) dispatchBilling(ctx context.Context) (any, error) {
 		return f.preview(ctx, f.c.Input.(a.FeeBillSelection))
 	case "issueFeeBillRun":
 		return f.issue(ctx, f.c.Input.(a.FeeBillIssue))
+	case "resumeFeeBillRun":
+		return f.resume(ctx, f.c.Input.(a.FeeBillRunResume))
 	case "issueEarlyFeeInvoices":
 		return f.early(ctx, f.c.Input.(a.FeeEarlyIssueCreate))
 	case "getFeeBillRun":
@@ -203,6 +205,8 @@ func (f *feeTx) dispatchBilling(ctx context.Context) (any, error) {
 		return f.listPlans(ctx)
 	case "createFeePlan", "updateFeePlan", "publishFeePlan", "archiveFeePlan":
 		return f.plan(ctx)
+	case "previewOpeningArrears", "proposeOpeningArrears", "listOpeningArrearBatches", "decideOpeningArrears":
+		return f.opening(ctx)
 	case "proposeFeeRelief", "decideFeeRelief", "proposeFeeReliefRevocation", "decideFeeReliefRevocation":
 		return f.relief(ctx)
 	}

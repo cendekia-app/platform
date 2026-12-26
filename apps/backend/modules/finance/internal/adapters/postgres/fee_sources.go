@@ -76,25 +76,37 @@ func (s FeeSources) Year(ctx context.Context, tx pgx.Tx, id value.ID) (a.FeeYear
 
 // Child reads where a pupil stands on a day and whether their data may be used for billing.
 func (s FeeSources) Child(ctx context.Context, tx pgx.Tx, student, year value.ID, on value.Date) (FeePupil, error) {
-	if s.Roster == nil || s.Consent == nil {
-		return FeePupil{}, a.FeeDependency
-	}
-	p, err := s.Roster.FeePlacement(ctx, tx, year, student, on)
-	if errors.Is(err, roster.ErrNotFound) {
-		return FeePupil{}, a.FeeNotFound
-	}
+	found, err := s.Children(ctx, tx, []value.ID{student}, year, on)
 	if err != nil {
 		return FeePupil{}, err
 	}
-	out := FeePupil{
-		Grade: p.GradeLevelID, AdmissionYear: p.AdmissionYearID, Active: p.Active, EnrolledOn: p.EnrolledOn, Revision: p.Revision,
-		FirstAdmission: p.Admission == "first_admission", AdmissionUnknown: p.Admission == "unknown",
+	out, ok := found[student]
+	if !ok {
+		return out, a.FeeNotFound
 	}
-	err = s.Consent.CheckChildProcessing(ctx, tx, student, feePurpose)
-	if err != nil && !errors.Is(err, privacy.ErrChildProcessingRefused) {
-		return FeePupil{}, err
+	return out, nil
+}
+
+// Children answers Child for many pupils in a fixed number of trips. A pupil the year does not know is left out.
+func (s FeeSources) Children(ctx context.Context, tx pgx.Tx, students []value.ID, year value.ID, on value.Date) (map[value.ID]FeePupil, error) {
+	if s.Roster == nil || s.Consent == nil {
+		return nil, a.FeeDependency
 	}
-	out.Permitted = err == nil
+	placements, err := s.Roster.FeePlacements(ctx, tx, year, students, on)
+	if err != nil {
+		return nil, err
+	}
+	permitted, err := s.Consent.CheckChildrenProcessing(ctx, tx, students, feePurpose)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[value.ID]FeePupil, len(placements))
+	for id, p := range placements {
+		out[id] = FeePupil{
+			Grade: p.GradeLevelID, AdmissionYear: p.AdmissionYearID, Active: p.Active, EnrolledOn: p.EnrolledOn, Revision: p.Revision,
+			FirstAdmission: p.Admission == "first_admission", AdmissionUnknown: p.Admission == "unknown", Permitted: permitted[id],
+		}
+	}
 	return out, nil
 }
 
@@ -133,12 +145,13 @@ func (s FeeSources) BillingNames(ctx context.Context, tx pgx.Tx, ids []value.ID)
 	if err != nil {
 		return nil, err
 	}
+	permitted, err := s.Consent.CheckChildrenProcessing(ctx, tx, ids, feePurpose)
+	if err != nil {
+		return nil, err
+	}
 	for id := range names {
-		err = s.Consent.CheckChildProcessing(ctx, tx, id, feePurpose)
-		if errors.Is(err, privacy.ErrChildProcessingRefused) {
+		if !permitted[id] {
 			delete(names, id)
-		} else if err != nil {
-			return nil, err
 		}
 	}
 	return names, nil

@@ -113,6 +113,7 @@ type DayClose struct {
 	Opening, Expected, Counted value.Rupiah
 	Lines                      []CloseLine
 	Denominations              []DenominationCount
+	Streams                    []StreamClose
 	Attempts, Version          int32
 	Note, Report               string
 	Created                    time.Time
@@ -138,7 +139,8 @@ func (d DayClose) CheckLock(note string) error {
 	if d.Status != "counted" {
 		return ErrDayClosed
 	}
-	if (d.Blind || d.Difference() != 0) && len([]rune(note)) < 10 {
+	differs := d.Difference() != 0 || slices.ContainsFunc(d.Streams, func(s StreamClose) bool { return s.Difference() != 0 })
+	if (d.Blind || differs) && len([]rune(note)) < 10 {
 		return ErrNoteRequired
 	}
 	return nil
@@ -149,6 +151,8 @@ type BusinessDay struct {
 	Today, Posting value.Date
 	TodayLocked    bool
 	OldestUnlocked *value.Date
+	// Streams are the kinds of money besides savings the safe has held.
+	Streams []string
 }
 
 // DefaultSchoolWeek is Monday to Saturday, the default of finance.school_week.

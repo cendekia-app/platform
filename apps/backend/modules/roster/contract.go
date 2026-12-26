@@ -96,6 +96,8 @@ type (
 // matches the roster it was issued from. A year or student outside the unit is ErrNotFound.
 type FeeRoster interface {
 	FeeYear(ctx context.Context, tx pgx.Tx, year SchoolYearID) (FeeYear, error)
+	// FeePlacements answers FeePlacement for many students at once. A student the year does not know is left out.
+	FeePlacements(ctx context.Context, tx pgx.Tx, year SchoolYearID, students []people.StudentID, on value.Date) (map[people.StudentID]FeePlacement, error)
 	FeePlacement(ctx context.Context, tx pgx.Tx, year SchoolYearID, student people.StudentID, on value.Date) (FeePlacement, error)
 	// FeeCandidates lists students placed at any time that year, by ID; no classes means all of them.
 	FeeCandidates(ctx context.Context, tx pgx.Tx, year SchoolYearID, classes []ClassGroupID, limit int32) ([]people.StudentID, error)

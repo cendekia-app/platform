@@ -20,14 +20,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { errorMessage, FormError } from "~/api/errors";
+import { errorMessage, FormError, isClientError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
 import { CheckList } from "~/components/forms/check-list";
 import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 
-import { activePlans, classGroups, issueRun, previewRun, resumeRun } from "../hooks/fees-api";
+import { activePlans, classGroups, issueRun, previewRun } from "../hooks/fees-api";
 import { currentPeriod, dayText, dueOf, periodsOf, periodText } from "../model/periods";
 
 type Choice = {
@@ -42,10 +42,11 @@ function choose(plan: FeePlan, today: string, period = currentPeriod(plan, today
   return { plan, period, classes: undefined, dueOn: undefined };
 }
 
-/** The steps the server takes: check who is billed, issue the bills, and go on when issuing stopped halfway. */
+/** The steps the server takes: check who is billed, then issue the bills; trying again goes on where issuing stopped. */
 function useBillRun(unit: string, onIssued: () => void) {
   const [checked, setChecked] = useState<Checked>();
   const [run, setRun] = useState<FeeBillRun>();
+  const [refused, setRefused] = useState<string>();
   const check = useCommand<Choice, Checked>({
     send: async (key, { plan, period, classes, dueOn }) => {
       if (classes?.length === 0) throw new FormError(m.fee_run_classes_pick());
@@ -58,31 +59,43 @@ function useBillRun(unit: string, onIssued: () => void) {
       });
       return { choice: { plan, period, classes, dueOn }, preview };
     },
-    done: setChecked,
+    done: (next) => {
+      issue.changed();
+      setRefused(undefined);
+      setChecked(next);
+    },
   });
   const issue = useCommand<Checked, FeeBillRun>({
     send: (key, { choice: { plan, period }, preview }) =>
-      issueRun(unit, key, {
-        feePlanId: plan.id,
-        occurrence: period,
-        previewId: preview.previewId,
-        previewDigest: preview.previewDigest,
-      }),
+      issueRun(
+        unit,
+        key,
+        {
+          feePlanId: plan.id,
+          occurrence: period,
+          previewId: preview.previewId,
+          previewDigest: preview.previewDigest,
+        },
+        preview,
+        setRun,
+      ).catch(stopped),
     done: settle,
   });
-  const resume = useCommand<FeeBillRun, FeeBillRun>({
-    send: (key, stopped) => resumeRun(unit, key, stopped),
-    done: settle,
-  });
-  function settle(result: FeeBillRun) {
-    if (result.status !== "completed") {
-      setRun(result);
-      return;
+  // A refusal means something changed since the review, so the treasurer reviews what is left. Without an answer the run
+  // stays on screen, and trying again picks it up where it stopped.
+  function stopped(error: unknown): never {
+    if (isClientError(error)) {
+      setRun(undefined);
+      setChecked(undefined);
+      setRefused(errorMessage(error));
     }
+    throw error;
+  }
+  function settle(result: FeeBillRun) {
     toast.success(m.fee_run_done({ count: result.issuedCount }));
     onIssued();
   }
-  return { checked, setChecked, run, check, issue, resume };
+  return { checked, setChecked, run, check, issue, refused };
 }
 
 /** Bills a whole period in two steps: choose, then see who will and will not be billed before anything is issued. */
@@ -97,7 +110,7 @@ export function IssueSheet({
 }) {
   const [today] = useState(() => formatIsoDate(new Date()));
   const [choice, setChoice] = useState<Choice>();
-  const { checked, setChecked, run, check, issue, resume } = useBillRun(unit, onIssued);
+  const { checked, setChecked, run, check, issue, refused } = useBillRun(unit, onIssued);
   const query = useQuery({
     queryKey: ["fees", unit, "active-plans"],
     queryFn: () => activePlans(unit),
@@ -105,7 +118,7 @@ export function IssueSheet({
   });
   const first = query.data?.[0];
   const now = choice ?? (first && choose(first, today));
-  const busy = check.busy || issue.busy || resume.busy;
+  const busy = check.busy || issue.busy;
   const set = (patch: Partial<Choice>) => {
     if (!now) return;
     check.changed();
@@ -119,7 +132,7 @@ export function IssueSheet({
         </SheetHeader>
         <SheetBody>
           {run ? (
-            <Paused run={run} failure={resume.failure} />
+            <Running run={run} busy={busy} failure={issue.failure} />
           ) : checked ? (
             <Preview {...checked} failure={issue.failure} />
           ) : (
@@ -146,7 +159,7 @@ export function IssueSheet({
                         setChoice(choose(plan, today));
                       }}
                     />
-                    <Failure text={check.failure} />
+                    <Failure text={check.failure ?? refused} />
                   </fieldset>
                 )
               }
@@ -158,8 +171,8 @@ export function IssueSheet({
             <Button
               className="sm:ml-auto"
               variant="primary"
-              loading={resume.busy}
-              onClick={() => resume.run(run)}
+              loading={busy}
+              onClick={() => checked && issue.run(checked)}
             >
               {m.fee_run_resume()}
             </Button>
@@ -178,11 +191,15 @@ export function IssueSheet({
               <Button
                 className="sm:ml-auto"
                 variant="primary"
-                disabled={!checked.preview.totalEligibleCount}
+                disabled={!checked.preview.totalEligibleCount && !checked.preview.openRun}
                 loading={issue.busy}
                 onClick={() => issue.run(checked)}
               >
-                {m.fee_run_submit({ count: checked.preview.totalEligibleCount })}
+                {checked.preview.totalEligibleCount
+                  ? m.fee_run_submit({ count: checked.preview.totalEligibleCount })
+                  : checked.preview.openRun
+                    ? m.fee_run_close()
+                    : m.fee_run_submit({ count: 0 })}
               </Button>
             </>
           ) : (
@@ -304,6 +321,15 @@ function Preview({ choice, preview, failure }: Checked & { failure: string | und
   ].filter(({ count }) => count > 0);
   return (
     <div className="flex flex-col gap-5">
+      {preview.openRun && (
+        <Notice
+          tone="info"
+          title={m.fee_run_open({
+            done: preview.openRun.issuedCount,
+            total: preview.openRun.totalEligibleCount,
+          })}
+        />
+      )}
       <div className="flex flex-col gap-1 rounded-lg bg-subtle p-4">
         <span className="text-sm text-muted-foreground">
           {choice.plan.title}
@@ -360,18 +386,27 @@ function Preview({ choice, preview, failure }: Checked & { failure: string | und
   );
 }
 
-function Paused({ run, failure }: { run: FeeBillRun; failure: string | undefined }) {
+function Running({
+  run,
+  busy,
+  failure,
+}: {
+  run: FeeBillRun;
+  busy: boolean;
+  failure: string | undefined;
+}) {
   const label = m.fee_run_working({ done: run.issuedCount, total: run.totalEligibleCount });
   return (
     <div className="flex flex-col gap-4">
-      <Notice tone="warning" title={m.fee_run_paused()} />
-      <p aria-live="polite" className="text-sm font-medium">
+      {!busy && <Notice tone="warning" title={m.fee_run_paused()} />}
+      <p aria-live="polite" className="text-sm font-medium tabular">
         {label}
       </p>
       <Progress
         aria-label={label}
         value={(run.issuedCount / Math.max(run.totalEligibleCount, 1)) * 100}
       />
+      {busy && <p className="text-sm text-muted-foreground">{m.fee_run_keep_open()}</p>}
       <Failure text={failure} />
     </div>
   );
