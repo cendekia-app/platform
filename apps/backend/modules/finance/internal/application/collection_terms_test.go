@@ -1,10 +1,13 @@
-package domain
+package application
 
 import (
-	"github.com/cendekia-app/platform/apps/backend/kernel/value"
-	"pgregory.net/rapid"
 	"testing"
 	"time"
+
+	"pgregory.net/rapid"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 func TestCollectionTerms(t *testing.T) {
@@ -19,7 +22,7 @@ func TestCollectionTerms(t *testing.T) {
 		{"blocked", "va", 50, 50, 0, "unavailable"}, {"again", "va", 20, 50, 0, "duplicate"}, {"paid", "va", 10, 0, 0, "settled"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			terms := CollectionTerms{Channel: c.channel, Quoted: 50, Balance: c.balance, Received: c.amount, Expires: at.Add(time.Hour), PaidAt: at, Permitted: c.name != "blocked", Claimed: c.name == "again"}
+			terms := domain.CollectionTerms{Channel: c.channel, Quoted: 50, Balance: c.balance, Received: c.amount, Expires: at.Add(time.Hour), PaidAt: at, Permitted: c.name != "blocked", Claimed: c.name == "again"}
 			if c.name == "expired" {
 				terms.PaidAt = terms.Expires
 			}
@@ -30,7 +33,7 @@ func TestCollectionTerms(t *testing.T) {
 	}
 	rapid.Check(t, func(t *rapid.T) {
 		money := func(label string) value.Rupiah { return value.Rupiah(rapid.Int64Range(1, 100000000).Draw(t, label)) }
-		terms := CollectionTerms{Channel: "va", Quoted: money("quoted"), Balance: money("balance"), Received: money("received"), Expires: at.Add(time.Hour), PaidAt: at, Permitted: true}
+		terms := domain.CollectionTerms{Channel: "va", Quoted: money("quoted"), Balance: money("balance"), Received: money("received"), Expires: at.Add(time.Hour), PaidAt: at, Permitted: true}
 		applied, _ := terms.Apply()
 		held := terms.Received - applied
 		if held < 0 || applied <= 0 || applied > terms.Balance || applied > terms.Quoted || applied+held != terms.Received || held > 0 && applied != min(terms.Balance, terms.Quoted) {

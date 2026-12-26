@@ -7,12 +7,16 @@ const side = 25
 type symbol [side][side]bool
 
 func cardWords(code string) [44]byte {
-	var words [44]byte
-	// Byte mode (0100), length 31, then data and a four-bit terminator.
-	words[0], words[1] = 0x41, 0xf0
 	var payload [31]byte
 	copy(payload[:], "CDK1:")
 	copy(payload[5:], code)
+	return symbolWords(payload)
+}
+
+func symbolWords(payload [31]byte) [44]byte {
+	var words [44]byte
+	// Byte mode (0100), length 31, then data and a four-bit terminator.
+	words[0], words[1] = 0x41, 0xf0
 	for i, c := range payload {
 		words[i+1] |= c >> 4
 		words[i+2] = c << 4
@@ -49,6 +53,10 @@ func qrProduct(x, y byte) byte {
 }
 
 func cardSymbol(code string) symbol {
+	return makeSymbol(cardWords(code))
+}
+
+func makeSymbol(words [44]byte) symbol {
 	var dark, reserved symbol
 	set := func(x, y int, on bool) {
 		if x >= 0 && y >= 0 && x < side && y < side {
@@ -61,7 +69,7 @@ func cardSymbol(code string) symbol {
 	}
 	drawMarkers(set)
 	drawFormat(set)
-	fillSymbol(&dark, &reserved, cardWords(code))
+	fillSymbol(&dark, &reserved, words)
 	return dark
 }
 
