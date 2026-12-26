@@ -70,8 +70,9 @@ components:
           format: date-time
           type: string
         role:
-          maxLength: 50
-          pattern: ^[a-z_]+$
+          description: The role that allowed it. Several own roles that allow it together are separated by commas.
+          maxLength: 80
+          pattern: ^[a-z_,]+$
           type: string
         seq:
           format: int64
@@ -369,8 +370,9 @@ components:
             - support
           type: string
         role:
-          maxLength: 50
-          pattern: ^[a-z_]+$
+          description: The role that allowed it. Several own roles that allow it together are separated by commas.
+          maxLength: 80
+          pattern: ^[a-z_,]+$
           type: string
         sourceIp:
           maxLength: 45

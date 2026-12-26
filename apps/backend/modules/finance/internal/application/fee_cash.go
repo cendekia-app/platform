@@ -13,6 +13,8 @@ const (
 	FeeHandoverOpen FeeError = "fee-handover-open"
 	// FeeCashEmpty refuses a handover from a desk that holds nothing.
 	FeeCashEmpty FeeError = "fee-cash-empty"
+	// FeeCreditLeavesMoney means the pupil would owe less than the corrected payment that still has to be recorded again.
+	FeeCreditLeavesMoney FeeError = "fee-credit-leaves-money"
 )
 
 // FeeCashPocket is where fee or contribution money is held.

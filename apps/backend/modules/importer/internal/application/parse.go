@@ -40,7 +40,7 @@ func parseCSV(b []byte, s sheet) ([]Row, error) {
 		return nil, ErrRead
 	}
 	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
-	header, _, _ := bytes.Cut(b, []byte("\n"))
+	header := firstRecord(b)
 	if len(b) == 0 || len(bytes.TrimSpace(header)) == 0 {
 		return nil, ErrSheet
 	}
@@ -53,7 +53,8 @@ func parseCSV(b []byte, s sheet) ([]Row, error) {
 		return nil, err
 	}
 	t := table{def: s}
-	for line := 1; ; line++ {
+	line, next, offset := 0, 1, int64(0)
+	for {
 		fields, err := rd.Read()
 		if errors.Is(err, io.EOF) {
 			break
@@ -61,7 +62,12 @@ func parseCSV(b []byte, s sheet) ([]Row, error) {
 		if err != nil {
 			return nil, ErrRead
 		}
-		if len(fields) > maxColumns || line > maxRows+1 {
+		// The reader skips empty lines. Count them, so a row keeps the number the spreadsheet shows.
+		start, _ := rd.FieldPos(0)
+		line += 1 + start - next
+		next += bytes.Count(b[offset:rd.InputOffset()], []byte("\n"))
+		offset = rd.InputOffset()
+		if len(fields) > maxColumns || line < 1 || line > maxRows+1 {
 			return nil, ErrLimit
 		}
 		cells := make([]cell, len(fields))
@@ -314,17 +320,19 @@ func (p parts) strings() ([]string, error) {
 	}
 	var b cellText
 	remaining := 8 << 20
-	inText := false
+	inText, hint := false, false // rPh holds how to pronounce the text, not the text
 	e := p.walk("xl/sharedStrings.xml", "sst", func(tok xml.Token) error {
 		switch v := tok.(type) {
 		case xml.StartElement:
-			inText = v.Name.Local == "t"
+			hint = hint || v.Name.Local == "rPh"
+			inText = v.Name.Local == "t" && !hint
 		case xml.CharData:
 			if inText {
 				b.appendText(v)
 			}
 		case xml.EndElement:
 			inText = false
+			hint = hint && v.Name.Local != "rPh"
 			if v.Name.Local == "si" {
 				remaining -= b.Len()
 				if remaining < 0 || len(out) >= (maxRows+1)*maxColumns {
@@ -347,6 +355,7 @@ type sheetReader struct {
 	typ                string
 	text               cellText
 	row, cell, textual bool
+	hint               bool
 }
 
 func (p parts) readSheet(part string, t *table, shared []string) error {
@@ -370,6 +379,8 @@ func (r *sheetReader) token(tok xml.Token) error {
 		switch v.Name.Local {
 		case "t", "v":
 			r.textual = false
+		case "rPh":
+			r.hint = false
 		case "c":
 			return r.finish()
 		case "row":
@@ -403,8 +414,10 @@ func (r *sheetReader) start(v xml.StartElement) error {
 			return ErrRead
 		}
 		r.cells[len(r.cells)-1].formula = true
+	case "rPh":
+		r.hint = true
 	case "t", "v":
-		r.textual = r.cell
+		r.textual = r.cell && !r.hint
 	}
 	return nil
 }
@@ -470,7 +483,9 @@ func (r *sheetReader) finish() error {
 		c.raw = r.shared[i]
 	case "", "n":
 		c.number = true
-	case "inlineStr", "str", "d":
+	case "d":
+		c.raw, _, _ = strings.Cut(c.raw, "T")
+	case "inlineStr", "str":
 	default:
 		return ErrRead
 	}
@@ -483,6 +498,24 @@ func badRoot(depth int, seen bool, v xml.StartElement, root string) bool {
 
 func outside(depth int, v xml.CharData) bool      { return depth == 0 && len(bytes.TrimSpace(v)) != 0 }
 func complete(e error, seen bool, depth int) bool { return errors.Is(e, io.EOF) && seen && depth == 0 }
+
+// firstRecord returns the header with its quoted fields blanked, so only real delimiters are left to count.
+func firstRecord(b []byte) []byte {
+	var out []byte
+	quoted := false
+	for _, c := range b {
+		switch {
+		case c == '"':
+			quoted = !quoted
+		case c == '\n' && !quoted:
+			return out
+		case quoted:
+			c = 'x'
+		}
+		out = append(out, c)
+	}
+	return out
+}
 
 // Bound the field count before encoding/csv allocates a slice for every field
 // in a record. Escaped quotes toggle twice. The CSV reader checks the grammar.

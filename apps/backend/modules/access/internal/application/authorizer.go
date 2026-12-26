@@ -47,6 +47,8 @@ func (a *Authorizer) Authorize(ctx context.Context, permission string) error {
 }
 
 // AuthorizeRole returns the role from the same decision used to admit a request.
+// Several own relations together answer as "teller,homeroom_teacher": which of
+// them matches depends on the row.
 func (a *Authorizer) AuthorizeRole(ctx context.Context, permission string) (string, error) {
 	h, err := a.hold(ctx, permission)
 	return h.role, err
@@ -116,7 +118,7 @@ func (a *Authorizer) holdFoundation(ctx context.Context, scope tenancy.Scope, su
 	}
 	var result holding
 	for _, unit := range scope.Units {
-		acc, err := a.access(ctx, subject, unit, true, true)
+		acc, err := a.access(ctx, subject, unit, true, !authz.NeedsFreshReads(ctx))
 		if err != nil {
 			return holding{}, err
 		}
@@ -137,9 +139,10 @@ func holdingOf(roles []domain.Role, permission string) (h holding, held bool) {
 		case domain.CellAll:
 			return holding{all: true, role: string(r)}, true
 		case domain.CellOwn:
-			if !held {
-				h.role = string(r)
+			if held {
+				h.role += ","
 			}
+			h.role += string(r)
 			held = true
 			h.relations = append(h.relations, domain.RelationOf(r, permission))
 		case domain.CellNone, domain.CellSupportRead, domain.CellSupportWrite, domain.CellConsole:

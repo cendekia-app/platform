@@ -181,19 +181,39 @@ func (w *writer) studentImport(ctx context.Context, r a.StudentRow, now time.Tim
 	if same || len(matches) > 0 {
 		o.Issues = append(o.Issues, warning("Nama Lengkap", "possible-duplicate", "Mungkin siswa ini sudah terdaftar dengan nama dan tanggal lahir yang sama."))
 	}
-	return o, w.reviewImport(ctx, student.ID, r, today)
+	_, e = w.reviewImport(ctx, student.ID, r, today)
+	return o, e
 }
 
-func (w *writer) reviewImport(ctx context.Context, id value.ID, r a.StudentRow, today value.Date) error {
-	if r.NIK == "" && r.NISN == "" && r.OriginSchoolNPSN == "" {
-		return nil
+// reviewImport keeps each new national identifier for review and names the ones it kept. A repeat of the last number adds nothing.
+func (w *writer) reviewImport(ctx context.Context, id value.ID, r a.StudentRow, today value.Date) ([]string, error) {
+	var ids a.Identifiers
+	var kept []string
+	for _, item := range []struct {
+		namespace, field, raw string
+		into                  **string
+	}{{"nisn", "nisn", r.NISN, &ids.NISN}, {"nik", "nik", r.NIK, &ids.NIK}, {"origin_npsn", "originNpsn", r.OriginSchoolNPSN, &ids.Origin}} {
+		if item.raw == "" {
+			continue
+		}
+		last, e := w.store.lastCandidate(ctx, w.tx, "student", id, item.namespace)
+		if e != nil {
+			return nil, e
+		}
+		if last != item.raw {
+			*item.into = &item.raw
+			kept = append(kept, item.field)
+		}
+	}
+	if len(kept) == 0 {
+		return nil, nil
 	}
 	by, e := value.ParseID(w.subject)
 	if e != nil {
-		return errors.New("missing import actor")
+		return nil, errors.New("missing import actor")
 	}
-	_, e = w.Review(ctx, id, a.Intake{By: by}, a.Identifiers{NISN: optionalImport(r.NISN), NIK: optionalImport(r.NIK), Origin: optionalImport(r.OriginSchoolNPSN)}, today)
-	return e
+	_, e = w.Review(ctx, id, a.Intake{By: by}, ids, today)
+	return kept, e
 }
 
 func (w *writer) updateImport(ctx context.Context, id value.ID, r a.StudentRow, today value.Date) (a.RowOutcome, error) {
@@ -219,7 +239,12 @@ func (w *writer) updateImport(ctx context.Context, id value.ID, r a.StudentRow, 
 	if r.NISN == s.NISN {
 		r.NISN = ""
 	}
-	return o, w.reviewImport(ctx, id, r, today)
+	kept, e := w.reviewImport(ctx, id, r, today)
+	if len(kept) > 0 {
+		o.Action = "updated"
+		o.ChangedFields = append(o.ChangedFields, kept...)
+	}
+	return o, e
 }
 
 func (s *StudentStore) ImportStaff(ctx context.Context, tx pgx.Tx, rows []a.StaffRow, _ time.Time) ([]a.RowOutcome, error) {
@@ -356,8 +381,10 @@ func (s *StudentStore) ImportGuardians(ctx context.Context, tx pgx.Tx, rows []a.
 	}
 	counts := map[value.ID]int{}
 	for i, r := range rows {
-		if r.StudentID == (value.ID{}) && r.StudentNIS != "" {
-			e := tx.QueryRow(ctx, `SELECT id FROM student WHERE nis=$1 AND status='active'`, r.StudentNIS).Scan(&rows[i].StudentID)
+		if r.StudentID == (value.ID{}) {
+			// Only a verified NISN stands in student.nisn. A pending one never finds a child.
+			e := tx.QueryRow(ctx, `SELECT id FROM student WHERE status='active' AND unit_id=tenancy.current_unit()
+ AND (nis=nullif($1,'') OR $1='' AND nisn=nullif($2,''))`, r.StudentNIS, r.StudentNISN).Scan(&rows[i].StudentID)
 			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 				return nil, fmt.Errorf("resolve guardian student: %w", e)
 			}
@@ -533,8 +560,8 @@ func (s *StudentStore) pendingNIK(ctx context.Context, tx pgx.Tx, subject, kind 
 		return nil
 	}
 	raw = strings.TrimSpace(raw)
-	same, err := s.submittedNIK(ctx, tx, kind, *o.RecordID, raw)
-	if err != nil || same {
+	last, err := s.lastCandidate(ctx, tx, kind, *o.RecordID, "nik")
+	if err != nil || last == raw {
 		return err
 	}
 	by, err := value.ParseID(subject)
@@ -559,33 +586,23 @@ func (s *StudentStore) pendingNIK(ctx context.Context, tx pgx.Tx, subject, kind 
 	return nil
 }
 
-// Compare only this person's unpurged evidence in the current school.
-// Candidate ciphertext is authenticated against its own record ID.
-func (s *StudentStore) submittedNIK(ctx context.Context, tx pgx.Tx, kind string, person value.ID, raw string) (bool, error) {
-	rows, err := tx.Query(ctx, `SELECT id,ciphertext,key_version FROM people.identifier_candidate
- WHERE unit_id=tenancy.current_unit() AND entity_kind=$1 AND entity_id=$2 AND namespace='nik'
- AND ciphertext IS NOT NULL ORDER BY version DESC`, kind, person)
+// lastCandidate returns the number this person last submitted to the current school, or "" when there is none to read.
+// The ciphertext is authenticated against its own record ID.
+func (s *StudentStore) lastCandidate(ctx context.Context, tx pgx.Tx, kind string, person value.ID, namespace string) (string, error) {
+	var id value.ID
+	var ciphertext []byte
+	var version *int16
+	err := tx.QueryRow(ctx, `SELECT id,ciphertext,key_version FROM people.identifier_candidate
+ WHERE unit_id=tenancy.current_unit() AND entity_kind=$1 AND entity_id=$2 AND namespace=$3
+ ORDER BY version DESC LIMIT 1`, kind, person, namespace).Scan(&id, &ciphertext, &version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
 	if err != nil {
-		return false, fmt.Errorf("list local identifier candidates: %w", err)
+		return "", fmt.Errorf("read last identifier candidate: %w", err)
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var id value.ID
-		var ciphertext []byte
-		var version int16
-		if err = rows.Scan(&id, &ciphertext, &version); err != nil {
-			return false, fmt.Errorf("read local identifier candidate: %w", err)
-		}
-		candidate, e := s.Vault.open(version, ciphertext, id.String())
-		if e != nil {
-			return false, e
-		}
-		if candidate == raw {
-			return true, nil
-		}
+	if ciphertext == nil || version == nil {
+		return "", nil
 	}
-	if err = rows.Err(); err != nil {
-		return false, fmt.Errorf("scan local identifier candidates: %w", err)
-	}
-	return false, nil
+	return s.Vault.open(*version, ciphertext, id.String())
 }

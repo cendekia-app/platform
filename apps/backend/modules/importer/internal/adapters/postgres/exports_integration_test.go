@@ -81,6 +81,14 @@ func TestExportFlow(t *testing.T) {
 	if err != nil || got.Count == nil || *got.Count != 37 || got.URL == "" || strings.Join(files.calls, ",") != "stage,sign" {
 		t.Fatalf("get: %s %s %v", got.Status, got.Code, err)
 	}
+	if !files.until.Equal(*got.Expires) {
+		t.Fatalf("the link may live until %s, the file until %s", files.until, *got.Expires)
+	}
+	late, signed := store, len(files.calls)
+	late.Clock = value.FixedClock{T: got.Expires.Add(-500 * time.Millisecond)}
+	if _, err = late.Link(ctx, got); !errors.Is(err, a.ErrMissing) || len(files.calls) != signed {
+		t.Fatal("a link for less than a second", err)
+	}
 	verifyExport(t, ctx, store, svc, x, req)
 	checkFailedExports(t, ctx, store, svc, list, files, req)
 	checkDisabledExport(t, ctx, store, svc, files, x, req)

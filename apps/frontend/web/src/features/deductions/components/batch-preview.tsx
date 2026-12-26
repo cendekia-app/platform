@@ -2,7 +2,7 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { WarningIcon } from "@phosphor-icons/react";
 
-import type { DeductionPreview, SkipReason } from "../model/deduction-repository";
+import type { DeductionPreview, SkippedStudent, SkipReason } from "../model/deduction-repository";
 
 const reasons: Record<SkipReason, () => string> = {
   no_account: m.deduction_skip_no_account,
@@ -37,19 +37,14 @@ export function BatchPreview({ preview }: { preview: DeductionPreview }) {
       )}
       {skipped.length > 0 && (
         <div className="mt-3 border-t pt-3">
-          <SkippedList
-            items={skipped.map((item) => ({
-              name: item.name,
-              reason: item.status === "frozen" ? "account_frozen" : "account_closed",
-            }))}
-          />
+          <SkippedList items={skipped} />
         </div>
       )}
     </section>
   );
 }
 
-export function SkippedList({ items }: { items: { name: string | null; reason: SkipReason }[] }) {
+export function SkippedList({ items }: { items: SkippedStudent[] }) {
   if (!items.length) return null;
   return (
     <div className="text-sm">
