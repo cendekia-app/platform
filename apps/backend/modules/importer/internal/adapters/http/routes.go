@@ -216,7 +216,7 @@ func (h Handler) registerExports(c app.Contracts) {
 	}, h.sources)
 	app.Handle[createExportInput, accepted[Export]](c, "unit", "importer.export.create", huma.Operation{
 		OperationID: "createExport", Method: nethttp.MethodPost, Path: "/exports", DefaultStatus: nethttp.StatusAccepted,
-		Summary: "Ekspor daftar", Description: "Also needs the list's own permission. Problems: export-source-unknown, export-filter-invalid, export-limit-reached.",
+		Summary: "Ekspor daftar", Description: "Also needs the permission of the list or of the school copy (importer.school_copy). Problems: step-up-required, school-copy-off, export-source-unknown, export-filter-invalid, export-limit-reached.",
 		Errors:      []int{nethttp.StatusConflict},
 		RequestBody: &huma.RequestBody{Description: "The list, its filters and the file format."},
 	}, h.createExport)
@@ -226,6 +226,6 @@ func (h Handler) registerExports(c app.Contracts) {
 	}, h.exports)
 	app.Handle[ExportPath, result[Export]](c, "unit", "importer.export.read", huma.Operation{
 		OperationID: "getExport", Method: nethttp.MethodGet, Path: "/exports/{exportId}",
-		Summary: "Detail ekspor", Description: "Carries a fresh 15-minute link once the export succeeded. Problems: audit-unavailable.",
+		Summary: "Detail ekspor", Description: "Carries a fresh 15-minute link once the export succeeded. The school copy needs a fresh proof of identity. Problems: step-up-required, audit-unavailable.",
 	}, h.getExport)
 }

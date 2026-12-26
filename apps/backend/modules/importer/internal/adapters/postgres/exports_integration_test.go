@@ -86,7 +86,7 @@ func TestExportFlow(t *testing.T) {
 	}
 	late, signed := store, len(files.calls)
 	late.Clock = value.FixedClock{T: got.Expires.Add(-500 * time.Millisecond)}
-	if _, err = late.Link(ctx, got); !errors.Is(err, a.ErrMissing) || len(files.calls) != signed {
+	if _, err = late.Link(ctx, got, "daftar-wali.xlsx"); !errors.Is(err, a.ErrMissing) || len(files.calls) != signed {
 		t.Fatal("a link for less than a second", err)
 	}
 	verifyExport(t, ctx, store, svc, x, req)
