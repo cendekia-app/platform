@@ -1,25 +1,51 @@
 # 0020. Payment collection
 
-Status: Draft
+Status: Adopted for build under Fariz's delegation, 2026-12-26; awaiting his review
 Owner: Fariz
 Lane: 3
 Release: v0.3.0
 Epics: EP-27
 Modules: finance, importer, org, document, auth, access, privacy, entitlement, audit, notify, engines/ledger, apps/backend/adapters, apps/frontend/web
 Depends on: 0019 (fee charges, allocations, receipts and confirmed-payment port), 0003 (identity), 0004 (scope and upload), 0005 (permissions), 0006 (entitlement), 0007 (students), 0008 (proposed bank import), 0009 (audit and proposed child authority), 0011 (ledger and proposed kinds), 0012 (posting calendar and custody), 0015 (proposed staff notice), 0001 (optional savings top-up only)
-Updated: 2026-12-05
+Updated: 2026-12-26
 
 ## Objective
 
-A guardian can pay an authorised school bill by virtual account (VA) or invoice-specific dynamic QRIS into the school's provider arrangement, see whether the school recorded it, and open the numbered receipt. A treasurer can prove the path from verified provider credit to invoice allocation or suspense, provider settlement and the school's bank statement. At the first live unit, every provider-paid reference must resolve to one capture or a named exception, and every batch marked reconciled must explain every rupiah of gross receipts, refunds, provider fees and bank credit.
+A treasurer can import transfers from the school bank, review possible bills and issue receipts without a provider. A guardian can pay an authorised school bill by virtual account (VA) or invoice-specific dynamic QRIS into the school's provider arrangement, see whether the school recorded it, and open the numbered receipt. A treasurer can prove the path from verified provider credit to invoice allocation or suspense, provider settlement and the school's bank statement. At the first live unit, every provider-paid reference must resolve to one capture or a named exception, and every batch marked reconciled must explain every rupiah of gross receipts, refunds, provider fees and bank credit.
 
 ## Evidence and assumptions
 
 - Bank payment products can identify either the payer or a particular bill. The acquiring provider controls merchant opening, channel capabilities and settlement. A unit runs under its own verified destination and capability profile even where its _yayasan_ (foundation) negotiates the commercial agreement. [Payment rails and examples](../architecture/external-systems.md#banks-virtual-accounts-qris-and-gateways)
-- Bank Indonesia lists a merchant discount rate (MDR) of 0.6% for the education merchant category. The merchant bears the MDR. Confirm categorisation, effective schedule, rounding and other provider charges against the PJP agreement. Use Bank Indonesia's payment-industry rules and applicable SNAP requirements when selecting a _Penyedia Jasa Pembayaran_ (PJP, payment service provider). [BI QRIS and MDR](https://www.bi.go.id/id/fungsi-utama/sistem-pembayaran/ritel/kanal-layanan/qris/default.aspx) · [BI payment industry](https://www.bi.go.id/id/publikasi/peraturan/pages/pbi_102025.aspx) · [BI SNAP](https://www.bi.go.id/en/layanan/standar/snap/default.aspx)
+- From 1 October 2026, education QRIS has a merchant discount rate (MDR) of zero through Rp100.000 inclusive and 0.6% above it. See the [17 August announcement](https://www.bi.go.id/id/publikasi/ruang-media/news-release/Pages/sp_2815926.aspx) and [19 October table](https://www.bi.go.id/id/publikasi/ruang-media/cerita-bi/Pages/mdr-qris.aspx). The merchant bears the MDR. Confirm categorisation, effective schedule, rounding and other provider charges against the PJP agreement. Use Bank Indonesia's payment-industry rules and applicable SNAP requirements when selecting a _Penyedia Jasa Pembayaran_ (PJP, payment service provider). [BI QRIS and MDR](https://www.bi.go.id/id/fungsi-utama/sistem-pembayaran/ritel/kanal-layanan/qris/default.aspx) · [BI payment industry](https://www.bi.go.id/id/publikasi/peraturan/pages/pbi_102025.aspx) · [BI SNAP](https://www.bi.go.id/en/layanan/standar/snap/default.aspx)
 - 0019 owns the public-unit compulsory-fee block, lawful private plans, _tahun ajaran_ (school year) and receipt numbering. A private _madrasah_ (Islamic school) and a _sekolah_ (school) can have different authority within one foundation. School years usually run July to June with two semesters. Payment eligibility uses 0019's actual unit and invoice dates. A payment in a later semester still applies to the original invoice when authority permits it. Dapodik and EMIS numbers belong to official matching workflows and are never payment credentials. [Finance and child data rules](../architecture/external-systems.md#5-regulations-and-required-spec-coverage) · [Calendars and unit practice](../architecture/external-systems.md#6-field-practices-the-specs-must-model) · [Identifiers](../architecture/external-systems.md#4-identifiers)
 - The school issues the _kuitansi_ (receipt) for a recorded allocation. A bank confirmation, QR scan or screenshot proves neither Cendekia recorded an invoice payment nor the provider settled it. [Receipt and settlement evidence](../architecture/external-systems.md#5-regulations-and-required-spec-coverage)
 - The first provider must support authenticated enquiries, signed callbacks with stable identifiers, and documented settlement and refund evidence. Launch assumes one configured provider per unit, one unambiguous merchant account per unit and environment, and one bank credit per positive net settlement batch. The provider and bank formats remain subject to approval.
+
+### Field evidence and first release
+
+Checked 26 December 2026. Dates below are publication dates or school years where supplied. Provider and
+bookkeeping guides apply across school years.
+
+- [SMA Hang Tuah 5](https://smahangtuah5.sch.id/keuangan/) (2025/26) asks families to send proof to the treasurer.
+  [SIT Nurul Fikri](https://ppdb.nurulfikri.sch.id/file/Daul.pdf) (undated) asks them to keep the ATM slip.
+  [Southland Boys' High School](https://www.sbhs.school.nz/fees-and-finance) (undated, New Zealand) asks for a payment purpose.
+  A slip helps the school find the right bill. Only a verified incoming credit can pay it.
+- [Zoho Books](https://www.zoho.com/us/books/help/banking/matching-transactions.html) separates suggestions from matches.
+  [QuickBooks](https://quickbooks.intuit.com/learn-support/en-us/help-article/bank-feeds/match-online-bank-transactions-quickbooks-online/L6qyw0PvP_US_en_US)
+  lets staff find another match. [Wave](https://support.waveapps.com/hc/en-us/articles/115000423886-Resolve-duplicate-transactions-imported-from-your-bank)
+  documents duplicate imports after manual entry. These undated guides inform the queue, explicit choice and shared credit claim.
+- [Xendit](https://www.xendit.co/id/company/xendit-licenses-2/) (28 August 2026) distinguishes
+  [one-time and reusable VAs](https://docs.xendit.co/docs/migrate-direct-per-method-apis-to-v3) and
+  [channel-specific settlement timing](https://docs.xendit.co/docs/settlements-overview).
+  [Midtrans](https://midtrans.com/id/keamanan) documents [signed notifications and status enquiries](https://docs.midtrans.com/docs/https-notification-webhooks).
+  Its [regular merchant FAQ](https://docs.midtrans.com/docs/what-is-the-applicable-transaction-fee-for-qris) does not set the education tariff.
+  Both providers report BI licensing. Verify merchant eligibility and terms with the selected provider before rollout.
+- The following scope governs the earlier draft below. Deliver direct credits first, then invoice-specific VA and dynamic
+  QRIS with a local stand-in, then settlement and unapplied refunds, then reconciliation. Defer reusable pupil VAs
+  (ambiguous allocation), savings top-ups (different custody), applied refunds (no approved return contract) and
+  provider-specific bank formats (no verified samples). Their draft contracts, including FR-017 and AC-019, remain
+  design notes only. The proposed 0019 confirmation port is absent. Finance owns both flows and can reuse its locked
+  allocation and receipt transaction. Keep production rails off until the school and provider sign off.
 
 ## Non-Goals
 
@@ -45,6 +71,24 @@ A guardian can pay an authorised school bill by virtual account (VA) or invoice-
 - FR-008: When a treasurer proposes handling an unallocated amount, the system shall require amount, original payment and approved action: apply to specified same-pupil 0019 targets with evidence, or propose refund via FR-013. A different principal shall approve or reject an application under the current version and amount locks. The system shall never let a manual resolution bypass unit, current pupil authority, outstanding balance, public fee rules or original instrument restrictions.
 - FR-009: If a duplicate economic credit, insufficient outstanding, hold, ambiguous settlement, inactive fee authority or 0019 denial is detected, then the system shall preserve the provider evidence without a second bank credit, fee receipt or invented allocation. It shall expose a review reason and make retry atomic across suspense, fee application, audit and outbox.
 
+### Direct transfers
+
+- FR-018: When a treasurer imports up to 200 credits from one active school account, the system shall check the
+  statement suffix against the single matching active account, validate all rows before commit and store immutable
+  evidence once per canonical credit. Reuse identical rows. Reject the whole batch if the day or amount disagrees,
+  including disagreement with an existing desk claim. No import changes a balance.
+- FR-019: When a treasurer or principal opens the queue, show the bank, day, reference suffix, amount and whether
+  it is claimed. Suggest a bill only if exactly one current unpaid balance equals the amount. Never infer identity
+  from a payer's name. Hide a pupil's name when processing is restricted.
+- FR-020: When the treasurer verifies the reference, destination, amount, pupil and bill, recheck the invoice version,
+  authority, child, custody, blind count, open day, holds and shared credit claim in the 0019 transaction. Accept
+  one whole credit against one invoice, including partial payment. Ambiguous lines stay pending until selected.
+  Split payments use the existing multi-bill counter. A matching counter claim resolves the same line.
+- UX-004: At the desk after downloading the statement, a treasurer needs to know which credits still lack a receipt.
+  On a phone or desktop show outstanding lines first. Let them pick a different pupil by class and search, review
+  the receipt amount and confirm, then open the numbered receipt. A principal checks unresolved lines without
+  edit controls. Guardians see only their existing 0019 receipts. A dropped response keeps the submission key.
+
 ### Settlement and reconciliation
 
 - FR-010: When the unit supplies an approved bank statement file, the system shall request a scoped bank import with the correct source profile, persist immutable canonical bank entry evidence and expose progress. A duplicate entry shall be recognised across files and retries. A missing amount, unstable bank identity, wrong account or unapproved or malformed file shall freeze that import without posting. [Bank settlement and school proof](../architecture/external-systems.md#banks-virtual-accounts-qris-and-gateways)
@@ -68,7 +112,7 @@ A guardian can pay an authorised school bill by virtual account (VA) or invoice-
 ## Business Rules
 
 - BR-001: One tenant owns the configured merchant and bank settlement destination. Merchant key, environment, stream and verified provider identifier must agree. Client metadata, NISN or registry identity cannot choose the scope.
-- BR-002: All money is integer rupiah. For approved education QRIS the expected MDR is 60 basis points with the provider's approved integer rounding per transaction and its effective date. A settlement must balance to actual documented values. A discrepancy never silently changes the ledger or guardian balance.
+- BR-002: All money is integer rupiah. For approved education QRIS from 1 October 2026 the expected MDR is zero through Rp100.000 inclusive, otherwise 60 basis points with the provider's approved integer rounding per transaction and its effective date. A settlement must balance to actual documented values. A discrepancy never silently changes the ledger or guardian balance.
 - BR-003: Each provider payment, bank credit, refund and settlement has a canonical identity. Financial actions retain scoped keys permanently. Ledger facts remain append-only. Each amount is either captured and unapplied, applied, or refunded, with pending reservations excluded from availability. No branch uses a negative normal balance.
 - BR-004: The immutable `CollectionOrderID` passed to 0019 identifies one payment application. Instructions and captures have separate IDs. 0019 keeps its receipt and allocation contract. A partly applied capture retains a suspense remainder. The default release allows at most one applied order per capture and permits refunds of its unapplied remainder.
 - BR-005: The approver of a match or refund differs from its maker by both account and staff person. An approved decision never changes evidence amount, bank destination or target. New evidence that changes a decision requires a new reviewed action.
@@ -83,6 +127,27 @@ A guardian can pay an authorised school bill by virtual account (VA) or invoice-
 - NFR-003: Guardian and treasurer critical paths shall meet WCAG 2.2 AA at 360 CSS pixels and 200% zoom (roadmap target). The integration shall accept webhook bodies up to 256 KiB and supported bank statements up to 5 MiB or 10,000 rows before parsing.
 
 ## Contract
+
+### Direct bank credits (`finance`)
+
+| Operation               | Method and path                            | Permission                                                                  | Idempotency                     | Success                    | Errors                                                          | Covers |
+| ----------------------- | ------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------- | -------------------------- | --------------------------------------------------------------- | ------ |
+| importFeeStatement      | POST /fee-statements                       | finance.gateway_bank_import.create                                          | permanent key                   | 201 added, repeated counts | bank-statement-invalid, bank-statement-conflict                 | FR-018 |
+| listFeeStatementLines   | GET /fee-statement-lines                   | finance.gateway_bank_import.read                                            | read                            | 200 page                   | audit-unavailable                                               | FR-019 |
+| confirmFeeStatementLine | POST /fee-statement-lines/{lineId}/confirm | finance.fee_payment.record (treasurer bank only, also require import grant) | permanent key, invoice If-Match | 201 FeePayment             | bank-credit-unverified, bank-credit-duplicate, version-conflict | FR-020 |
+
+The UTF-8 CSV profile is `rekening,tanggal,referensi,jumlah` (last four digits, ISO school day, 4–64 ASCII letters,
+digits, hyphen or underscore beginning with an alphanumeric, positive integer rupiah up to 100000000). Only incoming
+credits qualify. Send the selected bankAccountId (UUID) and 1–200 structured lines (accountLast4, receivedOn, reference,
+amount). Reject future dates, extra columns and free text. A 64 KiB file bound keeps this synchronous. No raw file is kept.
+A 422 bank-statement-invalid says "Periksa rekening, tanggal, referensi, dan jumlah di berkas mutasi".
+A 409 bank-statement-conflict says "Tanggal atau jumlah berbeda untuk referensi yang sama. Periksa mutasi bank".
+List by descending UUID with limit 1–200, cursor and status pending, claimed or all. Each line carries id, bank label,
+last four digits, day, last four reference characters, amount, status and optional suggested FeeInvoice.
+Confirm with feeInvoiceId, reference and checked=true. Reuse the existing fee payment event.
+The finance.fee_statement_line table holds the scoped account, digest, suffix, date, amount and importer.
+Only the digest joins it to fee_bank_credit. Lists and writes use the fee audit trail. The family role has no table grants.
+The school copy excludes raw references. Enable finance.bank_statements separately and require finance.fees for writes.
 
 ### Operations (`finance`)
 
@@ -1412,6 +1477,23 @@ Covers: FR-002, FR-003, FR-007, FR-008, FR-009, BR-004, BR-006
 
 Given a fixed QR or VA whose prior invoice has since changed or whose deadline has passed, When staff or the provider supplies fixed-amount evidence, Then an issued QR of the wrong amount, late credit or missing authority goes to suspense and cannot be sent to another pupil's invoice. On-time callback delay alone does not make a payment late. Version drift before first issuance does not create a payable with the stale amount.
 
+### AC-022: C1, C2, C5, C6 direct credits
+
+Covers: FR-018, FR-019, FR-020, UX-004, BR-003
+
+Given a file with overlapping lines and two identical bill amounts, when uploaded twice then the same credit appears
+once and ambiguity gets no suggestion. Given a unique match, when checked against the bank and confirmed twice
+then one payment, journal and receipt exist. A stale version, another reference, conflicting file, racing counter
+or reused key with a different body cannot create a second receipt or change the evidence.
+
+### AC-023: C3, C4, C9, C12 statement privacy
+
+Covers: FR-015, FR-016, FR-018, FR-019, FR-020, UX-004
+
+Given a private authorised test school, when a principal opens the queue then only inspection is available.
+Another unit cannot confirm a line, a teller cannot import or confirm, and a family cannot read the table.
+A lapsed module remains readable. A paused rollout denies access. A failed request keeps the form at phone width.
+
 ## Stories
 
 | Story    | Title                                                                              | Delivers                                                   | Depends on                                          | Size |
@@ -1457,6 +1539,9 @@ is independent of gateway rollout.
 - [NON-BLOCKING] Release v0.4.0, for 0027. The gateway payment search source is built with spec 0027.
 
 ## Changes
+
+- 26 December 2026. Added the direct-credit path under the independent bank statement switch, corrected
+  the education MDR and narrowed the first provider scope. See [D90](../plans/decisions.md#d90).
 
 - 2026-12-05: Drafted EP-27 gateway instructions, authenticated capture, settlement evidence, review, refund and optional Savings boundary.
 

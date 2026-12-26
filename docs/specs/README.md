@@ -26,7 +26,7 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0017   | [Self-serve sign-up](0017-self-serve-sign-up.md)                                               | v0.3.0         | EP-24                      | Draft    |
 | 0018   | [Billing and metering](0018-billing-and-metering.md)                                           | v0.3.0         | EP-25                      | Draft    |
 | 0019   | [Student fees (SPP)](0019-student-fees.md)                                                     | v0.3.0         | EP-26                      | Draft    |
-| 0020   | [Payment collection](0020-payment-collection.md)                                               | v0.3.0         | EP-27                      | Draft    |
+| 0020   | [Payment collection](0020-payment-collection.md)                                               | v0.3.0         | EP-27                      | Adopted  |
 | 0021   | [Exit export](0021-exit-export.md)                                                             | v0.3.0         | EP-34                      | Draft    |
 | 0022   | [Attendance](0022-attendance.md)                                                               | v0.4.0         | EP-28                      | Draft    |
 | 0023   | [Communication](0023-communication.md)                                                         | v0.4.0         | EP-29                      | Draft    |
