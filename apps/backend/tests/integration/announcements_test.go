@@ -158,6 +158,8 @@ func TestAnnouncementsReachTheirReaders(t *testing.T) {
 	if strings.Contains(w.logs.String(), "Rapat wali murid") {
 		t.Error("the log carries an announcement")
 	}
+	draft := w.draft(w.operator, "school", "")
+	w.refused(w.write(w.operator, "POST", draft, "/withdraw", `{"reason":" ab  "}`), 422, "validation-failed")
 }
 
 // Spec 0034 AC-005: the database holds the text of a published announcement and hides it from other units.

@@ -90,6 +90,21 @@ func (a Announcement) Clean() (Announcement, error) {
 	return a, nil
 }
 
+// WithdrawalNote cleans the reason for a withdrawal. A published announcement needs one, a draft may go without (FR-004).
+func (a Announcement) WithdrawalNote(note *string) (*string, error) {
+	text := ""
+	if note != nil {
+		text = plain(*note)
+	}
+	switch n := utf8.RuneCountInString(text); {
+	case n == 0 && a.Status == Draft:
+		return nil, nil //nolint:nilnil // No reason is an answer for a draft.
+	case n < 5:
+		return nil, &FieldError{"body.reason", "Tulis alasan menarik pengumuman, paling sedikit 5 huruf"}
+	}
+	return &text, nil
+}
+
 // Reach is where a person may write: the whole unit, or some classes.
 type Reach struct {
 	All     bool
