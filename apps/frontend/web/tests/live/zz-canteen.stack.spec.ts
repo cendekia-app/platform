@@ -130,7 +130,7 @@ for (const { width, group, stall, guardian: role } of journeys) {
       .getByRole("toolbar", { name: "Aksi untuk baris terpilih" })
       .getByRole("button", { name: "Uang masuk" })
       .click();
-    await fill(keeper, "Nominal untuk setiap murid", "50000");
+    await fill(keeper, "Nominal untuk setiap orang", "50000");
     await shot(keeper, "06-uang-masuk-bersama");
     await gallery(keeper, width, "uang-masuk-bersama");
     await send(keeper, "Simpan Rp 100.000");

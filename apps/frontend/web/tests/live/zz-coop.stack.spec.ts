@@ -20,7 +20,10 @@ const main = (page: Page) => page.getByRole("main");
 /** The form on top, or the question it asks. */
 const dialog = (page: Page) => page.locator("[role=dialog],[role=alertdialog]").last();
 const button = (page: Page, name: string | RegExp) => main(page).getByRole("button", { name });
-const tab = (page: Page, name: string | RegExp) => main(page).getByRole("tab", { name }).click();
+const tab = (page: Page, name: string | RegExp) =>
+  main(page)
+    .getByRole("tab", { name, exact: typeof name === "string" })
+    .click();
 const send = (page: Page, name: string) =>
   dialog(page).getByRole("button", { name, exact: true }).click();
 const fill = (page: Page, field: string, value: string) =>
@@ -85,7 +88,7 @@ for (const { width, group, batik, guardian: role } of journeys) {
       .getByRole("toolbar", { name: "Aksi untuk baris terpilih" })
       .getByRole("button", { name: "Simpanan masuk" })
       .click();
-    await expect(dialog(officer).getByLabel("Nominal untuk setiap murid")).toHaveValue("25.000");
+    await expect(dialog(officer).getByLabel("Nominal untuk setiap orang")).toHaveValue("25.000");
     await shot(officer, "03-simpanan-masuk");
     await gallery(officer, width, "simpanan-masuk");
     await send(officer, "Simpan Rp 50.000");
