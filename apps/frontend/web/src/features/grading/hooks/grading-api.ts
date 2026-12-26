@@ -23,6 +23,7 @@ import {
   type ScoreChanges,
 } from "@cendekia/api-client/grading";
 import { listSchoolYears, type SchoolYear } from "@cendekia/api-client/roster";
+import { formatIsoDate } from "@cendekia/i18n";
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
@@ -74,7 +75,7 @@ export const gradingApi = {
   semesters: async (unit: string) =>
     semestersOf(
       await readAll<SchoolYear>((page) => listSchoolYears({ limit: 100, ...page }, json(unit))),
-      new Date().toISOString().slice(0, 10),
+      formatIsoDate(new Date()),
     ),
 
   /** The subjects of one class, or without a class those the person teaches. */

@@ -1,4 +1,5 @@
 import type { SchoolEvent, SchoolYear } from "@cendekia/api-client/roster";
+import type { Policy, PolicyChange, PolicyValue } from "@cendekia/api-client/setting";
 import { m } from "@cendekia/i18n/messages";
 import { isDate, longDate, monthGrid, MONTHS, parts, shift } from "@cendekia/ui/lib/calendar";
 
@@ -36,6 +37,23 @@ export const fromEvents = (events: readonly SchoolEvent[]): Entry[] =>
     note: event.note,
     event,
   }));
+
+type Changes = readonly Pick<PolicyChange, "effectiveFrom" | "previousValue" | "value">[];
+
+/** Reads what a policy says on any day: the latest approved change that applies by then, or what held before the first. */
+export function policyOn(policy: Pick<Policy, "value"> | undefined, changes: Changes) {
+  const newest = changes.toSorted((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
+  const before = newest.at(-1)?.previousValue ?? policy?.value;
+  return (day: string): PolicyValue | undefined =>
+    newest.find(({ effectiveFrom }) => effectiveFrom <= day)?.value ?? before;
+}
+
+/** The days off that hold on their own day, whichever change set them. */
+export function holidaysOf(policy: Pick<Policy, "value"> | undefined, changes: Changes) {
+  const on = policyOn(policy, changes);
+  const named = [policy, ...changes].flatMap((source) => source?.value.dates ?? []);
+  return [...new Set(named)].filter((day) => on(day)?.dates?.includes(day));
+}
 
 /** The days off of the attendance policy; neighbouring days read as one break. */
 export const fromHolidays = (days: readonly string[]): Entry[] =>

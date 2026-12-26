@@ -35,6 +35,8 @@ export function WaitingWork({
   const results = useQueries({
     queries: shown.map(({ key: [area, topic], load }) => ({
       queryKey: [area, unit, "waiting", topic],
+      // A colleague's decision shows on a page that stays open, within the two minutes of 0027 NFR-002.
+      refetchInterval: 90_000,
       queryFn: async () => {
         const { items, nextCursor } = await load(unit);
         return { count: items.length, more: !!nextCursor };

@@ -6,14 +6,25 @@ import {
   type SchoolEvent,
   type SchoolEventDetails,
 } from "@cendekia/api-client/roster";
-import { listPolicies, type Policy } from "@cendekia/api-client/setting";
+import {
+  listPolicies,
+  listPolicyChanges,
+  type Policy,
+  type PolicyChange,
+} from "@cendekia/api-client/setting";
 import { useQueries } from "@tanstack/react-query";
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
 import { readSchoolYears } from "~/api/school-years";
 
-import { fromEvents, fromHolidays, fromYears } from "../model/school-calendar";
+import {
+  fromEvents,
+  fromHolidays,
+  fromYears,
+  holidaysOf,
+  policyOn,
+} from "../model/school-calendar";
 
 const at = (unit: string, version: number) => ({
   headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
@@ -24,15 +35,24 @@ export const eventsKey = (unit: string) => ["school-calendar", unit, "events"];
 export const calendarApi = {
   events: (unit: string, from: string, to: string) =>
     readAll<SchoolEvent>((page) => listSchoolEvents({ from, to, limit: 200, ...page }, json(unit))),
-  /** The attendance policy decides which days are school days, here as in the register. */
+  /** The attendance policy in force on each day decides whether it is a school day, here as in the register. */
   schoolDays: async (unit: string) => {
-    const policies = await readAll<Policy>((page) =>
-      listPolicies({ module: "attendance", limit: 200, ...page }, json(unit)),
-    );
-    const valueOf = (key: string) => policies.find((policy) => policy.key === key)?.value;
+    const changesOf = (key: string) =>
+      readAll<PolicyChange>((page) =>
+        listPolicyChanges({ key, status: "approved", limit: 200, ...page }, json(unit)),
+      );
+    const [policies, weeks, holidays] = await Promise.all([
+      readAll<Policy>((page) =>
+        listPolicies({ module: "attendance", limit: 200, ...page }, json(unit)),
+      ),
+      changesOf("attendance.school_week"),
+      changesOf("attendance.holidays"),
+    ]);
+    const policy = (key: string) => policies.find((item) => item.key === key);
+    const week = policyOn(policy("attendance.school_week"), weeks);
     return {
-      weekdays: valueOf("attendance.school_week")?.weekdays ?? [],
-      holidays: valueOf("attendance.holidays")?.dates ?? [],
+      weekdays: (day: string) => week(day)?.weekdays ?? [],
+      holidays: holidaysOf(policy("attendance.holidays"), holidays),
     };
   },
   save: (unit: string, key: string, details: SchoolEventDetails, event?: SchoolEvent) =>

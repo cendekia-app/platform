@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 
-import { draftProblem } from "./policy-draft";
+import { draftProblem, toDecide } from "./policy-draft";
 import { jakartaToday, valueText } from "./policy-text";
-import type { Policy } from "./settings-repository";
+import type { Policy, PolicyChange } from "./settings-repository";
 
 const limit: Policy = {
   key: "finance.withdrawal_max_amount",
@@ -37,4 +37,15 @@ it("words values and reads today in Jakarta", () => {
   expect(valueText({ weekdays: [6, 1, 2, 3, 4, 5] })).toBe("Senin–Sabtu");
   expect(valueText({ weekdays: [1, 3] })).toBe("Senin, Rabu");
   expect(jakartaToday(new Date("2027-01-10T18:00:00Z"))).toBe("2027-01-11");
+});
+
+it("leaves a person's own proposal to someone else", () => {
+  const change = (id: string, status: PolicyChange["status"], proposedBy: string) =>
+    ({ id, status, proposedBy }) as PolicyChange;
+  const changes = [
+    change("own", "proposed", "me"),
+    change("colleague", "proposed", "other"),
+    change("done", "approved", "other"),
+  ];
+  expect(toDecide(changes, "me").map(({ id }) => id)).toEqual(["colleague"]);
 });
