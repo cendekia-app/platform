@@ -71,6 +71,11 @@ func (f *feeTx) collect(ctx context.Context) (any, error) {
 	if e = f.checkReplacement(ctx, &m, ids); e != nil {
 		return nil, e
 	}
+	for _, p := range pupils {
+		if e = f.fitsHeldMoney(ctx, p.StudentID, p.Amount, m.replaces); e != nil {
+			return nil, e
+		}
+	}
 	return f.postCollection(ctx, m, pupils, invoices)
 }
 func (f *feeTx) lockAllocations(ctx context.Context, pupils []a.FeePaymentSessionPupil, posted value.Date) ([]value.ID, map[value.ID]a.FeeInvoice, error) {
