@@ -165,6 +165,7 @@ func feeAccepted(c app.Contracts) map[string]*huma.Response {
 func (h *Savings) registerFeeContracts(c app.Contracts) {
 	h.registerFeeCash(c)
 	h.registerStatements(c)
+	h.registerCollections(c)
 	feeOperation[listFeePlansInput, FeePlanPage](h, c, "finance.fee_plan.read", huma.Operation{OperationID: "listFeePlans", Method: "GET", Path: "/fee-plans", Summary: "Lihat rencana biaya", Description: "List the unit plans with their schedules, target scopes and approval state.", DefaultStatus: 200, Errors: []int{409, 406, 428}})
 	feeOperation[createFeePlanInput, FeePlan](h, c, "finance.fee_plan.create", huma.Operation{OperationID: "createFeePlan", Method: "POST", Path: "/fee-plans", Summary: "Buat rencana biaya", Description: "Save a draft against the scoped fee rule. Problems: fee-not-authorised, fee-schedule-invalid, plan-scope-overlap, dependency-unavailable.", DefaultStatus: 201, Errors: []int{409, 406, 428}})
 	feeOperation[updateFeePlanInput, FeePlan](h, c, "finance.fee_plan.update", huma.Operation{OperationID: "updateFeePlan", Method: "PATCH", Path: "/fee-plans/{feePlanId}", Summary: "Ubah rencana biaya", Description: "Edit the schedule, scope, title or amount of a draft. Problems: fee-state-conflict, fee-not-authorised, fee-schedule-invalid, plan-scope-overlap, dependency-unavailable.", DefaultStatus: 200, Errors: []int{409, 406, 428}})

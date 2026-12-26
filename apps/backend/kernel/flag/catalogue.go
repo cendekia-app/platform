@@ -51,6 +51,7 @@ func ValidateDefinition(d Definition) error {
 // fx group.
 func DefaultDefinitions() []Definition {
 	return []Definition{
+		{Key: "finance.online_payments", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Invoice-specific VA and QRIS instructions"},
 		{Key: "finance.bank_statements", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Match statement credits to school bills"},
 		{Key: "finance.fees", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Student fee writes"},
 		{Key: "admission.office", Module: "admission", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Run an intake at the front office"},
