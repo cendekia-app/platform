@@ -80,7 +80,8 @@ type (
 		Body GradingReason
 	}
 	pupilCardsInput struct {
-		Student value.ID `query:"studentId" required:"true" format:"uuid" maxLength:"36" doc:"Student ID."`
+		Student  value.ID `query:"studentId" required:"true" format:"uuid" maxLength:"36" doc:"Student ID."`
+		Semester value.ID `query:"semesterId" format:"uuid" maxLength:"36" doc:"One semester with every revision that was issued. Without it, the latest card of each semester."`
 	}
 )
 
@@ -153,7 +154,7 @@ func (h Handler) reportContracts(c app.Contracts) {
 	}, h.submitReport)
 	app.Handle[moveReportInput, result[ClassReport]](c, "unit", "grading.report_card.publish", huma.Operation{
 		OperationID: "publishClassReport", Method: "POST", Path: reports + "/publish", Summary: "Issue the report cards of a class",
-		Description: "Each pupil gets a numbered card that never changes. After a reopening only changed cards get a next revision." + always + changed + ", report-state.", Errors: []int{409, 412, 428},
+		Description: "Each pupil gets a numbered card that never changes. After a reopening only changed cards get a next revision. Refused when a subject or a pupil came to the class after it was handed in." + always + changed + ", report-incomplete, report-state.", Errors: []int{409, 412, 428},
 	}, h.publishReport)
 	app.Handle[returnReportInput, result[ClassReport]](c, "unit", "grading.report_card.return", huma.Operation{
 		OperationID: "returnClassReport", Method: "POST", Path: reports + "/return", Summary: "Send a class back or reopen it", RequestBody: body("Why it comes back."),
@@ -163,6 +164,6 @@ func (h Handler) reportContracts(c app.Contracts) {
 		OperationID: "listClassCards", Method: "GET", Path: reports + "/cards", Summary: "Read the report cards of a class", Description: "As they are printed: issued ones once published, drafts before. The read is audited." + always + ".", Errors: []int{409},
 	}, h.classCards)
 	app.Handle[pupilCardsInput, result[ReportCards]](c, "unit", "grading.report_card.read", huma.Operation{
-		OperationID: "listPupilCards", Method: "GET", Path: "/report-cards", Summary: "Read the issued report cards of a pupil", Description: "The latest revision of each semester, newest first. The read is audited." + always + ".", Errors: []int{409},
+		OperationID: "listPupilCards", Method: "GET", Path: "/report-cards", Summary: "Read the issued report cards of a pupil", Description: "The latest revision of each semester, or every revision of one semester, newest first. The read is audited." + always + ".", Errors: []int{409},
 	}, h.pupilCards)
 }

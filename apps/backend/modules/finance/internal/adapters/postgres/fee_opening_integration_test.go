@@ -106,3 +106,27 @@ func TestFeeOpeningArrearRefusals(t *testing.T) {
 		t.Fatalf("%s: %d bills, %d receivable", third.Status, bills, receivable)
 	}
 }
+
+func TestFeeOpeningArrearIsPaid(t *testing.T) {
+	f := newFees(t)
+	f.repo.Desk = testCounter{}
+	f.allowOpening(true)
+	_, b := f.proposeArrears(t, nil, arrear(f.student, "L-1", 300_000))
+	f.call(t, f.checker, "decideOpeningArrears", b.ID, 1, a.FeeDecision{Decision: "approve", DecisionReason: "evidence_confirmed"}, nil, nil)
+	var id value.ID
+	if e := f.owner.QueryRow(t.Context(), "SELECT id FROM finance.fee_invoice WHERE kind='opening_arrear'").Scan(&id); e != nil {
+		t.Fatal(e)
+	}
+	f.allowOpening(false)
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(id, 200_000), nil, a.FeeCustodyUnavailable)
+	f.allowOpening(true)
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(id, 200_000), nil, nil)
+	if i := f.invoice(t, id); i.Balance != 100_000 || i.PaidAmount != 200_000 {
+		t.Fatalf("%+v", i)
+	}
+	var again a.FeeOpeningPreview
+	f.call(t, f.maker, "previewOpeningArrears", value.ID{}, 0, a.FeeOpeningPreviewCreate{CutoffOn: "2026-11-30", Rows: []a.FeeOpeningArrearRowInput{arrear(f.student, "l-1", 300_000)}}, &again, nil)
+	if again.Ready {
+		t.Fatal("one debt was accepted twice")
+	}
+}

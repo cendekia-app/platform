@@ -20,11 +20,13 @@ import {
   addDays,
   byDay,
   canWriteOn,
+  joinWeek,
   missing,
   mondayOf,
   perTeacher,
   validDay,
   weekName,
+  weekParts,
   type TeacherWeek,
 } from "../model/journal";
 import { JournalSheet, outcomeName } from "./journal-sheet";
@@ -62,18 +64,21 @@ function Journal({ unit, canWrite, today }: { unit: string; canWrite: boolean; t
   const current = mondayOf(today);
   const from = validDay(asked.minggu) ? mondayOf(asked.minggu) : current;
   const to = addDays(from, 6);
-  const found = useSchoolYear(unit, null);
-  // The week decides the year, so last year's journals open too.
-  const covering = found.items.find(({ startsOn, endsOn }) => startsOn <= to && endsOn >= from);
-  const years = { ...found, year: covering ?? found.year };
-  const year = years.year?.id;
+  const years = useSchoolYear(unit, null);
+  // The week decides the year, so last year's journals open too and a week across two years shows both.
   const query = useQuery({
-    queryKey: keys.journal(unit, year, from),
-    queryFn: () => timetableApi.journal(unit, year ?? "", from, to),
-    enabled: !!year,
+    queryKey: keys.journal(unit, from),
+    queryFn: async () => {
+      const parts = weekParts(years.items, from, to);
+      return joinWeek(
+        await Promise.all(parts.map((p) => timetableApi.journal(unit, p.year, p.from, p.to))),
+        today,
+      );
+    },
+    enabled: !!years.year,
   });
   const go = (monday: string) => void ask({ minggu: monday === current ? null : monday });
-  const refresh = () => void client.invalidateQueries({ queryKey: keys.journal(unit, year, from) });
+  const refresh = () => void client.invalidateQueries({ queryKey: keys.journal(unit, from) });
   return (
     <Page className="wrap-anywhere">
       <PageHeader

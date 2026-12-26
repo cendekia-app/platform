@@ -280,6 +280,20 @@ func (s *Service) SaveReport(ctx context.Context, class, semester value.ID, vers
 	})
 }
 
+// complete refuses a class with a subject that is not handed in or a pupil whose absences are missing (FR-010).
+func (sheet *ReportSheet) complete() error {
+	short := &d.IncompleteError{Subjects: sheet.Subjects - sheet.HandedIn}
+	for _, p := range sheet.Pupils {
+		if !p.Entry.Counted() {
+			short.Pupils++
+		}
+	}
+	if short.Subjects > 0 || short.Pupils > 0 || sheet.Subjects == 0 || len(sheet.Pupils) == 0 {
+		return short
+	}
+	return nil
+}
+
 // SubmitReport sends a complete class to the principal.
 func (s *Service) SubmitReport(ctx context.Context, class, semester value.ID, version int32) (ReportSheet, error) {
 	return s.move(ctx, class, semester, version, "grading.report_card.submit", func(tx Session, w *classWork, by d.Person) (Change, error) {
@@ -287,14 +301,8 @@ func (s *Service) SubmitReport(ctx context.Context, class, semester value.ID, ve
 		if sheet.Report.Status != d.Draft {
 			return Change{}, d.ErrReportState
 		}
-		short := &d.IncompleteError{Subjects: sheet.Subjects - sheet.HandedIn}
-		for _, p := range sheet.Pupils {
-			if !p.Entry.Counted() {
-				short.Pupils++
-			}
-		}
-		if short.Subjects > 0 || short.Pupils > 0 || sheet.Subjects == 0 || len(sheet.Pupils) == 0 {
-			return Change{}, short
+		if err := sheet.complete(); err != nil {
+			return Change{}, err
 		}
 		sheet.Report.Status, sheet.Report.Reason = d.Submitted, ""
 		return Change{Action: "grading.report_card.submit", Fields: map[string]any{"status": d.Submitted, "pupils": len(sheet.Pupils)}}, tx.SaveReport(ctx, &sheet.Report, by)
@@ -318,6 +326,10 @@ func (s *Service) PublishReport(ctx context.Context, class, semester value.ID, v
 	return s.move(ctx, class, semester, version, "grading.report_card.publish", func(tx Session, w *classWork, by d.Person) (Change, error) {
 		if w.sheet.Report.Status != d.Submitted {
 			return Change{}, d.ErrReportState
+		}
+		// A subject or a pupil may have come to the class since it was handed in.
+		if err := w.sheet.complete(); err != nil {
+			return Change{}, err
 		}
 		cards, err := w.compose(ctx, tx)
 		if err != nil {
@@ -442,8 +454,9 @@ func (s *Service) Cards(ctx context.Context, class, semester value.ID) ([]d.Card
 	return out, s.School.Seen(ctx, "listClassCards", seen)
 }
 
-// PupilCards lists what a pupil was issued, newest semester first.
-func (s *Service) PupilCards(ctx context.Context, student value.ID) ([]d.Card, error) {
+// PupilCards lists what a pupil was issued: the latest card of each semester, newest first, or every revision of the
+// semester that is given (FR-012).
+func (s *Service) PupilCards(ctx context.Context, student, semester value.ID) ([]d.Card, error) {
 	if _, err := s.School.Caller(ctx); err != nil {
 		return nil, err
 	}
@@ -452,6 +465,10 @@ func (s *Service) PupilCards(ctx context.Context, student value.ID) ([]d.Card, e
 	}
 	var out []d.Card
 	if err := s.Store.Within(ctx, false, func(tx Session) (err error) {
+		if semester != (value.ID{}) {
+			out, err = tx.Revisions(ctx, student, semester)
+			return err
+		}
 		out, err = tx.PupilCards(ctx, student)
 		return err
 	}); err != nil {

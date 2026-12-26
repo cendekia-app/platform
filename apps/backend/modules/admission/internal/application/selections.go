@@ -80,7 +80,16 @@ func (s *Service) Propose(ctx context.Context, intake value.ID, version int32, p
 		if err != nil {
 			return err
 		}
-		out := d.Selection{ID: value.NewID(), Intake: i.ID, Status: d.SelectionWaiting, OfferUntil: p.OfferUntil, Proposed: by, Version: 1, Reserves: i.Counts.Reserve}
+		// The version goes on from the last proposal of the wave, so an answer to that one never reaches this one.
+		version := int32(1)
+		last, err := q.Selection(ctx, i.ID)
+		if err != nil {
+			return err
+		}
+		if last != nil {
+			version = last.Version + 1
+		}
+		out := d.Selection{ID: value.NewID(), Intake: i.ID, Status: d.SelectionWaiting, OfferUntil: p.OfferUntil, Proposed: by, Version: version, Reserves: i.Counts.Reserve}
 		if len(p.TieOrder) > 0 {
 			if out.TieReason, err = d.Reason(p.TieReason, "body.tieReason"); err != nil {
 				return err
@@ -198,7 +207,7 @@ func (s *Service) OfferNext(ctx context.Context, intake value.ID, version int32,
 		}
 		found := false
 		for _, a := range all {
-			if a.Status == d.Reserve && (!found || *a.ReservePlace < *next.ReservePlace) {
+			if a.Status == d.Reserve && !a.Erased && (!found || *a.ReservePlace < *next.ReservePlace) {
 				next, found = a, true
 			}
 		}
@@ -240,7 +249,7 @@ func (s *Service) Enrol(ctx context.Context, intake value.ID, version int32, cho
 				out = append(out, Outcome{Application: id, Number: a.Number, Student: a.Student})
 				continue
 			}
-			if a.Status != d.Accepted {
+			if a.Status != d.Accepted || a.Erased {
 				return d.ErrState
 			}
 			student, refusal, err := q.Enrol(ctx, *i, a, sure[id])

@@ -63,15 +63,22 @@ type Announcement struct {
 	CreatedAt             time.Time
 }
 
-// Clean trims what a person typed and checks it. The body keeps its line breaks and loses everything invisible.
-func (a Announcement) Clean() (Announcement, error) {
-	a.Title = strings.Join(strings.Fields(a.Title), " ")
-	a.Body = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)) {
+// plain drops everything invisible except line breaks and makes a tab a space (BR-003).
+func plain(text string) string {
+	return strings.TrimSpace(strings.Map(func(r rune) rune {
+		switch {
+		case r == '\t':
+			return ' '
+		case r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)):
 			return -1
 		}
 		return r
-	}, a.Body))
+	}, text))
+}
+
+// Clean trims what a person typed and checks it. The title is one line; the body keeps its line breaks.
+func (a Announcement) Clean() (Announcement, error) {
+	a.Title, a.Body = strings.Join(strings.Fields(plain(a.Title)), " "), plain(a.Body)
 	switch n := utf8.RuneCountInString(a.Title); {
 	case n < 3 || n > 120:
 		return a, &FieldError{"body.title", "Judul berisi 3 sampai 120 karakter"}

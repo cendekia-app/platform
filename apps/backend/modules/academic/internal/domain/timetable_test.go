@@ -59,6 +59,11 @@ func TestJournalLaysEntriesOverTheTimetable(t *testing.T) {
 	if len(got) != 3 || got[0].Entry == nil || !got[0].Planned || got[1].Planned || got[1].Class != class || got[2].Entry != nil {
 		t.Errorf("journal = %+v", got)
 	}
+	// Shortening the lesson after it was taught keeps the hours in its journal.
+	short := []Block{{1, 1, 1, class, maths}}
+	if got = Journal(monday, monday, short, nil, entries[:1], nil); len(got) != 1 || !got[0].Planned || got[0].Last != 2 {
+		t.Errorf("a journal of two hours after a change = %+v", got)
+	}
 	// A timetable that began on Tuesday says nothing about Monday, but what was written stays.
 	got = Journal(monday, monday.AddDays(6), blocks, map[value.ID]value.Date{class: monday.AddDays(1)}, entries[:1], map[value.ID]value.ID{maths: class})
 	if len(got) != 2 || got[0].Planned || got[0].Entry == nil || !got[1].Planned {

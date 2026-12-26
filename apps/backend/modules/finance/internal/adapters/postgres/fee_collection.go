@@ -71,6 +71,11 @@ func (f *feeTx) collect(ctx context.Context) (any, error) {
 	if e = f.checkReplacement(ctx, &m, ids); e != nil {
 		return nil, e
 	}
+	for _, p := range pupils {
+		if e = f.fitsHeldMoney(ctx, p.StudentID, p.Amount, m.replaces); e != nil {
+			return nil, e
+		}
+	}
 	return f.postCollection(ctx, m, pupils, invoices)
 }
 func (f *feeTx) lockAllocations(ctx context.Context, pupils []a.FeePaymentSessionPupil, posted value.Date) ([]value.ID, map[value.ID]a.FeeInvoice, error) {
@@ -90,11 +95,12 @@ func (f *feeTx) lockAllocations(ctx context.Context, pupils []a.FeePaymentSessio
 		if err != nil {
 			return nil, nil, feeStorageError("lock allocations", err)
 		}
-		kind := i.Kind
-		if kind == "opening_arrear" {
-			return nil, nil, a.FeeCustodyUnavailable
+		// An old debt was approved under the kind it had in the old books.
+		kind, opening := i.Kind, i.Kind == "opening_arrear"
+		if opening {
+			kind = i.FeeCode
 		}
-		if _, err = f.rule(ctx, kind, posted, true, false); err != nil {
+		if _, err = f.rule(ctx, kind, posted, true, opening); err != nil {
 			return nil, nil, err
 		}
 		pupil, err := f.Basis.Child(ctx, f.tx, i.StudentID, i.SchoolYearID, f.today)

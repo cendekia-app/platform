@@ -1611,7 +1611,7 @@ paths:
       x-scope: unit
   /class-reports/{classGroupId}/{semesterId}/publish:
     post:
-      description: "Each pupil gets a numbered card that never changes. After a reopening only changed cards get a next revision. Problems: grading-off, grading-no-staff-record, grading-unavailable, version-conflict, report-state."
+      description: "Each pupil gets a numbered card that never changes. After a reopening only changed cards get a next revision. Refused when a subject or a pupil came to the class after it was handed in. Problems: grading-off, grading-no-staff-record, grading-unavailable, version-conflict, report-incomplete, report-state."
       operationId: publishClassReport
       parameters:
         - description: Class ID.
@@ -2813,7 +2813,7 @@ paths:
       x-scope: unit
   /report-cards:
     get:
-      description: "The latest revision of each semester, newest first. The read is audited. Problems: grading-off, grading-no-staff-record, grading-unavailable."
+      description: "The latest revision of each semester, or every revision of one semester, newest first. The read is audited. Problems: grading-off, grading-no-staff-record, grading-unavailable."
       operationId: listPupilCards
       parameters:
         - description: Student ID.
@@ -2823,6 +2823,15 @@ paths:
           required: true
           schema:
             description: Student ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One semester with every revision that was issued. Without it, the latest card of each semester.
+          explode: false
+          in: query
+          name: semesterId
+          schema:
+            description: One semester with every revision that was issued. Without it, the latest card of each semester.
             format: uuid
             maxLength: 36
             type: string
