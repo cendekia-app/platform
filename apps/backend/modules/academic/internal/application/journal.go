@@ -29,6 +29,22 @@ func (s *Service) reader(ctx context.Context) (bool, value.ID, error) {
 	return all, staff, err
 }
 
+// openDays asks about each day by itself: a day before the calendar was confirmed keeps its lessons, also in a week that has
+// confirmed days (FR-007).
+func (s *Service) openDays(ctx context.Context, first, last value.Date) (open []value.Date, known bool, err error) {
+	for day := first; !day.After(last); day = day.AddDays(1) {
+		days, confirmed, err := s.School.SchoolDays(ctx, day, day)
+		if err != nil {
+			return nil, false, err
+		}
+		if len(days) > 0 || !confirmed {
+			open = append(open, day)
+		}
+		known = known || confirmed
+	}
+	return open, known, nil
+}
+
 // Journal lists the lessons the caller may read: their own, or everybody's.
 func (s *Service) Journal(ctx context.Context, year value.ID, first, last value.Date) (Journal, error) {
 	out := Journal{Classes: map[value.ID]string{}, Today: s.School.Today()}
@@ -48,7 +64,7 @@ func (s *Service) Journal(ctx context.Context, year value.ID, first, last value.
 	if out.All, out.Staff, err = s.reader(ctx); err != nil {
 		return out, err
 	}
-	if out.Days, out.Known, err = s.School.SchoolDays(ctx, first, last); err != nil {
+	if out.Days, out.Known, err = s.openDays(ctx, first, last); err != nil {
 		return out, err
 	}
 	err = s.Store.Within(ctx, false, func(tx Session) (e error) {
