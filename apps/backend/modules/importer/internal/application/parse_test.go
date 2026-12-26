@@ -196,6 +196,25 @@ func TestCSVLogicalRows(t *testing.T) {
 	if _, e := Parse(strings.NewReader("NIS,=1\n1,2\n"), "a.csv", "students"); !errors.Is(e, ErrRead) {
 		t.Errorf("formula in header: %v", e)
 	}
+	rows, e := Parse(strings.NewReader("Nama Lengkap,NIS,\"Catatan;;;;\"\n\"Baris\nlanjutan\",1,x\n\n\nSiswa,2,x\n"), "a.csv", "students")
+	if e != nil || len(rows) != 2 || rows[0].Number != 2 || rows[1].Number != 5 || rows[1].Cells["NIS"] != "2" {
+		t.Errorf("quoted delimiters and blank lines: %v %v", rows, e)
+	}
+}
+
+func TestWorkbookHintsAndDates(t *testing.T) {
+	b := sample(t, func(m map[string]string) {
+		k := "xl/worksheets/sheet4.xml"
+		m[k] = strings.Replace(m[k], "</sheetData>", `<row r="2"><c r="A2" t="s"><v>0</v></c><c r="C2" t="d"><v>2015-01-12T00:00:00</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>Siti</t><rPh sb="0" eb="1"><t>SITI</t></rPh></is></c></row></sheetData>`, 1)
+		m["xl/sharedStrings.xml"] = `<sst><si><t>Budi</t><rPh sb="0" eb="1"><t>BUDI</t></rPh></si></sst>`
+	})
+	rows, e := workbook(b)
+	if e != nil || len(rows) != 2 {
+		t.Fatalf("read: %v", e)
+	}
+	if rows[0].Cells["Nama Lengkap"] != "Budi" || rows[1].Cells["Nama Lengkap"] != "Siti" || rows[0].Cells["Tanggal Lahir"] != "2015-01-12" {
+		t.Fatalf("hints or dates: %v", rows)
+	}
 }
 
 func workbook(b []byte) ([]Row, error) { return readWorkbook(b, "workbook") }
