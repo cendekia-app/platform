@@ -14,7 +14,7 @@ func seedCanteenSchool(t *testing.T, d *testpg.Database, api http.Handler, idp i
 	t.Helper()
 	out.canteen = seedPack(t, d, api, idp, out, packSchool{
 		foundation: "Yayasan Contoh Amanah", institution: "Perguruan Contoh Amanah", name: "MTs Contoh Amanah", level: "mts",
-		module: "canteen", flags: []string{"canteen.pocket_money"}, born: "2013-05-06", phone: "+62812700",
+		module: "canteen", flags: []string{"canteen.pocket_money"}, born: "2013-05-06", phone: "+62812900",
 		staff: []packStaff{
 			{"ktn_operator", "Yusuf Tata Usaha", "operator", "operator"},
 			{"ktn_keeper", "Nurul Petugas Uang Saku", "teacher", "teacher"},

@@ -15,7 +15,7 @@ import (
 
 // invitedRoles sign in with an address of their own and no account yet: a school has to invite them, or they ask to
 // join with one.
-var invitedRoles = []string{"guardian", "second_guardian", "student", "second_student", "applicant", "second_applicant", "tk_guardian", "tk_second_guardian", "mi_guardian", "mi_second_guardian", "mdt_guardian", "mdt_second_guardian", "psn_guardian", "psn_second_guardian", "ink_guardian", "ink_second_guardian", "lkp_guardian", "lkp_second_guardian", "lkp_student", "lkp_second_student", "smk_guardian", "smk_second_guardian", "smk_student", "smk_second_student", "spk_guardian", "spk_second_guardian"}
+var invitedRoles = []string{"guardian", "second_guardian", "student", "second_student", "applicant", "second_applicant", "tk_guardian", "tk_second_guardian", "mi_guardian", "mi_second_guardian", "mdt_guardian", "mdt_second_guardian", "psn_guardian", "psn_second_guardian", "ink_guardian", "ink_second_guardian", "lkp_guardian", "lkp_second_guardian", "ktn_guardian", "ktn_second_guardian", "lkp_student", "lkp_second_student", "smk_guardian", "smk_second_guardian", "smk_student", "smk_second_student", "spk_guardian", "spk_second_guardian"}
 
 const mailboxPath = "/_live/invitation"
 
