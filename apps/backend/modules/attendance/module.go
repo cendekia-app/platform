@@ -41,7 +41,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	setting.ProvidePolicies(
 		setting.KeyDef{Key: "attendance.calendar_confirmed", Module: Name, Money: true, Type: "boolean", Default: false},
 		setting.KeyDef{Key: "attendance.school_week", Module: Name, Money: true, Type: "weekdays", MinItems: 1, MaxItems: 7, Default: []int32{1, 2, 3, 4, 5, 6}},
-		setting.KeyDef{Key: "attendance.holidays", Module: Name, Money: true, Type: "dates", Default: []value.Date{}, MaxItems: 50},
+		setting.KeyDef{Key: "attendance.holidays", Module: Name, Money: true, Type: "dates", Default: []value.Date{}, MaxItems: domain.MaxHolidays},
 		setting.KeyDef{Key: "attendance.correction_school_days", Module: Name, Money: true, Type: "integer", Default: int32(3), MinInteger: 1, MaxInteger: 10},
 	),
 	app.ProvideRoutes(http.Handler.Routes),

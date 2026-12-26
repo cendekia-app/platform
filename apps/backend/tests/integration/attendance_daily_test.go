@@ -173,6 +173,44 @@ func TestAttendanceMonthAfterCalendarWithdrawal(t *testing.T) {
 	}
 }
 
+func TestAttendanceDeadlineFollowsEffectiveCalendar(t *testing.T) {
+	const day = "2027-02-10" // Wednesday. Today is Friday the 12th.
+	for _, tc := range []struct {
+		key, policy, correction string
+	}{
+		{"holidays", `{"dates":["2027-02-11"]}`, "2027-02-13"},
+		{"school_week", `{"weekdays":[1,2,3,5]}`, "2027-02-15"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			w := newAttendanceWorld(t)
+			w.policy("calendar_confirmed", `{"boolean":true}`, "2027-01-04")
+			w.policy("correction_school_days", `{"integer":1}`, "2027-01-04")
+			w.policy(tc.key, tc.policy, "2027-02-11")
+			teacher := w.subjects["homeroom_a"]
+			p := w.preview("homeroom_a", "homeroom_a", day)
+			if p["routineThrough"] != "2027-02-12" || p["editable"] != true {
+				t.Errorf("Thursday was closed, got deadline %v and editable %v", p["routineThrough"], p["editable"])
+			}
+			marks := []string{w.mark("a1", "hadir", false), w.mark("a2", "hadir", false), w.mark("desk", "hadir", false)}
+			body := w.body("homeroom_a", day, p["basis"], "", marks...)
+			r := w.must(w.call(teacher, "POST", "/attendance/registers", body), 201)
+			if r["correctThrough"] != tc.correction {
+				t.Fatalf("initial correction deadline %v, want %s", r["correctThrough"], tc.correction)
+			}
+			w.policy("holidays", `{"dates":["2027-02-13","2027-02-15"]}`, "2027-02-13")
+			if got := w.preview("homeroom_a", "homeroom_a", day)["routineThrough"]; got != tc.correction {
+				t.Errorf("accepted preview changed its deadline to %v", got)
+			}
+			marks[0] = w.mark("a1", "izin", false)
+			body = w.body("homeroom_a", day, p["basis"], `,"reason":"entry_error"`, marks...)
+			path := "/attendance/registers/" + fmt.Sprint(r["id"]) + "/corrections"
+			if got := w.must(w.call(teacher, "POST", path, body, "If-Match", `"1"`), 201)["correctThrough"]; got != tc.correction {
+				t.Errorf("correction changed its deadline to %v", got)
+			}
+		})
+	}
+}
+
 // TestAttendanceSchoolDays proves closed days, late entries and changed facts (AC-006, 014).
 func TestAttendanceSchoolDays(t *testing.T) {
 	w := newAttendanceWorld(t)
