@@ -119,3 +119,52 @@ it("can recheck an invitation after a network interruption and stops on expiry",
   await screen.findByText(m.entry_invalid());
   expect(screen.queryByText(m.entry_accept())).toBeNull();
 });
+
+it("clears only the departing account's workspace on sign-out", async () => {
+  localStorage.setItem("workspace:a", "u");
+  localStorage.setItem("workspace:b", "other");
+  try {
+    const view = setup(true);
+    await screen.findByText("workspace");
+    auth.isSignedIn = false;
+    auth.sessionId = "";
+    view.refresh();
+    await waitFor(() => expect(localStorage.getItem("workspace:a")).toBeNull());
+    expect(localStorage.getItem("workspace:b")).toBe("other");
+  } finally {
+    localStorage.removeItem("workspace:a");
+    localStorage.removeItem("workspace:b");
+  }
+});
+
+it.each(["invitation-revoked", "invitation-used", "invitation-expired"])(
+  "offers a fresh invitation after %s",
+  async (code) => {
+    window.history.replaceState(null, "", "/invitations");
+    vi.spyOn(apiRepositories.identity, "inspect").mockRejectedValue(refusal(code));
+    const accept = vi.spyOn(apiRepositories.identity, "accept");
+    setup(true);
+    expect(await screen.findByRole("alert")).toHaveTextContent(m.entry_invalid());
+    expect(screen.queryByText(m.entry_accept())).toBeNull();
+    expect(accept).not.toHaveBeenCalled();
+  },
+);
+
+it("keeps the invitation available to the invited email after an account mismatch", async () => {
+  window.history.replaceState(null, "", "/invitations");
+  vi.spyOn(apiRepositories.identity, "inspect").mockResolvedValue({
+    kind: "staff",
+    status: "pending",
+    expiresAt: "2099-01-01T00:00:00Z",
+    maskedEmail: "a***@example.test",
+    roles: [],
+  });
+  const accept = vi
+    .spyOn(apiRepositories.identity, "accept")
+    .mockRejectedValue(refusal("invitation-email-mismatch"));
+  setup(true);
+  fireEvent.click(await screen.findByText(m.entry_accept()));
+  expect(await screen.findByRole("alert")).toHaveTextContent(m.entry_mismatch());
+  expect(accept).toHaveBeenCalledTimes(1);
+  expect(screen.getByText(m.entry_exit())).toBeVisible();
+});

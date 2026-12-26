@@ -143,6 +143,9 @@ func NewService(pool *pgxpool.Pool) Service {
 	for _, action := range []string{"handover.create", "handover.count", "handover.correct", "handover.resolve", "handover.cancel", "day_close.create", "day_close.recount", "day_close.lock", "shortage.settle", "bank_account.create", "cash_transfer.create"} {
 		fields["finance."+action] = []string{"status", "version"}
 	}
+	for _, action := range []string{"payout_batch.create", "payout_batch.approve", "payout_batch.reject", "payout_batch.cancel", "payout_batch.close", "payout.pay", "payout.pin_failure"} {
+		fields["finance."+action] = []string{"status", "version"}
+	}
 	for _, op := range []string{"create", "update", "cancel"} {
 		fields["org.official."+op] = []string{"position", "effectiveFrom", "status", "identifierKind"}
 	}

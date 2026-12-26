@@ -71,6 +71,8 @@ type studentCredit struct {
 
 // credit groups a holder's lines by student, including corrections to zero.
 // The immutable credit links are the current state of the original slips.
+// The lines may add up to more than the cash handed over: the holder may have paid a guardian from that cash. The
+// clearing account, which the ledger never lets go below zero, holds exactly what the slips still owe the pupils.
 func (x *cashTx) credit(ctx context.Context, h domain.Handover, memo string) error {
 	rows, err := x.Query(ctx, `SELECT l.account_id,a.ledger_account_id,sum(l.amount)::bigint,array_agg(l.id ORDER BY l.id),array_agg(l.amount ORDER BY l.id)
  FROM handover_line hl JOIN effective_deposit_line l ON hl.deposit_line_id=l.id
@@ -89,13 +91,6 @@ func (x *cashTx) credit(ctx context.Context, h domain.Handover, memo string) err
 	})
 	if err != nil {
 		return fmt.Errorf("group handover credits: %w", err)
-	}
-	var total value.Rupiah
-	for _, c := range credits {
-		total += c.amount
-	}
-	if total > h.Expected {
-		return domain.ErrCashShort
 	}
 	if len(credits) == 0 {
 		return nil

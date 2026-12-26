@@ -23,6 +23,8 @@ const labels: Record<SavingsTaskKind, () => string> = {
   deduction_awaiting_guardian: m.cash_task_guardian,
   purpose_change_awaiting_approval: m.cash_task_change,
   purpose_payment_awaiting_approval: m.cash_task_payment,
+  payout_awaiting_approval: m.cash_task_payout,
+  leaver_savings: m.cash_task_leaver,
 };
 
 const routes: Partial<
@@ -32,6 +34,7 @@ const routes: Partial<
     | "/savings/closing"
     | "/savings/custody"
     | "/savings/deductions"
+    | "/savings/payouts"
     | "/approvals"
   >
 > = {
@@ -42,6 +45,8 @@ const routes: Partial<
   deduction_awaiting_guardian: "/savings/deductions",
   purpose_change_awaiting_approval: "/approvals",
   purpose_payment_awaiting_approval: "/approvals",
+  payout_awaiting_approval: "/savings/payouts",
+  leaver_savings: "/savings/payouts",
 };
 
 export function SavingsTasks({

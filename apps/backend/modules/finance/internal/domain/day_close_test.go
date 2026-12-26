@@ -98,6 +98,8 @@ func TestCloseKind(t *testing.T) {
 		{"finance.cash_transfer", false, "safe_to_bank", nil},
 		{"finance.withdrawal", false, "withdrawal_out", nil},
 		{"finance.payout", false, "purpose_payment_out", nil},
+		{"finance.savings_payout", false, "payout_out", nil},
+		{"finance.savings_payout", true, "", ErrUnmappedSource},
 		{"finance.withdrawal", true, "", ErrUnmappedSource},
 		{"finance.payout", true, "", ErrUnmappedSource},
 		{"finance.unknown", false, "", ErrUnmappedSource},

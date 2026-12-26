@@ -7,8 +7,15 @@ import { reporter } from "~/lib/reporter";
 import { errorMessage, FormError, isClientError, isNetworkError } from "./errors";
 
 expireDrafts();
-function clearOnSignOut(error: unknown) {
-  if (isClientError(error) && error.status === 401) clearDrafts();
+function refreshAccess(error: unknown, key?: readonly unknown[]) {
+  if (!isClientError(error)) return;
+  if (error.status === 401) clearDrafts();
+  if (error.status !== 403 || !error.type?.match(/\/problems\/module-(?:not-active|read-only)$/))
+    return;
+  // Mutations already display their own title. A failed context refresh must not trigger itself.
+  if (key) toast.error(error.title);
+  if (key?.[0] === "shell" && key[1] === "context") return;
+  void queryClient.invalidateQueries({ queryKey: ["shell", "context"] }, { cancelRefetch: false });
 }
 
 /**
@@ -16,11 +23,11 @@ function clearOnSignOut(error: unknown) {
  * is not their mistake or a dropped connection is reported. Refusals are never retried: retrying cannot fix them.
  */
 export const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: clearOnSignOut }),
+  queryCache: new QueryCache({ onError: (error, query) => refreshAccess(error, query.queryKey) }),
   mutationCache: new MutationCache({
     onError: (error) => {
       if (error instanceof FormError) return;
-      clearOnSignOut(error);
+      refreshAccess(error);
       toast.error(errorMessage(error));
       if (!isClientError(error) && !isNetworkError(error))
         reporter.capture(error, { source: "mutation" });
