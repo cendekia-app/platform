@@ -95,7 +95,7 @@ Offered to the foundation as a starting point. The foundation decides the wordin
 ```text
 Kepada Bapak/Ibu orang tua/wali siswa [nama unit],
 
-Pada [tanggal] terjadi insiden yang membuat sebagian data siswa terbuka kepada pihak yang tidak berhak.
+Pada [tanggal] terjadi insiden yang [membuat / mungkin membuat] sebagian data siswa terbuka kepada pihak yang tidak berhak. [Bila belum pasti: Kami masih memeriksanya dan akan mengabari lagi paling lambat tanggal, jam WIB.]
 
 Data yang terdampak: [jenis data]
 Kapan dan bagaimana: [penjelasan singkat]

@@ -206,7 +206,9 @@ func (s Store) Deliver(ctx context.Context, x a.Export, cols []export.Column, da
 }
 
 func (s Store) Link(ctx context.Context, x a.Export) (string, error) {
-	storage, ok := s.Objects.(delivery)
+	storage, ok := s.Objects.(interface {
+		DownloadUntil(ctx context.Context, key string, until time.Time) (string, error)
+	})
 	scope, _ := tenancy.From(ctx)
 	if !ok || x.Key != exportKey(scope.Unit, x.ID) || x.Expires == nil || !s.Clock.Now().Before(*x.Expires) {
 		return "", a.ErrMissing
@@ -214,7 +216,7 @@ func (s Store) Link(ctx context.Context, x a.Export) (string, error) {
 	if s.Audit == nil || s.Audit.RecordRead(ctx, audit.Read{Operation: "getExport", Purpose: "export", TargetType: "importer.export", TargetIDs: []value.ID{x.ID}, TargetCount: 1}) != nil {
 		return "", a.ErrAudit
 	}
-	return storage.DownloadURL(ctx, x.Key)
+	return storage.DownloadUntil(ctx, x.Key, *x.Expires)
 }
 
 // ActiveAccount rechecks the authenticated subject at request, job and link time.

@@ -234,10 +234,14 @@ func (s *EnrolmentStore) writeImportPlacement(ctx context.Context, q *Queries, r
 	c := a.EnrolmentChange{ID: current.ID, Student: r.StudentID, Group: group, Semester: r.SemesterID, From: start, Version: current.Version}
 	e := validatePlacement(ctx, q, c, current)
 	switch {
-	case errors.Is(e, domain.ErrPlacementDate), errors.Is(e, domain.ErrOutsideSemester), errors.Is(e, domain.ErrWrongYear), errors.Is(e, domain.ErrClassGroupArchived), errors.Is(e, domain.ErrNotFound), current.Ended != nil:
+	case errors.Is(e, domain.ErrPlacementDate), errors.Is(e, domain.ErrOutsideSemester):
 		return groupIssue(r.Row, "Tanggal Masuk Rombel", e), nil
+	case errors.Is(e, domain.ErrWrongYear), errors.Is(e, domain.ErrClassGroupArchived), errors.Is(e, domain.ErrNotFound):
+		return groupIssue(r.Row, "Rombel", e), nil
 	case e != nil:
-		return people.RowOutcome{}, e
+		return people.RowOutcome{}, fmt.Errorf("check import placement: %w", e)
+	case current.Ended != nil:
+		return groupIssue(r.Row, "Rombel", nil), nil
 	}
 	_, e = s.apply(ctx, q, c, current, "active", today)
 	return o, e

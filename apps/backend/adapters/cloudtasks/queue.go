@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
-	"sync"
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
@@ -26,7 +25,7 @@ type Queue struct {
 	cfg                config.Config
 	clock              value.Clock
 	client             *http.Client
-	mu                 sync.Mutex
+	turn               chan struct{} // holds one: guards the fields below
 	scheduled, refresh time.Time
 	access             string
 }
@@ -36,7 +35,7 @@ func New(cfg config.Config, clock value.Clock, other job.Queue) (*Queue, error) 
 	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || cfg.RelayInvoker == "" || !queuePath.MatchString(cfg.RelayQueue) {
 		return nil, errors.New("invalid relay configuration")
 	}
-	return &Queue{Queue: other, cfg: cfg, clock: clock, client: &http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &Queue{Queue: other, cfg: cfg, clock: clock, turn: make(chan struct{}, 1), client: &http.Client{Timeout: 3 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 
 func (q *Queue) Enqueue(ctx context.Context, kind string, payload any) error {
@@ -44,14 +43,19 @@ func (q *Queue) Enqueue(ctx context.Context, kind string, payload any) error {
 		return q.Queue.Enqueue(ctx, kind, payload)
 	}
 	// Callers have returned their database connections before this network call.
-	q.mu.Lock()
-	defer q.mu.Unlock()
+	// One limit covers the wait and the call, so a slow provider cannot queue up the responses of every write.
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	select {
+	case q.turn <- struct{}{}:
+		defer func() { <-q.turn }()
+	case <-ctx.Done():
+		return errors.New("wait for relay task")
+	}
 	end := q.clock.Now().UTC().Truncate(5 * time.Second).Add(5 * time.Second)
 	if end.Equal(q.scheduled) {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
 	token, err := q.token(ctx)
 	if err != nil {
 		return err
