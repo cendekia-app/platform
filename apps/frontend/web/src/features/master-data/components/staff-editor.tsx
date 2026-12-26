@@ -2,18 +2,24 @@ import type { StaffAssignment } from "@cendekia/api-client/people";
 import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@cendekia/ui/components/dialog";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@cendekia/ui/components/sheet";
+import { Tags } from "@cendekia/ui/components/tag";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { ListState } from "~/components/directory/directory-card";
+import { Notice } from "~/components/feedback/notice";
+import { useFormCheck } from "~/hooks/use-form-check";
 import { useRepositories } from "~/providers/repositories";
 
 import {
@@ -26,8 +32,7 @@ import {
   type StaffPermissions,
 } from "../model/staff";
 import type { StaffRepository, StaffWrite } from "../model/staff-repository";
-import { row } from "./group-editor";
-import { AssignmentFields, Lookup, Registration } from "./staff-fields";
+import { AssignmentFields, Lookup, Registration, type Errors } from "./staff-fields";
 
 export type Editor =
   | { kind: "create" }
@@ -95,7 +100,7 @@ function useStaffForm({ unit, editor, close }: Props) {
     reset,
     match,
     action,
-    select: (next: Action) => {
+    select: (next: Action | undefined) => {
       reset();
       setAction(next);
     },
@@ -109,62 +114,98 @@ function submitLabel(editor: Editor, match?: Match, action?: Action) {
   return action.kind === "end" ? m.staff_end() : m.staff_change();
 }
 
+/** Registers a member of staff, finds one in the foundation, or keeps the tasks of one. */
 export function StaffEditor(props: Props) {
   const { editor, unit, can, close } = props;
   const { save, reset, match, action, select } = useStaffForm(props);
+  const { errors, check, clear } = useFormCheck();
   const lookup = editor.kind === "match" && !match;
   const submit = editor.kind !== "detail" || can.assign || action;
   return (
-    <Dialog
+    <Sheet
       open
       onOpenChange={(open) => {
         if (!open && !save.isPending) close(false);
       }}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{editorTitle(editor)}</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
+      <SheetContent width="lg" aria-describedby={undefined}>
+        <SheetHeader>
+          <SheetTitle>{editorTitle(editor)}</SheetTitle>
+        </SheetHeader>
+        <SheetBody>
           <form
             id="staff-editor"
             method="post"
             autoComplete="off"
-            onChange={reset}
+            noValidate
+            onChange={() => {
+              clear();
+              reset();
+            }}
             onSubmit={(event) => {
               event.preventDefault();
-              if (!save.isPending) save.mutate(new FormData(event.currentTarget));
+              if (check(event.currentTarget) && !save.isPending)
+                save.mutate(new FormData(event.currentTarget));
             }}
           >
-            <fieldset disabled={save.isPending} className="grid min-w-0 gap-4">
-              {editor.kind === "detail" && (
+            <fieldset disabled={save.isPending} className="flex min-w-0 flex-col gap-6">
+              {editor.kind === "detail" && !action && (
                 <History unit={unit} id={editor.id} can={can} select={select} />
               )}
-              {editor.kind === "create" && <Registration />}
-              {lookup && <Lookup />}
+              {editor.kind === "create" && <Registration errors={errors} />}
+              {lookup && <Lookup errors={errors} />}
               {match && (
-                <div>
-                  <strong>{match.maskedName}</strong>
-                  <p>{m.staff_confirm()}</p>
-                </div>
+                <Notice tone="success" title={match.maskedName}>
+                  {m.staff_confirm()}
+                </Notice>
               )}
-              {!lookup && submit && <TaskFields key={action?.target.id ?? "add"} action={action} />}
-              {save.isError && <p role="alert">{staffProblem(save.error)}</p>}
+              {!lookup && submit && (
+                <TaskFields key={action?.target.id ?? "add"} action={action} errors={errors} />
+              )}
+              {save.isError && <Notice tone="danger" title={staffProblem(save.error)} />}
             </fieldset>
           </form>
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="secondary" disabled={save.isPending} onClick={() => close(false)}>
-            {m.period_cancel()}
-          </Button>
-          {submit && (
-            <Button type="submit" form="staff-editor" disabled={save.isPending}>
-              {submitLabel(editor, match, action)}
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetBody>
+        <Footer
+          action={action}
+          pending={save.isPending}
+          back={() => (action ? select(undefined) : close(false))}
+          submit={submit ? submitLabel(editor, match, action) : undefined}
+        />
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function Footer({
+  action,
+  pending,
+  back,
+  submit,
+}: {
+  action: Action | undefined;
+  pending: boolean;
+  back: () => void;
+  /** Absent when there is nothing to send. */
+  submit: string | undefined;
+}) {
+  return (
+    <SheetFooter>
+      <Button variant="ghost" disabled={pending} onClick={back}>
+        {action ? m.student_back() : m.period_cancel()}
+      </Button>
+      {submit && (
+        <Button
+          variant={action?.kind === "end" ? "danger" : "primary"}
+          className="sm:ml-auto"
+          type="submit"
+          form="staff-editor"
+          loading={pending}
+        >
+          {submit}
+        </Button>
+      )}
+    </SheetFooter>
   );
 }
 
@@ -185,79 +226,70 @@ function History({
     queryFn: () => staff!.history(unit, id),
     gcTime: 0,
   });
-  if (result.isPending) return <output>{m.staff_loading()}</output>;
-  if (result.isError) return <p role="alert">{staffProblem(result.error)}</p>;
   return (
-    <ul className="grid gap-3">
-      {result.data.map((target) => (
-        <li key={target.id} className={row}>
-          <div>
-            <strong>{positions[target.position]()}</strong>
-            <p>
-              {formatDate(new Date(target.startsOn))}
-              {target.endsOn && " – " + formatDate(new Date(target.endsOn))}
-            </p>
-          </div>
-          {!target.endsOn && (
-            <div className="flex flex-wrap gap-2">
-              {can.change && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => select({ kind: "change", target })}
-                >
-                  {m.staff_change()}
-                </Button>
+    <ListState
+      query={result}
+      explain={staffProblem}
+      empty={result.data?.length === 0 ? <EmptyState title={m.staff_inactive()} /> : undefined}
+    >
+      {(rows) => (
+        <ul className="divide-y rounded-lg shadow-control">
+          {rows.map((target) => (
+            <li key={target.id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+              <div className="min-w-40 flex-1">
+                <span className="font-medium">{positions[target.position]()}</span>
+                <Tags
+                  items={[
+                    target.endsOn
+                      ? m.student_range({ from: day(target.startsOn), to: day(target.endsOn) })
+                      : m.student_from({ from: day(target.startsOn) }),
+                  ]}
+                />
+              </div>
+              {!target.endsOn && (
+                <div className="flex flex-wrap gap-2 empty:hidden">
+                  {can.change && (
+                    <Button onClick={() => select({ kind: "change", target })}>
+                      {m.staff_change()}
+                    </Button>
+                  )}
+                  {can.end && (
+                    <Button onClick={() => select({ kind: "end", target })}>{m.staff_end()}</Button>
+                  )}
+                </div>
               )}
-              {can.end && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => select({ kind: "end", target })}
-                >
-                  {m.staff_end()}
-                </Button>
-              )}
-            </div>
-          )}
-        </li>
-      ))}
-    </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </ListState>
   );
 }
 
-function TaskFields({ action }: { action: Action | undefined }) {
+function TaskFields({ action, errors }: { action: Action | undefined; errors: Errors }) {
   return (
-    <>
-      {" "}
-      {action && (
-        <h3>
-          {action.kind === "end" ? m.staff_end() : m.staff_change()} ·{" "}
-          {positions[action.target.position]()}
-        </h3>
-      )}
+    <section className="flex flex-col gap-4">
+      <h3 className="text-md font-semibold">
+        {!action
+          ? m.staff_assign()
+          : action.kind === "end"
+            ? m.staff_end_named({ position: positions[action.target.position]() })
+            : m.staff_change_named({ position: positions[action.target.position]() })}
+      </h3>
       {action?.kind === "end" ? (
-        <label>
-          {m.staff_finish()}
-          <Input
-            key={action.target.id}
-            type="date"
-            required
-            name="endsOn"
-            min={action.target.startsOn}
-          />
-        </label>
+        <Field label={m.staff_finish()} error={errors.endsOn}>
+          <Input type="date" required name="endsOn" min={action.target.startsOn} />
+        </Field>
       ) : (
-        <AssignmentFields key={action?.target.id ?? "add"} current={action?.target.position} />
+        <AssignmentFields current={action?.target.position} errors={errors} />
       )}
-    </>
+    </section>
   );
 }
+
+const day = (iso: string) => formatDate(new Date(iso));
 
 function editorTitle(editor: Editor) {
-  return editor.kind === "detail"
-    ? m.staff_manage({ name: editor.fullName })
-    : editor.kind === "create"
-      ? m.staff_add()
-      : m.staff_find();
+  if (editor.kind === "detail") return editor.fullName;
+  return editor.kind === "create" ? m.staff_add() : m.staff_find();
 }

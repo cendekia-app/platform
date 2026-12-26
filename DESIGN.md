@@ -391,14 +391,19 @@ sits above, and the page is one rounded inset panel on `page`.
 - **Bento.** A page is a slim title bar over a full-width bento of cards: 12 columns from tablet width up, gap 12 px.
   A card asks for wide (8) or narrow (4) and placement is first-fit, so a school with only some modules still gets
   full rows. Tables take the full width.
-- **Fill, don't pad.** Content fills its card height; a chart or list never leaves blank space inside its card.
-  Short pages close space by rebalancing the layout, never with filler cards. Work surfaces (task board, chat,
-  calendar, queue with detail) fill the viewport height.
+- **Height follows content.** A card ends where its content ends; two rows in a table are a short card, and the page
+  canvas below it stays empty. Cards side by side in one row share a height. An empty or failed state sits centred in
+  a card with room around it. Only work surfaces fill the viewport: task board, chat, calendar, queue with detail.
+  Never stretch a card, and never add filler cards, to use up space.
 - **No nesting.** No white card inside a white card.
 - **Title bar.** Page title in sentence case with no lead sentence, no icon beside it; chips beside it only for what
   is shown nowhere else (period, last updated, deadline); actions on the right.
-- **Toolbars.** Views (tabs or segmented control) on the left, search, filter and view options on the right, every
+- **Toolbars.** Views (tabs or segmented control) on the left with search, filter and view options on the right; without
+  views, search and filters start on the left, above the names they narrow. Every
   control 36 px high with a mouse and at least 44 px to a coarse pointer.
+- **Choosing files.** Never show the browser's own file input. `ImagePicker` takes one picture (logo, face) with a
+  preview; `FileDrop` takes documents and lists them. Dashed means "put it here"; both accept a drop, state formats and
+  size before the choice, and say what is wrong in place.
 - **Page patterns.** Settings pages use two panes (categories left, option cards right). Approvals and other queues
   use a list on the left and the detail on the right. Coming back from a detail restores focus and scroll.
 - **Dashboards.** Every dashboard opens with a row of four separate KPI cards and has a period picker. Below it, each

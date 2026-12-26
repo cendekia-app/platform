@@ -47,7 +47,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			r.Audit = in.Audit
 			return r
 		},
-		postgres.NewConsoleRepository,
+		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`)),
 		application.NewConsole,
 		fx.Annotate(func(pool *pgxpool.Pool, clock value.Clock, console db.ConsolePool) *postgres.Directory {
 			d := postgres.NewDirectory(pool, clock)
@@ -63,9 +63,9 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		func(d *postgres.Directory) Jurisdiction { return &service{d} },
 		func(d *postgres.Directory) Service { return &service{d} },
 		fx.Annotate(newConsole, fx.As(new(Console))),
-		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(ConsoleOwnership))),
-		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(ConsoleTargets))),
-		fx.Annotate(postgres.NewConsoleRepository, fx.As(new(ConsoleUnits))),
+		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleOwnership))),
+		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleTargets))),
+		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleUnits))),
 	),
 	app.ProvideRoutes(func(d *postgres.Directory, in accessIn) app.Routes {
 		return app.Routes{

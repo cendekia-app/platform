@@ -1,15 +1,15 @@
 import { ApiError } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
-import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
-import { BanknotesIcon, ReceiptPercentIcon, WalletIcon } from "@heroicons/react/24/outline";
+import { MoneyIcon, PercentIcon, WalletIcon } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 
 import { isClientError } from "~/api/errors";
 import { SettingsSplit } from "~/components/common/settings-split";
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { ErrorState } from "~/components/states/error-state";
+import { PageMessage } from "~/components/states/page-message";
 
 import { usePolicies } from "../hooks/use-settings";
 import { groups, policyGroup, type Group } from "../model/policy-text";
@@ -21,9 +21,9 @@ import { PolicySheet, type SheetTask } from "./policy-sheet";
 import { WithdrawDialog } from "./withdraw-dialog";
 
 const icons: Record<Group, ReactNode> = {
-  close: <BanknotesIcon />,
-  deposit: <WalletIcon />,
-  debit: <ReceiptPercentIcon />,
+  close: <MoneyIcon aria-hidden />,
+  deposit: <WalletIcon aria-hidden />,
+  debit: <PercentIcon aria-hidden />,
 };
 
 export interface PoliciesPageProps {
@@ -51,7 +51,7 @@ function Notice({ description }: { description: string }) {
   return (
     <Page>
       <PageHeader title={m.nav_rules()} />
-      <EmptyState title={m.nav_rules()} description={description} />
+      <PageMessage>{description}</PageMessage>
     </Page>
   );
 }
@@ -61,7 +61,9 @@ function Failed({ error, retry }: { error: Error; retry: () => void }) {
     <Page>
       <PageHeader title={m.nav_rules()} />
       {error instanceof ApiError && error.status === 403 ? (
-        <EmptyState title={m.policy_forbidden_title()} description={m.policy_forbidden()} />
+        <PageMessage alert description={m.policy_forbidden()}>
+          {m.policy_forbidden_title()}
+        </PageMessage>
       ) : (
         <ErrorState onRetry={retry} />
       )}
@@ -173,18 +175,11 @@ function Rules({ unit, settings, refresh, policies, changes, me, who, ...can }: 
       flag,
     };
   });
-  const meta = pending.length
-    ? [
-        <Badge key="waiting" tone="warning">
-          {m.settings_waiting({ count: pending.length })}
-        </Badge>,
-      ]
-    : [];
   const icon = icons[current.key];
 
   return (
     <Page>
-      <PageHeader title={m.nav_rules()} meta={meta} />
+      <PageHeader title={m.nav_rules()} />
       <Block>
         <div className="flex flex-col gap-4">
           {failure && (

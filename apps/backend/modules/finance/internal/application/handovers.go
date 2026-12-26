@@ -100,20 +100,12 @@ func (s Handovers) List(ctx context.Context, q CashFilter) ([]domain.Handover, d
 		return nil, a, domain.ErrForbidden
 	}
 	rows, err := s.Store.Handovers(ctx, a, q)
-	if err != nil || s.People == nil {
+	if err != nil {
 		return rows, a, err
 	}
-	// Resolve only staff on the authorized page, once per holder.
-	names := make(map[value.ID]string)
-	for i, row := range rows {
-		name, ok := names[row.Holder]
-		if !ok {
-			if staff, lookupErr := s.People.Staff(ctx, row.Holder, row.On); lookupErr == nil {
-				name = staff.FullName
-			}
-			names[row.Holder] = name
-		}
-		rows[i].HolderName = name
+	names := holderNames{people: s.People}
+	for i := range rows {
+		rows[i].HolderName = names.of(ctx, &rows[i].Holder)
 	}
 	return rows, a, nil
 }

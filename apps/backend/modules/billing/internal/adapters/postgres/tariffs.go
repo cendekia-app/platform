@@ -21,14 +21,15 @@ import (
 
 // Tariffs is the PostgreSQL implementation of application.TariffRepository.
 type Tariffs struct {
-	pool  *pgxpool.Pool
-	audit audit.Service
+	pool    *pgxpool.Pool
+	console db.ConsolePool
+	audit   audit.Service
 }
 
 var _ application.TariffRepository = (*Tariffs)(nil)
 
-func NewTariffs(pool *pgxpool.Pool, auditSvc audit.Service) *Tariffs {
-	return &Tariffs{pool: pool, audit: auditSvc}
+func NewTariffs(pool *pgxpool.Pool, console db.ConsolePool, auditSvc audit.Service) *Tariffs {
+	return &Tariffs{pool: pool, console: console, audit: auditSvc}
 }
 
 type tariffCursor struct {
@@ -76,13 +77,13 @@ func (r *Tariffs) ListTariffs(ctx context.Context, feature domain.Feature, curso
 		cur = &parsed
 	}
 	items := make([]domain.CreditTariff, 0, limit)
-	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+	err := inConsoleBatch(ctx, r.console, func(b *pgx.Batch) {
 		var q *pgx.QueuedQuery
 		switch {
 		case feature != "" && cur != nil:
 			q = b.Queue(`
 SELECT id, feature, unit_label, unit_price, effective_from
-FROM credit_tariff
+FROM billing.credit_tariff
 WHERE feature = $1
   AND (effective_from < $2 OR (effective_from = $2 AND id < $3))
 ORDER BY feature ASC, effective_from DESC, id DESC
@@ -90,14 +91,14 @@ LIMIT $4`, string(feature), cur.effectiveFrom, cur.id, limit+1)
 		case feature != "":
 			q = b.Queue(`
 SELECT id, feature, unit_label, unit_price, effective_from
-FROM credit_tariff
+FROM billing.credit_tariff
 WHERE feature = $1
 ORDER BY feature ASC, effective_from DESC, id DESC
 LIMIT $2`, string(feature), limit+1)
 		case cur != nil:
 			q = b.Queue(`
 SELECT id, feature, unit_label, unit_price, effective_from
-FROM credit_tariff
+FROM billing.credit_tariff
 WHERE feature > $1
    OR (feature = $1 AND effective_from < $2)
    OR (feature = $1 AND effective_from = $2 AND id < $3)
@@ -106,7 +107,7 @@ LIMIT $4`, string(cur.feature), cur.effectiveFrom, cur.id, limit+1)
 		default:
 			q = b.Queue(`
 SELECT id, feature, unit_label, unit_price, effective_from
-FROM credit_tariff
+FROM billing.credit_tariff
 ORDER BY feature ASC, effective_from DESC, id DESC
 LIMIT $1`, limit+1)
 		}
@@ -137,13 +138,13 @@ LIMIT $1`, limit+1)
 
 const currentTariffsSQL = `
 SELECT DISTINCT ON (feature) id, feature, unit_label, unit_price, effective_from
-FROM credit_tariff
+FROM billing.credit_tariff
 WHERE effective_from <= $1
 ORDER BY feature ASC, effective_from DESC, id DESC`
 
 const nextTariffsSQL = `
 SELECT DISTINCT ON (feature) id, feature, unit_label, unit_price, effective_from
-FROM credit_tariff
+FROM billing.credit_tariff
 WHERE effective_from > $1
 ORDER BY feature ASC, effective_from ASC, id ASC`
 
@@ -181,11 +182,11 @@ func (r *Tariffs) ListCurrentAndNext(ctx context.Context, today value.Date) ([]d
 }
 
 const insertTariffSQL = `
-INSERT INTO credit_tariff (id, feature, unit_label, unit_price, effective_from, created_by, created_at)
+INSERT INTO billing.credit_tariff (id, feature, unit_label, unit_price, effective_from, created_by, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)`
 
 func (r *Tariffs) CreateTariff(ctx context.Context, tariff domain.CreditTariff, createdBy string, now time.Time, rec domain.AuditRecord) (domain.CreditTariff, error) {
-	err := inConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+	err := inConsoleTx(ctx, r.console, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, insertTariffSQL,
 			tariff.ID, string(tariff.Feature), tariff.UnitLabel,
 			int64(tariff.UnitPrice), tariff.EffectiveFrom, createdBy, now,

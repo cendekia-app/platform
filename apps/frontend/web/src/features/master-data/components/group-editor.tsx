@@ -2,23 +2,27 @@ import type { ClassGroup } from "@cendekia/api-client/roster";
 import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@cendekia/ui/components/dialog";
+import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Select } from "@cendekia/ui/components/select";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@cendekia/ui/components/sheet";
+import { Trail } from "@cendekia/ui/components/timeline-trail";
 import { useQuery } from "@tanstack/react-query";
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent } from "react";
+
+import { ListState } from "~/components/directory/directory-card";
+import { Notice } from "~/components/feedback/notice";
+import { useFormCheck } from "~/hooks/use-form-check";
 
 import { classGroupsApi, type GroupWrite } from "../hooks/class-groups-api";
 import { groupProblem } from "../model/group-problem";
-
-export const control = "block h-10 w-full min-w-0 rounded-lg bg-card px-3 shadow-control";
-export const row = "flex flex-wrap items-center justify-between gap-3";
 
 type Options = Awaited<ReturnType<typeof classGroupsApi.options>>;
 type Change = GroupWrite extends infer W ? (W extends unknown ? Omit<W, "key"> : never) : never;
@@ -49,59 +53,58 @@ export function GroupEditor(props: GroupEditorProps) {
   });
   const form = !group || (props.canAssign && history.isSuccess);
   return (
-    <Dialog
-      open
-      onOpenChange={(visible) => {
-        if (!visible) onClose();
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{group ? m.group_history({ name: group.name }) : m.group_add()}</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          {group && <History query={history} teacher={props.teacher} />}
+    <Sheet open onOpenChange={(open) => !open && onClose()}>
+      <SheetContent aria-describedby={undefined}>
+        <SheetHeader>
+          <SheetTitle>{group ? m.cs_class({ group: group.name }) : m.group_add()}</SheetTitle>
+        </SheetHeader>
+        <SheetBody className="flex flex-col gap-6">
+          {group && (
+            <section className="flex flex-col gap-4">
+              <h3 className="text-md font-semibold">{m.group_teachers()}</h3>
+              <ListState
+                query={history}
+                explain={groupProblem}
+                empty={
+                  history.data?.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{m.group_history_empty()}</p>
+                  ) : undefined
+                }
+              >
+                {(rows) => (
+                  <Trail
+                    entries={rows.map((row, index) => ({
+                      key: row.id,
+                      who: props.teacher(row.staffId, row.staffName),
+                      what: "",
+                      when: formatDate(new Date(row.effectiveFrom)),
+                      tone: index ? "default" : "success",
+                    }))}
+                  />
+                )}
+              </ListState>
+            </section>
+          )}
           {form && <GroupForm key={history.data?.length} {...props} />}
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="secondary" disabled={pending} onClick={onClose}>
-            {m.period_cancel()}
+        </SheetBody>
+        <SheetFooter>
+          <Button variant="ghost" disabled={pending} onClick={onClose}>
+            {form ? m.period_cancel() : m.dialog_close()}
           </Button>
           {form && (
-            <Button type="submit" form="group-editor" disabled={pending}>
+            <Button
+              variant="primary"
+              className="sm:ml-auto"
+              type="submit"
+              form="group-editor"
+              loading={pending}
+            >
               {group ? m.group_assign() : m.period_save()}
             </Button>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-type HistoryQuery = {
-  data: Awaited<ReturnType<typeof classGroupsApi.history>> | undefined;
-  error: unknown;
-};
-
-function History({
-  query,
-  teacher,
-}: {
-  query: HistoryQuery;
-  teacher: GroupEditorProps["teacher"];
-}) {
-  if (query.error) return <p role="alert">{groupProblem(query.error)}</p>;
-  if (!query.data) return <p>{m.group_loading()}</p>;
-  if (query.data.length === 0) return <p>{m.group_history_empty()}</p>;
-  return (
-    <ol className="mb-4 divide-y">
-      {query.data.map((h) => (
-        <li className={row + " py-2"} key={h.id}>
-          <strong>{teacher(h.staffId, h.staffName)}</strong>
-          <time dateTime={h.effectiveFrom}>{formatDate(new Date(h.effectiveFrom))}</time>
-        </li>
-      ))}
-    </ol>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -115,9 +118,10 @@ function GroupForm({
   onEdit,
   onSave,
 }: GroupEditorProps) {
+  const { errors, check, clear } = useFormCheck();
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending) return;
+    if (!check(e.currentTarget) || pending) return;
     const fields = new FormData(e.currentTarget);
     const field = (name: string) => {
       const value = fields.get(name);
@@ -138,51 +142,45 @@ function GroupForm({
           },
     );
   }
+  const people = teachers.map((person) => ({ value: person.id, label: person.fullName }));
   return (
-    <form id="group-editor" className="grid gap-3" onChange={onEdit} onSubmit={submit}>
-      <fieldset className="grid min-w-0 gap-3" disabled={pending}>
-        {!group && (
+    <form
+      id="group-editor"
+      noValidate
+      onChange={() => {
+        clear();
+        onEdit();
+      }}
+      onSubmit={submit}
+    >
+      <fieldset className="flex min-w-0 flex-col gap-4" disabled={pending}>
+        {group ? (
+          <h3 className="text-md font-semibold">{m.group_assign()}</h3>
+        ) : (
           <>
-            <label>
-              {m.group_name()}
+            <Field label={m.group_name()} error={errors.name}>
               <Input name="name" required maxLength={50} pattern=".*\S.*" />
-            </label>
-            <Choice name="grade" label={m.group_grade()}>
-              {grades.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-            </Choice>
+            </Field>
+            <Field label={m.group_grade()} error={errors.grade}>
+              <Select
+                name="grade"
+                required
+                placeholder={m.group_prompt()}
+                options={grades.map((grade) => ({ value: grade.id, label: grade.name }))}
+              />
+            </Field>
           </>
         )}
-        <Choice name="staff" label={m.group_teacher()}>
-          {teachers.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.fullName}
-            </option>
-          ))}
-        </Choice>
+        <Field label={m.group_teacher()} error={errors.staff}>
+          <Select name="staff" required placeholder={m.group_prompt()} options={people} />
+        </Field>
         {group && (
-          <label>
-            {m.group_from()}
+          <Field label={m.group_from()} error={errors.from}>
             <Input type="date" name="from" required min={year.startsOn} max={year.endsOn} />
-          </label>
+          </Field>
         )}
+        {!!error && <Notice tone="danger" title={groupProblem(error)} />}
       </fieldset>
-      {!!error && <p role="alert">{groupProblem(error)}</p>}
     </form>
-  );
-}
-
-function Choice({ name, label, children }: { name: string; label: string; children: ReactNode }) {
-  return (
-    <label>
-      {label}
-      <select name={name} className={control} required>
-        <option value="">{m.group_prompt()}</option>
-        {children}
-      </select>
-    </label>
   );
 }

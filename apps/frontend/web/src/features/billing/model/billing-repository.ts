@@ -16,7 +16,8 @@ import type {
 export type Subscription = {
   agreement: CurrentAgreement;
   quota: StudentQuota;
-  plan: Plan;
+  /** Null while the console has not described the plan the agreement names. */
+  plan: Plan | null;
   modules: UnitEntitlement[];
 };
 export type Wallet = {

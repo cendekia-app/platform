@@ -142,3 +142,42 @@ func TestConsoleIdentityRequiresVerifiedSecondFactor(t *testing.T) {
 		}
 	}
 }
+
+type fakeStaffNames struct{ name string }
+
+func (f fakeStaffNames) PersonName(context.Context, value.ID, value.ID, value.ID, value.Date) string {
+	return f.name
+}
+
+func TestMyAccountIncludesStaffDisplayName(t *testing.T) {
+	t.Parallel()
+	clock := &value.FixedClock{}
+	staffID, foundationID := value.NewID(), value.NewID()
+	repo := &accounts{account: &application.Account{
+		ID: value.NewID(), Kind: "staff", Status: "active",
+		StaffID: &staffID, FoundationID: &foundationID, Version: 1,
+	}}
+	sessions := application.NewSessions(repo, repo, clock)
+	uc := &application.StaffInvitations{Names: fakeStaffNames{name: "Budi Bendahara"}, Clock: clock}
+	router, err := app.NewHandler(app.HandlerIn{
+		Log: slog.New(slog.DiscardHandler), Config: config.Config{Env: config.Local, ReqTimeout: time.Second},
+		Resolver: repo,
+		Routes: []app.Routes{{Module: "auth", Contracts: func(c app.Contracts) {
+			c.Allow = func(huma.Context, string) bool { return true }
+			NewInvitationLimits(clock, config.Config{}).Contracts(uc)(c)
+		}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var claims clerk.SessionClaims
+	if err := json.Unmarshal([]byte(`{"sub":"user_staff","fva":[1,0]}`), &claims); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/auth/me", nil)
+	w := httptest.NewRecorder()
+	NewInvitationLimits(clock, config.Config{}).serveVerified(w, req, router, sessions, &claims)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"displayName":"Budi Bendahara"`) {
+		t.Fatalf("got %d %s", w.Code, w.Body.String())
+	}
+}
