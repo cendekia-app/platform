@@ -166,10 +166,16 @@ export function Till({
   );
 }
 
+/** On a phone the cashier pressed far below it, and the next purchase starts up here too. */
+const reveal = (node: HTMLElement | null) => node?.scrollIntoView?.({ block: "start" });
+
 /** Stays until the next purchase, so that the pupil can read it too. */
 function Receipt({ sold: { buyer, amount, kept }, left }: { sold: Sold; left: number }) {
   return (
-    <output className="flex items-center gap-4 rounded-xl bg-card p-4 shadow-card">
+    <output
+      ref={reveal}
+      className="flex scroll-mt-20 items-center gap-4 rounded-xl bg-card p-4 shadow-card"
+    >
       {kept ? (
         <WifiSlashIcon aria-hidden weight="fill" className="size-9 shrink-0 text-warning" />
       ) : (

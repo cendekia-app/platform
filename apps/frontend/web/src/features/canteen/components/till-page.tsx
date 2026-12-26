@@ -42,6 +42,7 @@ function Stalls({ unit, account }: { unit: string; account: string }) {
           mine.length > 1 && (
             <Select
               aria-label={m.cnt_stall()}
+              className="w-52 max-w-full"
               value={stall.id}
               onValueChange={pick}
               options={mine.map(({ id, name }) => ({ value: id, label: name }))}
@@ -90,7 +91,7 @@ function Counter({
     <Page className="wrap-anywhere">
       <PageHeader
         title={m.nav_till()}
-        meta={[stall.name]}
+        meta={choice ? undefined : [stall.name]}
         actions={
           <>
             {choice}

@@ -31,7 +31,7 @@ export function BulkBar({
         >
           <span className="text-sm">
             <span className="font-semibold tabular">{count}</span>{" "}
-            <span className="text-muted-foreground">{noun}</span>
+            <span className="whitespace-nowrap text-muted-foreground max-sm:sr-only">{noun}</span>
           </span>
           <span className="h-5 w-px bg-border" />
           <div className="flex items-center gap-1.5">{actions}</div>

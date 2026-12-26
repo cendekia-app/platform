@@ -75,7 +75,8 @@ function Pocket({ unit, can }: { unit: string; can: PocketAccess }) {
     close();
   };
   const money = query.data;
-  const pending = corrections.data?.items.filter(({ state }) => state === "asked").length;
+  const pending =
+    corrections.data?.items.filter(({ state }) => state === "asked").length || undefined;
   return (
     <Page className="wrap-anywhere">
       <PageHeader
