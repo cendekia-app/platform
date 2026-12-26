@@ -45,11 +45,15 @@ export function TillLayout({
           aria-label={title}
           className="hidden min-h-0 flex-col rounded-xl bg-card shadow-card @2xl:flex"
         >
-          <h2 className="px-5 pt-4 pb-3 font-semibold">{title}</h2>
+          <h2 className="px-5 pt-4 font-semibold">{title}</h2>
           {order}
         </section>
       </div>
-      {bar && <ActionDock className="sm:flex @2xl:hidden">{bar}</ActionDock>}
+      {bar && (
+        <ActionDock className="-mx-4 -mb-4 sm:-mx-6 sm:-mb-6 sm:flex sm:px-6 @2xl:hidden">
+          {bar}
+        </ActionDock>
+      )}
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent>
           <SheetHeader>
@@ -74,7 +78,7 @@ export const TillOrder = ({
   children: ReactNode;
 }) => (
   <>
-    <div className="border-b px-5 pb-4">{buyer}</div>
+    <div className="border-b px-5 pt-3 pb-4">{buyer}</div>
     <div className="min-h-32 flex-1 overflow-y-auto overscroll-contain px-5 py-3">{children}</div>
     <div className="flex flex-col gap-3 border-t p-5 pt-4">{total}</div>
   </>

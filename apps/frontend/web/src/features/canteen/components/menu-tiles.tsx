@@ -1,7 +1,7 @@
 import type { StallMenuItem } from "@cendekia/api-client/canteen";
 import { formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Input } from "@cendekia/ui/components/input";
+import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { cn } from "@cendekia/ui/lib/utils";
 import { CalculatorIcon } from "@phosphor-icons/react";
 import { type ReactNode, useState } from "react";
@@ -29,19 +29,12 @@ export function MenuTiles({
   return (
     <section aria-label={m.cnt_menu()} className="flex flex-col gap-3">
       {menu.length >= searchFrom && (
-        <Input
-          type="search"
-          autoComplete="off"
-          aria-label={m.cnt_find_item()}
-          placeholder={m.cnt_find_item()}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
+        <Toolbar search={text} onSearch={setText} placeholder={m.cnt_find_item()} />
       )}
       {shown.length === 0 && menu.length > 0 && (
         <output className="text-sm text-muted-foreground">{m.cnt_item_unknown()}</output>
       )}
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2 md:grid-cols-[repeat(auto-fill,minmax(7rem,1fr))]">
         {shown.map(({ id, name, price }) => {
           const quantity = cart.picks[id] ?? 0;
           return (

@@ -49,7 +49,7 @@ export function OrderLines({
       <Button
         size="sm"
         variant="ghost"
-        className="mt-1 -ml-2 pointer-coarse:min-h-11"
+        className="mt-1 -ml-3 pointer-coarse:min-h-11"
         onClick={() => onChange(emptyCart)}
       >
         {m.cnt_order_clear()}

@@ -97,7 +97,7 @@ function Counter({
             {choice}
             <Segmented<View>
               fill
-              className="@3xl:w-fit"
+              className="min-w-48"
               label={m.nav_till()}
               value={view}
               onChange={show}
