@@ -355,9 +355,9 @@ type repositoryInputs struct {
 	fx.In
 	Pool      *pgxpool.Pool
 	Clock     value.Clock
-	Units     org.Jurisdiction `optional:"true"`
-	Audit     audit.Service    `optional:"true"`
-	Documents document.Service `optional:"true"`
+	Units     org.Jurisdiction       `optional:"true"`
+	Audit     audit.Service          `optional:"true"`
+	Documents document.UploadClaimer `optional:"true"`
 }
 
 func newRepository(in repositoryInputs) *postgres.SavingsRepository {

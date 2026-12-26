@@ -29,7 +29,9 @@ export function whoDid(
   item: Pick<AuditEntry, "actorKind" | "actorName" | "actorSubject" | "role">,
   people: readonly Person[],
 ) {
-  const role = item.role ? roles[item.role]?.() : undefined;
+  // Several roles together can have allowed one read, written "teller,homeroom_teacher".
+  const held = (item.role ?? "").split(",").flatMap((name) => roles[name]?.() ?? []);
+  const role = held.length ? held.join(", ") : undefined;
   if (item.actorKind !== "staff") return { name: kinds[item.actorKind](), role: undefined };
   const name = item.actorName ?? people.find((person) => person.id === item.actorSubject)?.name;
   // Without a name the role still says who it was; it is not repeated next to itself.
