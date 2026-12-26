@@ -141,9 +141,10 @@ func (a Application) Live(day value.Date) bool {
 	return false
 }
 
-// Ready reports whether the application can be decided in wave i (FR-004).
+// Ready reports whether the application can be decided in wave i (FR-004). Nobody can decide about a form whose details
+// are erased.
 func (a Application) Ready(i Intake) bool {
-	if a.Status != Registered || i.Order == ByScore && a.Score == nil {
+	if a.Erased || a.Status != Registered || i.Order == ByScore && a.Score == nil {
 		return false
 	}
 	return !slices.ContainsFunc(i.Documents, func(d string) bool { return !slices.Contains(a.Seen, d) })

@@ -77,7 +77,7 @@ const intakes = `SELECT i.id,i.name,i.school_year_id,i.school_year_name,i.grade_
  c.registered,c.ready,c.offered,c.reserve,c.accepted,c.enrolled,c.expired,c.withdrawn,c.declined
  FROM admission.intake i CROSS JOIN LATERAL (SELECT
   count(*) FILTER (WHERE a.status='registered')::int registered,
-  count(*) FILTER (WHERE a.status='registered' AND a.documents_seen@>i.documents AND (i.ranking<>'score' OR a.score IS NOT NULL))::int ready,
+  count(*) FILTER (WHERE a.status='registered' AND a.erased_at IS NULL AND a.documents_seen@>i.documents AND (i.ranking<>'score' OR a.score IS NOT NULL))::int ready,
   count(*) FILTER (WHERE a.status='offered' AND a.offer_until>=$1)::int offered,
   count(*) FILTER (WHERE a.status='reserve')::int reserve,
   count(*) FILTER (WHERE a.status='accepted')::int accepted,
