@@ -38,6 +38,7 @@ const site = join(import.meta.dirname, "../../../site");
 const purpose = "Nama dan foto di situs sekolah";
 const main = (page: Page) => page.getByRole("main");
 const button = (page: Page, name: string | RegExp) => main(page).getByRole("button", { name });
+const tab = (page: Page, name: string) => main(page).getByRole("tab", { name, exact: true });
 const sheet = (page: Page) => page.getByRole("dialog").last();
 const agree = (page: Page, name: string) =>
   page.getByRole("alertdialog").getByRole("button", { name, exact: true }).click();
@@ -169,23 +170,15 @@ for (const { width, office, head, unit: key, group, address, name } of journeys)
 
     // One photo shows a child, one shows nobody.
     await operator.reload();
-    const photos = operator
-      .getByRole("tab", { name: "Foto" })
-      .or(operator.getByRole("radio", { name: "Foto" }));
-    await photos.click();
+    await tab(operator, "Foto").click();
     await button(operator, "Tambah foto").click();
     const form = sheet(operator);
     await form
       .locator("input[type=file]")
       .setInputFiles(await picture(browser, "#cfe3ee", "#f4ead6"));
     await form.getByLabel("Keterangan").fill("Lomba pidato di aula");
-    await form
-      .getByPlaceholder("Cari nama atau NIS")
-      .or(form.getByLabel(/Murid yang bisa dikenali/))
-      .first()
-      .click();
-    await operator.keyboard.type(child.split(" ")[0]!);
-    await operator.getByRole("option", { name: new RegExp(child) }).click();
+    await form.getByRole("searchbox", { name: "Murid yang bisa dikenali" }).fill(child);
+    await form.getByRole("button", { name: new RegExp(`^${child}`) }).click();
     await shot(operator, "05-foto");
     await form.getByRole("button", { name: "Simpan foto" }).click();
     await done(operator, /Foto tersimpan/);
@@ -259,12 +252,12 @@ for (const { width, office, head, unit: key, group, address, name } of journeys)
       expect(put.ok(), await put.text()).toBe(true);
     }
     await principal.reload();
-    await principal.getByText("Berita", { exact: true }).first().click();
+    await tab(principal, "Berita").click();
     await button(principal, "Tampilkan Pentas seni akhir tahun").click();
     await agree(principal, "Tampilkan");
     await done(principal, "Pentas seni akhir tahun tampil di situs");
     await shot(principal, "08-berita");
-    await principal.getByText("Foto", { exact: true }).first().click();
+    await tab(principal, "Foto").click();
     for (const caption of [
       "Gedung sekolah pagi hari",
       "Lomba pidato di aula",
@@ -300,7 +293,7 @@ for (const { width, office, head, unit: key, group, address, name } of journeys)
       await visit(browser, home, address, width, name, child, shot);
 
       // The guardian takes the consent back: the page and the photo are gone from the next build.
-      const row = main(operator).getByRole("listitem").filter({ hasText: purpose });
+      const row = main(operator).getByRole("listitem").filter({ hasText: purpose }).first();
       await row.getByRole("button").click();
       await sheet(operator).getByRole("radio", { name: "Disaksikan langsung" }).click();
       await sheet(operator).getByRole("button", { name: "Cabut persetujuan" }).click();

@@ -18,7 +18,7 @@ func seedCoopSchool(t *testing.T, d *testpg.Database, api http.Handler, idp iden
 	t.Helper()
 	made := seedPack(t, d, api, idp, out, packSchool{
 		foundation: "Yayasan Contoh Bersama", institution: "Perguruan Contoh Bersama", name: "SMP Contoh Bersama", level: "smp",
-		modules: []string{"coop", "communication"}, flags: []string{"coop.cooperative", "coop.school_goods", "communication.announcements", "communication.school_site"}, born: "2013-06-07", phone: "+62813100",
+		module: "coop", flags: []string{"coop.cooperative", "coop.school_goods", "communication.announcements", "communication.school_site"}, born: "2013-06-07", phone: "+62813100",
 		staff: []packStaff{
 			{"kop_operator", "Rini Tata Usaha", "operator", "operator"},
 			{"kop_officer", "Bambang Pengurus Koperasi", "teacher", "teacher"},

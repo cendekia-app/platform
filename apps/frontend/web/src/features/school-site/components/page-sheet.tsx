@@ -47,7 +47,10 @@ export function PageSheet({
         </SheetHeader>
         <SheetBody>
           <p className="max-w-prose text-base leading-relaxed wrap-anywhere whitespace-pre-line">
-            {body}
+            {body.split(/^## (.*)$/m).map((part, at) =>
+              // Every second part is the heading of a section.
+              at % 2 ? <strong key={part}>{part}</strong> : part,
+            )}
           </p>
         </SheetBody>
         {can.write && (

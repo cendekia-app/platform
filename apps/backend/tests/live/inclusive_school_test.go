@@ -14,7 +14,7 @@ func seedInclusiveSchool(t *testing.T, d *testpg.Database, api http.Handler, idp
 	t.Helper()
 	out.inclusive = seedPack(t, d, api, idp, out, packSchool{
 		foundation: "Yayasan Contoh Setara", institution: "Sekolah Contoh Setara", name: "SD Inklusif Contoh Setara", level: "sd",
-		modules: []string{"inclusive"}, flags: []string{"inclusive.learning_plans"}, born: "2018-05-06", phone: "+62812500",
+		module: "inclusive", flags: []string{"inclusive.learning_plans"}, born: "2018-05-06", phone: "+62812500",
 		staff: []packStaff{
 			{"ink_operator", "Winda Tata Usaha", "operator", "operator"},
 			{"ink_teacher", "Agus Wali Kelas", "teacher", "homeroom_teacher"},
