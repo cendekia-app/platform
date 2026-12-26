@@ -105,9 +105,23 @@ func (l Leavers) lastClass(ctx context.Context, who leaving) (*value.ID, error) 
 	return nil, nil //nolint:nilnil // See above.
 }
 
+// A reversal may arrive before its departure. Take the lock before reading either
+// record so a concurrent delivery sees the first delivery's committed changes.
+func lockLeaver(ctx context.Context, tx pgx.Tx, student value.ID) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended(tenancy.current_unit()::text || $1,0))`, "savings_leaver/"+student.String()); err != nil {
+		return fmt.Errorf("lock savings departure: %w", err)
+	}
+	return nil
+}
+
 func (r *SavingsRepository) departed(ctx context.Context, tx pgx.Tx, who leaving, class *value.ID) error {
+	if err := lockLeaver(ctx, tx, who.student); err != nil {
+		return err
+	}
 	var a domain.Account
-	err := scanAccount(tx.QueryRow(ctx, linkedAccount+currentAccountUnit+" AND a.student_id=$1 FOR UPDATE OF a", who.student), &a)
+	err := scanAccount(tx.QueryRow(ctx, linkedAccount+currentAccountUnit+` AND a.student_id=$1
+ AND NOT EXISTS (SELECT FROM savings_reinstatement r WHERE r.unit_id=a.unit_id AND r.student_id=a.student_id AND r.entry_id=$2)
+ FOR UPDATE OF a`, who.student, who.entry), &a)
 	if errors.Is(err, domain.ErrAccountNotFound) || err == nil && a.Status == "closed" {
 		return nil
 	}
@@ -199,6 +213,12 @@ func (r *SavingsRepository) statusChanged(ctx context.Context, tx pgx.Tx, a doma
 // returned takes a pupil whose leaving entry was reversed off the list. Their account opens again when that leaving
 // closed it; the blocked card stays blocked and a new one is issued at the desk.
 func (r *SavingsRepository) returned(ctx context.Context, tx pgx.Tx, student, entry value.ID) error {
+	if err := lockLeaver(ctx, tx, student); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO savings_reinstatement (student_id,entry_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, student, entry); err != nil {
+		return fmt.Errorf("remember reversed savings departure: %w", err)
+	}
 	var a domain.Account
 	err := scanAccount(tx.QueryRow(ctx, linkedAccount+currentAccountUnit+" AND a.student_id=$1 AND a.left_entry_id=$2 FOR UPDATE OF a", student, entry), &a)
 	if errors.Is(err, domain.ErrAccountNotFound) {

@@ -42,6 +42,50 @@ func TestPayoutBeforeTheLeavingDay(t *testing.T) {
 	}
 }
 
+func TestPayoutReversedDeparture(t *testing.T) {
+	for _, tc := range []struct {
+		name                 string
+		empty, reversalFirst bool
+	}{
+		{"funded", false, false},
+		{"empty", true, false},
+		{"funded, late departure", false, true},
+		{"empty, late departure", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			x := payoutSetup(t)
+			if tc.empty {
+				x.open(t, "day")
+				if _, _, err := x.store.PayPayout(x.ctx, x.counter, x.command("pay"), "734219"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			entry := value.NewID()
+			left := people.StudentStatusChangedV1{StudentID: x.student, UnitID: mustUnit(x.ctx), Event: domain.LeftWithdrawn, StatusEntryID: entry, EffectiveOn: x.today().AddDays(-1)}
+			back := people.StudentStatusChangedV1{StudentID: x.student, UnitID: left.UnitID, Event: "reinstated", StatusEntryID: value.NewID(), ReversesEntryID: &entry, EffectiveOn: x.today()}
+			if tc.reversalFirst {
+				left, back = back, left
+			}
+			// emit delivers each event twice, with the same event ID on retry.
+			x.emit(t, people.StudentStatusChanged, left)
+			x.emit(t, people.StudentStatusChanged, back)
+			if _, _, _, status := x.balances(t); status != "active" {
+				t.Fatalf("reinstated pupil's account is %s", status)
+			}
+			if len(x.due(t)) != 0 {
+				t.Fatal("reinstated pupil is due a payout")
+			}
+			if !tc.empty {
+				x.untouched(t, "reinstatement")
+				x.leave(t, domain.LeftWithdrawn)
+				if len(x.due(t)) != 1 {
+					t.Fatal("a new departure was ignored")
+				}
+			}
+		})
+	}
+}
+
 // A payment that starts while the payout is being cancelled waits, then pays nothing.
 func TestPayoutPaymentWaitsForACancellation(t *testing.T) {
 	x := payoutSetup(t)

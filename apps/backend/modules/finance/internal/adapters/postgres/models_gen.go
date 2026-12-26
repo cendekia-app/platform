@@ -927,6 +927,12 @@ type SavingsEntry struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type SavingsReinstatement struct {
+	UnitID    uuid.UUID
+	StudentID uuid.UUID
+	EntryID   uuid.UUID
+}
+
 type ShortageSettlement struct {
 	UnitID       uuid.UUID
 	ID           uuid.UUID
