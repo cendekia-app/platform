@@ -28,6 +28,30 @@ func TestClean(t *testing.T) {
 	}
 }
 
+func TestWithdrawalNote(t *testing.T) {
+	t.Parallel()
+	text := func(s string) *string { return &s }
+	for name, c := range map[string]struct {
+		status string
+		note   *string
+		want   string
+		ok     bool
+	}{
+		"published":                       {Published, text(" Salah\ttanggal "), "Salah tanggal", true},
+		"published without a reason":      {Published, nil, "", false},
+		"published with nothing to read":  {Published, text("\u202e\u202e\u202e\u202e\u202e"), "", false},
+		"published with two letters":      {Published, text(" ab  "), "", false},
+		"a draft without a reason":        {Draft, nil, "", true},
+		"a draft with an empty reason":    {Draft, text("     "), "", true},
+		"a draft with a reason too short": {Draft, text(" ab  "), "", false},
+	} {
+		got, err := Announcement{Status: c.status}.WithdrawalNote(c.note)
+		if (err == nil) != c.ok || (got == nil) != (c.want == "") || got != nil && *got != c.want {
+			t.Errorf("%s: %v, %v", name, got, err)
+		}
+	}
+}
+
 func TestVisible(t *testing.T) {
 	t.Parallel()
 	own, other, author, reader := value.NewID(), value.NewID(), value.NewID(), value.NewID()

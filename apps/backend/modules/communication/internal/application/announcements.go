@@ -3,9 +3,7 @@ package application
 
 import (
 	"context"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/communication/internal/domain"
@@ -263,14 +261,11 @@ func (s *Service) Withdraw(ctx context.Context, id value.ID, version int32, note
 		if a.Status == d.Withdrawn {
 			return d.ErrState
 		}
-		if note != nil {
-			trimmed := strings.TrimSpace(*note)
-			note = &trimmed
+		reason, err := a.WithdrawalNote(note)
+		if err != nil {
+			return err
 		}
-		if a.Status == d.Published && (note == nil || utf8.RuneCountInString(*note) < 5) {
-			return &d.FieldError{Field: "body.reason", Message: "Tulis alasan menarik pengumuman"}
-		}
-		a.Status, a.WithdrawnBy, a.WithdrawnAt, a.Note = d.Withdrawn, by.Staff, &by.At, note
+		a.Status, a.WithdrawnBy, a.WithdrawnAt, a.Note = d.Withdrawn, by.Staff, &by.At, reason
 		return nil
 	})
 }
