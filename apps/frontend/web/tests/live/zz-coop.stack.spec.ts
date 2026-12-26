@@ -274,7 +274,10 @@ for (const { width, group, batik, guardian: role } of journeys) {
     // A member without a task finds their own savings and share, and nobody else's.
     const member = await as("kop_member");
     await expect(main(member)).toContainText("Bagian hasil usaha");
-    await expect(main(member)).toContainText("Rp 400.000");
+    // Last year's profit is 720,000 of sales, less 480,000 for the books and 15,000 for bags: 225,000. Of it 30% goes by
+    // savings, half of them this member's, and 32.5% by purchases, all of them this member's: 33,750 and 73,125.
+    await expect(main(member)).toContainText("Rp 106.875");
+    await expect(main(member)).toContainText("Rp 506.875");
     await nobodyElse(member, "");
     await shot(member, "20-simpanan-saya", true);
     await gallery(member, width, "simpanan-saya", true);
