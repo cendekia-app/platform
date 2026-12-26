@@ -3,10 +3,14 @@
 package postgres_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	pgfees "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 )
 
@@ -135,5 +139,85 @@ func TestFeeBillRunClosesWhenNobodyIsLeft(t *testing.T) {
 	f.call(t, f.maker, "resumeFeeBillRun", run.ID, run.Version, a.FeeBillRunResume{PreviewID: &fresh.PreviewID, PreviewDigest: &fresh.PreviewDigest}, &run, nil)
 	if run.Status != "completed" || run.IssuedCount != perChunk || run.TotalChunks != 1 {
 		t.Fatalf("run %s after %d bills in %d chunks", run.Status, run.IssuedCount, run.TotalChunks)
+	}
+}
+
+func TestFeeBillRunLimitsTheWholeRunAfterARefresh(t *testing.T) {
+	f := newFees(t)
+	f.publish(t)
+	_, issue := f.previewRun(t, pupilsOf(perChunk+1))
+	var run a.FeeBillRun
+	f.call(t, f.maker, "issueFeeBillRun", value.ID{}, 0, issue, &run, nil)
+	if run.IssuedCount != perChunk || run.Status != "paused" {
+		t.Fatalf("first chunk issued %d, status %s", run.IssuedCount, run.Status)
+	}
+
+	others := pupilsOf(1951)
+	_, large := f.previewRun(t, others)
+	f.call(t, f.maker, "resumeFeeBillRun", run.ID, run.Version, a.FeeBillRunResume{PreviewID: &large.PreviewID, PreviewDigest: &large.PreviewDigest}, nil, a.FeeError("bill-run-too-large"))
+	var pending int
+	if e := f.owner.QueryRow(t.Context(), `SELECT count(*) FROM finance.fee_bill_run_chunk WHERE run_id=$1 AND status='pending'`, run.ID).Scan(&pending); e != nil {
+		t.Fatal(e)
+	}
+	p, exact := f.previewRun(t, others[:1950])
+	if pending != 1 || p.OpenRun == nil || p.OpenRun.ID != run.ID || p.OpenRun.Version != run.Version || p.OpenRun.Status != "paused" {
+		t.Fatal("the refusal changed the paused run or its pending chunk")
+	}
+	f.call(t, f.maker, "resumeFeeBillRun", run.ID, run.Version, a.FeeBillRunResume{PreviewID: &exact.PreviewID, PreviewDigest: &exact.PreviewDigest}, &run, nil)
+	for run.Status == "paused" {
+		f.call(t, f.maker, "resumeFeeBillRun", run.ID, run.Version, a.FeeBillRunResume{}, &run, nil)
+	}
+	bills, pupils, _ := f.billed(t)
+	if run.Status != "completed" || run.TotalEligibleCount != 2000 || run.IssuedCount != 2000 || len(run.InvoiceIDs) != 2000 || bills != 2000 || pupils != 2000 {
+		t.Fatalf("run %s, %d issued, %d IDs, %d bills for %d pupils", run.Status, run.IssuedCount, len(run.InvoiceIDs), bills, pupils)
+	}
+}
+
+type classBasis struct {
+	feeBasis
+	classes  map[value.ID][]value.ID
+	inactive value.ID
+}
+
+func (b classBasis) Cohort(_ context.Context, _ pgx.Tx, _ value.ID, classes []value.ID, _ value.Date) ([]value.ID, error) {
+	return b.classes[classes[0]], nil
+}
+
+func (b classBasis) Child(ctx context.Context, tx pgx.Tx, id, year value.ID, on value.Date) (pgfees.FeePupil, error) {
+	pupil, err := b.feeBasis.Child(ctx, tx, id, year, on)
+	pupil.Active = id != b.inactive
+	return pupil, err
+}
+
+func TestFeeBillRunCountsSkippedPupilsInTheNewClass(t *testing.T) {
+	for name, already := range map[string]int32{"different class": 0, "one pupil moved": 1} {
+		t.Run(name, func(t *testing.T) {
+			f := newFees(t)
+			f.publish(t)
+			first, next, inactive := value.NewID(), value.NewID(), value.NewID()
+			classes := map[value.ID][]value.ID{first: pupilsOf(perChunk + 1), next: {value.NewID(), inactive}}
+			f.repo.Basis = classBasis{feeBasis: f.repo.Basis.(feeBasis), classes: classes, inactive: inactive}
+			in := a.FeeBillSelection{FeePlanID: f.plan, ScopeMode: "class_groups", ClassGroupIDs: []value.ID{first}, Occurrence: "2026-12"}
+			var p a.FeeBillPreview
+			f.call(t, f.maker, "previewFeeBillRun", value.ID{}, 0, in, &p, nil)
+			var run a.FeeBillRun
+			f.call(t, f.maker, "issueFeeBillRun", value.ID{}, 0, a.FeeBillIssue{FeePlanID: f.plan, Occurrence: in.Occurrence, PreviewID: p.PreviewID, PreviewDigest: p.PreviewDigest}, &run, nil)
+			if already == 1 {
+				var moved value.ID
+				if err := f.owner.QueryRow(t.Context(), "SELECT student_id FROM finance.fee_invoice WHERE run_id=$1 LIMIT 1", run.ID).Scan(&moved); err != nil {
+					t.Fatal(err)
+				}
+				classes[next] = append(classes[next], moved)
+			}
+			in.ClassGroupIDs = []value.ID{next}
+			f.call(t, f.maker, "previewFeeBillRun", value.ID{}, 0, in, &p, nil)
+			if p.NotEligibleCount != 1 || p.TotalEligibleCount != 1 || p.AlreadyBilledCount != already {
+				t.Fatalf("preview has %d ineligible, %d eligible, %d already billed", p.NotEligibleCount, p.TotalEligibleCount, p.AlreadyBilledCount)
+			}
+			f.call(t, f.maker, "resumeFeeBillRun", run.ID, run.Version, a.FeeBillRunResume{PreviewID: &p.PreviewID, PreviewDigest: &p.PreviewDigest}, &run, nil)
+			if run.Status != "completed" || run.IssuedCount != perChunk+1 || run.SkippedCount != 1 {
+				t.Fatalf("run %s issued %d and skipped %d, want 51 and 1", run.Status, run.IssuedCount, run.SkippedCount)
+			}
+		})
 	}
 }

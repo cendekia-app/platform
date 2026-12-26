@@ -116,6 +116,28 @@ describe("issuing bills for a whole school", () => {
     expect(sent[1]?.key).toBe(sent[0]?.key);
   });
 
+  it("asks for fewer classes when a fresh selection would exceed the run limit", async () => {
+    const title =
+      "Jumlah tagihan dalam satu penerbitan melebihi 2.000. Pilih lebih sedikit kelas lalu periksa lagi";
+    const { sent, issued, onIssued } = open(
+      [
+        () =>
+          HttpResponse.json(
+            { type: "https://cendekia.app/problems/bill-run-too-large", title, status: 409 },
+            { status: 409, headers: { "Content-Type": "application/problem+json" } },
+          ),
+      ],
+      [preview(1951, runAt(50, 1))],
+    );
+    await press(m.fee_run_check());
+    await press(m.fee_run_submit({ count: 1951 }));
+    expect(await screen.findByText(title)).toBeVisible();
+    expect(screen.getByRole("button", { name: m.fee_run_check() })).toBeEnabled();
+    expect(sent).toHaveLength(1);
+    expect(issued).not.toHaveBeenCalled();
+    expect(onIssued).not.toHaveBeenCalled();
+  });
+
   it("asks for a new check when the data changed, then bills only what is left", async () => {
     const title = "Data berubah sejak diperiksa. Periksa lagi sebelum melanjutkan";
     const { sent, issued, onIssued } = open(
