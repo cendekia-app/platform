@@ -297,7 +297,7 @@ type Export struct {
 	JobID     *value.ID  `json:"jobId,omitempty" format:"uuid" maxLength:"36"`
 	RowCount  *int32     `json:"rowCount,omitempty" minimum:"0" maximum:"50000"`
 	ErrorCode string     `json:"errorCode,omitempty" minLength:"2" maxLength:"40" pattern:"^[a-z-]{2,40}$"`
-	ResultURL string     `json:"resultUrl,omitempty" format:"uri" maxLength:"2048" doc:"Only from getExport, valid for 15 minutes."`
+	ResultURL string     `json:"resultUrl,omitempty" format:"uri" maxLength:"2048" doc:"Only from getExport, valid for 15 minutes and never past expiresAt."`
 	CreatedAt time.Time  `json:"createdAt" format:"date-time"`
 	ExpiresAt *time.Time `json:"expiresAt,omitempty" format:"date-time"`
 }

@@ -911,6 +911,15 @@ type Read struct {
 	TargetIDs  []value.ID // first 200 kept; the count is always kept
 	SupportGrantID *value.ID // set from the access resolver for support reads
 	TargetCount int32
+	Export      *ExportDetails // purpose export only
+}
+
+// ExportDetails names what an export asked for (0008 FR-032). Filter values never enter the trail.
+type ExportDetails struct {
+	Format      string
+	Filters     []string // names of the filters used
+	Columns     []string
+	QueryLength *int // length of the search text, never the text
 }
 
 type Service interface {
@@ -1094,6 +1103,7 @@ CREATE TABLE audit.read_entry (
     target_ids uuid[] NOT NULL DEFAULT '{}' CHECK (cardinality(target_ids) <= 200),
     target_count integer NOT NULL CHECK (target_count >= cardinality(target_ids)),
     support_grant_id uuid,
+    export_details jsonb CHECK (export_details IS NULL OR purpose = 'export'),
     CHECK ((purpose = 'support') = (support_grant_id IS NOT NULL))
 );
 CREATE INDEX audit_read_listing_idx ON audit.read_entry (unit_id, occurred_at DESC, id);

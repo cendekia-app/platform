@@ -111,3 +111,23 @@ func TestDeleteStagedObject(t *testing.T) {
 		t.Errorf("deleted %v", deleted)
 	}
 }
+
+func TestExportLinkLifetime(t *testing.T) {
+	cfg := config.Config{R2AccountID: strings.Repeat("a", 32), R2FilesBucket: "files", R2AccessKeyID: "synthetic", R2SecretAccessKey: "example"}
+	c, err := New(cfg, value.FixedClock{T: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "units/" + value.NewID().String() + "/importer.export/" + value.NewID().String()
+	now := c.clock.Now()
+	for left, want := range map[time.Duration]string{24 * time.Hour: "900", 15 * time.Minute: "900", 90 * time.Second: "90", time.Millisecond: "", -time.Minute: ""} {
+		raw, err := c.DownloadUntil(t.Context(), key, now.Add(left))
+		if (err != nil) != (want == "") {
+			t.Fatalf("%s left: %v", left, err)
+		}
+		u, err := url.Parse(raw)
+		if err != nil || u.Query().Get("X-Amz-Expires") != want {
+			t.Errorf("%s left: the link lives %q seconds, want %q", left, u.Query().Get("X-Amz-Expires"), want)
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"unicode"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
@@ -22,8 +23,9 @@ import (
 
 type Handler struct {
 	*a.Validation
-	Grades roster.ImportGrades
-	Roster roster.Service
+	Exports *a.Exports
+	Grades  roster.ImportGrades
+	Roster  roster.Service
 }
 
 var unavailable = &app.ProblemDetails{Type: "https://cendekia.app/problems/not-implemented", Title: "Fitur ini belum tersedia", Status: 501}
@@ -102,6 +104,10 @@ func problem(err error) error {
 		status int
 		title  string
 	}{
+		{a.ErrRunning, 409, "Tunggu ekspor sebelumnya selesai"},
+		{a.ErrFilter, 422, "Filter ekspor tidak valid"},
+		{a.ErrSource, 422, "Daftar ini tidak bisa diekspor"},
+		{a.ErrForbidden, 403, "Anda tidak memiliki akses"},
 		{a.ErrUpload, 422, "File unggahan tidak ditemukan atau sudah kedaluwarsa"},
 		{a.ErrSize, 422, "File terlalu besar (maksimal 5 MB)"},
 		{a.ErrLimit, 422, "File berisi lebih dari 5.000 baris data atau 40 kolom"},
@@ -202,6 +208,15 @@ func (h Handler) exclude(ctx context.Context, in *setExclusionsInput) (*accepted
 	return started(h.Recheck(ctx, in.ImportID, int32(v), refs, in.Body.Excluded))
 }
 
+// mayRead tells a refusal from an answer nobody could give, which becomes a 503.
+func (h Handler) mayRead(ctx context.Context, permission string) error {
+	err := h.Exports.Auth.Authorize(ctx, permission)
+	if errors.Is(err, authz.ErrForbidden) {
+		return a.ErrForbidden
+	}
+	return err
+}
+
 func (h Handler) job(ctx context.Context, in *JobPath) (*result[ImporterJob], error) {
 	if h.Validation == nil {
 		return nil, unavailable
@@ -210,7 +225,31 @@ func (h Handler) job(ctx context.Context, in *JobPath) (*result[ImporterJob], er
 	if e != nil {
 		return nil, problem(e)
 	}
-	return &result[ImporterJob]{ImporterJob{ID: j.ID, Kind: j.Kind, ImportID: &j.ImportID, Status: j.Status, Progress: j.Progress, CreatedAt: j.Created, FinishedAt: j.Finished, ErrorCode: j.Code}}, nil
+	out := ImporterJob{ID: j.ID, Kind: j.Kind, Status: j.Status, Progress: j.Progress, CreatedAt: j.Created, FinishedAt: j.Finished, ErrorCode: j.Code}
+	if j.Kind == "export" {
+		if h.Exports == nil {
+			return nil, problem(a.ErrForbidden)
+		}
+		if err := h.mayRead(ctx, "importer.export.read"); err != nil {
+			return nil, problem(err)
+		}
+		out.ExportID = &j.ExportID
+		if j.Status == "succeeded" {
+			x, err := h.Exports.GetExport(ctx, j.ExportID)
+			if err != nil {
+				return nil, problem(err)
+			}
+			out.ResultURL = x.URL
+		}
+	} else {
+		if h.Exports != nil {
+			if err := h.mayRead(ctx, "importer.import.read"); err != nil {
+				return nil, problem(err)
+			}
+		}
+		out.ImportID = &j.ImportID
+	}
+	return &result[ImporterJob]{out}, nil
 }
 
 func (h Handler) rows(ctx context.Context, in *listRowsInput) (*result[ImportRowPage], error) {

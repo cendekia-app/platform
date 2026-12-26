@@ -196,6 +196,10 @@ func TestFoundationPermission(t *testing.T) {
 	if err := az.Authorize(tenancy.WithSubject(ctx, "other"), "org.foundation_unit.read"); !errors.Is(err, authz.ErrForbidden) {
 		t.Fatalf("wrong subject: %v", err)
 	}
+	repo.access["principal"] = member(false)
+	if err := az.Authorize(authz.FreshReads(ctx), "org.foundation_unit.read"); !errors.Is(err, authz.ErrForbidden) {
+		t.Fatalf("deferred read kept a revoked role: %v", err)
+	}
 }
 
 func TestMembershipExpiresAfterTTL(t *testing.T) {
@@ -243,5 +247,18 @@ func TestAuthorizerSharedConsolePermission(t *testing.T) {
 		if err := az.Authorize(tenancy.WithSubject(context.Background(), "staff"), perm); !errors.Is(err, authz.ErrForbidden) {
 			t.Errorf("tenant identity %s: %v", perm, err)
 		}
+	}
+}
+
+func TestDeferredReadBypassesWarmRole(t *testing.T) {
+	repo := &fakeMemberships{access: map[string]application.Access{"treasurer": member(false, domain.Treasurer)}}
+	az := application.NewAuthorizer(repo, nil, time.Minute, testClock, false)
+	ctx := inUnit("treasurer", value.NewID(), true)
+	if err := az.Authorize(ctx, "finance.deposit.read"); err != nil {
+		t.Fatal(err)
+	}
+	repo.access["treasurer"] = member(false)
+	if err := az.Authorize(authz.FreshReads(ctx), "finance.deposit.read"); !errors.Is(err, authz.ErrForbidden) {
+		t.Fatal("revoked reader retained access")
 	}
 }
