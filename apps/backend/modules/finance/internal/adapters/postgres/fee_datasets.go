@@ -75,6 +75,12 @@ FROM finance.fee_applied_refund WHERE unit_id = tenancy.current_unit() ORDER BY 
 FROM finance.fee_receipt WHERE unit_id = tenancy.current_unit() ORDER BY created_at, id`,
 		},
 		{
+			Name: "mutasi-iuran", Title: "Mutasi bank untuk iuran", Tables: []string{"finance.fee_statement_line", "finance.fee_statement_claim"},
+			SQL: `SELECT s.id AS "ID mutasi", s.bank_account_id AS "ID rekening", s.received_on AS "Tanggal", s.reference_suffix AS "Akhir referensi", s.amount AS "Nominal (Rp)", s.importer_subject AS "ID pengimpor", c.bank_credit_id AS "ID uang masuk", c.disagrees AS "Tanggal atau jumlah berbeda"
+FROM finance.fee_statement_line s LEFT JOIN finance.fee_statement_claim c ON (c.unit_id,c.line_id)=(s.unit_id,s.id)
+WHERE s.unit_id=tenancy.current_unit() ORDER BY s.received_on, s.id`,
+		},
+		{
 			Name: "uang-masuk-bank", Title: "Uang masuk bank untuk iuran", Tables: []string{"finance.fee_bank_credit"},
 			SQL: `SELECT id AS "ID", bank_account_id AS "ID rekening", verified_amount AS "Nominal (Rp)", verified_on AS "Diperiksa pada", evidence_reference AS "Bukti"
 FROM finance.fee_bank_credit WHERE unit_id = tenancy.current_unit() ORDER BY created_at, id`,

@@ -15,6 +15,7 @@ type FeeCommand struct {
 	Version                    int32
 	Input                      any
 	Read                       bool
+	Replayed                   *bool `json:"-"`
 }
 type FeeStore interface {
 	ExecuteFee(context.Context, FeeCommand) (json.RawMessage, error)

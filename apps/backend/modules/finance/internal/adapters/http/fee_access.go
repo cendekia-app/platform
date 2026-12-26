@@ -53,13 +53,25 @@ func feeCall(ctx context.Context, h *Savings, permission string, op huma.Operati
 	if err := h.Fees.Authorize(ctx, permission, op.Method != nethttp.MethodGet); err != nil {
 		return feeProblem(err)
 	}
-	cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == nethttp.MethodGet}
+	if op.OperationID == "confirmFeeStatementLine" {
+		if err := h.Fees.Authorize(ctx, "finance.gateway_bank_import.create", true); err != nil {
+			return feeProblem(err)
+		}
+	}
+	var replayed bool
+	cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == nethttp.MethodGet, Replayed: &replayed}
 	if !bindFee(&cmd, in) {
 		return feeProblem(application.FeeInvalid)
 	}
 	raw, e := h.Fees.Execute(ctx, cmd)
 	if e != nil {
 		return feeProblem(e)
+	}
+	switch v := in.(type) {
+	case *importFeeStatementInput:
+		markReplay(v.response, replayed)
+	case *confirmFeeStatementLineInput:
+		markReplay(v.response, replayed)
 	}
 	if e = json.Unmarshal(raw, out); e != nil {
 		return feeProblem(e)
@@ -85,6 +97,8 @@ var feeProblems = map[application.FeeError]struct {
 	title  string
 }{
 	application.FeeAllocationInvalid:  {422, "Periksa jumlah pembayaran dan sisa tagihan"},
+	"bank-statement-invalid":          {422, "Periksa rekening, tanggal, referensi, dan jumlah di berkas mutasi"},
+	"bank-statement-conflict":         {409, "Tanggal atau jumlah berbeda untuk referensi yang sama. Periksa mutasi bank"},
 	"bank-credit-duplicate":           {409, "Transfer ini sudah tercatat"},
 	"bank-credit-unverified":          {422, "Pastikan dana sudah masuk ke rekening sekolah"},
 	"session-reversal-required":       {409, "Pembayaran beberapa anak harus dibatalkan satu sesi"},
@@ -228,6 +242,12 @@ func bindBill(cmd *application.FeeCommand, input any) bool {
 }
 func bindCollection(cmd *application.FeeCommand, input any) bool {
 	switch v := input.(type) {
+	case *importFeeStatementInput:
+		cmd.Key, cmd.Input = v.IdempotencyKey, v.Body
+	case *listFeeStatementLinesInput:
+		cmd.Input = v.FeeStatementQuery
+	case *confirmFeeStatementLineInput:
+		cmd.Key, cmd.Target, cmd.Version, cmd.Input = v.IdempotencyKey, v.LineID, cashVersion(v.IfMatch), v.Body
 	case *listFeeInvoicesInput:
 		cmd.Input = v.FeeInvoiceQuery
 	case *getFeeInvoiceInput:

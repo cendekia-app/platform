@@ -59,6 +59,9 @@ func (f *feeTx) collect(ctx context.Context) (any, error) {
 	if e != nil {
 		return nil, e
 	}
+	if f.c.Operation == "confirmFeeStatementLine" && f.c.Version != invoices[ids[0]].Version {
+		return nil, a.FeeVersion
+	}
 	if m.session == nil {
 		pupils[0].StudentID = invoices[ids[0]].StudentID
 	}
@@ -217,7 +220,7 @@ func (f *feeTx) reserveCredit(ctx context.Context, m *collection, stream string)
 		return a.FeeError("bank-credit-duplicate")
 	}
 	m.credit = &id
-	return nil
+	return f.linkStatement(ctx, *m.bank, digest)
 }
 func (f *feeTx) postPupil(ctx context.Context, m collection, p a.FeePaymentSessionPupil, rows map[value.ID]a.FeeInvoice) (a.FeePayment, error) {
 	out := a.FeePayment{ID: value.NewID(), SessionID: m.session, StudentID: p.StudentID, Amount: p.Amount, Allocations: p.Allocations, Channel: m.channel, PostedOn: m.posted.String(), ReceivedOn: m.received.String()}

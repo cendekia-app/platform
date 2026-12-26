@@ -104,7 +104,7 @@ func validFeeScope(c a.FeeCommand, s tenancy.Scope) bool {
 }
 func (f *feeTx) prepare(ctx context.Context, s tenancy.Scope) error {
 	c, tx := f.c, f.tx
-	if !guardianRequest(c) && (strings.HasPrefix(c.Operation, "recordFee") || strings.Contains(c.Operation, "Correction") || strings.Contains(c.Operation, "Receipt") || strings.Contains(c.Operation, "Payment")) {
+	if !guardianRequest(c) && (strings.Contains(c.Operation, "Statement") || strings.HasPrefix(c.Operation, "recordFee") || strings.Contains(c.Operation, "Correction") || strings.Contains(c.Operation, "Receipt") || strings.Contains(c.Operation, "Payment")) {
 		if e := f.visible(ctx); e != nil {
 			return e
 		}
@@ -130,6 +130,9 @@ func (f *feeTx) run(ctx context.Context, target string, result *json.RawMessage)
 		if e == nil {
 			if !bytes.Equal(digest[:], old) {
 				return a.FeeError("idempotency-conflict")
+			}
+			if c.Replayed != nil {
+				*c.Replayed = true
 			}
 			return nil
 		}
@@ -167,6 +170,12 @@ func (f *feeTx) apply(ctx context.Context, target string, result *json.RawMessag
 }
 func (f *feeTx) dispatch(ctx context.Context) (any, error) {
 	switch f.c.Operation {
+	case "importFeeStatement":
+		return f.importStatement(ctx, f.c.Input.(a.FeeStatementImport))
+	case "listFeeStatementLines":
+		return f.statementLines(ctx, f.c.Input.(a.FeeStatementQuery))
+	case "confirmFeeStatementLine":
+		return f.confirmStatement(ctx, f.c.Input.(a.FeeStatementConfirmation))
 	case "listGuardianFeeInvoices", "listGuardianFeeReceipts", "getGuardianFeeReceipt":
 		return f.guardian(ctx)
 	case "getFeeAging", "getFeeMonthlySummary":

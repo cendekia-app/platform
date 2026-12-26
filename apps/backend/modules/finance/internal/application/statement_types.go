@@ -20,6 +20,7 @@ type FeeStatementResult struct {
 }
 
 type FeeStatementQuery struct {
+	Suffix string `query:"suffix" minLength:"1" maxLength:"4" pattern:"^[A-Za-z0-9_-]{1,4}$"`
 	Limit  int32  `query:"limit" minimum:"1" maximum:"200" default:"50"`
 	Cursor string `query:"cursor" minLength:"36" maxLength:"36" pattern:"^[A-Fa-f0-9-]+$"`
 	Status string `query:"status" enum:"all,pending,claimed" maxLength:"7" default:"pending"`

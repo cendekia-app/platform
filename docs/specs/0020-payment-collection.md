@@ -142,11 +142,13 @@ credits qualify. Send the selected bankAccountId (UUID) and 1–200 structured l
 amount). Reject future dates, extra columns and free text. A 64 KiB file bound keeps this synchronous. No raw file is kept.
 A 422 bank-statement-invalid says "Periksa rekening, tanggal, referensi, dan jumlah di berkas mutasi".
 A 409 bank-statement-conflict says "Tanggal atau jumlah berbeda untuk referensi yang sama. Periksa mutasi bank".
-List by descending UUID with limit 1–200, cursor and status pending, claimed or all. Each line carries id, bank label,
+List by descending UUID with limit 1–200, cursor, optional reference suffix (1–4 characters) and status pending, claimed or all. Each line carries id, bank label,
 last four digits, day, last four reference characters, amount, status and optional suggested FeeInvoice.
 Confirm with feeInvoiceId, reference and checked=true. Reuse the existing fee payment event.
 The finance.fee_statement_line table holds the scoped account, digest, suffix, date, amount and importer.
-Only the digest joins it to fee_bank_credit. Lists and writes use the fee audit trail. The family role has no table grants.
+When the account and digest match, fee_statement_claim links it to fee_bank_credit without exposing desk evidence.
+If a later counter posting disagrees with an imported date or amount, keep the discrepancy visible in the pending
+queue with status conflict. Neither the import nor this link can change the books or authorise another payment. Lists and writes use the fee audit trail. The family role has no table grants.
 The school copy excludes raw references. Enable finance.bank_statements separately and require finance.fees for writes.
 
 ### Operations (`finance`)

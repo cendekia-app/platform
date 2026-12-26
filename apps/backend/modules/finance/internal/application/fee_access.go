@@ -63,6 +63,18 @@ func (a FeeAccess) Authorize(ctx context.Context, permission string, write bool)
 	return nil
 }
 func (a FeeAccess) checkRollout(ctx context.Context, permission string, unit value.ID, write bool) error {
+	if strings.HasPrefix(permission, "finance.gateway_bank_import.") {
+		if a.Flags == nil {
+			return FeeForbidden
+		}
+		enabled, err := a.Flags.Enabled(ctx, "finance.bank_statements", unit, false)
+		if err != nil {
+			return FeeDependency
+		}
+		if !enabled {
+			return FeeForbidden
+		}
+	}
 	if strings.HasPrefix(permission, "finance.guardian_fee_") {
 		if write || !a.GuardianVerification || a.Flags == nil {
 			return FeeForbidden

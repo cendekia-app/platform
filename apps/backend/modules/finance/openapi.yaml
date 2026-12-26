@@ -4431,6 +4431,151 @@ components:
         - opensOn
         - closesOn
       type: object
+    FeeStatementConfirmation:
+      additionalProperties: false
+      properties:
+        checked:
+          type: boolean
+        feeInvoiceId:
+          format: uuid
+          maxLength: 36
+          type: string
+        reference:
+          maxLength: 64
+          minLength: 4
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$
+          type: string
+      required:
+        - feeInvoiceId
+        - reference
+        - checked
+      type: object
+    FeeStatementCredit:
+      additionalProperties: false
+      properties:
+        accountLast4:
+          maxLength: 4
+          minLength: 4
+          pattern: ^[0-9]{4}$
+          type: string
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        receivedOn:
+          format: date
+          maxLength: 10
+          type: string
+        reference:
+          maxLength: 64
+          minLength: 4
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{3,63}$
+          type: string
+      required:
+        - accountLast4
+        - receivedOn
+        - reference
+        - amount
+      type: object
+    FeeStatementImport:
+      additionalProperties: false
+      properties:
+        bankAccountId:
+          format: uuid
+          maxLength: 36
+          type: string
+        lines:
+          items:
+            $ref: "#/components/schemas/FeeStatementCredit"
+          maxItems: 200
+          minItems: 1
+          type: array
+      required:
+        - bankAccountId
+        - lines
+      type: object
+    FeeStatementLine:
+      additionalProperties: false
+      properties:
+        accountLast4:
+          maxLength: 4
+          minLength: 4
+          pattern: ^[0-9]{4}$
+          type: string
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        bankLabel:
+          maxLength: 60
+          minLength: 1
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        receivedOn:
+          format: date
+          maxLength: 10
+          type: string
+        referenceSuffix:
+          maxLength: 4
+          minLength: 4
+          pattern: ^[A-Za-z0-9_-]{4}$
+          type: string
+        status:
+          enum:
+            - pending
+            - claimed
+            - conflict
+          maxLength: 8
+          type: string
+        suggested:
+          $ref: "#/components/schemas/FeeInvoice"
+      required:
+        - id
+        - bankLabel
+        - accountLast4
+        - receivedOn
+        - referenceSuffix
+        - amount
+        - status
+      type: object
+    FeeStatementPage:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeeStatementLine"
+          maxItems: 200
+          minItems: 0
+          type: array
+        nextCursor:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - items
+      type: object
+    FeeStatementResult:
+      additionalProperties: false
+      properties:
+        added:
+          format: int32
+          maximum: 200
+          minimum: 0
+          type: integer
+        repeated:
+          format: int32
+          maximum: 200
+          minimum: 0
+          type: integer
+      required:
+        - added
+        - repeated
+      type: object
     FoundationReportPage:
       additionalProperties: false
       description: One page of foundation report records.
@@ -12327,6 +12472,366 @@ paths:
       tags:
         - finance
       x-permission: finance.fee_relief.propose
+      x-scope: unit
+  /fee-statement-lines:
+    get:
+      description: List statement credits, existing claims and possible invoices, newest imports first.
+      operationId: listFeeStatementLines
+      parameters:
+        - explode: false
+          in: query
+          name: suffix
+          schema:
+            maxLength: 4
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]{1,4}$
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int32
+            maximum: 200
+            minimum: 1
+            type: integer
+        - explode: false
+          in: query
+          name: cursor
+          schema:
+            maxLength: 36
+            minLength: 36
+            pattern: ^[A-Fa-f0-9-]+$
+            type: string
+        - explode: false
+          in: query
+          name: status
+          schema:
+            default: pending
+            enum:
+              - all
+              - pending
+              - claimed
+            maxLength: 7
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeStatementPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Lihat mutasi bank
+      tags:
+        - finance
+      x-permission: finance.gateway_bank_import.read
+      x-scope: unit
+  /fee-statement-lines/{lineId}/confirm:
+    post:
+      description: Confirm one verified credit against the reviewed invoice version and issue a receipt.
+      operationId: confirmFeeStatementLine
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - in: path
+          name: lineId
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeStatementConfirmation"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeePayment"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Catat pembayaran dari mutasi bank
+      tags:
+        - finance
+      x-permission: finance.fee_payment.record
+      x-scope: unit
+  /fee-statements:
+    post:
+      description: Check and retain incoming credits without posting payments.
+      operationId: importFeeStatement
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeStatementImport"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeStatementResult"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Impor mutasi bank
+      tags:
+        - finance
+      x-permission: finance.gateway_bank_import.create
       x-scope: unit
   /foundation/savings/reports:
     get:

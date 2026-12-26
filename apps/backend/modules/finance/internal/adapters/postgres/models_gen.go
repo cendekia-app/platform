@@ -607,6 +607,27 @@ type FeeReminder struct {
 	InvoiceCount     int32
 }
 
+type FeeStatementClaim struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	LineID       uuid.UUID
+	BankCreditID uuid.UUID
+	Disagrees    bool
+}
+
+type FeeStatementLine struct {
+	ID              uuid.UUID
+	UnitID          uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+	BankAccountID   uuid.UUID
+	CreditDigest    []byte
+	ReferenceSuffix string
+	ReceivedOn      pgtype.Date
+	Amount          int64
+	ImporterSubject uuid.UUID
+}
+
 type Handover struct {
 	UnitID           uuid.UUID
 	ID               uuid.UUID
