@@ -123,7 +123,7 @@ func (a *Authorizer) holdFoundation(ctx context.Context, scope tenancy.Scope, su
 	}
 	var result holding
 	for _, unit := range scope.Units {
-		acc, err := a.access(ctx, subject, unit, true, true)
+		acc, err := a.access(ctx, subject, unit, true, !authz.NeedsFreshReads(ctx))
 		if err != nil {
 			return holding{}, err
 		}
