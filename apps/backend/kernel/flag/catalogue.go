@@ -75,6 +75,8 @@ func DefaultDefinitions() []Definition {
 		{Key: "canteen.outside_stalls", Module: "canteen", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Stalls of outside sellers take pocket money, after legal advice"},
 		{Key: "coop.cooperative", Module: "coop", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Members of the cooperative with their savings, its shop and its profit"},
 		{Key: "coop.school_goods", Module: "coop", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Uniforms and textbooks in the shop, after legal advice"},
+		{Key: "procurement.purchasing", Module: "procurement", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Purchase requests, approvals, orders, receipts and payment references"},
+		{Key: "procurement.inventory", Module: "procurement", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "School assets, loans, room counts and supplies"},
 		{Key: "inclusive.learning_plans", Module: "inclusive", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Individual learning plans and accommodations, after the DPIA"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
 		{Key: "quality.leadership", Module: "quality", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Self-evaluation, and the plan and cash book of the operational grant"},

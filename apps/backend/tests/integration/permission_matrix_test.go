@@ -56,6 +56,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/preschool"
 	"github.com/cendekia-app/platform/apps/backend/modules/privacy"
+	"github.com/cendekia-app/platform/apps/backend/modules/procurement"
 	"github.com/cendekia-app/platform/apps/backend/modules/quality"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
@@ -99,6 +100,7 @@ var servingModules = map[string]fx.Option{
 	people.Name:         people.Module,
 	preschool.Name:      preschool.Module,
 	privacy.Name:        privacy.Module,
+	procurement.Name:    procurement.Module,
 	quality.Name:        quality.Module,
 	roster.Name:         roster.Module,
 	setting.Name:        setting.Module,
@@ -152,11 +154,11 @@ func TestPermissionMatrix(t *testing.T) {
 	// features also return 403, independently of the caller's permissions.
 	seed.Queue(`INSERT INTO flag.feature_flags(key,unit_id,enabled)
  VALUES ('finance.cash_custody',$1,true),('finance.day_close',$1,true),
- ('finance.deduction',$1,true),('finance.withdrawal',$1,true),('finance.payout',$1,true),('admission.office',$1,true),('people.biodata',$1,true),('admission.online',$1,true),('admission.central',$1,true),('attendance.daily_register',$1,true),('attendance.leave_notices',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('communication.family_messages',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('preschool.daily_care',$1,true),('tahfizh.progress',$1,true),('boarding.residence',$1,true),('boarding.health_post',$1,true),('inclusive.learning_plans',$1,true),('course.programmes',$1,true),('vocational.internships',$1,true),('accounting.books',$1,true),('consolidation.foundation',$1,true),('consolidation.governance',$1,true),('importer.reports',$1,true),('quality.leadership',$1,true),('exam.screen_exams',$1,true),('exam.locked_browser',$1,true),('learning.online_work',$1,true),('library.circulation',$1,true),('integration.api',$1,true),('hr.staff_office',$1,true),('payroll.pay_runs',$1,true),('canteen.pocket_money',$1,true),('coop.cooperative',$1,true),('communication.school_site',$1,true)`, unit)
+ ('finance.deduction',$1,true),('finance.withdrawal',$1,true),('finance.payout',$1,true),('admission.office',$1,true),('people.biodata',$1,true),('admission.online',$1,true),('admission.central',$1,true),('attendance.daily_register',$1,true),('attendance.leave_notices',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('communication.family_messages',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('preschool.daily_care',$1,true),('tahfizh.progress',$1,true),('boarding.residence',$1,true),('boarding.health_post',$1,true),('inclusive.learning_plans',$1,true),('course.programmes',$1,true),('vocational.internships',$1,true),('accounting.books',$1,true),('consolidation.foundation',$1,true),('consolidation.governance',$1,true),('importer.reports',$1,true),('quality.leadership',$1,true),('exam.screen_exams',$1,true),('exam.locked_browser',$1,true),('learning.online_work',$1,true),('library.circulation',$1,true),('integration.api',$1,true),('hr.staff_office',$1,true),('payroll.pay_runs',$1,true),('canteen.pocket_money',$1,true),('procurement.purchasing',$1,true),('procurement.inventory',$1,true),('coop.cooperative',$1,true),('communication.school_site',$1,true)`, unit)
 	agreementID := value.NewID()
 	seed.Queue(`INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
 VALUES($1,$2,'test','test',1000,'2000-01-01','2100-01-01','test')`, agreementID, f)
-	for _, key := range []string{"core", "finance", "attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration", "preschool", "tahfizh", "boarding", "inclusive", "course", "vocational", "accounting", "quality", "consolidation", "library", "hr", "payroll", "canteen", "coop"} {
+	for _, key := range []string{"core", "finance", "attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration", "preschool", "tahfizh", "boarding", "inclusive", "course", "vocational", "accounting", "quality", "consolidation", "library", "hr", "payroll", "canteen", "coop", "procurement"} {
 		seed.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
 VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementID, unit, key)
 	}

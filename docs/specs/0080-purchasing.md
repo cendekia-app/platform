@@ -32,7 +32,7 @@ Submitting to marketplaces or government systems, prescribing public purchasing 
 - FR-003. When ordering, the office shall record the chosen offer first, supplier totals, rationale, order document and optional SIPLah and ARKAS references. Above the comparison threshold require at least two distinct offers. Keep the award within the approved estimate. When inspecting a delivery record the line, document, accepted, damaged and missing quantities. Only accepted items reduce the amount outstanding. Replacements use a new receipt.
 - FR-004. Once all quantities arrive, the office shall enter one invoice matching the award. Only the treasurer records payment evidence and its actual day. To correct it they submit a reason. Independent principal approval adds a reversal against the original record, reopening the invoice. Declining preserves payment.
 - BR-001. The maker and checker differ by both account and staff. A second reviewer differs from the first. Never rewrite evidence. A retry returns the first ID and version, a changed retry fails. A stale write cannot advance the request.
-- NFR-001. Every write and register read has an audit entry in the same transaction. Store no free text in audit fields. Each page has at most 50 entries.
+- NFR-001. Each write appends its audit entry in the same transaction. Register reads must commit a read log before responding (audit.RecordRead, spec 0009). Store no free text in audit fields. Each page has at most 50 entries.
 
 ## User experience
 

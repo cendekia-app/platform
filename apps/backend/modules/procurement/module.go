@@ -2,11 +2,13 @@
 // maintenance.
 package procurement
 
-import "github.com/cendekia-app/platform/apps/backend/kernel/app"
+import (
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/modules/procurement/internal/adapters/http"
+)
 
 // Name is the module's name: its database schema, URL segment and log field.
 const Name = "procurement"
 
-// Module is the procurement module. pnpm new:resource adds its layers and routes,
-// pnpm new:migration its tables.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Pack})
+// Module serves purchasing and inventory under independent flags.
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Pack, Requires: []string{"access", "audit", "entitlement", "org", "people"}}, app.ProvideRoutes(http.Routes))

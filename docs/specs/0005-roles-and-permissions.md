@@ -776,6 +776,25 @@ These grants activate only with the requesting release and its feature and scope
 | `communication.site.update` | Release v1.0.0, for 0072 | Y | — | — | — | — | Y | — | — | Prepares pages and photos |
 | `communication.site.publish` | Release v1.0.0, for 0072 | — | — | — | — | — | Y | — | — | Only the principal shows something to visitors |
 | `communication.public_site.read` | Release v1.0.0, for 0072 | — | — | — | — | — | — | — | — | Any visitor, without an account |
+| `procurement.request.read` | Release v1.0.0, for 0080 | Y | Y | — | own | own | Y | — | — | Teachers see only their requests |
+| `procurement.rules.update` | Release v1.0.0, for 0080 | — | — | — | — | — | Y | — | — | |
+| `procurement.request.create` | Release v1.0.0, for 0080 | Y | Y | — | Y | Y | — | — | — | |
+| `procurement.request.approve` | Release v1.0.0, for 0080 | — | — | — | — | — | Y | — | — | |
+| `procurement.foundation.record` | Release v1.0.0, for 0080 | Y | — | — | — | — | — | — | — | |
+| `procurement.order.create` | Release v1.0.0, for 0080 | Y | — | — | — | — | — | — | — | |
+| `procurement.delivery.create` | Release v1.0.0, for 0080 | Y | — | — | — | — | — | — | — | |
+| `procurement.invoice.create` | Release v1.0.0, for 0080 | Y | — | — | — | — | — | — | — | |
+| `procurement.payment.create` | Release v1.0.0, for 0080 | — | Y | — | — | — | — | — | — | |
+| `procurement.payment.correct` | Release v1.0.0, for 0080 | — | Y | — | — | — | — | — | — | |
+| `procurement.payment.approve` | Release v1.0.0, for 0080 | — | — | — | — | — | Y | — | — | |
+| `procurement.goods.read` | Release v1.0.0, for 0081 | Y | Y | — | — | — | Y | — | — | |
+| `procurement.goods.create` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.goods.update` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.loan.create` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.loan.return` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.count.create` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.supply.update` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.goods.retire` | Release v1.0.0, for 0081 | — | — | — | — | — | Y | — | — | |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |

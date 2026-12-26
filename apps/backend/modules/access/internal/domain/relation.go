@@ -34,6 +34,7 @@ func (r Relation) String() string {
 // access module resolves. A permission whose own cells differ by role lists
 // those roles in byRole.
 var relations = map[string]Relation{
+	"procurement.request.read":            RelationCustody,
 	"roster.class_group.read":             RelationClass,
 	"roster.enrolment.read":               RelationClass,
 	"people.student.read":                 RelationClass,
