@@ -70,6 +70,7 @@ Present today:
 | `apps/backend`             | `backend`                 | Every module; the `api`, `worker` and `job` binaries in one image      | app         |
 | `apps/frontend/web`        | `web`                     | Web app for every school role                                          | app         |
 | `apps/frontend/admin`      | `admin`                   | The Cendekia team's internal console                                   | app         |
+| `apps/frontend/site`       | `site`                    | Public school websites, built to pages without scripts                 | app         |
 | `packages/api-client`      | `@cendekia/api-client`    | TanStack Query hooks generated from every module's `openapi.yaml`      | data-access |
 | `packages/contracts`       | `@cendekia/contracts`     | zod schemas generated from every module's `openapi.yaml`               | data-access |
 | `packages/i18n`            | `@cendekia/i18n`          | Messages per locale and namespace; date, number and rupiah formatting  | util        |
@@ -87,7 +88,6 @@ Planned, with the trigger that creates each one:
 | Path                                  | Name                                                   | Will hold                                                                        | Trigger (roadmap)                             |
 | ------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------- | --------------------------------------------- |
 | `apps/frontend/mobile`                | `mobile`                                               | Guardian and teacher app, with exam and kiosk modes                              | EP-31 Mobile app (v0.4.0)                     |
-| `apps/frontend/site`                  | `site`                                                 | Public school websites                                                           | EP-54 School website (v0.7.0)                 |
 | `packages/auth`                       | `@cendekia/auth`                                       | Session, active unit and permission checks over Clerk                            | The mobile app signs in                       |
 | `packages/testing`                    | `@cendekia/testing`                                    | Render helpers with providers, shared test setup                                 | A second app repeats the web test setup       |
 | `packages/kernel`, `packages/engines` | Go `kernel`, `engines`                                 | `kernel/` and `engines/` moved out of the backend, same root Go module           | A Go program outside the backend (Decision 6) |

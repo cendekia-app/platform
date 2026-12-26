@@ -38,6 +38,7 @@ pnpm new:adr "Use Valkey for sessions"              # also new:spec and new:runb
 | `apps/backend`           | Every module; `cmd/api`, `cmd/worker`, `cmd/job`              | Go 1.27, fx, Huma v2, pgx v5, sqlc, goose, PostgreSQL 18 |
 | `apps/frontend/web`      | Web app for every school role                                 | Vite, React 19, TanStack Router/Query/Form, Tailwind 4   |
 | `apps/frontend/admin`    | Internal console for module activation and activation history | Vite, React 19, Tailwind 4                               |
+| `apps/frontend/site`     | Public school websites, built to pages without scripts        | Vite, React 19 (at build time only)                      |
 | `packages/api-client`    | TanStack Query hooks from each `openapi.yaml`                 | orval, TanStack Query                                    |
 | `packages/contracts`     | zod schemas from each `openapi.yaml`                          | orval, zod                                               |
 | `packages/i18n`          | Messages, Indonesian date/number/rupiah format                | Paraglide                                                |
@@ -48,7 +49,7 @@ pnpm new:adr "Use Valkey for sessions"              # also new:spec and new:runb
 | `tools`                  | Nx generators and `modcheck`                                  | Node 24, Go                                              |
 | `infra`                  | Cloud Run, Neon, Cloudflare R2 in Singapore                   | OpenTofu                                                 |
 
-Nx projects: `backend`, `web`, `admin`, `ui`, `api-client`, `contracts`, `i18n`, `core`, `observability`, `config`, `tools`, tagged by type (`app`, `ui`, `data-access`, `util`, `config`, `tool`). Tool versions are pinned in `.tool-versions`. New apps and packages come only from the registry in
+Nx projects: `backend`, `web`, `admin`, `site`, `ui`, `api-client`, `contracts`, `i18n`, `core`, `observability`, `config`, `tools`, tagged by type (`app`, `ui`, `data-access`, `util`, `config`, `tool`). Tool versions are pinned in `.tool-versions`. New apps and packages come only from the registry in
 [ADR 0018](docs/adrs/0018-name-packages-for-what-they-hold-and-add-them-on-a-second-consumer.md), the v1.0.0 layout.
 
 Context lives in [PRD.md](PRD.md) (what and why), [DESIGN.md](DESIGN.md) (how every screen looks, reads and is built; read it before any UI work), [GLOSSARY.md](GLOSSARY.md) (terms), [ROADMAP.md](docs/ROADMAP.md) (what ships when), [docs/specs](docs/specs/README.md) (feature requirements and API contracts, written to

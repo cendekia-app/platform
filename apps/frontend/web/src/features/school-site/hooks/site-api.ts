@@ -19,6 +19,9 @@ import { json, ok } from "~/api/desk-requests";
 import { FormError, problemCode } from "~/api/errors";
 import { photoText } from "~/lib/form-photo";
 
+/** Wide enough for a screen, and light enough for a visitor with a slow connection. */
+const photoEdge = 1600;
+
 export const siteKey = (unit: string) => ["school-site", unit];
 
 /** A refusal to publish names the children, so that the office knows whom to ask. */
@@ -46,7 +49,7 @@ export const siteApi = {
   setNews: (unit: string, id: string, on: boolean) => named(setSiteNews(id, { on }, json(unit))),
   addPhoto: async (unit: string, photo: File, caption: string, children: string[]) =>
     addSitePhoto(
-      { data: await photoText(photo), caption, children, nobody: children.length === 0 },
+      { data: await photoText(photo, photoEdge), caption, children, nobody: children.length === 0 },
       json(unit),
     ),
   setPhoto: (unit: string, id: string, state: SiteItemStateState) =>

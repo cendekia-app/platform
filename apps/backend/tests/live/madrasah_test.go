@@ -14,7 +14,7 @@ func seedMadrasah(t *testing.T, d *testpg.Database, api http.Handler, idp identi
 	t.Helper()
 	out.madrasah = seedPack(t, d, api, idp, out, packSchool{
 		foundation: "Yayasan Contoh Cahaya", institution: "Perguruan Contoh Cahaya", name: "MI Contoh Cahaya", level: "mi",
-		module: "tahfizh", flags: []string{"tahfizh.progress"}, born: "2016-05-06", phone: "+62812200",
+		modules: []string{"tahfizh"}, flags: []string{"tahfizh.progress"}, born: "2016-05-06", phone: "+62812200",
 		staff: []packStaff{{"mi_operator", "Ratna Operator", "operator", "operator"}, {"mi_teacher", "Umar Guru Tahfizh", "teacher", "homeroom_teacher"}},
 		classes: []packClass{
 			{"MI 5", "mi_guardian", [][2]string{{"Hilmi Ramadhan", "Fitri Ramadhan"}, {"Salma Nuraini", "Endah Nuraini"}, {"Yusuf Maulana", "Ratna Maulana"}}},

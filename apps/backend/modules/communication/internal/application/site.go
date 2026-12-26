@@ -14,10 +14,10 @@ import (
 type (
 	// Card is how to reach a school, as its profile says.
 	Card struct {
-		Name, Foundation, Number, Phone, Email string
-		Address                                []string
-		FoundationID                           value.ID
-		Office                                 bool // the office of a foundation
+		Name, Foundation, Level, Number, Phone, Email string
+		Address                                       []string
+		FoundationID                                  value.ID
+		Office                                        bool // the office of a foundation
 	}
 	// Linked is another school of the foundation with an open site.
 	Linked struct{ Address, Name string }

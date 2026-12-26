@@ -958,6 +958,11 @@ components:
           maxLength: 200
           pattern: ^[^\x00-\x1f]*$
           type: string
+        level:
+          description: Of the school, as listLevels names it.
+          maxLength: 16
+          pattern: ^[a-z_]*$
+          type: string
         location:
           description: The postal address, line by line.
           items:
@@ -1011,6 +1016,7 @@ components:
         - name
         - tagline
         - foundationName
+        - level
         - schoolNumber
         - location
         - phone

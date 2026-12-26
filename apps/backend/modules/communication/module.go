@@ -426,7 +426,7 @@ func (s siteSchool) Card(ctx context.Context) (application.Card, error) {
 		return application.Card{}, fmt.Errorf("read school profile: %w", err)
 	}
 	return application.Card{
-		Name: l.Unit.Name, Foundation: l.FoundationName, Number: l.SchoolNumber(), Phone: l.Phone, Email: l.Email, Address: l.AddressLines,
+		Name: l.Unit.Name, Foundation: l.FoundationName, Level: l.Unit.Level, Number: l.SchoolNumber(), Phone: l.Phone, Email: l.Email, Address: l.AddressLines,
 		FoundationID: l.Unit.FoundationID, Office: l.Unit.Level == org.OfficeLevel,
 	}, nil
 }

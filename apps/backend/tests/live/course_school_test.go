@@ -15,7 +15,7 @@ func seedLearningCentre(t *testing.T, d *testpg.Database, api http.Handler, idp 
 	t.Helper()
 	out.course = seedPack(t, d, api, idp, out, packSchool{
 		foundation: "Yayasan Contoh Mandiri", institution: "Pusat Belajar Contoh Mandiri", name: "PKBM Contoh Mandiri", level: "pkbm",
-		module: "course", flags: []string{"course.programmes", "access.student_accounts", "admission.office", "admission.online"}, born: "2010-02-03", phone: "+62812600",
+		modules: []string{"course"}, flags: []string{"course.programmes", "access.student_accounts", "admission.office", "admission.online"}, born: "2010-02-03", phone: "+62812600",
 		staff: []packStaff{
 			{"lkp_operator", "Tuti Tata Usaha", "operator", "operator"},
 			{"lkp_tutor", "Hendra Tutor", "teacher", "teacher"},

@@ -15,7 +15,7 @@ func seedPreschool(t *testing.T, d *testpg.Database, api http.Handler, idp ident
 	t.Helper()
 	s := seedPack(t, d, api, idp, out, packSchool{
 		foundation: "Yayasan Contoh Tunas", institution: "Perguruan Contoh Tunas", name: "TK Contoh Tunas", level: "tk",
-		module: "preschool", flags: []string{"preschool.daily_care", "grading.report_cards", "admission.office", "admission.online"}, born: "2021-03-04", phone: "+62812100",
+		modules: []string{"preschool"}, flags: []string{"preschool.daily_care", "grading.report_cards", "admission.office", "admission.online"}, born: "2021-03-04", phone: "+62812100",
 		staff: []packStaff{{"tk_operator", "Lilis Operator", "operator", "operator"}, {"tk_teacher", "Nia Guru Kelas", "teacher", "homeroom_teacher"}},
 		classes: []packClass{
 			{"TK A", "tk_guardian", [][2]string{{"Arka Wijaya", "Ratih Wijaya"}, {"Naura Salsabila", "Dian Salsabila"}, {"Rafa Hidayat", "Yanti Hidayat"}, {"Zahra Amelia", "Mira Amelia"}}},

@@ -122,6 +122,7 @@ type VisitedSite struct {
 	Name           string          `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Tagline        string          `json:"tagline" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	FoundationName string          `json:"foundationName" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	Level          string          `json:"level" maxLength:"16" pattern:"^[a-z_]*$" doc:"Of the school, as listLevels names it."`
 	SchoolNumber   string          `json:"schoolNumber" maxLength:"20" pattern:"^[^\\x00-\\x1f]*$" doc:"NPSN, or NSM without one."`
 	Location       []string        `json:"location" maxItems:"5" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" doc:"The postal address, line by line."`
 	Phone          string          `json:"phone" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$"`
@@ -342,7 +343,7 @@ func (h Handler) show(ctx context.Context, in *SiteAddressPath) (VisitedSite, er
 		return VisitedSite{}, err
 	}
 	out := VisitedSite{
-		Address: v.Site.Address, Name: v.Card.Name, Tagline: v.Site.Tagline, FoundationName: v.Card.Foundation, SchoolNumber: v.Card.Number, Location: append([]string{}, v.Card.Address...), Phone: v.Card.Phone, Email: v.Card.Email,
+		Address: v.Site.Address, Name: v.Card.Name, Tagline: v.Site.Tagline, FoundationName: v.Card.Foundation, Level: v.Card.Level, SchoolNumber: v.Card.Number, Location: append([]string{}, v.Card.Address...), Phone: v.Card.Phone, Email: v.Card.Email,
 		Pages: make([]VisitedPage, len(v.Pages)), News: make([]VisitedNews, len(v.News)), Photos: make([]VisitedPhoto, len(v.Photos)), Schools: make([]VisitedSchool, len(v.Linked)),
 	}
 	for i, p := range v.Pages {

@@ -17,7 +17,7 @@ import (
 // each class the first child has a guardian who may open the portal, one class for each screen width.
 type packSchool struct {
 	foundation, institution, name, level string
-	module                               string // sold on top of what every school of the seed has; empty when that is enough
+	modules                              []string // sold on top of what every school of the seed has
 	flags                                []string
 	born                                 string // every child's birthday
 	phone                                string // the first digits of every phone number
@@ -66,9 +66,9 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 	d.ClearSavings(t, unit)
 	entitle(t, d, foundation, []value.ID{unit})
 	b = &pgx.Batch{}
-	if p.module != "" {
+	for _, module := range p.modules {
 		b.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
- SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit, p.module)
+ SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit, module)
 	}
 	for i, person := range p.staff {
 		staff, account := value.NewID(), value.NewID()
@@ -154,4 +154,16 @@ func studentAccounts(t *testing.T, d *testpg.Database, out *school, unit value.I
  WHERE d.unit_id=$2 AND d.student_id=$3`, value.NewID(), unit, out.students[class][0].ID)
 	}
 	ownerExec(t, d, b)
+}
+
+// readyForSite gives a school what its site shows of the profile, and the purpose a guardian agrees to before a name
+// or a face goes on it.
+func (p packed) readyForSite(d *testpg.Database, npsn, street, regency string) {
+	p.t.Helper()
+	b := &pgx.Batch{}
+	b.Queue(`UPDATE org.unit SET npsn=$2,address=$3,regency=$4,phone='+622100000001',email='tu@sekolah.example' WHERE id=$1`, p.unit, npsn,
+		fmt.Sprintf(`{"street":%q,"village":"Kelurahan Contoh","district":"Kecamatan Contoh","regency":%q,"province":"Provinsi Contoh","postalCode":"10000"}`, street, regency), regency)
+	b.Queue(`INSERT INTO privacy.consent_purpose(id,foundation_id,code,title,description,submission_key)
+ VALUES($1,$2,'public_media','Nama dan foto di situs sekolah','Nama atau foto anak tampil di situs sekolah yang bisa dibaca siapa pun','m')`, value.NewID(), p.foundation)
+	ownerExec(p.t, d, b)
 }

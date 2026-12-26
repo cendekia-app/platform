@@ -14,12 +14,13 @@ const attempts = [
  * A phone photo made small enough to send while the writing stays readable. Drawing it again also drops what the
  * camera wrote into the file, such as where it was taken.
  */
-export async function formPhoto(file: File): Promise<Blob> {
+export async function formPhoto(file: File, maxEdge = 2000): Promise<Blob> {
   const image = await createImageBitmap(file).catch(() => {
     throw new FormError(m.privacy_photo_unreadable());
   });
   try {
     for (const { edge, quality } of attempts) {
+      if (edge > maxEdge) continue;
       const scale = Math.min(1, edge / Math.max(image.width, image.height));
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(image.width * scale);
@@ -43,8 +44,8 @@ export async function formPhoto(file: File): Promise<Blob> {
 }
 
 /** The same photo as base64, for a request that carries it in JSON. */
-export async function photoText(file: File): Promise<string> {
-  const bytes = new Uint8Array(await (await formPhoto(file)).arrayBuffer());
+export async function photoText(file: File, maxEdge?: number): Promise<string> {
+  const bytes = new Uint8Array(await (await formPhoto(file, maxEdge)).arrayBuffer());
   let text = "";
   for (let at = 0; at < bytes.length; at += 0x8000)
     text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
