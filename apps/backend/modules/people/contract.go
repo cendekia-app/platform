@@ -242,3 +242,14 @@ type Admissions interface {
 	SealText(ctx context.Context, purpose string, record value.ID, plain string) (ciphertext []byte, version int16, err error)
 	OpenText(ctx context.Context, purpose string, record value.ID, ciphertext []byte, version int16) (string, error)
 }
+
+// GateCards is separate from Cards so payment and service desks cannot look up a chip.
+type GateCards interface {
+	LinkChip(ctx context.Context, card value.ID, chip, key string) (bool, error)
+	GateCard(ctx context.Context, code string) (CardOwner, error)
+}
+
+var (
+	ErrChipTaken  = errors.New("people: chip or card is already bound")
+	ErrChipReused = errors.New("people: submission already used for a different binding")
+)

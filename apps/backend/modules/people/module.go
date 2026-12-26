@@ -59,7 +59,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newCards, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)), fx.As(new(Workforce)), fx.As(new(Genders)), fx.As(new(Headcount)), fx.As(new(Leavers)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(GateCards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)), fx.As(new(Workforce)), fx.As(new(Genders)), fx.As(new(Headcount)), fx.As(new(Leavers)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -191,7 +191,7 @@ func (in inputs) Record(ctx context.Context, tx pgx.Tx, a application.AuditEntry
 	if strings.HasPrefix(a.Permission, "people.guardian") {
 		e.TargetType = "people.guardian"
 	}
-	if strings.HasPrefix(a.Permission, "people.card") {
+	if strings.HasPrefix(a.Permission, "people.card") || a.Permission == "attendance.device.manage" {
 		e.TargetType = "people.card"
 	}
 	if strings.HasPrefix(a.Permission, "people.staff") {
@@ -577,4 +577,45 @@ func (l *pinLimits) allow(id GuardianID, now time.Time) bool {
 
 func (s *service) ImportTeacher(ctx context.Context, tx pgx.Tx, key string) (value.ID, error) {
 	return s.store.ImportTeacher(ctx, tx, key, value.Today(s.clock))
+}
+
+func (s *service) LinkChip(ctx context.Context, id value.ID, chip, key string) (bool, error) {
+	on, err := s.cards.On(ctx)
+	if err != nil {
+		return false, err
+	}
+	if !on {
+		return false, ErrNotFound
+	}
+	replay, err := s.store.LinkChip(ctx, id, chip, key, s.clock.Now())
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return false, ErrNotFound
+	case errors.Is(err, domain.ErrChipTaken):
+		return false, ErrChipTaken
+	case errors.Is(err, domain.ErrChipReused):
+		return false, ErrChipReused
+	}
+	return replay, err
+}
+
+func (s *service) GateCard(ctx context.Context, code string) (CardOwner, error) {
+	if len(code) != 10 {
+		return s.StudentCard(ctx, code)
+	}
+	on, err := s.cards.On(ctx)
+	if err != nil {
+		return CardOwner{}, err
+	}
+	if !on {
+		return CardOwner{}, ErrNotFound
+	}
+	card, err := s.store.CardByChip(ctx, code, value.Today(s.clock))
+	if errors.Is(err, domain.ErrNotFound) {
+		return CardOwner{}, ErrNotFound
+	}
+	if err != nil {
+		return CardOwner{}, err
+	}
+	return CardOwner{Card: card.ID, Student: card.Holder, Version: card.Version, Blocked: card.Reason() != ""}, nil
 }

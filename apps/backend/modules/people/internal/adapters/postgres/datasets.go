@@ -15,6 +15,7 @@ import (
 // school's own records and the next system needs them.
 func Datasets(v *Vault) []export.Dataset {
 	return []export.Dataset{
+		{Name: "cip-kartu", Title: "Cip kartu", Tables: []string{"people.card_chip"}, SQL: `SELECT card_id AS "ID kartu",linked_at AS "Didaftarkan pada" FROM people.card_chip WHERE unit_id=tenancy.current_unit() ORDER BY linked_at,id`},
 		{
 			Name: "siswa", Title: "Siswa", Tables: []string{"people.student"},
 			SQL: `SELECT id AS "ID siswa", full_name AS "Nama lengkap", gender AS "Jenis kelamin", birth_place AS "Tempat lahir", birth_date AS "Tanggal lahir", nis AS "NIS", nisn AS "NISN",

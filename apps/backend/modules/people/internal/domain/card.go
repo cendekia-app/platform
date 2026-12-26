@@ -60,3 +60,8 @@ func NewCardCode() string {
 	_, _ = rand.Read(raw[:]) // never fails: crypto/rand aborts the program instead
 	return base32.StdEncoding.EncodeToString(raw[:])[:26]
 }
+
+var (
+	ErrChipTaken  = errors.New("people: duplicate chip binding")
+	ErrChipReused = errors.New("people: reused chip key")
+)
