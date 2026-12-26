@@ -355,7 +355,7 @@ async function visit(
   await page.goto(`${start}prestasi/`);
   await expect(main(page)).toContainText(child);
   await page.goto(`${start}berita/`);
-  await main(page).getByRole("link").first().click();
+  await main(page).getByRole("link", { name: "Pentas seni akhir tahun" }).first().click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pentas seni akhir tahun");
   await page.goto(`${start}galeri/`);
   await shot(page, "15-galeri", true);
