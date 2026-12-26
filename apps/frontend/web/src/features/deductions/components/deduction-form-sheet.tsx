@@ -29,6 +29,7 @@ import { useRepositories } from "~/providers/repositories";
 import {
   amountCap,
   deductionProblem,
+  maxAmount,
   maxStudents,
   previewDeductions,
   type DeductionAccount,
@@ -63,15 +64,23 @@ function useDeductionForm(unit: string) {
   const fields = useRef<HTMLFieldSetElement>(null);
   const write = useCashWrite<DeductionBatch>(unit, setSaved);
 
+  const classId = target.kind === "class" ? target.classId : "";
+  const members = useQuery({
+    queryKey: ["cash", unit, "deduction-members", classId],
+    queryFn: () => deductions.members(unit, classId),
+    enabled: classId !== "",
+  });
+
   const purpose = purposes.data?.find((item) => item.id === purposeId);
   const all = accounts.data ?? [];
   const chosen = targetAccounts(all, target);
-  const preview = previewDeductions(chosen, amount);
+  const preview = previewDeductions(chosen, amount, classId ? members.data : []);
   const cap = amountCap(purpose, terms.data);
   const problem = deductionProblem({
     purpose,
     chosen: target.kind === "class" ? target.classId !== "" : target.accountIds.length > 0,
     charged: preview.charged.length,
+    asked: preview.charged.length + preview.skipped.length,
     amount,
     cap,
   });
@@ -102,6 +111,8 @@ function useDeductionForm(unit: string) {
     amount,
     setAmount,
     preview,
+    /** The class list, while a class is chosen: without it nobody can say who is left out. */
+    members: classId ? members : null,
     cap,
     // A cap or an empty class shows at once; a missing answer only after the person tried to save.
     problem: problem && (tried || problem.code !== "missing") ? problem : null,
@@ -230,18 +241,22 @@ function Fields({ form }: { form: FormState }) {
         <Field
           label={m.deduction_form_amount()}
           hint={
-            form.cap === null ? undefined : m.deduction_cap_hint({ max: formatRupiah(form.cap) })
+            form.cap < maxAmount ? m.deduction_cap_hint({ max: formatRupiah(form.cap) }) : undefined
           }
           error={errorOf("amount")}
         >
           <RupiahInput value={form.amount} onValueChange={form.setAmount} />
         </Field>
       </div>
-      {form.preview.charged.length + form.preview.skipped.length > 0 && (
-        <BatchPreview preview={form.preview} />
-      )}
+      <Preview form={form} />
     </fieldset>
   );
+}
+
+function Preview({ form: { members, preview } }: { form: FormState }) {
+  if (members?.isPending) return <Skeleton className="h-24" />;
+  if (members?.isError) return <ErrorState onRetry={() => void members.refetch()} />;
+  return preview.charged.length + preview.skipped.length > 0 && <BatchPreview preview={preview} />;
 }
 
 function PurposeChoice({ purpose }: { purpose: DeductionPurpose }) {
@@ -259,9 +274,8 @@ function PurposeChoice({ purpose }: { purpose: DeductionPurpose }) {
   );
 }
 
-function problemText(problem: DeductionProblem, cap: number | null): string {
-  if (problem.code === "exceeds")
-    return m.deduction_err_exceeds_max({ max: formatRupiah(cap ?? 0) });
+function problemText(problem: DeductionProblem, cap: number): string {
+  if (problem.code === "exceeds") return m.deduction_err_exceeds_max({ max: formatRupiah(cap) });
   if (problem.code === "nobody") return m.deduction_err_nobody();
   if (problem.code === "too_many") return m.deduction_err_too_many({ max: maxStudents });
   if (problem.field === "purpose") return m.deduction_need_purpose();
@@ -300,6 +314,7 @@ function Footer({
         variant="primary"
         className="sm:ml-auto"
         loading={form.write.busy && !form.write.retry}
+        disabled={form.members ? !form.members.isSuccess : false}
         onClick={form.submit}
       >
         <CheckIcon aria-hidden />

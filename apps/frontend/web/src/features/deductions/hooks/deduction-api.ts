@@ -12,7 +12,9 @@ import {
   type DeductionPurpose,
 } from "@cendekia/api-client/finance";
 import { listPolicies } from "@cendekia/api-client/setting";
+import { formatIsoDate } from "@cendekia/i18n";
 
+import { readClasses, readClassMembers } from "~/api/class-members";
 import { deskStatus, json, ok, orNone, readGuardians, unitOf } from "~/api/desk-requests";
 import { readAll, readClassNames, readSavingsAccounts } from "~/api/savings-accounts";
 import type { DeskRequest } from "~/components/desk/desk-request";
@@ -99,6 +101,11 @@ export const deductionApi: DeductionRepository = {
         // An unknown status is sent and left to the server, which names any account it skips.
         status: account.status ?? "active",
       }));
+  },
+  async members(unit, classId) {
+    const { semesterId } = await readClasses(unit, formatIsoDate(new Date()));
+    const members = await readClassMembers(unit, semesterId, classId);
+    return members.map(({ studentId, studentName }) => ({ studentId, name: studentName }));
   },
   async list(unit, cursor) {
     const page = await ok<{ items: Deduction[]; nextCursor?: string }>(

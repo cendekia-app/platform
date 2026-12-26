@@ -48,6 +48,9 @@ func TestUnexpectedErrorStaysOnTheServer(t *testing.T) {
 			}
 		}
 	}
+	if strings.Contains(logs.String(), "permission denied") {
+		t.Errorf("the log repeats the database's message:\n%s", logs.String())
+	}
 	for _, want := range []string{"operation=opdb", "sqlstate=42501", "operation=opplain", "error_type="} {
 		if !strings.Contains(logs.String(), want) {
 			t.Errorf("log lacks %s:\n%s", want, logs.String())
