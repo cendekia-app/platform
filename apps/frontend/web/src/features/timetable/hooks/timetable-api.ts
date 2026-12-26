@@ -26,13 +26,7 @@ const at = (unit: string, version: number) => ({
 export const keys = {
   years: (unit: string) => ["academic", unit, "years"],
   timetable: (unit: string, year: string | undefined) => ["academic", unit, "timetable", year],
-  journal: (unit: string, year: string | undefined, from: string) => [
-    "academic",
-    unit,
-    "journal",
-    year,
-    from,
-  ],
+  journal: (unit: string, from: string) => ["academic", unit, "journal", from],
 };
 
 export const timetableApi = {

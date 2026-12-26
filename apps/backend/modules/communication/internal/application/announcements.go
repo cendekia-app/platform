@@ -3,7 +3,9 @@ package application
 
 import (
 	"context"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/communication/internal/domain"
@@ -184,11 +186,13 @@ func (s *Service) Create(ctx context.Context, key string, a d.Announcement) (She
 	if err != nil {
 		return Sheet{}, false, err
 	}
-	if again && (saved.Title != a.Title || saved.Body != a.Body || saved.Audience != a.Audience) {
+	if again && (saved.Title != a.Title || saved.Body != a.Body || saved.Audience != a.Audience || !sameClass(saved.Class, a.Class)) {
 		return Sheet{}, false, d.ErrKeyReused
 	}
 	return sheet(saved, reach), again, nil
 }
+
+func sameClass(a, b *value.ID) bool { return a == b || a != nil && b != nil && *a == *b }
 
 // change reads the row under a lock, lets fn alter it and saves the next version.
 func (s *Service) change(ctx context.Context, permission string, id value.ID, version int32, fn func(Caller, d.Reach, *d.Announcement) error) (Sheet, error) {
@@ -259,7 +263,11 @@ func (s *Service) Withdraw(ctx context.Context, id value.ID, version int32, note
 		if a.Status == d.Withdrawn {
 			return d.ErrState
 		}
-		if a.Status == d.Published && note == nil {
+		if note != nil {
+			trimmed := strings.TrimSpace(*note)
+			note = &trimmed
+		}
+		if a.Status == d.Published && (note == nil || utf8.RuneCountInString(*note) < 5) {
 			return &d.FieldError{Field: "body.reason", Message: "Tulis alasan menarik pengumuman"}
 		}
 		a.Status, a.WithdrawnBy, a.WithdrawnAt, a.Note = d.Withdrawn, by.Staff, &by.At, note

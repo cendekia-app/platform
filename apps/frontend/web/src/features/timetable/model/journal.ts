@@ -21,6 +21,29 @@ export const mondayOf = (iso: string) =>
 export const validDay = (value: string | null): value is string =>
   !!value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 
+type Year = { id: string; startsOn: string; endsOn: string };
+/** The part of a week inside each school year it touches, earliest first. */
+export const weekParts = (years: readonly Year[], from: string, to: string) =>
+  years
+    .filter(({ startsOn, endsOn }) => startsOn <= to && endsOn >= from)
+    .map(({ id, startsOn, endsOn }) => ({
+      year: id,
+      from: startsOn > from ? startsOn : from,
+      to: endsOn < to ? endsOn : to,
+    }))
+    .toSorted((a, b) => a.from.localeCompare(b.from));
+
+/** One week from its parts; a week outside every school year is empty. */
+export const joinWeek = (parts: readonly JournalWeek[], today: string): JournalWeek => ({
+  ...(parts[0] ?? { scope: "own", today, writeFrom: today }),
+  items: parts.flatMap(({ items }) => items),
+  calendarConfirmed: parts.some((part) => part.calendarConfirmed),
+  // A part without a confirmed calendar keeps all its lessons beside one that has it.
+  schoolDays: parts.flatMap((part) =>
+    part.calendarConfirmed ? part.schoolDays : part.items.map(({ day: on }) => on),
+  ),
+});
+
 const open = (week: JournalWeek, on: string) =>
   !week.calendarConfirmed || week.schoolDays.includes(on);
 

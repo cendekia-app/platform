@@ -338,6 +338,10 @@ func TestReportCardsAreIssuedOnce(t *testing.T) {
 	if len(one) != 1 || one[0]["revision"] != float64(2) {
 		t.Errorf("cards of a pupil: %v", one)
 	}
+	all := rows(w.must(w.call(w.home, "GET", "/grading/report-cards?studentId="+w.students["a1"].String()+"&semesterId="+fmt.Sprint(one[0]["semesterId"]), ""), 200), "items")
+	if len(all) != 2 || all[0]["revision"] != float64(2) || all[1]["revision"] != float64(1) || all[1]["issuedOn"] != "2027-02-12" {
+		t.Errorf("the replaced card stays readable: %v", all)
+	}
 	w.refused(w.call(w.home, "GET", "/grading/report-cards?studentId="+w.students["b1"].String(), ""), 404, "not-found")
 
 	app := w.app()
@@ -355,6 +359,25 @@ func TestReportCardsAreIssuedOnce(t *testing.T) {
 	if strings.Contains(w.logs.String(), "Rajin") || strings.Contains(w.logs.String(), "Siswa a1") {
 		t.Error("a name or note reached the logs")
 	}
+}
+
+// FR-010: what changed in the class after it was handed in never reaches a family unseen.
+func TestReportCardsWaitForWhatCameLater(t *testing.T) {
+	t.Parallel()
+	w := newReportWorld(t)
+	one := [2]string{w.subject("MTK", "Matematika", "score", 1), "maths"}
+	ids := w.teach(0, one)
+	report := w.report()
+	w.scored(w.maths, ids[0])
+	w.must(w.write(w.maths, "POST", w.book(ids[0]), "/submit", ""), 200)
+	w.must(w.write(w.home, "PATCH", report, "", w.entries("Rajin membaca")), 200)
+	w.must(w.write(w.home, "POST", report, "/submit", ""), 200)
+	w.teach(1, one, [2]string{w.subject("IPA", "Ilmu Pengetahuan Alam", "score", 2), "maths"})
+	w.refused(w.write(w.head, "POST", report, "/publish", ""), 422, "report-incomplete")
+	if n := w.count(`SELECT count(*) FROM grading.report_card WHERE unit_id=$1`, w.unit); n != 0 {
+		t.Errorf("%d cards issued without a subject", n)
+	}
+	w.must(w.write(w.head, "POST", report, "/return", `{"reason":"Nilai IPA belum masuk"}`), 200)
 }
 
 // Another unit sees nothing, whatever the policy forgets to say in a query.

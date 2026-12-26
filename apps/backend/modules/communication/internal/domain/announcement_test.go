@@ -11,13 +11,13 @@ import (
 func TestClean(t *testing.T) {
 	t.Parallel()
 	class := value.NewID()
-	ok := Announcement{Title: "  Rapat   wali murid ", Body: "Senin pukul 08.00\n\u202eDi aula\u0000 ", Audience: Class, Class: &class}
+	ok := Announcement{Title: "  Rapat \t \u202ewali murid\u200f ", Body: "Senin pukul 08.00\n\u202eDi aula\u0000 ", Audience: Class, Class: &class}
 	got, err := ok.Clean()
 	if err != nil || got.Title != "Rapat wali murid" || got.Body != "Senin pukul 08.00\nDi aula" {
 		t.Errorf("cleaned to %q %q, %v", got.Title, got.Body, err)
 	}
 	for field, bad := range map[string]Announcement{
-		"body.title":        {Title: "ab", Body: "x", Audience: School},
+		"body.title":        {Title: "ab\u202e", Body: "x", Audience: School},
 		"body.body":         {Title: "Judul", Body: strings.Repeat("é", 4001), Audience: School},
 		"body.classGroupId": {Title: "Judul", Body: "x", Audience: Class},
 	} {

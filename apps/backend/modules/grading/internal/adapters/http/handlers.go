@@ -274,5 +274,5 @@ func (h Handler) classCards(ctx context.Context, in *ClassPath) (*result[ReportC
 }
 
 func (h Handler) pupilCards(ctx context.Context, in *pupilCardsInput) (*result[ReportCards], error) {
-	return h.cards(func() ([]domain.Card, error) { return h.service.PupilCards(ctx, in.Student) })
+	return h.cards(func() ([]domain.Card, error) { return h.service.PupilCards(ctx, in.Student, in.Semester) })
 }
