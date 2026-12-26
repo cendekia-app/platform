@@ -53,7 +53,12 @@ export const dialogContentVariants = cva(
   "pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-overlay ease-out-quint outline-none data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-98 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-2 data-[state=open]:zoom-in-97",
   {
     variants: {
-      size: { sm: "max-w-sm", md: "max-w-md", lg: "max-w-xl" },
+      size: {
+        sm: "max-w-sm",
+        md: "max-w-md",
+        lg: "max-w-xl",
+        full: "h-full max-w-none rounded-none bg-page",
+      },
     },
     defaultVariants: { size: "md" },
   },
@@ -78,7 +83,7 @@ export function DialogContent({
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
-      <DialogPositioner>
+      <DialogPositioner className={size === "full" ? "p-0 sm:p-0" : undefined}>
         <DialogPrimitive.Content
           data-slot="dialog-content"
           className={cn(dialogContentVariants({ size }), className)}

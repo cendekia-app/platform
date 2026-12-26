@@ -1,4 +1,5 @@
 import { m } from "@cendekia/i18n/messages";
+import { Facts } from "@cendekia/ui/components/tag";
 import { rise, stagger } from "@cendekia/ui/lib/motion";
 import { cn } from "@cendekia/ui/lib/utils";
 import { ArrowPathIcon, CalendarDaysIcon, ClockIcon } from "@heroicons/react/24/outline";
@@ -98,7 +99,7 @@ export function PageHeader({
 }
 
 /** Meta line: each fact its own quiet chip, never "a · b · c" (Fariz, 9 Dec 2026). Strings with " · " split into chips. */
-function Meta({ items }: { items: ReactNode[] }) {
+export function Meta({ items }: { items: ReactNode[] }) {
   const flat = items.flatMap((item) =>
     typeof item === "string" ? item.split(" · ").filter(Boolean) : [item],
   );
@@ -137,7 +138,7 @@ function metaIcon(label: string) {
  * A labelled count or state beside the page title: an icon, a figure and its word, on a small pill. Settled facts
  * are a white pill with a hairline; `warn` is the soft amber fill used for anything that needs a person.
  */
-function MetaChip({
+export function MetaChip({
   icon,
   value,
   label,
@@ -165,7 +166,7 @@ function MetaChip({
       )}
       {value !== undefined && (
         <span
-          className={cn("tabular font-semibold", warn ? "text-warning-ink" : "text-foreground")}
+          className={cn("font-semibold tabular", warn ? "text-warning-ink" : "text-foreground")}
         >
           {value}
         </span>
@@ -179,5 +180,37 @@ function MetaChip({
     </button>
   ) : (
     <span className={cls}>{body}</span>
+  );
+}
+
+/** Section title row: title and optional count on the left, actions on the right. */
+export function SectionTitle({
+  title,
+  count,
+  description,
+  actions,
+}: {
+  title: ReactNode;
+  count?: number;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          {title}
+          {count !== undefined && (
+            <span className="text-sm font-normal text-faint-foreground tabular">{count}</span>
+          )}
+        </h2>
+        {description && (
+          <div className="text-sm text-muted-foreground">
+            <Facts>{description}</Facts>
+          </div>
+        )}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
   );
 }

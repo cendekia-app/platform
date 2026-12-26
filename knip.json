@@ -4,7 +4,17 @@
   "ignoreDependencies": ["@nx/js"],
   "workspaces": {
     "apps/frontend/web": {
-      "entry": ["src/app/routes/**/*.tsx", "src/features/*/index.ts", "tests/**/*.ts"],
+      "entry": [
+        "src/app/routes/**/*.tsx",
+        "src/features/*/index.ts",
+        "src/components/common/*.tsx",
+        "src/components/data-transfer/data-transfer.tsx",
+        "src/components/documents/index.ts",
+        "src/components/page/page.tsx",
+        "src/components/print/*.ts",
+        "src/components/vendor/rareui/*.tsx",
+        "tests/**/*.ts"
+      ],
       "ignoreDependencies": ["tailwindcss"]
     },
     "packages/api-client": {

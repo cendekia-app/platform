@@ -33,6 +33,7 @@
     "nuqs": "^2.10.3",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-use-measure": "^2.1.7",
     "sonner": "^2.0.8",
     "zod": "catalog:"
   },

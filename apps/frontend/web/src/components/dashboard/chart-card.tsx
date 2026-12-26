@@ -14,7 +14,7 @@ function Delta({ value }: { value: number }) {
     <span className="text-sm">
       <span
         className={cn(
-          "tabular font-semibold",
+          "font-semibold tabular",
           value >= 0 ? "text-success-ink" : "text-destructive-ink",
         )}
       >
@@ -31,8 +31,8 @@ type Headline = { figure?: string | number; word?: string; money?: number };
 function HeadlineValue({ figure, word, money }: Headline) {
   if (money !== undefined) return <Money value={money} size="xl" compact />;
   if (word !== undefined)
-    return <span className="tabular text-xl font-semibold tracking-tight">{word}</span>;
-  return <span className="tabular text-3xl font-semibold tracking-display">{figure}</span>;
+    return <span className="text-xl font-semibold tracking-tight tabular">{word}</span>;
+  return <span className="text-3xl font-semibold tracking-display tabular">{figure}</span>;
 }
 
 type ChartCardProps = Headline & {
@@ -41,6 +41,8 @@ type ChartCardProps = Headline & {
   change?: number | null;
   /** The full list behind the card, opened by "Semua"; a card with it runs its list to the edges. */
   all?: string;
+  controls?: ReactNode;
+  pad?: boolean;
   children: ReactNode;
   className?: string;
 };
@@ -54,13 +56,16 @@ export function ChartCard({
   title,
   change,
   all,
+  controls,
+  pad: padProp,
   children,
   className,
   ...headline
 }: ChartCardProps) {
   const hasChange = change !== undefined && change !== null;
   const shown = Object.values(headline).some((v) => v !== undefined) || hasChange;
-  const pad = !all;
+  const pad = padProp ?? !all;
+  const body = all && !controls ? <ul className="px-2">{children}</ul> : children;
   return (
     <section
       className={cn(
@@ -91,15 +96,23 @@ export function ChartCard({
             </div>
           )}
         </div>
-        {all && (
-          <RouteLink route={all} className={buttonVariants({ variant: "ghost", size: "xs" })}>
-            {m.dashboard_all()}
-          </RouteLink>
-        )}
+        <ChartCardActions controls={controls} all={all} />
       </div>
-      <div className={cn("mt-4 flex min-w-0 flex-1 flex-col", !pad && "pb-2")}>
-        {all ? <ul className="px-2">{children}</ul> : children}
-      </div>
+      <div className={cn("mt-4 flex min-w-0 flex-1 flex-col", !pad && "pb-2")}>{body}</div>
     </section>
+  );
+}
+
+function ChartCardActions({ controls, all }: { controls?: ReactNode; all?: string }) {
+  if (!controls && !all) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {controls}
+      {all && (
+        <RouteLink route={all} className={buttonVariants({ variant: "ghost", size: "xs" })}>
+          {m.dashboard_all()}
+        </RouteLink>
+      )}
+    </div>
   );
 }
