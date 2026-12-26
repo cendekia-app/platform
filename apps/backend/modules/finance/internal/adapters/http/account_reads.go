@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 func (h *Savings) canRead() bool {
@@ -99,7 +101,32 @@ func (h *Savings) lookupCard(ctx context.Context, in *lookupSavingsCardInput) (*
 		}
 		return nil, &app.ProblemDetails{Status: 429, Type: "https://cendekia.app/problems/rate-limited", Title: "Terlalu banyak pencarian kartu. Coba lagi sebentar."}
 	}
+	if h.StudentCards != nil {
+		owner, err := h.StudentCards.StudentCard(ctx, in.Body.CardCode)
+		if err == nil {
+			return h.studentCard(ctx, owner)
+		}
+		if !errors.Is(err, people.ErrNotFound) {
+			return nil, accountProblem(err)
+		}
+	}
 	return h.accountPage(ctx, application.AccountFilter{CardCode: in.Body.CardCode}, 1, "", "lookupSavingsCard")
+}
+
+// studentCard opens the account of whoever an identity card belongs to (0026). The card stands in for a savings card
+// only to say that it is blocked: a deposit names no card then.
+func (h *Savings) studentCard(ctx context.Context, owner people.CardOwner) (*result[SavingsAccountList], error) {
+	out, err := h.accountPage(ctx, application.AccountFilter{Student: owner.Student}, 1, "", "lookupSavingsCard")
+	if err != nil {
+		return nil, err
+	}
+	if len(out.Body.Items) == 0 {
+		return nil, accountProblem(domain.ErrAccountNotFound)
+	}
+	if owner.Blocked {
+		out.Body.Items[0].Card = &SavingsCardSummary{ID: owner.Card, Status: "blocked", Version: owner.Version}
+	}
+	return out, nil
 }
 
 func (h *Savings) accountPage(ctx context.Context, q application.AccountFilter, limit int32, cursor, op string) (*result[SavingsAccountList], error) {

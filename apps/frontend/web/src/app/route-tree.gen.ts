@@ -59,10 +59,12 @@ import { Route as InstitutionSubjectsRouteImport } from "./routes/institution/su
 import { Route as InstitutionTeachingRouteImport } from "./routes/institution/teaching";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as IntegrationPrivacyRouteImport } from "./routes/integration/privacy";
+import { Route as MessagingAnnouncementsRouteImport } from "./routes/messaging/announcements";
 import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
 import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
+import { Route as PeopleDataCardsRouteImport } from "./routes/people-data/cards";
 import { Route as PeopleDataEnrolmentsRouteImport } from "./routes/people-data/enrolments";
 import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/guardians";
 import { Route as PeopleDataPromotionRouteImport } from "./routes/people-data/promotion";
@@ -341,6 +343,11 @@ const IntegrationPrivacyRoute = IntegrationPrivacyRouteImport.update({
   path: "/integration/privacy",
   getParentRoute: () => rootRouteImport,
 } as any);
+const MessagingAnnouncementsRoute = MessagingAnnouncementsRouteImport.update({
+  id: "/messaging/announcements",
+  path: "/messaging/announcements",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const MyAccountAppearanceRoute = MyAccountAppearanceRouteImport.update({
   id: "/my-account/appearance",
   path: "/my-account/appearance",
@@ -359,6 +366,11 @@ const MyAccountProfileRoute = MyAccountProfileRouteImport.update({
 const MyAccountSecurityRoute = MyAccountSecurityRouteImport.update({
   id: "/my-account/security",
   path: "/my-account/security",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PeopleDataCardsRoute = PeopleDataCardsRouteImport.update({
+  id: "/people-data/cards",
+  path: "/people-data/cards",
   getParentRoute: () => rootRouteImport,
 } as any);
 const PeopleDataEnrolmentsRoute = PeopleDataEnrolmentsRouteImport.update({
@@ -533,10 +545,12 @@ export interface FileRoutesByFullPath {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
@@ -613,10 +627,12 @@ export interface FileRoutesByTo {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
@@ -694,10 +710,12 @@ export interface FileRoutesById {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
   "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
+  "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
@@ -776,10 +794,12 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
     | "/people-data/promotion"
@@ -856,10 +876,12 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
     | "/people-data/promotion"
@@ -936,10 +958,12 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/messaging/announcements"
     | "/my-account/appearance"
     | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
+    | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
     | "/people-data/promotion"
@@ -1017,10 +1041,12 @@ export interface RootRouteChildren {
   InstitutionTeachingRoute: typeof InstitutionTeachingRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   IntegrationPrivacyRoute: typeof IntegrationPrivacyRoute;
+  MessagingAnnouncementsRoute: typeof MessagingAnnouncementsRoute;
   MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
   MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
+  PeopleDataCardsRoute: typeof PeopleDataCardsRoute;
   PeopleDataEnrolmentsRoute: typeof PeopleDataEnrolmentsRoute;
   PeopleDataGuardiansRoute: typeof PeopleDataGuardiansRoute;
   PeopleDataPromotionRoute: typeof PeopleDataPromotionRoute;
@@ -1399,6 +1425,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof IntegrationPrivacyRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/messaging/announcements": {
+      id: "/messaging/announcements";
+      path: "/messaging/announcements";
+      fullPath: "/messaging/announcements";
+      preLoaderRoute: typeof MessagingAnnouncementsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/my-account/appearance": {
       id: "/my-account/appearance";
       path: "/my-account/appearance";
@@ -1425,6 +1458,13 @@ declare module "@tanstack/react-router" {
       path: "/my-account/security";
       fullPath: "/my-account/security";
       preLoaderRoute: typeof MyAccountSecurityRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/people-data/cards": {
+      id: "/people-data/cards";
+      path: "/people-data/cards";
+      fullPath: "/people-data/cards";
+      preLoaderRoute: typeof PeopleDataCardsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/people-data/enrolments": {
@@ -1649,10 +1689,12 @@ const rootRouteChildren: RootRouteChildren = {
   InstitutionTeachingRoute: InstitutionTeachingRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   IntegrationPrivacyRoute: IntegrationPrivacyRoute,
+  MessagingAnnouncementsRoute: MessagingAnnouncementsRoute,
   MyAccountAppearanceRoute: MyAccountAppearanceRoute,
   MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
+  PeopleDataCardsRoute: PeopleDataCardsRoute,
   PeopleDataEnrolmentsRoute: PeopleDataEnrolmentsRoute,
   PeopleDataGuardiansRoute: PeopleDataGuardiansRoute,
   PeopleDataPromotionRoute: PeopleDataPromotionRoute,

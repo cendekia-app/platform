@@ -56,6 +56,12 @@ type State = {
 };
 const units = new Map<string, State>();
 
+/** The pupils of the demo classes, as the class list and the cards name them. */
+export const demoClassPupils = () =>
+  classes.flatMap(({ id }, i) =>
+    pupilsOf(i).map((pupil) => Object.assign({ classGroupId: id }, pupil)),
+  );
+
 const nameOf = (seed: number) =>
   `${(seed % 2 ? femaleNames : maleNames)[(seed * 7) % femaleNames.length] ?? "Bintang"} ${familyNames[(seed * 5) % familyNames.length] ?? "Contoh"}`;
 const pupilsOf = (index: number) =>
@@ -441,6 +447,21 @@ export const demoGradingHandlers = [
           ? issued
           : report.items.map((pupil) => cardOf(state, report, pupil)),
     });
+  }),
+  // The demo pupils of the student page are not in these classes, so each of them shows the first pupil's card.
+  http.get(`${grading}/report-cards`, ({ request }) => {
+    const state = open(request);
+    const report = reportOf(state, classes[0]?.id)!;
+    const [pupil] = report.items;
+    if (!pupil) return HttpResponse.json({ items: [] });
+    const latest = { ...cardOf(state, report, pupil), revision: 1, issuedOn: "2026-12-19" };
+    const earlier = {
+      ...latest,
+      semesterId: "demo-term-0",
+      issuedOn: "2026-06-20",
+      content: { ...latest.content, semester: 2, schoolYear: "2025/2026", className: "3A" },
+    };
+    return HttpResponse.json({ items: [latest, earlier] });
   }),
   http.get(classPath, ({ request, params }) => {
     const report = reportOf(open(request), params.classGroup);

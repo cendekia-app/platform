@@ -1,0 +1,977 @@
+# Generated from the Go code by `api openapi`. Do not edit.
+components:
+  schemas:
+    Announcement:
+      additionalProperties: false
+      properties:
+        audience:
+          description: The staff, the staff and every family, or the families of one class.
+          enum:
+            - staff
+            - school
+            - class
+          maxLength: 6
+          type: string
+        authorName:
+          description: Absent when the staff record is gone.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        body:
+          description: Plain text with line breaks.
+          maxLength: 4000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        classGroupId:
+          description: Required for the audience class, and only then.
+          format: uuid
+          maxLength: 36
+          type: string
+        classGroupName:
+          description: The class's name when the announcement was written.
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        createdAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        editable:
+          description: The caller may write to this audience.
+          type: boolean
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        publishedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        reason:
+          description: Why it was withdrawn.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        status:
+          enum:
+            - draft
+            - published
+            - withdrawn
+          maxLength: 9
+          type: string
+        title:
+          maxLength: 120
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        withdrawnAt:
+          format: date-time
+          maxLength: 40
+          type: string
+      required:
+        - id
+        - status
+        - editable
+        - createdAt
+        - version
+        - title
+        - body
+        - audience
+      type: object
+    AnnouncementForm:
+      additionalProperties: false
+      properties:
+        audience:
+          description: The staff, the staff and every family, or the families of one class.
+          enum:
+            - staff
+            - school
+            - class
+          maxLength: 6
+          type: string
+        body:
+          description: Plain text with line breaks.
+          maxLength: 4000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        classGroupId:
+          description: Required for the audience class, and only then.
+          format: uuid
+          maxLength: 36
+          type: string
+        title:
+          maxLength: 120
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - title
+        - body
+        - audience
+      type: object
+    AnnouncementPage:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/Announcement"
+          maxItems: 50
+          type: array
+        nextCursor:
+          maxLength: 200
+          pattern: ^[A-Za-z0-9_-]*$
+          type: string
+      required:
+        - items
+      type: object
+    AnnouncementWithdrawal:
+      additionalProperties: false
+      properties:
+        reason:
+          description: Required for a published announcement.
+          maxLength: 200
+          minLength: 5
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      type: object
+    ProblemDetail:
+      additionalProperties: false
+      description: Why one request field was rejected, and where it is.
+      properties:
+        location:
+          examples:
+            - body.lines[0].amount
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        message:
+          examples:
+            - expected number >= 1
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - message
+      type: object
+    ProblemDetails:
+      additionalProperties: false
+      description: "An RFC 9457 problem: what went wrong, for the user (title) and for the developer (detail)."
+      properties:
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
+    VersionConflictProblem:
+      additionalProperties: false
+      description: An RFC 9457 version-conflict problem with the version now saved.
+      properties:
+        currentVersion:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        detail:
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        status:
+          format: int32
+          maximum: 412
+          minimum: 412
+          type: integer
+        title:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          enum:
+            - https://cendekia.app/problems/version-conflict
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - currentVersion
+      type: object
+  securitySchemes:
+    clerk:
+      bearerFormat: JWT
+      description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
+      scheme: bearer
+      type: http
+info:
+  description: What the school tells its staff and families.
+  title: Cendekia Communication API
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /announcements:
+    get:
+      description: "Newest first. Everybody on the staff reads what is published for the staff or the school; whoever may write to an audience also reads its drafts and withdrawn ones. Problems: announcements-off, communication-unavailable."
+      operationId: listAnnouncements
+      parameters:
+        - description: Only this state.
+          explode: false
+          in: query
+          name: status
+          schema:
+            description: Only this state.
+            enum:
+              - draft
+              - published
+              - withdrawn
+            maxLength: 9
+            type: string
+        - description: Maximum records per page.
+          explode: false
+          in: query
+          name: limit
+          schema:
+            default: 20
+            description: Maximum records per page.
+            format: int64
+            maximum: 50
+            minimum: 1
+            type: integer
+        - description: Opaque token from the previous page.
+          explode: false
+          in: query
+          name: cursor
+          schema:
+            description: Opaque token from the previous page.
+            maxLength: 200
+            pattern: ^[A-Za-z0-9_-]*$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnouncementPage"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the announcements the caller reads
+      tags:
+        - communication
+      x-permission: communication.announcement.read
+      x-scope: unit
+    post:
+      description: "A homeroom teacher writes to their own class only. Problems: announcements-off, communication-unavailable, audience-forbidden, idempotency-key-reused."
+      operationId: createAnnouncement
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementForm"
+        description: The text and who it is for.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Write a draft
+      tags:
+        - communication
+      x-permission: communication.announcement.create
+      x-scope: unit
+  /announcements/{announcementId}:
+    get:
+      description: "Problems: announcements-off, communication-unavailable."
+      operationId: getAnnouncement
+      parameters:
+        - description: Announcement ID.
+          in: path
+          name: announcementId
+          required: true
+          schema:
+            description: Announcement ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read one announcement
+      tags:
+        - communication
+      x-permission: communication.announcement.read
+      x-scope: unit
+    patch:
+      description: "A published announcement keeps its text. Problems: announcements-off, communication-unavailable, audience-forbidden, announcement-state, version-conflict."
+      operationId: updateAnnouncement
+      parameters:
+        - description: Announcement ID.
+          in: path
+          name: announcementId
+          required: true
+          schema:
+            description: Announcement ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementForm"
+        description: The whole draft.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Change a draft
+      tags:
+        - communication
+      x-permission: communication.announcement.update
+      x-scope: unit
+  /announcements/{announcementId}/publish:
+    post:
+      description: "Its readers see it at once. Problems: announcements-off, communication-unavailable, audience-forbidden, announcement-state, version-conflict."
+      operationId: publishAnnouncement
+      parameters:
+        - description: Announcement ID.
+          in: path
+          name: announcementId
+          required: true
+          schema:
+            description: Announcement ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Publish a draft
+      tags:
+        - communication
+      x-permission: communication.announcement.publish
+      x-scope: unit
+  /announcements/{announcementId}/withdraw:
+    post:
+      description: "Its readers no longer see it; whoever may write to the audience still does. Problems: announcements-off, communication-unavailable, audience-forbidden, announcement-state, version-conflict."
+      operationId: withdrawAnnouncement
+      parameters:
+        - description: Announcement ID.
+          in: path
+          name: announcementId
+          required: true
+          schema:
+            description: Announcement ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementWithdrawal"
+        description: Why.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Staff names cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Withdraw an announcement or throw a draft out
+      tags:
+        - communication
+      x-permission: communication.announcement.withdraw
+      x-scope: unit
+servers:
+  - url: /api/v1/communication
+tags:
+  - description: Announcements.
+    name: communication

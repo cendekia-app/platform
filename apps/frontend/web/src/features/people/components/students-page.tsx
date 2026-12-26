@@ -7,7 +7,7 @@ import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
 import { PlusIcon } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { DirectoryCard } from "~/components/directory/directory-card";
@@ -21,7 +21,7 @@ import { statusLabel, studentProblem } from "../model/student-status";
 import { StudentDetail } from "./student-detail";
 import { StudentEditor } from "./student-editor";
 
-type Props = { can: Access; guardians: GuardianAccess };
+type Props = { can: Access; guardians: GuardianAccess; more?: (student: string) => ReactNode };
 export function StudentsPage({ unit, ...access }: Props & { unit: string | null }) {
   if (unit && access.can.list) return <Directory key={unit} unit={unit} {...access} />;
   return (
@@ -42,7 +42,7 @@ const columns: DataColumn[] = [
 
 const statuses = Object.entries(statusLabel).map(([value, label]) => ({ value, label: label() }));
 
-function Directory({ unit, can, guardians }: Props & { unit: string }) {
+function Directory({ unit, can, guardians, more }: Props & { unit: string }) {
   const list = usePrivateList();
   const [status, setStatus] = useState<StudentStatus>("active");
   const [viewing, view] = useState<string>();
@@ -62,6 +62,7 @@ function Directory({ unit, can, guardians }: Props & { unit: string }) {
         id={viewing}
         can={can}
         guardians={guardians}
+        more={more}
         back={() => {
           setLast(viewing);
           view(undefined);

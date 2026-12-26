@@ -367,4 +367,5 @@ func (h *Students) registerStaff(c app.Contracts) {
 		Summary: "End staff assignment", Description: "End staff assignment. Problems: assignment-ended.",
 		Errors: versioned(), RequestBody: &huma.RequestBody{Description: "End staff assignment."},
 	}, h.endStaffAssignment)
+	h.registerCards(c)
 }
