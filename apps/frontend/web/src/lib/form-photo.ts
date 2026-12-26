@@ -41,3 +41,12 @@ export async function formPhoto(file: File): Promise<Blob> {
   }
   throw new FormError(m.privacy_photo_unreadable());
 }
+
+/** The same photo as base64, for a request that carries it in JSON. */
+export async function photoText(file: File): Promise<string> {
+  const bytes = new Uint8Array(await (await formPhoto(file)).arrayBuffer());
+  let text = "";
+  for (let at = 0; at < bytes.length; at += 0x8000)
+    text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return btoa(text);
+}

@@ -20,19 +20,11 @@ import {
 } from "@cendekia/api-client/admission";
 
 import { ok } from "~/api/desk-requests";
-import { formPhoto } from "~/lib/form-photo";
+import { photoText } from "~/lib/form-photo";
 
 const fresh = { cache: "no-store" as const };
 /** The code travels in a header and lives in this page only; nothing here stores or logs it. */
 const holding = (code: string) => ({ ...fresh, headers: { "X-Application-Code": code } });
-
-async function base64(photo: Blob): Promise<string> {
-  const bytes = new Uint8Array(await photo.arrayBuffer());
-  let text = "";
-  for (let at = 0; at < bytes.length; at += 0x8000)
-    text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-  return btoa(text);
-}
 
 /** What a family does without an account (spec 0039). */
 export const ownApplicationApi = {
@@ -48,9 +40,7 @@ export const ownApplicationApi = {
     ok<OwnApplication>(saveOwnAnswers(part, body, holding(code))),
   send: (code: string) => ok<OwnApplication>(sendOwnApplication(holding(code))),
   putPhoto: async (code: string, document: IntakeDocumentsItem, file: File) =>
-    ok<OwnApplication>(
-      putOwnDocument(document, { data: await base64(await formPhoto(file)) }, holding(code)),
-    ),
+    ok<OwnApplication>(putOwnDocument(document, { data: await photoText(file) }, holding(code))),
   removePhoto: (code: string, document: IntakeDocumentsItem) =>
     ok<OwnApplication>(removeOwnDocument(document, holding(code))),
   agree: (code: string, statements: number[]) =>

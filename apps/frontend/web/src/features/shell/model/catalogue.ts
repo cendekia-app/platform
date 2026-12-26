@@ -2034,7 +2034,9 @@ export const sections: readonly Section[] = [
         label: m.nav_school_website,
         icon: GlobeIcon,
         route: "/publishing/website",
-        permission: "communication.website",
+        permission: "communication.site",
+        actions: ["communication.site.update", "communication.site.publish"],
+        flag: "communication.school_site",
         lenses: ["kelola", "pantau"],
       },
       {
