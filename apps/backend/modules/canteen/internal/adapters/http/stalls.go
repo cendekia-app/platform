@@ -14,7 +14,7 @@ func (h Handler) stalls(ctx context.Context, _ *struct{}) (*app.PrivateBody[Cant
 	return read(h, func(s *application.Service) ([]application.Counter, error) { return s.Counters(ctx) }, func(rows []application.Counter) CanteenStalls {
 		out := CanteenStalls{Items: make([]CanteenStall, len(rows))}
 		for i, x := range rows {
-			row := CanteenStall{ID: x.ID, Name: x.Name, Outside: x.Outside, Cashiers: make([]PocketStaff, len(x.Cashiers)), Menu: make([]StallMenuItem, len(x.Menu)), Owed: x.Owed, Version: x.Version}
+			row := CanteenStall{ID: x.ID, Name: x.Name, Outside: x.Outside, Cashiers: make([]PocketStaff, len(x.Cashiers)), Menu: make([]StallMenuItem, len(x.Menu)), Owed: x.Owed, Mine: x.Mine, Version: x.Version}
 			for j, id := range x.Cashiers {
 				row.Cashiers[j] = PocketStaff{ID: id, Name: x.Names[j]}
 			}
@@ -22,6 +22,16 @@ func (h Handler) stalls(ctx context.Context, _ *struct{}) (*app.PrivateBody[Cant
 				row.Menu[j] = StallMenuItem{ID: item.ID, Name: item.Name, Price: item.Price, Learning: item.Learning}
 			}
 			out.Items[i] = row
+		}
+		return out
+	})
+}
+
+func (h Handler) colleagues(ctx context.Context, _ *struct{}) (*app.PrivateBody[CanteenStaff], error) {
+	return read(h, func(s *application.Service) ([]application.Colleague, error) { return s.Colleagues(ctx) }, func(rows []application.Colleague) CanteenStaff {
+		out := CanteenStaff{Items: make([]PocketStaff, len(rows))}
+		for i, x := range rows {
+			out.Items[i] = PocketStaff(x)
 		}
 		return out
 	})

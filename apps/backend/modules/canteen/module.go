@@ -47,6 +47,8 @@ type storage struct {
 	Pool  *pgxpool.Pool `optional:"true"`
 	Audit audit.Service `optional:"true"`
 	Cards people.Cards  `optional:"true"`
+
+	Workforce people.Workforce `optional:"true"`
 }
 
 func (s storage) store(clock value.Clock) postgres.Store {
@@ -58,7 +60,7 @@ func newService(in storage, desk roster.Desk) *application.Service {
 	if in.Pool == nil {
 		return nil
 	}
-	return &application.Service{Store: in.store(desk.Clock), School: school{desk, in.Cards}}
+	return &application.Service{Store: in.store(desk.Clock), School: school{desk, in.Cards, in.Workforce}}
 }
 
 // newFamily returns nil without a database, like newService.
@@ -66,13 +68,14 @@ func newFamily(in storage, desk roster.Desk) *application.Family {
 	if in.Pool == nil {
 		return nil
 	}
-	return &application.Family{Store: in.store(desk.Clock), School: familySchool{school{desk, in.Cards}}}
+	return &application.Family{Store: in.store(desk.Clock), School: familySchool{school{desk, in.Cards, in.Workforce}}}
 }
 
 // school implements application.School.
 type school struct {
 	roster.Desk
-	cards people.Cards
+	cards     people.Cards
+	workforce people.Workforce
 }
 
 func (s school) open(ctx context.Context) error {
@@ -80,7 +83,7 @@ func (s school) open(ctx context.Context) error {
 	switch {
 	case errors.Is(err, roster.ErrOff):
 		return domain.ErrOff
-	case errors.Is(err, roster.ErrUnavailable) || err == nil && s.cards == nil:
+	case errors.Is(err, roster.ErrUnavailable) || err == nil && (s.cards == nil || s.workforce == nil):
 		return domain.ErrUnavailable
 	}
 	return err
@@ -131,6 +134,18 @@ func (s school) PupilsByID(ctx context.Context, ids []value.ID) (map[value.ID]ap
 	out := make(map[value.ID]application.Pupil, len(rows))
 	for id, r := range rows {
 		out[id] = application.Pupil{ID: id, Name: r.Name, Active: r.Active}
+	}
+	return out, nil
+}
+
+func (s school) Colleagues(ctx context.Context, on value.Date) ([]application.Colleague, error) {
+	rows, err := s.workforce.StaffOn(ctx, on)
+	if err != nil {
+		return nil, fmt.Errorf("list staff: %w", err)
+	}
+	out := make([]application.Colleague, len(rows))
+	for i, x := range rows {
+		out[i] = application.Colleague{ID: x.ID, Name: x.FullName}
 	}
 	return out, nil
 }

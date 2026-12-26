@@ -45,6 +45,11 @@ type (
 		Name, Class string
 		Active      bool
 	}
+	// Colleague works at the unit.
+	Colleague struct {
+		ID   value.ID
+		Name string
+	}
 	// Card is what an identity card says.
 	Card struct {
 		Student value.ID
@@ -63,6 +68,8 @@ type School interface {
 	// Works answers ErrNotFound for staff who do not work here on the day.
 	Works(ctx context.Context, staff value.ID, on value.Date) error
 	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
+	// Colleagues lists who works here on the day, by name.
+	Colleagues(ctx context.Context, on value.Date) ([]Colleague, error)
 	// Card answers ErrCardUnknown for a code that belongs to no pupil of the unit.
 	Card(ctx context.Context, code string) (Card, error)
 	// Seen logs who was read about; an unlogged read shows nothing.

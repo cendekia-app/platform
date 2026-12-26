@@ -169,6 +169,9 @@ func (h Handler) stallContracts(c app.Contracts) {
 	app.Handle[struct{}, app.PrivateBody[CanteenStalls]](c, "unit", application.ReadStalls, huma.Operation{
 		OperationID: "listStalls", Method: "GET", Path: "/stalls", Summary: "List the stalls with their menu", Description: "Archived ones are left out." + always + ".",
 	}, h.stalls)
+	app.Handle[struct{}, app.PrivateBody[CanteenStaff]](c, "unit", application.ManageStalls, huma.Operation{
+		OperationID: "listCanteenStaff", Method: "GET", Path: "/staff", Summary: "List who can keep pocket money or sell", Description: "Only their names." + always + ".",
+	}, h.colleagues)
 	app.Handle[createStallInput, app.PrivateBody[StallSaved]](c, "unit", application.ManageStalls, huma.Operation{
 		OperationID: "createStall", Method: "POST", Path: "/stalls", Summary: "Add a stall", DefaultStatus: 201, RequestBody: body("Its name and cashiers."),
 		Description: "The name is unique, so a repeated request adds no second one." + always + ", stall-name-taken, stall-outside.", Errors: []int{409},

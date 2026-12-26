@@ -226,6 +226,12 @@ func TestPocketMoneyPots(t *testing.T) {
 	wantProblem(t, w.gives("homeroom_b", "deposit", "bank", "", "x", "a1", 1000), 403, "bank-treasurer-only")
 	w.must(w.gives("homeroom_b", "deposit", "cash", "", "d1", "a1", 50_000), 201)
 	w.must(w.gives("treasurer", "deposit", "bank", "", "d2", "a2", 80_000), 201)
+	for _, role := range []string{"operator", "treasurer", "principal"} {
+		if raw := w.teacher(role, "GET", "/canteen/staff", "").Body.String(); !strings.Contains(raw, w.staff["homeroom_b"].String()) {
+			t.Errorf("%s reads the staff %s", role, raw)
+		}
+	}
+	wantProblem(t, w.teacher("teller", "GET", "/canteen/staff", ""), 403, "forbidden")
 	wantProblem(t, w.rules("principal", 1, 20_000), 409, "keeper-holds-money")
 	wantProblem(t, w.rules("principal", 0, 20_000, "homeroom_b"), 412, "version-conflict")
 
@@ -355,6 +361,9 @@ func TestSelling(t *testing.T) {
 	scan := func(role string, code any) *httptest.ResponseRecorder {
 		return w.teacher(role, "POST", "/canteen/stalls/"+w.stall+"/buyers/lookup", fmt.Sprintf(`{"card":"CDK1:%v"}`, code))
 	}
+	if w.counter("teller")["mine"] != true || w.counter("treasurer")["mine"] != false {
+		t.Error("the list of stalls does not say who sells there")
+	}
 	found := w.must(scan("teller", issued["code"]), 200)
 	if found["studentId"] != w.students["a1"].String() || found["spendable"] != 20_000.0 || found["balance"] != nil {
 		t.Errorf("a card shows %v", found)
@@ -370,10 +379,15 @@ func TestSelling(t *testing.T) {
 		wantProblem(t, scan(role, issued["code"]), 404, "not-found")
 	}
 
+	at := func(ago time.Duration) string { return w.clock.now.Add(-ago).Format(time.RFC3339) }
 	first := w.must(w.buys("teller", "a1", "one", 1, 0, 0, ""), 201)
 	again := w.buys("teller", "a1", "one", 1, 0, 0, "")
 	if out := w.must(again, 201); out["id"] != first["id"] || again.Header().Get("Idempotent-Replayed") != "true" {
 		t.Errorf("a repeated purchase %v", out)
+	}
+	// The answer got lost, so the device sends the purchase again as one that waited.
+	if out := w.must(w.buys("teller", "a1", "one", 1, 0, 0, at(time.Minute)), 201); out["id"] != first["id"] || out["late"] != false {
+		t.Errorf("a purchase sent again after a lost answer %v", out)
 	}
 	wantProblem(t, w.buys("teller", "a1", "one", 2, 0, 0, ""), 422, "idempotency-key-reused")
 	wantProblem(t, w.buys("teller", "a2", "one", 1, 0, 0, ""), 422, "idempotency-key-reused")
@@ -402,7 +416,6 @@ func TestSelling(t *testing.T) {
 	wantProblem(t, w.refund("teller", first["id"]), 409, "sale-returned")
 	w.wantPurse("a1", 50_000, 10_000, 10_000)
 
-	at := func(ago time.Duration) string { return w.clock.now.Add(-ago).Format(time.RFC3339) }
 	late := w.must(w.buys("teller", "a1", "late", 3, 0, 0, at(time.Hour)), 201) // 15,000 with 10,000 left
 	if late["late"] != true || w.lastOf("a1", "sale")["late"] != true {
 		t.Errorf("a late purchase %v", late)

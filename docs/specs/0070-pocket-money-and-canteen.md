@@ -124,7 +124,8 @@ stall what it is owed. The money stays with the school: Cendekia only keeps the 
 ## Quality Requirements
 
 - NFR-001: Two purchases at once never pass the balance or the limit together.
-- NFR-002: A repeated request records nothing twice.
+- NFR-002: A repeated request records nothing twice, also when the answer to a purchase got lost and the device sends it
+  again as one that waited.
 - NFR-003: The nightly reconciliation of 0011 covers these ledgers.
 
 ## User Experience
@@ -153,6 +154,7 @@ stall what it is owed. The money stays with the school: Cendekia only keeps the 
 | `decidePocketCorrection` | POST /canteen/corrections/{id}/decision  | `canteen.correction.approve` | unit  |
 | `getPocketMonth`         | GET /canteen/months/{month}              | `canteen.report.read`        | unit  |
 | `listStalls`             | GET /canteen/stalls                      | `canteen.stall.read`         | unit  |
+| `listCanteenStaff`       | GET /canteen/staff                       | `canteen.stall.update`       | unit  |
 | `createStall`            | POST /canteen/stalls                     | `canteen.stall.update`       | unit  |
 | `updateStall`            | PUT /canteen/stalls/{id}                 | `canteen.stall.update`       | unit  |
 | `setStallMenu`           | PUT /canteen/stalls/{id}/menu            | `canteen.menu.update`        | unit  |
@@ -164,6 +166,9 @@ stall what it is owed. The money stays with the school: Cendekia only keeps the 
 | `refundSale`             | POST /canteen/sales/{id}/refund          | `canteen.sale.create`        | unit  |
 | `getChildPocketMoney`    | GET /canteen/family/pocket               | `canteen.pocket.read`        | child |
 | `setChildLimit`          | PUT /canteen/family/limit                | `canteen.limit.update`       | child |
+
+`listCanteenStaff` gives only the names of who works at the school, because the treasurer names keepers and cashiers but may
+not read the staff records.
 
 Everything is behind the flag `canteen.pocket_money`; a stall run by an outside seller also needs `canteen.outside_stalls`.
 Both are off. The guardian's side also needs `access.family_portal`.

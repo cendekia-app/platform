@@ -14,6 +14,7 @@ type (
 		d.Stall
 		Names []string // of the cashiers, in their order
 		Owed  value.Rupiah
+		Mine  bool // the caller sells here
 	}
 	// Buyer is what a cashier sees of a pupil: never the balance (FR-010).
 	Buyer struct {
@@ -70,7 +71,7 @@ func (s *Service) Counters(ctx context.Context) ([]Counter, error) {
 		pots, err := tx.Pots(ctx)
 		for _, x := range all {
 			if !x.Archived && me.at(x) == nil {
-				out = append(out, Counter{Stall: x, Owed: pots.Owed[x.ID]})
+				out = append(out, Counter{Stall: x, Owed: pots.Owed[x.ID], Mine: slices.Contains(x.Cashiers, me.Staff)})
 				staff = append(staff, x.Cashiers...)
 			}
 		}
@@ -85,6 +86,15 @@ func (s *Service) Counters(ctx context.Context) ([]Counter, error) {
 		}
 	}
 	return out, err
+}
+
+// Colleagues lists who can keep pocket money or sell at a stall. Whoever names them may not read the staff records.
+func (s *Service) Colleagues(ctx context.Context) ([]Colleague, error) {
+	me, err := s.School.Caller(ctx, ManageStalls)
+	if err != nil {
+		return nil, err
+	}
+	return s.School.Colleagues(ctx, me.Today)
 }
 
 // SaveStall adds a stall, or stores version x.Version+1 of one (FR-009).
@@ -325,9 +335,9 @@ func sell(ctx context.Context, tx Session, stall d.Stall, c d.Cart, me Caller, k
 }
 
 // sameCart compares a purchase on record with a repeated request. The menu may have changed since, so only what the cashier
-// sent counts.
+// sent counts. SoldAt may differ: a purchase whose answer got lost is sent again as one that waited.
 func sameCart(m d.Movement, c d.Cart, staff value.ID) bool {
-	if m.Kind != d.Sale || *m.Student != c.Student || *m.Stall != c.Stall || m.Staff != staff || m.Amount != c.Total || m.Late != (c.SoldAt != nil) {
+	if m.Kind != d.Sale || *m.Student != c.Student || *m.Stall != c.Stall || m.Staff != staff || m.Amount != c.Total {
 		return false
 	}
 	want := make([]d.Pick, 0, len(m.Lines))

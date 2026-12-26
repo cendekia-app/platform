@@ -11,6 +11,10 @@ type PocketStaff struct {
 	Name string   `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Empty when the staff record is gone."`
 }
 
+type CanteenStaff struct {
+	Items []PocketStaff `json:"items" maxItems:"10000" nullable:"false" doc:"Who works here now, by name."`
+}
+
 type PocketLimitForm struct {
 	DailyLimit *value.Rupiah `json:"dailyLimit,omitempty" format:"int64" minimum:"0" maximum:"10000000" nullable:"false" doc:"What a pupil may use in a day. Absent for no limit, 0 to stop it."`
 }
@@ -199,6 +203,7 @@ type CanteenStall struct {
 	Cashiers []PocketStaff   `json:"cashiers" maxItems:"50" nullable:"false"`
 	Menu     []StallMenuItem `json:"menu" maxItems:"200" nullable:"false"`
 	Owed     value.Rupiah    `json:"owed" format:"int64" minimum:"0" maximum:"1000000000000" doc:"What the school still has to pay it."`
+	Mine     bool            `json:"mine" doc:"The caller sells here."`
 	Version  int32           `json:"version" minimum:"1" maximum:"2147483647"`
 }
 
