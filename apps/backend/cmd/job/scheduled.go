@@ -26,22 +26,18 @@ import (
 // jobFunc is one scheduled Cloud Run Job. It runs to completion and exits.
 type jobFunc func(ctx context.Context, cfg config.Config, log *slog.Logger) error
 
-// errNotBuilt marks a job whose implementation arrives with the ledger and
-// jobs phase of the implementation order.
-var errNotBuilt = errors.New("not built yet")
-
 // jobs lists the jobs Cloud Scheduler triggers; its free tier covers exactly
 // three.
 var jobs = map[string]jobFunc{
 	// backup: pg_dump -Fc, encrypt with age, upload to the backup bucket in R2.
-	"backup": func(context.Context, config.Config, *slog.Logger) error { return errNotBuilt },
+	"backup": backup,
 	// reconcile: check that every journal balances and every balance matches
 	// its entries, per unit.
 	"reconcile": reconcile,
 	// restore-drill: restore the latest backup into a scratch database inside
 	// the production project (spec 0002; production data never leaves it), check ledger
 	// invariants and record how long the restore took (RTO evidence).
-	"restore-drill": func(context.Context, config.Config, *slog.Logger) error { return errNotBuilt },
+	"restore-drill": restoreDrill,
 }
 
 // scheduled returns the named job, or an error listing the valid names.
@@ -93,7 +89,7 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	} else if uploadErr == nil {
 		log.WarnContext(ctx, "upload purge disabled without R2")
 	}
-	return errors.Join(uploadErr, authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr, noticesErr)
+	return errors.Join(sweep(ctx, cfg, log), uploadErr, authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr, noticesErr)
 }
 
 func purgeIdentifiers(ctx context.Context, cfg config.Config, log *slog.Logger, purge func(context.Context, string) error) error {

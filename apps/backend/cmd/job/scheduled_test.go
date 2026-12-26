@@ -43,6 +43,7 @@ func TestThreeScheduledJobs(t *testing.T) {
 }
 
 func TestIdentifierPurgeGate(t *testing.T) {
+	errNotBuilt := errors.New("purge failed")
 	for _, flag := range []string{"unset", "false", "true"} {
 		t.Run(flag, func(t *testing.T) {
 			t.Setenv("PEOPLE_IDENTIFIER_PURGE_ENABLED", flag)

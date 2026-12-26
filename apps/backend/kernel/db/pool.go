@@ -78,6 +78,9 @@ func openPool(ctx context.Context, url, schema string, maxConns int32, check fun
 		cfg.ConnConfig.RuntimeParams["application_name"] = "cendekia-console"
 	}
 	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
+	if request, ok := ctx.Value(commitKey{}).(func(context.Context)); ok {
+		cfg.BeforeConnect = traceCommit(request)
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("db: open %s pool: %w", schema, err)

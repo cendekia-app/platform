@@ -13,6 +13,11 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/obs"
 
 	"go.uber.org/fx"
 
@@ -39,6 +44,12 @@ func run(ctx context.Context, args []string) error {
 	}
 	if args[0] == "seed" {
 		return runSeed(ctx, os.LookupEnv, "")
+	}
+	if args[0] == "backup" || args[0] == "restore-drill" {
+		ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		cfg := config.Config{Env: os.Getenv("APP_ENV"), DatabaseURL: os.Getenv("DATABASE_URL")}
+		return jobs[args[0]](ctx, cfg, obs.NewLogger(os.Stdout, "info").With("unit", args[0]))
 	}
 	cfg, log, err := app.Boot()
 	if err != nil {
