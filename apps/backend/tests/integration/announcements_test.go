@@ -85,7 +85,9 @@ func TestAnnouncementsReachTheirReaders(t *testing.T) {
 	w.refused(w.write(w.operator, "PATCH", school, "", notice("school", "")), 409, "announcement-state")
 	w.refused(w.write(w.operator, "POST", school, "/publish", ""), 409, "announcement-state")
 	w.refused(w.call(w.operator, "POST", school+"/withdraw", `{"reason":"Salah tanggal"}`, "If-Match", `"1"`), 412, "version-conflict")
-	w.refused(w.write(w.operator, "POST", school, "/withdraw", `{}`), 422, "validation-failed")
+	for _, unexplained := range []string{`{}`, `{"reason":"     "}`, `{"reason":" ab  "}`} {
+		w.refused(w.write(w.operator, "POST", school, "/withdraw", unexplained), 422, "validation-failed")
+	}
 	// Reading is not writing.
 	if rec := w.call(w.treasurer, "POST", notices, notice("staff", "")); rec.Code != 403 {
 		t.Errorf("a treasurer wrote an announcement: %d", rec.Code)
@@ -139,9 +141,16 @@ func TestAnnouncementsReachTheirReaders(t *testing.T) {
 		t.Errorf("pages show %d announcements, want 3", len(seen))
 	}
 	w.refused(w.call(w.operator, "GET", notices+"?cursor=abc", ""), 422, "invalid-cursor")
+	toClass := func(id string) *httptest.ResponseRecorder {
+		return w.call(w.head, "POST", notices, notice("class", id), "Idempotency-Key", "satu-kelas")
+	}
+	if first, again := w.must(toClass(a), 201), w.must(toClass(a), 201); first["id"] != again["id"] {
+		t.Errorf("a retry wrote another class draft: %v", again)
+	}
+	w.refused(toClass(b), 422, "idempotency-key-reused")
 
-	if n := w.count(`SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND action LIKE 'communication.%'`, w.unit); n != 7 {
-		t.Errorf("%d audit entries, want 7", n)
+	if n := w.count(`SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND action LIKE 'communication.%'`, w.unit); n != 8 {
+		t.Errorf("%d audit entries, want 8", n)
 	}
 	if n := w.count(`SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND action LIKE 'communication.%' AND (changes::text LIKE '%Rapat%' OR changes::text LIKE '%Salah%' OR changes::text ILIKE '%redacted%')`, w.unit); n != 0 {
 		t.Errorf("%d audit entries carry the text", n)
