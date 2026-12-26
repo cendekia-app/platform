@@ -76,3 +76,5 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0070   | [Pocket money and canteen](0070-pocket-money-and-canteen.md)                                   | v1.0.0         | EP-58                      | Adopted  |
 | 0071   | [Cooperative and shop](0071-cooperative-and-shop.md)                                           | v1.0.0         | EP-59                      | Adopted  |
 | 0072   | [School website](0072-school-website.md)                                                       | v1.0.0         | EP-54                      | Adopted  |
+| 0080   | [Purchasing for a school](0080-purchasing.md)                                                  | v1.0.0         | EP-70                      | Adopted  |
+| 0081   | [Room inventory and consumables](0081-school-goods.md)                                         | v1.0.0         | EP-70                      | Adopted  |
