@@ -32,6 +32,38 @@ async function name(page: Page, field: string, who: string) {
   await page.getByRole("option", { name: who }).click();
 }
 
+/** A real canteen sells more than fits on a phone, so the rest of the menu comes through the API. */
+async function longMenu(page: Page, unit: string, stall: string) {
+  const answer = await page.request.get("/api/v1/canteen/stalls", {
+    headers: { "X-Unit-ID": unit },
+  });
+  const { items } = (await answer.json()) as {
+    items: { id: string; name: string; version: number; menu: object[] }[];
+  };
+  const { id, version, menu } = items.find(({ name: called }) => called === stall)!;
+  const food = [
+    ["Nasi goreng telur", 12_000],
+    ["Mi goreng", 10_000],
+    ["Bakso kuah", 12_000],
+    ["Soto ayam", 13_000],
+    ["Gorengan", 1500],
+    ["Pisang cokelat keju", 4000],
+    ["Susu kotak", 6000],
+    ["Air mineral", 3000],
+    ["Wedang jahe", 7000],
+    ["Kerupuk", 2000],
+  ].map(([called, price]) => ({ name: called, price, learning: false }));
+  const tools = [
+    ["Pulpen hitam", 4000],
+    ["Penggaris 30 cm", 5000],
+  ].map(([called, price]) => ({ name: called, price, learning: true }));
+  const saved = await page.request.put(`/api/v1/canteen/stalls/${id}/menu`, {
+    headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
+    data: { items: [...menu, ...food, ...tools] },
+  });
+  expect(saved.status(), await saved.text()).toBe(204);
+}
+
 for (const { width, group, stall, guardian: role } of journeys) {
   test(`pupils of ${group} use their pocket money at ${stall} at ${width} px`, async ({
     browser,
@@ -107,6 +139,7 @@ for (const { width, group, stall, guardian: role } of journeys) {
     await send(keeper, "Uang masuk");
     await fill(keeper, "Nominal", "10000");
     await send(keeper, "Simpan Rp 10.000");
+    await expect(dialog(keeper).getByRole("listitem").first()).toContainText("+Rp 10.000");
     await dialog(keeper).getByRole("button", { name: "Minta koreksi" }).first().click();
     await fill(keeper, "Apa yang salah", "Uangnya milik murid lain");
     await shot(keeper, "07-minta-koreksi");
@@ -144,21 +177,28 @@ for (const { width, group, stall, guardian: role } of journeys) {
     await shot(cashier, "08-menu");
     await gallery(cashier, width, "menu");
     await send(cashier, "Simpan menu");
+    await expect(button(cashier, "Tambah Roti isi, Rp 5.000")).toBeVisible();
+    await longMenu(cashier, unit, stall);
+    await cashier.reload();
+    await stand();
     const pick = (item: string) => button(cashier, new RegExp(`^Tambah ${item}`)).click();
+    // The order stands beside the menu, or opens from the bar under it on a phone.
+    const order =
+      width === 360 ? dialog(cashier) : main(cashier).getByRole("region", { name: "Pesanan" });
     const serve = async (pupil: string) => {
-      await main(cashier).getByRole("searchbox").fill(pupil.slice(0, 5));
-      await button(cashier, new RegExp(pupil)).click();
+      if (width === 360) await button(cashier, /^Pesanan/).click();
+      await order.getByRole("searchbox").fill(pupil.slice(0, 5));
+      await order.getByRole("button", { name: new RegExp(pupil) }).click();
     };
     const sell = (amount: string) =>
-      main(cashier)
-        .getByRole("button", { name: `Jual Rp ${amount}`, exact: true })
-        .click();
+      order.getByRole("button", { name: `Jual Rp ${amount}`, exact: true }).click();
     const receipt = main(cashier).getByRole("status");
     await pick("Roti isi");
     await pick("Roti isi");
     await pick("Buku tulis");
+    await shot(cashier, "09-menu-kasir");
     await serve(child);
-    await shot(cashier, "09-kasir", true);
+    await shot(cashier, "09-pesanan");
     await gallery(cashier, width, "kasir");
     await sell("18.000");
     await expect(receipt).toContainText("Masih bisa jajan Rp 10.000 hari ini");
@@ -169,7 +209,7 @@ for (const { width, group, stall, guardian: role } of journeys) {
     for (let i = 0; i < 3; i++) await pick("Roti isi");
     await serve(child);
     await sell("15.000");
-    await expect(main(cashier).getByRole("alert")).toContainText("Batas jajan");
+    await expect(order.getByRole("alert")).toContainText("Batas jajan");
     await shot(cashier, "11-ditolak", true);
     await cashier.reload();
     await stand();
