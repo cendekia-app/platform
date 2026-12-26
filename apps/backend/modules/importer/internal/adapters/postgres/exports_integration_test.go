@@ -81,6 +81,9 @@ func TestExportFlow(t *testing.T) {
 	if err != nil || got.Count == nil || *got.Count != 37 || got.URL == "" || strings.Join(files.calls, ",") != "stage,sign" {
 		t.Fatalf("get: %s %s %v", got.Status, got.Code, err)
 	}
+	if !files.until.Equal(*got.Expires) {
+		t.Fatalf("the link may live until %s, the file until %s", files.until, *got.Expires)
+	}
 	verifyExport(t, ctx, store, svc, x, req)
 	checkFailedExports(t, ctx, store, svc, list, files, req)
 	checkDisabledExport(t, ctx, store, svc, files, x, req)

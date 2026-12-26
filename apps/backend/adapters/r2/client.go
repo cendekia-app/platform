@@ -64,6 +64,16 @@ func (c *Client) DownloadURL(_ context.Context, key string) (string, error) {
 	return c.sign(http.MethodGet, key, c.clock.Now().UTC(), 15*time.Minute, "", 0), nil
 }
 
+// DownloadUntil signs a permanent key like DownloadURL, for no longer than until.
+func (c *Client) DownloadUntil(_ context.Context, key string, until time.Time) (string, error) {
+	now := c.clock.Now().UTC()
+	ttl := min(until.Sub(now), 15*time.Minute)
+	if !durable.MatchString(key) || ttl < time.Second {
+		return "", errInvalid
+	}
+	return c.sign(http.MethodGet, key, now, ttl, "", 0), nil
+}
+
 // S3 Signature Version 4 query authentication, restricted to ASCII object keys.
 // R2 uses the auto region. Browser PUTs bind both declared headers.
 func (c *Client) sign(method, key string, now time.Time, ttl time.Duration, kind string, size int32) string {

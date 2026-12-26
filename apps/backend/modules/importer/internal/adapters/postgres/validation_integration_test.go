@@ -232,6 +232,7 @@ type reportStorage struct {
 	audit.Service
 	fail  bool
 	calls []string
+	until time.Time
 }
 
 func (r *reportStorage) RecordRead(_ context.Context, read audit.Read) error {
@@ -244,6 +245,10 @@ func (r *reportStorage) RecordRead(_ context.Context, read audit.Read) error {
 func (r *reportStorage) Stage(_ context.Context, _ pgx.Tx, _ string, _ []byte) error {
 	r.calls = append(r.calls, "stage")
 	return nil
+}
+func (r *reportStorage) DownloadUntil(_ context.Context, _ string, until time.Time) (string, error) {
+	r.calls, r.until = append(r.calls, "sign"), until
+	return "https://example.invalid/file", nil
 }
 func (r *reportStorage) DownloadURL(context.Context, string) (string, error) {
 	r.calls = append(r.calls, "sign")
