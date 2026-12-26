@@ -118,8 +118,10 @@ type CoopMemberAccount struct {
 }
 
 type CoopMine struct {
-	Task    *string            `json:"task,omitempty" enum:"officer,supervisor,reader" nullable:"false" doc:"Absent for somebody without a task. The principal reads."`
-	Account *CoopMemberAccount `json:"account,omitempty" nullable:"false" doc:"Absent for somebody who is no member."`
+	UsualEntry   value.Rupiah       `json:"usualEntry" format:"int64" minimum:"0" maximum:"1000000000" doc:"The usual saving somebody joins with."`
+	UsualRegular value.Rupiah       `json:"usualRegular" format:"int64" minimum:"0" maximum:"1000000000" doc:"The usual saving of a month."`
+	Task         *string            `json:"task,omitempty" enum:"officer,supervisor,reader" nullable:"false" doc:"Absent for somebody without a task. The principal reads."`
+	Account      *CoopMemberAccount `json:"account,omitempty" nullable:"false" doc:"Absent for somebody who is no member."`
 }
 
 type CoopSavingEntry struct {

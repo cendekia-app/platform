@@ -186,7 +186,7 @@ func (h Handler) member(ctx context.Context, in *MemberPath) (*app.PrivateBody[C
 
 func (h Handler) mine(ctx context.Context, _ *struct{}) (*app.PrivateBody[CoopMine], error) {
 	return read(h, func(s *application.Service) (application.Mine, error) { return s.Mine(ctx) }, func(m application.Mine) CoopMine {
-		out := CoopMine{Task: optional(m.Task)}
+		out := CoopMine{Task: optional(m.Task), UsualEntry: m.Entry, UsualRegular: m.Regular}
 		if m.Account != nil {
 			own := accountBody(*m.Account)
 			out.Account = &own

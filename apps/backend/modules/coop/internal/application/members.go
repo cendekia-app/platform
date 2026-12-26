@@ -39,8 +39,9 @@ type (
 	}
 	// Mine is what somebody finds of themself. Task is officer, supervisor, reader or empty.
 	Mine struct {
-		Task    string
-		Account *Account
+		Task           string
+		Entry, Regular value.Rupiah // the usual savings
+		Account        *Account
 	}
 )
 
@@ -333,6 +334,7 @@ func (s *Service) Mine(ctx context.Context) (Mine, error) {
 		if err != nil {
 			return err
 		}
+		out.Entry, out.Regular = rules.Entry, rules.Regular
 		switch {
 		case me.has(rules.Officers):
 			out.Task = "officer"

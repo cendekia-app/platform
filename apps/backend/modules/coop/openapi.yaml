@@ -718,6 +718,21 @@ components:
             - supervisor
             - reader
           type: string
+        usualEntry:
+          description: The usual saving somebody joins with.
+          format: int64
+          maximum: 1000000000
+          minimum: 0
+          type: integer
+        usualRegular:
+          description: The usual saving of a month.
+          format: int64
+          maximum: 1000000000
+          minimum: 0
+          type: integer
+      required:
+        - usualEntry
+        - usualRegular
       type: object
     CoopMoneyForm:
       additionalProperties: false
