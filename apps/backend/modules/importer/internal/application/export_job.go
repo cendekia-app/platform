@@ -28,6 +28,7 @@ type Export struct {
 	Created                time.Time
 	Expires                *time.Time
 	Count                  *int32
+	Parts                  []string
 	Replay                 bool
 }
 

@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -134,6 +135,10 @@ func TestSchoolCopyKeepsToOneSchool(t *testing.T) {
 		for _, sql := range []string{
 			`INSERT INTO people.student(id,unit_id,foundation_id,full_name,name_key,gender,birth_date,admission_kind,status,status_since,nik_last_four)
  VALUES(uuidv7(),$1,$3,$2,lower($2),'female','2019-02-03','new','active','2026-07-13',NULL)`,
+			// A pupil of 145.6 cm and 38.5 kg, and one who was not measured.
+			`WITH r AS (INSERT INTO grading.class_report(id,unit_id,class_group_id,semester_id) VALUES(uuidv7(),$1,uuidv7(),uuidv7()) RETURNING id)
+ INSERT INTO grading.pupil_report(unit_id,class_report_id,student_id,note,height,weight)
+ SELECT $1,r.id,uuidv7(),$2||coalesce($3::uuid::text,''),h,w FROM r, (VALUES (1456,385),(NULL,NULL)) AS m(h,w)`,
 			`INSERT INTO roster.school_event(id,unit_id,title,kind,starts_on,ends_on,note) SELECT uuidv7(),$1,$2,'activity','2026-08-17','2026-08-17',coalesce($3::uuid::text,'')`,
 		} {
 			if _, err := d.Owner.Exec(t.Context(), sql, unit, name, foundation); err != nil {
@@ -148,7 +153,7 @@ func TestSchoolCopyKeepsToOneSchool(t *testing.T) {
 	}
 	defer pool.Close()
 	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: ours, Foundation: foundation, Subject: "principal", Write: true})
-	seen := 0
+	seen, measured := 0, []string{}
 	err = pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		if err := db.ScopeTx(ctx, tx); err != nil {
 			return err
@@ -166,7 +171,9 @@ func TestSchoolCopyKeepsToOneSchool(t *testing.T) {
 			if _, err := tx.Exec(ctx, "SAVEPOINT next"); err != nil {
 				return err
 			}
+			var columns []string
 			err := set.Read(ctx, tx, func(names []string) error {
+				columns = names
 				for _, name := range names {
 					if name == "" || strings.Contains(name, "_") || name == "?column?" {
 						t.Errorf("%s has a column called %q", set.Name, name)
@@ -174,6 +181,10 @@ func TestSchoolCopyKeepsToOneSchool(t *testing.T) {
 				}
 				return nil
 			}, func(row []any) error {
+				if set.Name == "catatan-rapor" {
+					at := func(name string) any { return row[slices.Index(columns, name)] }
+					measured = append(measured, fmt.Sprintf("%v mm, %v gram", at("Tinggi badan (mm)"), at("Berat badan (gram)")))
+				}
 				for _, cell := range row {
 					if text, ok := cell.(string); ok && strings.Contains(text, "Mereka") {
 						t.Errorf("%s holds another school's row", set.Name)
@@ -195,6 +206,10 @@ func TestSchoolCopyKeepsToOneSchool(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	slices.Sort(measured)
+	if want := []string{"1456 mm, 38500 gram", "<nil> mm, <nil> gram"}; !slices.Equal(measured, want) {
+		t.Errorf("measurements %q, want %q", measured, want)
 	}
 	if seen != 2 {
 		t.Fatalf("found our own rows %d times, want 2", seen)

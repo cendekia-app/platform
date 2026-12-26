@@ -33,9 +33,10 @@ FROM grading.result WHERE unit_id = tenancy.current_unit() ORDER BY gradebook_id
 FROM grading.class_report WHERE unit_id = tenancy.current_unit() ORDER BY semester_id, class_group_id, id`,
 		},
 		{
+			// Stored in tenths of a cm and of a kg. Whole numbers read the same in every spreadsheet language.
 			Name: "catatan-rapor", Title: "Catatan rapor siswa", Tables: []string{"grading.pupil_report"},
 			SQL: `SELECT class_report_id AS "ID rapor kelas", student_id AS "ID siswa", sick AS "Sakit", excused AS "Izin", unexcused AS "Tanpa keterangan", note AS "Catatan wali kelas",
- cocurricular AS "Kokurikuler", activities::text AS "Ekstrakurikuler", height AS "Tinggi badan (cm)", weight AS "Berat badan (kg)"
+ cocurricular AS "Kokurikuler", activities::text AS "Ekstrakurikuler", height AS "Tinggi badan (mm)", weight::int * 100 AS "Berat badan (gram)"
 FROM grading.pupil_report WHERE unit_id = tenancy.current_unit() ORDER BY class_report_id, student_id`,
 		},
 		{
