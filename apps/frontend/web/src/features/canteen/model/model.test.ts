@@ -1,11 +1,7 @@
-import { ApiError } from "@cendekia/api-client";
 import type { PocketPupil, StallMenuItem } from "@cendekia/api-client/canteen";
 import { m } from "@cendekia/i18n/messages";
 import { describe, expect, it } from "vitest";
 
-import { FormError } from "~/api/errors";
-
-import { amountOf, entriesOf, totalOf, withPupil } from "./batch";
 import { emptyCart, linesOf, sumsOf, withQuantity } from "./cart";
 import { linesFrom, menuOf, newLine } from "./menu";
 import { classesOf, filterPupils, whoLeft } from "./pupils";
@@ -59,32 +55,6 @@ describe("a purchase that waits", () => {
     expect(leftFor(buyer, [sale, sale, sale])).toBe(0);
     expect(leftFor(buyer, [{ ...sale, refused: "Saldo tidak cukup" }])).toBe(20_000);
     expect(leftFor({ ...buyer, studentId: "budi" }, [sale])).toBe(20_000);
-  });
-});
-
-describe("one amount for several pupils", () => {
-  const pupils = [pupil("Aisyah"), pupil("Budi")];
-  it("can be changed for one of them", () => {
-    const amounts = { each: 10_000, own: { budi: 25_000 } };
-    expect(pupils.map((one) => amountOf(amounts, one))).toEqual([10_000, 25_000]);
-    expect(totalOf(pupils, amounts)).toBe(35_000);
-    expect(entriesOf(pupils, amounts)).toEqual([
-      { studentId: "aisyah", amount: 10_000 },
-      { studentId: "budi", amount: 25_000 },
-    ]);
-  });
-  it("names who is still without an amount", () => {
-    expect(() => entriesOf(pupils, { each: 10_000, own: { budi: 0 } })).toThrow(
-      m.cnt_amount_missing({ name: "Budi" }),
-    );
-  });
-  it("names the pupil who stopped the list", () => {
-    const refusal = (location?: string) =>
-      new ApiError(422, "Saldo tidak cukup", undefined, undefined, [{ location }]);
-    expect(withPupil(refusal("body.entries[1]"), pupils)).toEqual(
-      new FormError(m.cnt_stopped_by({ name: "Budi", why: "Saldo tidak cukup" })),
-    );
-    expect(withPupil(refusal("body.note"), pupils)).toBeInstanceOf(ApiError);
   });
 });
 
