@@ -64,12 +64,17 @@ func (x *cashTx) dueFor(ctx context.Context, a domain.Account) (domain.DuePayout
 	if x.store.Roster == nil {
 		return domain.DuePayout{}, domain.ErrUnavailable
 	}
-	// A payout that is being cancelled or closed is waited for, so the read below sees how that ended.
-	if _, err := x.Exec(ctx, `SELECT FROM payout_batch WHERE unit_id=`+readable+` AND status='open' AND pay_on<=$1 ORDER BY id FOR SHARE`, value.Today(x.store.Repo.clock)); err != nil {
+	// Use only the rows we locked. Another batch may be approved while we wait for a cancellation.
+	q := application.EveryPayout()
+	rows, err := x.Query(ctx, payoutBatchFields+` AND b.status='open' AND b.pay_on<=$1 ORDER BY b.id DESC LIMIT $2 FOR SHARE OF b`, value.Today(x.store.Repo.clock), q.Limit)
+	if err != nil {
 		return domain.DuePayout{}, requestFailure("lock payouts", err)
 	}
-	batches, err := x.store.openToday(ctx, x.Tx)
+	batches, err := pgx.CollectRows(rows, scanPayoutBatch)
 	if err != nil {
+		return domain.DuePayout{}, requestFailure("lock payouts", err)
+	}
+	if err := payoutClasses(ctx, x.Tx, batches, q); err != nil {
 		return domain.DuePayout{}, err
 	}
 	var m payoutMembers

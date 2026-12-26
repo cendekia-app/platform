@@ -88,12 +88,25 @@ func TestPayoutReversedDeparture(t *testing.T) {
 
 // A payment that starts while the payout is being cancelled waits, then pays nothing.
 func TestPayoutPaymentWaitsForACancellation(t *testing.T) {
+	t.Run("cancel", func(t *testing.T) { paymentDuringCancellation(t, false) })
+	t.Run("approve another batch", func(t *testing.T) { paymentDuringCancellation(t, true) })
+}
+
+func paymentDuringCancellation(t *testing.T, approve bool) {
+	t.Helper()
 	x := payoutSetup(t)
 	b := x.open(t, "day")
+	var pending domain.PayoutBatch
+	if approve {
+		x.class = value.NewID()
+		x.places[x.student] = x.class
+		pending = x.plan(t, "another", x.today())
+	}
 	tx, err := x.owner.Begin(x.ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() { _ = tx.Rollback(x.ctx) }()
 	if _, err = tx.Exec(x.ctx, `UPDATE finance.payout_batch SET status='cancelled',ended_by=$2,ended_at=now(),reason='Salah rombel' WHERE id=$1`, b.ID, value.NewID()); err != nil {
 		t.Fatal(err)
 	}
@@ -102,15 +115,24 @@ func TestPayoutPaymentWaitsForACancellation(t *testing.T) {
 		_, _, err := x.store.PayPayout(x.ctx, x.counter, x.command("pay"), "734219")
 		done <- err
 	}()
-	select {
-	case err = <-done:
-		t.Fatalf("the payment did not wait: %v", err)
-	case <-time.After(time.Second):
+	blockedBy(t, x.owner, tx.Conn().PgConn().PID(), done)
+	if approve {
+		// The payment's locking read has started. It cannot have locked this waiting batch.
+		if _, err := x.store.DecidePayout(x.ctx, x.principal, domain.PayoutDecision{ID: pending.ID, Version: pending.Version, Action: "approve"}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err = tx.Commit(x.ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err = <-done; !errors.Is(err, domain.ErrPayoutNotDue) {
-		t.Fatal(err)
+		t.Fatalf("payment against an unlocked batch: got %v, want not due", err)
+	}
+	x.untouched(t, "payment during cancellation")
+	if approve {
+		paid, _, err := x.store.PayPayout(x.ctx, x.counter, x.command("retry"), "734219")
+		if err != nil || paid.Batch == nil || *paid.Batch != pending.ID {
+			t.Fatalf("a fresh payment should use the approved batch: %v, %v", paid.Batch, err)
+		}
 	}
 }
