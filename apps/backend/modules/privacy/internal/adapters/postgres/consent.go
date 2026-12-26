@@ -20,7 +20,7 @@ import (
 type Consent struct {
 	Pool      *pgxpool.Pool
 	Audit     audit.Service
-	Documents document.Service
+	Documents document.UploadClaimer
 }
 
 func (c Consent) Latest(ctx context.Context, student, guardian value.ID, purpose string) (value.ID, error) {

@@ -46,10 +46,10 @@ type dependencies struct {
 	Org       org.Service    `optional:"true"`
 	Pool      *pgxpool.Pool
 	Clock     value.Clock
-	Audit     audit.Service    `optional:"true"`
-	People    people.Service   `optional:"true"`
-	Roles     RoleReferences   `optional:"true"`
-	Documents document.Service `optional:"true"`
+	Audit     audit.Service          `optional:"true"`
+	People    people.Service         `optional:"true"`
+	Roles     RoleReferences         `optional:"true"`
+	Documents document.UploadClaimer `optional:"true"`
 }
 
 func newConsent(d dependencies) *application.Consent {
