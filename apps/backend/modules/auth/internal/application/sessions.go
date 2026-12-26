@@ -90,6 +90,8 @@ func (s *Sessions) Lookup(ctx context.Context, user string, fresh bool) (Session
 	if b.entries == nil || len(b.entries) >= 64 {
 		b.entries = make(map[string]entry)
 	}
-	b.entries[user] = entry{session, now.Add(time.Minute)}
+	if a != nil { // an identity without an account asks again, so it works right after accepting an invitation
+		b.entries[user] = entry{session, now.Add(time.Minute)}
+	}
 	return session, nil
 }

@@ -87,6 +87,23 @@ func (s *StudentStore) GuardianAuthorities(ctx context.Context, pairs []applicat
 	return out, err
 }
 
+// ChildrenOf lists a guardian's children of the unit with authority in force, by the same rule as GuardianAuthority.
+func (s *StudentStore) ChildrenOf(ctx context.Context, guardian value.ID, on value.Date) (out []application.GuardedChild, err error) {
+	err = s.inTx(ctx, func(tx pgx.Tx, _ value.ID) error {
+		rows, err := tx.Query(ctx, `SELECT student_id,full_name,id FROM
+ (SELECT DISTINCT ON (l.id) l.student_id,st.full_name,a.id,a.revokes_id,a.valid_from,a.valid_until
+ FROM people.guardian_link l JOIN people.student st ON st.id=l.student_id JOIN people.guardian_authority a ON a.link_id=l.id
+ WHERE l.guardian_id=$1 AND l.ended_at IS NULL ORDER BY l.id,a.revision DESC) latest
+ WHERE revokes_id IS NULL AND valid_from<=$2 AND (valid_until IS NULL OR valid_until>$2) ORDER BY full_name,student_id LIMIT 50`, guardian, on)
+		if err != nil {
+			return peopleError("children of guardian", err)
+		}
+		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[application.GuardedChild])
+		return peopleError("children of guardian", err)
+	})
+	return out, err
+}
+
 func (s *StudentStore) EditLink(ctx context.Context, in application.LinkEdit, now time.Time) (out application.Link, err error) {
 	err = guardianWrite(ctx, s, in.Key, in, &out, func(tx pgx.Tx, unit value.ID) (value.ID, error) {
 		var e error

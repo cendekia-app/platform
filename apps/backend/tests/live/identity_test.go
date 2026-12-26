@@ -17,6 +17,7 @@ import (
 
 	clerksdk "github.com/clerk/clerk-sdk-go/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/adapters/clerk"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 )
@@ -30,6 +31,7 @@ const clerkKey = "sk_test_live_stack"
 type identity struct {
 	key  *rsa.PrivateKey
 	keys auth.SessionKeys
+	mail *mailbox
 }
 
 func newIdentity(t *testing.T) identity {
@@ -54,7 +56,7 @@ func newIdentity(t *testing.T) identity {
 		_, _ = w.Write(set)
 	}))
 	t.Cleanup(keys.Close)
-	return identity{key, clerksdk.NewBackend(&clerksdk.BackendConfig{URL: clerksdk.String(keys.URL), Key: clerksdk.String(clerkKey)})}
+	return identity{mail: newMailbox(clerk.New(clerkKey)), key: key, keys: clerksdk.NewBackend(&clerksdk.BackendConfig{URL: clerksdk.String(keys.URL), Key: clerksdk.String(clerkKey)})}
 }
 
 // token is a session of account with the second factor verified, as treasurers,

@@ -5,8 +5,10 @@ import { NuqsAdapter } from "nuqs/adapters/tanstack-router";
 import { NotFoundScreen } from "~/components/states/not-found-screen";
 import { RouteError } from "~/components/states/route-error";
 import { LockedBanner } from "~/features/cash-closing";
+import { PortalFrame } from "~/features/family-portal";
 import { PendingDepositsProvider } from "~/features/savings";
 import { AppShell } from "~/features/shell";
+import { isPortalPath } from "~/lib/portal-paths";
 
 import { Devtools } from "../devtools";
 
@@ -18,16 +20,30 @@ function SavingsBanner() {
   ) : null;
 }
 
+/** A guardian's own pages stand outside the staff shell: no unit, no roles, no staff data in memory. */
+function Frame() {
+  const portal = useRouterState({ select: (state) => isPortalPath(state.location.pathname) });
+  if (portal)
+    return (
+      <PortalFrame>
+        <Outlet />
+      </PortalFrame>
+    );
+  return (
+    // Unconfirmed deposits sit above the shell, so a loading or refusal screen never drops them.
+    <PendingDepositsProvider>
+      <AppShell>
+        <SavingsBanner />
+        <Outlet />
+      </AppShell>
+    </PendingDepositsProvider>
+  );
+}
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: () => (
     <NuqsAdapter>
-      {/* Unconfirmed deposits sit above the shell, so a loading or refusal screen never drops them. */}
-      <PendingDepositsProvider>
-        <AppShell>
-          <SavingsBanner />
-          <Outlet />
-        </AppShell>
-      </PendingDepositsProvider>
+      <Frame />
       <Devtools />
     </NuqsAdapter>
   ),

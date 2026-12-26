@@ -39,7 +39,7 @@ type Chain interface {
 // ErrInvalid wraps an entry a module built wrongly; the module's write must fail.
 var ErrInvalid = errors.New("audit: invalid entry")
 
-var kinds = map[string]bool{"staff": true, "console": true, "system": true, "guardian_pin": true}
+var kinds = map[string]bool{"staff": true, "console": true, "system": true, "guardian_pin": true, "guardian": true}
 
 // Recorder validates, redacts and chains one write.
 type Recorder struct {

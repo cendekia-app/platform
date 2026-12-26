@@ -24,3 +24,4 @@ How decisions are recorded: [0001](0001-record-architecture-decisions.md). Run `
 | [0018](0018-name-packages-for-what-they-hold-and-add-them-on-a-second-consumer.md) | Name packages for what they hold and add them on a second consumer    | Proposed |
 | [0019](0019-one-backend-module-per-sellable-unit.md)                               | One backend module per sellable unit                                  | Proposed |
 | [0020](0020-seed-demo-data-from-one-scenario.md)                                   | Seed demo data from one scenario                                      | Proposed |
+| [0021](0021-give-family-requests-their-own-scope-and-database-role.md)             | Give family requests their own scope and database role                | Proposed |

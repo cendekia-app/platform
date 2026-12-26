@@ -48,7 +48,7 @@ func entitled(api huma.API, g EntitlementGuard, key string, unit bool, log *slog
 			op := ctx.Operation()
 			export := op.OperationID == "createReportExport" && op.Metadata["permission"] == "finance.report.export"
 			export = export || (op.OperationID == "createExport" && op.Metadata["permission"] == "importer.export.create" && key == "core")
-			err = g.Check(ctx.Context(), key, !export && writesData(ctx.Method(), op))
+			err = g.Check(tenancy.UnitOnly(ctx.Context()), key, !export && writesData(ctx.Method(), op))
 		} else {
 			var narrowed tenancy.Scope
 			narrowed, err = filterUnits(ctx.Context(), g, key)

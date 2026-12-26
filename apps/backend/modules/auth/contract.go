@@ -9,6 +9,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 )
 
@@ -24,6 +25,8 @@ const (
 	KindStaff   AccountKind = "staff"   // linked to a people staff record
 	KindBoard   AccountKind = "board"   // a foundation board member
 	KindConsole AccountKind = "console" // Cendekia staff
+	// KindGuardian is a guardian who is not staff; a staff account keeps its kind when a guardian is linked to it.
+	KindGuardian AccountKind = "guardian"
 )
 
 // AccountStatus says whether an account may sign in.
@@ -57,6 +60,12 @@ type Service interface {
 	// Accounts returns at most 200 accounts.
 	Accounts(ctx context.Context, ids []AccountID) ([]AccountInfo, error)
 	AccountOfStaff(ctx context.Context, staff value.ID) (AccountInfo, error)
+}
+
+// FamilyLinks lists the units where an active account is linked to a guardian. Access decides with it which children the
+// account may see; nothing else should read it.
+type FamilyLinks interface {
+	FamilyLinks(ctx context.Context, account AccountID) ([]access.FamilyLink, error)
 }
 
 // Subject returns the AccountID of the signed-in caller. It reports false

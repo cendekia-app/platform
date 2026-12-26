@@ -104,6 +104,24 @@ func openPool(ctx context.Context, url, schema string, maxConns int32, check fun
 const setScope = "SELECT set_config('app.unit_id', $1, true), set_config('app.unit_ids', $2, true), " +
 	"set_config('app.foundation_id', '', true), set_config('app.tenant_foundation_id', $3, true)"
 
+// setFamilyScope scopes the rest of the transaction to one child (ADR 0021). The unit settings stay empty, so every
+// staff policy is closed, and the role holds only what migrations grant to families. The role lasts until the
+// transaction ends, so a later staff scope in the same transaction fails instead of widening it.
+const setFamilyScope = "SELECT set_config('app.unit_id', '', true), set_config('app.unit_ids', '', true), " +
+	"set_config('app.foundation_id', '', true), set_config('app.tenant_foundation_id', '', true), " +
+	"set_config('app.family_unit_id', $1, true), set_config('app.family_foundation_id', $2, true), " +
+	"set_config('app.family_child_id', $3, true), set_config('app.family_guardian_id', $4, true), " +
+	"set_config('role', 'cendekia_family', true)"
+
+// scopeStatement is the statement that applies s to a transaction, with its arguments.
+func scopeStatement(s tenancy.Scope) (string, []any) {
+	if s.Family() {
+		return setFamilyScope, []any{s.Unit.String(), foundation(s), s.Child.String(), s.Guardian.String()}
+	}
+	write, read := unitSettings(s)
+	return setScope, []any{write, read, foundation(s)}
+}
+
 // Batcher is the part of a pool or connection that sends a batch.
 type Batcher interface {
 	SendBatch(ctx context.Context, b *pgx.Batch) pgx.BatchResults
@@ -120,9 +138,9 @@ func InTenantBatch(ctx context.Context, conn Batcher, fn func(b *pgx.Batch)) err
 	if !ok {
 		return ErrNoUnit
 	}
-	write, read := unitSettings(s)
+	sql, args := scopeStatement(s)
 	b := &pgx.Batch{}
-	b.Queue(setScope, write, read, foundation(s))
+	b.Queue(sql, args...)
 	fn(b)
 	if err := conn.SendBatch(ctx, b).Close(); err != nil {
 		return fmt.Errorf("db: tenant batch: %w", err)
@@ -137,8 +155,8 @@ func ScopeTx(ctx context.Context, tx pgx.Tx) error {
 	if !ok {
 		return ErrNoUnit
 	}
-	write, read := unitSettings(s)
-	if _, err := tx.Exec(ctx, setScope, write, read, foundation(s)); err != nil {
+	sql, args := scopeStatement(s)
+	if _, err := tx.Exec(ctx, sql, args...); err != nil {
 		return fmt.Errorf("db: scope transaction: %w", err)
 	}
 	return nil

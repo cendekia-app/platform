@@ -19,6 +19,9 @@ const Header = "X-Unit-ID"
 // FoundationHeader selects a read-only foundation scope.
 const FoundationHeader = "X-Foundation-ID"
 
+// ChildHeader names the child a guardian's request is about.
+const ChildHeader = "X-Child-ID"
+
 // LocalSubject is the subject of every request when sign-in is turned off,
 // which config allows only with APP_ENV=local.
 const LocalSubject = "00000000-0000-7000-8000-000000000001"
@@ -37,6 +40,22 @@ type Scope struct {
 	Foundation     value.ID
 	Write          bool
 	Units          []value.ID // Readable units for a foundation request. Unit is unset.
+	// Child and Guardian are set on a family request only (ADR 0021): the caller is Guardian and sees this one child
+	// of Unit. The database then runs as cendekia_family, which reads only what a migration grants it.
+	Child, Guardian value.ID
+}
+
+// Family reports whether the scope belongs to a guardian and covers one child.
+func (s Scope) Family() bool { return s.Child != (value.ID{}) }
+
+// UnitOnly returns ctx with a family scope widened to a read of its unit, for the kernel's own checks that concern no
+// child, such as whether the unit has a module. A module never passes a family request's data through it.
+func UnitOnly(ctx context.Context) context.Context {
+	s, ok := From(ctx)
+	if !ok || !s.Family() {
+		return ctx
+	}
+	return With(ctx, Scope{Subject: s.Subject, Unit: s.Unit, Foundation: s.Foundation})
 }
 
 // ErrForbidden is returned by a Resolver when the subject may not act on the
@@ -52,6 +71,12 @@ type Directory interface {
 type Resolver interface {
 	ResolveFoundation(ctx context.Context, subject string, foundation value.ID) (Scope, error)
 	Resolve(ctx context.Context, subject string, unit value.ID) (Scope, error)
+}
+
+// FamilyResolver decides whether an account may see a child now. It asks its sources on every request and answers
+// ErrForbidden for a child that is unknown, someone else's or no longer allowed, without saying which.
+type FamilyResolver interface {
+	ResolveChild(ctx context.Context, subject string, child value.ID) (Scope, error)
 }
 
 type (

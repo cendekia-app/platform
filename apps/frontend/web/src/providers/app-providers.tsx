@@ -10,8 +10,11 @@ import { type ReactNode } from "react";
 
 import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
+import { invitation } from "~/entry-invitation";
+import { AcceptInvitation } from "~/features/family-portal";
 import { Entry, Session } from "~/features/identity";
 import { env } from "~/lib/env";
+import { invitationPath } from "~/lib/portal-paths";
 
 import { RepositoriesProvider } from "./repositories";
 
@@ -48,7 +51,15 @@ export function Providers({
         <MotionConfig reducedMotion="user">
           <RepositoriesProvider repositories={repositories}>
             {key ? (
-              <Session>{children}</Session>
+              <Session
+                guardianInvitation={(entry) => (
+                  <AcceptInvitation token={invitation?.token} {...entry} />
+                )}
+              >
+                {children}
+              </Session>
+            ) : window.location.pathname === invitationPath ? (
+              <AcceptInvitation token={invitation?.token} />
             ) : entries.has(window.location.pathname) ? (
               <Entry />
             ) : (
