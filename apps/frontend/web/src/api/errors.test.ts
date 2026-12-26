@@ -10,6 +10,13 @@ describe("errorMessage", () => {
       "Nominal setoran harus lebih dari nol",
     );
   });
+  it("shows the treasurer how to make room for a corrected fee payment", () => {
+    const title =
+      "Sisa tagihan murid tidak cukup untuk pembayaran yang dikoreksi. Catat ulang pembayaran itu dulu";
+    expect(
+      errorMessage(new ApiError(409, title, undefined, problem("fee-credit-leaves-money"))),
+    ).toBe(title);
+  });
   it("says the connection is down when the request never left", () => {
     expect(errorMessage(new TypeError("Failed to fetch"))).toBe(m.error_offline());
   });

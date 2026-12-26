@@ -7709,7 +7709,7 @@ paths:
       x-permission: finance.fee_correction.read
       x-scope: unit
     post:
-      description: "Record proposed evidence for a credit or reversal. Problems: fee-state-conflict, allocation-invalid, session-reversal-required, dependency-unavailable."
+      description: "Record proposed evidence for a credit or reversal. Problems: fee-state-conflict, allocation-invalid, fee-credit-leaves-money, session-reversal-required, dependency-unavailable."
       operationId: proposeFeeCorrection
       parameters:
         - description: Reuse this key only for retries of the same submission.
@@ -7825,7 +7825,7 @@ paths:
       x-scope: unit
   /fee-corrections/{feeCorrectionId}/decide:
     post:
-      description: "Decide a pending correction and post the approved adjustment. Problems: same-person-refused, fee-state-conflict, allocation-invalid, session-reversal-required, custody-unavailable, dependency-unavailable."
+      description: "Decide a pending correction and post the approved adjustment. Problems: same-person-refused, fee-state-conflict, allocation-invalid, fee-credit-leaves-money, session-reversal-required, custody-unavailable, dependency-unavailable."
       operationId: decideFeeCorrection
       parameters:
         - description: Reuse this key only for retries of the same submission.
@@ -9704,7 +9704,7 @@ paths:
       x-scope: unit
   /fee-payment-sessions:
     post:
-      description: "Apply one verified same-unit collection split across 2–6 pupils atomically. Problems: fee-not-authorised, bank-credit-duplicate, bank-credit-unverified, allocation-invalid, custody-unavailable, child-processing-refused, dependency-unavailable."
+      description: "Apply one verified same-unit collection split across 2–6 pupils atomically. Problems: fee-not-authorised, bank-credit-duplicate, bank-credit-unverified, allocation-invalid, fee-credit-leaves-money, custody-unavailable, child-processing-refused, dependency-unavailable."
       operationId: recordFeePaymentSession
       parameters:
         - description: Reuse this key only for retries of the same submission.
@@ -9957,7 +9957,7 @@ paths:
       x-permission: finance.fee_payment.read
       x-scope: unit
     post:
-      description: "Apply a verified single-pupil desk collection and commit its receipt. Problems: fee-not-authorised, bank-credit-duplicate, bank-credit-unverified, allocation-invalid, custody-unavailable, child-processing-refused, dependency-unavailable."
+      description: "Apply a verified single-pupil desk collection and commit its receipt. Problems: fee-not-authorised, bank-credit-duplicate, bank-credit-unverified, allocation-invalid, fee-credit-leaves-money, custody-unavailable, child-processing-refused, dependency-unavailable."
       operationId: recordFeePayment
       parameters:
         - description: Reuse this key only for retries of the same submission.

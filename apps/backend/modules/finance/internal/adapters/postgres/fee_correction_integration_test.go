@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -61,5 +62,95 @@ func TestFeeCreditLeavesRoomForHeldMoney(t *testing.T) {
 	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, in, nil, nil)
 	if i := f.invoice(t, id); i.Balance != 0 {
 		t.Fatalf("balance %d", i.Balance)
+	}
+}
+
+func (f *feeFixture) novemberBill(t *testing.T, pupil value.ID) value.ID {
+	t.Helper()
+	due := "2026-12-15"
+	in := a.FeeBillSelection{FeePlanID: f.plan, ScopeMode: "students", StudentIDs: []value.ID{pupil}, Occurrence: "2026-11", DueOn: &due}
+	var p a.FeeBillPreview
+	f.call(t, f.maker, "previewFeeBillRun", value.ID{}, 0, in, &p, nil)
+	var r a.FeeBillRun
+	f.call(t, f.maker, "issueFeeBillRun", value.ID{}, 0, a.FeeBillIssue{FeePlanID: f.plan, PreviewID: p.PreviewID, PreviewDigest: p.PreviewDigest, Occurrence: in.Occurrence}, &r, nil)
+	if len(r.InvoiceIDs) != 1 {
+		t.Fatalf("issued %d bills, want one", len(r.InvoiceIDs))
+	}
+	return r.InvoiceIDs[0]
+}
+
+// The December credit leaves Rp20,000 of the reversed payment to put on November's bill.
+func (f *feeFixture) splitCorrection(t *testing.T) (december, november, payment value.ID) {
+	t.Helper()
+	f.repo.Desk = testCounter{}
+	december = f.bill(t).InvoiceIDs[0]
+	november = f.novemberBill(t, f.student)
+	var p a.FeePayment
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(december, 150_003), &p, nil)
+	f.approve(t, a.FeeCorrectionCreate{Kind: "payment_reversal", TargetID: p.ID, Reason: "billing_error", EvidenceReference: "REF1"})
+	credit := value.Rupiah(20_000)
+	f.approve(t, a.FeeCorrectionCreate{Kind: "invoice_credit", TargetID: december, Amount: &credit, Reason: "billing_error", EvidenceReference: "REF2"})
+	return december, november, p.ID
+}
+
+func TestFeePaymentLeavesRoomForHeldMoney(t *testing.T) {
+	t.Parallel()
+	f := newFees(t)
+	december, november, payment := f.splitCorrection(t)
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(november, 150_003), nil, a.FeeCreditLeavesMoney)
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(november, 130_003), nil, nil)
+	replacement := cashPayment(december, 150_003)
+	replacement.ReplacesPaymentID = &payment
+	replacement.Allocations[0].Amount = 130_003
+	replacement.Allocations = append(replacement.Allocations, a.FeeAllocation{FeeInvoiceID: november, Amount: 20_000})
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, replacement, nil, nil)
+	if d, n := f.invoice(t, december), f.invoice(t, november); d.Balance != 0 || n.Balance != 0 {
+		t.Fatalf("balances after replacement = %d and %d, want both zero", d.Balance, n.Balance)
+	}
+}
+
+func TestFeeTwoDesksLeaveRoomForHeldMoney(t *testing.T) {
+	f := newFees(t)
+	_, november, _ := f.splitCorrection(t)
+	start := make(chan struct{})
+	done := make(chan error, 2)
+	for _, c := range []a.FeeCommand{f.maker, f.checker} {
+		go func() {
+			c.Operation, c.Permission = "recordFeePayment", "finance.fee_payment.record"
+			c.Key, c.Input = value.NewID().String(), cashPayment(november, 70_000)
+			<-start
+			_, err := f.repo.ExecuteFee(f.ctx, c)
+			done <- err
+		}()
+	}
+	close(start)
+	first, second := <-done, <-done
+	if first != nil {
+		first, second = second, first
+	}
+	if first != nil || !errors.Is(second, a.FeeCreditLeavesMoney) || f.invoice(t, november).Balance != 80_003 {
+		t.Fatalf("payments returned %v and %v, want one success and one held-money refusal", first, second)
+	}
+}
+
+func TestFeeSessionAndReplacementKeepAnotherReceiptReserved(t *testing.T) {
+	t.Parallel()
+	f := newFees(t)
+	_, november, _ := f.splitCorrection(t)
+	sibling := value.NewID()
+	other := f.novemberBill(t, sibling)
+	in := a.FeePaymentSessionCreate{Channel: "cash", ReceivedOn: "2026-12-10", TotalAmount: 150_000, Pupils: []a.FeePaymentSessionPupil{
+		{StudentID: sibling, Amount: 10_000, Allocations: cashPayment(other, 10_000).Allocations},
+		{StudentID: f.student, Amount: 140_000, Allocations: cashPayment(november, 140_000).Allocations},
+	}}
+	f.call(t, f.maker, "recordFeePaymentSession", value.ID{}, 0, in, nil, a.FeeCreditLeavesMoney)
+	var p a.FeePayment
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(other, 140_000), &p, nil)
+	f.approve(t, a.FeeCorrectionCreate{Kind: "payment_reversal", TargetID: p.ID, Reason: "wrong_allocation", EvidenceReference: "REF3"})
+	replacement := cashPayment(november, 140_000)
+	replacement.ReplacesPaymentID = &p.ID
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, replacement, nil, a.FeeCreditLeavesMoney)
+	if got := f.invoice(t, other).Balance; got != 150_003 {
+		t.Fatalf("sibling balance = %d, want 150003", got)
 	}
 }
