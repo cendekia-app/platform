@@ -131,6 +131,8 @@ import { Route as PeopleDataStudentsRouteImport } from "./routes/people-data/stu
 import { Route as PreschoolDailyNotesRouteImport } from "./routes/preschool/daily-notes";
 import { Route as PreschoolDevelopmentRouteImport } from "./routes/preschool/development";
 import { Route as PreschoolPickupRouteImport } from "./routes/preschool/pickup";
+import { Route as ProcurementGoodsRouteImport } from "./routes/procurement/goods";
+import { Route as ProcurementRequestsRouteImport } from "./routes/procurement/requests";
 import { Route as PublishingWebsiteRouteImport } from "./routes/publishing/website";
 import { Route as QualityBkuRouteImport } from "./routes/quality/bku";
 import { Route as QualityRkasRouteImport } from "./routes/quality/rkas";
@@ -787,6 +789,16 @@ const PreschoolPickupRoute = PreschoolPickupRouteImport.update({
   path: "/preschool/pickup",
   getParentRoute: () => rootRouteImport,
 } as any);
+const ProcurementGoodsRoute = ProcurementGoodsRouteImport.update({
+  id: "/procurement/goods",
+  path: "/procurement/goods",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ProcurementRequestsRoute = ProcurementRequestsRouteImport.update({
+  id: "/procurement/requests",
+  path: "/procurement/requests",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const PublishingWebsiteRoute = PublishingWebsiteRouteImport.update({
   id: "/publishing/website",
   path: "/publishing/website",
@@ -1089,6 +1101,8 @@ export interface FileRoutesByFullPath {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/procurement/goods": typeof ProcurementGoodsRoute;
+  "/procurement/requests": typeof ProcurementRequestsRoute;
   "/publishing/website": typeof PublishingWebsiteRoute;
   "/quality/bku": typeof QualityBkuRoute;
   "/quality/rkas": typeof QualityRkasRoute;
@@ -1248,6 +1262,8 @@ export interface FileRoutesByTo {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/procurement/goods": typeof ProcurementGoodsRoute;
+  "/procurement/requests": typeof ProcurementRequestsRoute;
   "/publishing/website": typeof PublishingWebsiteRoute;
   "/quality/bku": typeof QualityBkuRoute;
   "/quality/rkas": typeof QualityRkasRoute;
@@ -1408,6 +1424,8 @@ export interface FileRoutesById {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/procurement/goods": typeof ProcurementGoodsRoute;
+  "/procurement/requests": typeof ProcurementRequestsRoute;
   "/publishing/website": typeof PublishingWebsiteRoute;
   "/quality/bku": typeof QualityBkuRoute;
   "/quality/rkas": typeof QualityRkasRoute;
@@ -1569,6 +1587,8 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/procurement/goods"
+    | "/procurement/requests"
     | "/publishing/website"
     | "/quality/bku"
     | "/quality/rkas"
@@ -1728,6 +1748,8 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/procurement/goods"
+    | "/procurement/requests"
     | "/publishing/website"
     | "/quality/bku"
     | "/quality/rkas"
@@ -1887,6 +1909,8 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/procurement/goods"
+    | "/procurement/requests"
     | "/publishing/website"
     | "/quality/bku"
     | "/quality/rkas"
@@ -2047,6 +2071,8 @@ export interface RootRouteChildren {
   PreschoolDailyNotesRoute: typeof PreschoolDailyNotesRoute;
   PreschoolDevelopmentRoute: typeof PreschoolDevelopmentRoute;
   PreschoolPickupRoute: typeof PreschoolPickupRoute;
+  ProcurementGoodsRoute: typeof ProcurementGoodsRoute;
+  ProcurementRequestsRoute: typeof ProcurementRequestsRoute;
   PublishingWebsiteRoute: typeof PublishingWebsiteRoute;
   QualityBkuRoute: typeof QualityBkuRoute;
   QualityRkasRoute: typeof QualityRkasRoute;
@@ -2940,6 +2966,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PreschoolPickupRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/procurement/goods": {
+      id: "/procurement/goods";
+      path: "/procurement/goods";
+      fullPath: "/procurement/goods";
+      preLoaderRoute: typeof ProcurementGoodsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/procurement/requests": {
+      id: "/procurement/requests";
+      path: "/procurement/requests";
+      fullPath: "/procurement/requests";
+      preLoaderRoute: typeof ProcurementRequestsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/publishing/website": {
       id: "/publishing/website";
       path: "/publishing/website";
@@ -3311,6 +3351,8 @@ const rootRouteChildren: RootRouteChildren = {
   PreschoolDailyNotesRoute: PreschoolDailyNotesRoute,
   PreschoolDevelopmentRoute: PreschoolDevelopmentRoute,
   PreschoolPickupRoute: PreschoolPickupRoute,
+  ProcurementGoodsRoute: ProcurementGoodsRoute,
+  ProcurementRequestsRoute: ProcurementRequestsRoute,
   PublishingWebsiteRoute: PublishingWebsiteRoute,
   QualityBkuRoute: QualityBkuRoute,
   QualityRkasRoute: QualityRkasRoute,
