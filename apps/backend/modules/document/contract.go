@@ -47,12 +47,6 @@ type UploadSigner interface {
 	DownloadURL(ctx context.Context, key string) (string, error) // presigned, 15 minutes
 }
 
-type Service interface {
-	UploadClaimer
-	UploadSigner
-	RenderPDF(ctx context.Context, template string, data any) ([]byte, error)
-}
-
 // LogoObjects signs PUTs bound to the declared media type, byte count and
 // absolute expiry. DownloadURL signs a permanent key for 15 minutes.
 type LogoObjects interface {

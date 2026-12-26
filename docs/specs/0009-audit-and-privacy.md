@@ -76,7 +76,8 @@ Pilot data subject request or foundation breach notice passes its due time unsee
 ### Sensitive reads
 
 - FR-010: When an operation returns sensitive personal data (BR-002), the system shall record a read entry before the
-  response is sent: actor, role, unit, time, source, operation, purpose and up to 200 target IDs. (ST-08.2; was 0002/R13)
+  response is sent: actor, role, unit, time, source, operation, purpose and up to 200 target IDs. When several own roles allow the read together, the entry
+  names each of them. (ST-08.2; was 0002/R13)
 - FR-011: If the read entry cannot be recorded, then the system shall answer 503 `audit-unavailable` and return no data.
 
 ### Audit viewer
@@ -914,6 +915,15 @@ type Read struct {
 	TargetIDs  []value.ID // first 200 kept; the count is always kept
 	SupportGrantID *value.ID // set from the access resolver for support reads
 	TargetCount int32
+	Export      *ExportDetails // purpose export only
+}
+
+// ExportDetails names what an export asked for (0008 FR-032). Filter values never enter the trail.
+type ExportDetails struct {
+	Format      string
+	Filters     []string // names of the filters used
+	Columns     []string
+	QueryLength *int // length of the search text, never the text
 }
 
 type Service interface {
@@ -1097,6 +1107,7 @@ CREATE TABLE audit.read_entry (
     target_ids uuid[] NOT NULL DEFAULT '{}' CHECK (cardinality(target_ids) <= 200),
     target_count integer NOT NULL CHECK (target_count >= cardinality(target_ids)),
     support_grant_id uuid,
+    export_details jsonb CHECK (export_details IS NULL OR purpose = 'export'),
     CHECK ((purpose = 'support') = (support_grant_id IS NOT NULL))
 );
 CREATE INDEX audit_read_listing_idx ON audit.read_entry (unit_id, occurred_at DESC, id);

@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
@@ -22,6 +23,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/privacy"
@@ -42,6 +44,7 @@ func TestPrivacyNoticeAndDecision(t *testing.T) {
 	cfg.PrivacyEnabled = true
 	cfg.PrivacyConsentEnabled = true
 	authority := &privacyAuthority{id: value.NewID()}
+	forms := signedForms(value.NewID().String())
 	for _, stmt := range []string{
 		"INSERT INTO access.membership(unit_id,subject,read_only) VALUES($1,'operator',false)",
 		"INSERT INTO access.membership_role(unit_id,subject,role) VALUES($1,'operator','operator')",
@@ -67,7 +70,7 @@ func TestPrivacyNoticeAndDecision(t *testing.T) {
 	})
 	now := time.Date(2027, 3, 1, 5, 0, 0, 0, time.UTC)
 	clock := &value.FixedClock{T: now}
-	kernel := fx.New(app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, fx.Provide(func() people.Service { return authority }), app.Handler(&h), fx.Populate(&svc), fx.Supply(fx.Annotated{Group: "api_middleware", Target: middleware}), fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
+	kernel := fx.New(app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, fx.Provide(func() people.Service { return authority }, func() document.UploadClaimer { return forms }), app.Handler(&h), fx.Populate(&svc), fx.Supply(fx.Annotated{Group: "api_middleware", Target: middleware}), fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
 	if err := kernel.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -166,12 +169,33 @@ func TestPrivacyNoticeAndDecision(t *testing.T) {
 	}
 	check(student, true)
 	check(value.NewID(), false)
+	held := authority.id
 	authority.id = value.NewID()
 	check(student, false)
+	authority.id = held
+	check(student, true)
+	tenant("consent-decisions", strings.Replace(decision, "given", "withdrawn", 1), "changed-mind", "", 201)
+	check(student, false)
+	// The guardian signs on paper this time: the photo becomes the evidence.
+	paper := strings.Replace(decision, `"evidence":"witnessed_in_person"`, `"evidence":"signed_form","uploadId":"`+string(forms)+`"`, 1)
+	tenant("consent-decisions", strings.Replace(paper, string(forms), value.NewID().String(), 1), "no-photo", "", 422)
+	tenant("consent-decisions", paper, "paper", "", 201)
+	check(student, true)
 	callP("POST", "consent-purposes/"+purpose+"/deactivate", "{}", "off", 200)
 	listed(f.String(), purpose+"false")
+	check(student, false)
 	tenant("consent-decisions", strings.Replace(decision, "given", "withdrawn", 1), "withdraw", "", 201)
 	check(student, false)
+}
+
+// signedForms holds one uploaded photo of a signed form, by its id.
+type signedForms string
+
+func (s signedForms) ClaimUpload(_ context.Context, _ pgx.Tx, _ *org.UnitID, upload value.ID, purpose string) (document.StoredFile, error) {
+	if upload.String() != string(s) || purpose != "privacy.consent_form" {
+		return document.StoredFile{}, document.ErrUploadInvalid
+	}
+	return document.StoredFile{}, nil
 }
 
 type privacyAuthority struct {
