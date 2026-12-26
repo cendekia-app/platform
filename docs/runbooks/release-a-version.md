@@ -68,11 +68,13 @@ on school days, when classes deposit and tellers close.
 5. Open the production release from `staging` to `main`, with the staging result and the rollback revision in its body.
    The owner approves and merges it with a merge commit.
 
-6. Tag the merge commit. A tag is a production release request; do not create it before the owner has approved.
+6. Tag the merge commit of the approved pull request, never the tip of `main`: another merge may have moved it. A tag is a production release request; do not create it before the owner has approved.
 
    ```sh
+   merge=$(gh pr view <release PR> --json mergeCommit --jq .mergeCommit.oid)
    git fetch origin main
-   git tag -a v<version> origin/main -m "v<version>"
+   git show --no-patch --oneline "$merge"
+   git tag -a v<version> "$merge" -m "v<version>"
    git push origin v<version>
    ```
 

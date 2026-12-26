@@ -376,6 +376,10 @@ export function demoSavingsRequests(now: () => Date = () => new Date()): {
           .filter((item) => item.status === "active")
           .toSorted((a, b) => b.uses - a.uses),
       accounts: async (unit) => of(unit).deductionAccounts(),
+      members: async (unit, classId) =>
+        of(unit)
+          .deductionAccounts()
+          .filter((account) => account.classId === classId),
       create: async (input, headers) => of(unitIn(headers)).deduct(input),
     },
     purposes: {

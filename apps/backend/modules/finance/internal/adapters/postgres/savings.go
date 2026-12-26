@@ -28,7 +28,7 @@ type SavingsRepository struct {
 	Console   db.ConsolePool
 	Region    func(context.Context, value.ID) (string, error)
 	Audit     audit.Service
-	Documents document.Service
+	Documents document.UploadClaimer
 	pool      *pgxpool.Pool
 	clock     value.Clock
 	Pending   PendingCheck
