@@ -37,6 +37,8 @@ for (const { width, name, homeroom, teacher } of journeys) {
     await button(operator, "Tambah mapel").first().click();
     await form.getByRole("textbox", { name: "Nama mapel" }).fill(words);
     await form.getByRole("textbox", { name: "Kode" }).fill(`kar${name}`);
+    await form.getByRole("combobox", { name: "Kelompok" }).press("Enter");
+    await operator.getByRole("option", { name: "Muatan lokal" }).press("Enter");
     await form.getByRole("radio", { name: /Uraian/ }).click();
     await form.getByRole("button", { name: "Tambah mapel" }).click();
     await expect(main(operator).getByText(words)).toBeVisible();
@@ -165,6 +167,8 @@ for (const { width, name, homeroom, teacher } of journeys) {
     await button(principal, "Lihat rapor").click();
     await expect(main(principal).getByText("Laporan Hasil Belajar")).toBeVisible();
     await expect(main(principal).getByText("Draf", { exact: true })).toBeVisible();
+    for (const group of ["Kelompok umum", "Muatan lokal"])
+      await expect(principal.getByRole("rowheader", { name: group }).first()).toBeVisible();
     await shot(principal, width, "12-draf", true);
     await button(principal, `Kembali ke rapor ${name}`).click();
     await button(principal, "Terbitkan rapor").click();

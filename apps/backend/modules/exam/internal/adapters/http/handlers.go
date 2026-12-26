@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -12,29 +11,25 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
 )
 
-func fault(status int, kind, title string) *app.ProblemDetails {
-	return &app.ProblemDetails{Type: "https://cendekia.app/problems/" + kind, Status: status, Title: title}
-}
-
-var errNoDatabase = fault(501, "not-implemented", "Fitur ini belum tersedia")
+var errNoDatabase = app.Refusal(501, "not-implemented", "Fitur ini belum tersedia")
 
 // known maps what the rules refuse to what a person reads.
 var known = map[error]*app.ProblemDetails{
-	domain.ErrOff:         fault(403, "exam-off", "Bank soal dan ujian belum dibuka untuk sekolah ini"),
-	domain.ErrNoStaff:     fault(409, "exam-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
-	domain.ErrNotFound:    fault(404, "not-found", "Data tidak ditemukan"),
-	domain.ErrSubject:     fault(422, "exam-subject-invalid", "Pilih mata pelajaran yang Anda ajar"),
-	domain.ErrClass:       fault(422, "exam-class-invalid", "Anda tidak mengajar mata pelajaran ini di rombel itu"),
-	domain.ErrQuestion:    fault(422, "exam-question-invalid", "Ada soal yang tidak bisa dipakai di ujian ini"),
-	domain.ErrState:       fault(409, "exam-state", "Status ujian sudah berubah"),
-	domain.ErrEmpty:       fault(422, "exam-empty", "Tambahkan soal lebih dulu"),
-	domain.ErrHasAnswers:  fault(409, "exam-has-answers", "Jawaban murid sudah dicatat"),
-	domain.ErrKeyReused:   fault(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
-	domain.ErrBookLocked:  fault(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
-	domain.ErrReportDone:  fault(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
-	domain.ErrBookNoScore: fault(409, "gradebook-narrative", "Mapel ini dilaporkan dengan uraian, tanpa nilai"),
-	domain.ErrBookFull:    fault(409, "gradebook-full", "Buku nilai sudah berisi 40 penilaian"),
-	domain.ErrUnavailable: fault(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
+	domain.ErrOff:         app.Refusal(403, "exam-off", "Bank soal dan ujian belum dibuka untuk sekolah ini"),
+	domain.ErrNoStaff:     app.Refusal(409, "exam-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
+	domain.ErrNotFound:    app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	domain.ErrSubject:     app.Refusal(422, "exam-subject-invalid", "Pilih mata pelajaran yang Anda ajar"),
+	domain.ErrClass:       app.Refusal(422, "exam-class-invalid", "Anda tidak mengajar mata pelajaran ini di rombel itu"),
+	domain.ErrQuestion:    app.Refusal(422, "exam-question-invalid", "Ada soal yang tidak bisa dipakai di ujian ini"),
+	domain.ErrState:       app.Refusal(409, "exam-state", "Status ujian sudah berubah"),
+	domain.ErrEmpty:       app.Refusal(422, "exam-empty", "Tambahkan soal lebih dulu"),
+	domain.ErrHasAnswers:  app.Refusal(409, "exam-has-answers", "Jawaban murid sudah dicatat"),
+	domain.ErrKeyReused:   app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
+	domain.ErrBookLocked:  app.Refusal(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
+	domain.ErrReportDone:  app.Refusal(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
+	domain.ErrBookNoScore: app.Refusal(409, "gradebook-narrative", "Mapel ini dilaporkan dengan uraian, tanpa nilai"),
+	domain.ErrBookFull:    app.Refusal(409, "gradebook-full", "Buku nilai sudah berisi 40 penilaian"),
+	domain.ErrUnavailable: app.Refusal(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
 }
 
 func problem(err error) error {
@@ -43,13 +38,11 @@ func problem(err error) error {
 	var short *domain.IncompleteError
 	switch {
 	case errors.As(err, &version):
-		return &app.VersionConflict{ProblemDetails: *fault(412, "version-conflict", "Data ini baru saja diubah orang lain"), CurrentVersion: version.Current}
+		return app.StaleVersion(version.Current)
 	case errors.As(err, &field):
-		p := fault(422, "validation-failed", field.Message)
-		p.Errors = []app.ProblemDetail{{Location: field.Field, Message: field.Message}}
-		return p
+		return app.FieldProblem(field.Field, field.Message)
 	case errors.As(err, &short):
-		p := fault(422, "exam-incomplete", "Jawaban belum lengkap")
+		p := app.Refusal(422, "exam-incomplete", "Jawaban belum lengkap")
 		p.Detail = "Belum ada murid dengan nilai"
 		if short.Pupils > 0 {
 			p.Detail = fmt.Sprintf("%d murid belum lengkap", short.Pupils)
@@ -63,14 +56,6 @@ func problem(err error) error {
 		}
 	}
 	return app.Failure(503, "Data ujian belum bisa diproses", err)
-}
-
-func version(match string) int32 {
-	var v int32
-	if _, err := fmt.Sscanf(strings.Trim(match, `"`), "%d", &v); err != nil {
-		return -1
-	}
-	return v
 }
 
 func (h Handler) names(ctx context.Context, staff ...value.ID) (names, error) {
@@ -100,7 +85,7 @@ func (h Handler) questions(ctx context.Context, page application.QuestionPage) (
 	return out, nil
 }
 
-func (h Handler) listQuestions(ctx context.Context, in *listQuestionsInput) (*result[ExamQuestionPage], error) {
+func (h Handler) listQuestions(ctx context.Context, in *listQuestionsInput) (*app.PrivateBody[ExamQuestionPage], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
@@ -112,10 +97,10 @@ func (h Handler) listQuestions(ctx context.Context, in *listQuestionsInput) (*re
 	if err != nil {
 		return nil, err
 	}
-	return private(out), nil
+	return app.Private(out), nil
 }
 
-func (h Handler) addQuestions(ctx context.Context, in *addQuestionsInput) (*created[ExamQuestionPage], error) {
+func (h Handler) addQuestions(ctx context.Context, in *addQuestionsInput) (*app.CreatedBody[ExamQuestionPage], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
@@ -131,16 +116,16 @@ func (h Handler) addQuestions(ctx context.Context, in *addQuestionsInput) (*crea
 	if err != nil {
 		return nil, err
 	}
-	return fresh(out, replay), nil
+	return app.Created(out, replay), nil
 }
 
-func (h Handler) saveQuestion(ctx context.Context, in *saveQuestionInput) (*result[ExamQuestion], error) {
+func (h Handler) saveQuestion(ctx context.Context, in *saveQuestionInput) (*app.PrivateBody[ExamQuestion], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
 	q := question(in.Body.ExamQuestionForm)
 	q.ID, q.Archived = in.ID, in.Body.Archived
-	me, q, err := h.service.SaveQuestion(ctx, version(in.Match), q)
+	me, q, err := h.service.SaveQuestion(ctx, in.Version(), q)
 	if err != nil {
 		return nil, problem(err)
 	}
@@ -148,10 +133,10 @@ func (h Handler) saveQuestion(ctx context.Context, in *saveQuestionInput) (*resu
 	if err != nil {
 		return nil, err
 	}
-	return private(questionBody(q, me.Staff, by)), nil
+	return app.Private(questionBody(q, me.Staff, by)), nil
 }
 
-func (h Handler) listPapers(ctx context.Context, in *listPapersInput) (*result[ExamPaperPage], error) {
+func (h Handler) listPapers(ctx context.Context, in *listPapersInput) (*app.PrivateBody[ExamPaperPage], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
@@ -174,7 +159,7 @@ func (h Handler) listPapers(ctx context.Context, in *listPapersInput) (*result[E
 	if page.More {
 		out.NextCursor = new(page.Items[len(page.Items)-1].ID.String())
 	}
-	return private(out), nil
+	return app.Private(out), nil
 }
 
 func (h Handler) paper(ctx context.Context, p application.PaperSheet, err error) (ExamPaper, error) {
@@ -185,7 +170,7 @@ func (h Handler) paper(ctx context.Context, p application.PaperSheet, err error)
 	return paperBody(p, by), err
 }
 
-func (h Handler) addPaper(ctx context.Context, in *addPaperInput) (*created[ExamPaper], error) {
+func (h Handler) addPaper(ctx context.Context, in *addPaperInput) (*app.CreatedBody[ExamPaper], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
@@ -194,11 +179,11 @@ func (h Handler) addPaper(ctx context.Context, in *addPaperInput) (*created[Exam
 	if err != nil {
 		return nil, err
 	}
-	return fresh(out, replay), nil
+	return app.Created(out, replay), nil
 }
 
 // one answers with an exam, or with why not.
-func (h Handler) one(ctx context.Context, run func() (application.PaperSheet, error)) (*result[ExamPaper], error) {
+func (h Handler) one(ctx context.Context, run func() (application.PaperSheet, error)) (*app.PrivateBody[ExamPaper], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
@@ -207,42 +192,42 @@ func (h Handler) one(ctx context.Context, run func() (application.PaperSheet, er
 	if err != nil {
 		return nil, err
 	}
-	return private(out), nil
+	return app.Private(out), nil
 }
 
-func (h Handler) getPaper(ctx context.Context, in *PaperPath) (*result[ExamPaper], error) {
+func (h Handler) getPaper(ctx context.Context, in *PaperPath) (*app.PrivateBody[ExamPaper], error) {
 	return h.one(ctx, func() (application.PaperSheet, error) { return h.service.Paper(ctx, in.ID) })
 }
 
-func (h Handler) savePaper(ctx context.Context, in *savePaperInput) (*result[ExamPaper], error) {
+func (h Handler) savePaper(ctx context.Context, in *savePaperInput) (*app.PrivateBody[ExamPaper], error) {
 	p := paper(in.Body.ExamPaperForm)
 	p.ID = in.ID
 	picks := make([]application.Pick, len(in.Body.Items))
 	for i, x := range in.Body.Items {
 		picks[i] = application.Pick{Question: x.QuestionID, Points: x.Points}
 	}
-	return h.one(ctx, func() (application.PaperSheet, error) { return h.service.SavePaper(ctx, version(in.Match), p, picks) })
+	return h.one(ctx, func() (application.PaperSheet, error) { return h.service.SavePaper(ctx, in.Version(), p, picks) })
 }
 
-func (h Handler) finalize(ctx context.Context, in *movePaperInput) (*result[ExamPaper], error) {
-	return h.one(ctx, func() (application.PaperSheet, error) { return h.service.Finalize(ctx, in.ID, version(in.Match)) })
+func (h Handler) finalize(ctx context.Context, in *movePaperInput) (*app.PrivateBody[ExamPaper], error) {
+	return h.one(ctx, func() (application.PaperSheet, error) { return h.service.Finalize(ctx, in.ID, in.Version()) })
 }
 
-func (h Handler) reopen(ctx context.Context, in *movePaperInput) (*result[ExamPaper], error) {
-	return h.one(ctx, func() (application.PaperSheet, error) { return h.service.Reopen(ctx, in.ID, version(in.Match)) })
+func (h Handler) reopen(ctx context.Context, in *movePaperInput) (*app.PrivateBody[ExamPaper], error) {
+	return h.one(ctx, func() (application.PaperSheet, error) { return h.service.Reopen(ctx, in.ID, in.Version()) })
 }
 
 func (h Handler) discardPaper(ctx context.Context, in *movePaperInput) (*noContent, error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	if err := h.service.DiscardPaper(ctx, in.ID, version(in.Match)); err != nil {
+	if err := h.service.DiscardPaper(ctx, in.ID, in.Version()); err != nil {
 		return nil, problem(err)
 	}
 	return &noContent{}, nil
 }
 
-func (h Handler) addSitting(ctx context.Context, in *addSittingInput) (*created[ExamSitting], error) {
+func (h Handler) addSitting(ctx context.Context, in *addSittingInput) (*app.CreatedBody[ExamSitting], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
@@ -250,10 +235,10 @@ func (h Handler) addSitting(ctx context.Context, in *addSittingInput) (*created[
 	if err != nil {
 		return nil, problem(err)
 	}
-	return fresh(sittingBody(s), replay), nil
+	return app.Created(sittingBody(s), replay), nil
 }
 
-func (h Handler) getSitting(ctx context.Context, in *SittingPath) (*result[ExamSitting], error) {
+func (h Handler) getSitting(ctx context.Context, in *SittingPath) (*app.PrivateBody[ExamSitting], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
@@ -261,20 +246,20 @@ func (h Handler) getSitting(ctx context.Context, in *SittingPath) (*result[ExamS
 	if err != nil {
 		return nil, problem(err)
 	}
-	return private(sittingBody(s)), nil
+	return app.Private(sittingBody(s)), nil
 }
 
 func (h Handler) discardSitting(ctx context.Context, in *moveSittingInput) (*noContent, error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	if err := h.service.DiscardSitting(ctx, in.ID, version(in.Match)); err != nil {
+	if err := h.service.DiscardSitting(ctx, in.ID, in.Version()); err != nil {
 		return nil, problem(err)
 	}
 	return &noContent{}, nil
 }
 
-func (h Handler) saveAnswers(ctx context.Context, in *answersInput) (*result[ExamSitting], error) {
+func (h Handler) saveAnswers(ctx context.Context, in *answersInput) (*app.PrivateBody[ExamSitting], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
@@ -285,25 +270,25 @@ func (h Handler) saveAnswers(ctx context.Context, in *answersInput) (*result[Exa
 			changes[i].Answers[n] = application.AnswerChange{Item: int(a.Number), Answer: a.Answer, Points: a.Points}
 		}
 	}
-	s, err := h.service.SaveAnswers(ctx, in.ID, version(in.Match), changes)
+	s, err := h.service.SaveAnswers(ctx, in.ID, in.Version(), changes)
 	if err != nil {
 		return nil, problem(err)
 	}
-	return private(sittingBody(s)), nil
+	return app.Private(sittingBody(s)), nil
 }
 
-func (h Handler) send(ctx context.Context, in *sendInput) (*result[ExamResultsSent], error) {
+func (h Handler) send(ctx context.Context, in *sendInput) (*app.PrivateBody[ExamResultsSent], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	s, taken, err := h.service.Send(ctx, in.ID, version(in.Match), application.Marks{Title: in.Body.Title, Topic: in.Body.Topic, Kind: in.Body.Kind, Weight: in.Body.Weight})
+	s, taken, err := h.service.Send(ctx, in.ID, in.Version(), application.Marks{Title: in.Body.Title, Topic: in.Body.Topic, Kind: in.Body.Kind, Weight: in.Body.Weight})
 	if err != nil {
 		return nil, problem(err)
 	}
-	return private(ExamResultsSent{Taken: int32(taken), Sitting: sittingBody(s)}), nil //nolint:gosec // At most the pupils of a class.
+	return app.Private(ExamResultsSent{Taken: int32(taken), Sitting: sittingBody(s)}), nil //nolint:gosec // At most the pupils of a class.
 }
 
-func (h Handler) analysis(ctx context.Context, in *analysisInput) (*result[ExamAnalysis], error) {
+func (h Handler) analysis(ctx context.Context, in *analysisInput) (*app.PrivateBody[ExamAnalysis], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
@@ -311,5 +296,5 @@ func (h Handler) analysis(ctx context.Context, in *analysisInput) (*result[ExamA
 	if err != nil {
 		return nil, problem(err)
 	}
-	return private(analysisBody(f)), nil
+	return app.Private(analysisBody(f)), nil
 }

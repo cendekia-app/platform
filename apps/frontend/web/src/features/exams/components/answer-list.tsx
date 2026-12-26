@@ -14,10 +14,11 @@ import {
 import { cn } from "@cendekia/ui/lib/utils";
 import { useState } from "react";
 
+import { Check } from "~/components/forms/check";
+
 import { isAbsent, missingCount, shown, tapLetter, tapLine } from "../model/answers";
 import { hasKey, letter } from "../model/question";
 import type { EntryProps } from "./answer-table";
-import { Check } from "./question-sheet";
 
 /** The same answers on a phone: open one pupil, tap what they chose, and go on to the next. */
 export function AnswerList({ items, pupils, answers, editable }: EntryProps) {
