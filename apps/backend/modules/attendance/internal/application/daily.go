@@ -324,13 +324,18 @@ func (s *Service) Month(ctx context.Context, class value.ID, first value.Date) (
 		return totals, last, d.ErrDenied
 	}
 	var days []d.Facts
+	var confirmed bool
 	for day := first; !day.After(last); day = day.AddDays(1) {
 		f, _, e := s.facts(ctx, actor, class, day, today)
-		if errors.Is(e, d.ErrDenied) || errors.Is(e, d.ErrNoSemester) || errors.Is(e, d.ErrCalendar) {
+		switch {
+		case errors.Is(e, d.ErrDenied), errors.Is(e, d.ErrNoSemester):
 			continue
-		}
-		if e != nil {
+		case errors.Is(e, d.ErrCalendar):
+			// The class is still in scope. Count holds any submitted marks for this day.
+		case e != nil:
 			return totals, last, e
+		default:
+			confirmed = true
 		}
 		days = append(days, f)
 	}
@@ -344,6 +349,9 @@ func (s *Service) Month(ctx context.Context, class value.ID, first value.Date) (
 		}
 		for _, f := range days {
 			totals.Count(f, accepted[f.Day])
+		}
+		if !confirmed && totals.Held == 0 {
+			return d.ErrCalendar
 		}
 		return nil
 	})
