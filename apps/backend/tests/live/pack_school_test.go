@@ -17,7 +17,7 @@ import (
 // each class the first child has a guardian who may open the portal, one class for each screen width.
 type packSchool struct {
 	foundation, institution, name, level string
-	modules                              []string // sold on top of what every school of the seed has
+	module                               string // sold on top of what every school of the seed has; empty when that is enough
 	flags                                []string
 	born                                 string // every child's birthday
 	phone                                string // the first digits of every phone number
@@ -66,9 +66,9 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 	d.ClearSavings(t, unit)
 	entitle(t, d, foundation, []value.ID{unit})
 	b = &pgx.Batch{}
-	for _, module := range p.modules {
+	if p.module != "" {
 		b.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
- SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit, module)
+ SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit, p.module)
 	}
 	for i, person := range p.staff {
 		staff, account := value.NewID(), value.NewID()

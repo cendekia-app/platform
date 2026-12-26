@@ -14,7 +14,7 @@ func seedPesantren(t *testing.T, d *testpg.Database, api http.Handler, idp ident
 	t.Helper()
 	out.pesantren = seedPack(t, d, api, idp, out, packSchool{
 		foundation: "Yayasan Contoh Barokah", institution: "Pondok Contoh Barokah", name: "Pesantren Contoh Barokah", level: "pesantren",
-		modules: []string{"boarding"}, flags: []string{"boarding.residence", "boarding.health_post", "admission.office", "admission.online"}, born: "2013-08-09", phone: "+62812400",
+		module: "boarding", flags: []string{"boarding.residence", "boarding.health_post", "admission.office", "admission.online"}, born: "2013-08-09", phone: "+62812400",
 		staff: []packStaff{
 			{"psn_operator", "Wahyu Tata Usaha", "operator", "operator"},
 			{"psn_caretaker", "Halimah Pengasuh", "teacher", "teacher"},
