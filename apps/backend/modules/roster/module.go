@@ -45,7 +45,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		newGroups,
 		newHTTP,
 	),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Groups) app.Routes {
@@ -146,13 +146,15 @@ func subscribe(in subscriptions) error {
 }
 
 type service struct {
-	groups *application.ClassGroups
-	years  *application.SchoolYears
-	store  *postgres.GroupStore
+	imports *postgres.EnrolmentStore
+	grades  *postgres.GradeLevelStore
+	groups  *application.ClassGroups
+	years   *application.SchoolYears
+	store   *postgres.GroupStore
 }
 
-func newService(groups *application.ClassGroups, years *application.SchoolYears, store *postgres.GroupStore) *service {
-	return &service{groups, years, store}
+func newService(groups *application.ClassGroups, years *application.SchoolYears, store *postgres.GroupStore, imports *postgres.EnrolmentStore, grades *postgres.GradeLevelStore) *service {
+	return &service{imports, grades, groups, years, store}
 }
 
 func (s *service) ClassGroupOf(ctx context.Context, student value.ID, on value.Date) (value.ID, error) {
@@ -212,12 +214,12 @@ func (*service) PlacementCompleteness(context.Context, value.ID) (int32, int32, 
 }
 
 // Bulk imports belong to spec 0008.
-func (*service) ImportClassGroups(context.Context, pgx.Tx, []ClassGroupRow) ([]people.RowOutcome, error) {
-	return nil, fmt.Errorf("import class groups: %w", ErrNotImplemented)
+func (s *service) ImportClassGroups(ctx context.Context, tx pgx.Tx, rows []ClassGroupRow) ([]people.RowOutcome, error) {
+	return s.imports.ImportClassGroups(ctx, tx, rows)
 }
 
-func (*service) ImportPlacements(context.Context, pgx.Tx, []PlacementRow) ([]people.RowOutcome, error) {
-	return nil, fmt.Errorf("import placements: %w", ErrNotImplemented)
+func (s *service) ImportPlacements(ctx context.Context, tx pgx.Tx, rows []PlacementRow) ([]people.RowOutcome, error) {
+	return s.imports.ImportPlacements(ctx, tx, rows)
 }
 
 func (s *service) ClassName(ctx context.Context, id value.ID) (string, error) {
@@ -234,4 +236,16 @@ func (s *service) ReportSpans(ctx context.Context, from, to value.Date) ([]Repor
 		spans = append(spans, ReportSpan{Student: student, Class: class, Grade: grade, Name: name, Position: position, From: start, To: end})
 	})
 	return spans, err
+}
+
+func (s *service) ImportGradeLevels(ctx context.Context) ([]string, error) {
+	levels, err := s.grades.GradeLevels(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, len(levels))
+	for i, g := range levels {
+		names[i] = g.Name
+	}
+	return names, nil
 }

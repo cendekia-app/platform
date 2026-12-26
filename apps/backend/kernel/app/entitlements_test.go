@@ -104,3 +104,35 @@ func TestBodyReadRequiresExplicitUnitRead(t *testing.T) {
 		}
 	}
 }
+
+type lapsedCore struct{}
+
+func (lapsedCore) Check(_ context.Context, key string, write bool) error {
+	if key != "core" {
+		return errors.New("unexpected entitlement")
+	}
+	if write {
+		return ErrModuleReadOnly
+	}
+	return nil
+}
+
+func TestImporterReadOnlyCore(t *testing.T) {
+	for _, tc := range []struct {
+		id, permission, method string
+		status                 int
+	}{
+		{"createImport", "importer.import.create", "POST", 403}, {"commitImport", "importer.import.commit", "POST", 403},
+		{"downloadImportTemplate", "importer.template.read", "GET", 204}, {"getImportErrorReport", "importer.import.read", "GET", 204},
+		{"createExport", "importer.export.create", "POST", 204}, {"createExport", "importer.import.create", "POST", 403},
+	} {
+		_, api := humatest.New(t)
+		group := huma.NewGroup(api)
+		group.UseMiddleware(entitled(api, lapsedCore{}, "core", true, slog.New(slog.DiscardHandler)))
+		huma.Register(group, huma.Operation{OperationID: tc.id, Path: "/check", Method: tc.method, DefaultStatus: 204, Metadata: map[string]any{"permission": tc.permission}}, func(context.Context, *struct{}) (*struct{}, error) { return &struct{}{}, nil })
+		r := api.Do(tc.method, "/check")
+		if r.Code != tc.status || (tc.status == 403 && !strings.Contains(r.Body.String(), "module-read-only")) {
+			t.Errorf("%s %d", tc.id, r.Code)
+		}
+	}
+}

@@ -30,6 +30,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
@@ -43,7 +44,7 @@ import (
 var servingModules = map[string]fx.Option{
 	access.Name: access.Module, audit.Name: audit.Module, auth.Name: auth.Module,
 	billing.Name: billing.Module, document.Name: document.Module, entitlement.Name: entitlement.Module,
-	finance.Name: finance.Module, notify.Name: notify.Module, org.Name: org.Module,
+	finance.Name: finance.Module, importer.Name: importer.Module, notify.Name: notify.Module, org.Name: org.Module,
 	people.Name: people.Module, privacy.Name: privacy.Module, roster.Name: roster.Module,
 	setting.Name: setting.Module,
 }
