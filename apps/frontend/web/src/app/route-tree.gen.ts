@@ -37,6 +37,7 @@ import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gra
 import { Route as AssessmentReportCardsRouteImport } from "./routes/assessment/report-cards";
 import { Route as AttendanceLeaveRouteImport } from "./routes/attendance/leave";
 import { Route as AttendanceStudentsRouteImport } from "./routes/attendance/students";
+import { Route as BillingBankStatementsRouteImport } from "./routes/billing/bank-statements";
 import { Route as BillingCashRouteImport } from "./routes/billing/cash";
 import { Route as BillingContributionsRouteImport } from "./routes/billing/contributions";
 import { Route as BillingFeesRouteImport } from "./routes/billing/fees";
@@ -307,6 +308,11 @@ const AttendanceLeaveRoute = AttendanceLeaveRouteImport.update({
 const AttendanceStudentsRoute = AttendanceStudentsRouteImport.update({
   id: "/attendance/students",
   path: "/attendance/students",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BillingBankStatementsRoute = BillingBankStatementsRouteImport.update({
+  id: "/billing/bank-statements",
+  path: "/billing/bank-statements",
   getParentRoute: () => rootRouteImport,
 } as any);
 const BillingCashRoute = BillingCashRouteImport.update({
@@ -995,6 +1001,7 @@ export interface FileRoutesByFullPath {
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
+  "/billing/bank-statements": typeof BillingBankStatementsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
   "/billing/fees": typeof BillingFeesRoute;
@@ -1154,6 +1161,7 @@ export interface FileRoutesByTo {
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
+  "/billing/bank-statements": typeof BillingBankStatementsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
   "/billing/fees": typeof BillingFeesRoute;
@@ -1314,6 +1322,7 @@ export interface FileRoutesById {
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
+  "/billing/bank-statements": typeof BillingBankStatementsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
   "/billing/fees": typeof BillingFeesRoute;
@@ -1475,6 +1484,7 @@ export interface FileRouteTypes {
     | "/assessment/report-cards"
     | "/attendance/leave"
     | "/attendance/students"
+    | "/billing/bank-statements"
     | "/billing/cash"
     | "/billing/contributions"
     | "/billing/fees"
@@ -1634,6 +1644,7 @@ export interface FileRouteTypes {
     | "/assessment/report-cards"
     | "/attendance/leave"
     | "/attendance/students"
+    | "/billing/bank-statements"
     | "/billing/cash"
     | "/billing/contributions"
     | "/billing/fees"
@@ -1793,6 +1804,7 @@ export interface FileRouteTypes {
     | "/assessment/report-cards"
     | "/attendance/leave"
     | "/attendance/students"
+    | "/billing/bank-statements"
     | "/billing/cash"
     | "/billing/contributions"
     | "/billing/fees"
@@ -1953,6 +1965,7 @@ export interface RootRouteChildren {
   AssessmentReportCardsRoute: typeof AssessmentReportCardsRoute;
   AttendanceLeaveRoute: typeof AttendanceLeaveRoute;
   AttendanceStudentsRoute: typeof AttendanceStudentsRoute;
+  BillingBankStatementsRoute: typeof BillingBankStatementsRoute;
   BillingCashRoute: typeof BillingCashRoute;
   BillingContributionsRoute: typeof BillingContributionsRoute;
   BillingFeesRoute: typeof BillingFeesRoute;
@@ -2280,6 +2293,13 @@ declare module "@tanstack/react-router" {
       path: "/attendance/students";
       fullPath: "/attendance/students";
       preLoaderRoute: typeof AttendanceStudentsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/billing/bank-statements": {
+      id: "/billing/bank-statements";
+      path: "/billing/bank-statements";
+      fullPath: "/billing/bank-statements";
+      preLoaderRoute: typeof BillingBankStatementsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/billing/cash": {
@@ -3217,6 +3237,7 @@ const rootRouteChildren: RootRouteChildren = {
   AssessmentReportCardsRoute: AssessmentReportCardsRoute,
   AttendanceLeaveRoute: AttendanceLeaveRoute,
   AttendanceStudentsRoute: AttendanceStudentsRoute,
+  BillingBankStatementsRoute: BillingBankStatementsRoute,
   BillingCashRoute: BillingCashRoute,
   BillingContributionsRoute: BillingContributionsRoute,
   BillingFeesRoute: BillingFeesRoute,

@@ -1637,6 +1637,16 @@ export const sections: readonly Section[] = [
         lenses: ["kelola", "pantau"],
       },
       {
+        key: "bank-statements",
+        label: m.nav_bank_statements,
+        icon: BankIcon,
+        route: "/billing/bank-statements",
+        permission: "finance.gateway_bank_import",
+        actions: ["finance.gateway_bank_import.create"],
+        flag: "finance.bank_statements",
+        lenses: ["kelola", "pantau"],
+      },
+      {
         key: "payments",
         label: m.nav_incoming_payments,
         icon: TrayIcon,

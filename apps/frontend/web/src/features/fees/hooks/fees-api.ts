@@ -1,5 +1,11 @@
 import {
   archiveFeePlan,
+  confirmFeeStatementLine,
+  importFeeStatement,
+  listFeeStatementLines,
+  type FeeStatementImport,
+  type FeeStatementConfirmation,
+  type ListFeeStatementLinesStatus,
   countFeeHandover,
   createFeePlan,
   decideFeeCorrection,
@@ -67,9 +73,15 @@ import {
   type ListFeeInvoicesParams,
 } from "@cendekia/api-client/finance";
 import { getStudent, listStudents } from "@cendekia/api-client/people";
-import { listClassGroups, listGradeLevels, listSchoolYears } from "@cendekia/api-client/roster";
+import {
+  listClassGroups,
+  listEnrolments,
+  listGradeLevels,
+  listSchoolYears,
+} from "@cendekia/api-client/roster";
 
 import { allPages } from "~/api/all-pages";
+import { problemCode } from "~/api/errors";
 import type { Found } from "~/components/directory/person-picker";
 import { openPdf } from "~/lib/open-pdf";
 
@@ -201,6 +213,63 @@ export async function issueRun(
 }
 export const issueEarly = (unit: string, key: string, body: FeeEarlyIssueCreate) =>
   issueEarlyFeeInvoices(body, keyed(unit, key));
+
+export const activeClasses = (unit: string) =>
+  allPages(async (cursor) => {
+    const response = await listClassGroups({ cursor, limit: 100 }, scope(unit));
+    if (response.status !== 200) throw new Error("listClassGroups");
+    return response.data;
+  });
+
+export async function pupilsInClass(
+  unit: string,
+  classGroupId: string,
+  q: string,
+): Promise<Found[]> {
+  const response = await listEnrolments({ classGroupId, q, limit: 10 }, scope(unit));
+  if (response.status !== 200) throw new Error("listEnrolments");
+  return response.data.items.map(({ studentId, studentName, studentNis }) => ({
+    id: studentId,
+    name: studentName,
+    note: studentNis,
+  }));
+}
+
+export async function statementLines(
+  unit: string,
+  status: ListFeeStatementLinesStatus,
+  suffix: string,
+  cursor?: string,
+) {
+  const response = await listFeeStatementLines(
+    { cursor, limit: pageSize, status, suffix: suffix || undefined },
+    scope(unit),
+  );
+  if (response.status !== 200) throw new Error("listFeeStatementLines");
+  return response.data;
+}
+
+export async function uploadStatement(unit: string, key: string, body: FeeStatementImport) {
+  const response = await importFeeStatement(body, keyed(unit, key));
+  if (response.status !== 201) throw new Error("importFeeStatement");
+  return response.data;
+}
+
+export async function confirmStatement(
+  line: string,
+  body: FeeStatementConfirmation,
+  headers: Record<string, string>,
+) {
+  try {
+    const response = await confirmFeeStatementLine(line, body, { headers });
+    if (response.status !== 201) throw new Error("confirmFeeStatementLine");
+    return response.data;
+  } catch (error) {
+    // This refusal belongs on the reference field. An uncertain request must keep its retry key.
+    if (problemCode(error) === "bank-credit-unverified") return "wrong-reference" as const;
+    throw error;
+  }
+}
 
 export async function bankAccounts(unit: string) {
   const result = await listCustodyAccounts(
