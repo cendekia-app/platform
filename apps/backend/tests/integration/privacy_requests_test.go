@@ -38,8 +38,16 @@ func TestPrivacyRequests(t *testing.T) {
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, access.Module, org.Module, audit.Module, privacy.Module)
-	unit, f, student := value.NewID(), value.NewID(), value.NewID()
-	seedOrgUnits(t, d.Owner, f, unit)
+	unit, neighbour, f, student := value.NewID(), value.NewID(), value.NewID(), value.NewID()
+	seedOrgUnits(t, d.Owner, f, unit, neighbour)
+	for _, stmt := range []string{
+		"INSERT INTO access.membership(unit_id,subject,read_only) VALUES($1,'neighbour',false)",
+		"INSERT INTO access.membership_role(unit_id,subject,role) VALUES($1,'neighbour','operator')",
+	} {
+		if _, e := d.Owner.Exec(ctx, stmt, neighbour); e != nil {
+			t.Fatal(e)
+		}
+	}
 	for _, role := range []string{"operator", "principal"} {
 		if _, e := d.Owner.Exec(ctx, "INSERT INTO access.membership(unit_id,subject,read_only) VALUES($1,$2,false)", unit, role); e != nil {
 			t.Fatal(e)
@@ -58,6 +66,7 @@ func TestPrivacyRequests(t *testing.T) {
 			return cfg
 		}),
 		fx.Decorate(func(value.Clock) value.Clock { return clock }))
+	at := unit
 	callReq := func(role, path, key, body string, status int) string {
 		t.Helper()
 		method := "POST"
@@ -65,7 +74,7 @@ func TestPrivacyRequests(t *testing.T) {
 			method = "GET"
 		}
 		req := httptest.NewRequestWithContext(ctx, method, "/api/v1/privacy/data-subject-requests"+path, strings.NewReader(body))
-		req.Header.Set(tenancy.Header, unit.String())
+		req.Header.Set(tenancy.Header, at.String())
 		req.Header.Set(testSubject, role)
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Idempotency-Key", key)
@@ -86,6 +95,19 @@ func TestPrivacyRequests(t *testing.T) {
 		t.Fatal("wrong due time")
 	}
 	callReq("operator", "/"+r.ID, "", "", 200)
+	if got := callReq("operator", "", "stranger", strings.Replace(body, student.String(), value.NewID().String(), 1), 404); !strings.Contains(got, "subject-not-found") {
+		t.Fatal(got)
+	}
+	// Spec 0009 AC-018: another school neither lists nor opens it, and a forged school is refused.
+	if got := callReq("neighbour", "", "", "", 403); !strings.Contains(got, "no-membership") {
+		t.Fatal(got)
+	}
+	at = neighbour
+	if got := callReq("neighbour", "", "", "", 200); strings.Contains(got, r.ID) {
+		t.Fatal("another school lists the request")
+	}
+	callReq("neighbour", "/"+r.ID, "", "", 404)
+	at = unit
 	callReq("operator", "/"+r.ID+"/start", "", "{}", 200)
 	callReq("operator", "/"+r.ID+"/refuse", "", `{"note":"secret note"}`, 403)
 	callReq("principal", "/"+r.ID+"/refuse", "", `{"note":"secret note"}`, 200)

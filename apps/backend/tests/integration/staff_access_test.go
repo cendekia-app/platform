@@ -51,12 +51,15 @@ func TestStaffAccessBoundaries(t *testing.T) {
 VALUES($1,$2,'test','test',1000,'2026-12-15','2027-06-30','test')`, ag, f)
 	b.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
 VALUES($1,$2,$3,'core','2026-12-15','2027-06-30','test')`, value.NewID(), ag, u)
+	console := value.NewID()
+	b.Queue("INSERT INTO access.console_member(account_id,created_by) VALUES($1,$1)", console)
 	if err := d.Owner.SendBatch(ctx, b).Close(); err != nil {
 		t.Fatal(err)
 	}
 	clock := &value.FixedClock{T: time.Date(2027, 1, 4, 3, 0, 0, 0, time.UTC)}
 	cfg := testConfig(d.AppURL)
 	cfg.ClerkSecretKey = "sk_test_synthetic"
+	cfg.ConsoleDatabaseURL = d.ConsoleURL
 	var h http.Handler
 	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), modules.All, testAuth, app.Handler(&h), fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
 	if err := a.Start(ctx); err != nil {
@@ -65,7 +68,11 @@ VALUES($1,$2,$3,'core','2026-12-15','2027-06-30','test')`, value.NewID(), ag, u)
 	t.Cleanup(func() { _ = a.Stop(context.Background()) })
 	call := func(t *testing.T, id value.ID, method, path, body string, status int, want string) string {
 		t.Helper()
-		req := httptest.NewRequestWithContext(ctx, method, "/api/v1/"+path, strings.NewReader(body))
+		c := ctx
+		if id == console {
+			c = tenancy.WithConsoleIdentity(tenancy.WithSubject(c, id.String()))
+		}
+		req := httptest.NewRequestWithContext(c, method, "/api/v1/"+path, strings.NewReader(body))
 		req.Header.Set(testSubject, id.String())
 		req.Header.Set(tenancy.Header, u.String())
 		if method == "POST" {
@@ -81,6 +88,37 @@ VALUES($1,$2,$3,'core','2026-12-15','2027-06-30','test')`, value.NewID(), ag, u)
 		}
 		return rec.Body.String()
 	}
+	reads := func(t *testing.T, where string, args ...any) (n int) {
+		t.Helper()
+		if err := d.Owner.QueryRow(ctx, "SELECT count(*) FROM audit.read_entry WHERE "+where, args...).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	// Spec 0009 AC-022: Cendekia staff see a school's pupils only while its principal allows it.
+	t.Run("support session", func(t *testing.T) {
+		const students, grants = "people/students", "access/support-grants"
+		granted := func() string {
+			var g struct{ ID string }
+			if err := json.Unmarshal([]byte(call(t, principal, "POST", grants, `{"access":"read","hours":4,"reason":"Memeriksa daftar murid"}`, 201, "active")), &g); err != nil {
+				t.Fatal(err)
+			}
+			return g.ID
+		}
+		call(t, console, "GET", students, "", 403, "no-membership")
+		grant := granted()
+		call(t, console, "GET", students, "", 200, "items")
+		if n := reads(t, `operation='listStudents' AND purpose='support' AND actor_kind='console' AND support_grant_id=$1`, grant); n != 1 {
+			t.Fatalf("%d read entries name the grant, want 1", n)
+		}
+		call(t, console, "POST", students, `{"fullName":"Synthetic Student","birthDate":"2016-05-12","gender":"male","admission":{"kind":"new"}}`, 403, "")
+		call(t, principal, "POST", grants+"/"+grant+"/revoke", "", 200, "revoked")
+		call(t, console, "GET", students, "", 403, "no-membership")
+		granted()
+		call(t, console, "GET", students, "", 200, "items")
+		clock.T = clock.T.Add(4 * time.Hour)
+		call(t, console, "GET", students, "", 403, "no-membership")
+	})
 	t.Run("account protections", func(t *testing.T) {
 		account := "auth/accounts/" + op.String()
 		for _, action := range []string{"/deactivate", "/reactivate", "/reset-sign-in"} {
@@ -119,6 +157,13 @@ VALUES($1,$2,$3,'core','2026-12-15','2027-06-30','test')`, value.NewID(), ag, u)
 			if err := d.Owner.QueryRow(ctx, `SELECT count(*) FROM audit.read_entry WHERE unit_id=$1 AND operation=$2 AND actor_subject=$3 AND target_ids=ARRAY[$4::uuid] AND purpose='view'`, u, operation, actor.String(), student.ID).Scan(&n); err != nil || n != 1 {
 				t.Fatal(operation, n, err)
 			}
+		}
+		// Spec 0009 AC-008: a list without a NIK or birth date is not a sensitive read.
+		if list := call(t, teller, "GET", students, "", 200, student.ID.String()); strings.Contains(list, "nik") || strings.Contains(list, "birthDate") {
+			t.Fatal("the list shows sensitive fields")
+		}
+		if n := reads(t, `operation='listStudents' AND actor_kind<>'console'`); n != 0 {
+			t.Fatalf("%d read entries for a plain list, want 0", n)
 		}
 		call(t, board, "GET", path, "", 200, "nikMasked")
 		call(t, board, "POST", students, body, 403, "")
