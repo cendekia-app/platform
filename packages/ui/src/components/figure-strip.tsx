@@ -30,17 +30,18 @@ function footOf(f: Figure): ReactNode {
 
 /**
  * The page's few numbers, drawn like the dashboard's KPI cards: brand tile and change pill, label, figure,
- * optional meter, then a footer line so a row of mixed cards lines up. Two columns on phones, the full row on wide screens.
+ * optional meter, then a footer line so a row of mixed cards lines up. An amount wraps rather than losing digits. Two columns on phones, the full row on wide screens.
  */
 export function FigureStrip({ items, className }: { items: Figure[]; className?: string }) {
   const feet = items.length > 0 && items.every((f) => footOf(f) !== undefined);
   const gridCols =
-    items.length >= 4 ? "@5xl:grid-cols-4" : items.length === 3 ? "@5xl:grid-cols-3" : "";
+    items.length >= 4 ? "@5xl:grid-cols-4" : items.length === 3 ? "@4xl:grid-cols-3" : "";
 
   return (
     <div
       className={cn(
-        "grid grid-cols-2 gap-3 *:last:odd:col-span-2 @5xl:*:last:odd:col-span-1",
+        "grid gap-3 min-[340px]:grid-cols-2 min-[340px]:*:last:odd:col-span-2",
+        items.length === 3 ? "@4xl:*:last:odd:col-span-1" : "@5xl:*:last:odd:col-span-1",
         gridCols,
         className,
       )}
@@ -81,7 +82,7 @@ export function FigureStrip({ items, className }: { items: Figure[]; className?:
                   <span className="flex min-w-0 items-baseline gap-1.5">
                     <span
                       className={cn(
-                        "truncate text-lg leading-none font-semibold tracking-tight tabular @3xs:text-3xl",
+                        "min-w-0 text-lg leading-tight font-semibold tracking-tight wrap-anywhere tabular @3xs:text-3xl",
                         f.warn && "text-warning-ink",
                       )}
                     >

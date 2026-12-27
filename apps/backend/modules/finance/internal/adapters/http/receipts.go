@@ -143,11 +143,9 @@ func (h *Savings) getDepositReceipts(ctx context.Context, in *getDepositReceipts
 	}}, nil
 }
 
-var months = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
-
 func indonesianDay(d value.Date) string {
 	t := d.MidnightUTC()
-	return fmt.Sprintf("%d %s %d", t.Day(), months[t.Month()-1], t.Year())
+	return fmt.Sprintf("%d %s %d", t.Day(), application.MonthName(t.Month()), t.Year())
 }
 
 func channelLabel(channel string) string {

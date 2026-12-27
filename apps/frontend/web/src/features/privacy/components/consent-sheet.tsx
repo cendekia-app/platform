@@ -21,10 +21,11 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage, FormError } from "~/api/errors";
+import type { Found } from "~/components/directory/person-picker";
 
 import { formPhoto } from "../hooks/form-photo";
 import { noticeQuery } from "../hooks/notice-query";
-import { recordConsent, uploadForm, type Found } from "../hooks/privacy-api";
+import { recordConsent, uploadForm } from "../hooks/privacy-api";
 import { evidences, nextStep, type Answer, type Guardian } from "../model/consent";
 import { isMissing } from "../model/requests";
 import { AnswerBadge } from "./answer-badge";

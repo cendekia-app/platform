@@ -110,11 +110,20 @@ var implicit = []string{
 // Implicit reports whether permission belongs to every signed-in account.
 func Implicit(permission string) bool { return slices.Contains(implicit, permission) }
 
+// unbuilt are the rows of a granted later spec whose operations do not exist yet.
+var unbuilt = []string{"roster.rollover.reconcile", "roster.rollover_export.read"}
+
+// granted reports whether the row is in force: every Pilot row, and those of a later spec once its operations are
+// built. Fees (0019) and the year rollover (0028) stay off behind their feature flags.
+func (g Grant) granted() bool {
+	return g.Release == "" || (g.Spec == "0019" || g.Spec == "0028") && !slices.Contains(unbuilt, g.Permission)
+}
+
 // pilot is the Pilot row of each permission, by key.
 var pilot = func() map[string]Grant {
 	m := make(map[string]Grant, len(matrix))
 	for _, g := range matrix {
-		if g.Release == "" || g.Spec == "0019" {
+		if g.granted() {
 			m[g.Permission] = g
 		}
 	}
@@ -192,7 +201,7 @@ func Holds(r Role, permission string) Cell {
 func Permissions(r Role) []Grant {
 	var out []Grant
 	for _, g := range matrix {
-		if (g.Release == "" || g.Spec == "0019") && Holds(r, g.Permission) != CellNone {
+		if g.granted() && Holds(r, g.Permission) != CellNone {
 			out = append(out, g)
 		}
 	}

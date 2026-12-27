@@ -129,22 +129,22 @@ describe("AppShell", () => {
   });
 
   it("lists every page the person may open, and one not built yet opens a page that says so", async () => {
-    const withBilling: Access = {
+    const withBooks: Access = {
       ...depositor,
       permissions: [
         ...depositor.permissions,
-        { key: "finance.fee_plan.read", relation: "all" },
-        { key: "finance.fee_invoice.read", relation: "all" },
+        { key: "finance.business_day.read", relation: "all" },
+        { key: "finance.foundation_report.read", relation: "all" },
       ],
     };
-    const { router } = renderApp("/billing/fees", repositories(withBilling));
-    fireEvent.click(await screen.findByRole("link", { name: m.nav_invoicing() }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/billing/invoices"));
+    const { router } = renderApp("/bookkeeping/ledger", repositories(withBooks));
+    fireEvent.click(await screen.findByRole("link", { name: m.nav_monthly_report() }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/bookkeeping/monthly"));
     expect(
-      await screen.findByRole("heading", { level: 1, name: m.nav_invoicing() }),
+      await screen.findByRole("heading", { level: 1, name: m.nav_monthly_report() }),
     ).toBeInTheDocument();
     expect(screen.getByText(m.shell_upcoming())).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: m.nav_invoicing() })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: m.nav_monthly_report() })).toHaveAttribute(
       "aria-current",
       "page",
     );

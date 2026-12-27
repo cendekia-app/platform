@@ -21,6 +21,13 @@ import { Route as AccessAuditRouteImport } from "./routes/access/audit";
 import { Route as AccessSupportRouteImport } from "./routes/access/support";
 import { Route as AccessUsersRouteImport } from "./routes/access/users";
 import { Route as AttendanceStudentsRouteImport } from "./routes/attendance/students";
+import { Route as BillingCashRouteImport } from "./routes/billing/cash";
+import { Route as BillingContributionsRouteImport } from "./routes/billing/contributions";
+import { Route as BillingFeesRouteImport } from "./routes/billing/fees";
+import { Route as BillingInvoicesRouteImport } from "./routes/billing/invoices";
+import { Route as BillingPaymentsRouteImport } from "./routes/billing/payments";
+import { Route as BillingReceivablesRouteImport } from "./routes/billing/receivables";
+import { Route as BillingReliefRouteImport } from "./routes/billing/relief";
 import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
 import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
 import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
@@ -53,6 +60,7 @@ import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profil
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
 import { Route as PeopleDataEnrolmentsRouteImport } from "./routes/people-data/enrolments";
 import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/guardians";
+import { Route as PeopleDataPromotionRouteImport } from "./routes/people-data/promotion";
 import { Route as PeopleDataStaffRouteImport } from "./routes/people-data/staff";
 import { Route as PeopleDataStudentsRouteImport } from "./routes/people-data/students";
 import { Route as SavingsAccountsRouteImport } from "./routes/savings/accounts";
@@ -132,6 +140,41 @@ const AccessUsersRoute = AccessUsersRouteImport.update({
 const AttendanceStudentsRoute = AttendanceStudentsRouteImport.update({
   id: "/attendance/students",
   path: "/attendance/students",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BillingCashRoute = BillingCashRouteImport.update({
+  id: "/billing/cash",
+  path: "/billing/cash",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BillingContributionsRoute = BillingContributionsRouteImport.update({
+  id: "/billing/contributions",
+  path: "/billing/contributions",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BillingFeesRoute = BillingFeesRouteImport.update({
+  id: "/billing/fees",
+  path: "/billing/fees",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BillingInvoicesRoute = BillingInvoicesRouteImport.update({
+  id: "/billing/invoices",
+  path: "/billing/invoices",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BillingPaymentsRoute = BillingPaymentsRouteImport.update({
+  id: "/billing/payments",
+  path: "/billing/payments",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BillingReceivablesRoute = BillingReceivablesRouteImport.update({
+  id: "/billing/receivables",
+  path: "/billing/receivables",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BillingReliefRoute = BillingReliefRouteImport.update({
+  id: "/billing/relief",
+  path: "/billing/relief",
   getParentRoute: () => rootRouteImport,
 } as any);
 const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
@@ -297,6 +340,11 @@ const PeopleDataGuardiansRoute = PeopleDataGuardiansRouteImport.update({
   path: "/people-data/guardians",
   getParentRoute: () => rootRouteImport,
 } as any);
+const PeopleDataPromotionRoute = PeopleDataPromotionRouteImport.update({
+  id: "/people-data/promotion",
+  path: "/people-data/promotion",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const PeopleDataStaffRoute = PeopleDataStaffRouteImport.update({
   id: "/people-data/staff",
   path: "/people-data/staff",
@@ -411,6 +459,13 @@ export interface FileRoutesByFullPath {
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
+  "/billing/cash": typeof BillingCashRoute;
+  "/billing/contributions": typeof BillingContributionsRoute;
+  "/billing/fees": typeof BillingFeesRoute;
+  "/billing/invoices": typeof BillingInvoicesRoute;
+  "/billing/payments": typeof BillingPaymentsRoute;
+  "/billing/receivables": typeof BillingReceivablesRoute;
+  "/billing/relief": typeof BillingReliefRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -443,6 +498,7 @@ export interface FileRoutesByFullPath {
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
+  "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
@@ -477,6 +533,13 @@ export interface FileRoutesByTo {
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
+  "/billing/cash": typeof BillingCashRoute;
+  "/billing/contributions": typeof BillingContributionsRoute;
+  "/billing/fees": typeof BillingFeesRoute;
+  "/billing/invoices": typeof BillingInvoicesRoute;
+  "/billing/payments": typeof BillingPaymentsRoute;
+  "/billing/receivables": typeof BillingReceivablesRoute;
+  "/billing/relief": typeof BillingReliefRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -509,6 +572,7 @@ export interface FileRoutesByTo {
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
+  "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
@@ -544,6 +608,13 @@ export interface FileRoutesById {
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
+  "/billing/cash": typeof BillingCashRoute;
+  "/billing/contributions": typeof BillingContributionsRoute;
+  "/billing/fees": typeof BillingFeesRoute;
+  "/billing/invoices": typeof BillingInvoicesRoute;
+  "/billing/payments": typeof BillingPaymentsRoute;
+  "/billing/receivables": typeof BillingReceivablesRoute;
+  "/billing/relief": typeof BillingReliefRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -576,6 +647,7 @@ export interface FileRoutesById {
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
+  "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
@@ -612,6 +684,13 @@ export interface FileRouteTypes {
     | "/access/support"
     | "/access/users"
     | "/attendance/students"
+    | "/billing/cash"
+    | "/billing/contributions"
+    | "/billing/fees"
+    | "/billing/invoices"
+    | "/billing/payments"
+    | "/billing/receivables"
+    | "/billing/relief"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -644,6 +723,7 @@ export interface FileRouteTypes {
     | "/my-account/security"
     | "/people-data/enrolments"
     | "/people-data/guardians"
+    | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
     | "/savings/accounts"
@@ -678,6 +758,13 @@ export interface FileRouteTypes {
     | "/access/support"
     | "/access/users"
     | "/attendance/students"
+    | "/billing/cash"
+    | "/billing/contributions"
+    | "/billing/fees"
+    | "/billing/invoices"
+    | "/billing/payments"
+    | "/billing/receivables"
+    | "/billing/relief"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -710,6 +797,7 @@ export interface FileRouteTypes {
     | "/my-account/security"
     | "/people-data/enrolments"
     | "/people-data/guardians"
+    | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
     | "/savings/accounts"
@@ -744,6 +832,13 @@ export interface FileRouteTypes {
     | "/access/support"
     | "/access/users"
     | "/attendance/students"
+    | "/billing/cash"
+    | "/billing/contributions"
+    | "/billing/fees"
+    | "/billing/invoices"
+    | "/billing/payments"
+    | "/billing/receivables"
+    | "/billing/relief"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -776,6 +871,7 @@ export interface FileRouteTypes {
     | "/my-account/security"
     | "/people-data/enrolments"
     | "/people-data/guardians"
+    | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
     | "/savings/accounts"
@@ -811,6 +907,13 @@ export interface RootRouteChildren {
   AccessSupportRoute: typeof AccessSupportRoute;
   AccessUsersRoute: typeof AccessUsersRoute;
   AttendanceStudentsRoute: typeof AttendanceStudentsRoute;
+  BillingCashRoute: typeof BillingCashRoute;
+  BillingContributionsRoute: typeof BillingContributionsRoute;
+  BillingFeesRoute: typeof BillingFeesRoute;
+  BillingInvoicesRoute: typeof BillingInvoicesRoute;
+  BillingPaymentsRoute: typeof BillingPaymentsRoute;
+  BillingReceivablesRoute: typeof BillingReceivablesRoute;
+  BillingReliefRoute: typeof BillingReliefRoute;
   BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
   BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
   BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
@@ -843,6 +946,7 @@ export interface RootRouteChildren {
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
   PeopleDataEnrolmentsRoute: typeof PeopleDataEnrolmentsRoute;
   PeopleDataGuardiansRoute: typeof PeopleDataGuardiansRoute;
+  PeopleDataPromotionRoute: typeof PeopleDataPromotionRoute;
   PeopleDataStaffRoute: typeof PeopleDataStaffRoute;
   PeopleDataStudentsRoute: typeof PeopleDataStudentsRoute;
   SavingsAccountsRoute: typeof SavingsAccountsRoute;
@@ -949,6 +1053,55 @@ declare module "@tanstack/react-router" {
       path: "/attendance/students";
       fullPath: "/attendance/students";
       preLoaderRoute: typeof AttendanceStudentsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/billing/cash": {
+      id: "/billing/cash";
+      path: "/billing/cash";
+      fullPath: "/billing/cash";
+      preLoaderRoute: typeof BillingCashRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/billing/contributions": {
+      id: "/billing/contributions";
+      path: "/billing/contributions";
+      fullPath: "/billing/contributions";
+      preLoaderRoute: typeof BillingContributionsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/billing/fees": {
+      id: "/billing/fees";
+      path: "/billing/fees";
+      fullPath: "/billing/fees";
+      preLoaderRoute: typeof BillingFeesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/billing/invoices": {
+      id: "/billing/invoices";
+      path: "/billing/invoices";
+      fullPath: "/billing/invoices";
+      preLoaderRoute: typeof BillingInvoicesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/billing/payments": {
+      id: "/billing/payments";
+      path: "/billing/payments";
+      fullPath: "/billing/payments";
+      preLoaderRoute: typeof BillingPaymentsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/billing/receivables": {
+      id: "/billing/receivables";
+      path: "/billing/receivables";
+      fullPath: "/billing/receivables";
+      preLoaderRoute: typeof BillingReceivablesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/billing/relief": {
+      id: "/billing/relief";
+      path: "/billing/relief";
+      fullPath: "/billing/relief";
+      preLoaderRoute: typeof BillingReliefRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/bookkeeping/ledger": {
@@ -1175,6 +1328,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PeopleDataGuardiansRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/people-data/promotion": {
+      id: "/people-data/promotion";
+      path: "/people-data/promotion";
+      fullPath: "/people-data/promotion";
+      preLoaderRoute: typeof PeopleDataPromotionRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/people-data/staff": {
       id: "/people-data/staff";
       path: "/people-data/staff";
@@ -1331,6 +1491,13 @@ const rootRouteChildren: RootRouteChildren = {
   AccessSupportRoute: AccessSupportRoute,
   AccessUsersRoute: AccessUsersRoute,
   AttendanceStudentsRoute: AttendanceStudentsRoute,
+  BillingCashRoute: BillingCashRoute,
+  BillingContributionsRoute: BillingContributionsRoute,
+  BillingFeesRoute: BillingFeesRoute,
+  BillingInvoicesRoute: BillingInvoicesRoute,
+  BillingPaymentsRoute: BillingPaymentsRoute,
+  BillingReceivablesRoute: BillingReceivablesRoute,
+  BillingReliefRoute: BillingReliefRoute,
   BookkeepingLedgerRoute: BookkeepingLedgerRoute,
   BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
   BookkeepingReportsRoute: BookkeepingReportsRoute,
@@ -1363,6 +1530,7 @@ const rootRouteChildren: RootRouteChildren = {
   MyAccountSecurityRoute: MyAccountSecurityRoute,
   PeopleDataEnrolmentsRoute: PeopleDataEnrolmentsRoute,
   PeopleDataGuardiansRoute: PeopleDataGuardiansRoute,
+  PeopleDataPromotionRoute: PeopleDataPromotionRoute,
   PeopleDataStaffRoute: PeopleDataStaffRoute,
   PeopleDataStudentsRoute: PeopleDataStudentsRoute,
   SavingsAccountsRoute: SavingsAccountsRoute,

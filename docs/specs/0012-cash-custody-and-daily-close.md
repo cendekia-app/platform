@@ -1332,3 +1332,6 @@ recorded in the release notes for the threshold decision (no pass or fail until 
 
 - 15 December 2026: a handover carries the holder's pending deposit lines and its close credits them (0001 F5,
   FR-025); corrections go against `deposit_clearing`; BR-003 allows that credit.
+
+- 24 December 2026: fee and contribution cash follows its own handover and deposit path (0019). The day close here still
+  covers the savings safe only; counting the fee safe at close is open.

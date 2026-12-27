@@ -13,6 +13,7 @@ import { useState } from "react";
 
 import { AgreementList } from "~/features/agreements/components/agreement-list";
 import { FoundationCredits } from "~/features/billing/foundation-credits";
+import { FoundationFees } from "~/features/fee-rules/foundation-fees";
 import { Board } from "~/features/foundations/components/board";
 import { FoundationForm } from "~/features/foundations/components/name-form";
 import { Schools } from "~/features/foundations/components/schools";
@@ -27,6 +28,7 @@ const labels: Record<FoundationTab, () => string> = {
   schools: m.console_unit,
   licence: m.console_agreements,
   credits: m.console_tab_credits,
+  fees: m.console_fee_rules,
   board: m.console_board,
   privacy: m.nav_privacy,
   support: m.console_support,
@@ -90,6 +92,7 @@ export function FoundationPage() {
             {tab === "schools" && <Schools foundation={id} />}
             {tab === "licence" && <AgreementList foundation={id} />}
             {tab === "credits" && <FoundationCredits id={id} />}
+            {tab === "fees" && <FoundationFees foundation={id} />}
             {tab === "board" && <Board foundation={id} />}
             {tab === "privacy" && <FoundationPrivacy foundation={id} />}
             {tab === "support" && <TicketList foundation={id} />}

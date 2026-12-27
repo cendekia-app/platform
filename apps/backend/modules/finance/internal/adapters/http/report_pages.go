@@ -36,7 +36,7 @@ func reportProblem(err error) error {
 			return &app.ProblemDetails{Status: p.status, Type: "https://cendekia.app/problems/" + p.code, Title: p.title}
 		}
 	}
-	return app.Problem(503, "Laporan belum dapat ditampilkan.", nil)
+	return app.Failure(503, "Laporan belum dapat ditampilkan.", err)
 }
 
 func reportTotals(a application.ReportAmounts) MovementTotals {

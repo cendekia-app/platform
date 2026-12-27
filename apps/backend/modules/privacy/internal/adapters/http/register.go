@@ -19,7 +19,7 @@ func problem(err error) error {
 	}
 	var code a.Problem
 	if !errors.As(err, &code) {
-		return app.Problem(503, "Data belum tersedia. Coba lagi nanti.", nil)
+		return app.Failure(503, "Data belum tersedia. Coba lagi nanti.", err)
 	}
 	type reason struct {
 		status int

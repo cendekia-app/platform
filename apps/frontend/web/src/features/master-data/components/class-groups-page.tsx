@@ -11,6 +11,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { parseAsString, useQueryState } from "nuqs";
 import { useRef, useState } from "react";
 
 import { ListState } from "~/components/directory/directory-card";
@@ -60,7 +61,8 @@ function useEditor(unit: string) {
 }
 
 function useStructure(unit: string, withStaff: boolean) {
-  const [selection, setSelection] = useState("");
+  // Kenaikan Kelas links here with the next year already chosen.
+  const [selection, setSelection] = useQueryState("tahun", parseAsString);
   const options = useQuery({
     queryKey: ["structure", unit, "options", withStaff],
     queryFn: () => classGroupsApi.options(unit, withStaff),
@@ -147,7 +149,7 @@ function Groups({ unit, can }: { unit: string; can: Permissions }) {
                   aria-label={m.group_year()}
                   className="w-44"
                   value={year.id}
-                  onValueChange={setSelection}
+                  onValueChange={(id) => void setSelection(id)}
                   options={years.map((row) => ({ value: row.id, label: row.name }))}
                 />
               }

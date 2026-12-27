@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
@@ -11,6 +12,7 @@ import (
 const (
 	FeeConflict FeeError = "fee-state-conflict"
 	FeeInvalid  FeeError = "fee-schedule-invalid"
+	FeeDueEarly FeeError = "fee-due-too-early"
 	FeeNotFound FeeError = "not-found"
 	FeeVersion  FeeError = "version-conflict"
 	FeeMaker    FeeError = "same-person-refused"
@@ -57,7 +59,7 @@ func FeeDates(p FeePlan, y FeeYear) (map[string]FeeInstallmentTerm, error) {
 		return nil, FeeInvalid
 	}
 	if p.Kind == "spp" {
-		return p.months(y, start, end)
+		return p.months(start, end)
 	}
 	return p.terms()
 }
@@ -73,7 +75,9 @@ func (s FeeSchedule) valid(a, b string) bool {
 	_, z := value.ParseDate(b)
 	return x == nil && z == nil && a >= s.OpensOn && a <= b && b <= s.ClosesOn
 }
-func (p FeePlan) months(y FeeYear, start, end value.Date) (map[string]FeeInstallmentTerm, error) {
+
+// months gives every calendar month of the plan its dates, moved inside the window for the first and the last one.
+func (p FeePlan) months(start, end value.Date) (map[string]FeeInstallmentTerm, error) {
 	s := p.Schedule
 	dates := map[string]FeeInstallmentTerm{}
 	if s.EligibilityDay == nil || s.DueDay == nil || *s.EligibilityDay < 1 || *s.DueDay > 28 || *s.EligibilityDay > *s.DueDay || s.DueOn != nil || s.EligibilityOn != nil || len(s.Installments) != 0 {
@@ -81,11 +85,10 @@ func (p FeePlan) months(y FeeYear, start, end value.Date) (map[string]FeeInstall
 	}
 	for m := start.AddDays(1 - start.MidnightUTC().Day()).MidnightUTC(); !m.After(end.MidnightUTC()); m = m.AddDate(0, 1, 0) {
 		month := m.Format("2006-01")
-		a, b := fmt.Sprintf("%s-%02d", month, *s.EligibilityDay), fmt.Sprintf("%s-%02d", month, *s.DueDay)
-		for _, term := range y.Semesters {
-			if s.valid(a, b) && a >= term[0] && b <= term[1] {
-				dates[month] = FeeInstallmentTerm{month, p.Amount, a, b}
-			}
+		from := max(fmt.Sprintf("%s-%02d", month, *s.EligibilityDay), s.OpensOn)
+		due := min(max(fmt.Sprintf("%s-%02d", month, *s.DueDay), from), s.ClosesOn)
+		if from <= due {
+			dates[month] = FeeInstallmentTerm{month, p.Amount, from, due}
 		}
 	}
 	if len(dates) == 0 {
@@ -150,4 +153,45 @@ func (r FeeReliefTerms) Reduction(gross value.Rupiah) (value.Rupiah, error) {
 }
 func (r FeeReliefTerms) fixedAmount() bool {
 	return r.Amount != nil && *r.Amount > 0 && *r.Amount <= 100000000 && r.BasisPoints == nil
+}
+
+var months = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
+
+// MonthName is the Indonesian name of a month, as bills and receipts print it.
+func MonthName(m time.Month) string { return months[m-1] }
+
+// BillTitle names one bill of the plan: families read "SPP Desember 2026", since every month of a plan shares its title.
+func (p FeePlan) BillTitle(occurrence string) string {
+	suffix := ""
+	title := p.Title
+	if at, e := time.Parse("2006-01", occurrence); e == nil {
+		title = strings.TrimSuffix(title, " bulanan")
+		suffix = fmt.Sprintf(" %s %d", MonthName(at.Month()), at.Year())
+	} else if n, found := strings.CutPrefix(occurrence, "term_"); found {
+		suffix = ", cicilan " + strings.TrimPrefix(n, "0")
+	}
+	// A bill's title holds 200 characters, like the plan's.
+	if r := []rune(title); len(r)+len(suffix) > 200 {
+		title = string(r[:200-len(suffix)])
+	}
+	return title + suffix
+}
+
+// BillDueOn settles when a bill falls due. The earliest day is the later of today and the day the books are open for:
+// a scheduled date before it moves there, and a chosen date before it is refused.
+func BillDueOn(chosen *string, scheduled, earliest, yearEnd string) (string, error) {
+	due := max(scheduled, earliest)
+	if chosen != nil {
+		due = *chosen
+		if _, e := value.ParseDate(due); e != nil || due < scheduled {
+			return "", FeeInvalid
+		}
+		if due < earliest {
+			return "", FeeDueEarly
+		}
+	}
+	if due > yearEnd {
+		return "", FeeInvalid
+	}
+	return due, nil
 }

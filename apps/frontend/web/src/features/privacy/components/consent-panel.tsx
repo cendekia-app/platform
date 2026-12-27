@@ -8,8 +8,9 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import type { Found } from "~/components/directory/person-picker";
 
-import { consentOf, type Found } from "../hooks/privacy-api";
+import { consentOf } from "../hooks/privacy-api";
 import { answersOf, guardiansOf, type Answer, type Guardian } from "../model/consent";
 import { isNotOpen } from "../model/requests";
 import { AnswerBadge } from "./answer-badge";

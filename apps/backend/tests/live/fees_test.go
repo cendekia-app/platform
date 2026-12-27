@@ -29,6 +29,17 @@ func (s seeder) feeConsent(out school) {
 	}
 }
 
+// feeRule records the foundation's decree on fees and has a second person approve it. Until then the unit refuses every fee.
+func (s seeder) feeRule(out school) {
+	s.t.Helper()
+	unit := out.units[0]
+	year := s.get(out.accounts["treasurer"], unit, "/roster/school-years?limit=5")["items"].([]any)[0].(map[string]any)
+	rules := "/org/console/units/" + unit.String() + "/fee-authorities"
+	rule := s.post(out.accounts["console"], value.ID{}, rules, fmt.Sprintf(`{"ownership":"private","educationStream":"sekolah","allowedFeeKinds":["spp","activity"],"acceptVoluntary":true,"reliefApproved":true,"custodyApproved":true,"openingApproved":false,
+ "validFrom":%q,"validThrough":%q,"issuer":"Pengurus yayasan","decreeNumber":"012/SK/2026","decreedOn":%q,"jurisdiction":"Dinas Pendidikan Contoh"}`, year["startsOn"], year["endsOn"], year["startsOn"]))
+	s.post(out.accounts["console_checker"], value.ID{}, fmt.Sprintf("%s/%v/decide", rules, rule["id"]), `{"decision":"approve","note":"SK sudah dicocokkan."}`, "If-Match", fmt.Sprintf(`"%v"`, rule["version"]))
+}
+
 // TestFeeJourney runs one month of school fees through the real operations: the signed rule, the plan, the bills, a payment at
 // the desk and its receipt.
 func TestFeeJourney(t *testing.T) {
@@ -57,10 +68,7 @@ func TestFeeJourney(t *testing.T) {
 	plan := fmt.Sprintf(`{"schoolYearId":%q,"feeCode":"spp","kind":"spp","title":"SPP bulanan","amount":350000,"schedule":{"opensOn":%q,"closesOn":%q,"eligibilityDay":1,"dueDay":28}}`, year["id"], year["startsOn"], year["endsOn"])
 	refuse(treasurer, "/finance/fee-plans", plan, "fee-not-authorised", 422)
 
-	rules := "/org/console/units/" + unit.String() + "/fee-authorities"
-	rule := s.post(out.accounts["console"], value.ID{}, rules, fmt.Sprintf(`{"ownership":"private","educationStream":"sekolah","allowedFeeKinds":["spp","activity"],"acceptVoluntary":true,"reliefApproved":true,"custodyApproved":true,"openingApproved":false,
- "validFrom":%q,"validThrough":%q,"issuer":"Pengurus yayasan","decreeNumber":"012/SK/2026","decreedOn":%q,"jurisdiction":"Dinas Pendidikan Contoh"}`, year["startsOn"], year["endsOn"], year["startsOn"]))
-	s.post(out.accounts["console_checker"], value.ID{}, fmt.Sprintf("%s/%v/decide", rules, rule["id"]), `{"decision":"approve","note":"SK sudah dicocokkan."}`, version(rule)...)
+	s.feeRule(out)
 
 	p := s.post(treasurer, unit, "/finance/fee-plans", plan)
 	s.post(principal, unit, fmt.Sprintf("/finance/fee-plans/%v/publish", p["id"]), "", version(p)...)

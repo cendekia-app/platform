@@ -22,6 +22,8 @@ type ProblemDetails struct {
 	Status int             `json:"status" minimum:"400" maximum:"599" example:"404"`
 	Detail string          `json:"detail,omitempty" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0e-\\x1f]*$" example:"finance: account not found"`
 	Errors []ProblemDetail `json:"errors,omitempty" maxItems:"100" doc:"One entry per invalid field."`
+
+	cause error // why an operation failed; only the log sees its kind
 }
 
 // ProblemDetail is one invalid field of a request.
@@ -61,6 +63,20 @@ func Problem(status int, title string, err error) huma.StatusError {
 		p.Detail = err.Error()
 	}
 	return p
+}
+
+// Failure is a problem for an error the operation did not expect. The caller gets the title only; the log gets the
+// error's type and SQLSTATE when the response is written (logFailure).
+func Failure(status int, title string, err error) huma.StatusError {
+	return &ProblemDetails{Type: "about:blank", Status: status, Title: title, cause: err}
+}
+
+// logFailure is the Huma transformer that logs the cause of a Failure on its way out.
+func logFailure(ctx huma.Context, _ string, v any) (any, error) {
+	if p, ok := v.(*ProblemDetails); ok && p.cause != nil {
+		logUnexpected(ctx, []error{p.cause})
+	}
+	return v, nil
 }
 
 // titles are the user-facing titles of the errors Huma raises itself
