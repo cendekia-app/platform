@@ -5,7 +5,10 @@ import { joinPages, orAbsent } from "./part";
 
 const refusal = (status: number, code: string) =>
   new ApiError(status, "Kata sekolah", undefined, `https://cendekia.app/problems/${code}`);
-const refusedWith = (error: Error) => orAbsent(() => Promise.reject(error));
+const refusedWith = (error: Error) =>
+  orAbsent(async () => {
+    throw error;
+  });
 
 it("takes a part that is off or never opened as an answer", async () => {
   await expect(refusedWith(refusal(403, "attendance-off"))).resolves.toEqual({
