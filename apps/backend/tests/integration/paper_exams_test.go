@@ -174,7 +174,7 @@ func TestPaperExamsStayOffAndApart(t *testing.T) {
 
 	// A row of another unit is neither read nor written, whatever the query says.
 	other := value.NewID()
-	w.exec(`INSERT INTO exam.question(id,unit_id,author_id,subject_id,grade,topic,kind,content,submission_key,ordinal,created_at) VALUES ($1,$2,$1,$1,'7','x','essay','{}','k',0,now())`, value.NewID(), other)
+	w.exec(`INSERT INTO exam.question(id,unit_id,author_id,subject_id,grade,topic,kind,content,submission_key,ordinal,created_at,request_hash) VALUES ($1,$2,$1,$1,'7','x','essay','{}','k',0,now(),sha256('test'))`, value.NewID(), other)
 	tx, err := w.app().Begin(t.Context())
 	if err != nil {
 		t.Fatal(err)

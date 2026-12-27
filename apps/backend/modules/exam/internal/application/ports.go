@@ -108,8 +108,8 @@ type Session interface {
 	Send(ctx context.Context, m Marks) (int, error)
 	Questions(ctx context.Context, f QuestionFilter) ([]d.Question, error)
 	// AddQuestions reports false when the key was used before.
-	AddQuestions(ctx context.Context, rows []d.Question, key string) (bool, error)
-	QuestionsByKey(ctx context.Context, author value.ID, key string) ([]d.Question, error)
+	AddQuestions(ctx context.Context, rows []d.Question, key value.Submission) (bool, error)
+	QuestionsByKey(ctx context.Context, author value.ID, key value.Submission) ([]d.Question, error)
 	SaveQuestion(ctx context.Context, q d.Question) error
 
 	// Papers come without their items.
