@@ -88,16 +88,29 @@ func CleanName(name string) (string, error) {
 	return name, nil
 }
 
+// checkNumbers refuses a school without a national number, or with one of the wrong shape.
+func (s Summary) checkNumbers() error {
+	switch {
+	case s.NPSN == "" && s.NSM == "":
+		return FieldError{"npsn", "Isi NPSN atau NSM"}
+	case s.NPSN != "" && !npsnRe.MatchString(s.NPSN):
+		return FieldError{"npsn", "NPSN terdiri dari 8 angka atau huruf kapital"}
+	case s.NSM != "" && !nsmRe.MatchString(s.NSM):
+		return FieldError{"nsm", "NSM terdiri dari 12 angka"}
+	}
+	return nil
+}
+
 // Identify checks next against the rules for units and pairs every changed number with its register check.
 func Identify(before, next Summary, checks []RegisterCheck, today value.Date) ([]NumberChange, error) {
-	if next.NPSN == "" && next.NSM == "" {
-		return nil, FieldError{"npsn", "Isi NPSN atau NSM"}
+	if next.Level == Office {
+		if next.NPSN != "" || next.NSM != "" || len(checks) > 0 {
+			return nil, FieldError{"npsn", "Kantor yayasan tidak punya NPSN atau NSM"}
+		}
+		return nil, nil
 	}
-	if next.NPSN != "" && !npsnRe.MatchString(next.NPSN) {
-		return nil, FieldError{"npsn", "NPSN terdiri dari 8 angka atau huruf kapital"}
-	}
-	if next.NSM != "" && !nsmRe.MatchString(next.NSM) {
-		return nil, FieldError{"nsm", "NSM terdiri dari 12 angka"}
+	if err := next.checkNumbers(); err != nil {
+		return nil, err
 	}
 	given := map[string]RegisterCheck{}
 	for _, c := range checks {

@@ -77,6 +77,7 @@
   "nav_configuration": "Konfigurasi",
   "nav_connections": "Koneksi",
   "nav_consolidation": "Konsolidasi",
+  "nav_foundation_savings": "Tabungan Yayasan",
   "nav_contracts": "Kontrak",
   "nav_conversations": "Percakapan",
   "nav_cooperative": "Koperasi",
@@ -289,5 +290,6 @@
   "nav_work": "Kerja",
   "nav_fee_contributions": "Sumbangan",
   "nav_fee_cash": "Kas Biaya Sekolah",
-  "nav_payouts": "Pembagian Tabungan"
+  "nav_payouts": "Pembagian Tabungan",
+  "nav_unit_transfers": "Transfer Lembaga"
 }

@@ -58,6 +58,11 @@ export type AssistantScript = { suggestions: readonly { prompt: string; answer: 
 export interface ShellRepository {
   getWorkspace(): Promise<Workspace>;
   getContext(unitId: string | null): Promise<NavigationContext>;
+  /**
+   * What a board member may open across the foundation. Their permissions are the same in every unit, so any of theirs
+   * answers; the pages of Yayasan open once a unit is in the overview (spec 0054).
+   */
+  getFoundationContext?(foundationId: string, unitId: string): Promise<NavigationContext>;
   /** The notices for one unit or the foundation overview (null), newest first. */
   getNotices(unitId: string | null, cursor?: string): Promise<Notice[]>;
   /** Marks every notice of the unit or overview as read. */

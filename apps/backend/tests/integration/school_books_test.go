@@ -26,9 +26,9 @@ type booksWorld struct {
 	general, grant string
 }
 
-func newBooksWorld(t *testing.T) *booksWorld {
+func newBooksWorld(t *testing.T, also ...string) *booksWorld {
 	t.Helper()
-	w := &booksWorld{reportWorld: newReportWorld(t, "accounting"), accounts: map[string]string{}}
+	w := &booksWorld{reportWorld: newReportWorld(t, append(also, "accounting")...), accounts: map[string]string{}}
 	w.treasurer = w.subjects["treasurer"]
 	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('accounting.books',$1,true)`, w.unit)
 	return w

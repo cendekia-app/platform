@@ -74,16 +74,21 @@ func (s *Service) record(ctx context.Context, action string, make func(Person, J
 			replay = err == nil
 			return err
 		}
-		e.By = me.Account
-		if e.Number, err = tx.Number(ctx, e.Day); err != nil {
-			return err
-		}
-		if err := tx.AddEntry(ctx, e, key); err != nil {
-			return err
-		}
-		return tx.Record(ctx, Change{Action: action, Target: "accounting.entry", ID: e.ID, Fields: map[string]any{"number": e.Number, "day": e.Day.String()}})
+		return post(ctx, tx, me, action, &e, key)
 	})
 	return e, replay, err
+}
+
+// post gives an entry its number and writes it.
+func post(ctx context.Context, tx Journal, me Person, action string, e *d.Entry, key string) (err error) {
+	e.By = me.Account
+	if e.Number, err = tx.Number(ctx, e.Day); err != nil {
+		return err
+	}
+	if err := tx.AddEntry(ctx, *e, key); err != nil {
+		return err
+	}
+	return tx.Record(ctx, Change{Action: action, Target: "accounting.entry", ID: e.ID, Fields: map[string]any{"number": e.Number, "day": e.Day.String()}})
 }
 
 // AddEntry records an entry and gives it the next number.
@@ -132,6 +137,9 @@ func (s *Service) ReverseEntry(ctx context.Context, key string, id value.ID, rea
 		old, err := tx.Entry(ctx, id)
 		if err != nil {
 			return old, key, err
+		}
+		if linked, err := tx.OfTransfer(ctx, id); err != nil || linked {
+			return old, key, errors.Join(err, d.ErrTransferEntry)
 		}
 		e, err := old.Mirror(b, me.Today, reason)
 		return e, key, err

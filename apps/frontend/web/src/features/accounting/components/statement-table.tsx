@@ -5,7 +5,7 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { periodText, reportRows, reportTitle, type ReportKind } from "../model/statements";
 import { plain } from "../model/words";
 
-const looks = {
+export const looks = {
   heading: "*:pt-5 *:font-semibold",
   line: "*:font-normal *:first:pl-9",
   subtotal: "border-t *:font-semibold",

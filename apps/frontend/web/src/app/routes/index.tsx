@@ -3,14 +3,23 @@ import { ListError } from "@cendekia/ui/components/list-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
+import type { ComponentProps } from "react";
 
 import { apiRepositories } from "~/api/repositories";
 import { LatestAnnouncements } from "~/features/announcements";
-import { FoundationHome, SchoolHome } from "~/features/dashboards";
+import { DashboardHeader, FoundationHome, SchoolHome } from "~/features/dashboards";
+import { FoundationToday } from "~/features/foundation";
 import { CashStatus, LiveReports, LedgerStatus } from "~/features/reports";
-import { useHomeContext, useIsOffered, useReadPermission, useScopeUnit } from "~/features/shell";
+import {
+  useHomeContext,
+  useIsOffered,
+  useReadPermission,
+  useScopeFoundation,
+  useScopeUnit,
+} from "~/features/shell";
 import { useRepositories } from "~/providers/repositories";
 
+import { useOpenSchool } from "./-for-foundation";
 import { Waiting } from "./-waiting";
 import { useApprovalTopics } from "./-waiting-topics";
 
@@ -22,6 +31,22 @@ function News({ unit }: { unit: string }) {
   const offered = useIsOffered("/messaging/announcements");
   const reads = useReadPermission("communication.announcement.read");
   return offered && reads && <LatestAnnouncements unit={unit} />;
+}
+
+/** The schools side by side. Until one joins the overview, the board reads the savings report it had before. */
+function Board({ person }: ComponentProps<typeof DashboardHeader>) {
+  const foundation = useScopeFoundation();
+  const openSchool = useOpenSchool();
+  const savings = <LiveReports board canExport={false} />;
+  if (!foundation) return savings;
+  return (
+    <FoundationToday
+      foundation={foundation}
+      header={<DashboardHeader person={person} />}
+      fallback={savings}
+      onOpen={openSchool}
+    />
+  );
 }
 
 /** Ringkasan: the foundation's overview at the foundation tier, the school's for those who lead a unit. */
@@ -45,7 +70,7 @@ function Home() {
       <News unit={unit} />
     </>
   );
-  if (home?.foundationTier && live) return <LiveReports board canExport={false} />;
+  if (home?.foundationTier && live) return <Board person={home.person} />;
   if (!home?.leads)
     return (
       <Page>

@@ -134,6 +134,14 @@ type Enrolment interface {
 	StudentDays(ctx context.Context, ranges []DayRange) ([]int64, error)
 }
 
+// Heads counts pupils who study now and staff with a position.
+type Heads = application.Heads
+
+// Headcount is how many people belong to the scoped unit, without naming them (0054).
+type Headcount interface {
+	Headcount(ctx context.Context, on value.Date) (Heads, error)
+}
+
 // CardOwner is the student a scanned identity card belongs to. Blocked cards still name their owner, so that a desk can
 // say why it refuses the card.
 type CardOwner struct {

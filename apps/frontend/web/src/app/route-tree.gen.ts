@@ -25,6 +25,7 @@ import { Route as AccessUsersRouteImport } from "./routes/access/users";
 import { Route as AccountingBudgetRouteImport } from "./routes/accounting/budget";
 import { Route as AccountingJournalRouteImport } from "./routes/accounting/journal";
 import { Route as AccountingStatementsRouteImport } from "./routes/accounting/statements";
+import { Route as AccountingTransfersRouteImport } from "./routes/accounting/transfers";
 import { Route as AdministrationBooksRouteImport } from "./routes/administration/books";
 import { Route as AdministrationGraduationRouteImport } from "./routes/administration/graduation";
 import { Route as AdministrationLettersRouteImport } from "./routes/administration/letters";
@@ -70,6 +71,9 @@ import { Route as FamilySchoolAttendanceRouteImport } from "./routes/family-scho
 import { Route as FamilySchoolReportCardRouteImport } from "./routes/family-school/report-card";
 import { Route as FamilySchoolScheduleRouteImport } from "./routes/family-school/schedule";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
+import { Route as FoundationFinanceFinanceRouteImport } from "./routes/foundation-finance/finance";
+import { Route as FoundationFinanceSavingsRouteImport } from "./routes/foundation-finance/savings";
+import { Route as FoundationOrgInstitutionsRouteImport } from "./routes/foundation-org/institutions";
 import { Route as InstitutionHoursRouteImport } from "./routes/institution/hours";
 import { Route as InstitutionPeriodsRouteImport } from "./routes/institution/periods";
 import { Route as InstitutionProfileRouteImport } from "./routes/institution/profile";
@@ -203,6 +207,11 @@ const AccountingJournalRoute = AccountingJournalRouteImport.update({
 const AccountingStatementsRoute = AccountingStatementsRouteImport.update({
   id: "/accounting/statements",
   path: "/accounting/statements",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AccountingTransfersRoute = AccountingTransfersRouteImport.update({
+  id: "/accounting/transfers",
+  path: "/accounting/transfers",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AdministrationBooksRoute = AdministrationBooksRouteImport.update({
@@ -434,6 +443,24 @@ const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
   path: "/finance/savings",
   getParentRoute: () => rootRouteImport,
 } as any);
+const FoundationFinanceFinanceRoute =
+  FoundationFinanceFinanceRouteImport.update({
+    id: "/foundation-finance/finance",
+    path: "/foundation-finance/finance",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const FoundationFinanceSavingsRoute =
+  FoundationFinanceSavingsRouteImport.update({
+    id: "/foundation-finance/savings",
+    path: "/foundation-finance/savings",
+    getParentRoute: () => rootRouteImport,
+  } as any);
+const FoundationOrgInstitutionsRoute =
+  FoundationOrgInstitutionsRouteImport.update({
+    id: "/foundation-org/institutions",
+    path: "/foundation-org/institutions",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 const InstitutionHoursRoute = InstitutionHoursRouteImport.update({
   id: "/institution/hours",
   path: "/institution/hours",
@@ -725,6 +752,7 @@ export interface FileRoutesByFullPath {
   "/accounting/budget": typeof AccountingBudgetRoute;
   "/accounting/journal": typeof AccountingJournalRoute;
   "/accounting/statements": typeof AccountingStatementsRoute;
+  "/accounting/transfers": typeof AccountingTransfersRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -770,6 +798,9 @@ export interface FileRoutesByFullPath {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
+  "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -842,6 +873,7 @@ export interface FileRoutesByTo {
   "/accounting/budget": typeof AccountingBudgetRoute;
   "/accounting/journal": typeof AccountingJournalRoute;
   "/accounting/statements": typeof AccountingStatementsRoute;
+  "/accounting/transfers": typeof AccountingTransfersRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -887,6 +919,9 @@ export interface FileRoutesByTo {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
+  "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -960,6 +995,7 @@ export interface FileRoutesById {
   "/accounting/budget": typeof AccountingBudgetRoute;
   "/accounting/journal": typeof AccountingJournalRoute;
   "/accounting/statements": typeof AccountingStatementsRoute;
+  "/accounting/transfers": typeof AccountingTransfersRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -1005,6 +1041,9 @@ export interface FileRoutesById {
   "/family-school/report-card": typeof FamilySchoolReportCardRoute;
   "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
+  "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
+  "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
+  "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -1079,6 +1118,7 @@ export interface FileRouteTypes {
     | "/accounting/budget"
     | "/accounting/journal"
     | "/accounting/statements"
+    | "/accounting/transfers"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -1124,6 +1164,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/foundation-finance/finance"
+    | "/foundation-finance/savings"
+    | "/foundation-org/institutions"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1196,6 +1239,7 @@ export interface FileRouteTypes {
     | "/accounting/budget"
     | "/accounting/journal"
     | "/accounting/statements"
+    | "/accounting/transfers"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -1241,6 +1285,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/foundation-finance/finance"
+    | "/foundation-finance/savings"
+    | "/foundation-org/institutions"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1313,6 +1360,7 @@ export interface FileRouteTypes {
     | "/accounting/budget"
     | "/accounting/journal"
     | "/accounting/statements"
+    | "/accounting/transfers"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -1358,6 +1406,9 @@ export interface FileRouteTypes {
     | "/family-school/report-card"
     | "/family-school/schedule"
     | "/finance/savings"
+    | "/foundation-finance/finance"
+    | "/foundation-finance/savings"
+    | "/foundation-org/institutions"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1431,6 +1482,7 @@ export interface RootRouteChildren {
   AccountingBudgetRoute: typeof AccountingBudgetRoute;
   AccountingJournalRoute: typeof AccountingJournalRoute;
   AccountingStatementsRoute: typeof AccountingStatementsRoute;
+  AccountingTransfersRoute: typeof AccountingTransfersRoute;
   AdministrationBooksRoute: typeof AdministrationBooksRoute;
   AdministrationGraduationRoute: typeof AdministrationGraduationRoute;
   AdministrationLettersRoute: typeof AdministrationLettersRoute;
@@ -1476,6 +1528,9 @@ export interface RootRouteChildren {
   FamilySchoolReportCardRoute: typeof FamilySchoolReportCardRoute;
   FamilySchoolScheduleRoute: typeof FamilySchoolScheduleRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
+  FoundationFinanceFinanceRoute: typeof FoundationFinanceFinanceRoute;
+  FoundationFinanceSavingsRoute: typeof FoundationFinanceSavingsRoute;
+  FoundationOrgInstitutionsRoute: typeof FoundationOrgInstitutionsRoute;
   InstitutionHoursRoute: typeof InstitutionHoursRoute;
   InstitutionPeriodsRoute: typeof InstitutionPeriodsRoute;
   InstitutionProfileRoute: typeof InstitutionProfileRoute;
@@ -1644,6 +1699,13 @@ declare module "@tanstack/react-router" {
       path: "/accounting/statements";
       fullPath: "/accounting/statements";
       preLoaderRoute: typeof AccountingStatementsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/accounting/transfers": {
+      id: "/accounting/transfers";
+      path: "/accounting/transfers";
+      fullPath: "/accounting/transfers";
+      preLoaderRoute: typeof AccountingTransfersRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/administration/books": {
@@ -1959,6 +2021,27 @@ declare module "@tanstack/react-router" {
       path: "/finance/savings";
       fullPath: "/finance/savings";
       preLoaderRoute: typeof FinanceSavingsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-finance/finance": {
+      id: "/foundation-finance/finance";
+      path: "/foundation-finance/finance";
+      fullPath: "/foundation-finance/finance";
+      preLoaderRoute: typeof FoundationFinanceFinanceRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-finance/savings": {
+      id: "/foundation-finance/savings";
+      path: "/foundation-finance/savings";
+      fullPath: "/foundation-finance/savings";
+      preLoaderRoute: typeof FoundationFinanceSavingsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/foundation-org/institutions": {
+      id: "/foundation-org/institutions";
+      path: "/foundation-org/institutions";
+      fullPath: "/foundation-org/institutions";
+      preLoaderRoute: typeof FoundationOrgInstitutionsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/institution/hours": {
@@ -2359,6 +2442,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountingBudgetRoute: AccountingBudgetRoute,
   AccountingJournalRoute: AccountingJournalRoute,
   AccountingStatementsRoute: AccountingStatementsRoute,
+  AccountingTransfersRoute: AccountingTransfersRoute,
   AdministrationBooksRoute: AdministrationBooksRoute,
   AdministrationGraduationRoute: AdministrationGraduationRoute,
   AdministrationLettersRoute: AdministrationLettersRoute,
@@ -2404,6 +2488,9 @@ const rootRouteChildren: RootRouteChildren = {
   FamilySchoolReportCardRoute: FamilySchoolReportCardRoute,
   FamilySchoolScheduleRoute: FamilySchoolScheduleRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
+  FoundationFinanceFinanceRoute: FoundationFinanceFinanceRoute,
+  FoundationFinanceSavingsRoute: FoundationFinanceSavingsRoute,
+  FoundationOrgInstitutionsRoute: FoundationOrgInstitutionsRoute,
   InstitutionHoursRoute: InstitutionHoursRoute,
   InstitutionPeriodsRoute: InstitutionPeriodsRoute,
   InstitutionProfileRoute: InstitutionProfileRoute,

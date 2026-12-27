@@ -128,6 +128,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "academic.teaching.update",
             "academic.timetable.update",
             "academic.journal.update",
+            "accounting.book.update",
+            "accounting.entry.create",
             "roster.rollover.create",
             "roster.rollover.rollback",
             "audit.sensitive_read.read",
@@ -301,6 +303,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
       const persona = activeDemoPersona();
       return {
         foundation: data.foundation,
+        foundationId: "demo-foundation",
         units: data.units.map((u) => ({
           id: u.id,
           name: u.name,
@@ -344,6 +347,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "affairs.counselling", enabled: true },
           { key: "administration.office", enabled: true },
           { key: "accounting.books", enabled: true },
+          { key: "consolidation.foundation", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };
