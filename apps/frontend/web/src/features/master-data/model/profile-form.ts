@@ -8,6 +8,7 @@ import {
 import { m } from "@cendekia/i18n/messages";
 
 import { FormError } from "~/api/errors";
+import { phoneNumber } from "~/lib/phone";
 
 export type ProfileAccess = Record<
   "read" | "edit" | "upload" | "officials" | "create" | "correct" | "cancel" | "staff",
@@ -20,7 +21,7 @@ export function field(form: FormData, key: string) {
 }
 export function normalPhone(raw: string) {
   if (!raw) return null;
-  const phone = raw.replace(/[\s().-]/g, "").replace(/^(\+62|62|0)/, "+62");
+  const phone = phoneNumber(raw);
   if (!/^\+62[1-9]\d{7,11}$/.test(phone)) throw new FormError(m.school_phone_invalid());
   return phone;
 }

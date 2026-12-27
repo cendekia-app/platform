@@ -45,7 +45,12 @@ const mask = (name: string) =>
     .map((word) => word.charAt(0) + "*".repeat(word.length - 1))
     .join(" ");
 
-function open(unit: Unit, person: Person, first: FirstLink): GuardianLink {
+function open(
+  unit: Unit,
+  person: Person,
+  first: FirstLink,
+  authority: Partial<GuardianLink> = { authorityStatus: "unverified" },
+): GuardianLink {
   if (first.isPrimary) demote(unit, first.studentId);
   const row: GuardianLink = {
     id: crypto.randomUUID(),
@@ -55,9 +60,7 @@ function open(unit: Unit, person: Person, first: FirstLink): GuardianLink {
     relationship: first.relationship,
     isPrimary: first.isPrimary,
     startedAt: new Date().toISOString(),
-    // Proof of authority is checked outside the demo; without it no consent could be recorded.
-    authorityId: "demo-authority",
-    authorityStatus: "verified",
+    ...authority,
     version: 1,
   };
   if (!unit.people.includes(person)) unit.people.push(person);
@@ -88,6 +91,12 @@ function family(request: Request): Unit {
           version: 1,
         },
         { studentId: student.id, relationship: "mother", isPrimary: true },
+        {
+          authorityId: "demo-authority",
+          authorityStatus: "verified",
+          authorityDocument: "family_card",
+          authorityCheckedAt: "2026-07-13T02:00:00Z",
+        },
       );
   }
   return unit;
@@ -119,7 +128,9 @@ const visible = (request: Request) =>
 export const demoGuardianHandlers = [
   http.get(path, ({ request }) => {
     const q = new URL(request.url).searchParams.get("q")?.toLowerCase() ?? "";
+    const unchecked = new URL(request.url).searchParams.get("authority") === "unverified";
     const items = visible(request)
+      .filter((row) => !unchecked || row.links.some((link) => link.authorityStatus !== "verified"))
       .filter((row) => row.fullName.toLowerCase().startsWith(q))
       .map(({ id, fullName, linkedStudentCount, pinStatus, version }) => ({
         id,
@@ -209,8 +220,10 @@ export const demoGuardianHandlers = [
   }),
   http.get("*/api/v1/people/students/:id/guardians", ({ request, params }) => {
     const ended = new URL(request.url).searchParams.get("includeEnded") === "true";
+    const name = directory(request).find((row) => row.id === params.id)?.fullName;
     const items = family(request)
       .links.filter((row) => row.studentId === params.id && (ended || !row.endedAt))
+      .map((row) => Object.assign(row, { studentName: name }))
       .toSorted((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
     return HttpResponse.json({ items });
   }),
@@ -242,7 +255,23 @@ export const demoGuardianHandlers = [
     if (!row) return problem("not-found", 404);
     if (row.endedAt) return problem("link-ended", 409);
     if (stale(request, row.version)) return problem("version-conflict", 412);
-    const { relationship, isPrimary } = (await request.json()) as UpdateGuardianLinkRequest;
+    const { relationship, isPrimary, authority, revokeAuthority } =
+      (await request.json()) as UpdateGuardianLinkRequest;
+    if (authority)
+      Object.assign(row, {
+        authorityId: crypto.randomUUID(),
+        authorityStatus: "verified",
+        authorityDocument: authority.document,
+        authorityCheckedAt: new Date().toISOString(),
+        authorityUntil: authority.validUntil ?? undefined,
+      });
+    if (revokeAuthority)
+      Object.assign(row, {
+        authorityStatus: "revoked",
+        authorityDocument: undefined,
+        authorityCheckedAt: undefined,
+        authorityUntil: undefined,
+      });
     if (isPrimary && !row.isPrimary) demote(here, row.studentId);
     Object.assign(row, {
       relationship: relationship ?? row.relationship,

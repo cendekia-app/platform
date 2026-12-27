@@ -136,3 +136,19 @@ type EvidenceRegistry interface {
 type ImportTeachers interface {
 	ImportTeacher(context.Context, pgx.Tx, string) (value.ID, error)
 }
+
+// Applicant is a child admission accepted, with the guardian who registered them (0024).
+type Applicant = application.Applicant
+
+// AdmissionRefusal is why people made no student of an applicant.
+type AdmissionRefusal = application.AdmissionRefusal
+
+// Admissions serves the admission module (0024).
+type Admissions interface {
+	// Admit makes a student with one primary guardian link in tx, under the rules of an ordinary new student. A refusal
+	// leaves tx as it was.
+	Admit(ctx context.Context, tx pgx.Tx, a Applicant) (StudentID, *AdmissionRefusal, error)
+	// SealText encrypts one short text for a record of the scoped unit. purpose and record are bound to it.
+	SealText(ctx context.Context, purpose string, record value.ID, plain string) (ciphertext []byte, version int16, err error)
+	OpenText(ctx context.Context, purpose string, record value.ID, ciphertext []byte, version int16) (string, error)
+}

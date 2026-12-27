@@ -6,7 +6,7 @@ export const SCHOOL_BLOCKS = {
   billing: { module: "finance", part: "fees", route: "/billing/receivables" },
   reportCards: { module: "grading", route: "/assessment/report-cards" },
   staff: { module: "hr", route: "/hris/leave" },
-  admissions: { module: "admission", route: "/admissions/applicants" },
+  admissions: { module: "admission", route: "/admissions/waves" },
   savings: { module: "finance", part: "savings", route: "/dashboards/savings" },
   bos: { module: "quality", route: "/quality/bku" },
 } as const satisfies Record<string, BlockModule & { route: string }>;

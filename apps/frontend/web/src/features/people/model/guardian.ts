@@ -14,6 +14,8 @@ import {
 } from "@cendekia/contracts/people";
 import { m } from "@cendekia/i18n/messages";
 
+import { phoneNumber } from "~/lib/phone";
+
 import { studentProblem } from "./student-status";
 
 export type GuardianAccess = {
@@ -44,10 +46,6 @@ export const pinLabel: Record<GuardianSummary["pinStatus"], () => string> = {
   locked: m.family_pin_locked,
 };
 export const pinTone = { not_set: "neutral", active: "success", locked: "warning" } as const;
-
-/** "0812-3456-7890" and "62 812 3456 7890" both become "+6281234567890". */
-export const phoneNumber = (typed: string) =>
-  typed.replace(/[\s().-]/g, "").replace(/^(\+62|62|0)/, "+62");
 
 export function contact(data?: Guardian, known: Partial<Record<"nik" | "phone", string>> = {}) {
   return {

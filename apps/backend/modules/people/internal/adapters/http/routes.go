@@ -77,6 +77,7 @@ type declineTransferInput struct {
 type listGuardiansInput struct {
 	server.PageParams
 	SearchQuery
+	Authority string `query:"authority" enum:"unverified" doc:"Only guardians whose authority over an active student still has to be checked. Authorised operators only."`
 }
 
 type guardianResponseHeaders struct{ response huma.Context }

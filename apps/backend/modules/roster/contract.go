@@ -114,3 +114,16 @@ type RolloverCohort struct {
 type RolloverChecker interface {
 	CheckRollover(ctx context.Context, tx pgx.Tx, cohort RolloverCohort) ([]RolloverCheck, error)
 }
+
+// IntakeYear is a school year and one of its grade levels as admission needs them (0024).
+type IntakeYear struct {
+	Name       string
+	Ended      bool
+	GradeName  string
+	FirstGrade bool // the lowest grade level the unit teaches
+}
+
+type IntakeYears interface {
+	// IntakeYear returns ErrNotFound for a year or grade level outside the unit, or one that is archived.
+	IntakeYear(ctx context.Context, year SchoolYearID, grade GradeLevelID, today value.Date) (IntakeYear, error)
+}
