@@ -15,7 +15,39 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/domain"
 )
 
-type handler struct{ store application.Administration }
+// Names maps staff to their full names, leaving out those the scoped unit may not see.
+type Names func(context.Context, []value.ID) (map[value.ID]string, error)
+
+type handler struct {
+	store application.Administration
+	names Names
+}
+
+// name fills in who each member is; an account without a staff record has no name.
+func (h handler) name(ctx context.Context, members []Membership) error {
+	var staff []value.ID
+	for _, m := range members {
+		if m.StaffID != nil {
+			staff = append(staff, *m.StaffID)
+		}
+	}
+	if len(staff) == 0 || h.names == nil {
+		return nil
+	}
+	names, err := h.names(ctx, staff)
+	if err != nil {
+		return err
+	}
+	for i, m := range members {
+		if m.StaffID == nil {
+			continue
+		}
+		if name, ok := names[*m.StaffID]; ok {
+			members[i].DisplayName = &name
+		}
+	}
+	return nil
+}
 
 func problem(err error) error {
 	if err == nil {
@@ -125,7 +157,13 @@ func (h handler) listMemberships(ctx context.Context, i *listMembershipsInput) (
 		return nil, problem(err)
 	}
 	items, next, err := page(rows, i.PageParams, func(m Membership) value.ID { return m.AccountID })
-	return &result[MembershipPage]{Body: MembershipPage{Items: items, NextCursor: next}}, err
+	if err != nil {
+		return nil, err
+	}
+	if err := h.name(ctx, items); err != nil {
+		return nil, problem(err)
+	}
+	return &result[MembershipPage]{Body: MembershipPage{Items: items, NextCursor: next}}, nil
 }
 
 func (h handler) getMembership(ctx context.Context, i *AccountPath) (*result[Membership], error) {
@@ -138,6 +176,9 @@ func (h handler) getMembership(ctx context.Context, i *AccountPath) (*result[Mem
 	}
 	if len(rows) == 0 {
 		return nil, problem(application.Missing)
+	}
+	if err := h.name(ctx, rows[:1]); err != nil {
+		return nil, problem(err)
 	}
 	return &result[Membership]{Body: rows[0]}, nil
 }

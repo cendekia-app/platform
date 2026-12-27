@@ -7,12 +7,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader, updatedAt } from "@cendekia/ui/components/page";
 import { WarningIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
 import { refusalOf } from "~/api/errors";
-import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 import { FeatureBoundary } from "~/components/states/feature-boundary";
 import { NotFoundScreen } from "~/components/states/not-found-screen";
 import { useActiveUnit, useClassScope } from "~/hooks";

@@ -5,8 +5,11 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
+import { DataList, NameCell, type DataColumn } from "@cendekia/ui/components/data-list";
 import { DetailHeader, FactGrid } from "@cendekia/ui/components/detail-header";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Block } from "@cendekia/ui/components/page";
 import {
   Sheet,
   SheetBody,
@@ -20,10 +23,6 @@ import { Tag } from "@cendekia/ui/components/tag";
 import { ReceiptIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-
-import { DataList, NameCell, type DataColumn } from "~/components/common/data-list";
-import { Block } from "~/components/page/page";
-import { ErrorState } from "~/components/states/error-state";
 
 import { useMyReceipts } from "../hooks/use-live-desk";
 import { PrintButton } from "./deposit-receipt";

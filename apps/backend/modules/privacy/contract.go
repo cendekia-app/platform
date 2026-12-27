@@ -2,7 +2,12 @@ package privacy
 
 import (
 	"context"
+	"log/slog"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/cendekia-app/platform/apps/backend/modules/privacy/internal/adapters/postgres"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
@@ -23,4 +28,15 @@ type Service interface {
 	// HasConsent applies FR-020 in the ctx unit. purpose is a purpose code, e.g. "guardian_email". student and
 	// guardian take people.StudentID and people.GuardianID once 0007 declares them.
 	HasConsent(ctx context.Context, student, guardian value.ID, purpose string) (bool, error)
+}
+type RoleReferences interface {
+	ConsentRoles(ctx context.Context, foundation value.ID, on value.Date) (controller, processor value.ID, err error)
+}
+
+func PublishDue(ctx context.Context, pool *pgxpool.Pool, clock value.Clock) error {
+	return postgres.Due(ctx, pool, clock.Now())
+}
+
+func AlertNotices(ctx context.Context, pool *pgxpool.Pool, log *slog.Logger, clock value.Clock) error {
+	return postgres.Alerts(ctx, pool, log, clock.Now())
 }

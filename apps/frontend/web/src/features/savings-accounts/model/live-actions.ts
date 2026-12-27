@@ -40,12 +40,9 @@ export function sameSnapshot(a: SavingsAccount, b: SavingsAccount) {
   );
 }
 
-export function validPeriod(from: string, to: string) {
-  const days = (Date.parse(to) - Date.parse(from)) / 86400000;
-  return days >= 0 && days < 366;
-}
-
 export interface AccountCommands {
+  /** The first active students whose name or number matches, for opening an account. */
+  students(search: string, unit?: string): Promise<{ id: string; name: string; nis?: string }[]>;
   create(studentId: string, unit: string | undefined, key: string): Promise<string>;
   applyAction(
     account: SavingsAccount,

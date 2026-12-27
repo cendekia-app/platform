@@ -1387,7 +1387,7 @@ export const sections: readonly Section[] = [
         icon: ClipboardTextIcon,
         route: "/bookkeeping/weekly",
         permission: "finance.weekly_report",
-        lenses: ["kelola"],
+        lenses: ["pantau"],
       },
     ],
   },

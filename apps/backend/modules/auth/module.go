@@ -43,6 +43,9 @@ const Name = "auth"
 var migrations embed.FS
 
 // identityIn takes the Clerk adapter when the composition root provides one.
+// SessionKeys fetches the public keys of session tokens. Without one the module asks Clerk.
+type SessionKeys = http.SessionKeys
+
 type identityIn struct {
 	Staff   people.Service        `optional:"true"`
 	Org     org.Service           `optional:"true"`
@@ -67,9 +70,10 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 	fx.Provide(http.NewInvitationLimits, func() access.Accounts { return postgres.Accounts{} }),
 	fx.Provide(fx.Annotate(newDirectory, fx.As(new(Service)))),
 	fx.Provide(fx.Annotate(
-		func(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool, roles access.MFARequirements, clock value.Clock, limits *http.InvitationLimits) server.Middleware {
-			return limits.Middleware(cfg.ClerkSecretKey, log, application.NewSessions(postgres.Accounts{Pool: pool}, roles, clock))
+		func(cfg config.Config, log *slog.Logger, pool *pgxpool.Pool, roles access.MFARequirements, clock value.Clock, limits *http.InvitationLimits, keys http.SessionKeys) server.Middleware {
+			return limits.Middleware(cfg.ClerkSecretKey, log, application.NewSessions(postgres.Accounts{Pool: pool}, roles, clock), keys)
 		},
+		fx.ParamTags(``, ``, ``, ``, ``, ``, `optional:"true"`),
 		fx.ResultTags(`group:"api_middleware"`),
 	)),
 	fx.Provide(func(pool *pgxpool.Pool, clock value.Clock, cfg config.Config, in identityIn) *application.StaffInvitations {

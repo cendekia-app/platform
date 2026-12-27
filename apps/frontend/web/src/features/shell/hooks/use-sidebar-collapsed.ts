@@ -1,7 +1,6 @@
+import { readChoice, saveChoice } from "@cendekia/ui/lib/stored-choice";
 import { useHotkey } from "@tanstack/react-hotkeys";
 import { useCallback, useEffect, useMemo, useState } from "react";
-
-import { readChoice, saveChoice } from "../model/stored-choice";
 
 const storageKey = "cendekia-sidebar";
 

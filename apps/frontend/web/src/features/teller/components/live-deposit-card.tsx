@@ -2,11 +2,11 @@ import type { CollectiveDeposit } from "@cendekia/api-client/finance";
 import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { useCallback, useState } from "react";
 
 import { refusalOf } from "~/api/errors";
-import { ErrorState } from "~/components/states/error-state";
 
 import { useDeskStudents } from "../hooks/use-live-desk";
 import type { HeldKey } from "../model/submission-key";

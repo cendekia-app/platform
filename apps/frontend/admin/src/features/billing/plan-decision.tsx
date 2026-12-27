@@ -4,7 +4,8 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { termNames } from "@cendekia/ui/components/credit-wallet";
 
-import { readOptions, writeOptions } from "../activation/hooks/console-api";
+import { readOptions, writeOptions } from "~/lib/console-api";
+
 import { field, integer } from "./common";
 
 export function planDecision(data: FormData, plan?: Plan) {

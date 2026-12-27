@@ -9,6 +9,7 @@ import {
 import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import {
   Dialog,
   DialogBody,
@@ -20,10 +21,9 @@ import {
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
+import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-
-import { useFormCheck } from "~/hooks/use-form-check";
 
 import { changeStatus, transferUnits } from "../hooks/student-status-api";
 import {
@@ -110,13 +110,7 @@ export function StudentStatusDialog({ unit, student, kind, close }: Props) {
                 </Field>
               ) : (
                 <Field label={m.student_date()} error={errors.date}>
-                  <Input
-                    type="date"
-                    name="date"
-                    required
-                    min={student.statusSince}
-                    defaultValue={today}
-                  />
+                  <DatePicker name="date" required min={student.statusSince} defaultValue={today} />
                 </Field>
               )}
               {(kind === "transfer" || kind === "withdraw") && (

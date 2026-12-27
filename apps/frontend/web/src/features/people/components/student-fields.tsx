@@ -10,9 +10,11 @@ import {
 } from "@cendekia/contracts/people";
 import { m } from "@cendekia/i18n/messages";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
+import { DateInput } from "@cendekia/ui/components/date-input";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Textarea } from "@cendekia/ui/components/textarea";
+import { isDate, longDate } from "@cendekia/ui/lib/calendar";
 import type { ReactNode } from "react";
 
 import type { Fields, Problems } from "../model/student-form";
@@ -30,7 +32,7 @@ export function StudentFields({ fields, change, errors, editing }: Props) {
     label: string,
     options: { max?: number; numeric?: boolean; hint?: string; wide?: boolean } = {},
   ) {
-    const required = ["fullName", "birthDate", "originSchoolName"].includes(key);
+    const required = ["fullName", "originSchoolName"].includes(key);
     return (
       <Field
         label={label}
@@ -40,7 +42,6 @@ export function StudentFields({ fields, change, errors, editing }: Props) {
         className={options.wide ? "sm:col-span-2" : undefined}
       >
         <Input
-          type={key === "birthDate" ? "date" : "text"}
           inputMode={options.numeric ? "numeric" : undefined}
           required={required}
           maxLength={options.max}
@@ -78,7 +79,17 @@ export function StudentFields({ fields, change, errors, editing }: Props) {
           ["male", m.staff_male()],
         ])}
         {input("birthPlace", m.pupil_birthplace(), { max: createStudentBodyBirthPlaceMax })}
-        {input("birthDate", m.pupil_birthday())}
+        <Field
+          label={m.pupil_birthday()}
+          hint={isDate(fields.birthDate) ? longDate(fields.birthDate) : m.date_input_hint()}
+          error={errors.birthDate}
+        >
+          <DateInput
+            required
+            value={fields.birthDate}
+            onChange={(value) => change("birthDate", value)}
+          />
+        </Field>
         <Field label={m.pupil_address()} optional className="sm:col-span-2">
           <Textarea
             maxLength={createStudentBodyAddressMax}

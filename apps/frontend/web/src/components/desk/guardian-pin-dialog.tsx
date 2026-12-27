@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@cendekia/ui/components/dialog";
+import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Field } from "@cendekia/ui/components/field";
 import { PinLocked, PinSummary } from "@cendekia/ui/components/pin-dialog";
 import { PIN_LENGTH } from "@cendekia/ui/components/pin-input";
@@ -20,7 +21,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { PinForget, PinKeypad } from "~/components/flow/pin-keypad";
-import { ErrorState } from "~/components/states/error-state";
 import { asTimeZone, pinLockedText, unitZoneQuery } from "~/lib/pin-lock";
 
 import { deskCopy } from "./desk-copy";

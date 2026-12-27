@@ -39,7 +39,7 @@ it("renders no placeholder figures while waiting or without an agreement", async
   expect(screen.getByLabelText("Memuat data")).toBeInTheDocument();
   expect(screen.queryByText(/0/)).toBeNull();
   expect(await screen.findByText(/Belum ada langganan aktif/)).toBeInTheDocument();
-  expect(screen.queryByRole("meter")).toBeNull();
+  expect(screen.queryByRole("progressbar")).toBeNull();
 });
 it("distinguishes unavailable entitlement reads from no agreement", async () => {
   show(

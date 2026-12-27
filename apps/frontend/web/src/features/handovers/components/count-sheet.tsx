@@ -2,6 +2,7 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
+import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import {
@@ -156,22 +157,18 @@ export function ManualSheet({ close, add }: { close: () => void; add: (input: Ma
                 add({ code, teacher, amount, savers });
             }}
           >
-            <label>
-              {m.handover_code()}
+            <Field label={m.handover_code()}>
               <Input name="code" required pattern=".*\S.*" maxLength={20} />
-            </label>
-            <label>
-              {m.handover_name()}
+            </Field>
+            <Field label={m.handover_name()}>
               <Input name="teacher" required pattern=".*\S.*" maxLength={60} />
-            </label>
-            <label>
-              {m.handover_cash()}
+            </Field>
+            <Field label={m.handover_cash()}>
               <RupiahInput required value={amount} onValueChange={setAmount} />
-            </label>
-            <label>
-              {m.handover_number()}
-              <Input required name="savers" type="number" min={1} max={amount || undefined} />
-            </label>
+            </Field>
+            <Field label={m.handover_number()}>
+              <Input required name="savers" inputMode="numeric" pattern="[1-9][0-9]*" />
+            </Field>
             <Button type="submit" variant="primary" disabled={!amount}>
               {m.handover_add()}
             </Button>

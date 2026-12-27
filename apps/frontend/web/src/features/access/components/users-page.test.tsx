@@ -57,12 +57,21 @@ function setup(overrides: Partial<Spies> = {}, props = { canWrite: true }) {
 const rejecting = <K extends keyof AccessRepository>(error: unknown) =>
   vi.fn<AccessRepository[K]>().mockRejectedValue(error);
 
-const rowOf = async (name: string) => within((await screen.findByText(name)).closest("tr")!);
+const rowOf = async (name: string) =>
+  within((await screen.findByText(name, { ignore: ".sr-only" })).closest("li")!);
+const openMenu = async (name: string) =>
+  fireEvent.keyDown(await screen.findByRole("button", { name: `Atur akses ${name}` }), {
+    key: "Enter",
+  });
+const choose = async (name: string, action: string) => {
+  await openMenu(name);
+  fireEvent.click(await screen.findByRole("menuitem", { name: action }));
+};
 
 describe("UsersPage", () => {
   it("shows the role hierarchy, highest first", async () => {
     setup();
-    await screen.findByText("Siti Rahmawati");
+    await rowOf("Siti Rahmawati");
     const ranked = screen
       .getAllByRole("listitem")
       .map((item) => item.textContent ?? "")
@@ -81,22 +90,26 @@ describe("UsersPage", () => {
     expect(own.queryByRole("button")).toBeNull();
     const board = await rowOf("Alya Kusuma");
     expect(board.getByText("Hanya lihat", { selector: "span" })).toBeVisible();
-    expect(board.queryByRole("button", { name: /Ubah peran/ })).toBeNull();
-    const other = await rowOf("Siti Rahmawati");
-    expect(other.getByRole("button", { name: "Ubah peran Siti Rahmawati" })).toBeVisible();
-    expect(other.getByRole("button", { name: "Cabut akses Siti Rahmawati" })).toBeVisible();
+    expect(board.getByRole("button")).toBeVisible();
+    await openMenu("Alya Kusuma");
+    expect(await screen.findByRole("menuitem", { name: "Cabut akses" })).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: "Ubah peran" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await openMenu("Siti Rahmawati");
+    expect(await screen.findByRole("menuitem", { name: "Ubah peran" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "Cabut akses" })).toBeVisible();
   });
 
   it("hides every action without the write permission", async () => {
     setup({}, { canWrite: false });
-    await screen.findByText("Siti Rahmawati");
-    expect(screen.queryByRole("button", { name: /Ubah peran|Cabut akses/ })).toBeNull();
-    expect(screen.queryByRole("columnheader", { name: "Tindakan" })).toBeNull();
+    await rowOf("Siti Rahmawati");
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("offers a principal the principal role and sends the member's version", async () => {
     const access = setup();
-    fireEvent.click((await rowOf("Siti Rahmawati")).getByRole("button", { name: /Ubah peran/ }));
+    await choose("Siti Rahmawati", "Ubah peran");
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByRole("checkbox", { name: /Kepala sekolah/ })).toBeVisible();
     fireEvent.click(within(sheet).getByRole("checkbox", { name: /Teller|Petugas kas/ }));
@@ -123,7 +136,7 @@ describe("UsersPage", () => {
     ["version-conflict", 412, "Akses ini baru saja diubah orang lain", "Daftar sudah dimuat ulang"],
   ])("tells a %s refusal in the sheet", async (code, status, title, hint) => {
     setup({ changeRoles: rejecting<"changeRoles">(problem(status, "x", code)) });
-    fireEvent.click((await rowOf("Siti Rahmawati")).getByRole("button", { name: /Ubah peran/ }));
+    await choose("Siti Rahmawati", "Ubah peran");
     const sheet = await screen.findByRole("dialog");
     fireEvent.click(within(sheet).getByRole("checkbox", { name: /Teller|Petugas kas/ }));
     fireEvent.click(within(sheet).getByRole("button", { name: "Simpan peran" }));
@@ -136,7 +149,7 @@ describe("UsersPage", () => {
     const access = setup({
       revoke: rejecting<"revoke">(problem(422, "x", "last-operator")),
     });
-    fireEvent.click((await rowOf("Dewi Lestari")).getByRole("button", { name: /Cabut akses/ }));
+    await choose("Dewi Lestari", "Cabut akses");
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Cabut akses" }));
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(

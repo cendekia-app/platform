@@ -3,15 +3,15 @@ import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
+import { DataList } from "@cendekia/ui/components/data-list";
 import { Field } from "@cendekia/ui/components/field";
+import { Block } from "@cendekia/ui/components/page";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { ArrowsRightLeftIcon, MinusIcon, PlusIcon } from "@heroicons/react/20/solid";
 import { BanknotesIcon, ClockIcon, ScaleIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 
-import { DataList } from "~/components/common/data-list";
 import { Money } from "~/components/dashboard/money";
-import { Block } from "~/components/page/page";
 
 import { useDesk, type Session } from "../hooks/use-desk";
 import { counted, notes, totals, type Counts } from "../model/teller-repository";

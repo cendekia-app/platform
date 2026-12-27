@@ -2,16 +2,16 @@ import type { StudentStatus, StudentSummary } from "@cendekia/api-client/people"
 import { m } from "@cendekia/i18n/messages";
 import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
+import { DataList, NameCell, type DataColumn } from "@cendekia/ui/components/data-list";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
 import { PlusIcon } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { DataList, NameCell, type DataColumn } from "~/components/common/data-list";
 import { DirectoryCard } from "~/components/directory/directory-card";
 import { usePrivateList } from "~/components/directory/use-private-list";
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
 
 import { students } from "../hooks/student-api";

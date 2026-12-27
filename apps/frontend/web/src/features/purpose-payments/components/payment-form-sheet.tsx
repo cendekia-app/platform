@@ -2,6 +2,7 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
@@ -23,7 +24,6 @@ import { toast } from "sonner";
 
 import { DiscardDialog } from "~/components/desk/discard-dialog";
 import { CashWriteState } from "~/components/states/cash-write-state";
-import { ErrorState } from "~/components/states/error-state";
 import { useCashWrite } from "~/hooks/use-cash-write";
 import { useRepositories } from "~/providers/repositories";
 

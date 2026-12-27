@@ -12,12 +12,11 @@ import {
 import { Field } from "@cendekia/ui/components/field";
 import { ImagePicker } from "@cendekia/ui/components/image-picker";
 import { Input } from "@cendekia/ui/components/input";
+import { Page, PageHeader } from "@cendekia/ui/components/page";
 import { Tag } from "@cendekia/ui/components/tag";
 import { BriefcaseIcon, UserCircleIcon, CheckIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import { toast } from "sonner";
-
-import { Page, PageHeader } from "~/components/page/page";
 
 import type { AccountRepository, Snapshot } from "../model/account-repository";
 import { SettingsCard, SettingsSplit } from "./settings";

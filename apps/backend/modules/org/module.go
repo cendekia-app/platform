@@ -94,13 +94,39 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 						return fmt.Errorf("encode appointment event: %w", err)
 					}
 					return event.Publish(ctx, tx, Name, event.Event{ID: value.NewID(), Name: OfficialAppointed, UnitID: unit, OccurredAt: d.Clock.Now(), Payload: data})
-				}})
+				}}, structure(d, in.Structure))
 			},
 		}
 	}),
 	app.ProvideOutbox(Name),
 	app.ProvideMigrations(Name, migrations),
 )
+
+// structure is nil without an auditor: a console write that cannot be audited is not offered.
+func structure(d *postgres.Directory, auditor StructureAuditor) http.StructureStore {
+	if auditor == nil {
+		return nil
+	}
+	publish := func(ctx context.Context, tx pgx.Tx, name string, unit value.ID, payload any) error {
+		data, err := json.Marshal(payload)
+		if err != nil {
+			return fmt.Errorf("encode %s: %w", name, err)
+		}
+		return event.Publish(ctx, tx, Name, event.Event{ID: value.NewID(), Name: name, UnitID: unit, OccurredAt: d.Clock.Now(), Payload: data})
+	}
+	return postgres.Structure{
+		Pool: d.ConsolePool(), Clock: d.Clock, Audit: auditor,
+		Created: func(ctx context.Context, tx pgx.Tx, u domain.Summary) error {
+			return publish(ctx, tx, UnitCreated, u.ID, UnitCreatedV1{UnitID: u.ID, InstitutionID: u.InstitutionID, FoundationID: u.FoundationID, Level: u.Level})
+		},
+		Moved: func(ctx context.Context, tx pgx.Tx, u domain.Summary, from value.ID) error {
+			return publish(ctx, tx, UnitMoved, u.ID, UnitMovedV1{UnitID: u.ID, FromInstitutionID: from, ToInstitutionID: u.InstitutionID, FoundationID: u.FoundationID})
+		},
+		Changed: func(ctx context.Context, tx pgx.Tx, unit value.ID, fields []string) error {
+			return publish(ctx, tx, UnitIdentityChanged, unit, UnitIdentityChangedV1{UnitID: unit, ChangedFields: fields})
+		},
+	}
+}
 
 type consoleService struct{ app *application.Console }
 
@@ -247,6 +273,7 @@ type accessIn struct {
 	Logos        LogoStore          `optional:"true"`
 	ProfileAudit ProfileAuditor     `optional:"true"`
 	Audit        OfficialAuditor    `optional:"true"`
+	Structure    StructureAuditor   `optional:"true"`
 	Verify       OfficialVerifier   `optional:"true"`
 	Roles        access.Service     `optional:"true"`
 }

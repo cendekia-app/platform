@@ -2,7 +2,6 @@ package domain
 
 import (
 	"errors"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -21,11 +20,10 @@ var (
 	ErrTicketMissing    = errors.New("ticket missing")
 	ErrTicketUnit       = errors.New("invalid ticket unit")
 	ErrTicketKey        = errors.New("ticket key reused")
-	contact             = regexp.MustCompile(`(?i)[^\s@]+@[^\s@]+|(?:\+?62|0)[ .()\-]*[2-9](?:[ .()\-]*[0-9]){6,}|[0-9](?:[ .()\-]*[0-9]){9,}`)
 )
 
 func CheckSupportText(s string) error {
-	if contact.MatchString(s) {
+	if value.HasContactOrID(s) {
 		return ErrPersonalData
 	}
 	if utf8.RuneCountInString(strings.TrimSpace(s)) < 5 || utf8.RuneCountInString(s) > 500 {

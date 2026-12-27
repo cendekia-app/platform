@@ -2,6 +2,7 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
+import { ErrorState } from "@cendekia/ui/components/error-state";
 import {
   Sheet,
   SheetBody,
@@ -18,7 +19,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { DiscardDialog } from "~/components/desk/discard-dialog";
-import { ErrorState } from "~/components/states/error-state";
 
 import {
   canCorrect as correctable,

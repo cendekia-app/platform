@@ -1,8 +1,8 @@
 import { m } from "@cendekia/i18n/messages";
+import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { useEffect, type ReactNode } from "react";
 
-import { ErrorState } from "~/components/states/error-state";
 import { NotFoundScreen } from "~/components/states/not-found-screen";
 
 import { useCurrentRoute } from "../hooks/use-current-route";

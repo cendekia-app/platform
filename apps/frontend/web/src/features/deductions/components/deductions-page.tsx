@@ -1,11 +1,11 @@
 import { m } from "@cendekia/i18n/messages";
 import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { PlusIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 
 import { LiveDeskBoard } from "~/components/desk/live-desk-board";
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
 import { useRepositories } from "~/providers/repositories";
 

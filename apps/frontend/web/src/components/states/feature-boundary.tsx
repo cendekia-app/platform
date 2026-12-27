@@ -1,8 +1,7 @@
+import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 import { reporter } from "~/lib/reporter";
-
-import { ErrorState } from "./error-state";
 
 type State = { failed: boolean };
 

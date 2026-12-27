@@ -1,4 +1,6 @@
 import { configureApi } from "@cendekia/api-client";
+import { readChoice, saveChoice } from "@cendekia/ui/lib/stored-choice";
+import { useTheme } from "@cendekia/ui/lib/use-theme";
 import {
   onlineManager,
   type RefetchOptions,
@@ -28,11 +30,9 @@ import { homeGroups, isFamilyOnly } from "../model/home-navigation";
 import { type LockReason, lockedSystems } from "../model/locked-systems";
 import { type NavigationContext, navigationFor } from "../model/navigation";
 import type { Notice } from "../model/shell-repository";
-import { readChoice, saveChoice } from "../model/stored-choice";
 import { heldByUnit } from "../model/unit-queries";
 import { scopeOf, unitOf } from "../model/workspace-scope";
 import { useSidebarCollapsed } from "./use-sidebar-collapsed";
-import { useTheme } from "./use-theme";
 import { useWorkspaceSwitch } from "./use-workspace-switch";
 
 /** Every query the shell owns; invalidating it reloads the workspace and the navigation. */

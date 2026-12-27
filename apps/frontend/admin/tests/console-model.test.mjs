@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createServer } from "vite";
+
+async function load(t, path) {
+  const vite = await createServer({
+    server: { middlewareMode: true, hmr: false },
+    appType: "custom",
+  });
+  t.after(() => vite.close());
+  return vite.ssrLoadModule(path);
+}
+
+test("an agreement counts through its last day and warns 60 days before it", async (t) => {
+  const { agreementState, currentAgreement } = await load(t, "/src/lib/agreement-state.ts");
+  const agreement = { startsOn: "2026-01-01", endsOn: "2026-12-31" };
+  assert.equal(agreementState(agreement, "2025-12-31"), "upcoming");
+  assert.equal(agreementState(agreement, "2026-11-01"), "ending");
+  assert.equal(agreementState(agreement, "2026-10-31"), "active");
+  assert.equal(agreementState(agreement, "2026-12-31"), "ending");
+  assert.equal(agreementState(agreement, "2027-01-01"), "ended");
+  const next = { startsOn: "2027-01-01", endsOn: "2027-12-31" };
+  assert.equal(currentAgreement([next, agreement], "2026-12-24"), agreement);
+  assert.equal(currentAgreement([next, agreement], "2027-01-01"), next);
+  assert.equal(currentAgreement([], "2027-01-01"), undefined);
+});
+
+const run = (id, unitId, startedAt, status) => ({ id, unitId, startedAt, status });
+
+test("the worklist drops what is settled and keeps the most serious first", async (t) => {
+  const { worklist } = await load(t, "/src/features/overview/model/worklist.ts");
+  const tasks = worklist(
+    {
+      breaks: [{ id: "b", unitId: "u", detectedAt: "2026-12-20", resolved: true }],
+      incidents: [
+        {
+          foundationId: "f",
+          notices: [
+            { id: "sent", status: "sent", dueAt: "2026-12-01" },
+            { id: "due", status: "partial", dueAt: "2026-12-26" },
+          ],
+        },
+      ],
+      runs: [
+        run("old", "cleared", "2026-12-22", "difference"),
+        run("new", "cleared", "2026-12-23", "ok"),
+        run("bad", "u", "2026-12-23", "failed"),
+      ],
+      topUps: [],
+      tickets: [
+        { id: "late", foundationId: "f", status: "open", receivedAt: "2026-12-23" },
+        { id: "early", foundationId: "f", status: "open", receivedAt: "2026-12-21" },
+      ],
+      agreements: [
+        { id: "renewed", foundationId: "f", startsOn: "2026-01-01", endsOn: "2026-12-31" },
+        { id: "next", foundationId: "f", startsOn: "2027-01-01", endsOn: "2027-12-31" },
+        { id: "alone", foundationId: "g", startsOn: "2026-01-01", endsOn: "2026-12-31" },
+      ],
+    },
+    "2026-12-24",
+  );
+  assert.deepEqual(
+    tasks.map((task) => task.id),
+    ["due", "bad", "early", "late", "alone"],
+  );
+});
+
+test("growth counts every record made by the end of each month, across a new year", async (t) => {
+  const { monthlyTotals } = await load(t, "/src/features/overview/model/growth.ts");
+  const points = monthlyTotals(
+    ["2026-11-30T23:00:00Z", "2026-12-31T10:00:00Z", "2027-01-02T10:00:00Z"],
+    "2027-01-15",
+    3,
+  );
+  assert.deepEqual(
+    points.map((point) => [point.month.toISOString().slice(0, 7), point.total]),
+    [
+      ["2026-11", 1],
+      ["2026-12", 2],
+      ["2027-01", 3],
+    ],
+  );
+});
+
+test("an added, changed or removed school number asks for a register check", async (t) => {
+  const { needsCheck } = await load(t, "/src/features/foundations/model/identifiers.ts");
+  const now = { npsn: "20100001", nsm: "121231740001" };
+  assert.deepEqual(needsCheck(now, now), []);
+  assert.deepEqual(needsCheck({ ...now, npsn: "20100002" }, now), ["npsn"]);
+  assert.deepEqual(needsCheck({ npsn: "", nsm: now.nsm }, now), ["npsn"]);
+  assert.deepEqual(needsCheck({ npsn: "20100001", nsm: "" }), ["npsn"]);
+});
+
+test("rupiah typed with thousand dots is read whole and a decimal is refused", async (t) => {
+  const { integer } = await load(t, "/src/features/billing/common.tsx");
+  const read = (value) => {
+    const form = new FormData();
+    form.set("amount", value);
+    return integer(form, "amount");
+  };
+  assert.equal(read("2.000.000"), 2_000_000);
+  assert.equal(read("-150.000"), -150_000);
+  assert.equal(read("2500"), 2500);
+  for (const wrong of ["2.5", "1234.567", "1.00", "1,5", ""]) assert.ok(Number.isNaN(read(wrong)));
+});

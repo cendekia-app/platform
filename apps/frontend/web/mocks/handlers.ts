@@ -2,6 +2,7 @@ import { getCendekiaFinanceAPIMock } from "@cendekia/api-client/finance/msw";
 import { getCendekiaOrganisationAPIMock } from "@cendekia/api-client/org/msw";
 import { getCendekiaRosterAPIMock } from "@cendekia/api-client/roster/msw";
 
+import { demoAuditHandlers } from "./demo/audit";
 import { demoRosterHandlers } from "./demo/class-groups";
 import { demoEnrolments } from "./demo/enrolments";
 import { demoGuardianHandlers } from "./demo/guardians";
@@ -11,6 +12,7 @@ import { demoStudentHandlers } from "./demo/students";
 
 /** Every module's generated request handlers, answering with the examples in its openapi.yaml; demo data goes first. */
 export const handlers = [
+  ...demoAuditHandlers,
   ...demoGuardianHandlers,
   ...demoStudentHandlers,
   ...demoProfileHandlers,

@@ -101,6 +101,8 @@ type MFARequirements interface {
 // RelationSource joins the account, staff and roster contracts at startup.
 type RelationSource interface {
 	StaffForAccounts(context.Context, []value.ID) (map[value.ID]value.ID, error)
+	// StaffNames maps staff to their full names; one the scoped unit may not see is left out.
+	StaffNames(context.Context, []value.ID) (map[value.ID]string, error)
 	StaffOf(context.Context, string) (value.ID, bool, error)
 	ClassGroupsLedBy(context.Context, value.ID, value.Date) ([]value.ID, error)
 	ClassGroupOf(context.Context, value.ID, value.Date) (value.ID, bool, error)

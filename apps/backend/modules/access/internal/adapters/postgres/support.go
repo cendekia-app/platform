@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/application"
@@ -110,10 +111,25 @@ func (r *Administration) CreateGrant(ctx context.Context, unit value.ID, g appli
  VALUES($1,$2,$3,$4,$5,$6,$7)`, out.ID, g.Kind, g.Access, g.Reason, now, out.ExpiresAt, actor); err != nil {
 				return fmt.Errorf("create grant: %w", err)
 			}
+			if err := announceGrant(ctx, tx, out); err != nil {
+				return err
+			}
 			return r.record(ctx, tx, action, out.ID, nil, nil)
 		})
 	})
 	return out, replay, err
+}
+
+// announceGrant tells other modules that support access began.
+func announceGrant(ctx context.Context, tx pgx.Tx, g domain.SupportGrant) error {
+	scope, _ := tenancy.From(ctx)
+	created, err := event.New(domain.SupportGrantCreated, scope.Unit, g.StartsAt, domain.SupportGrantCreatedV1{
+		SchemaVersion: 1, UnitID: scope.Unit, GrantID: g.ID, Kind: g.Kind, Access: g.Access, StartsAt: g.StartsAt, ExpiresAt: g.ExpiresAt,
+	})
+	if err != nil {
+		return err
+	}
+	return event.Publish(ctx, tx, "access", created)
 }
 
 func (r *Administration) staffed(ctx context.Context, tx pgx.Tx) (bool, error) {
@@ -151,6 +167,14 @@ func (r *Administration) RevokeGrant(ctx context.Context, id value.ID) (domain.S
 			out = g
 			out.Status = "revoked"
 			out.RevokedAt = &now
+			scope, _ := tenancy.From(ctx)
+			revoked, err := event.New(domain.SupportGrantRevoked, scope.Unit, now, domain.SupportGrantRevokedV1{SchemaVersion: 1, UnitID: scope.Unit, GrantID: id, RevokedAt: now})
+			if err != nil {
+				return err
+			}
+			if err := event.Publish(ctx, tx, "access", revoked); err != nil {
+				return err
+			}
 			return r.record(ctx, tx, "access.support_grant.revoke", id, nil, nil)
 		}
 		return application.Missing

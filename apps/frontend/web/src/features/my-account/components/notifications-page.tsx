@@ -1,12 +1,11 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { Page, PageHeader } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
 import { Switch } from "@cendekia/ui/components/switch";
 import { BellIcon, PaperAirplaneIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import { toast } from "sonner";
-
-import { Page, PageHeader } from "~/components/page/page";
 
 import type { AccountRepository } from "../model/account-repository";
 import { SettingsCard, SettingsSplit, SettingRow } from "./settings";

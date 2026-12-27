@@ -10,12 +10,23 @@ import {
   issueSavingsCard,
   unfreezeSavingsAccount,
 } from "@cendekia/api-client/finance";
+import { listStudents } from "@cendekia/api-client/people";
 
 import { sameSnapshot, type AccountCommands } from "../model/live-actions";
 
 const unitHeaders = (unit?: string): Record<string, string> => (unit ? { "X-Unit-ID": unit } : {});
+// The server refuses a print request that does not ask for a PDF.
+const pdfHeaders = (unit?: string) => ({ ...unitHeaders(unit), Accept: "application/pdf" });
 
 export const accountCommands: AccountCommands = {
+  async students(search, unit) {
+    const r = await listStudents(
+      { q: search, status: "active", limit: 8 },
+      { headers: unitHeaders(unit) },
+    );
+    if (r.status !== 200) throw new Error("Student list unavailable");
+    return r.data.items.map(({ id, fullName, nis }) => ({ id, name: fullName, nis }));
+  },
   async create(studentId, unit, key) {
     const r = await createSavingsAccount(
       { studentId },
@@ -30,12 +41,12 @@ export const accountCommands: AccountCommands = {
     return r.data;
   },
   async sheet(classGroupId, unit) {
-    const r = await getSavingsCardSheet({ classGroupId }, { headers: unitHeaders(unit) });
+    const r = await getSavingsCardSheet({ classGroupId }, { headers: pdfHeaders(unit) });
     if (r.status !== 200) throw new Error("Sheet unavailable");
     return r.data;
   },
   async passbook(id, from, to, unit) {
-    const r = await getSavingsPassbook(id, { from, to }, { headers: unitHeaders(unit) });
+    const r = await getSavingsPassbook(id, { from, to }, { headers: pdfHeaders(unit) });
     if (r.status !== 200) throw new Error("Passbook unavailable");
     return r.data;
   },

@@ -105,6 +105,14 @@ func (in relationInputs) StaffForAccounts(ctx context.Context, ids []value.ID) (
 	return result, nil
 }
 
+// StaffNames is empty when people is not in the application, as when the API is only described.
+func (in relationInputs) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error) {
+	if in.People == nil {
+		return nil, nil
+	}
+	return in.People.StaffNames(ctx, staff)
+}
+
 func (in relationInputs) eligible(ctx context.Context, scope tenancy.Scope, a auth.AccountInfo) (value.ID, bool, error) {
 	if a.Kind != auth.KindStaff || a.Status != auth.StatusActive || a.StaffID == nil || a.FoundationID == nil || *a.FoundationID != scope.Foundation {
 		return value.ID{}, false, nil

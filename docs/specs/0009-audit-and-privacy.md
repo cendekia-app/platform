@@ -76,7 +76,8 @@ Pilot data subject request or foundation breach notice passes its due time unsee
 ### Sensitive reads
 
 - FR-010: When an operation returns sensitive personal data (BR-002), the system shall record a read entry before the
-  response is sent: actor, role, unit, time, source, operation, purpose and up to 200 target IDs. (ST-08.2; was 0002/R13)
+  response is sent: actor, role, unit, time, source, operation, purpose and up to 200 target IDs. When several own roles allow the read together, the entry
+  names each of them. (ST-08.2; was 0002/R13)
 - FR-011: If the read entry cannot be recorded, then the system shall answer 503 `audit-unavailable` and return no data.
 
 ### Audit viewer
@@ -217,9 +218,9 @@ read operation is itself a sensitive read (BR-002).
 | `createConsentPurpose`       | `POST /console/foundations/{foundationId}/consent-purposes` | `privacy.purpose.manage`  | key         | 201     | `purpose-code-taken`                                                                                          | FR-018                 |
 | `deactivateConsentPurpose`   | `POST /console/consent-purposes/{purposeId}/deactivate`     | `privacy.purpose.manage`  | —           | 200     | `already-inactive`                                                                                            | FR-018                 |
 | `listIncidents`              | `GET /console/incidents`                                    | `privacy.incident.manage` | —           | 200     | —                                                                                                             | FR-027, UX-006         |
-| `createIncident`             | `POST /console/incidents`                                   | `privacy.incident.manage` | key         | 201     | `detected-in-future`                                                                                          | FR-027, BR-007         |
+| `createIncident`             | `POST /console/incidents`                                   | `privacy.incident.manage` | key         | 201     | `detected-in-future`, `idempotency-key-reused`                                                                | FR-027, BR-007         |
 | `updateIncident`             | `PATCH /console/incidents/{incidentId}`                     | `privacy.incident.manage` | If-Match    | 200     | `invalid-transition`                                                                                          | FR-027                 |
-| `createIncidentNotice`       | `POST /console/incidents/{incidentId}/notices`              | `privacy.incident.manage` | key         | 201     | —                                                                                                             | FR-029                 |
+| `createIncidentNotice`       | `POST /console/incidents/{incidentId}/notices`              | `privacy.incident.manage` | key         | 201     | `invalid-transition`                                                                                          | FR-029                 |
 | `markIncidentNoticeSent`     | `POST /console/incident-notices/{noticeId}/send`            | `privacy.incident.manage` | —           | 200     | `already-sent`                                                                                                | FR-028, FR-029, UX-006 |
 
 Roles: `privacy.notice.read` every school role; `privacy.consent.read`, `privacy.consent.record`,

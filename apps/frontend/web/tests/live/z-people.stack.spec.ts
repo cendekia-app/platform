@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+import { pickDate } from "../pick-date";
 import { asRole, school } from "./stack";
 
 const press = (scope: Page | Locator, name: string | RegExp) =>
@@ -60,7 +61,7 @@ for (const [width, group, name, teacher, nik] of [
     await expect(dialog.getByText("Wajib diisi.")).toHaveCount(2);
     await shot("tambah-pegawai-kurang");
     await pick(page, dialog, "Jabatan", "Guru");
-    await dialog.getByLabel("Tanggal mulai").fill("2026-07-01");
+    await pickDate(dialog, "Tanggal mulai", "2026-07-01");
     await press(dialog, "Simpan");
     await expect(page.getByRole("button", { name: new RegExp(`^${teacher}.*Guru`) })).toBeVisible();
 
@@ -89,7 +90,7 @@ for (const [width, group, name, teacher, nik] of [
     await shot("tambah-murid-kurang");
     await dialog.getByLabel("Nama lengkap").fill(name);
     await dialog.getByRole("radio", { name: "Perempuan" }).click();
-    await dialog.getByLabel("Tanggal lahir").fill("2016-05-04");
+    await dialog.getByLabel("Tanggal lahir").pressSequentially("04052016");
     await dialog.getByLabel(/^NIS\b/).fill(`N-${width}`);
     await dialog.getByLabel(/^NIK/).fill(nik);
     await shot("tambah-murid");

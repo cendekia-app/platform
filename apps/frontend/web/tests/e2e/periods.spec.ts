@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { pickDate } from "../pick-date";
 import { openSchoolHome } from "./workspace-helpers";
 
 for (const width of [360, 1280]) {
@@ -25,12 +26,18 @@ for (const width of [360, 1280]) {
     await expect(button("Arsipkan 6")).toBeFocused();
     await press("Tambah tahun ajaran");
     await page.getByLabel("Nama tahun ajaran").fill("2026/2027");
-    const dates = page.locator("input[type=date]");
-    await Promise.all(
-      ["2026-07-01", "2027-06-30", "2026-07-01", "2026-12-31", "2027-01-01", "2027-06-30"].map(
-        (date, i) => dates.nth(i).fill(date),
-      ),
-    );
+    const dates = page
+      .getByRole("dialog")
+      .getByRole("button", { name: /^Tanggal (mulai|selesai)$/ });
+    for (const [i, date] of [
+      "2026-07-01",
+      "2027-06-30",
+      "2026-07-01",
+      "2026-12-31",
+      "2027-01-01",
+      "2027-06-30",
+    ].entries())
+      await pickDate(page, dates.nth(i), date);
     await page.getByLabel("Nama tahun ajaran").fill("2026/2028");
     await press("Simpan");
     await expect(page.getByText(/Gunakan dua tahun berurutan/)).toBeVisible();
