@@ -1,5 +1,6 @@
 import { listStudents } from "@cendekia/api-client/people";
 import {
+  continueSemester,
   enrolStudent,
   listClassGroups,
   listEnrolments,
@@ -44,6 +45,14 @@ export const api = {
     await moveEnrolment(row.id, body, {
       headers: { "X-Unit-ID": unit, "If-Match": '"' + row.version + '"' },
     });
+  },
+  /** Carries everyone who finished semester 1 into the same class; returns how many were placed. */
+  async carryOver(unit: string, semester: string, key: string) {
+    const result = await continueSemester(semester, {
+      headers: { "X-Unit-ID": unit, "Idempotency-Key": key },
+    });
+    if (result.status !== 200) throw new Error("continueSemester");
+    return result.data.placed;
   },
   async create(unit: string, body: EnrolStudentRequest, key: string) {
     await enrolStudent(body, { headers: { "X-Unit-ID": unit, "Idempotency-Key": key } });

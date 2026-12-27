@@ -58,7 +58,7 @@ func problem(err error) error {
 	}
 	var f application.Failure
 	if !errors.As(err, &f) {
-		return app.Problem(503, "Layanan sedang sibuk, coba lagi sebentar", nil)
+		return app.Failure(503, "Layanan sedang sibuk, coba lagi sebentar", err)
 	}
 	return failureProblem(f)
 }

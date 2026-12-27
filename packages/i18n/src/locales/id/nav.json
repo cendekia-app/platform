@@ -233,7 +233,6 @@
   "nav_snbp_data": "Data SNBP",
   "nav_social_media": "Media Sosial",
   "nav_spending_limits": "Batas Jajan",
-  "nav_sponsors": "Penanggung Biaya",
   "nav_staff": "Pegawai",
   "nav_staff_meetings": "Rapat Dinas",
   "nav_staff_protection": "Perlindungan GTK",
@@ -279,5 +278,7 @@
   "nav_wellbeing": "Kesejahteraan",
   "nav_wellness": "Sehat",
   "nav_withdrawals": "Penarikan",
-  "nav_work": "Kerja"
+  "nav_work": "Kerja",
+  "nav_fee_contributions": "Sumbangan",
+  "nav_fee_cash": "Kas Biaya Sekolah"
 }

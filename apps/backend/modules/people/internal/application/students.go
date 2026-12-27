@@ -277,7 +277,6 @@ func (u *Students) Withdraw(ctx context.Context, id value.ID, effectiveOn value.
 }
 
 func (u *Students) changeStatus(ctx context.Context, id value.ID, version int32, change func(*domain.Student) (domain.StatusEntry, error)) (domain.Student, error) {
-	now := u.clock.Now()
 	var out domain.Student
 	err := u.store.Write(ctx, func(w StudentWriter) error {
 		s, err := w.Get(ctx, id)
@@ -287,34 +286,67 @@ func (u *Students) changeStatus(ctx context.Context, id value.ID, version int32,
 		if s.Version != version {
 			return domain.ErrVersionMismatch
 		}
-		previous, from := s.Version, s.Status
-		entry, err := change(&s)
-		if err != nil {
-			return err
-		}
-		if err := w.Update(ctx, s, previous, NIKChange{}); err != nil {
-			return err
-		}
-		entryID, err := w.AppendStatus(ctx, s.ID, entry)
-		if err != nil {
-			return err
-		}
-		e, err := u.events.StudentStatusChanged(ctx, s, entry, entryID, now)
-		if err != nil {
-			return err
-		}
-		if err := w.Publish(ctx, e); err != nil {
-			return err
-		}
-		out = s
-		return w.Audit(ctx, AuditEntry{Permission: PermStudentStatus, TargetID: s.ID, Changes: []domain.Change{
-			{Field: "status", Old: string(from), New: string(s.Status)},
-		}})
+		out, _, err = u.recordStatus(ctx, w, s, change)
+		return err
 	})
 	if err != nil {
 		return domain.Student{}, fmt.Errorf("change student status: %w", err)
 	}
 	return out, nil
+}
+
+// recordStatus stores one status change with its history entry, event and audit record.
+func (u *Students) recordStatus(ctx context.Context, w StudentWriter, s domain.Student, change func(*domain.Student) (domain.StatusEntry, error)) (domain.Student, value.ID, error) {
+	previous, from := s.Version, s.Status
+	entry, err := change(&s)
+	if err != nil {
+		return s, value.ID{}, err
+	}
+	if err := w.Update(ctx, s, previous, NIKChange{}); err != nil {
+		return s, value.ID{}, err
+	}
+	id, err := w.AppendStatus(ctx, s.ID, entry)
+	if err != nil {
+		return s, id, err
+	}
+	e, err := u.events.StudentStatusChanged(ctx, s, entry, id, u.clock.Now())
+	if err != nil {
+		return s, id, err
+	}
+	if err := w.Publish(ctx, e); err != nil {
+		return s, id, err
+	}
+	return s, id, w.Audit(ctx, AuditEntry{Permission: PermStudentStatus, TargetID: s.ID, Changes: []domain.Change{
+		{Field: "status", Old: string(from), New: string(s.Status)},
+	}})
+}
+
+// Graduation is one pupil's graduation decided by the school's year rollover (0028).
+type Graduation struct {
+	StudentID value.ID
+	On        value.Date
+}
+
+// RolloverStudent is the little a year rollover shows of a student.
+type RolloverStudent struct {
+	ID            value.ID
+	FullName, NIS string
+	Since         value.Date // the day the current status began
+}
+
+// GraduateIn records the graduations inside another module's transaction and returns their status entries in order.
+func (u *Students) GraduateIn(ctx context.Context, w StudentWriter, in []Graduation) ([]value.ID, error) {
+	entries := make([]value.ID, len(in))
+	for i, g := range in {
+		s, err := w.Get(ctx, g.StudentID)
+		if err != nil {
+			return nil, err
+		}
+		if _, entries[i], err = u.recordStatus(ctx, w, s, func(s *domain.Student) (domain.StatusEntry, error) { return s.Graduate(g.On) }); err != nil {
+			return nil, fmt.Errorf("graduate student: %w", err)
+		}
+	}
+	return entries, nil
 }
 
 // created lists a new student's recorded fields for the audit entry, with the

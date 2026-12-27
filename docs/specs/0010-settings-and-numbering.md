@@ -216,12 +216,19 @@ Use the unit's effective `finance.school_week` to start only after the unit conf
 | `communication.quiet_start`          | time_of_day | 18:00   | Inclusive                                                                         |
 | `communication.quiet_end`            | time_of_day | 07:00   | Exclusive, different from start                                                   |
 
+### Student number policy (for 0007)
+
+| Key                      | Type    | Default | Constraints   | Money | Owner spec    |
+| ------------------------ | ------- | ------- | ------------- | ----- | ------------- |
+| `people.nis_auto_number` | boolean | false   | true or false | no    | 0007 (FR-026) |
+
 ### Number series registry (Pilot)
 
 | Code                     | Document                                                                    | Default format            | Reset  | Owner spec |
 | ------------------------ | --------------------------------------------------------------------------- | ------------------------- | ------ | ---------- |
 | `finance.receipt`        | Every guardian receipt (deposit, deduction, withdrawal, correction, payout) | `KW/{YYYY}/{SEQ:6}`       | yearly | 0001       |
 | `finance.closing_report` | Daily closing report (berita acara)                                         | `BA/{ROM}/{YYYY}/{SEQ:4}` | yearly | 0012       |
+| `people.nis`             | Student number (NIS), used while `people.nis_auto_number` is on             | `{YYYY}-{SEQ:4}`          | yearly | 0007       |
 
 A unit's series row is created with these defaults the first time it is read or used.
 

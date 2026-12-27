@@ -89,16 +89,16 @@ func (f *feeTx) billingTerm(p planRecord, y a.FeeYear, in a.FeeBillSelection, ea
 	if early && p.Kind != "spp" && len(p.Schedule.Installments) == 0 {
 		return t, a.FeeError("early-issue-not-allowed")
 	}
-	if in.DueOn != nil {
-		if _, err := value.ParseDate(*in.DueOn); err != nil || *in.DueOn < t.DueOn || *in.DueOn > y.End {
-			return t, a.FeeInvalid
+	earliest := max(f.today.String(), posted.String())
+	if early {
+		// An early bill keeps its scheduled date, so no family is reminded ahead of time.
+		if t.DueOn < earliest {
+			return t, a.FeeDueEarly
 		}
-		t.DueOn = *in.DueOn
+		return t, nil
 	}
-	if t.DueOn < max(f.today.String(), posted.String()) {
-		return t, a.FeeInvalid
-	}
-	return t, nil
+	t.DueOn, e = a.BillDueOn(in.DueOn, t.DueOn, earliest, y.End)
+	return t, e
 }
 func (f *feeTx) candidates(ctx context.Context, p planRecord, in a.FeeBillSelection, eligible value.Date) ([]value.ID, error) {
 	var e error

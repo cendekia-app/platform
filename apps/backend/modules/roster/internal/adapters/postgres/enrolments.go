@@ -157,6 +157,9 @@ func (s *EnrolmentStore) Change(ctx context.Context, c application.EnrolmentChan
 			row.Enrolment = r
 			return nil
 		}
+		if err := openSemester(ctx, q, r.Semester); err != nil {
+			return err
+		}
 		row.Enrolment, err = s.apply(ctx, q, c, r, row.Info.Status, today)
 		if err != nil || c.Key == "" {
 			return err
@@ -175,6 +178,23 @@ func (s *EnrolmentStore) Change(ctx context.Context, c application.EnrolmentChan
 		return nil
 	})
 	return row, err
+}
+
+// openSemester refuses placements in a school year that was closed (0028 FR-008).
+func openSemester(ctx context.Context, q *Queries, id value.ID) error {
+	var closed bool
+	err := q.db.QueryRow(ctx, `SELECT y.status='closed' FROM semester s JOIN school_year y ON (y.unit_id,y.id)=(s.unit_id,s.school_year_id)
+ WHERE s.unit_id=tenancy.current_unit() AND s.id=$1`, id).Scan(&closed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("check school year: %w", err)
+	}
+	if closed {
+		return domain.ErrSchoolYearClosed
+	}
+	return nil
 }
 
 func loadChange(ctx context.Context, q *Queries, c application.EnrolmentChange, today value.Date) (domain.Enrolment, bool, []byte, error) {

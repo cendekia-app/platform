@@ -4,7 +4,7 @@ import { m } from "@cendekia/i18n/messages";
 import type { Policy, PolicyValue } from "./settings-repository";
 
 type Key = Policy["key"];
-export type Group = "deposit" | "debit" | "close" | "attendance";
+export type Group = "deposit" | "debit" | "close" | "attendance" | "student";
 
 const catalogue: Record<Key, { group: Group; label: () => string }> = {
   "finance.collection_channels": { group: "deposit", label: m.policy_collection_channels },
@@ -26,6 +26,7 @@ const catalogue: Record<Key, { group: Group; label: () => string }> = {
     group: "attendance",
     label: m.policy_attendance_window,
   },
+  "people.nis_auto_number": { group: "student", label: m.policy_nis_auto },
 };
 
 export const groups: { key: Group; label: () => string }[] = [
@@ -33,6 +34,7 @@ export const groups: { key: Group; label: () => string }[] = [
   { key: "deposit", label: m.policy_group_deposit },
   { key: "debit", label: m.policy_group_debit },
   { key: "attendance", label: m.policy_group_attendance },
+  { key: "student", label: m.policy_group_student },
 ];
 
 /** A key the screen does not know yet still shows, under its own name. */

@@ -26,7 +26,10 @@ const withFinance = (finance: Partial<Omit<UnitEntitlement, "module">>) => [
 ];
 const context = (over: Partial<NavigationContext> = {}): NavigationContext => ({
   entitlements: allModules,
-  flags: [{ key: "finance.teller_deposit", enabled: true }],
+  flags: [
+    { key: "finance.teller_deposit", enabled: true },
+    { key: "finance.fees", enabled: true },
+  ],
   access: everything,
   ...over,
 });

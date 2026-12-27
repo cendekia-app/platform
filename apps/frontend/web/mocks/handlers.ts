@@ -6,20 +6,24 @@ import { demoAttendanceHandlers } from "./demo/attendance";
 import { demoAuditHandlers } from "./demo/audit";
 import { demoRosterHandlers } from "./demo/class-groups";
 import { demoEnrolments } from "./demo/enrolments";
+import { demoFeeHandlers } from "./demo/fees";
 import { demoGuardianHandlers } from "./demo/guardians";
 import { demoPrivacyHandlers } from "./demo/privacy";
 import { demoProfileHandlers } from "./demo/profile";
+import { demoRolloverHandlers } from "./demo/rollover";
 import { demoStaffHandlers } from "./demo/staff";
 import { demoStudentHandlers } from "./demo/students";
 
 /** Every module's generated request handlers, answering with the examples in its openapi.yaml; demo data goes first. */
 export const handlers = [
+  ...demoFeeHandlers,
   ...demoAuditHandlers,
   ...demoAttendanceHandlers,
   ...demoPrivacyHandlers,
   ...demoGuardianHandlers,
   ...demoStudentHandlers,
   ...demoProfileHandlers,
+  ...demoRolloverHandlers,
   ...demoRosterHandlers,
   ...demoEnrolments,
   ...demoStaffHandlers,

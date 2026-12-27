@@ -25,6 +25,7 @@ import {
 } from "@cendekia/api-client/privacy";
 
 import { allPages } from "~/api/all-pages";
+import type { Found } from "~/components/directory/person-picker";
 import { openPdf } from "~/lib/open-pdf";
 
 import type { SubjectKind } from "../model/requests";
@@ -74,8 +75,6 @@ export async function moveRequest(unit: string, id: string, move: Move) {
     await completeDataSubjectRequest(id, { note: move.note }, scope(unit));
   else await refuseDataSubjectRequest(id, { note: move.note }, scope(unit));
 }
-
-export type Found = { id: string; name: string; note?: string };
 
 /** People of one kind whose name or number matches; the server decides what each reader may search. */
 export async function findPeople(unit: string, kind: SubjectKind, q: string): Promise<Found[]> {

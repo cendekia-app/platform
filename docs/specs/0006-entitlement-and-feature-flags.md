@@ -760,6 +760,8 @@ authority under the scoped entitlement owner lock through the selection or conve
 
 #### Release v0.5.0, for 0028
 
+Superseded by the rewritten [0028](0028-year-rollover.md), whose Contract section is what is built.
+
 **Rollover write guard.** `CheckRolloverWrite(ctx context.Context, tx pgx.Tx, on value.Date) error`. Check current scoped Core write
 availability under its owner lock through academic commit, using the Asia/Jakarta day of execution.
 

@@ -15,6 +15,7 @@ import { http, HttpResponse } from "msw";
 const gradeLevels = [
   { id: "demo-grade-4", code: "4", name: "Kelas 4", position: 4, archived: false, version: 1 },
   { id: "demo-grade-5", code: "5", name: "Kelas 5", position: 5, archived: false, version: 1 },
+  { id: "demo-grade-6", code: "6", name: "Kelas 6", position: 6, archived: false, version: 1 },
 ];
 const classGroups = [
   { id: "demo-class-4a", name: "4A", gradeLevelId: "demo-grade-4", enrolledCount: 28 },
@@ -64,6 +65,14 @@ export const demoRosterHandlers = [
         endsOn: "2027-06-30",
         status: "active",
         semesters: [
+          {
+            id: "demo-term-1",
+            schoolYearId: "demo-year",
+            number: 1,
+            startsOn: "2026-07-01",
+            endsOn: "2027-01-03",
+            version: 1,
+          },
           {
             id: "demo-term",
             schoolYearId: "demo-year",

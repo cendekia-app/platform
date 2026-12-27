@@ -111,6 +111,15 @@ var schoolOperations = []operation{
 	{"POST", "roster/enrolments/" + id + "/move", "roster.enrolment.move", `{"classGroupId":"` + id + `","effectiveFrom":` + isoDate + `}`, withIfMatch},
 	{"POST", "roster/enrolments/" + id + "/cancel", "roster.enrolment.cancel", `{"note":"Salah input"}`, withIfMatch},
 	{"GET", "roster/students/" + id + "/class-history", "roster.enrolment.read", "", noHeaders},
+	{"GET", "roster/year-rollovers", "roster.rollover.read", "", noHeaders},
+	{"POST", "roster/year-rollovers", "roster.rollover.create", `{"sourceYearId":"` + id + `"}`, withKey},
+	{"GET", "roster/year-rollovers/" + id, "roster.rollover.read", "", noHeaders},
+	{"GET", "roster/year-rollovers/" + id + "/students?unplaced=true", "roster.rollover.read", "", noHeaders},
+	{"POST", "roster/year-rollovers/" + id + "/decisions", "roster.rollover.update", `{"sourceClassGroupId":"` + id + `","outcome":"promote","targetClassGroupId":"` + id + `"}`, withIfMatch},
+	{"POST", "roster/year-rollovers/" + id + "/submit", "roster.rollover.preview", "", withIfMatch},
+	{"POST", "roster/year-rollovers/" + id + "/return", "roster.rollover.rollback", "", withIfMatch},
+	{"POST", "roster/year-rollovers/" + id + "/lock", "roster.rollover.lock", `{"approvalReference":"SK 421.2/015/2027","acknowledgeWarnings":true}`, withIfMatch},
+	{"POST", "roster/semesters/" + id + "/continue", "roster.enrolment.create", "", withKey},
 	// people: students and transfers
 	{"GET", "people/students?status=graduated", "people.student.list", "", noHeaders},
 	{"POST", "people/students", "people.student.create", `{"fullName":"Siswa Contoh","gender":"female","birthDate":"2014-05-01","admission":{"kind":"new"}}`, withKey},
@@ -151,7 +160,7 @@ var schoolOperations = []operation{
 }
 
 func TestSchoolContracts(t *testing.T) {
-	if got := len(schoolOperations); got != 25+34 {
+	if got := len(schoolOperations); got != 34+34 {
 		t.Fatalf("probes cover %d operations, want every roster and people operation", got)
 	}
 	closed := schoolRouter(t, nil)

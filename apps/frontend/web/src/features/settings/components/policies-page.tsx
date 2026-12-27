@@ -4,7 +4,13 @@ import { Badge } from "@cendekia/ui/components/badge";
 import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
-import { CalendarCheckIcon, MoneyIcon, PercentIcon, WalletIcon } from "@phosphor-icons/react";
+import {
+  CalendarCheckIcon,
+  MoneyIcon,
+  PercentIcon,
+  StudentIcon,
+  WalletIcon,
+} from "@phosphor-icons/react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState, type ReactNode } from "react";
 
@@ -26,6 +32,7 @@ const icons: Record<Group, ReactNode> = {
   deposit: <WalletIcon aria-hidden />,
   debit: <PercentIcon aria-hidden />,
   attendance: <CalendarCheckIcon aria-hidden />,
+  student: <StudentIcon aria-hidden />,
 };
 
 export interface PoliciesPageProps {

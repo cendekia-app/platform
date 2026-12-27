@@ -234,19 +234,27 @@ func (s *GroupStore) StaffEnded(ctx context.Context, e event.Event) error {
 		if err != nil {
 			return err
 		}
-		for _, g := range state.Groups {
-			cleared, _ := g.ClearHomeroom(ended.StaffID, ended.EndsOn)
-			for _, h := range cleared.History[len(g.History):] {
-				previous := g
-				g.History = append(g.History, h)
-				g.Version++
-				if err := s.saveAndAudit(ctx, q, previous, g, "roster.staff_ended", true); err != nil {
-					return err
-				}
+		return s.clearHomeroom(ctx, q, state, ended)
+	})
+}
+
+// clearHomeroom takes a departed teacher off every class of a year that is still open.
+func (s *GroupStore) clearHomeroom(ctx context.Context, q *Queries, state application.GroupState, ended people.StaffAssignmentEndedV1) error {
+	for _, g := range state.Groups {
+		if state.Closed(g) {
+			continue
+		}
+		cleared, _ := g.ClearHomeroom(ended.StaffID, ended.EndsOn)
+		for _, h := range cleared.History[len(g.History):] {
+			previous := g
+			g.History = append(g.History, h)
+			g.Version++
+			if err := s.saveAndAudit(ctx, q, previous, g, "roster.staff_ended", true); err != nil {
+				return err
 			}
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 func rememberGroup(ctx context.Context, q *Queries, c application.GroupChange, g domain.ClassGroup, hash []byte) error {

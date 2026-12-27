@@ -10,6 +10,8 @@ export interface School {
     string,
     { name: string; guardian: string; studentId: string; accountId: string }[]
   >;
+  /** Two units of another foundation whose school year ended yesterday, one per screen width. */
+  closing: [string, string];
   guardianPin: string;
 }
 
@@ -20,7 +22,9 @@ export type Role =
   | "homeroom_teacher"
   | "principal"
   | "foundation_board"
-  | "console";
+  | "console"
+  | "closing_operator"
+  | "closing_principal";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

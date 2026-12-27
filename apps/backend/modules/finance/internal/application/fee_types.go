@@ -21,7 +21,7 @@ type FeeReliefQuery struct {
 	Cursor    string   `query:"cursor" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
 	FeePlanID value.ID `query:"feePlanId" maxLength:"36" format:"uuid"`
 	StudentID value.ID `query:"studentId" maxLength:"36" format:"uuid"`
-	Status    string   `query:"status" maxLength:"17" enum:"proposed,approved,rejected,partially_revoked,revoked"`
+	Status    string   `query:"status" maxLength:"17" enum:"proposed,approved,rejected,partially_revoked,revoked" doc:"proposed also lists reliefs whose revocation waits for a decision."`
 }
 
 type FeeOpeningBatchQuery struct {
