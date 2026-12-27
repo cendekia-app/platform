@@ -58,6 +58,54 @@ export function AnnouncementsPage({
   );
 }
 
+function cells(row: Announcement, zone: ReturnType<typeof asTimeZone>) {
+  return [
+    <span key="title" className="flex min-w-0 flex-col">
+      <span className="line-clamp-2 font-medium">{row.title}</span>
+      <span className="line-clamp-1 text-sm font-normal text-muted-foreground">{row.body}</span>
+      <span className="text-sm font-normal text-muted-foreground @md:hidden">
+        {`${audienceName(row)} · ${formatDate(new Date(row.publishedAt ?? row.createdAt), { month: "short", timeZone: zone })}`}
+      </span>
+    </span>,
+    audienceName(row),
+    row.authorName ?? "",
+    formatDate(new Date(row.publishedAt ?? row.createdAt), { timeZone: zone }),
+  ];
+}
+
+function States({
+  value,
+  onChange,
+}: {
+  value: ListAnnouncementsStatus;
+  onChange: (status: ListAnnouncementsStatus) => void;
+}) {
+  return (
+    <div className="border-b p-4">
+      <Segmented
+        label={m.ann_states()}
+        value={value}
+        onChange={onChange}
+        options={[
+          { value: "published", label: m.ann_state_published() },
+          { value: "draft", label: m.ann_state_draft() },
+          { value: "withdrawn", label: m.ann_state_withdrawn() },
+        ]}
+      />
+    </div>
+  );
+}
+
+function NoAnnouncements({ status, write }: { status: ListAnnouncementsStatus; write: boolean }) {
+  return (
+    <EmptyState
+      icon={<MegaphoneIcon />}
+      title={empties[status]()}
+      description={write && status === "published" ? m.ann_empty_hint() : undefined}
+    />
+  );
+}
+
 function AnnouncementList({ unit, school, can }: { unit: string; school: string; can: Can }) {
   const client = useQueryClient();
   const zone = asTimeZone(useQuery(unitZoneQuery(unit)).data);
@@ -86,30 +134,13 @@ function AnnouncementList({ unit, school, can }: { unit: string; school: string;
       />
       <Block>
         <Card>
-          {can.write && (
-            <div className="border-b p-4">
-              <Segmented
-                label={m.ann_states()}
-                value={status}
-                onChange={show}
-                options={[
-                  { value: "published", label: m.ann_state_published() },
-                  { value: "draft", label: m.ann_state_draft() },
-                  { value: "withdrawn", label: m.ann_state_withdrawn() },
-                ]}
-              />
-            </div>
-          )}
+          {can.write && <States value={status} onChange={show} />}
           <ListState
             query={query}
             explain={errorMessage}
             empty={
               query.data && rows.length === 0 ? (
-                <EmptyState
-                  icon={<MegaphoneIcon />}
-                  title={empties[status]()}
-                  description={can.write && status === "published" ? m.ann_empty_hint() : undefined}
-                />
+                <NoAnnouncements status={status} write={can.write} />
               ) : undefined
             }
           >
@@ -118,20 +149,7 @@ function AnnouncementList({ unit, school, can }: { unit: string; school: string;
                 columns={columns}
                 rows={rows.map((row) => ({
                   key: row.id,
-                  cells: [
-                    <span key="title" className="flex min-w-0 flex-col">
-                      <span className="line-clamp-2 font-medium">{row.title}</span>
-                      <span className="line-clamp-1 text-sm font-normal text-muted-foreground">
-                        {row.body}
-                      </span>
-                      <span className="text-sm font-normal text-muted-foreground @md:hidden">
-                        {`${audienceName(row)} · ${formatDate(new Date(row.publishedAt ?? row.createdAt), { month: "short", timeZone: zone })}`}
-                      </span>
-                    </span>,
-                    audienceName(row),
-                    row.authorName ?? "",
-                    formatDate(new Date(row.publishedAt ?? row.createdAt), { timeZone: zone }),
-                  ],
+                  cells: cells(row, zone),
                   onClick: () => void setOpen(row.id),
                 }))}
               />

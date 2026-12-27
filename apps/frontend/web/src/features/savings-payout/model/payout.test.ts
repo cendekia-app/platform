@@ -61,17 +61,18 @@ describe("payout days", () => {
   });
 });
 
-describe("finding a payment after a lost answer", () => {
-  const due = (over: Partial<DuePayout>): DuePayout => ({
-    accountId: "a",
-    studentId: "s",
-    reason: "scheduled",
-    amount: 100_000,
-    ...over,
-  });
-  const payment = (over: Partial<Payout>) =>
-    ({ accountId: "a", postingDate: "2027-06-20", ...over }) as Payout;
+const due = (over: Partial<DuePayout>): DuePayout => ({
+  accountId: "a",
+  studentId: "s",
+  reason: "scheduled",
+  amount: 100_000,
+  ...over,
+});
 
+const payment = (over: Partial<Payout>) =>
+  ({ accountId: "a", postingDate: "2027-06-20", ...over }) as Payout;
+
+describe("finding a payment after a lost answer", () => {
   it("matches the day the line belongs to, never an earlier one", () => {
     const line = due({ batchId: "june" });
     expect(paymentOf(line, [payment({ batchId: "december" }), payment({})])).toBeUndefined();

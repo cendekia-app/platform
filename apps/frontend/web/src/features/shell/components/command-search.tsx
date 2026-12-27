@@ -22,6 +22,8 @@ import { useShell } from "../hooks/use-shell";
 import { matchesQuery, searchFeatures } from "../model/feature-search";
 import { ArrowRightMini, MoonOutline, SparklesOutline } from "./heroicons";
 
+type Person = ReturnType<typeof usePeopleSearch>["groups"][number]["items"][number];
+
 function MatchStatus({ query, filter, count }: { query: string; filter: string; count: number }) {
   const noMatches = query.trim() !== "" && query === filter && count === 0;
   return <output className="sr-only">{noMatches ? m.shell_search_empty() : null}</output>;
@@ -100,53 +102,24 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
           <CommandList>
             {!people.busy && <CommandEmpty aria-hidden>{m.shell_search_empty()}</CommandEmpty>}
             {matches.length > 0 && (
-              <CommandGroup heading={m.shell_search_pages()}>
-                {matches.map(({ route, label, system, group, icon: Glyph }) => (
-                  <CommandItem
-                    key={route}
-                    value={route}
-                    keywords={[system]}
-                    aria-label={group ? `${label} ${group}` : undefined}
-                    className={group ? "h-auto min-h-9 py-1.5" : undefined}
-                    onSelect={() => {
-                      onDone();
-                      void navigate(destination(route));
-                    }}
-                  >
-                    <Glyph aria-hidden />
-                    {group ? (
-                      <span className="min-w-0">
-                        <span className="block">{label}</span>
-                        <span className="block text-muted-foreground">{group}</span>
-                      </span>
-                    ) : (
-                      label
-                    )}
-                    <ArrowRightMini className="ml-auto opacity-0 in-data-[selected=true]:opacity-100" />
-                  </CommandItem>
-                ))}
-              </CommandGroup>
+              <Pages
+                matches={matches}
+                onOpen={(route) => {
+                  onDone();
+                  void navigate(destination(route));
+                }}
+              />
             )}
             {people.groups.map(({ kind, heading, route, items }) => (
-              <CommandGroup key={kind} heading={heading()}>
-                {items.map((person) => (
-                  <CommandItem
-                    key={person.id}
-                    value={person.id}
-                    className="h-auto min-h-9 py-1.5"
-                    onSelect={() => {
-                      onDone();
-                      void navigate({ ...destination(route), state: openRecord(person) });
-                    }}
-                  >
-                    <span className="min-w-0 truncate">{person.name}</span>
-                    {person.note && (
-                      <span className="shrink-0 text-muted-foreground tabular">{person.note}</span>
-                    )}
-                    <ArrowRightMini className="ml-auto opacity-0 in-data-[selected=true]:opacity-100" />
-                  </CommandItem>
-                ))}
-              </CommandGroup>
+              <People
+                key={kind}
+                heading={heading()}
+                items={items}
+                onOpen={(person) => {
+                  onDone();
+                  void navigate({ ...destination(route), state: openRecord(person) });
+                }}
+              />
             ))}
             {commands.length > 0 && (
               <CommandGroup heading={m.shell_commands()}>
@@ -177,18 +150,87 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
             </p>
           )}
           {!people.busy && <MatchStatus query={query} filter={filter} count={count} />}
-          <div className="flex items-center gap-3 border-t bg-subtle px-4 py-2 text-xs text-muted-foreground max-sm:hidden pointer-coarse:hidden">
-            <span className="flex items-center gap-1">
-              <Kbd>↑</Kbd>
-              <Kbd>↓</Kbd> {m.shell_search_pick()}
-            </span>
-            <span className="flex items-center gap-1">
-              <Kbd>↵</Kbd> {m.shell_search_open()}
-            </span>
-          </div>
+          <Keys />
         </Command>
       </div>
     </DialogContent>
+  );
+}
+
+function Pages({
+  matches,
+  onOpen,
+}: {
+  matches: ReturnType<typeof searchFeatures>;
+  onOpen: (route: string) => void;
+}) {
+  return (
+    <CommandGroup heading={m.shell_search_pages()}>
+      {matches.map(({ route, label, system, group, icon: Glyph }) => (
+        <CommandItem
+          key={route}
+          value={route}
+          keywords={[system]}
+          aria-label={group ? `${label} ${group}` : undefined}
+          className={group ? "h-auto min-h-9 py-1.5" : undefined}
+          onSelect={() => onOpen(route)}
+        >
+          <Glyph aria-hidden />
+          {group ? (
+            <span className="min-w-0">
+              <span className="block">{label}</span>
+              <span className="block text-muted-foreground">{group}</span>
+            </span>
+          ) : (
+            label
+          )}
+          <ArrowRightMini className="ml-auto opacity-0 in-data-[selected=true]:opacity-100" />
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
+}
+
+function People({
+  heading,
+  items,
+  onOpen,
+}: {
+  heading: string;
+  items: readonly Person[];
+  onOpen: (person: Person) => void;
+}) {
+  return (
+    <CommandGroup heading={heading}>
+      {items.map((person) => (
+        <CommandItem
+          key={person.id}
+          value={person.id}
+          className="h-auto min-h-9 py-1.5"
+          onSelect={() => onOpen(person)}
+        >
+          <span className="min-w-0 truncate">{person.name}</span>
+          {person.note && (
+            <span className="shrink-0 text-muted-foreground tabular">{person.note}</span>
+          )}
+          <ArrowRightMini className="ml-auto opacity-0 in-data-[selected=true]:opacity-100" />
+        </CommandItem>
+      ))}
+    </CommandGroup>
+  );
+}
+
+function Keys() {
+  return (
+    <div className="flex items-center gap-3 border-t bg-subtle px-4 py-2 text-xs text-muted-foreground max-sm:hidden pointer-coarse:hidden">
+      <span className="flex items-center gap-1">
+        <Kbd>↑</Kbd>
+        <Kbd>↓</Kbd> {m.shell_search_pick()}
+      </span>
+      <span className="flex items-center gap-1">
+        <Kbd>↵</Kbd> {m.shell_search_open()}
+      </span>
+    </div>
   );
 }
 

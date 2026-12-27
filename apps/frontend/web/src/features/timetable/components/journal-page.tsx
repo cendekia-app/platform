@@ -83,24 +83,7 @@ function Journal({ unit, canWrite, today }: { unit: string; canWrite: boolean; t
     <Page className="wrap-anywhere">
       <PageHeader
         title={m.nav_teaching_journal()}
-        actions={
-          <div className="flex items-center gap-1.5">
-            <Button size="icon" aria-label={m.jrn_previous()} onClick={() => go(addDays(from, -7))}>
-              <CaretLeftIcon />
-            </Button>
-            <output className="min-w-36 flex-1 text-center text-sm font-medium tabular">
-              {weekName(from, to)}
-            </output>
-            <Button
-              size="icon"
-              aria-label={m.jrn_next()}
-              disabled={from >= current}
-              onClick={() => go(addDays(from, 7))}
-            >
-              <CaretRightIcon />
-            </Button>
-          </div>
-        }
+        actions={<WeekPicker from={from} to={to} current={current} onChange={go} />}
       />
       <YearState years={years}>
         {() => (
@@ -178,6 +161,37 @@ function Journal({ unit, canWrite, today }: { unit: string; canWrite: boolean; t
         />
       )}
     </Page>
+  );
+}
+
+function WeekPicker({
+  from,
+  to,
+  current,
+  onChange: go,
+}: {
+  from: string;
+  to: string;
+  current: string;
+  onChange: (monday: string) => void;
+}) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <Button size="icon" aria-label={m.jrn_previous()} onClick={() => go(addDays(from, -7))}>
+        <CaretLeftIcon />
+      </Button>
+      <output className="min-w-36 flex-1 text-center text-sm font-medium tabular">
+        {weekName(from, to)}
+      </output>
+      <Button
+        size="icon"
+        aria-label={m.jrn_next()}
+        disabled={from >= current}
+        onClick={() => go(addDays(from, 7))}
+      >
+        <CaretRightIcon />
+      </Button>
+    </div>
   );
 }
 
