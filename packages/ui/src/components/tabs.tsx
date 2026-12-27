@@ -28,7 +28,7 @@ function showSelected(list: HTMLElement) {
 
 /** Keeps the selected tab in view, also when a link or the page selects it. */
 function followSelected(list: HTMLElement | null) {
-  if (!list) return;
+  if (!list) return undefined;
   showSelected(list);
   const changes = new MutationObserver(() => showSelected(list));
   changes.observe(list, { attributeFilter: ["data-state"], childList: true, subtree: true });
