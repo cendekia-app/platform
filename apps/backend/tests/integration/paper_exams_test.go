@@ -145,9 +145,10 @@ func TestPaperExam(t *testing.T) {
 	assessment := rows(book, "plan")[0]["id"].(string)
 	w.must(w.write(w.maths, "PATCH", w.book(taught[0]), "/scores", fmt.Sprintf(`{"scores":[{"studentId":"%s","assessmentId":"%s","score":60,"remedial":75}],"descriptions":[]}`, w.students["a2"], assessment)), 200)
 	w.must(w.call(save(w.maths, `"4"`, pupil("a2", `{"number":1,"answer":"A"}`))), 200)
+	// What the teacher set in the grade book stays; only the scores follow.
 	w.must(w.call(w.maths, "POST", sat+"/send", strings.Replace(send, "Ulangan 1", "Ulangan pecahan", 1), "If-Match", `"5"`), 200)
 	book = w.must(w.call(w.maths, "GET", w.book(taught[0]), ""), 200)
-	if plan := rows(book, "plan"); len(plan) != 1 || plan[0]["title"] != "Ulangan pecahan" || plan[0]["id"] != assessment {
+	if plan := rows(book, "plan"); len(plan) != 1 || plan[0]["title"] != "Ulangan 1" || plan[0]["id"] != assessment {
 		t.Errorf("sending twice left %v", plan)
 	}
 	for _, p := range rows(book, "items") {

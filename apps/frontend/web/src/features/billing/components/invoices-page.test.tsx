@@ -33,7 +33,7 @@ it("puts what is due first and opens an invoice with its calculation and payment
   const due = await screen.findByRole("button", { name: /CDK-2026-0002/ });
   expect(due).toHaveTextContent(/Rp\s580\.000/);
   fireEvent.click(due);
-  expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("CDK-2026-0002");
+  expect(await screen.findByRole("heading", { level: 1, name: /CDK-2026-0002/ })).toBeVisible();
   expect(screen.getAllByText(/Rata-rata 216 murid × Rp\s2\.500/)).toHaveLength(2);
   expect(screen.getByText("TRF-1214")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: m.sub_inv_back() }));

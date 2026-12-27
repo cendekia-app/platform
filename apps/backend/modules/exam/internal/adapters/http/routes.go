@@ -174,6 +174,6 @@ func (h Handler) sittingContracts(c app.Contracts) {
 	}, h.saveAnswers)
 	app.Handle[sendInput, app.PrivateBody[ExamResultsSent]](c, "unit", "exam.result.update", huma.Operation{
 		OperationID: "sendExamResults", Method: "POST", Path: sittedAt + "/send", Summary: "Send the marks to the grade book", DefaultStatus: 200, RequestBody: body("How the assessment appears there."),
-		Description: "Sending again updates the same assessment; remedial scores stay." + always + changed + ", exam-incomplete, gradebook-locked, report-locked, gradebook-narrative, gradebook-full.", Errors: []int{409, 412, 428},
+		Description: "Sending again updates the scores of the same assessment; what is set for it in the grade book and remedial scores stay." + always + changed + ", exam-incomplete, gradebook-locked, report-locked, gradebook-narrative, gradebook-full.", Errors: []int{409, 412, 428},
 	}, h.send)
 }

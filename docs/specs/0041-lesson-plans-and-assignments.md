@@ -50,7 +50,8 @@ principal sees which lessons are planned without collecting documents.
 - FR-007: When a teacher records work, learning shall keep per pupil `handed_in`, `late`, `missing` or `excused` and, for a
   scored assignment, a score from 0 to 100. Only what changed is sent, and an old version is refused.
 - FR-008: When a teacher sends the scores, learning shall refuse while a pupil is open (BR-002), and grading shall add one
-  assessment to the grade book or update the one it added before. A remedial score stays.
+  assessment to the grade book or update the name, topic and scores of the one it added before. Its kind and weight as
+  they stand in the grade book stay, and so does a remedial score.
 - FR-009: An assignment can be taken back until the first record. With scores it stays scored.
 - FR-010: When any of these writes succeeds, learning shall audit it in the same transaction without texts, names or scores.
   Opening the work of a class shall be recorded as a sensitive read.
