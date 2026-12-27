@@ -528,7 +528,8 @@ its look and its states; pages compose primitives and never restyle them.
 - Do pair every status colour with a word.
 - Do check every screen in grayscale, in light and dark, and at 1440, 1024, 768, 390 and 320 px.
 - Do fill each card with its content, and rebalance the layout instead of adding filler.
-- Do take styling from tokens and primitives; a page sets layout only.
+- Do take styling from tokens and primitives; a page sets layout only. `pnpm lint` (`@shadcn/lint`) refuses the rest: a
+  look a page really needs becomes a named option of the primitive.
 - Don't use raw colours, arbitrary values, inline styles or dynamic class names.
 - Don't add drop shadows to cards, glow to anything, or gradients to backgrounds, cards or the logo.
 - Don't use emoji, 3D icons, rainbow icon tiles, piggy banks, fake app mockups or hand-drawn illustrations.
