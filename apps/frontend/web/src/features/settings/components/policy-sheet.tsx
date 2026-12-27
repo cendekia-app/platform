@@ -8,7 +8,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
-import { CheckCircleIcon } from "@heroicons/react/24/outline";
+import { CheckCircleIcon, CheckIcon } from "@phosphor-icons/react";
 
 import { policyLabel, schoolDay } from "../model/policy-text";
 import type { Policy, PolicyChange, SettingsRepository } from "../model/settings-repository";
@@ -58,7 +58,12 @@ function Result({
           <p className="text-sm">{nextStep(change)}</p>
         </SheetBody>
         <SheetFooter className="flex-col-reverse sm:flex-row">
-          <Button variant="primary" className="w-full sm:w-auto" onClick={close}>
+          <Button
+            variant="primary"
+            className="w-full sm:w-auto pointer-coarse:min-h-11"
+            onClick={close}
+          >
+            <CheckIcon aria-hidden />
             {m.policy_done()}
           </Button>
         </SheetFooter>

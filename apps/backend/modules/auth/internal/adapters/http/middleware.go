@@ -97,11 +97,16 @@ func (l *InvitationLimits) serveVerified(w nethttp.ResponseWriter, r *nethttp.Re
 	next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, clerkUserKey{}, claims.Subject)))
 }
 
-func getMyAccount(ctx context.Context, _ *struct{}) (*result[MyAccount], error) {
+func (h invitationHandlers) me(ctx context.Context, _ *struct{}) (*result[MyAccount], error) {
 	me, ok := ctx.Value(callerKey{}).(MyAccount)
 	if !ok {
 		// Contract-only routers supply a subject without a verified session.
 		return nil, &app.ProblemDetails{Type: "https://cendekia.app/problems/not-implemented", Title: "Fitur ini belum tersedia", Status: nethttp.StatusNotImplemented}
+	}
+	if a := me.Account; a != nil && a.StaffID != nil && a.FoundationID != nil && h.uc != nil {
+		if name := h.uc.PersonName(ctx, a.ID, *a.StaffID, *a.FoundationID); name != "" {
+			me.DisplayName = &name
+		}
 	}
 	return &result[MyAccount]{Body: me}, nil
 }

@@ -84,3 +84,27 @@ func TestCheckLock(t *testing.T) {
 		}
 	}
 }
+
+func TestCloseKind(t *testing.T) {
+	for _, tc := range []struct {
+		source string
+		inflow bool
+		want   string
+		err    error
+	}{
+		{"finance.handover", true, "handover_in", nil},
+		{"finance.shortage_settlement", true, "shortage_settlement_in", nil},
+		{"finance.cash_transfer", true, "bank_to_safe", nil},
+		{"finance.cash_transfer", false, "safe_to_bank", nil},
+		{"finance.withdrawal", false, "withdrawal_out", nil},
+		{"finance.payout", false, "purpose_payment_out", nil},
+		{"finance.withdrawal", true, "", ErrUnmappedSource},
+		{"finance.payout", true, "", ErrUnmappedSource},
+		{"finance.unknown", false, "", ErrUnmappedSource},
+	} {
+		got, err := CloseKind(tc.source, tc.inflow)
+		if !errors.Is(err, tc.err) || got != tc.want {
+			t.Errorf("CloseKind(%q, %v) = (%q, %v), want (%q, %v)", tc.source, tc.inflow, got, err, tc.want, tc.err)
+		}
+	}
+}

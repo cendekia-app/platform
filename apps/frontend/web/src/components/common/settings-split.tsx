@@ -44,7 +44,7 @@ export function SettingsSplit<K extends string>({
   return (
     <div className="flex flex-col items-stretch gap-4 @4xl:flex-row @4xl:items-start">
       <Select
-        className="w-full @4xl:hidden"
+        className="w-full @4xl:hidden pointer-coarse:min-h-11"
         aria-label={label}
         value={value}
         onValueChange={(v) => onChange(v as K)}
@@ -81,17 +81,17 @@ export function SettingsSplit<K extends string>({
                                 ? { duration: 0 }
                                 : { type: "spring", stiffness: 520, damping: 40 }
                             }
-                            className="absolute inset-0 rounded-lg bg-card shadow-raised"
+                            className="absolute inset-0 z-0 rounded-lg bg-card shadow-raised"
                             aria-hidden="true"
                           />
                         )}
                         <span
                           aria-hidden="true"
-                          className="relative grid size-8 shrink-0 place-items-center rounded-md bg-card text-muted-foreground shadow-raised [&_svg]:size-4"
+                          className="relative z-10 grid size-8 shrink-0 place-items-center rounded-md bg-card text-muted-foreground shadow-raised [&_svg]:size-4"
                         >
                           {s.icon}
                         </span>
-                        <span className="relative min-w-0 flex-1">
+                        <span className="relative z-10 min-w-0 flex-1">
                           <span
                             className={cn(
                               "block truncate text-sm",
@@ -106,7 +106,7 @@ export function SettingsSplit<K extends string>({
                             </span>
                           )}
                         </span>
-                        {s.flag && <span className="relative">{s.flag}</span>}
+                        {s.flag && <span className="relative z-10">{s.flag}</span>}
                       </button>
                     </li>
                   );

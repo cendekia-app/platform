@@ -87,6 +87,7 @@ export function ActivationForm({ correction, onCancel, onSaved, onBusy, onEdit, 
                   onEdit();
                   setFiles(selected);
                 }}
+                multiple={false}
                 accept="application/pdf"
                 hint={m.activation_pdf_hint()}
                 disabled={saving || disabled}

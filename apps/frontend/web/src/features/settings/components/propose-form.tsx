@@ -2,6 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Textarea } from "@cendekia/ui/components/textarea";
+import { CheckIcon, PaperPlaneTiltIcon } from "@phosphor-icons/react";
 import { useRef, useState } from "react";
 
 import { useSubmission } from "../hooks/use-submission";
@@ -16,6 +17,9 @@ import type {
 } from "../model/settings-repository";
 import { PolicyControl } from "./policy-control";
 import { PolicySheetFrame } from "./policy-sheet-frame";
+
+const submitIcon = <PaperPlaneTiltIcon aria-hidden />;
+const saveIcon = <CheckIcon aria-hidden />;
 
 export interface ProposeFormProps {
   policy: Policy;
@@ -71,6 +75,7 @@ export function ProposeForm({ policy, unit, settings, close, done, refresh }: Pr
     <PolicySheetFrame
       title={policyLabel(policy.key)}
       action={unknown ? m.policy_retry_send() : send}
+      actionIcon={policy.money ? submitIcon : saveIcon}
       dirty={Boolean(reason) || draft !== policy.value || unknown}
       busy={busy}
       unknown={unknown ? m.policy_unknown() : ""}

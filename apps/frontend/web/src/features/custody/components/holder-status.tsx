@@ -1,12 +1,27 @@
 import { getHandover, listReceipts } from "@cendekia/api-client/finance";
 import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Card } from "@cendekia/ui/components/card";
+import { Badge } from "@cendekia/ui/components/badge";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { ReceiptIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 
+import { RouteLink } from "~/components/dashboard/route-link";
+import { Notice } from "~/components/feedback/notice";
 import { ErrorState } from "~/components/states/error-state";
 
-export function HolderStatus({ unit, id }: { unit: string; id: string }) {
+const receiptIcon = <ReceiptIcon />;
+
+/** What became of the money just handed over; `linked` adds the way to the desk that counts it. */
+export function HolderStatus({
+  unit,
+  id,
+  linked = false,
+}: {
+  unit: string;
+  id: string;
+  linked?: boolean;
+}) {
   const query = useQuery({
     queryKey: ["cash", unit, "handover", id],
     queryFn: async () => {
@@ -27,7 +42,25 @@ export function HolderStatus({ unit, id }: { unit: string; id: string }) {
     closed_over: m.cs_counted,
     cancelled: m.closing_status_returned,
   };
-  return <output>{labels[query.data]()}</output>;
+  const tone =
+    query.data === "disputed"
+      ? "warning"
+      : query.data === "open" || query.data === "cancelled"
+        ? "info"
+        : "success";
+  return (
+    <Notice
+      tone={tone}
+      title={labels[query.data]()}
+      action={
+        linked && (
+          <RouteLink route="/savings/handovers" className="text-sm font-medium text-primary-ink">
+            {m.cash_open_handovers()}
+          </RouteLink>
+        )
+      }
+    />
+  );
 }
 
 // The receipt API applies the teacher's current class relation. Keep student details out of the status view.
@@ -46,10 +79,10 @@ export function ClassCounts({ unit }: { unit: string }) {
           !row.className ||
           row.channel !== "collective" ||
           !row.issuedOn ||
-          (row.lineStatus !== "credited" && row.lineStatus !== "pending")
+          (row.currentStatus !== "credited" && row.currentStatus !== "pending")
         )
           continue;
-        const counted = row.lineStatus === "credited";
+        const counted = row.currentStatus === "credited";
         const key = JSON.stringify([row.className, row.issuedOn, counted]);
         const group = groups.get(key) ?? {
           name: row.className,
@@ -66,14 +99,28 @@ export function ClassCounts({ unit }: { unit: string }) {
   if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
   if (!query.data?.length) return null;
   return (
-    <Card className="gap-2 p-4">
-      <h2 className="font-semibold">{m.cash_recent_receipts()}</h2>
-      {query.data.map(([key, row]) => (
-        <p key={key}>
-          {row.name} · {formatDate(new Date(row.date))} ·{" "}
-          {row.counted ? m.cs_counted() : m.cs_pending()} ({row.count})
-        </p>
-      ))}
+    <Card>
+      <CardHeader
+        icon={receiptIcon}
+        title={m.cash_recent_receipts()}
+        description={m.cash_recent_receipts_scope()}
+      />
+      <ul className="divide-y px-5 pb-2 text-sm">
+        {query.data.map(([key, row]) => (
+          <li key={key} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
+            <div className="min-w-24 flex-1">
+              <p className="font-medium">{row.name}</p>
+              <p className="text-muted-foreground">{formatDate(new Date(row.date))}</p>
+            </div>
+            <span className="text-muted-foreground tabular">
+              {m.cash_receipt_count({ count: row.count })}
+            </span>
+            <Badge tone={row.counted ? "success" : "warning"}>
+              {row.counted ? m.cs_counted() : m.cs_pending()}
+            </Badge>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

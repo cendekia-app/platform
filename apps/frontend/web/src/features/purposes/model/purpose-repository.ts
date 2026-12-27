@@ -1,48 +1,60 @@
+import type { WriteHeaders } from "~/components/desk/desk-request";
+
 export type PurposeStatus = "proposed" | "active" | "deactivated" | "rejected";
 export type PurposeAction = "activate" | "deactivate" | "reactivate";
 
+/** What a savings balance may be deducted for (spec 0013 FR-001 to FR-005). */
 export type SavingsPurpose = {
   id: string;
   name: string;
-  /** Optional whole rupiah integer limit per student. */
-  max?: number;
+  /** Whole rupiah per student; null when there is no cap. */
+  maxAmount: number | null;
   status: PurposeStatus;
-  pending?: PurposeAction;
-  proposer: string;
+  /** The change waiting for the principal; null when nothing waits. */
+  pending: PurposeAction | null;
+  proposer: string | null;
+  proposedByViewer: boolean | null;
+  /** Approved deductions so far. */
   uses: number;
-  /** Whole rupiah integer total collected. */
-  payable: number;
-  reason?: string;
+  /** Whole rupiah collected and not yet paid out; null for a role that may not see it. */
+  held: number | null;
+  rejection: string | null;
+  version: number;
 };
 
-export type ProposePurposeInput = {
-  name: string;
-  /** Optional whole rupiah integer limit per student. */
-  max?: number;
-  proposer: string;
-  reason?: string;
-};
+export type ProposePurposeInput = { name: string; maxAmount?: number };
 
 export interface PurposeRepository {
-  list(): SavingsPurpose[];
-  propose(input: ProposePurposeInput): SavingsPurpose[];
-  proposeStatusChange(id: string): { action: PurposeAction; rows: SavingsPurpose[] } | null;
+  list(unit: string): Promise<SavingsPurpose[]>;
+  propose(input: ProposePurposeInput, headers: WriteHeaders): Promise<SavingsPurpose>;
+  /** Asks the principal to switch a purpose off or on again. */
+  requestChange(
+    id: string,
+    action: "deactivate" | "reactivate",
+    headers: WriteHeaders,
+  ): Promise<SavingsPurpose>;
 }
 
-export function isDuplicatePurposeName(name: string, existingNames: string[]): boolean {
-  const normalized = name.trim().toLowerCase();
-  if (!normalized) return false;
-  return existingNames.some((existing) => existing.trim().toLowerCase() === normalized);
+export type PurposeNameError = "short" | "taken";
+
+/** FR-004: a rejected name may be proposed again; every other name stays taken for good. */
+export function purposeNameError(
+  name: string,
+  existing: readonly Pick<SavingsPurpose, "name" | "status">[],
+): PurposeNameError | null {
+  const wanted = name.trim().toLowerCase();
+  if (wanted.length < 3) return "short";
+  return existing.some(
+    (item) => item.status !== "rejected" && item.name.trim().toLowerCase() === wanted,
+  )
+    ? "taken"
+    : null;
 }
 
-export function isValidPurposeLimit(max: number | undefined): boolean {
-  if (max === undefined || max === 0) return true;
-  return Number.isSafeInteger(max) && max > 0;
-}
+export type PurposeFilter = "active" | "waiting" | "closed";
 
-/** Purposes are ordered most used first when offered in deduction forms (spec 0013 UX-001). */
-export function activePurposesByUsage(purposes: SavingsPurpose[]): SavingsPurpose[] {
-  return purposes
-    .filter((purpose) => purpose.status === "active")
-    .toSorted((left, right) => right.uses - left.uses);
+/** Each purpose shows in one place: waiting while a change is open, else by what it is now. */
+export function purposeFilter(purpose: Pick<SavingsPurpose, "status" | "pending">): PurposeFilter {
+  if (purpose.pending) return "waiting";
+  return purpose.status === "active" ? "active" : "closed";
 }

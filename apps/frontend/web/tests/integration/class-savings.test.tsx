@@ -111,6 +111,7 @@ describe("class savings", () => {
           permissions: [
             { key: "finance.account.read", relation: "own" },
             { key: "finance.passbook.read", relation: "own" },
+            { key: "finance.correction.read", relation: "own" },
             { key: "finance.report.read", relation: "own" },
           ],
         },

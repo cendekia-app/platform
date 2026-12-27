@@ -32,6 +32,7 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
   WHERE e2.unit_id=l.unit_id AND e2.account_id=l.account_id AND e2.status='pending'
    AND `+lineHiddenFromCounter("e2.id", "$12", "$13")+`),
  r.issued_on, d.recorded_by, l.position,
+ (SELECT e.status FROM effective_deposit_line e WHERE (e.unit_id,e.id)=(l.unit_id,l.id)),
  coalesce(l.student_name,''), coalesce(l.staff_name,''), coalesce(l.class_name,''), r.corrects
  FROM deposit_line l JOIN deposit d ON (d.unit_id, d.id) = (l.unit_id, l.deposit_id)
  CROSS JOIN LATERAL (
@@ -45,21 +46,23 @@ func (r *SavingsRepository) Receipts(ctx context.Context, f application.ReceiptF
  AND ($1 OR d.class_group_id = ANY($2::uuid[]))
  AND ($3::uuid IS NULL OR r.receipt_id = $3) AND ($4::uuid IS NULL OR l.deposit_id = $4) AND ($5::uuid IS NULL OR l.account_id = $5)
  AND ($6::date IS NULL OR r.issued_on >= $6) AND ($7::date IS NULL OR r.issued_on <= $7)
- AND ($8::uuid IS NULL OR (CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, r.receipt_id) > ($10::int, $8))
+ AND ($8::uuid IS NULL OR CASE WHEN $4::uuid IS NULL THEN (r.issued_on, r.receipt_id) < ($14::date, $8)
+  ELSE (l.position, r.receipt_id) > ($10::int, $8) END)
  AND ($11::uuid IS NULL OR (d.recorded_by = $11 AND d.channel = 'teller'))
  AND NOT `+lineHiddenFromCounter("l.id", "$12", "$13")+`
  AND NOT EXISTS (SELECT FROM deposit_correction dc WHERE (dc.unit_id,dc.deposit_line_id)=(l.unit_id,l.id)
   AND dc.replacement_line_id IS NOT NULL AND `+lineHiddenFromCounter("dc.replacement_line_id", "$12", "$13")+`)
- ORDER BY CASE WHEN $4::uuid IS NULL THEN 0 ELSE l.position END, r.receipt_id
+ ORDER BY CASE WHEN $4::uuid IS NOT NULL THEN l.position END, CASE WHEN $4::uuid IS NULL THEN r.issued_on END DESC,
+  CASE WHEN $4::uuid IS NULL THEN r.receipt_id END DESC, r.receipt_id
  LIMIT $9`,
 				f.All, f.Classes, f.ID, f.Deposit, f.Account,
 				optionalDate(f.From), optionalDate(f.To), optionalID(f.After), limitOr(f.Limit), f.AfterPosition, f.Teller,
-				optionalID(f.Counter), value.Today(r.clock)).Query(func(rows pgx.Rows) error {
+				optionalID(f.Counter), value.Today(r.clock), optionalDate(f.AfterOn)).Query(func(rows pgx.Rows) error {
 				for rows.Next() {
 					var s domain.ReceiptSlip
 					var on pgtype.Date
 					if err := rows.Scan(&s.ID, &s.Deposit, &s.Account, &s.Student, &s.Class, &s.Number, &s.Channel, &s.Status,
-						&s.Amount, &s.BalanceAfter, &s.Pending, &s.PendingHidden, &on, &s.Staff, &s.Position, &s.StudentName, &s.StaffName, &s.ClassName, &s.Corrects); err != nil {
+						&s.Amount, &s.BalanceAfter, &s.Pending, &s.PendingHidden, &on, &s.Staff, &s.Position, &s.CurrentStatus, &s.StudentName, &s.StaffName, &s.ClassName, &s.Corrects); err != nil {
 						return fmt.Errorf("read receipt: %w", err)
 					}
 					s.On = db.ReadDate(on)

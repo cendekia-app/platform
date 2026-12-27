@@ -7,6 +7,8 @@ import {
 } from "@cendekia/api-client/org";
 import { m } from "@cendekia/i18n/messages";
 
+import { FormError } from "~/api/errors";
+
 export type ProfileAccess = Record<
   "read" | "edit" | "upload" | "officials" | "create" | "correct" | "cancel" | "staff",
   boolean
@@ -61,7 +63,6 @@ export function logoIssue(file: Pick<File, "size" | "type">) {
   return undefined;
 }
 
-export class FormError extends Error {}
 export function profileError(error: unknown) {
   if (error instanceof FormError) return error.message;
   if (!(error instanceof ApiError)) return m.period_error();

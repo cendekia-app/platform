@@ -1,4 +1,3 @@
-import type { CollectiveDeposit, DepositList, Receipt } from "@cendekia/api-client/finance";
 type StudentBalance = {
   nis: string;
   name: string;
@@ -32,9 +31,3 @@ export interface ClassSavingsRepository {
   snapshot(unitId: string, className?: string | null): ClassSavings | null;
 }
 export type ClassPageProps = { data: ClassSavings; canExport: boolean; canDeposit?: boolean };
-
-export interface DepositHistoryRepository {
-  list(unit: string, group: string, cursor: string): Promise<DepositList>;
-  detail(unit: string, row: CollectiveDeposit): Promise<CollectiveDeposit>;
-  receipt(unit: string, id: string): Promise<Receipt>;
-}

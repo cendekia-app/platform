@@ -23,23 +23,31 @@ function options(unit: string, key?: string) {
   if (key) headers["Idempotency-Key"] = key;
   return { headers, cache: "no-store", redirect: "error" } as const;
 }
+const isProblem = (error: unknown, slug: string) =>
+  error instanceof ApiError && error.status === 404 && !!error.type?.endsWith("/" + slug);
+
 async function current(unit: string) {
   try {
     const result = await getCurrentAgreement(options(unit));
     if (result.status !== 200) throw new Error();
     return result.data;
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404 && error.type?.endsWith("/no-agreement"))
-      return null;
+    if (isProblem(error, "no-agreement")) return null;
     throw error;
   }
 }
 async function planByCode(unit: string, code: string) {
-  const match = await lookupPlan({ code }, options(unit));
-  if (match.status !== 200) throw new Error();
-  const plan = await getPlan(match.data.id, options(unit));
-  if (plan.status !== 200 || plan.data.code !== code) throw new Error();
-  return plan.data;
+  try {
+    const match = await lookupPlan({ code }, options(unit));
+    if (match.status !== 200) throw new Error();
+    const plan = await getPlan(match.data.id, options(unit));
+    if (plan.status !== 200 || plan.data.code !== code) throw new Error();
+    return plan.data;
+  } catch (error) {
+    // The period, quota and modules still stand without the plan's own details.
+    if (isProblem(error, "plan-not-found")) return null;
+    throw error;
+  }
 }
 export const billingApi: BillingRepository = {
   async subscription(unit) {

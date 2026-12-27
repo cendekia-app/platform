@@ -126,6 +126,7 @@ it("loads every membership of the verified board account before restoring the wo
     status: 200,
     data: {
       account: { id: "board-id", kind: "board", status: "active" },
+      displayName: "Budi Bendahara",
       linked: true,
       mfa: { required: true, verified: true },
     },
@@ -135,6 +136,7 @@ it("loads every membership of the verified board account before restoring the wo
     .mockResolvedValueOnce({ status: 200, data: { items: [row("b")] } });
   expect(await authenticatedShell.getWorkspace()).toMatchObject({
     accountId: "board-id",
+    person: "Budi Bendahara",
     acrossUnits: true,
     foundation: "Foundation",
     units: [

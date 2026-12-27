@@ -1,2 +1,3 @@
 export { PurposesPage } from "./components/purposes-page";
-export type { PurposeRepository } from "./model/purpose-repository";
+export { purposeApi } from "./hooks/purpose-api";
+export * from "./model/purpose-repository";

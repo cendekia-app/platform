@@ -6,8 +6,9 @@ import type { ReactNode } from "react";
 
 /**
  * Labelled list: each value is named once in the column header, so rows carry values only and no "a · b · c"
- * sublines. One column is `main` (it takes the free width and holds the name); the others have fixed widths,
- * so values line up down the list. `hide` drops a column below a container width, label and cells together.
+ * sublines. One column is `main` (it holds the name and takes the free width); the others have fixed
+ * widths, so values line up down the list. On a wide card they share the free width with it, so a value never sits a
+ * screen away from its name. `hide` drops a column below a container width, label and cells together.
  */
 export type DataColumn = {
   label: string;
@@ -27,7 +28,11 @@ export type DataRow = {
   tone?: "warning" | "danger";
   onClick?: () => void;
   focusKey?: string;
+  /** Takes focus when it appears, for a list shown again after the record it opened. */
+  focused?: boolean;
 };
+
+const focusRow = (row: HTMLButtonElement | null) => row?.focus();
 
 const HIDE: Record<NonNullable<DataColumn["hide"]>, string> = {
   "@md": "hidden @md:flex",
@@ -54,7 +59,7 @@ function colClass(c: DataColumn, narrowHide = false): string {
   return cn(
     "items-center",
     c.hide ? HIDE[c.hide] : narrowHide ? "hidden @sm:flex" : "flex",
-    c.main ? "min-w-24 flex-1" : cn("shrink-0", c.width ?? "w-24"),
+    c.main ? "min-w-24 flex-1 @3xl:flex-[2]" : cn("shrink-0 @3xl:flex-1", c.width ?? "w-24"),
     c.align === "right" && "justify-end text-right",
   );
 }
@@ -147,6 +152,7 @@ export function DataList({
               )}
               {r.onClick ? (
                 <button
+                  ref={r.focused ? focusRow : undefined}
                   type="button"
                   onClick={r.onClick}
                   data-focus-key={r.focusKey}

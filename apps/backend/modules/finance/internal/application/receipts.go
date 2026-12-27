@@ -27,6 +27,7 @@ type ReceiptFilter struct {
 	ID, Deposit, Account, Teller *value.ID
 	From, To                     value.Date
 	After                        value.ID
+	AfterOn                      value.Date
 	AfterPosition                byte
 	Counter                      value.ID
 	Limit                        int32
@@ -80,7 +81,11 @@ func (r Receipts) scope(ctx context.Context, f ReceiptFilter) (ReceiptFilter, bo
 	return f, !seen.IsEmpty(), nil
 }
 
-// Deposit cursors prefix the receipt ID with its line position (1 to 60).
+// dayBytes is the length of a YYYY-MM-DD day inside a cursor.
+const dayBytes = 10
+
+// setCursor reads where the last page ended. Inside one deposit a cursor is the line position (1 to 60) and the
+// receipt ID; otherwise it is the issue day and the receipt ID.
 func (f *ReceiptFilter) setCursor(cursor string) error {
 	if cursor == "" {
 		return nil
@@ -95,8 +100,15 @@ func (f *ReceiptFilter) setCursor(cursor string) error {
 		}
 		f.AfterPosition, raw = raw[0], raw[1:]
 	}
-	if len(raw) != len(f.After) {
-		return ledger.ErrInvalidCursor
+	if f.Deposit == nil {
+		if len(raw) != dayBytes+len(f.After) {
+			return ledger.ErrInvalidCursor
+		}
+		on, err := value.ParseDate(string(raw[:dayBytes]))
+		if err != nil {
+			return ledger.ErrInvalidCursor
+		}
+		f.AfterOn, raw = on, raw[dayBytes:]
 	}
 	copy(f.After[:], raw)
 	if f.After == (value.ID{}) {
@@ -105,7 +117,7 @@ func (f *ReceiptFilter) setCursor(cursor string) error {
 	return nil
 }
 
-// List pages the receipts the caller may see, by line position within a deposit and by ID otherwise.
+// List pages the receipts the caller may see, by line position within a deposit and newest first otherwise.
 func (r Receipts) List(ctx context.Context, f ReceiptFilter, limit int32, cursor string) ([]domain.ReceiptSlip, string, error) {
 	if limit < 1 || limit > 200 {
 		return nil, "", ledger.ErrInvalidCursor
@@ -129,6 +141,8 @@ func (r Receipts) List(ctx context.Context, f ReceiptFilter, limit int32, cursor
 		raw := last.ID[:]
 		if f.Deposit != nil {
 			raw = append([]byte{last.Position}, raw...)
+		} else {
+			raw = append([]byte(last.On.String()), raw...)
 		}
 		next = base64.RawURLEncoding.EncodeToString(raw)
 	}

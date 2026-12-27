@@ -27,6 +27,11 @@ type InvitePermissions interface {
 	CanGrant(context.Context, []string) error
 }
 
+// StaffNames looks up a signed-in staff member's display name for getMyAccount.
+type StaffNames interface {
+	PersonName(ctx context.Context, account, staff, foundation value.ID, on value.Date) string
+}
+
 // StaffInvitations coordinates provider calls with the invitation store.
 type StaffInvitations struct {
 	Lifecycle   Lifecycle
@@ -34,8 +39,17 @@ type StaffInvitations struct {
 	Permissions InvitePermissions
 	Identity    IdentityProvider
 	Units       UnitNames
+	Names       StaffNames
 	Clock       value.Clock
 	WebOrigin   string
+}
+
+// PersonName returns the caller's staff display name, or empty when unavailable.
+func (s *StaffInvitations) PersonName(ctx context.Context, account, staff, foundation value.ID) string {
+	if s == nil || s.Names == nil || s.Clock == nil {
+		return ""
+	}
+	return s.Names.PersonName(ctx, account, staff, foundation, value.Today(s.Clock))
 }
 
 // Create issues a private redirect only after checking local permission.

@@ -1,6 +1,7 @@
 import { ApiError } from "@cendekia/api-client";
+import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 
 import { apiRepositories } from "~/api/repositories";
@@ -11,14 +12,14 @@ import type { billingApi } from "../hooks/billing-api";
 import { CreditsPage } from "./credits-page";
 import { SubscriptionPage } from "./subscription-page";
 
-function show(billing: typeof billingApi, subscription = false) {
+function show(billing: typeof billingApi, subscription = false, canWrite = false) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <RepositoriesProvider repositories={{ ...apiRepositories, billing }}>
         {subscription ? (
           <SubscriptionPage unit="demo" />
         ) : (
-          <CreditsPage unit="demo" canWrite={false} />
+          <CreditsPage unit="demo" canWrite={canWrite} />
         )}
       </RepositoriesProvider>
     </QueryClientProvider>,
@@ -51,5 +52,26 @@ it("distinguishes unavailable entitlement reads from no agreement", async () => 
     true,
   );
   expect(await screen.findByText(/Data langganan belum tersedia/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Coba lagi" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: m.error_retry() })).toBeInTheDocument();
+});
+
+it("keeps the period, quota and modules when the plan has no details yet", async () => {
+  const demo = demoBilling();
+  const data = await demo.subscription("demo");
+  show({ ...demo, subscription: async () => data && { ...data, plan: null } }, true);
+  expect(await screen.findByText(m.prepaid_plan_missing())).toBeVisible();
+  expect(screen.getByText(m.prepaid_quota_of({ limit: "300" }))).toBeVisible();
+  expect(screen.getByText("Perpustakaan")).toBeVisible();
+});
+it("asks for a top-up inside the allowed range and names its reference", async () => {
+  show(demoBilling(), false, true);
+  fireEvent.click((await screen.findAllByRole("button", { name: m.prepaid_request() }))[0]!);
+  const amount = screen.getByRole("textbox", { name: m.prepaid_request_amount() });
+  fireEvent.change(amount, { target: { value: "5000" } });
+  fireEvent.click(screen.getByRole("button", { name: m.prepaid_request_submit() }));
+  expect(screen.getByText(m.prepaid_request_amount_error())).toBeVisible();
+  fireEvent.change(amount, { target: { value: "200000" } });
+  fireEvent.click(screen.getByRole("button", { name: m.prepaid_request_submit() }));
+  expect(await screen.findByText(/Pengajuan KRD-.* terkirim/)).toBeVisible();
+  expect(await screen.findByText(m.prepaid_sent())).toBeVisible();
 });

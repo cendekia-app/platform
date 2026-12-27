@@ -34,3 +34,6 @@ export function refusalOf(error: unknown): Refusal {
   if (error.status !== 403) return "crash";
   return error.type?.endsWith("/problems/module-not-active") ? "module-not-active" : "forbidden";
 }
+
+/** A mistake found before anything is sent. Its message is shown beside the field, so no toast repeats it. */
+export class FormError extends Error {}
