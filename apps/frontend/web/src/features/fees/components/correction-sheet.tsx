@@ -9,7 +9,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { proposeCorrection } from "../hooks/fees-api";
 import { reference } from "../model/payment";
@@ -49,7 +49,7 @@ export function CorrectionSheet({
       ? { kind: "payment_reversal" as const, targetId: target.paymentId }
       : { kind: target.kind, targetId: target.id };
   return (
-    <FormSheet
+    <FormDialog
       title={correctionKinds[target.kind]()}
       description={target.label}
       submit={m.fee_send()}
@@ -102,6 +102,6 @@ export function CorrectionSheet({
           <EvidenceField error={errors.evidence} />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

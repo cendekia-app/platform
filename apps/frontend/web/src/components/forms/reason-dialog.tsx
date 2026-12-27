@@ -4,10 +4,10 @@ import { Input } from "@cendekia/ui/components/input";
 
 import { formText } from "~/lib/form-text";
 
-import { FormSheet } from "./form-sheet";
+import { FormDialog } from "./form-sheet";
 
 /** Sends work back with a reason the other person will read. */
-export function ReasonSheet<T>({
+export function ReasonDialog<T>({
   title,
   about,
   action,
@@ -26,7 +26,7 @@ export function ReasonSheet<T>({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={title}
       description={about}
       submit={action}
@@ -47,6 +47,6 @@ export function ReasonSheet<T>({
           />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

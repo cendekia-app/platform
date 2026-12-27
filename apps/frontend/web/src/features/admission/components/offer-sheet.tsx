@@ -3,7 +3,7 @@ import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
 import { Facts } from "~/components/display/fact-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { admissionApi } from "../hooks/admission-api";
 import { text } from "../model/form";
@@ -22,7 +22,7 @@ export function OfferSheet({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.adm_offer_title()}
       description={m.adm_offer_about()}
       submit={m.adm_offer()}
@@ -41,6 +41,6 @@ export function OfferSheet({
           <UntilField unit={unit} error={errors.offerUntil} changed={changed} />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

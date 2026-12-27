@@ -10,7 +10,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { moment, MomentField } from "~/components/moment-field";
 import { ChoiceField, FoundationField } from "~/components/record-fields";
 import { writeOptions } from "~/lib/console-api";
@@ -20,7 +20,7 @@ import { reporterRoles, ticketCategories, ticketChannels } from "~/lib/words";
 export function TicketForm({ foundation, onClose }: { foundation?: string; onClose: () => void }) {
   const [oldest] = useState(() => formatIsoDate(new Date(Date.now() - 6 * 86_400_000)));
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_ticket_new()}
       description={m.console_ticket_privacy_note()}
       onClose={onClose}
@@ -76,6 +76,6 @@ export function TicketForm({ foundation, onClose }: { foundation?: string; onClo
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

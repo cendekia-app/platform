@@ -8,7 +8,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
 import { FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { affairsApi } from "../hooks/affairs-api";
@@ -37,7 +37,7 @@ export function AchievementSheet({
   const [field, setField] = useState(one?.field);
   const [studentIds, choose] = useState(() => one?.pupils.map(({ pupil }) => pupil.id) ?? []);
   return (
-    <FormSheet
+    <FormDialog
       title={one ? m.aff_ach_edit() : m.aff_ach_add()}
       submit={m.aff_ach_save()}
       send={async (key, form) => {
@@ -116,6 +116,6 @@ export function AchievementSheet({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

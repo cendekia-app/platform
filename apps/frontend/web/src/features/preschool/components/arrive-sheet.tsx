@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { FormError } from "~/api/errors";
 import { CheckList } from "~/components/forms/check-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { preschoolApi } from "../hooks/preschool-api";
 
@@ -24,7 +24,7 @@ export function ArriveSheet({
 }) {
   const [picked, pick] = useState<string[]>([]);
   return (
-    <FormSheet
+    <FormDialog
       title={m.gate_arrive()}
       description={m.gate_arrive_hint()}
       submit={m.gate_arrive()}
@@ -50,6 +50,6 @@ export function ArriveSheet({
           }}
         />
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -11,7 +11,7 @@ import { useState } from "react";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { BoardingLeaveFields } from "~/components/forms/boarding-leave-fields";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { planOf } from "~/lib/boarding-leave";
 import { formText } from "~/lib/form-text";
 
@@ -43,7 +43,7 @@ export function NewLeaveSheet({
   const sleepers = sleepersOf(dormitories.data?.items ?? []);
   const name = sleepers.find(({ studentId }) => studentId === student)?.studentName ?? "";
   return (
-    <FormSheet
+    <FormDialog
       title={m.lvo_new()}
       description={withStaff ? undefined : m.lvo_new_hint()}
       submit={withStaff ? m.lvo_staff_submit() : m.lvo_new()}
@@ -109,7 +109,7 @@ export function NewLeaveSheet({
           )}
         </ListState>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

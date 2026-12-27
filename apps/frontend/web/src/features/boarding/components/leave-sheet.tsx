@@ -17,7 +17,7 @@ import { type Fact, Facts } from "~/components/display/fact-list";
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { Check } from "~/components/forms/check";
 import { Failure } from "~/components/forms/form-sheet";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { useCommand } from "~/components/forms/use-command";
 import { companyLine, leaveKinds, momentText, standingOf } from "~/lib/boarding-leave";
 import { longDay, shortPlainDay } from "~/lib/day-text";
@@ -41,7 +41,7 @@ export function LeaveSheet(props: Props) {
   const [asked, ask] = useState<"refuse" | "cancel">();
   if (asked === "refuse")
     return (
-      <ReasonSheet
+      <ReasonDialog
         title={m.lvo_refuse_title()}
         about={m.lvo_refuse_about()}
         action={m.lvo_refuse_title()}

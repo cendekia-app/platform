@@ -7,13 +7,14 @@ import { Input } from "@cendekia/ui/components/input";
 import { NumberStepper } from "@cendekia/ui/components/number-stepper";
 import { SearchSelect } from "@cendekia/ui/components/search-select";
 import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { Fragment, useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog, type FormErrors } from "~/components/forms/form-sheet";
+import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
 import { formText } from "~/lib/form-text";
 
 import { boardingApi, keys } from "../hooks/boarding-api";
@@ -37,98 +38,186 @@ export function DormitorySheet({
 }) {
   const [gender, setGender] = useState<Dormitory["gender"]>(dormitory?.gender ?? "male");
   const [rooms, setRooms] = useState(() => (dormitory ? draftsOf(dormitory.rooms) : [newRoom(0)]));
-  const [closing, close] = useState(false);
   const staff = useQuery({ queryKey: keys.staff(unit), queryFn: () => boardingApi.staff(unit) });
   const inhabited = rooms.some(({ held }) => held > 0);
-  return (
-    <FormSheet
-      title={dormitory ? m.dorm_change() : m.dorm_new()}
-      submit={dormitory ? m.dorm_change() : m.dorm_new()}
-      send={(_, form) =>
-        boardingApi.save(
-          unit,
-          {
-            name: formText(form, "name"),
-            staffId: formText(form, "staffId"),
-            gender,
-            rooms: formOf(rooms),
-          },
-          dormitory,
-        )
-      }
-      onSaved={() => onSaved(m.dorm_saved())}
-      onClose={onClose}
-    >
-      {(errors, changed) => (
-        <>
-          <Field label={m.dorm_name()} error={errors.name}>
-            <Input
-              name="name"
-              required
-              maxLength={100}
-              pattern=".*\S.*"
-              title={m.form_required()}
-              placeholder={m.dorm_name_example()}
-              defaultValue={dormitory?.name}
-            />
-          </Field>
-          <Field label={m.dorm_for()}>
-            <ChoiceGroup
-              className="grid grid-cols-2"
-              value={gender}
-              disabled={inhabited}
-              onValueChange={(next) => {
-                setGender(next === "female" ? "female" : "male");
-                changed();
-              }}
-            >
-              <ChoiceItem value="male">{m.dorm_male()}</ChoiceItem>
-              <ChoiceItem value="female">{m.dorm_female()}</ChoiceItem>
-            </ChoiceGroup>
-          </Field>
-          <ListState query={staff} explain={errorMessage}>
-            {(rows) => (
-              <Field label={m.dorm_caretaker()} error={errors.staffId}>
-                <SearchSelect
-                  name="staffId"
-                  required
-                  placeholder={m.dorm_caretaker_pick()}
-                  defaultValue={dormitory?.staffId}
-                  onValueChange={changed}
-                  options={rows.map(({ id, fullName }) => ({ value: id, label: fullName }))}
-                />
-              </Field>
+  const steps: FormStep[] = [
+    {
+      key: "about",
+      label: m.dorm_step_about(),
+      fields: (errors, changed) => (
+        <AboutFields
+          {...{ dormitory, staff, gender, errors, changed }}
+          locked={inhabited}
+          onGender={setGender}
+        />
+      ),
+    },
+    {
+      key: "rooms",
+      label: m.dorm_rooms(),
+      missing: () => (rooms.some(({ name }) => !name.trim()) ? m.dorm_room_unnamed() : undefined),
+      fields: (_, changed) => (
+        <RoomFields
+          rooms={rooms}
+          onChange={(next) => {
+            setRooms(next);
+            changed();
+          }}
+        />
+      ),
+    },
+  ];
+  const send = (_: string, form: FormData) =>
+    boardingApi.save(
+      unit,
+      {
+        name: formText(form, "name"),
+        staffId: formText(form, "staffId"),
+        gender,
+        rooms: formOf(rooms),
+      },
+      dormitory,
+    );
+  const saved = () => onSaved(m.dorm_saved());
+  if (dormitory)
+    return (
+      <FormDialog
+        title={m.dorm_change()}
+        submit={m.dorm_change()}
+        send={send}
+        onSaved={saved}
+        onClose={onClose}
+      >
+        {(errors, changed) => (
+          <>
+            {steps.map(({ key, fields }) => (
+              <Fragment key={key}>{fields(errors, changed)}</Fragment>
+            ))}
+            {!inhabited && (
+              <Archive {...{ unit, dormitory }} onArchived={() => onSaved(m.dorm_archived())} />
             )}
-          </ListState>
-          <RoomFields
-            rooms={rooms}
-            onChange={(next) => {
-              setRooms(next);
-              changed();
-            }}
-          />
-          {dormitory && !inhabited && (
-            <Button
-              variant="ghost"
-              className="self-start pointer-coarse:min-h-11"
-              onClick={() => close(true)}
-            >
-              {m.dorm_archive()}
-            </Button>
-          )}
-          {dormitory && closing && (
-            <AskDialog
-              title={m.dorm_archive_ask()}
-              about={m.dorm_archive_about()}
-              action={m.dorm_archive()}
-              send={() => boardingApi.close(unit, dormitory)}
-              onDone={() => onSaved(m.dorm_archived())}
-              onClose={() => close(false)}
+          </>
+        )}
+      </FormDialog>
+    );
+  return (
+    <StepDialog
+      title={m.dorm_new()}
+      submit={m.dorm_new()}
+      steps={steps}
+      review={(form) => [
+        { label: m.dorm_name(), value: formText(form, "name") },
+        { label: m.dorm_for(), value: gender === "male" ? m.dorm_male() : m.dorm_female() },
+        {
+          label: m.dorm_caretaker(),
+          value: staff.data?.find(({ id }) => id === formText(form, "staffId"))?.fullName,
+        },
+        ...rooms.map(({ name, beds }) => ({
+          label: name,
+          value: m.dorm_beds_count({ count: beds }),
+        })),
+      ]}
+      send={send}
+      onSaved={saved}
+      onClose={onClose}
+    />
+  );
+}
+
+/** Who the dormitory is for and who looks after it. The gender is fixed while somebody lives there. */
+function AboutFields({
+  dormitory,
+  staff,
+  gender,
+  locked,
+  errors,
+  changed,
+  onGender,
+}: {
+  dormitory: Dormitory | undefined;
+  staff: UseQueryResult<Awaited<ReturnType<typeof boardingApi.staff>>>;
+  gender: Dormitory["gender"];
+  locked: boolean;
+  errors: FormErrors;
+  changed: () => void;
+  onGender: (gender: Dormitory["gender"]) => void;
+}) {
+  return (
+    <>
+      <Field label={m.dorm_name()} error={errors.name}>
+        <Input
+          name="name"
+          required
+          maxLength={100}
+          pattern=".*\S.*"
+          title={m.form_required()}
+          placeholder={m.dorm_name_example()}
+          defaultValue={dormitory?.name}
+        />
+      </Field>
+      <Field label={m.dorm_for()}>
+        <ChoiceGroup
+          className="grid grid-cols-2"
+          value={gender}
+          disabled={locked}
+          onValueChange={(next) => {
+            onGender(next === "female" ? "female" : "male");
+            changed();
+          }}
+        >
+          <ChoiceItem value="male">{m.dorm_male()}</ChoiceItem>
+          <ChoiceItem value="female">{m.dorm_female()}</ChoiceItem>
+        </ChoiceGroup>
+      </Field>
+      <ListState query={staff} explain={errorMessage}>
+        {(rows) => (
+          <Field label={m.dorm_caretaker()} error={errors.staffId}>
+            <SearchSelect
+              name="staffId"
+              required
+              placeholder={m.dorm_caretaker_pick()}
+              defaultValue={dormitory?.staffId}
+              onValueChange={changed}
+              options={rows.map(({ id, fullName }) => ({ value: id, label: fullName }))}
             />
-          )}
-        </>
+          </Field>
+        )}
+      </ListState>
+    </>
+  );
+}
+
+/** Closes an empty dormitory after one question. */
+function Archive({
+  unit,
+  dormitory,
+  onArchived,
+}: {
+  unit: string;
+  dormitory: Dormitory;
+  onArchived: () => void;
+}) {
+  const [closing, close] = useState(false);
+  return (
+    <>
+      <Button
+        variant="ghost"
+        className="self-start pointer-coarse:min-h-11"
+        onClick={() => close(true)}
+      >
+        {m.dorm_archive()}
+      </Button>
+      {closing && (
+        <AskDialog
+          title={m.dorm_archive_ask()}
+          about={m.dorm_archive_about()}
+          action={m.dorm_archive()}
+          send={() => boardingApi.close(unit, dormitory)}
+          onDone={onArchived}
+          onClose={() => close(false)}
+        />
       )}
-    </FormSheet>
+    </>
   );
 }
 

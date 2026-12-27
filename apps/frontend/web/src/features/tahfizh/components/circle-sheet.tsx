@@ -11,7 +11,7 @@ import { useState } from "react";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { keys, tahfizhApi } from "../hooks/tahfizh-api";
@@ -45,7 +45,7 @@ export function CircleSheet({
       circle,
     );
   return (
-    <FormSheet
+    <FormDialog
       title={circle ? m.hlq_change() : m.hlq_new()}
       submit={circle ? m.hlq_change() : m.hlq_new()}
       send={send}
@@ -112,6 +112,6 @@ export function CircleSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -7,6 +7,8 @@ for (const width of [360, 1280]) {
     "the treasurer bills a month and takes a family's money to the bank at " + width,
     async ({ page }) => {
       test.setTimeout(90_000);
+      // The demo counts days late from today.
+      await page.clock.setFixedTime(new Date("2026-12-24T09:00:00+07:00"));
       const unit = await open(page, width, "invoices");
       const main = page.getByRole("main");
       const sheet = page.getByRole("dialog");
@@ -163,10 +165,20 @@ for (const width of [360, 1280]) {
     const main = page.getByRole("main");
     const sheet = page.getByRole("dialog");
     await main.getByRole("button", { name: "Tambah biaya" }).click();
-    await sheet.getByRole("button", { name: "Ajukan biaya" }).click();
+    await shoot(page, "tambah-biaya-1-" + width);
+    await sheet.getByRole("button", { name: "Lanjut" }).click();
+    await sheet.getByRole("button", { name: "Lanjut" }).click();
     await expect(sheet.getByText("Wajib diisi.").first()).toBeVisible();
-    await shoot(page, "tambah-biaya-" + width);
+    await sheet.getByRole("textbox", { name: "Jumlah per bulan" }).fill("350000");
+    await shoot(page, "tambah-biaya-2-" + width);
+    await sheet.getByRole("button", { name: "Lanjut" }).click();
+    await shoot(page, "tambah-biaya-3-" + width);
+    await sheet.getByRole("button", { name: "Lanjut" }).click();
+    await shoot(page, "tambah-biaya-4-" + width);
+    await sheet.getByRole("button", { name: "Kembali" }).click();
     await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Buang isian" }).click();
+    await expect(sheet).toHaveCount(0);
 
     await go(page, "invoices", unit);
     await main.getByRole("button", { name: /Citra Wijaya.*November/ }).click();
@@ -182,7 +194,7 @@ for (const width of [360, 1280]) {
     await main.getByRole("button", { name: "Ajukan keringanan" }).click();
     await pick(page, "Citra", "Citra Wijaya");
     await shoot(page, "ajukan-keringanan-" + width);
-    await page.keyboard.press("Escape");
+    await sheet.getByRole("button", { name: "Batal" }).click();
 
     await go(page, "contributions", unit);
     await main.getByRole("button", { name: "Catat sumbangan" }).click();

@@ -6,7 +6,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
 import { CollectorFields } from "~/components/forms/collector-fields";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { permitOf } from "~/lib/collector";
 import { formText } from "~/lib/form-text";
 
@@ -30,7 +30,7 @@ export function AllowSheet({
 }) {
   const [via, setVia] = useState<"in_person" | "phone">("phone");
   return (
-    <FormSheet
+    <FormDialog
       title={m.gate_allow()}
       description={m.gate_allow_hint()}
       submit={m.gate_allow()}
@@ -72,6 +72,6 @@ export function AllowSheet({
           <CollectorFields today={today} errors={errors} changed={changed} />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

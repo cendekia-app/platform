@@ -6,7 +6,7 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useMemo, useState } from "react";
 
 import { FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 const largest = 1024 * 1024;
 
@@ -48,7 +48,7 @@ export function PasteTableSheet<T>({
   const [files, setFiles] = useState<File[]>([]);
   const found = useMemo(() => read(text), [read, text]);
   return (
-    <FormSheet
+    <FormDialog
       title={title}
       submit={m.exm_import_do()}
       send={async () => {
@@ -92,7 +92,7 @@ export function PasteTableSheet<T>({
             ))}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

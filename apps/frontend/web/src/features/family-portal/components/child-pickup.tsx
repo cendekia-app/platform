@@ -13,7 +13,7 @@ import { toast } from "sonner";
 
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { CollectorFields } from "~/components/forms/collector-fields";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { permitOf, relationName } from "~/lib/collector";
 import { longDay } from "~/lib/day-text";
 import { daySpan } from "~/lib/week";
@@ -63,7 +63,7 @@ function Parts({ child, pickup }: { child: string; pickup: Pickup }) {
         </Button>
       </section>
       {asking === "allow" && (
-        <FormSheet
+        <FormDialog
           title={m.pick_allow()}
           description={m.pick_allow_hint()}
           submit={m.pick_allow()}
@@ -72,7 +72,7 @@ function Parts({ child, pickup }: { child: string; pickup: Pickup }) {
           onClose={close}
         >
           {(errors, changed) => <CollectorFields today={today} errors={errors} changed={changed} />}
-        </FormSheet>
+        </FormDialog>
       )}
       {typeof asking === "object" && (
         <AskDialog

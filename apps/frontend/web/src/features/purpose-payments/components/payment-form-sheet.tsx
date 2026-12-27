@@ -1,21 +1,21 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Select } from "@cendekia/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -111,13 +111,13 @@ export function PaymentFormSheet({ unit, payments, onClose, onRecorded }: Props)
   const empty = purposes.data?.length === 0;
 
   return (
-    <Sheet open onOpenChange={(open) => !open && close()}>
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle>{m.purpose_payment_record()}</SheetTitle>
-          <SheetDescription>{m.purpose_payment_dialog_desc()}</SheetDescription>
-        </SheetHeader>
-        <SheetBody>
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{m.purpose_payment_record()}</DialogTitle>
+          <DialogDescription>{m.purpose_payment_dialog_desc()}</DialogDescription>
+        </DialogHeader>
+        <DialogBody>
           <Loaded purposes={purposes} sources={sources}>
             {(purposeRows, sourceRows) => (
               <fieldset ref={form} disabled={write.busy} className="flex min-w-0 flex-col gap-4">
@@ -133,8 +133,8 @@ export function PaymentFormSheet({ unit, payments, onClose, onRecorded }: Props)
             )}
           </Loaded>
           <CashWriteState write={write} />
-        </SheetBody>
-        <SheetFooter>
+        </DialogBody>
+        <DialogFooter>
           <Button variant="ghost" disabled={write.busy} onClick={close}>
             {empty ? m.withdrawal_pin_close() : m.purpose_payment_cancel()}
           </Button>
@@ -149,15 +149,15 @@ export function PaymentFormSheet({ unit, payments, onClose, onRecorded }: Props)
               {m.purpose_payment_submit()}
             </Button>
           )}
-        </SheetFooter>
-      </SheetContent>
+        </DialogFooter>
+      </DialogContent>
       <DiscardDialog
         body={m.purpose_payment_discard()}
         open={discarding}
         onOpenChange={setDiscarding}
         onDiscard={onClose}
       />
-    </Sheet>
+    </Dialog>
   );
 }
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { BookFields, type BookKind } from "~/components/forms/book-fields";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { learningApi } from "../hooks/learning-api";
@@ -34,7 +34,7 @@ export function SendSheet({
       />
     );
   return (
-    <FormSheet
+    <FormDialog
       title={m.exm_send()}
       description={m.lrn_send_about({ title: assignment.title })}
       submit={m.exm_send()}
@@ -54,6 +54,6 @@ export function SendSheet({
           }}
         />
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -18,7 +18,7 @@ import { errorMessage } from "~/api/errors";
 import type { Semester } from "~/api/semesters";
 import { ListState } from "~/components/directory/directory-card";
 import { AskDialog, MissingDialog } from "~/components/forms/ask-dialog";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { SaveBar } from "~/components/forms/save-bar";
 import { BackTitle } from "~/components/page/back-title";
 import { useMediaQuery } from "~/hooks/use-media-query";
@@ -246,7 +246,7 @@ function Asked({
         />
       )}
       {asking === "return" && (
-        <ReasonSheet
+        <ReasonDialog
           title={m.grd_return_ask({ subject: book.subjectName })}
           about={m.grd_return_about()}
           action={m.grd_return()}

@@ -2,19 +2,19 @@ import type { CashDifference, CustodyAccount } from "@cendekia/api-client/financ
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Select } from "@cendekia/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { CheckIcon } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
@@ -58,8 +58,8 @@ function CashSheet({
     else onClose();
   };
   return (
-    <Sheet open onOpenChange={(open) => !open && close()}>
-      <SheetContent>
+    <Dialog open onOpenChange={(open) => !open && close()}>
+      <DialogContent>
         <form
           noValidate
           className="flex min-h-0 flex-1 flex-col"
@@ -68,17 +68,17 @@ function CashSheet({
             onSubmit(event.currentTarget);
           }}
         >
-          <SheetHeader>
-            <SheetTitle>{title}</SheetTitle>
-            <SheetDescription>{description}</SheetDescription>
-          </SheetHeader>
-          <SheetBody>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+          <DialogBody>
             <fieldset disabled={write.busy} className="flex min-w-0 flex-col gap-4">
               {children}
             </fieldset>
             <CashWriteState write={write} />
-          </SheetBody>
-          <SheetFooter>
+          </DialogBody>
+          <DialogFooter>
             <Button type="button" variant="ghost" disabled={write.busy} onClick={close}>
               {m.purpose_payment_cancel()}
             </Button>
@@ -92,16 +92,16 @@ function CashSheet({
               <CheckIcon aria-hidden />
               {submit}
             </Button>
-          </SheetFooter>
+          </DialogFooter>
         </form>
-      </SheetContent>
+      </DialogContent>
       <DiscardDialog
         body={m.cash_discard()}
         open={discarding}
         onOpenChange={setDiscarding}
         onDiscard={onClose}
       />
-    </Sheet>
+    </Dialog>
   );
 }
 

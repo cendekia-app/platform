@@ -5,7 +5,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { SearchSelect } from "@cendekia/ui/components/search-select";
 import { Textarea } from "@cendekia/ui/components/textarea";
 
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { matchOptions, ok, writeOptions } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
 
@@ -24,7 +24,7 @@ async function openFoundation(name: string, key: string) {
 export function AcceptForm({ request, onClose }: Props) {
   const { foundations } = useDirectory();
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_signup_accept_title()}
       description={m.console_signup_accept_about()}
       submit={m.console_signup_accept()}
@@ -57,13 +57,13 @@ export function AcceptForm({ request, onClose }: Props) {
           />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 
 export function DeclineForm({ request, onClose }: Props) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_signup_decline_title()}
       description={m.console_signup_decline_about()}
       submit={m.console_signup_decline()}
@@ -89,6 +89,6 @@ export function DeclineForm({ request, onClose }: Props) {
           />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

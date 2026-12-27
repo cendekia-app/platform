@@ -7,7 +7,7 @@ import { SearchSelect } from "@cendekia/ui/components/search-select";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { affairsApi } from "../hooks/affairs-api";
@@ -39,7 +39,7 @@ export function ReportSheet({
 }) {
   const [today] = useState(() => formatIsoDate(new Date()));
   return (
-    <FormSheet
+    <FormDialog
       title={report ? m.aff_conduct_edit() : m.aff_conduct_add()}
       submit={m.aff_conduct_save()}
       send={(key, form) => {
@@ -87,6 +87,6 @@ export function ReportSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

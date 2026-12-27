@@ -27,7 +27,7 @@ import {
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { RecordList } from "~/components/record-list";
 import { TwoLine } from "~/components/two-line";
 import { ok, readOptions, writeOptions } from "~/lib/console-api";
@@ -113,7 +113,7 @@ function NoticeForm({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_notice_new()}
       description={m.console_notice_new_hint()}
       submit={m.console_notice_publish()}
@@ -164,7 +164,7 @@ function NoticeForm({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

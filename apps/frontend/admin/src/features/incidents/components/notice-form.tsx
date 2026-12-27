@@ -9,7 +9,7 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 
 import { CheckField } from "~/components/check-field";
 import { EvidenceField } from "~/components/evidence-field";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { moment, MomentField } from "~/components/moment-field";
 import { ChoiceField } from "~/components/record-fields";
 import { readOptions } from "~/lib/console-api";
@@ -31,7 +31,7 @@ function channelsFor({ recipient }: IncidentNotice): Record<string, () => string
 /** Records a notice that was already sent by hand; the console itself sends nothing. */
 export function NoticeForm({ notice, onClose }: { notice: IncidentNotice; onClose: () => void }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_notice_record_for({ recipient: noticeRecipients[notice.recipient]() })}
       description={m.console_notice_record_hint()}
       onClose={onClose}
@@ -74,6 +74,6 @@ export function NoticeForm({ notice, onClose }: { notice: IncidentNotice; onClos
           <EvidenceField hint={m.console_notice_evidence_hint()} errors={errors} />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

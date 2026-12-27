@@ -14,7 +14,7 @@ import { BookOpenTextIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import { FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { TapChoice } from "~/components/forms/tap-choice";
 import { formText } from "~/lib/form-text";
 import { fluencyName } from "~/lib/memorisation";
@@ -76,7 +76,7 @@ export function DepositSheet({
   };
 
   return (
-    <FormSheet
+    <FormDialog
       title={pupil.studentName}
       description={
         pupil.last
@@ -150,7 +150,7 @@ export function DepositSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

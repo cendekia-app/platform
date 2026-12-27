@@ -4,19 +4,19 @@ import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Notice } from "@cendekia/ui/components/notice";
 import { Select } from "@cendekia/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { Tags } from "@cendekia/ui/components/tag";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -68,12 +68,12 @@ export function AddStudent({ unit, groups, term, initial, close }: Props) {
   };
   const outside = from < term.startsOn || from > term.endsOn;
   return (
-    <Sheet open onOpenChange={(open) => !open && !save.isPending && close(false)}>
-      <SheetContent width="lg" aria-describedby={undefined}>
-        <SheetHeader>
-          <SheetTitle>{m.enrol_add()}</SheetTitle>
-        </SheetHeader>
-        <SheetBody>
+    <Dialog open onOpenChange={(open) => !open && !save.isPending && close(false)}>
+      <DialogContent size="lg" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{m.enrol_add()}</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
           <form
             id="add-student"
             method="post"
@@ -119,8 +119,8 @@ export function AddStudent({ unit, groups, term, initial, close }: Props) {
             </fieldset>
           </form>
           {save.error && <Notice className="mt-4" tone="danger" title={problem(save.error)} />}
-        </SheetBody>
-        <SheetFooter>
+        </DialogBody>
+        <DialogFooter>
           <Button variant="ghost" disabled={save.isPending} onClick={() => close(false)}>
             {m.period_cancel()}
           </Button>
@@ -133,9 +133,9 @@ export function AddStudent({ unit, groups, term, initial, close }: Props) {
           >
             {m.period_save()}
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

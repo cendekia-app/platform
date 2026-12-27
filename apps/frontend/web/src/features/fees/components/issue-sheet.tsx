@@ -3,19 +3,20 @@ import { formatIsoDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { Notice } from "@cendekia/ui/components/notice";
 import { Progress } from "@cendekia/ui/components/progress";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Select } from "@cendekia/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
+import { StepTrail } from "@cendekia/ui/components/wizard";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -125,12 +126,26 @@ export function IssueSheet({
     setChoice({ ...now, ...patch });
   };
   return (
-    <Sheet open onOpenChange={(visible) => !visible && !busy && onClose()}>
-      <SheetContent width="lg" aria-describedby={undefined}>
-        <SheetHeader>
-          <SheetTitle>{m.fee_invoice_issue()}</SheetTitle>
-        </SheetHeader>
-        <SheetBody>
+    <Dialog open onOpenChange={(visible) => !visible && !busy && onClose()}>
+      <DialogContent size="lg" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{m.fee_invoice_issue()}</DialogTitle>
+        </DialogHeader>
+        <div className="@container border-b px-6 py-3">
+          <StepTrail
+            steps={[
+              { key: "choose", label: m.fee_step_choose() },
+              { key: "review", label: m.step_review() },
+            ]}
+            current={checked ? 1 : 0}
+            onStep={(step) => {
+              if (step || busy || run) return;
+              issue.changed();
+              setChecked(undefined);
+            }}
+          />
+        </div>
+        <DialogBody>
           {run ? (
             <Running run={run} busy={busy} failure={issue.failure} />
           ) : checked ? (
@@ -165,8 +180,8 @@ export function IssueSheet({
               }
             </ListState>
           )}
-        </SheetBody>
-        <SheetFooter>
+        </DialogBody>
+        <DialogFooter>
           {run ? (
             <Button
               className="sm:ml-auto"
@@ -188,24 +203,45 @@ export function IssueSheet({
               onIssue={() => issue.run(checked)}
             />
           ) : (
-            <>
-              <Button variant="ghost" disabled={busy} onClick={onClose}>
-                {m.period_cancel()}
-              </Button>
-              <Button
-                className="sm:ml-auto"
-                variant="primary"
-                disabled={!now}
-                loading={check.busy}
-                onClick={() => now && check.run(now)}
-              >
-                {m.fee_run_check()}
-              </Button>
-            </>
+            <Review
+              ready={!!now}
+              busy={busy}
+              onReview={() => now && check.run(now)}
+              onClose={onClose}
+            />
           )}
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Review({
+  ready,
+  busy,
+  onReview,
+  onClose,
+}: {
+  ready: boolean;
+  busy: boolean;
+  onReview: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <>
+      <Button variant="ghost" disabled={busy} onClick={onClose}>
+        {m.period_cancel()}
+      </Button>
+      <Button
+        className="sm:ml-auto"
+        variant="primary"
+        disabled={!ready}
+        loading={busy}
+        onClick={onReview}
+      >
+        {m.fee_run_check()}
+      </Button>
+    </>
   );
 }
 

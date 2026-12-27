@@ -6,7 +6,7 @@ import { Segmented } from "@cendekia/ui/components/segmented";
 import { useState } from "react";
 
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { booksApi } from "../hooks/books-api";
@@ -26,7 +26,7 @@ export function FundSheet({
   const [use, setUse] = useState<"free" | "restricted">("restricted");
   const [archived, archive] = useState(one?.archived ?? false);
   return (
-    <FormSheet
+    <FormDialog
       title={one ? m.acc_fund_edit() : m.acc_fund_add()}
       description={m.acc_fund_about()}
       submit={m.acc_save()}
@@ -80,6 +80,6 @@ export function FundSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

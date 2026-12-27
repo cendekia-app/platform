@@ -7,7 +7,7 @@ import { NumberInput } from "@cendekia/ui/components/number-input";
 import { useState } from "react";
 
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { tahfizhApi } from "../hooks/tahfizh-api";
@@ -28,7 +28,7 @@ export function GoalSheet({
   const [juz, setJuz] = useState(goal?.juz ?? Math.min(completeJuz + 1, 30));
   const [removing, remove] = useState(false);
   return (
-    <FormSheet
+    <FormDialog
       title={m.thf_goal_set()}
       description={pupil.studentName}
       submit={m.thf_goal_set()}
@@ -80,6 +80,6 @@ export function GoalSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
