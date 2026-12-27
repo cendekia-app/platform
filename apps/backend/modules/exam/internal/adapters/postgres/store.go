@@ -26,13 +26,18 @@ type Trail interface {
 }
 
 type Store struct {
-	Pool  *pgxpool.Pool
-	Audit Trail
+	SendMarks func(context.Context, pgx.Tx, a.Marks) (int, error)
+	Pool      *pgxpool.Pool
+	Audit     Trail
 }
 
 type session struct {
 	Store
 	tx pgx.Tx
+}
+
+func (s session) Send(ctx context.Context, m a.Marks) (int, error) {
+	return s.SendMarks(ctx, s.tx, m)
 }
 
 func (s Store) Within(ctx context.Context, write bool, fn func(a.Session) error) error {
