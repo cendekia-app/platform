@@ -60,9 +60,10 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
             type: string
-          maxItems: 5
+          maxItems: 6
           minItems: 1
           type: array
           uniqueItems: true
@@ -183,12 +184,13 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
               - foundation_board
               - guardian
               - console_staff
             type: string
-          maxItems: 8
+          maxItems: 9
           minItems: 1
           type: array
           uniqueItems: true
@@ -256,12 +258,13 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
               - foundation_board
               - guardian
               - console_staff
             type: string
-          maxItems: 8
+          maxItems: 9
           type: array
           uniqueItems: true
         supportGrant:
@@ -353,12 +356,13 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
               - foundation_board
               - guardian
               - console_staff
             type: string
-          maxItems: 8
+          maxItems: 9
           type: array
         key:
           enum:
@@ -366,6 +370,7 @@ components:
             - treasurer
             - teller
             - homeroom_teacher
+            - teacher
             - principal
             - foundation_board
             - guardian
@@ -393,7 +398,7 @@ components:
       type: object
     RolePage:
       additionalProperties: false
-      description: Roles in display order (operator, principal, treasurer, teller, homeroom_teacher, foundation_board, guardian, console_staff), then key.
+      description: Roles in display order (operator, principal, treasurer, teller, homeroom_teacher, teacher, foundation_board, guardian, console_staff), then key.
       properties:
         items:
           items:
@@ -502,9 +507,10 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
             type: string
-          maxItems: 5
+          maxItems: 6
           minItems: 1
           type: array
           uniqueItems: true
@@ -1014,6 +1020,7 @@ paths:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
               - foundation_board
               - guardian

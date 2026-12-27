@@ -19,7 +19,14 @@ import { roleInfo, type MemberRole } from "../model/roles";
 import { isEmail } from "../model/staff-access";
 
 /** The roles an invitation may carry; the board and guardians join another way. */
-const invitable = ["principal", "operator", "treasurer", "teller", "homeroom_teacher"] as const;
+const invitable = [
+  "principal",
+  "operator",
+  "treasurer",
+  "teller",
+  "homeroom_teacher",
+  "teacher",
+] as const;
 
 /** Invites one staff member who has a position here and no account yet: who, where the invitation goes, which role. */
 export function InviteStaff({

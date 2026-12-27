@@ -2,11 +2,137 @@
 // timetable with rooms and clash checks.
 package academic
 
-import "github.com/cendekia-app/platform/apps/backend/kernel/app"
+import (
+	"context"
+	"embed"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.uber.org/fx"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/adapters/http"
+	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
 
 // Name is the module's name: its database schema, URL segment and log field.
 const Name = "academic"
 
-// Module is the academic module. pnpm new:resource adds its layers and routes,
-// pnpm new:migration its tables.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily})
+// Module is the academic module. Everything it serves stays behind ReportsFlag.
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "org", "people", "roster", "audit", "entitlement"}},
+	fx.Provide(fx.Private, newService, http.NewHandler),
+	fx.Provide(fx.Annotate(func(s *application.Service) teaching { return teaching{s} }, fx.As(new(Teaching)))),
+	app.ProvideRoutes(http.Handler.Routes),
+	app.ProvideMigrations(Name, migrations),
+)
+
+type storage struct {
+	fx.In
+	Pool  *pgxpool.Pool `optional:"true"`
+	Audit audit.Service `optional:"true"`
+}
+
+// newService returns nil without a database, so the contract builds alone and its operations answer 501.
+func newService(in storage, owners sources, clock value.Clock) *application.Service {
+	if in.Pool == nil {
+		return nil
+	}
+	return &application.Service{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: school{sources: owners, clock: clock}}
+}
+
+// sources are the modules that own the facts. Each is optional, so the contract builds without them.
+type sources struct {
+	fx.In
+	Units  org.Service    `optional:"true"`
+	People people.Service `optional:"true"`
+	Terms  roster.Terms   `optional:"true"`
+	Flags  *flag.Store    `optional:"true"`
+}
+
+type school struct {
+	sources
+	clock value.Clock
+}
+
+func (s school) Open(ctx context.Context) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || s.Flags == nil {
+		return domain.ErrOff
+	}
+	on, err := s.Flags.Enabled(ctx, ReportsFlag, scope.Unit, false)
+	if err != nil {
+		return fmt.Errorf("read report flag: %w", err)
+	}
+	if !on {
+		return domain.ErrOff
+	}
+	if s.Units == nil || s.People == nil || s.Terms == nil {
+		return domain.ErrUnavailable
+	}
+	return nil
+}
+
+func (s school) Level(ctx context.Context) (string, error) {
+	if err := s.Open(ctx); err != nil {
+		return "", err
+	}
+	scope, _ := tenancy.From(ctx)
+	unit, err := s.Units.Unit(ctx, scope.Unit)
+	if err != nil {
+		return "", fmt.Errorf("read unit level: %w", err)
+	}
+	return unit.Level, nil
+}
+
+func (s school) Classes(ctx context.Context, year value.ID) ([]application.Class, error) {
+	if err := s.Open(ctx); err != nil {
+		return nil, err
+	}
+	rows, err := s.Terms.YearClasses(ctx, year, value.Today(s.clock))
+	if errors.Is(err, roster.ErrNotFound) {
+		return nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read classes: %w", err)
+	}
+	out := make([]application.Class, len(rows))
+	for i, c := range rows {
+		out[i] = application.Class{ID: c.ID, SchoolYear: c.SchoolYearID, Name: c.Name, Grade: c.Grade}
+	}
+	return out, nil
+}
+
+func (s school) Assignable(ctx context.Context, staff value.ID) error {
+	err := s.People.StaffAssignable(ctx, staff, value.Today(s.clock))
+	if errors.Is(err, people.ErrNotFound) {
+		return domain.ErrTeaching
+	}
+	if err != nil {
+		return fmt.Errorf("check teacher: %w", err)
+	}
+	return nil
+}
+
+func (s school) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error) {
+	if len(staff) == 0 {
+		return map[value.ID]string{}, nil
+	}
+	names, err := s.People.StaffNames(ctx, staff)
+	if err != nil {
+		return nil, fmt.Errorf("name staff: %w", err)
+	}
+	return names, nil
+}

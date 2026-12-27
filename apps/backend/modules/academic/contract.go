@@ -1,0 +1,46 @@
+package academic
+
+import (
+	"context"
+
+	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/domain"
+)
+
+// ReportsFlag switches subjects, scores and report cards on for a unit (0033).
+const ReportsFlag = "grading.report_cards"
+
+// ErrOff means the unit does not use academics yet.
+var ErrOff = domain.ErrOff
+
+// How a subject appears in a report.
+const (
+	Score     = domain.Score
+	Narrative = domain.Narrative
+)
+
+type (
+	// TeachingRow is one subject of a class with its teacher.
+	TeachingRow = domain.Teaching
+	// TeachingFilter selects active rows; zero values do not filter.
+	TeachingFilter = application.Filter
+)
+
+// Teaching tells grading who teaches what in the caller's unit, by class and then in report order.
+type Teaching interface {
+	Teaching(ctx context.Context, f TeachingFilter) ([]TeachingRow, error)
+}
+
+type teaching struct{ service *application.Service }
+
+func (t teaching) Teaching(ctx context.Context, f TeachingFilter) ([]TeachingRow, error) {
+	if t.service == nil {
+		return nil, domain.ErrUnavailable
+	}
+	var out []TeachingRow
+	err := t.service.Store.Within(ctx, false, func(tx application.Session) (e error) {
+		out, e = tx.Teaching(ctx, f)
+		return e
+	})
+	return out, err
+}

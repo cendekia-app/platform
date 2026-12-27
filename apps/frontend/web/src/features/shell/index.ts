@@ -8,6 +8,7 @@ export {
   useScopeUnit,
   useCanAct,
   useCanDecide,
+  useCanWrite,
   useIsOffered,
   usePageAccess,
   useReadPermission,

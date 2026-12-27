@@ -11,6 +11,7 @@ export type RoleKey =
   | "treasurer"
   | "teller"
   | "homeroom_teacher"
+  | "teacher"
   | "principal"
   | "foundation_board"
   | "guardian"
