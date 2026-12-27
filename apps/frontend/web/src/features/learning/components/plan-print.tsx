@@ -128,10 +128,10 @@ function Handout({ plan, subject, school }: SheetProps) {
       <Letterhead {...school} />
       <h2 className="doc-text-title mt-4 text-center uppercase">{plan.title}</h2>
       <p className="text-center">{m.lrn_handout_for({ subject, grade: plan.grade })}</p>
-      {plan.materials.map(
-        ({ title, text, link }, index) =>
+      {Object.entries(plan.materials).map(
+        ([place, { title, text, link }]) =>
           text && (
-            <section key={index} className="mt-4">
+            <section key={place} className="mt-4">
               <h3 className="font-bold">{title}</h3>
               <p className="whitespace-pre-line">{text}</p>
               {link && <p>{link}</p>}

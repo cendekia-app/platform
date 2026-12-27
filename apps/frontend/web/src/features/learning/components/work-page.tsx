@@ -72,24 +72,16 @@ function Work({ unit, assignment, canWrite, onDirty, onBack }: Props & { assignm
   const open = items.filter(({ done }) => !done).length;
   const hasScore = items.some(({ score }) => score !== undefined);
   const untouched = !assignment.sentAt && items.every(({ state }) => !state);
-  const close = () => ask(undefined);
-  const saved = (next: Assignment) => {
-    work.replace(next);
-    close();
-  };
-  const send = editable &&
-    scored &&
-    items.length > 0 &&
-    !(assignment.sentAt && assignment.sentCurrent) && (
-      <Button
-        variant="primary"
-        disabled={dirty}
-        onClick={() => ask(open || !hasScore ? "short" : "send")}
-      >
-        <PaperPlaneTiltIcon aria-hidden />
-        {assignment.sentAt ? m.exm_send_again() : m.exm_send()}
-      </Button>
-    );
+  const send = editable && waitsToSend(assignment) && (
+    <Button
+      variant="primary"
+      disabled={dirty}
+      onClick={() => ask(open || !hasScore ? "short" : "send")}
+    >
+      <PaperPlaneTiltIcon aria-hidden />
+      {assignment.sentAt ? m.exm_send_again() : m.exm_send()}
+    </Button>
+  );
   return (
     <Page className="wrap-anywhere">
       <PageHeader
@@ -104,22 +96,8 @@ function Work({ unit, assignment, canWrite, onDirty, onBack }: Props & { assignm
         ]}
         actions={
           <>
-            {editable && untouched && !dirty && (
-              <Button variant="ghost" onClick={() => ask("discard")}>
-                {m.lrn_discard()}
-              </Button>
-            )}
-            {editable && !dirty && (
-              <Button onClick={() => ask("edit")}>
-                <PencilSimpleIcon aria-hidden />
-                {m.tt_edit()}
-              </Button>
-            )}
-            {editable && scored && (
-              <Button onClick={() => ask("import")}>
-                <ArrowUpTrayIcon aria-hidden />
-                {m.kit_import()}
-              </Button>
+            {editable && (
+              <Changes discards={untouched && !dirty} edits={!dirty} imports={scored} onAsk={ask} />
             )}
             <ExportMenu
               subject={m.lrn_export({ title, name: classGroupName })}
@@ -140,7 +118,80 @@ function Work({ unit, assignment, canWrite, onDirty, onBack }: Props & { assignm
         {editable && dirty && <SaveBar work={work.work} action={m.lrn_work_save()} />}
       </Block>
       {send && !dirty && <ActionDock>{send}</ActionDock>}
-      {asking === "edit" && (
+      {asking && (
+        <Asked
+          {...{ unit, assignment, work, asking, open, onBack }}
+          onClose={() => ask(undefined)}
+        />
+      )}
+    </Page>
+  );
+}
+
+/** Whether the scores belong in the grade book and are not there yet. */
+const waitsToSend = ({ scored, items, sentAt, sentCurrent }: Assignment) =>
+  scored && items.length > 0 && !(sentAt && sentCurrent);
+
+function Changes({
+  discards,
+  edits,
+  imports,
+  onAsk,
+}: {
+  discards: boolean;
+  edits: boolean;
+  imports: boolean;
+  onAsk: (asking: Asking) => void;
+}) {
+  return (
+    <>
+      {discards && (
+        <Button variant="ghost" onClick={() => onAsk("discard")}>
+          {m.lrn_discard()}
+        </Button>
+      )}
+      {edits && (
+        <Button onClick={() => onAsk("edit")}>
+          <PencilSimpleIcon aria-hidden />
+          {m.tt_edit()}
+        </Button>
+      )}
+      {imports && (
+        <Button onClick={() => onAsk("import")}>
+          <ArrowUpTrayIcon aria-hidden />
+          {m.kit_import()}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/** What the open question or form needs to do its work. */
+function Asked({
+  unit,
+  assignment,
+  work,
+  asking,
+  open,
+  onBack,
+  onClose,
+}: {
+  unit: string;
+  assignment: Assignment;
+  work: ReturnType<typeof useWork>;
+  asking: Asking;
+  /** How many pupils still miss something. */
+  open: number;
+  onBack: () => void;
+  onClose: () => void;
+}) {
+  const saved = (next: Assignment) => {
+    work.replace(next);
+    onClose();
+  };
+  switch (asking) {
+    case "edit":
+      return (
         <AssignmentForm
           title={m.lrn_work_edit()}
           submit={m.lrn_work_edit_save()}
@@ -148,29 +199,32 @@ function Work({ unit, assignment, canWrite, onDirty, onBack }: Props & { assignm
           send={(_, text) => learningApi.saveAssignment(unit, assignment, text)}
           onSaved={saved}
           onClose={() => {
-            close();
+            onClose();
             work.reload();
           }}
         />
-      )}
-      {asking === "import" && (
+      );
+    case "import":
+      return (
         <ImportSheet
-          pupils={items}
+          pupils={assignment.items}
           onBring={(found) => {
             work.bring(found);
-            close();
+            onClose();
           }}
-          onClose={close}
+          onClose={onClose}
         />
-      )}
-      {asking === "short" && (
+      );
+    case "short":
+      return (
         <MissingDialog
           title={open ? m.lrn_short({ count: formatNumber(open) }) : m.lrn_no_score()}
           lines={[open ? m.lrn_short_about() : m.lrn_no_score_about()]}
-          onClose={close}
+          onClose={onClose}
         />
-      )}
-      {asking === "send" && (
+      );
+    case "send":
+      return (
         <SendSheet
           unit={unit}
           assignment={assignment}
@@ -179,14 +233,15 @@ function Work({ unit, assignment, canWrite, onDirty, onBack }: Props & { assignm
             toast.success(m.exm_sent({ count: formatNumber(sent.taken) }));
           }}
           onClose={() => {
-            close();
+            onClose();
             work.reload();
           }}
         />
-      )}
-      {asking === "discard" && (
+      );
+    default:
+      return (
         <AskDialog
-          title={m.lrn_discard_ask({ title, name: classGroupName })}
+          title={m.lrn_discard_ask({ title: assignment.title, name: assignment.classGroupName })}
           about={m.lrn_discard_about()}
           action={m.lrn_discard()}
           send={() => learningApi.discard(unit, assignment)}
@@ -195,11 +250,10 @@ function Work({ unit, assignment, canWrite, onDirty, onBack }: Props & { assignm
             toast.success(m.lrn_discarded());
             onBack();
           }}
-          onClose={close}
+          onClose={onClose}
         />
-      )}
-    </Page>
-  );
+      );
+  }
 }
 
 const Told = ({ name, text }: { name: string; text: string }) => (

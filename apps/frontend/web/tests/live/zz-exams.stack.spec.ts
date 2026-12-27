@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 import { openMaths } from "./lessons";
 import { asRole, type Role, school } from "./stack";

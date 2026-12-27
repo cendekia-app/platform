@@ -132,8 +132,8 @@ const Part = ({ name, children }: { name: string; children: ReactNode }) => (
 
 const Materials = ({ materials }: { materials: readonly LessonMaterial[] }) => (
   <ul className="flex flex-col gap-4 whitespace-normal">
-    {materials.map(({ title, text, link }, index) => (
-      <li key={index} className="flex flex-col gap-1">
+    {Object.entries(materials).map(([place, { title, text, link }]) => (
+      <li key={place} className="flex flex-col gap-1">
         <h3 className="font-medium">{title}</h3>
         {text && <p className="whitespace-pre-line">{text}</p>}
         {link && (
