@@ -95,7 +95,7 @@ func TestPrivacyRequests(t *testing.T) {
 		t.Fatal("wrong due time")
 	}
 	callReq("operator", "/"+r.ID, "", "", 200)
-	if got := callReq("operator", "", "stranger", strings.Replace(body, student.String(), value.NewID().String(), 1), 404); !strings.Contains(got, "subject-not-found") {
+	if got := callReq("operator", "", "stranger", strings.Replace(body, student.String(), value.NewID().String(), 1), 422); !strings.Contains(got, "subject-not-found") {
 		t.Fatal(got)
 	}
 	// Spec 0009 AC-018: another school neither lists nor opens it, and a forged school is refused.
