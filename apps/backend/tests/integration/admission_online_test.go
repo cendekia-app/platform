@@ -476,3 +476,37 @@ func TestOnlineFormsAreLimited(t *testing.T) {
 		t.Errorf("Retry-After %q", rec.Header().Get("Retry-After"))
 	}
 }
+
+// The family has written its withdrawal but has not committed it yet. An office read can still see version one.
+func TestTakeInWaitsForFamilyWithdrawal(t *testing.T) {
+	t.Parallel()
+	w, wave := newOnlineWorld(t, 1)
+	code := w.apply(wave, "Bima", "2020-02-02")
+	form := w.form(wave, "Bima")
+	version := match(w.read(form))
+	ctx := t.Context()
+	family, err := w.db.Owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = family.Rollback(ctx) }()
+	if _, err := family.Exec(ctx, `UPDATE admission.submission SET state='withdrawn', version=version+1
+ WHERE unit_id=$1 AND id=$2`, w.unit, strings.TrimPrefix(form, "/submissions/")); err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		result <- w.call(w.operator, "POST", "/admission"+form+"/take", `{"documentsSeen":["family_card"]}`, "If-Match", version)
+	}()
+	waitForLock(t, w.db.Owner)
+	if err := family.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := <-result
+	if got.Code != 412 {
+		t.Errorf("stale take returned %d", got.Code)
+	}
+	if w.follow(code)["state"] != "withdrawn" || w.count("SELECT count(*) FROM admission.application WHERE unit_id=$1", w.unit) != 0 {
+		t.Error("a successful withdrawal must leave no application")
+	}
+}
