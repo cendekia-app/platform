@@ -8,6 +8,7 @@ import {
   useIsOffered,
   useReadPermission,
   useScopeUnit,
+  useStudentAccounts,
 } from "~/features/shell";
 import { useOpenedRecord } from "~/hooks";
 
@@ -15,7 +16,9 @@ const path = "/people-data/students";
 function StudentsRoute() {
   const unit = useScopeUnit();
   const opened = useOpenedRecord();
+  const account = useStudentAccounts(path);
   const can = {
+    account,
     list: useReadPermission("people.student.list"),
     read: useReadPermission("people.student.read"),
     create: useCanAct(path, "people.student.create"),

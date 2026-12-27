@@ -62,6 +62,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "learning.class_work", Module: "learning", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Lesson plans, materials and assignments"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
 		{Key: "billing.subscription_invoices", Module: "billing", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Cendekia bills the foundation for the months its units used"},
+		{Key: "access.student_accounts", Module: "access", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Students sign in and see their own record"},
 		{Key: "people.cards", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Identity cards for students and staff"},
 		{Key: "communication.family_messages", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Messages between guardians and homeroom teachers"},
 		{Key: "communication.announcements", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Announcements for staff, the school and classes"},
@@ -69,6 +70,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "finance.gateway_applied_refunds", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Confirmed full fee refunds"},
 
 		{Key: "attendance.daily_register", Module: "attendance", Default: false, Client: true, RemoveBy: "v0.5.0", Description: "Rollout daily class attendance and monthly recaps"},
+		{Key: "attendance.leave_notices", Module: "attendance", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians tell the school that a child is sick or away"},
 		{Key: "finance.teller_deposit", Module: "finance", Default: false, Client: true, RemoveBy: "v0.3.0", Description: "Rollout individual teller deposit collection"},
 		{Key: "finance.cash_custody", Module: "finance", Default: false, Client: true, RemoveBy: "v0.3.0", Description: "Rollout cash custody accounts and handovers"},
 		{Key: "finance.day_close", Module: "finance", Default: false, Client: true, RemoveBy: "v0.3.0", Description: "Rollout daily cash close and blind recount"},

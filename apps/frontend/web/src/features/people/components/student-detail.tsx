@@ -40,6 +40,7 @@ import {
   type ChangeKind,
 } from "../model/student-status";
 import { GuardianDetail } from "./guardian-detail";
+import { StudentAccountCard } from "./student-account-card";
 import { StudentEditor } from "./student-editor";
 import { StudentGuardians } from "./student-guardians";
 import { changeTitle, StudentStatusDialog } from "./student-status-dialog";
@@ -133,6 +134,7 @@ export function StudentDetail({ unit, id, can, guardians, more, back }: Props) {
                 open={viewGuardian}
               />
             )}
+            {can.account && <StudentAccountCard unit={unit} student={student} can={can.account} />}
             {more?.(student.id)}
           </div>
           <div className="flex min-w-0 flex-col gap-3">
@@ -155,11 +157,30 @@ export function StudentDetail({ unit, id, can, guardians, more, back }: Props) {
       ) : (
         <RecordWaiting query={detail} explain={studentProblem} />
       )}
-      {student && open === "edit" && <StudentEditor unit={unit} can={can} id={id} close={close} />}
-      {student && open && open !== "edit" && (
-        <StudentStatusDialog unit={unit} student={student} kind={open} close={close} />
+      {student && open && (
+        <StudentChange unit={unit} student={student} can={can} kind={open} close={close} />
       )}
     </Page>
+  );
+}
+
+function StudentChange({
+  unit,
+  student,
+  can,
+  kind,
+  close,
+}: {
+  unit: string;
+  student: Student;
+  can: Access;
+  kind: ChangeKind | "edit";
+  close: (saved: boolean) => void;
+}) {
+  return kind === "edit" ? (
+    <StudentEditor unit={unit} can={can} id={student.id} close={close} />
+  ) : (
+    <StudentStatusDialog unit={unit} student={student} kind={kind} close={close} />
   );
 }
 

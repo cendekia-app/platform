@@ -2,13 +2,18 @@ import type { MyChild } from "@cendekia/api-client/access";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Tags } from "@cendekia/ui/components/tag";
 
+import { AbsenceAlert } from "./absence-alert";
 import { ChildAnnouncements } from "./child-announcements";
 import { ChildAttendance } from "./child-attendance";
+import { ChildLeave } from "./child-leave";
 import { ChildMessages } from "./child-messages";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildSavings } from "./child-savings";
 
-/** What the school shows a guardian about one child. Every part asks for itself, so one that fails leaves the rest. */
+/**
+ * What the school shows a guardian about one child, or a student about themself. Every part asks for itself, so one that
+ * fails leaves the rest. Money, messages and leave stay with the guardian (0038 FR-007).
+ */
 export function ChildPage({ child }: { child: MyChild }) {
   return (
     <div className="flex flex-col gap-4">
@@ -19,9 +24,19 @@ export function ChildPage({ child }: { child: MyChild }) {
           <Tags items={[child.className, child.unitName]} />
         </div>
       </div>
-      <ChildSavings child={child.id} />
+      {!child.self && (
+        <>
+          <AbsenceAlert child={child.id} name={child.fullName} />
+          <ChildSavings child={child.id} />
+        </>
+      )}
       <ChildAttendance child={child.id} />
-      <ChildMessages child={child.id} />
+      {!child.self && (
+        <>
+          <ChildLeave child={child.id} />
+          <ChildMessages child={child.id} />
+        </>
+      )}
       <ChildReportCards child={child.id} />
       <ChildAnnouncements child={child.id} />
     </div>

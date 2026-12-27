@@ -20,13 +20,13 @@ func documentChild(o *huma.Operation) {
 	}
 	o.Parameters = append(o.Parameters, &huma.Param{
 		Name: tenancy.ChildHeader, In: "header", Required: true,
-		Description: "The child the guardian asks about, from listMyChildren.",
+		Description: "The child the request is about, from listMyChildren.",
 		Schema:      &huma.Schema{Type: "string", Format: "uuid", MaxLength: new(36)},
 		Example:     "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69",
 	})
 }
 
-// child resolves a guardian's request to one child, asking on every request (spec 0036 FR-006). Every refusal is the
+// child resolves the request of a guardian or a student to one child, asking on every request (spec 0036 FR-006). Every refusal is the
 // same 404, so a child's ID tells nobody whether the child exists.
 func child(r tenancy.FamilyResolver, log *slog.Logger) groupMiddleware {
 	return func(api huma.API) func(huma.Context, func(huma.Context)) {
@@ -50,7 +50,7 @@ func child(r tenancy.FamilyResolver, log *slog.Logger) groupMiddleware {
 			case err != nil && !errors.Is(err, tenancy.ErrForbidden):
 				log.ErrorContext(ctx.Context(), "resolve family scope", "error_type", fmt.Sprintf("%T", err))
 				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
-			case err != nil || s.Child != id || s.Subject != subject || s.Unit == (value.ID{}) || s.Foundation == (value.ID{}) || s.Guardian == (value.ID{}) || len(s.Units) > 0:
+			case err != nil || s.Child != id || s.Subject != subject || s.Unit == (value.ID{}) || s.Foundation == (value.ID{}) || (s.Guardian == (value.ID{})) != s.Self || len(s.Units) > 0:
 				_ = huma.WriteErr(api, ctx, http.StatusNotFound, "", &ProblemDetails{Status: http.StatusNotFound, Title: "Data anak ini tidak bisa ditampilkan", Type: "https://cendekia.app/problems/child-not-found"})
 			default:
 				next(huma.WithContext(ctx, tenancy.With(ctx.Context(), s)))

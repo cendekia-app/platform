@@ -164,7 +164,7 @@ func TestMyAccountIncludesStaffDisplayName(t *testing.T) {
 		Resolver: repo,
 		Routes: []app.Routes{{Module: "auth", Contracts: func(c app.Contracts) {
 			c.Allow = func(huma.Context, string) bool { return true }
-			NewInvitationLimits(clock, config.Config{}).Contracts(uc, nil)(c)
+			NewInvitationLimits(clock, config.Config{}).Contracts(uc, nil, nil)(c)
 		}}},
 	})
 	if err != nil {

@@ -1,16 +1,13 @@
 import type { GuardianAccess } from "@cendekia/api-client/auth";
 import type { Guardian } from "@cendekia/api-client/people";
-import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { ErrorState } from "@cendekia/ui/components/error-state";
-import { Field } from "@cendekia/ui/components/field";
-import { Input } from "@cendekia/ui/components/input";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 import { DeviceMobileIcon, EnvelopeSimpleIcon } from "@phosphor-icons/react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -18,7 +15,7 @@ import { toast } from "sonner";
 import { cancelInvitation, endAccess, invite, portalAccess } from "../hooks/portal-access-api";
 import type { GuardianAccess as Can } from "../model/guardian";
 import { accessStep, childSights, sightLabel } from "../model/portal-access";
-import { GuardianDialog } from "./guardian-form";
+import { AccessState, InviteDialog, StopDialog } from "./access-dialogs";
 
 type Action = "invite" | "cancel" | "end";
 type Props = { unit: string; person: Guardian; can: Can };
@@ -47,7 +44,7 @@ export function PortalAccessCard({ unit, person, can }: Props) {
       <CardBody>
         {data ? (
           <>
-            <StepState access={data} />
+            <AccessState access={data} />
             <Checklist person={person} access={data} canRecord={can.recordConsent} />
           </>
         ) : access.isError ? (
@@ -56,9 +53,18 @@ export function PortalAccessCard({ unit, person, can }: Props) {
           <Skeleton className="h-28" />
         )}
       </CardBody>
-      {data && acting === "invite" && <Invite unit={unit} person={person} close={close} />}
+      {data && acting === "invite" && (
+        <InviteDialog
+          title={m.portal_access_invite()}
+          note={m.portal_access_invite_note({ name: person.fullName })}
+          label={m.portal_access_email()}
+          address={person.email}
+          send={invite.bind(null, unit, person.id)}
+          close={close}
+        />
+      )}
       {data?.invitation && acting === "cancel" && (
-        <Stop
+        <StopDialog
           title={m.entry_revoke_title({ name: person.fullName })}
           note={m.entry_revoke_effect({ name: person.fullName })}
           action={m.entry_revoke()}
@@ -67,7 +73,7 @@ export function PortalAccessCard({ unit, person, can }: Props) {
         />
       )}
       {data?.link && acting === "end" && (
-        <Stop
+        <StopDialog
           title={m.portal_access_end()}
           note={m.portal_access_end_note({ name: person.fullName })}
           action={m.portal_access_end()}
@@ -97,31 +103,6 @@ function StepActions(props: { access: GuardianAccess; can: Can; act: (action: Ac
         {step === "invited" ? m.portal_access_invite_again() : m.portal_access_invite()}
       </Button>
     </>
-  );
-}
-
-function StepState({ access }: { access: GuardianAccess }) {
-  const { link, invitation } = access;
-  const step = accessStep(access);
-  return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-2 text-sm text-muted-foreground">
-      {link ? (
-        <>
-          <Badge tone="success">{m.portal_access_active()}</Badge>
-          {m.portal_access_since({ date: formatDate(new Date(link.linkedAt)) })}
-        </>
-      ) : step === "invited" && invitation ? (
-        <>
-          <Badge tone="warning">{m.entry_pending()}</Badge>
-          {m.portal_access_sent_to({
-            email: invitation.maskedEmail,
-            date: formatDate(new Date(invitation.expiresAt)),
-          })}
-        </>
-      ) : (
-        <Badge tone="neutral">{m.portal_access_none()}</Badge>
-      )}
-    </p>
   );
 }
 
@@ -158,71 +139,5 @@ function Checklist(props: { person: Guardian; access: GuardianAccess; canRecord:
         </Button>
       )}
     </>
-  );
-}
-
-function Invite(props: { unit: string; person: Guardian; close: (done?: string) => void }) {
-  const { unit, person, close } = props;
-  const [email, setEmail] = useState(person.email ?? "");
-  const [wrong, setWrong] = useState(false);
-  const [key, setKey] = useState(() => crypto.randomUUID());
-  const send = useMutation({
-    gcTime: 0,
-    mutationFn: () => invite(unit, person.id, email.trim(), key),
-    onSuccess: () => close(m.entry_invited()),
-  });
-  return (
-    <GuardianDialog
-      title={m.portal_access_invite()}
-      note={m.portal_access_invite_note({ name: person.fullName })}
-      action={m.entry_invite_send()}
-      busy={send.isPending}
-      error={send.error}
-      close={() => close()}
-      submit={() => {
-        const complete = /^\S+@\S+\.\S+$/.test(email.trim());
-        setWrong(!complete);
-        if (complete) send.mutate();
-      }}
-    >
-      <Field label={m.portal_access_email()} error={wrong ? m.entry_email_invalid() : undefined}>
-        <Input
-          type="email"
-          inputMode="email"
-          value={email}
-          onChange={(event) => {
-            setEmail(event.target.value);
-            setWrong(false);
-            setKey(crypto.randomUUID());
-            send.reset();
-          }}
-        />
-      </Field>
-    </GuardianDialog>
-  );
-}
-
-function Stop(props: {
-  title: string;
-  note: string;
-  action: string;
-  stop: () => Promise<void>;
-  close: (done: boolean) => void;
-}) {
-  const { title, note, action, stop, close } = props;
-  const save = useMutation({ gcTime: 0, mutationFn: stop, onSuccess: () => close(true) });
-  return (
-    <GuardianDialog
-      danger
-      title={title}
-      note={note}
-      action={action}
-      busy={save.isPending}
-      error={save.error}
-      close={() => close(false)}
-      submit={() => save.mutate()}
-    >
-      {null}
-    </GuardianDialog>
   );
 }

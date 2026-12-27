@@ -13,7 +13,7 @@ import { AppVersion } from "~/components/app-version";
 import { invitation } from "~/entry-invitation";
 import { clearDrafts } from "~/lib/deposit-draft";
 import { env } from "~/lib/env";
-import { invitationPath, isPortalPath, portalHome } from "~/lib/portal-paths";
+import { invitedTo, isPortalPath, portalHome } from "~/lib/portal-paths";
 import { forgetWorkspace } from "~/lib/workspace-choice";
 import { useRepositories } from "~/providers/repositories";
 
@@ -155,11 +155,11 @@ function SignInElsewhere() {
   );
 }
 
-/** What the session adds to the guardian's invitation page: the way in before signing in, the way out after. */
+/** What the session adds to the invitation page of a guardian or a student: the way in before signing in, the way out after. */
 type InvitationEntry = { signIn?: ReactNode; exit?: ReactNode };
 type InvitationPage = (entry: InvitationEntry) => ReactNode;
 
-function GuardianInvitation({ page }: { page: InvitationPage }) {
+function PortalInvitation({ page }: { page: InvitationPage }) {
   const { isSignedIn } = useAuth();
   const enter = useTicket();
   const [failed, setFailed] = useState(false);
@@ -240,22 +240,16 @@ function InvitationAttempt({ retry }: { retry: () => void }) {
 }
 
 function Workspace({ children }: { children: ReactNode }) {
-  const { identity, shell } = useRepositories();
+  const { identity } = useRepositories();
   const me = useQuery({ queryKey: ["identity"], queryFn: () => identity.me(), retry: false });
   const active = me.data?.linked && me.data.account?.status === "active";
   const portal = isPortalPath(window.location.pathname);
-  const guardian = active && me.data?.account?.kind === "guardian";
+  const kind = active ? me.data?.account?.kind : undefined;
+  const family = kind === "guardian" || kind === "student";
   useEffect(() => {
-    if (guardian && !portal) window.location.replace(portalHome);
-  }, [guardian, portal]);
+    if (family && !portal) window.location.replace(portalHome);
+  }, [family, portal]);
   const challenge = me.data?.mfa.required && !me.data.mfa.verified;
-  const units = useQuery({
-    queryKey: ["shell", "workspace"],
-    queryFn: () => shell.getWorkspace(),
-    refetchInterval: 45_000,
-    enabled: !!active && !challenge && !guardian && !portal,
-    retry: false,
-  });
   const clerk = useClerk();
   if (problem(me.error) === "account-deactivated")
     return (
@@ -264,21 +258,8 @@ function Workspace({ children }: { children: ReactNode }) {
         <Exit />
       </Frame>
     );
-  if (me.isError || units.isError)
-    return (
-      <Frame title={m.entry_unavailable()}>
-        <Button onClick={() => void (me.isError ? me.refetch() : units.refetch())}>
-          {m.list_retry()}
-        </Button>
-        <Exit />
-      </Frame>
-    );
-  if (me.isPending)
-    return (
-      <Frame title={m.entry_wait()}>
-        <output>{m.shell_nav_loading()}</output>
-      </Frame>
-    );
+  if (me.isError) return <Unavailable retry={() => void me.refetch()} />;
+  if (me.isPending) return <Loading />;
   if (!active)
     return (
       <Frame title={me.data.linked ? m.entry_disabled() : m.entry_unlinked()}>
@@ -295,14 +276,40 @@ function Workspace({ children }: { children: ReactNode }) {
       </Frame>
     );
   if (portal) return children;
-  if (units.isPending)
-    return (
-      <Frame title={m.entry_wait()}>
-        <output>{m.shell_nav_loading()}</output>
-      </Frame>
-    );
+  if (family) return <Loading />;
+  return <StaffWorkspace>{children}</StaffWorkspace>;
+}
+
+function Loading() {
+  return (
+    <Frame title={m.entry_wait()}>
+      <output>{m.shell_nav_loading()}</output>
+    </Frame>
+  );
+}
+
+function Unavailable({ retry }: { retry: () => void }) {
+  return (
+    <Frame title={m.entry_unavailable()}>
+      <Button onClick={retry}>{m.list_retry()}</Button>
+      <Exit />
+    </Frame>
+  );
+}
+
+function StaffWorkspace({ children }: { children: ReactNode }) {
+  const { shell } = useRepositories();
+  const units = useQuery({
+    queryKey: ["shell", "workspace"],
+    queryFn: () => shell.getWorkspace(),
+    refetchInterval: 45_000,
+    retry: false,
+  });
+  if (units.isError) return <Unavailable retry={() => void units.refetch()} />;
+  if (units.isPending) return <Loading />;
   return <AllowedWorkspace workspace={units.data}>{children}</AllowedWorkspace>;
 }
+
 function AllowedWorkspace({
   workspace,
   children,
@@ -355,10 +362,10 @@ function AllowedWorkspace({
 }
 
 export function Session({
-  guardianInvitation,
+  portalInvitation,
   children,
 }: {
-  guardianInvitation: InvitationPage;
+  portalInvitation: InvitationPage;
   children: ReactNode;
 }) {
   const { isLoaded, isSignedIn, getToken, sessionId } = useAuth();
@@ -394,7 +401,7 @@ export function Session({
     return <output>{m.entry_wait()}</output>;
   const path = window.location.pathname;
   if (path === "/invitations") return <Invitation />;
-  if (path === invitationPath) return <GuardianInvitation page={guardianInvitation} />;
+  if (invitedTo(path)) return <PortalInvitation page={portalInvitation} />;
   if (["/recover", "/signed-out", "/session-expired", "/deactivated", "/demo"].includes(path))
     return <Entry />;
   if (!isSignedIn) {

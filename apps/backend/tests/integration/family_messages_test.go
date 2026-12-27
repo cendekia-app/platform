@@ -235,14 +235,20 @@ func TestConversationIsPrivate(t *testing.T) {
 }
 
 // familyCount runs sql as the database role of a guardian's request.
-func (w *familyWorld) familyCount(child string, guardian value.ID, sql string) (n int, err error) {
+func (w *familyWorld) familyCount(child string, guardian value.ID, sql string) (int, error) {
+	w.t.Helper()
+	return w.scopedCount(tenancy.Scope{Subject: "x", Unit: w.unit, Foundation: w.foundation, Child: w.students[child], ChildClass: w.classes["homeroom_a"], Guardian: guardian, Write: true}, sql)
+}
+
+// scopedCount runs sql as the application does for a request with this scope.
+func (w *familyWorld) scopedCount(scope tenancy.Scope, sql string) (n int, err error) {
 	w.t.Helper()
 	pool, err := pgxpool.New(w.t.Context(), w.db.AppURL)
 	if err != nil {
 		w.t.Fatal(err)
 	}
 	defer pool.Close()
-	ctx := tenancy.With(w.t.Context(), tenancy.Scope{Subject: "x", Unit: w.unit, Foundation: w.foundation, Child: w.students[child], ChildClass: w.classes["homeroom_a"], Guardian: guardian, Write: true})
+	ctx := tenancy.With(w.t.Context(), scope)
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		if err := db.ScopeTx(ctx, tx); err != nil {
 			return err

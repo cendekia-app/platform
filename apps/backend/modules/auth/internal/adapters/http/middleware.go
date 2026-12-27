@@ -64,6 +64,7 @@ func (l *InvitationLimits) Middleware(secretKey string, log *slog.Logger, sessio
 var limitedPaths = []string{
 	"/api/v1/auth/invitations/inspect", "/api/v1/auth/invitations/accept",
 	"/api/v1/auth/guardian-invitations/inspect", "/api/v1/auth/guardian-invitations/accept",
+	"/api/v1/auth/student-invitations/inspect", "/api/v1/auth/student-invitations/accept",
 }
 
 type callerKey struct{}
