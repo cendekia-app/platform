@@ -63,7 +63,7 @@ func (r Role) GrantableBy() []Role {
 		return []Role{Operator, Principal}
 	case Principal:
 		return []Role{Principal}
-	case FoundationBoard, Guardian, ConsoleStaff:
+	case FoundationBoard, Guardian, ConsoleStaff, Student:
 		return nil
 	}
 	return nil
