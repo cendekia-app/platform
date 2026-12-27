@@ -77,11 +77,25 @@ export function ScorePage(props: Props) {
 
 type Asking = "plan" | "submit" | "short" | "return" | GradebookPupil;
 
+/** What this person may do with the book as it stands. */
+function movesOf(book: Gradebook, can: ScoreAccess) {
+  const editable =
+    can.update && book.mine && book.status === "open" && book.reportStatus === "draft";
+  const narrative = book.reporting === "narrative";
+  const planned = narrative || book.plan.length > 0;
+  return {
+    editable,
+    planned,
+    plan: editable && !narrative && planned,
+    submit: editable && can.submit && planned && book.items.length > 0,
+    giveBack: can.back && book.canReturn && book.status === "submitted",
+  };
+}
+
 function Book({ unit, semester, book, can, onDirty, onBack }: Props & { book: Gradebook }) {
   const scores = useScores(unit, book);
   const [asking, ask] = useState<Asking>();
-  const editable =
-    can.update && book.mine && book.status === "open" && book.reportStatus === "draft";
+  const { editable, planned, ...moves } = movesOf(book, can);
   const dirty = scores.changes > 0;
   const report = useEffectEvent(onDirty);
   useEffect(() => {
@@ -89,18 +103,16 @@ function Book({ unit, semester, book, can, onDirty, onBack }: Props & { book: Gr
     return () => report(false);
   }, [dirty]);
 
-  const narrative = book.reporting === "narrative";
-  const planned = narrative || book.plan.length > 0;
   const missing = book.items.filter((pupil) => !isComplete(book, pupil)).length;
-  const submit = editable && can.submit && planned && book.items.length > 0 && (
+  const submit = moves.submit && (
     <Button variant="primary" disabled={dirty} onClick={() => ask(missing ? "short" : "submit")}>
       {m.grd_submit()}
     </Button>
   );
-  const giveBack = can.back && book.canReturn && book.status === "submitted" && (
+  const giveBack = moves.giveBack && (
     <Button onClick={() => ask("return")}>{m.grd_return()}</Button>
   );
-  const plan = editable && !narrative && planned && (
+  const plan = moves.plan && (
     <Button onClick={() => ask("plan")} disabled={dirty}>
       <SlidersHorizontalIcon aria-hidden />
       {m.grd_plan()}
@@ -108,11 +120,6 @@ function Book({ unit, semester, book, can, onDirty, onBack }: Props & { book: Gr
   );
   const state = bookState(book);
   const close = () => ask(undefined);
-  const done = (text: string) => (next: Gradebook) => {
-    scores.replace(next);
-    close();
-    toast.success(text);
-  };
   return (
     <Page className="wrap-anywhere">
       <PageHeader
@@ -143,24 +150,65 @@ function Book({ unit, semester, book, can, onDirty, onBack }: Props & { book: Gr
         {planned ? (
           <Entry book={book} scores={scores} editable={editable} onPupil={ask} />
         ) : (
-          <Card>
-            <EmptyState
-              icon={<ListChecksIcon />}
-              title={m.grd_plan_empty()}
-              description={editable ? m.grd_plan_empty_hint() : m.grd_plan_empty_read()}
-              action={
-                editable && (
-                  <Button variant="primary" onClick={() => ask("plan")}>
-                    {m.grd_plan_start()}
-                  </Button>
-                )
-              }
-            />
-          </Card>
+          <NoPlan editable={editable} onPlan={() => ask("plan")} />
         )}
         {editable && dirty && <SaveBar scores={scores} />}
       </Block>
       {submit && !dirty && <ActionDock>{submit}</ActionDock>}
+      <Asked
+        book={book}
+        unit={unit}
+        scores={scores}
+        asking={asking}
+        missing={missing}
+        close={close}
+      />
+    </Page>
+  );
+}
+
+function NoPlan({ editable, onPlan }: { editable: boolean; onPlan: () => void }) {
+  return (
+    <Card>
+      <EmptyState
+        icon={<ListChecksIcon />}
+        title={m.grd_plan_empty()}
+        description={editable ? m.grd_plan_empty_hint() : m.grd_plan_empty_read()}
+        action={
+          editable && (
+            <Button variant="primary" onClick={onPlan}>
+              {m.grd_plan_start()}
+            </Button>
+          )
+        }
+      />
+    </Card>
+  );
+}
+
+/** The sheet or question that was asked for. */
+function Asked({
+  book,
+  unit,
+  scores,
+  asking,
+  missing,
+  close,
+}: {
+  book: Gradebook;
+  unit: string;
+  scores: Scores;
+  asking: Asking | undefined;
+  missing: number;
+  close: () => void;
+}) {
+  const done = (text: string) => (next: Gradebook) => {
+    scores.replace(next);
+    close();
+    toast.success(text);
+  };
+  return (
+    <>
       {asking === "plan" && (
         <PlanSheet
           unit={unit}
@@ -175,7 +223,11 @@ function Book({ unit, semester, book, can, onDirty, onBack }: Props & { book: Gr
       {asking === "short" && (
         <MissingDialog
           title={m.grd_submit_short({ count: formatNumber(missing) })}
-          lines={[narrative ? m.grd_submit_short_words() : m.grd_submit_short_about()]}
+          lines={[
+            book.reporting === "narrative"
+              ? m.grd_submit_short_words()
+              : m.grd_submit_short_about(),
+          ]}
           onClose={close}
         />
       )}
@@ -219,7 +271,7 @@ function Book({ unit, semester, book, can, onDirty, onBack }: Props & { book: Gr
           onClose={close}
         />
       )}
-    </Page>
+    </>
   );
 }
 

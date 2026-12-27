@@ -5,7 +5,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { cn } from "@cendekia/ui/lib/utils";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { LeaveGuard } from "~/components/flow/leave-guard";
 import { useCommand } from "~/components/forms/use-command";
@@ -55,22 +55,12 @@ export function ScheduleEditor({
     done: onSaved,
   });
   const tones = toneBySubject(timetable);
-  const tally = hoursPer(cells);
   const brush = names.get(picked);
   const busy = brush
     ? elsewhere(timetable, brush.staffId, row.classGroupId)
     : new Map<string, never>();
   const dirty = !sameCells(before, cells);
-  const tiles = new Map<string, Tile>();
-  for (const [key, id] of Object.entries(cells)) {
-    const subject = names.get(id);
-    if (subject)
-      tiles.set(key, {
-        title: subject.subjectName,
-        sub: subject.staffName ?? m.tch_gone(),
-        tone: tones.get(subject.subjectId) ?? "blue",
-      });
-  }
+  const tiles = tilesOf(cells, names, tones);
   if (!subjects.length)
     return (
       <Card>
@@ -132,65 +122,130 @@ export function ScheduleEditor({
       <Card>
         <CardHeader icon={false} title={m.tt_editing({ name: row.classGroupName })} />
         <p className="px-5 pt-1 pb-2 text-sm text-muted-foreground">{m.tt_how()}</p>
-        <div
-          role="radiogroup"
-          aria-label={m.tch_subjects()}
-          className="flex gap-2 overflow-x-auto px-5 pt-2 pb-4 @3xl:flex-wrap"
-        >
-          {subjects.map((subject) => (
-            <label
-              key={subject.id}
-              className={cn(
-                "flex min-h-11 shrink-0 cursor-pointer flex-col justify-center rounded-md px-3 py-1.5 text-sm has-focus-visible:shadow-focus",
-                tileClass(tones.get(subject.subjectId)),
-                subject.id === picked && "shadow-selected",
-              )}
-            >
-              <input
-                type="radio"
-                name="subject"
-                className="sr-only"
-                checked={subject.id === picked}
-                onChange={() => pick(subject.id)}
-              />
-              <span className="font-medium">
-                {subject.subjectName}{" "}
-                <span className="font-normal tabular">
-                  {m.tt_hours_short({ count: formatNumber(tally.get(subject.id) ?? 0) })}
-                </span>
-              </span>
-              <span className="text-xs">{subject.staffName ?? m.tch_gone()}</span>
-            </label>
-          ))}
-        </div>
+        <Subjects
+          subjects={subjects}
+          tones={tones}
+          tally={hoursPer(cells)}
+          picked={picked}
+          onPick={pick}
+        />
         <div className="border-t">
           <WeekTable timetable={timetable} tiles={tiles} render={cell} />
         </div>
       </Card>
-      <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay sm:px-5">
-        <div className="min-w-48 flex-1 text-sm">
-          <output className="block font-medium tabular">
-            {m.tt_filled({ count: formatNumber(Object.keys(cells).length) })}
-          </output>
-          {command.failure && (
-            <p role="alert" className="text-destructive-ink">
-              {command.failure}
-            </p>
+      <SaveBar
+        filled={Object.keys(cells).length}
+        dirty={dirty}
+        busy={command.busy}
+        failure={command.failure}
+        onCancel={onCancel}
+        onSave={() => command.run(undefined)}
+      />
+    </div>
+  );
+}
+
+function tilesOf(
+  cells: ReturnType<typeof cellsOf>,
+  names: ReadonlyMap<string, Timetable["teaching"][number]>,
+  tones: ReturnType<typeof toneBySubject>,
+) {
+  const tiles = new Map<string, Tile>();
+  for (const [key, id] of Object.entries(cells)) {
+    const subject = names.get(id);
+    if (subject)
+      tiles.set(key, {
+        title: subject.subjectName,
+        sub: subject.staffName ?? m.tch_gone(),
+        tone: tones.get(subject.subjectId) ?? "blue",
+      });
+  }
+  return tiles;
+}
+
+/** The subjects of the class to pick from, each with the hours it has so far. */
+function Subjects({
+  subjects,
+  tones,
+  tally,
+  picked,
+  onPick: pick,
+}: {
+  subjects: Timetable["teaching"];
+  tones: ReturnType<typeof toneBySubject>;
+  tally: ReturnType<typeof hoursPer>;
+  picked: string;
+  onPick: (teaching: string) => void;
+}) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={m.tch_subjects()}
+      className="flex gap-2 overflow-x-auto px-5 pt-2 pb-4 @3xl:flex-wrap"
+    >
+      {subjects.map((subject) => (
+        <label
+          key={subject.id}
+          className={cn(
+            "flex min-h-11 shrink-0 cursor-pointer flex-col justify-center rounded-md px-3 py-1.5 text-sm has-focus-visible:shadow-focus",
+            tileClass(tones.get(subject.subjectId)),
+            subject.id === picked && "shadow-selected",
           )}
-        </div>
-        <div className="flex gap-2 *:flex-1 max-sm:w-full">
-          <Button disabled={command.busy} onClick={onCancel}>
-            {m.grd_undo()}
-          </Button>
-          <Button
-            variant="primary"
-            loading={command.busy}
-            disabled={!dirty}
-            onClick={() => command.run(undefined)}
-          >
-            {m.tt_save()}
-          </Button>
-        </div>
+        >
+          <input
+            type="radio"
+            name="subject"
+            className="sr-only"
+            checked={subject.id === picked}
+            onChange={() => pick(subject.id)}
+          />
+          <span className="font-medium">
+            {subject.subjectName}{" "}
+            <span className="font-normal tabular">
+              {m.tt_hours_short({ count: formatNumber(tally.get(subject.id) ?? 0) })}
+            </span>
+          </span>
+          <span className="text-xs">{subject.staffName ?? m.tch_gone()}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function SaveBar({
+  filled,
+  dirty,
+  busy,
+  failure,
+  onCancel,
+  onSave,
+}: {
+  filled: number;
+  dirty: boolean;
+  busy: boolean;
+  failure: ReactNode;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  return (
+    <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay sm:px-5">
+      <div className="min-w-48 flex-1 text-sm">
+        <output className="block font-medium tabular">
+          {m.tt_filled({ count: formatNumber(filled) })}
+        </output>
+        {failure && (
+          <p role="alert" className="text-destructive-ink">
+            {failure}
+          </p>
+        )}
+      </div>
+      <div className="flex gap-2 *:flex-1 max-sm:w-full">
+        <Button disabled={busy} onClick={onCancel}>
+          {m.grd_undo()}
+        </Button>
+        <Button variant="primary" loading={busy} disabled={!dirty} onClick={onSave}>
+          {m.tt_save()}
+        </Button>
       </div>
     </div>
   );

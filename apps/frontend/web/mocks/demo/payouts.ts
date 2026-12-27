@@ -147,6 +147,8 @@ function pay(state: State, line: Line): Payout {
 }
 
 /** The day with what its lines say now; a class without demo pupils keeps its fixed figures. */
+const sum = (rows: Line[]) => rows.reduce((total, line) => total + line.amount, 0);
+
 function shown(state: State, batch: PayoutBatch): PayoutBatch {
   if (batch.status !== "open") return batch;
   return {
@@ -156,7 +158,6 @@ function shown(state: State, batch: PayoutBatch): PayoutBatch {
         (line) => line.batchId === batch.id && line.classGroupId === row.classGroupId,
       );
       if (!own.length) return row;
-      const sum = (rows: Line[]) => rows.reduce((total, line) => total + line.amount, 0);
       const paid = own.filter((line) => line.paid);
       const left = own.filter((line) => !line.paid);
       return {
