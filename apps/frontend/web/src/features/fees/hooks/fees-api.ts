@@ -189,14 +189,16 @@ export async function issueRun(
   const resume = async (from: FeeBillRun, reviewed: FeeBillRunResume) =>
     (await resumeFeeBillRun(from.id, reviewed, keyed(unit, `${key}-${from.version}`, from.version)))
       .data as FeeBillRun;
-  let run = openRun
-    ? await resume(openRun, { previewId, previewDigest })
-    : ((await issueFeeBillRun(body, keyed(unit, key))).data as FeeBillRun);
-  while (run.status !== "completed") {
+  const finish = async (run: FeeBillRun): Promise<FeeBillRun> => {
+    if (run.status === "completed") return run;
     onStep(run);
-    run = await resume(run, {});
-  }
-  return run;
+    return finish(await resume(run, {}));
+  };
+  return finish(
+    openRun
+      ? await resume(openRun, { previewId, previewDigest })
+      : ((await issueFeeBillRun(body, keyed(unit, key))).data as FeeBillRun),
+  );
 }
 export const issueEarly = (unit: string, key: string, body: FeeEarlyIssueCreate) =>
   issueEarlyFeeInvoices(body, keyed(unit, key));
