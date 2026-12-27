@@ -120,6 +120,8 @@ type Session interface {
 	PupilCards(ctx context.Context, student value.ID) ([]d.Card, error)
 	// Revisions lists every card of a pupil in one semester, newest first.
 	Revisions(ctx context.Context, student, semester value.ID) ([]d.Card, error)
+	// IssuedCards is PupilCards for many pupils.
+	IssuedCards(ctx context.Context, students []value.ID) ([]d.Card, error)
 	// LatestRevision is 0 for a pupil without a card that semester, also from another class.
 	LatestRevision(ctx context.Context, student, semester value.ID) (int32, error)
 	Issue(ctx context.Context, cards []d.Card, by d.Person) error

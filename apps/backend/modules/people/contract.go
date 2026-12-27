@@ -155,6 +155,19 @@ type Births interface {
 	BornOn(ctx context.Context, id StudentID) (value.Date, error)
 }
 
+// Identity is a student as an official document names them. Empty fields are not recorded.
+type Identity struct {
+	ID                          StudentID
+	Name, NIS, NISN, BirthPlace string
+	BornOn                      value.Date
+}
+
+// Identities serves letters and graduation documents (0043).
+type Identities interface {
+	// Identities answers at most 500 students and leaves out one outside the scoped unit.
+	Identities(ctx context.Context, ids []StudentID) ([]Identity, error)
+}
+
 // Graduation is one pupil's graduation decided by the unit's year rollover.
 type Graduation = application.Graduation
 
