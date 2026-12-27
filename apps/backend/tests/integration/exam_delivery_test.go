@@ -74,3 +74,16 @@ func sendWhileChanging(t *testing.T, w reportWorld, change, endpoint, form strin
 	}
 	return <-result
 }
+
+// A missing mark is different from a zero.
+func TestExamResendAfterAbsence(t *testing.T) {
+	w, sat := markedSitting(t)
+	w.must(w.call(w.maths, "POST", sat+"/send", sendExam, "If-Match", `"2"`), 200)
+	absent := fmt.Sprintf(`{"items":[{"studentId":"%s","absent":true,"answers":[]}]}`, w.students["a1"])
+	w.must(w.call(w.maths, "PATCH", sat+"/answers", absent, "If-Match", `"3"`), 200)
+	sent := w.must(w.call(w.maths, "POST", sat+"/send", sendExam, "If-Match", `"4"`), 200)
+	if sent["taken"] != float64(1) || w.count(`SELECT count(*) FROM grading.score WHERE student_id=$1`, w.students["a1"]) != 0 ||
+		w.count(`SELECT count(*) FROM grading.score WHERE student_id=$1 AND score=0`, w.students["a2"]) != 1 {
+		t.Error("resending should clear the absent mark and keep the other pupil's zero")
+	}
+}

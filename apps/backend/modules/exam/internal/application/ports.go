@@ -46,6 +46,7 @@ type Marks struct {
 	Title, Topic, Kind         string
 	Weight                     int32
 	Scores                     map[value.ID]int32
+	Clear                      []value.ID
 }
 
 // School is what exam asks of the modules that own people, classes, subjects and the grade book.

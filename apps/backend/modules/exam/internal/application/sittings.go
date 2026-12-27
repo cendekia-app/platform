@@ -318,6 +318,8 @@ func (s *Service) Send(ctx context.Context, id value.ID, version int32, m Marks)
 			}
 			if r.Mark != nil {
 				m.Scores[r.Pupil.ID] = *r.Mark
+			} else if sheet.SentAt != nil {
+				m.Clear = append(m.Clear, r.Pupil.ID)
 			}
 		}
 		if missing > 0 || len(m.Scores) == 0 {
