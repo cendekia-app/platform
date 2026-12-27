@@ -70,6 +70,16 @@ var relations = map[string]Relation{
 	"grading.report_card.update":          RelationClass,
 	"grading.report_card.submit":          RelationClass,
 	"grading.gradebook.return":            RelationClass,
+	"preschool.gate_record.read":          RelationClass,
+	"preschool.gate_record.create":        RelationClass,
+	"preschool.gate_record.void":          RelationClass,
+	"preschool.collector.read":            RelationClass,
+	"preschool.collector.create":          RelationClass,
+	"preschool.collector.withdraw":        RelationClass,
+	"preschool.diary.read":                RelationClass,
+	"preschool.diary.update":              RelationClass,
+	"preschool.observation.read":          RelationClass,
+	"preschool.observation.update":        RelationClass,
 }
 
 var byRole = map[string]map[Role]Relation{

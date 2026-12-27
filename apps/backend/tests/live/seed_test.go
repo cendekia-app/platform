@@ -43,12 +43,13 @@ type school struct {
 	classes    map[string]value.ID
 	students   map[string][]seededStudent // by class name
 	closing    [2]value.ID                // units of another foundation whose year ended yesterday
+	preschool  value.ID                   // a kindergarten of its own foundation
 }
 
 // fixture is what a spec needs to know about the school.
 func (s school) fixture() map[string]any {
 	return map[string]any{
-		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "guardianPin": guardianPIN,
+		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "preschool": s.preschool, "guardianPin": guardianPIN,
 	}
 }
 

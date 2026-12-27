@@ -14,6 +14,13 @@ import {
 } from "@cendekia/api-client/communication";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
+import {
+  createChildCollector,
+  getChildPickup,
+  listChildDiary,
+  type PermitDays,
+  withdrawChildCollector,
+} from "@cendekia/api-client/preschool";
 import { infiniteQueryOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { ok } from "~/api/desk-requests";
@@ -99,6 +106,38 @@ export const leaveChanged = (client: QueryClient, child: string) =>
       client.invalidateQueries({ queryKey }),
     ),
   );
+
+export const childPickupQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "pickup"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildPickup(about(child));
+        if (result.status !== 200) throw new Error("getChildPickup");
+        return result.data;
+      }),
+  });
+
+export const allowCollector = (child: string, idempotencyKey: string, permit: PermitDays) =>
+  ok<{ name: string }>(
+    createChildCollector(permit, {
+      headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey },
+    }),
+  );
+
+export const stopCollector = (child: string, permit: string) =>
+  withdrawChildCollector(permit, about(child));
+
+export const childDiaryQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "diary"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildDiary(about(child));
+        if (result.status !== 200) throw new Error("listChildDiary");
+        return result.data;
+      }),
+  });
 
 export const childReportCardsQuery = (child: string) =>
   queryOptions({

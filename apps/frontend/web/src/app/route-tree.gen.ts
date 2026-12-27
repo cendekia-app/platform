@@ -87,6 +87,9 @@ import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/gu
 import { Route as PeopleDataPromotionRouteImport } from "./routes/people-data/promotion";
 import { Route as PeopleDataStaffRouteImport } from "./routes/people-data/staff";
 import { Route as PeopleDataStudentsRouteImport } from "./routes/people-data/students";
+import { Route as PreschoolDailyNotesRouteImport } from "./routes/preschool/daily-notes";
+import { Route as PreschoolDevelopmentRouteImport } from "./routes/preschool/development";
+import { Route as PreschoolPickupRouteImport } from "./routes/preschool/pickup";
 import { Route as RelationshipExportRouteImport } from "./routes/relationship/export";
 import { Route as SavingsAccountsRouteImport } from "./routes/savings/accounts";
 import { Route as SavingsClosingRouteImport } from "./routes/savings/closing";
@@ -508,6 +511,21 @@ const PeopleDataStudentsRoute = PeopleDataStudentsRouteImport.update({
   path: "/people-data/students",
   getParentRoute: () => rootRouteImport,
 } as any);
+const PreschoolDailyNotesRoute = PreschoolDailyNotesRouteImport.update({
+  id: "/preschool/daily-notes",
+  path: "/preschool/daily-notes",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PreschoolDevelopmentRoute = PreschoolDevelopmentRouteImport.update({
+  id: "/preschool/development",
+  path: "/preschool/development",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PreschoolPickupRoute = PreschoolPickupRouteImport.update({
+  id: "/preschool/pickup",
+  path: "/preschool/pickup",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const RelationshipExportRoute = RelationshipExportRouteImport.update({
   id: "/relationship/export",
   path: "/relationship/export",
@@ -715,6 +733,9 @@ export interface FileRoutesByFullPath {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
+  "/preschool/development": typeof PreschoolDevelopmentRoute;
+  "/preschool/pickup": typeof PreschoolPickupRoute;
   "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -820,6 +841,9 @@ export interface FileRoutesByTo {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
+  "/preschool/development": typeof PreschoolDevelopmentRoute;
+  "/preschool/pickup": typeof PreschoolPickupRoute;
   "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -926,6 +950,9 @@ export interface FileRoutesById {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
+  "/preschool/development": typeof PreschoolDevelopmentRoute;
+  "/preschool/pickup": typeof PreschoolPickupRoute;
   "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -1033,6 +1060,9 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/preschool/daily-notes"
+    | "/preschool/development"
+    | "/preschool/pickup"
     | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
@@ -1138,6 +1168,9 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/preschool/daily-notes"
+    | "/preschool/development"
+    | "/preschool/pickup"
     | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
@@ -1243,6 +1276,9 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/preschool/daily-notes"
+    | "/preschool/development"
+    | "/preschool/pickup"
     | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
@@ -1349,6 +1385,9 @@ export interface RootRouteChildren {
   PeopleDataPromotionRoute: typeof PeopleDataPromotionRoute;
   PeopleDataStaffRoute: typeof PeopleDataStaffRoute;
   PeopleDataStudentsRoute: typeof PeopleDataStudentsRoute;
+  PreschoolDailyNotesRoute: typeof PreschoolDailyNotesRoute;
+  PreschoolDevelopmentRoute: typeof PreschoolDevelopmentRoute;
+  PreschoolPickupRoute: typeof PreschoolPickupRoute;
   RelationshipExportRoute: typeof RelationshipExportRoute;
   SavingsAccountsRoute: typeof SavingsAccountsRoute;
   SavingsClosingRoute: typeof SavingsClosingRoute;
@@ -1924,6 +1963,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PeopleDataStudentsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/preschool/daily-notes": {
+      id: "/preschool/daily-notes";
+      path: "/preschool/daily-notes";
+      fullPath: "/preschool/daily-notes";
+      preLoaderRoute: typeof PreschoolDailyNotesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/preschool/development": {
+      id: "/preschool/development";
+      path: "/preschool/development";
+      fullPath: "/preschool/development";
+      preLoaderRoute: typeof PreschoolDevelopmentRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/preschool/pickup": {
+      id: "/preschool/pickup";
+      path: "/preschool/pickup";
+      fullPath: "/preschool/pickup";
+      preLoaderRoute: typeof PreschoolPickupRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/relationship/export": {
       id: "/relationship/export";
       path: "/relationship/export";
@@ -2181,6 +2241,9 @@ const rootRouteChildren: RootRouteChildren = {
   PeopleDataPromotionRoute: PeopleDataPromotionRoute,
   PeopleDataStaffRoute: PeopleDataStaffRoute,
   PeopleDataStudentsRoute: PeopleDataStudentsRoute,
+  PreschoolDailyNotesRoute: PreschoolDailyNotesRoute,
+  PreschoolDevelopmentRoute: PreschoolDevelopmentRoute,
+  PreschoolPickupRoute: PreschoolPickupRoute,
   RelationshipExportRoute: RelationshipExportRoute,
   SavingsAccountsRoute: SavingsAccountsRoute,
   SavingsClosingRoute: SavingsClosingRoute,

@@ -21,6 +21,7 @@ type ModuleKey =
   | "learning"
   | "library"
   | "payroll"
+  | "preschool"
   | "quality";
 
 /** A module's state for the unit on the school day (spec 0006 FR-008). */

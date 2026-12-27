@@ -1,6 +1,10 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "nav_absence_requests": "Izin",
+  "nav_preschool": "Layanan PAUD",
+  "nav_pickup": "Penjemputan",
+  "nav_daily_notes": "Catatan Harian",
+  "nav_growth": "Perkembangan",
   "nav_academic": "Akademik",
   "nav_academic_ability_test": "TKA",
   "nav_access": "Akses",

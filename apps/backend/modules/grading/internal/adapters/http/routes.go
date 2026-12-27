@@ -20,19 +20,6 @@ func NewHandler(s *application.Service, f *application.Family) Handler {
 	return Handler{service: s, family: f}
 }
 
-// StartMatch accepts "0" for a record nobody has written yet.
-type StartMatch struct {
-	Match string `header:"If-Match" pattern:"^\"(0|[1-9][0-9]{0,9})\"$" minLength:"3" maxLength:"12" doc:"Quoted record version, \"0\" for the first write. Missing values return 428."`
-}
-
-// Resolve distinguishes an absent version from an invalid one.
-func (in *StartMatch) Resolve(_ huma.Context) []error {
-	if in.Match == "" {
-		return []error{huma.Error428PreconditionRequired("Versi data diperlukan")}
-	}
-	return nil
-}
-
 type BookPath struct {
 	Teaching value.ID `path:"teachingId" format:"uuid" maxLength:"36" doc:"Teaching ID: a subject of a class."`
 	Semester value.ID `path:"semesterId" format:"uuid" maxLength:"36" doc:"Semester ID."`
@@ -50,21 +37,21 @@ type (
 	}
 	planInput struct {
 		BookPath
-		StartMatch
+		app.StartVersion
 		Body GradebookPlan
 	}
 	scoresInput struct {
 		BookPath
-		StartMatch
+		app.StartVersion
 		Body ScoreChanges
 	}
 	moveBookInput struct {
 		BookPath
-		StartMatch
+		app.StartVersion
 	}
 	returnBookInput struct {
 		BookPath
-		StartMatch
+		app.StartVersion
 		Body GradingReason
 	}
 	listReportsInput struct {
@@ -72,16 +59,16 @@ type (
 	}
 	entriesInput struct {
 		ClassPath
-		StartMatch
+		app.StartVersion
 		Body ReportEntries
 	}
 	moveReportInput struct {
 		ClassPath
-		StartMatch
+		app.StartVersion
 	}
 	returnReportInput struct {
 		ClassPath
-		StartMatch
+		app.StartVersion
 		Body GradingReason
 	}
 	pupilCardsInput struct {

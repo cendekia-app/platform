@@ -5,14 +5,16 @@ import { Tags } from "@cendekia/ui/components/tag";
 import { AbsenceAlert } from "./absence-alert";
 import { ChildAnnouncements } from "./child-announcements";
 import { ChildAttendance } from "./child-attendance";
+import { ChildDiary } from "./child-diary";
 import { ChildLeave } from "./child-leave";
 import { ChildMessages } from "./child-messages";
+import { ChildPickup } from "./child-pickup";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildSavings } from "./child-savings";
 
 /**
  * What the school shows a guardian about one child, or a student about themself. Every part asks for itself, so one that
- * fails leaves the rest. Money, messages and leave stay with the guardian (0038 FR-007).
+ * fails leaves the rest. Money, messages, leave and pickup stay with the guardian (0038 FR-007).
  */
 export function ChildPage({ child }: { child: MyChild }) {
   return (
@@ -33,6 +35,8 @@ export function ChildPage({ child }: { child: MyChild }) {
       <ChildAttendance child={child.id} />
       {!child.self && (
         <>
+          <ChildPickup child={child.id} />
+          <ChildDiary child={child.id} />
           <ChildLeave child={child.id} />
           <ChildMessages child={child.id} />
         </>
