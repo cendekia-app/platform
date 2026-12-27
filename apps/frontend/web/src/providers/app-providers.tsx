@@ -16,6 +16,7 @@ import { Entry, Session } from "~/features/identity";
 import { familyAdmission } from "~/lib/admission-paths";
 import { env } from "~/lib/env";
 import { invitedTo } from "~/lib/portal-paths";
+import { signUpPath } from "~/lib/sign-up-path";
 
 import { RepositoriesProvider } from "./repositories";
 
@@ -28,6 +29,12 @@ const ApplyPage = lazy(async () => {
 });
 const FollowPage = lazy(async () => {
   const { FollowPage: page } = await import("~/features/admission");
+  return { default: page };
+});
+
+/** Prices and the request of a school that is not a customer yet. */
+const SignUpPage = lazy(async () => {
+  const { SignUpPage: page } = await import("~/features/sign-up");
   return { default: page };
 });
 
@@ -68,6 +75,11 @@ export function Providers({
                 portalInvitation={(entry) =>
                   invited && <InvitationPage who={invited} token={invitation?.token} {...entry} />
                 }
+                schoolSignUp={(entry) => (
+                  <Suspense>
+                    <SignUpPage {...entry} />
+                  </Suspense>
+                )}
               >
                 {children}
               </Session>
@@ -81,6 +93,10 @@ export function Providers({
               </Suspense>
             ) : invited ? (
               <InvitationPage who={invited} token={invitation?.token} />
+            ) : window.location.pathname === signUpPath ? (
+              <Suspense>
+                <SignUpPage />
+              </Suspense>
             ) : entries.has(window.location.pathname) ? (
               <Entry />
             ) : (

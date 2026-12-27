@@ -57,3 +57,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0061   | [Tahfizh: deposits, revision and juz exams](0061-tahfizh-progress.md)                          | v0.6.0         | EP-43                      | Adopted  |
 | 0062   | [Hijri dates, diniyah units and Arabic on report cards](0062-hijri-and-diniyah.md)             | v0.6.0         | EP-39, EP-43               | Adopted  |
 | 0063   | [Pesantren: dormitories, leave and the health post](0063-boarding.md)                          | v1.0.0         | EP-64                      | Adopted  |
+| 0052   | [A school signs up](0052-school-sign-up.md)                                                    | v0.3.0         | EP-24                      | Adopted  |

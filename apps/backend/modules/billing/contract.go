@@ -24,6 +24,9 @@ const (
 // InvoicesFlag lets Cendekia bill the foundation of a unit (spec 0051). It is read per unit.
 const InvoicesFlag = "billing.subscription_invoices"
 
+// SignupFlag opens the public price page and sign-up (spec 0052). It is global.
+const SignupFlag = "billing.self_serve_signup"
+
 // Errors returned through Plans and Credits.
 var (
 	ErrPlanNotFound        = domain.ErrPlanNotFound

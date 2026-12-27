@@ -111,6 +111,9 @@ var implicit = []string{
 	// Somebody without an account proves an address or a code of their own (0039).
 	"admission.portal.read", "admission.own_application.read", "admission.own_application.create",
 	"admission.own_application.update", "admission.own_application.respond", "admission.evidence.create",
+	// A school that wants to join asks before it has an account (0052).
+	"billing.signup_catalogue.read", "billing.signup_application.read", "billing.signup_application.submit",
+	"billing.signup_application.cancel",
 }
 
 // family are the permissions of a guardian for one child (spec 0036). They hold in a child scope only, and there nothing

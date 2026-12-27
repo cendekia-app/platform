@@ -50,6 +50,14 @@ type AccountInfo struct {
 	Status       AccountStatus
 }
 
+// Caller answers who signed in, also when that person has no Cendekia account yet.
+type Caller interface {
+	// Key is the same for one person every time and does not reveal their Clerk user ID. It is empty when nobody signed in.
+	Key(ctx context.Context) string
+	// VerifiedEmail answers ErrEmailUnverified or ErrIdentityUnavailable when there is no proven address.
+	VerifiedEmail(ctx context.Context) (string, error)
+}
+
 // ErrNotFound is returned for an unknown account.
 var ErrNotFound = errors.New("auth: account not found")
 

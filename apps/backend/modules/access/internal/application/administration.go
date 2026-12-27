@@ -75,6 +75,7 @@ type Administration interface {
 	List(context.Context, string, string, value.ID) ([]domain.Membership, error)
 	Change(context.Context, Change) (domain.Membership, bool, error)
 	Grants(context.Context) ([]domain.SupportGrant, error)
+	Onboarding(context.Context, value.ID) (domain.Onboarding, error)
 	CreateGrant(context.Context, value.ID, Grant) (domain.SupportGrant, bool, error)
 	RevokeGrant(context.Context, value.ID) (domain.SupportGrant, error)
 	Board(context.Context, value.ID) ([]domain.BoardMember, error)

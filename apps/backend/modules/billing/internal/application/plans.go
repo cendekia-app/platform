@@ -48,6 +48,7 @@ type CreatePlanInput struct {
 	UnitFloorMonth      value.Rupiah
 	OnboardingFee       value.Rupiah
 	Active              bool
+	Published           bool
 }
 
 // Plans coordinates subscription plan reads and console writes (spec 0032 ST-75.3).
@@ -93,6 +94,7 @@ func (p *Plans) Create(ctx context.Context, in CreatePlanInput) (domain.Plan, er
 		UnitFloorMonth:      in.UnitFloorMonth,
 		OnboardingFee:       in.OnboardingFee,
 		Active:              in.Active,
+		Published:           in.Published,
 		Version:             1,
 	}
 	if err := plan.Validate(); err != nil {
@@ -111,6 +113,7 @@ func (p *Plans) Create(ctx context.Context, in CreatePlanInput) (domain.Plan, er
 			{Field: "unitFloorMonth", New: int64(plan.UnitFloorMonth)},
 			{Field: "onboardingFee", New: int64(plan.OnboardingFee)},
 			{Field: "active", New: plan.Active},
+			{Field: "published", New: plan.Published},
 		},
 	}
 	return p.repo.CreatePlan(ctx, plan, actorSubject(ctx), p.clock.Now(), rec)
