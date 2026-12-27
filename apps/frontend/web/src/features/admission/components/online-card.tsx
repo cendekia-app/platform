@@ -6,6 +6,7 @@ import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { DataList, NameCell, type DataColumn } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Segmented } from "@cendekia/ui/components/segmented";
+import { Tags } from "@cendekia/ui/components/tag";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -52,7 +53,10 @@ export function OnlineCard({
     { label: m.withdrawal_col_status(), width: "w-40", strong: true },
   ];
   const cells = (row: OnlineFormRow) => [
-    <NameCell key="name" name={row.erased ? m.adm_erased() : row.name} />,
+    <span key="name" className="min-w-0">
+      <NameCell name={row.erased ? m.adm_erased() : row.name} />
+      <Tags items={[row.fromSchool]} />
+    </span>,
     formatDateTime(new Date(row.sentAt), { timeZone }),
     ...(wave.documents.length
       ? [m.adm_papers_of({ seen: row.photos.length, total: wave.documents.length })]

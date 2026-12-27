@@ -32,6 +32,11 @@ const FollowPage = lazy(async () => {
   return { default: page };
 });
 
+const SchoolsToApply = lazy(async () => {
+  const { SchoolsToApply: page } = await import("~/features/admission");
+  return { default: page };
+});
+
 /** Prices and the request of a school that is not a customer yet. */
 const SignUpPage = lazy(async () => {
   const { SignUpPage: page } = await import("~/features/sign-up");
@@ -87,6 +92,8 @@ export function Providers({
               <Suspense>
                 {admission.page === "apply" ? (
                   <ApplyPage address={admission.address} />
+                ) : admission.page === "schools" ? (
+                  <SchoolsToApply address={admission.address} />
                 ) : (
                   <FollowPage />
                 )}

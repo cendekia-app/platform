@@ -41,6 +41,7 @@ type Intake struct {
 	EndsOn           value.Date   `json:"endsOn" format:"date" maxLength:"10"`
 	Seats            int32        `json:"seats" minimum:"1" maximum:"2000"`
 	FreeSeats        int32        `json:"freeSeats" minimum:"0" maximum:"2000" doc:"Seats nobody was offered, accepted or enrolled in."`
+	OwnPupils        bool         `json:"ownPupils" doc:"Only for pupils of the foundation (0057)."`
 	Order            string       `json:"order" enum:"registered,age,score" maxLength:"10"`
 	Documents        []string     `json:"documents" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20"`
 	Status           string       `json:"status" enum:"draft,open,closed" maxLength:"6"`
@@ -64,6 +65,7 @@ type IntakePlan struct {
 	OpensOn      value.Date `json:"opensOn" format:"date" maxLength:"10"`
 	EndsOn       value.Date `json:"endsOn" format:"date" maxLength:"10"`
 	Seats        int32      `json:"seats" minimum:"1" maximum:"2000"`
+	OwnPupils    bool       `json:"ownPupils,omitempty" doc:"Only for pupils of the foundation. Such a wave stands on no public page."`
 	Order        string     `json:"order" enum:"registered,age,score" maxLength:"10"`
 	Documents    []string   `json:"documents" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20" doc:"Originals the office must see before an application is ready."`
 }
@@ -265,7 +267,7 @@ func intakeBody(i domain.Intake, today value.Date, s staff) Intake {
 	c := i.Counts
 	return Intake{
 		ID: i.ID, Name: i.Name, SchoolYearID: i.Year.ID, SchoolYearName: i.Year.Name, GradeLevelID: i.Year.Grade, GradeLevelName: i.Year.GradeName,
-		OpensOn: i.OpensOn, EndsOn: i.EndsOn, Seats: i.Seats, FreeSeats: i.Free(), Order: string(i.Order), Documents: i.Documents, Status: string(i.Status),
+		OpensOn: i.OpensOn, EndsOn: i.EndsOn, Seats: i.Seats, FreeSeats: i.Free(), OwnPupils: i.Audience == domain.OwnPupils, Order: string(i.Order), Documents: i.Documents, Status: string(i.Status),
 		TakesApplicants: i.Accepts(today) == nil, WaitingSelection: i.WaitingSelection,
 		Counts: IntakeCounts(c), Made: s.did(i.Made), Opened: s.maybe(i.Opened), Closed: s.maybe(i.Closed), Version: i.Version,
 	}

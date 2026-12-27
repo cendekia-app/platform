@@ -235,7 +235,13 @@ function Opened({
         />
       )}
       {asking === "edit" && (
-        <IntakeSheet unit={unit} wave={wave} onSaved={done(m.adm_saved())} onClose={close} />
+        <IntakeSheet
+          central={can.central}
+          unit={unit}
+          wave={wave}
+          onSaved={done(m.adm_saved())}
+          onClose={close}
+        />
       )}
       {asking === "register" && (
         <RegisterSheet unit={unit} wave={wave} onSaved={() => refresh()} onClose={close} />

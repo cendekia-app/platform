@@ -20,25 +20,39 @@ import { admissionApi } from "../hooks/admission-api";
 import { text } from "../model/form";
 import { documentKeys, documents, orders } from "../model/intake";
 
+type Start = Pick<Intake, "documents" | "gradeLevelId" | "order" | "ownPupils" | "opensOn">;
+
+const startOf = (wave: Intake | undefined): Start =>
+  wave ?? {
+    documents: ["birth_certificate", "family_card"],
+    gradeLevelId: "",
+    order: "registered",
+    ownPupils: false,
+    opensOn: "",
+  };
+
 /** The operator prepares a wave: for whom, when, how many seats and in what order. */
 export function IntakeSheet({
   unit,
   wave,
+  central,
   onSaved,
   onClose,
 }: {
   unit: string;
   /** The draft to change; without one a new wave is made. */
   wave?: Intake;
+  /** The foundation may keep a wave for its own pupils. */
+  central: boolean;
   onSaved: (wave: Intake) => void;
   onClose: () => void;
 }) {
-  const [seen, setSeen] = useState<IntakeDocumentsItem[]>(
-    wave?.documents ?? ["birth_certificate", "family_card"],
-  );
-  const [gradeId, setGrade] = useState(wave?.gradeLevelId ?? "");
-  const [order, setOrder] = useState<IntakeOrder>(wave?.order ?? "registered");
-  const [opensOn, setOpensOn] = useState(wave?.opensOn ?? "");
+  const [start] = useState(() => startOf(wave));
+  const [seen, setSeen] = useState(start.documents);
+  const [gradeId, setGrade] = useState(start.gradeLevelId);
+  const [order, setOrder] = useState(start.order);
+  const [own, setOwn] = useState(start.ownPupils);
+  const [opensOn, setOpensOn] = useState(start.opensOn);
   const [now] = useState(() => new Date());
   const today = formatIsoDate(now, {
     timeZone: asTimeZone(useQuery(unitZoneQuery(unit)).data),
@@ -56,7 +70,18 @@ export function IntakeSheet({
       label: m.adm_step_for(),
       missing: () => (gradeId ? undefined : m.adm_grade_pick()),
       fields: (errors, changed) => (
-        <ForFields {...{ wave, choices, gradeId, errors, changed }} onGrade={setGrade} />
+        <>
+          <ForFields {...{ wave, choices, gradeId, errors, changed }} onGrade={setGrade} />
+          {central && (
+            <AudienceField
+              own={own}
+              onChange={(next) => {
+                changed();
+                setOwn(next);
+              }}
+            />
+          )}
+        </>
       ),
     },
     {
@@ -71,21 +96,7 @@ export function IntakeSheet({
         />
       ),
     },
-    {
-      key: "documents",
-      label: m.adm_step_documents(),
-      fields: (_, changed) => (
-        <CheckList
-          label={m.adm_documents()}
-          options={documentKeys.map((key) => ({ value: key, label: documents[key]() }))}
-          value={seen}
-          onChange={(next) => {
-            changed();
-            setSeen(documentKeys.filter((key) => next.includes(key)));
-          }}
-        />
-      ),
-    },
+    documentStep(seen, setSeen),
   ];
   const send = (key: string, form: FormData) => {
     const plan = {
@@ -97,6 +108,7 @@ export function IntakeSheet({
       seats: Number(text(form, "seats")),
       order: ranked,
       documents: seen,
+      ownPupils: own,
     };
     return wave ? admissionApi.change(unit, wave, plan) : admissionApi.prepare(unit, key, plan);
   };
@@ -125,12 +137,37 @@ export function IntakeSheet({
         { label: m.adm_wave_name(), value: text(form, "name") },
         { label: m.adm_year(), value: named(choices.data?.years, text(form, "schoolYearId")) },
         { label: m.adm_grade(), value: named(choices.data?.grades, gradeId) },
+        ...(central ? [audienceAnswer(own)] : []),
         ...seatAnswers(form, ranked, seen),
       ]}
       {...{ send, onSaved, onClose }}
     />
   );
 }
+
+const audienceAnswer = (own: boolean) => ({
+  label: m.adm_audience(),
+  value: own ? m.adm_audience_own() : m.adm_audience_everyone(),
+});
+
+const documentStep = (
+  seen: IntakeDocumentsItem[],
+  onChange: (seen: IntakeDocumentsItem[]) => void,
+): FormStep => ({
+  key: "documents",
+  label: m.adm_step_documents(),
+  fields: (_, changed) => (
+    <CheckList
+      label={m.adm_documents()}
+      options={documentKeys.map((key) => ({ value: key, label: documents[key]() }))}
+      value={seen}
+      onChange={(next) => {
+        changed();
+        onChange(documentKeys.filter((key) => next.includes(key)));
+      }}
+    />
+  ),
+});
 
 const named = (rows: readonly { id: string; name: string }[] | undefined, id: string) =>
   rows?.find((row) => row.id === id)?.name;
@@ -290,5 +327,26 @@ function SeatFields({
         </ChoiceGroup>
       </Field>
     </>
+  );
+}
+
+/** Whether every family may apply, or only pupils of the foundation (spec 0057 FR-001). */
+function AudienceField({ own, onChange }: { own: boolean; onChange: (own: boolean) => void }) {
+  return (
+    <Field label={m.adm_audience()}>
+      <ChoiceGroup
+        value={own ? "foundation" : "everyone"}
+        onValueChange={(value) => onChange(value === "foundation")}
+      >
+        <ChoiceItem value="everyone">
+          <span className="block font-medium">{m.adm_audience_everyone()}</span>
+          <span className="block text-muted-foreground">{m.adm_audience_everyone_hint()}</span>
+        </ChoiceItem>
+        <ChoiceItem value="foundation">
+          <span className="block font-medium">{m.adm_audience_own()}</span>
+          <span className="block text-muted-foreground">{m.adm_audience_own_hint()}</span>
+        </ChoiceItem>
+      </ChoiceGroup>
+    </Field>
   );
 }

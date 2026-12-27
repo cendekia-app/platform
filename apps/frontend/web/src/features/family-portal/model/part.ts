@@ -15,7 +15,9 @@ export async function orAbsent<T extends object>(read: () => Promise<T>): Promis
 }
 
 const isAbsence = ({ status, type }: ApiError) =>
-  status === 403 || (status === 404 && type?.endsWith("/problems/savings-not-opened"));
+  status === 403 ||
+  (status === 404 && type?.endsWith("/problems/savings-not-opened")) ||
+  (status === 409 && type?.endsWith("/problems/central-off"));
 
 /** The first page with the rows of every page. */
 export function joinPages<P extends { items: unknown[] }>({

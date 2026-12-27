@@ -23,6 +23,7 @@ type OnlineFormRow struct {
 	Name          string      `json:"name" maxLength:"150" pattern:"^[^\\x00-\\x1f]*$"`
 	BirthDate     *value.Date `json:"birthDate,omitempty" format:"date" maxLength:"10"`
 	SentAt        time.Time   `json:"sentAt" format:"date-time"`
+	FromSchool    string      `json:"fromSchool,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"The school of the foundation the child attends, when the form came from there."`
 	Photos        []string    `json:"photos" maxItems:"6" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo" maxLength:"20" doc:"Documents with a photo."`
 	Reason        string      `json:"reason,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"What the school wrote to the family."`
 	ApplicationID *value.ID   `json:"applicationId,omitempty" format:"uuid" maxLength:"36"`
@@ -148,6 +149,9 @@ func (h Handler) savePortal(ctx context.Context, in *savePortalInput) (*result[A
 
 func submissionRow(x domain.Submission) OnlineFormRow {
 	out := OnlineFormRow{ID: x.ID, State: string(x.State), Name: x.Child.Name, SentAt: x.SentAt, Photos: x.Photos, Reason: x.Reason, ApplicationID: x.Application, Erased: x.Erased, Version: x.Version}
+	if x.From != nil {
+		out.FromSchool = x.From.Name
+	}
 	if !x.Child.BirthDate.IsZero() {
 		out.BirthDate = &x.Child.BirthDate
 	}

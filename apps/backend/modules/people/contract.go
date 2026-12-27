@@ -182,6 +182,16 @@ type Genders interface {
 	Genders(ctx context.Context, ids []StudentID) (map[StudentID]string, error)
 }
 
+// Leaver is a student as the form of another school of the foundation needs them, with one guardian (0057). An empty
+// guardian name means that there is none, and an empty phone that none is recorded.
+type Leaver = application.Leaver
+
+// Leavers serves pupils who go on to the next school of the foundation.
+type Leavers interface {
+	// Leavers answers at most 500 students of the scoped unit, each with the named guardian, or with the primary one when guardian is zero.
+	Leavers(ctx context.Context, ids []StudentID, guardian GuardianID) (map[StudentID]Leaver, error)
+}
+
 // Graduation is one pupil's graduation decided by the unit's year rollover.
 type Graduation = application.Graduation
 

@@ -15,7 +15,8 @@ import { ComingUp } from "~/features/calendar";
 import { feeFigure } from "~/features/fees";
 import { reportFigure } from "~/features/grading";
 import { savingsFigure } from "~/features/reports";
-import { useIsOffered, useReadPermission } from "~/features/shell";
+import { useCanWrite, useIsOffered, useReadPermission } from "~/features/shell";
+import { LessonsToday } from "~/features/timetable";
 
 /** What the school has and this person may read: both decide, so nobody gets a card that cannot open. */
 function useReads(route: string, permission: string) {
@@ -31,6 +32,8 @@ function useReads(route: string, permission: string) {
 export function SchoolToday({ unit }: { unit: string }) {
   const attendance = useReads("/attendance/students", "attendance.register.read");
   const calendar = useReads("/calendar", "roster.school_event.read");
+  const journal = useReads("/curriculum/journal", "academic.journal.read");
+  const writesJournal = useCanWrite("/curriculum/journal", "academic.journal.update");
   const topics: FigureTopic[] = [
     {
       key: ["attendance", "today"],
@@ -77,6 +80,7 @@ export function SchoolToday({ unit }: { unit: string }) {
     <>
       <Figures unit={unit} topics={topics} />
       <Block className="grid items-start gap-3 empty:hidden @3xl:grid-cols-2">
+        {journal && <LessonsToday unit={unit} canWrite={writesJournal} />}
         {attendance && <ClassesToday unit={unit} />}
         {calendar && <ComingUp unit={unit} />}
       </Block>

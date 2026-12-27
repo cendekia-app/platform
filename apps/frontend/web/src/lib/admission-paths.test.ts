@@ -1,11 +1,22 @@
 import { expect, test } from "vitest";
 
-import { admissionCode, applyLink, familyAdmission, followLink } from "./admission-paths";
+import {
+  admissionCode,
+  applyLink,
+  centralLink,
+  familyAdmission,
+  followLink,
+} from "./admission-paths";
 
-test("only the two public admission pages stand outside the sign-in", () => {
+test("only the public admission pages stand outside the sign-in", () => {
   expect(familyAdmission("/daftar/sd-contoh")).toEqual({ page: "apply", address: "sd-contoh" });
   expect(familyAdmission("/daftar/sd-contoh/")).toEqual({ page: "apply", address: "sd-contoh" });
   expect(familyAdmission("/pendaftaran")).toEqual({ page: "follow" });
+  expect(familyAdmission("/daftar/yayasan/bina-contoh")).toEqual({
+    page: "schools",
+    address: "bina-contoh",
+  });
+  expect(familyAdmission("/daftar/yayasan")).toEqual({ page: "apply", address: "yayasan" });
   for (const path of ["/", "/daftar", "/daftar/", "/daftar/SD", "/daftar/a/b", "/admissions/waves"])
     expect(familyAdmission(path)).toBeUndefined();
 });
@@ -16,6 +27,9 @@ test("a link keeps the code out of the address a server sees", () => {
   expect(admissionCode(link.hash)).toBe("AAAA-BBBB-CCCC-DDDD");
   expect(applyLink("https://example.test", "sd-contoh")).toBe(
     "https://example.test/daftar/sd-contoh",
+  );
+  expect(centralLink("https://example.test", "bina-contoh")).toBe(
+    "https://example.test/daftar/yayasan/bina-contoh",
   );
 });
 

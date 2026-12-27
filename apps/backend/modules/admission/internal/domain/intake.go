@@ -61,6 +61,7 @@ type Intake struct {
 	OpensOn, EndsOn  value.Date
 	Seats            int32
 	Order            Order
+	Audience         Audience
 	Documents        []string
 	Status           IntakeStatus
 	Version          int32
@@ -93,6 +94,8 @@ func (i *Intake) Check(today value.Date) error {
 		return &FieldError{"body.endsOn", "Hari terakhir sudah lewat"}
 	case i.Year.Ended:
 		return ErrYearEnded
+	case i.Audience != Everyone && i.Audience != OwnPupils:
+		return &FieldError{"body.audience", "Pilih untuk siapa gelombang ini"}
 	case i.Order == ByScore && i.Year.FirstGrade:
 		return ErrScoreForbidden
 	}
