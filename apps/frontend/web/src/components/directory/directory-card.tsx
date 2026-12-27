@@ -85,7 +85,6 @@ export function DirectoryCard<T>({
       <form
         method="post"
         autoComplete="off"
-        className="border-b"
         onSubmit={(event) => {
           event.preventDefault();
           list.submit();
