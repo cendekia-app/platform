@@ -239,53 +239,31 @@ function InvitationAttempt({ retry }: { retry: () => void }) {
   );
 }
 
+type Identity = Awaited<ReturnType<Repositories["identity"]["me"]>>;
+
+/** Whose account signed in: not usable, or still owing the second step. */
+function standingOf(me: Identity | undefined) {
+  const active = !!me?.linked && me.account?.status === "active";
+  return {
+    active,
+    guardian: active && me.account?.kind === "guardian",
+    challenge: !!me?.mfa.required && !me.mfa.verified,
+  };
+}
+
 function Workspace({ children }: { children: ReactNode }) {
-  const { identity, shell } = useRepositories();
+  const { identity } = useRepositories();
   const me = useQuery({ queryKey: ["identity"], queryFn: () => identity.me(), retry: false });
-  const active = me.data?.linked && me.data.account?.status === "active";
+  const { active, guardian, challenge } = standingOf(me.data);
   const portal = isPortalPath(window.location.pathname);
-  const guardian = active && me.data?.account?.kind === "guardian";
   useEffect(() => {
     if (guardian && !portal) window.location.replace(portalHome);
   }, [guardian, portal]);
-  const challenge = me.data?.mfa.required && !me.data.mfa.verified;
-  const units = useQuery({
-    queryKey: ["shell", "workspace"],
-    queryFn: () => shell.getWorkspace(),
-    refetchInterval: 45_000,
-    enabled: !!active && !challenge && !guardian && !portal,
-    retry: false,
-  });
   const clerk = useClerk();
-  if (problem(me.error) === "account-deactivated")
-    return (
-      <Frame title={m.entry_disabled()}>
-        <p>{m.entry_operator()}</p>
-        <Exit />
-      </Frame>
-    );
-  if (me.isError || units.isError)
-    return (
-      <Frame title={m.entry_unavailable()}>
-        <Button onClick={() => void (me.isError ? me.refetch() : units.refetch())}>
-          {m.list_retry()}
-        </Button>
-        <Exit />
-      </Frame>
-    );
-  if (me.isPending)
-    return (
-      <Frame title={m.entry_wait()}>
-        <output>{m.shell_nav_loading()}</output>
-      </Frame>
-    );
-  if (!active)
-    return (
-      <Frame title={me.data.linked ? m.entry_disabled() : m.entry_unlinked()}>
-        <p>{m.entry_operator()}</p>
-        <Exit />
-      </Frame>
-    );
+  if (problem(me.error) === "account-deactivated") return <Closed title={m.entry_disabled()} />;
+  if (me.isError) return <Unavailable retry={() => void me.refetch()} />;
+  if (me.isPending) return <Loading />;
+  if (!active) return <Closed title={me.data.linked ? m.entry_disabled() : m.entry_unlinked()} />;
   if (challenge)
     return (
       <Frame title={m.entry_verify()}>
@@ -295,14 +273,50 @@ function Workspace({ children }: { children: ReactNode }) {
       </Frame>
     );
   if (portal) return children;
-  if (units.isPending)
-    return (
-      <Frame title={m.entry_wait()}>
-        <output>{m.shell_nav_loading()}</output>
-      </Frame>
-    );
+  if (guardian) return <Loading />;
+  return <StaffWorkspace>{children}</StaffWorkspace>;
+}
+
+function Loading() {
+  return (
+    <Frame title={m.entry_wait()}>
+      <output>{m.shell_nav_loading()}</output>
+    </Frame>
+  );
+}
+
+/** Only the operator can open this account again. */
+function Closed({ title }: { title: string }) {
+  return (
+    <Frame title={title}>
+      <p>{m.entry_operator()}</p>
+      <Exit />
+    </Frame>
+  );
+}
+
+function Unavailable({ retry }: { retry: () => void }) {
+  return (
+    <Frame title={m.entry_unavailable()}>
+      <Button onClick={retry}>{m.list_retry()}</Button>
+      <Exit />
+    </Frame>
+  );
+}
+
+function StaffWorkspace({ children }: { children: ReactNode }) {
+  const { shell } = useRepositories();
+  const units = useQuery({
+    queryKey: ["shell", "workspace"],
+    queryFn: () => shell.getWorkspace(),
+    refetchInterval: 45_000,
+    retry: false,
+  });
+  if (units.isError) return <Unavailable retry={() => void units.refetch()} />;
+  if (units.isPending) return <Loading />;
   return <AllowedWorkspace workspace={units.data}>{children}</AllowedWorkspace>;
 }
+
 function AllowedWorkspace({
   workspace,
   children,
