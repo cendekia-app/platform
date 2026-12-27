@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"fmt"
-	"reflect"
 	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -37,7 +36,7 @@ func (s *Service) Questions(ctx context.Context, f QuestionFilter) (QuestionPage
 }
 
 // AddQuestions saves a batch as a whole. A repeated key returns what the first request saved.
-func (s *Service) AddQuestions(ctx context.Context, key string, rows []d.Question) (QuestionPage, bool, error) {
+func (s *Service) AddQuestions(ctx context.Context, key value.Submission, rows []d.Question) (QuestionPage, bool, error) {
 	me, subjects, err := s.writer(ctx, ReadQuestions)
 	if err != nil {
 		return QuestionPage{}, false, err
@@ -62,9 +61,6 @@ func (s *Service) AddQuestions(ctx context.Context, key string, rows []d.Questio
 		if !added {
 			replay = true
 			out.Items, err = tx.QuestionsByKey(ctx, me.Staff, key)
-			if err == nil && !same(out.Items, rows) {
-				return d.ErrKeyReused
-			}
 			return err
 		}
 		return tx.Record(ctx, Change{Action: "exam.question.create", Target: "exam.question", ID: rows[0].ID, Fields: map[string]any{"questions": len(rows)}})
@@ -77,16 +73,6 @@ func at(err error, prefix string) error {
 		return &d.FieldError{Field: prefix + f.Field, Message: f.Message}
 	}
 	return err
-}
-
-// same compares a retry with what was saved, as far as nobody changed it since.
-func same(saved, sent []d.Question) bool {
-	return len(saved) == len(sent) && !slices.ContainsFunc(saved, func(q d.Question) bool {
-		i := slices.IndexFunc(sent, func(x d.Question) bool {
-			return x.Subject == q.Subject && x.Kind == q.Kind && reflect.DeepEqual(x.Content, q.Content)
-		})
-		return i < 0 && q.Version == 1
-	})
 }
 
 // SaveQuestion changes the caller's own question. Papers that are final keep their copy.

@@ -108,7 +108,11 @@ func (h Handler) addQuestions(ctx context.Context, in *addQuestionsInput) (*app.
 	for i, f := range in.Body.Items {
 		rows[i] = question(f)
 	}
-	page, replay, err := h.service.AddQuestions(ctx, in.Key, rows)
+	submission, err := value.NewSubmission(in.Key, in.Body)
+	if err != nil {
+		return nil, err
+	}
+	page, replay, err := h.service.AddQuestions(ctx, submission, rows)
 	if err != nil {
 		return nil, problem(err)
 	}

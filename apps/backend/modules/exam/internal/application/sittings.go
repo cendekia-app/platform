@@ -302,39 +302,37 @@ func accept(p d.Paper, c PupilChange) (PupilAnswers, error) {
 // Send puts the marks of a complete class in the grade book. Repeating it updates the same assessment.
 func (s *Service) Send(ctx context.Context, id value.ID, version int32, m Marks) (AnswerSheet, int, error) {
 	m.Title, m.Topic = strings.TrimSpace(m.Title), strings.TrimSpace(m.Topic)
-	sheet, err := s.Sitting(ctx, id)
-	if err != nil {
-		return sheet, 0, err
-	}
-	if !sheet.Mine {
-		return sheet, 0, d.ErrNotFound
-	}
-	if sheet.Version != version {
-		return sheet, 0, &d.VersionError{Current: sheet.Version}
-	}
-	missing := 0
-	m.Source, m.Teaching, m.Semester, m.Scores = id, sheet.Teaching, sheet.Semester, map[value.ID]int32{}
-	for _, r := range sheet.Rows {
-		if !r.Done {
-			missing++
-		}
-		if r.Mark != nil {
-			m.Scores[r.Pupil.ID] = *r.Mark
-		}
-	}
-	if missing > 0 || len(m.Scores) == 0 {
-		return sheet, 0, &d.IncompleteError{Pupils: missing}
-	}
-	// The grade book writes on its own. If what follows fails, sending again finds the same assessment.
-	taken, err := s.School.Send(ctx, m)
-	if err != nil {
-		return sheet, 0, err
-	}
 	me, err := s.School.Caller(ctx, ReadResults)
 	if err != nil {
-		return sheet, 0, err
+		return AnswerSheet{}, 0, err
 	}
-	sheet, err = s.write(ctx, id, version, func(tx Session, sheet *AnswerSheet) (Change, error) {
+	var taken int
+	sheet, err := s.write(ctx, id, version, func(tx Session, sheet *AnswerSheet) (Change, error) {
+		missing := 0
+		m.Source, m.Teaching, m.Semester, m.Scores = id, sheet.Teaching, sheet.Semester, map[value.ID]int32{}
+		seen := make([]value.ID, 0, len(sheet.Rows))
+		for _, r := range sheet.Rows {
+			seen = append(seen, r.Pupil.ID)
+			if !r.Done {
+				missing++
+			}
+			if r.Mark != nil {
+				m.Scores[r.Pupil.ID] = *r.Mark
+			} else if sheet.SentAt != nil {
+				m.Clear = append(m.Clear, r.Pupil.ID)
+			}
+		}
+		if missing > 0 || len(m.Scores) == 0 {
+			return Change{}, &d.IncompleteError{Pupils: missing}
+		}
+		if err := s.School.Seen(ctx, "getExamSitting", seen); err != nil {
+			return Change{}, err
+		}
+		var err error
+		taken, err = tx.Send(ctx, m)
+		if err != nil {
+			return Change{}, err
+		}
 		next := sheet.Version + 1
 		sheet.SentVersion, sheet.SentAt = &next, &me.At
 		return Change{Action: "exam.sitting.send", Fields: map[string]any{"pupils": taken}}, tx.SaveSitting(ctx, &sheet.Sitting)

@@ -57,7 +57,9 @@ func (f families) Linked(ctx context.Context, guardians []value.ID) ([]value.ID,
 }
 
 func (f families) PortalOn(ctx context.Context, unit value.ID) (bool, error) {
-	return f.in.Flags.Enabled(ctx, familyPortal, unit, false)
+	// A school can withdraw portal access between two requests on the same instance.
+	flags, err := f.in.Flags.EffectiveForUnit(ctx, unit, []flag.Definition{{Key: familyPortal}})
+	return flags[familyPortal], err
 }
 
 // MaySee is one question: consent holds only while it names the authority version in force on an active link.
