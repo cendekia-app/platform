@@ -206,3 +206,22 @@ func TestJobWithoutAnAnswerOnAccess(t *testing.T) {
 		}
 	}
 }
+
+// Spec 0008 AC-012, AC-017 and AC-033: why an import can no longer be read or saved.
+func TestImportRefusals(t *testing.T) {
+	for err, want := range map[error]struct {
+		status int
+		code   string
+	}{
+		a.ErrPurged:     {410, "import-purged"},
+		a.ErrInProgress: {409, "import-in-progress"},
+		a.ErrExpired:    {409, "import-expired"},
+		a.ErrNotReady:   {409, "import-not-ready"},
+		a.ErrWarnings:   {422, "warnings-not-acknowledged"},
+	} {
+		var p *app.ProblemDetails
+		if !errors.As(problem(err), &p) || p.Status != want.status || !strings.HasSuffix(p.Type, "/"+want.code) {
+			t.Errorf("%v: %+v", err, p)
+		}
+	}
+}
