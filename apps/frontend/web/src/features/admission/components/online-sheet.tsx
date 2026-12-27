@@ -45,6 +45,11 @@ type Props = {
   onClose: () => void;
 };
 
+function titleOf(form: OnlineForm | undefined) {
+  if (!form) return m.online_title();
+  return form.erased ? m.adm_erased() : form.name;
+}
+
 /** One form a family sent: what it says, the photos, and the answer of the office. */
 export function OnlineSheet({ unit, wave, id, can, onChanged, onTaken, onClose }: Props) {
   const client = useQueryClient();
@@ -94,9 +99,7 @@ export function OnlineSheet({ unit, wave, id, can, onChanged, onTaken, onClose }
     <Sheet open onOpenChange={(visible) => !visible && onClose()}>
       <SheetContent width="lg" aria-describedby={undefined}>
         <SheetHeader>
-          <SheetTitle>
-            {form ? (form.erased ? m.adm_erased() : form.name) : m.online_title()}
-          </SheetTitle>
+          <SheetTitle>{titleOf(form)}</SheetTitle>
         </SheetHeader>
         <SheetBody>
           <ListState query={query} explain={errorMessage}>
@@ -109,25 +112,7 @@ export function OnlineSheet({ unit, wave, id, can, onChanged, onTaken, onClose }
             </div>
           )}
         </SheetBody>
-        {moves?.take && (
-          <SheetFooter>
-            <Button variant="danger" onClick={() => ask("refuse")}>
-              {m.adm_decline()}
-            </Button>
-            {moves.sendBack && (
-              <Button className="sm:ml-auto" onClick={() => ask("sendBack")}>
-                {m.online_send_back()}
-              </Button>
-            )}
-            <Button
-              className={moves.sendBack ? undefined : "sm:ml-auto"}
-              variant="primary"
-              onClick={() => ask("take")}
-            >
-              {m.online_take()}
-            </Button>
-          </SheetFooter>
-        )}
+        {moves?.take && <AnswerBar canSendBack={moves.sendBack} ask={ask} />}
         {form && asking === "renewCode" && (
           <NewCodeDialog
             name={form.name}
@@ -137,6 +122,29 @@ export function OnlineSheet({ unit, wave, id, can, onChanged, onTaken, onClose }
         )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** The three answers of the office. */
+function AnswerBar({ canSendBack, ask }: { canSendBack: boolean; ask: (next: Asking) => void }) {
+  return (
+    <SheetFooter>
+      <Button variant="danger" onClick={() => ask("refuse")}>
+        {m.adm_decline()}
+      </Button>
+      {canSendBack && (
+        <Button className="sm:ml-auto" onClick={() => ask("sendBack")}>
+          {m.online_send_back()}
+        </Button>
+      )}
+      <Button
+        className={canSendBack ? undefined : "sm:ml-auto"}
+        variant="primary"
+        onClick={() => ask("take")}
+      >
+        {m.online_take()}
+      </Button>
+    </SheetFooter>
   );
 }
 

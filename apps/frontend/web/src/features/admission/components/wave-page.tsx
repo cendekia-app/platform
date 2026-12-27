@@ -116,15 +116,7 @@ export function WavePage({
         ]}
         actions={
           <>
-            {can.prepare && draft && (
-              <Button onClick={() => ask("edit")}>
-                <PencilSimpleIcon aria-hidden />
-                {m.adm_wave_edit()}
-              </Button>
-            )}
-            {can.publish && data.status === "open" && (
-              <Button onClick={() => ask("close")}>{m.adm_close()}</Button>
-            )}
+            <WaveMoves wave={data} can={can} ask={ask} />
             {register && <span className="contents max-sm:hidden">{register}</span>}
           </>
         }
@@ -173,6 +165,22 @@ export function WavePage({
         />
       )}
     </Page>
+  );
+}
+
+function WaveMoves({ wave, can, ask }: { wave: Intake; can: Access; ask: (next: Asking) => void }) {
+  return (
+    <>
+      {can.prepare && wave.status === "draft" && (
+        <Button onClick={() => ask("edit")}>
+          <PencilSimpleIcon aria-hidden />
+          {m.adm_wave_edit()}
+        </Button>
+      )}
+      {can.publish && wave.status === "open" && (
+        <Button onClick={() => ask("close")}>{m.adm_close()}</Button>
+      )}
+    </>
   );
 }
 

@@ -3,6 +3,11 @@ import { expect, test } from "vitest";
 
 import { missingPhotos, ownMoves, standingOf } from "./own-application";
 
+const names = (state: OwnApplication["state"]) =>
+  Object.entries(ownMoves({ state }))
+    .filter(([, allowed]) => allowed)
+    .map(([name]) => name);
+
 test("the page says what the family has to do", () => {
   expect(standingOf({ state: "returned", reason: "Foto buram" })).toMatchObject({
     title: "Perlu diperbaiki",
@@ -15,10 +20,6 @@ test("the page says what the family has to do", () => {
 });
 
 test("each state allows its own steps", () => {
-  const names = (state: OwnApplication["state"]) =>
-    Object.entries(ownMoves({ state }))
-      .filter(([, allowed]) => allowed)
-      .map(([name]) => name);
   expect(names("waiting")).toEqual(["correct", "withdraw"]);
   expect(names("returned")).toEqual(["correct", "sendAgain", "withdraw"]);
   expect(names("registered")).toEqual(["withdraw"]);
