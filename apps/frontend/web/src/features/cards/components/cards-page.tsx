@@ -12,8 +12,8 @@ import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Select } from "@cendekia/ui/components/select";
 import { IdentificationCardIcon, PrinterIcon } from "@phosphor-icons/react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
@@ -39,21 +39,108 @@ export function CardsPage({ unit, can }: { unit: string | null; can: Can }) {
   );
 }
 
-function Cards({ unit, can }: { unit: string; can: Can }) {
-  const client = useQueryClient();
-  const [today] = useState(() => formatIsoDate(new Date()));
-  const [kind, show] = useState<HolderKind>("student");
-  const [picked, pick] = useState<string>();
-  const [viewing, view] = useState<string>();
-  const [printed, setPrinted] = useState<readonly Printed[]>();
+function cells(person: Holder) {
+  const state = cardState(person.card);
+  return [
+    <span key="name" className="flex min-w-0 items-center gap-3">
+      <Avatar name={person.name} size="md" aria-hidden />
+      <span className="flex min-w-0 flex-col items-start gap-1">
+        {person.name}
+        <Badge tone={state.tone} className="@md:hidden">
+          {state.label}
+        </Badge>
+      </span>
+    </span>,
+    person.number ?? "–",
+    <Badge key="state" tone={state.tone}>
+      {state.label}
+    </Badge>,
+  ];
+}
+
+/** The classes while they load or fail, or that the school has none. */
+function NoClass({ query }: { query: UseQueryResult<{ items: unknown[] }> }) {
+  return (
+    <ListState
+      query={query}
+      explain={errorMessage}
+      empty={
+        query.data && <EmptyState icon={<IdentificationCardIcon />} title={m.ann_no_class()} />
+      }
+    >
+      {() => null}
+    </ListState>
+  );
+}
+
+function Holders({
+  query,
+  students,
+  onOpen,
+}: {
+  query: UseQueryResult<Holder[]>;
+  students: boolean;
+  onOpen: (id: string) => void;
+}) {
+  const columns: DataColumn[] = [
+    { label: m.staff_name(), main: true },
+    { label: students ? m.pupil_nis() : m.staff_nip(), width: "w-44", hide: "@lg" },
+    { label: m.card_state(), width: "w-52", hide: "@md" },
+  ];
+  return (
+    <ListState
+      query={query}
+      explain={errorMessage}
+      empty={
+        query.data?.length === 0 ? (
+          <EmptyState
+            icon={<IdentificationCardIcon />}
+            title={students ? m.card_empty_class() : m.card_empty_staff()}
+          />
+        ) : undefined
+      }
+    >
+      {(people) => (
+        <DataList
+          columns={columns}
+          rows={people.map((person) => ({
+            key: person.id,
+            cells: cells(person),
+            onClick: () => onOpen(person.id),
+          }))}
+        />
+      )}
+    </ListState>
+  );
+}
+
+function PrintAll({
+  group,
+  count,
+  busy,
+  onPrint,
+}: {
+  /** The class; absent for the staff. */
+  group: string | undefined;
+  count: number;
+  busy: boolean;
+  onPrint: () => void;
+}) {
+  return (
+    <Button variant="primary" loading={busy} onClick={onPrint}>
+      <PrinterIcon aria-hidden />
+      {group === undefined
+        ? m.card_print_staff({ count: formatNumber(count) })
+        : m.card_print_class({ name: group, count: formatNumber(count) })}
+    </Button>
+  );
+}
+
+/** The cards of the staff, or of the picked class: the first one until somebody picks. */
+function useHolders(unit: string, kind: HolderKind, picked: string | undefined, today: string) {
   const classes = useQuery({
     queryKey: keys.classes(unit),
     queryFn: () => cardsApi.classes(unit, today),
-  });
-  const school = useQuery({
-    queryKey: keys.school(unit),
-    queryFn: () => cardsApi.school(unit),
-    enabled: can.print,
   });
   const group = classes.data?.items.find(({ id }) => id === picked) ?? classes.data?.items[0];
   const students = kind === "student";
@@ -66,17 +153,81 @@ function Cards({ unit, can }: { unit: string; can: Can }) {
     enabled: !students || !!group,
     gcTime: 0,
   });
-  const holders = query.data ?? [];
+  return { classes, group, query, holders: query.data ?? [] };
+}
+
+function Whose({
+  kind,
+  onKind,
+  classes,
+  picked,
+  onPick,
+}: {
+  kind: HolderKind;
+  onKind: (kind: HolderKind) => void;
+  classes: readonly { id: string; name: string }[] | undefined;
+  picked: string | undefined;
+  onPick: (classGroup: string) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b p-4">
+      <Segmented
+        label={m.card_whose()}
+        value={kind}
+        onChange={onKind}
+        options={[
+          { value: "student", label: m.nav_students() },
+          { value: "staff", label: m.nav_staff() },
+        ]}
+      />
+      {kind === "student" && classes && picked && (
+        <Select
+          aria-label={m.enrol_class()}
+          className="w-40 max-sm:flex-1"
+          value={picked}
+          onValueChange={onPick}
+          options={classes.map(({ id, name }) => ({
+            value: id,
+            label: name,
+          }))}
+        />
+      )}
+    </div>
+  );
+}
+
+function Failure({ text }: { text: ReactNode }) {
+  if (!text) return null;
+  return (
+    <p role="alert" className="border-b px-4 py-3 text-sm text-destructive">
+      {text}
+    </p>
+  );
+}
+
+function Cards({ unit, can }: { unit: string; can: Can }) {
+  const client = useQueryClient();
+  const [today] = useState(() => formatIsoDate(new Date()));
+  const [kind, show] = useState<HolderKind>("student");
+  const [picked, pick] = useState<string>();
+  const [viewing, view] = useState<string>();
+  const [printed, setPrinted] = useState<readonly Printed[]>();
+  const school = useQuery({
+    queryKey: keys.school(unit),
+    queryFn: () => cardsApi.school(unit),
+    enabled: can.print,
+  });
+  const { classes, group, query, holders } = useHolders(unit, kind, picked, today);
+  const students = kind === "student";
   const holder = holders.find(({ id }) => id === viewing);
   const refresh = () => void client.invalidateQueries({ queryKey: [...keys.all(unit), "holders"] });
   const lay = (cards: readonly PrintableCard[], people: readonly Holder[]) => {
     const codes = new Map(cards.map(({ card, code }) => [card.holderId, code]));
-    setPrinted(
-      people.flatMap(({ id, name, number }) => {
-        const code = codes.get(id);
-        return code ? [{ code, kind, name, number }] : [];
-      }),
-    );
+    const laid = people.flatMap(({ id, name, number }) => {
+      const code = codes.get(id);
+      return code ? [{ code, kind, name, number }] : [];
+    });
+    setPrinted(laid.length > 0 ? laid : undefined);
     refresh();
   };
   const printing = useCommand<readonly Holder[], () => void>({
@@ -90,18 +241,14 @@ function Cards({ unit, can }: { unit: string; can: Can }) {
     },
     done: (print) => print(),
   });
-  const columns: DataColumn[] = [
-    { label: m.staff_name(), main: true },
-    { label: students ? m.pupil_nis() : m.staff_nip(), width: "w-44", hide: "@lg" },
-    { label: m.card_state(), width: "w-52", hide: "@md" },
-  ];
-  const all = can.print && holders.length > 0 && school.data && (
-    <Button variant="primary" loading={printing.busy} onClick={() => printing.run(holders)}>
-      <PrinterIcon aria-hidden />
-      {students
-        ? m.card_print_class({ name: group?.name ?? "", count: formatNumber(holders.length) })
-        : m.card_print_staff({ count: formatNumber(holders.length) })}
-    </Button>
+  const print = can.print && !!school.data;
+  const all = print && holders.length > 0 && (
+    <PrintAll
+      group={students ? group?.name : undefined}
+      count={holders.length}
+      busy={printing.busy}
+      onPrint={() => printing.run(holders)}
+    />
   );
   return (
     <Page className="wrap-anywhere">
@@ -111,87 +258,18 @@ function Cards({ unit, can }: { unit: string; can: Can }) {
       />
       <Block>
         <Card>
-          <div className="flex flex-wrap items-center gap-3 border-b p-4">
-            <Segmented
-              label={m.card_whose()}
-              value={kind}
-              onChange={show}
-              options={[
-                { value: "student", label: m.nav_students() },
-                { value: "staff", label: m.nav_staff() },
-              ]}
-            />
-            {students && group && (
-              <Select
-                aria-label={m.enrol_class()}
-                className="w-40 max-sm:flex-1"
-                value={group.id}
-                onValueChange={pick}
-                options={(classes.data?.items ?? []).map(({ id, name }) => ({
-                  value: id,
-                  label: name,
-                }))}
-              />
-            )}
-          </div>
-          {printing.failure && (
-            <p role="alert" className="border-b px-4 py-3 text-sm text-destructive">
-              {printing.failure}
-            </p>
-          )}
+          <Whose
+            kind={kind}
+            onKind={show}
+            classes={classes.data?.items}
+            picked={group?.id}
+            onPick={pick}
+          />
+          <Failure text={printing.failure} />
           {students && !group ? (
-            <ListState
-              query={classes}
-              explain={errorMessage}
-              empty={
-                classes.data && (
-                  <EmptyState icon={<IdentificationCardIcon />} title={m.ann_no_class()} />
-                )
-              }
-            >
-              {() => null}
-            </ListState>
+            <NoClass query={classes} />
           ) : (
-            <ListState
-              query={query}
-              explain={errorMessage}
-              empty={
-                query.data?.length === 0 ? (
-                  <EmptyState
-                    icon={<IdentificationCardIcon />}
-                    title={students ? m.card_empty_class() : m.card_empty_staff()}
-                  />
-                ) : undefined
-              }
-            >
-              {(people) => (
-                <DataList
-                  columns={columns}
-                  rows={people.map((person) => {
-                    const state = cardState(person.card);
-                    return {
-                      key: person.id,
-                      cells: [
-                        <span key="name" className="flex min-w-0 items-center gap-3">
-                          <Avatar name={person.name} size="md" aria-hidden />
-                          <span className="flex min-w-0 flex-col items-start gap-1">
-                            {person.name}
-                            <Badge tone={state.tone} className="@md:hidden">
-                              {state.label}
-                            </Badge>
-                          </span>
-                        </span>,
-                        person.number ?? "–",
-                        <Badge key="state" tone={state.tone}>
-                          {state.label}
-                        </Badge>,
-                      ],
-                      onClick: () => view(person.id),
-                    };
-                  })}
-                />
-              )}
-            </ListState>
+            <Holders query={query} students={students} onOpen={view} />
           )}
         </Card>
       </Block>
@@ -200,7 +278,7 @@ function Cards({ unit, can }: { unit: string; can: Can }) {
         <CardSheet
           unit={unit}
           holder={holder}
-          can={{ ...can, print: can.print && !!school.data }}
+          can={{ ...can, print }}
           printing={printing.busy}
           onPrint={() => printing.run([holder])}
           onReplaced={(card) => {
@@ -216,7 +294,7 @@ function Cards({ unit, can }: { unit: string; can: Can }) {
           onClose={() => view(undefined)}
         />
       )}
-      {printed && printed.length > 0 && school.data && (
+      {printed && school.data && (
         <CardsPrint cards={printed} school={school.data} onDone={() => setPrinted(undefined)} />
       )}
     </Page>
