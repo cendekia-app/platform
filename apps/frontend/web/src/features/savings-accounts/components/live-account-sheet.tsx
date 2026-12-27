@@ -212,7 +212,7 @@ function Movements({
           }))}
         />
       ) : (
-        <EmptyState className="py-8" title={m.savings_accounts_empty_moves()} />
+        <EmptyState title={m.savings_accounts_empty_moves()} />
       )}
       {history.hasNextPage && (
         <div className="flex justify-center">

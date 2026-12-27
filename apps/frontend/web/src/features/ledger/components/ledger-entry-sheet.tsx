@@ -71,7 +71,7 @@ export function LedgerEntrySheet({
             {m.ledger_detail_title()} · {entry.day}, {entry.at}
           </SheetDescription>
         </SheetHeader>
-        <SheetBody className="space-y-4">
+        <SheetBody className="flex flex-col gap-4">
           <LedgerEntryDetails entry={entry} reversal={reversal} />
 
           {reversible && (

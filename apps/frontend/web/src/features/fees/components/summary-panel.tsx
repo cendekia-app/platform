@@ -87,7 +87,7 @@ function Month({ row }: { row: FeeMonthlySummary }) {
         />
       )}
       <div className="grid items-start gap-3 @5xl:grid-cols-2">
-        <Card className="gap-1 p-4 sm:p-5">
+        <Card pad className="gap-1">
           <h2 className="text-base font-semibold">{m.fee_summary_flow()}</h2>
           <Facts
             items={[
@@ -106,7 +106,7 @@ function Month({ row }: { row: FeeMonthlySummary }) {
           />
         </Card>
         <div className="grid gap-3">
-          <Card className="gap-1 p-4 sm:p-5">
+          <Card pad className="gap-1">
             <h2 className="text-base font-semibold">{m.fee_summary_channel()}</h2>
             <Facts
               items={row.byChannel.map(({ channel, amount }) => ({
@@ -115,7 +115,7 @@ function Month({ row }: { row: FeeMonthlySummary }) {
               }))}
             />
           </Card>
-          <Card className="gap-1 p-4 sm:p-5">
+          <Card pad className="gap-1">
             <h2 className="text-base font-semibold">{m.fee_summary_voluntary()}</h2>
             <p className="text-sm text-muted-foreground">{m.fee_summary_voluntary_note()}</p>
             <strong className="mt-1 text-lg font-semibold tabular">

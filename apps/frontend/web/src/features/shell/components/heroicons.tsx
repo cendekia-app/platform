@@ -1,3 +1,4 @@
+import { cn } from "@cendekia/ui/lib/utils";
 import type { Icon } from "@phosphor-icons/react";
 import { forwardRef, type JSX, type SVGProps } from "react";
 
@@ -214,7 +215,7 @@ export const HomeOutline = outline([
 
 /** Use the prototype's wallet in the system rail while keeping the shared icon interface. */
 export const WalletRailIcon: Icon = forwardRef(function WalletRailIcon(
-  { color, mirrored, size, style, weight: _weight, ...props },
+  { className, color, mirrored, size, style, weight: _weight, ...props },
   ref,
 ) {
   return (
@@ -224,7 +225,8 @@ export const WalletRailIcon: Icon = forwardRef(function WalletRailIcon(
       width={size}
       height={size}
       color={color}
-      style={mirrored ? { ...style, transform: "scaleX(-1)" } : style}
+      style={style}
+      className={cn(className, mirrored && "-scale-x-100")}
     />
   );
 });

@@ -43,7 +43,7 @@ export function AiSuggestion({
     <CardHeader className="flex-row items-start gap-3">
       <SparkleIcon weight="fill" aria-hidden className="mt-0.5 size-5 shrink-0 ai-spark" />
       <span className="min-w-0 flex-1">
-        <CardTitle className="text-base">{title}</CardTitle>
+        <CardTitle>{title}</CardTitle>
         <CardDescription>{basis}</CardDescription>
       </span>
       {state === "applied" && <Badge tone="success">{m.ai_suggestion_applied()}</Badge>}

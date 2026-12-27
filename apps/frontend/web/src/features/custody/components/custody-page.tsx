@@ -150,7 +150,9 @@ function Accounts({
   return (
     <Block className="grid items-start gap-3 @3xl:grid-cols-2">
       {!rows.length && (
-        <Card className="p-5 text-sm text-muted-foreground">{m.cash_accounts_empty()}</Card>
+        <Card pad>
+          <p className="text-sm text-muted-foreground">{m.cash_accounts_empty()}</p>
+        </Card>
       )}
       {school.length > 0 && <SchoolMoney rows={school} />}
       {(staff.length > 0 || school.length > 0) && (

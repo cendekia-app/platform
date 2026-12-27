@@ -4,6 +4,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { FigureStrip } from "@cendekia/ui/components/figure-strip";
 import { useQuery } from "@tanstack/react-query";
+import type { CSSProperties } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
@@ -80,7 +81,7 @@ export function AgingPanel({ unit, can }: { unit: string; can: Access }) {
 function Ages({ title, part }: { title: string; part: FeeAgingOriginSummary }) {
   const most = Math.max(...part.buckets.map(({ amount }) => amount), 1);
   return (
-    <Card className="gap-4 p-4 sm:p-5 only:@5xl:col-span-2">
+    <Card pad className="gap-4 only:@5xl:col-span-2">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-base font-semibold">{title}</h2>
         <span className="font-semibold tabular">{formatRupiah(part.total)}</span>
@@ -101,10 +102,10 @@ function Ages({ title, part }: { title: string; part: FeeAgingOriginSummary }) {
               <span
                 className={
                   bucket === "current"
-                    ? "block h-full rounded-full bg-primary"
-                    : "block h-full rounded-full bg-warning"
+                    ? "block h-full w-(--share) rounded-full bg-primary"
+                    : "block h-full w-(--share) rounded-full bg-warning"
                 }
-                style={{ width: `${(amount / most) * 100}%` }}
+                style={{ "--share": `${(amount / most) * 100}%` } as CSSProperties}
               />
             </span>
           </li>

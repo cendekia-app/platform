@@ -231,7 +231,6 @@ function Shown({
     <Card>
       <Toolbar
         inset
-        className="border-b"
         filters={
           <>
             <Segmented

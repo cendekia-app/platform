@@ -11,7 +11,7 @@ export function ActionDock({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="action-dock"
       className={cn(
-        "sticky bottom-0 z-20 mt-auto flex flex-col gap-2 border-t bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:hidden [&>*]:w-full",
+        "sticky bottom-0 z-20 mt-auto flex flex-col gap-2 border-t bg-card px-4 pt-3 pb-safe sm:hidden [&>*]:w-full",
         className,
       )}
       {...props}

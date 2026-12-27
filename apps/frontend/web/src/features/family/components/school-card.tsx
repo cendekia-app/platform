@@ -151,7 +151,7 @@ export function SchoolCard({
                   aria-label={m.portal_card_payment_code()}
                 >
                   <title>{m.portal_card_payment_code()}</title>
-                  <rect width={QR_SIZE} height={QR_SIZE} fill="#ffffff" />
+                  <rect width={QR_SIZE} height={QR_SIZE} className="fill-white" />
                   {filledRects.map((rect) => (
                     <rect
                       key={rect.key}

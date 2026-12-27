@@ -88,7 +88,6 @@ function Offers({ unit, can }: { unit: string; can: Access }) {
     <Card>
       <Toolbar
         inset
-        className="border-b"
         filters={
           <Select
             aria-label={m.transfer_status()}

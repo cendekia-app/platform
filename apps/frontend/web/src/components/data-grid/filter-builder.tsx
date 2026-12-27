@@ -45,7 +45,6 @@ function RangeField({
 }) {
   const date = field.kind === "date";
   const type = date ? "date" : "number";
-  const inputClass = date ? "@max-[13rem]:px-1.5" : undefined;
   return (
     <fieldset className="min-w-0">
       <legend className="mb-1.5 text-sm font-medium text-foreground">{field.label}</legend>
@@ -57,7 +56,6 @@ function RangeField({
           type={type}
           value={value.a}
           placeholder={m.kit_filter_from()}
-          className={inputClass}
           onChange={(e) => onChange({ a: e.target.value })}
         />
         <Input
@@ -65,7 +63,6 @@ function RangeField({
           type={type}
           value={value.b}
           placeholder={m.kit_filter_to()}
-          className={inputClass}
           onChange={(e) => onChange({ b: e.target.value })}
         />
       </div>
@@ -196,7 +193,7 @@ export function FilterBuilder({
 function FilterTrigger({ count, ref }: { count: number; ref: Ref<HTMLButtonElement> }) {
   return (
     <PopoverTrigger asChild>
-      <Button ref={ref} className="@max-xs:aria-pressed:px-2" aria-pressed={count > 0 || undefined}>
+      <Button ref={ref} aria-pressed={count > 0 || undefined}>
         <FunnelIcon />
         {m.kit_filter()}
         {count > 0 && <span className="tabular">· {count}</span>}

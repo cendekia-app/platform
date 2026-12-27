@@ -36,13 +36,25 @@ const DOT: Record<BadgeTone, string> = {
   danger: "bg-destructive",
 };
 
-type BadgeProps = ComponentProps<"span"> & VariantProps<typeof badgeVariants>;
+type BadgeProps = ComponentProps<"span"> &
+  VariantProps<typeof badgeVariants> & {
+    /** Words that may break over lines in a narrow card. */
+    wrap?: boolean;
+  };
 
 /** A status chip with a word, never a button; every tone but neutral carries its dot. */
-export function Badge({ className, tone = "neutral", children, ...props }: BadgeProps) {
+export function Badge({ className, tone = "neutral", wrap, children, ...props }: BadgeProps) {
   const t = tone ?? "neutral";
   return (
-    <span data-slot="badge" className={cn(badgeVariants({ tone: t, className }))} {...props}>
+    <span
+      data-slot="badge"
+      className={cn(
+        badgeVariants({ tone: t }),
+        wrap && "h-auto max-w-full py-1 whitespace-normal",
+        className,
+      )}
+      {...props}
+    >
       {t !== "neutral" && <span aria-hidden className={cn("size-1.5 rounded-full", DOT[t])} />}
       {children}
     </span>

@@ -9,16 +9,20 @@ import { cn } from "../lib/utils";
 export function Tag({
   children,
   icon,
+  wrap,
   className,
 }: {
   children: ReactNode;
   icon?: ReactNode;
+  /** A long fact that may break over lines. */
+  wrap?: boolean;
   className?: string;
 }) {
   return (
     <span
       className={cn(
         "inline-flex h-5 shrink-0 items-center gap-1 rounded-chip bg-muted px-1.5 text-xs leading-none whitespace-nowrap text-muted-foreground tabular [&_svg]:size-3 [&_svg]:text-faint-foreground",
+        wrap && "h-auto max-w-full py-0.5 whitespace-normal",
         className,
       )}
     >

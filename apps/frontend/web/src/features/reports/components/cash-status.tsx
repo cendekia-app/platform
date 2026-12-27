@@ -159,11 +159,7 @@ function Reconciliation({
       ) : none ? (
         <Block>
           <Card>
-            <EmptyState
-              className="py-10"
-              title={m.sr_missing()}
-              description={m.sr_missing_next()}
-            />
+            <EmptyState title={m.sr_missing()} description={m.sr_missing_next()} />
           </Card>
         </Block>
       ) : (

@@ -217,7 +217,7 @@ function FindPupil({
   onPick: (person: Found) => void;
 }) {
   return (
-    <Card className="gap-4 p-4 sm:p-5">
+    <Card pad className="gap-4">
       {pupils.length === 0 && <Intro />}
       <PersonPicker
         source={["fees", unit]}
@@ -280,7 +280,7 @@ function Total({
   children: ReactNode;
 }) {
   return (
-    <Card className="gap-5 p-4 sm:p-5 @4xl:sticky @4xl:top-4">
+    <Card pad className="gap-5 @4xl:sticky @4xl:top-4">
       <div className="flex flex-col gap-1">
         <span className="text-sm text-muted-foreground">{m.fee_total_due()}</span>
         <output className="text-2xl font-semibold tabular">{formatRupiah(total)}</output>
@@ -431,7 +431,7 @@ function Done({ unit, saved, onNext }: { unit: string; saved: Saved; onNext: () 
   useEffect(() => title.current?.focus(), []);
   const { payments, names } = saved;
   return (
-    <Card className="mx-auto w-full max-w-xl gap-6 p-5 sm:p-6">
+    <Card pad className="mx-auto w-full max-w-xl gap-6">
       <div className="flex flex-col items-center gap-2 text-center">
         <CheckCircleIcon aria-hidden className="size-10 text-success" />
         <h2 ref={title} tabIndex={-1} className="text-lg font-semibold outline-none">

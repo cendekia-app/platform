@@ -154,7 +154,7 @@ export function ExportMenu({
       </MenuTrigger>
       <MenuContent
         align="end"
-        className="max-w-(--radix-dropdown-menu-content-available-width) min-w-[min(14rem,var(--radix-dropdown-menu-content-available-width))]"
+        className="w-64 max-w-(--radix-dropdown-menu-content-available-width) min-w-0"
       >
         {kind === "data" && filtered ? (
           <>

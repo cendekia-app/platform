@@ -158,10 +158,11 @@ function AnswerCell({
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={onKeyDown}
       onChange={(event) => onType(event.target.value.toUpperCase())}
+      cell
+      changed={draft?.cells[item.number] !== undefined}
       className={cn(
-        "mx-auto px-1 text-center tabular",
+        "mx-auto",
         perLine(kind) && options.length > 3 ? "w-24" : kind === "choice" ? "w-10" : "w-14",
-        draft?.cells[item.number] !== undefined && "bg-primary-soft/60",
       )}
     />
   );

@@ -17,7 +17,7 @@ export function PolicyNotice({ unit }: { unit: string }) {
   });
   if (!data) return null;
   return (
-    <Card className="p-4">
+    <Card pad>
       <div className="flex flex-wrap items-center gap-3">
         <GearSixIcon className="size-5 text-muted-foreground" aria-hidden />
         <p className="min-w-0 flex-1 text-sm font-medium">{m.approval_policies({ count: data })}</p>

@@ -168,11 +168,7 @@ function MobileMenu() {
           <Bars3Icon />
         </Button>
       </SheetTrigger>
-      <SheetContent
-        side="start"
-        aria-describedby={undefined}
-        className="inset-y-0 right-auto left-0 max-h-none w-sidebar max-w-full rounded-none bg-canvas data-[state=closed]:slide-out-to-bottom-0! data-[state=closed]:slide-out-to-left-full data-[state=open]:slide-in-from-bottom-0! data-[state=open]:slide-in-from-left-full md:inset-y-0 md:left-0 md:w-sidebar"
-      >
+      <SheetContent side="edge" aria-describedby={undefined}>
         <SheetTitle className="sr-only">{m.shell_menu()}</SheetTitle>
         <ConsoleSidebar className="w-full" onNavigate={() => setOpen(false)} />
       </SheetContent>

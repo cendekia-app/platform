@@ -34,7 +34,6 @@ export function AuditToolbar({
   return (
     <Toolbar<View>
       inset
-      className="border-b"
       status={
         onView && {
           label: m.audit_view(),
@@ -66,7 +65,7 @@ export function AuditToolbar({
             value={filter.from}
             max={filter.to || today}
             onChange={(from) => set({ from })}
-            className="w-[calc(50%-0.25rem)] sm:w-36"
+            className="max-sm:grow max-sm:basis-2/5 sm:w-36"
           />
           <DatePicker
             label={m.prepaid_to()}
@@ -76,7 +75,7 @@ export function AuditToolbar({
             min={filter.from || undefined}
             max={today}
             onChange={(to) => set({ to })}
-            className="w-[calc(50%-0.25rem)] sm:w-36"
+            className="max-sm:grow max-sm:basis-2/5 sm:w-36"
           />
           {people.length > 0 && (
             <SearchSelect

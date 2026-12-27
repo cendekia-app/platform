@@ -23,7 +23,7 @@ export function DepositReceipt({
   onNext: () => void;
 }) {
   return (
-    <Card className="p-5">
+    <Card pad>
       <MoneyResult
         title={m.teller_recorded()}
         who={studentName}
