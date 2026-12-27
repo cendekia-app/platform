@@ -218,6 +218,18 @@ func TestOnlineFormReturnsACode(t *testing.T) {
 	}
 }
 
+// AC-002. A form sent again after the office decided gets a refusal it can read, not a fault.
+func TestOnlineFormSentAgainAfterTheDecision(t *testing.T) {
+	t.Parallel()
+	w, wave := newOnlineWorld(t, 1)
+	send := func() *httptest.ResponseRecorder {
+		return w.anyone("POST", "/pages/"+pageAddress+"/submissions", ownForm(wave, "Bima", "2020-02-02"), "Idempotency-Key", "once")
+	}
+	w.must(send(), 201)
+	w.must(w.post(w.operator, w.form(wave, "Bima"), "/refuse", `{"reason":"Kelas penuh"}`), 200)
+	w.refused(send(), 409, "submission-state")
+}
+
 // BR-003. Two different families compete for the last place in the queue.
 func TestOnlineLastDraft(t *testing.T) {
 	t.Parallel()

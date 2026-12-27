@@ -4766,7 +4766,7 @@ paths:
       x-scope: global
   /pages/{address}/submissions:
     post:
-      description: "Returns the code to follow the application. The answer never says whether the child is known. The same request again returns a new code for the same form. Public. Problems: rate-limited, admission-unavailable, page-not-found, online-closed."
+      description: "Returns the code to follow the application. The answer never says whether the child is known. The same request again returns a new code for the same form. Public. Problems: rate-limited, admission-unavailable, page-not-found, online-closed, submission-state."
       operationId: submitApplication
       parameters:
         - description: The last part of the page's web address.

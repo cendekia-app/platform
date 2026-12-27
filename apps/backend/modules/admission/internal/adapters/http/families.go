@@ -167,7 +167,7 @@ func (h Handler) familyContracts(c app.Contracts) {
 	}, h.page)
 	public(c, h, "admission.own_application.create", h.limits.forms, huma.Operation{
 		OperationID: "submitApplication", Security: withNobody, Method: "POST", Path: "/pages/{address}/submissions", Summary: "Send a family's form", DefaultStatus: 201, RequestBody: body("The wave, the child, the guardian and their consent."),
-		Description: "Returns the code to follow the application. The answer never says whether the child is known. The same request again returns a new code for the same form." + family + "page-not-found, online-closed.", Errors: []int{409},
+		Description: "Returns the code to follow the application. The answer never says whether the child is known. The same request again returns a new code for the same form." + family + "page-not-found, online-closed, submission-state.", Errors: []int{409},
 	}, h.send)
 	public(c, h, "admission.own_application.read", h.limits.codes, huma.Operation{
 		OperationID: "getOwnApplication", Security: withCode, Method: "GET", Path: "/own-application", Summary: "Follow an application", Description: "Where the application of a code stands." + family + "own-application-not-found.",

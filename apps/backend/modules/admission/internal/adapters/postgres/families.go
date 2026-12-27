@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
@@ -141,6 +142,11 @@ func (f Families) Send(ctx context.Context, unit value.ID, s d.Submission, code,
  guardian_name,relationship,phone_ciphertext,phone_key_version,consent_at,sent_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
 			s.ID, unit, s.Intake, code[:], request[:], s.Child.Name, d.NameKey(s.Child.Name), s.Child.Gender, s.Child.BirthDate, empty(s.Child.BirthPlace), empty(s.Child.NISN), empty(s.Child.From),
 			s.Guardian.Name, s.Guardian.Relationship, sealed, version, s.ConsentAt, s.SentAt)
+		// Its request is known, but no policy lets a decided form renew its code.
+		var known *pgconn.PgError
+		if errors.As(err, &known) && known.Code == "23505" {
+			return d.ErrSubmission
+		}
 		return failed("save submission", err)
 	})
 }
