@@ -71,7 +71,6 @@ function Work({ unit, assignment, canWrite, onDirty, onBack }: Props & { assignm
 
   const open = items.filter(({ done }) => !done).length;
   const hasScore = items.some(({ score }) => score !== undefined);
-  const untouched = !assignment.sentAt && items.every(({ state }) => !state);
   const send = editable && waitsToSend(assignment) && (
     <Button
       variant="primary"
@@ -97,7 +96,12 @@ function Work({ unit, assignment, canWrite, onDirty, onBack }: Props & { assignm
         actions={
           <>
             {editable && (
-              <Changes discards={untouched && !dirty} edits={!dirty} imports={scored} onAsk={ask} />
+              <Changes
+                discards={!assignment.recorded && !dirty}
+                edits={!dirty}
+                imports={scored}
+                onAsk={ask}
+              />
             )}
             <ExportMenu
               subject={m.lrn_export({ title, name: classGroupName })}

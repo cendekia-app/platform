@@ -437,9 +437,11 @@ func TestGuardianAcrossUnits(t *testing.T) {
 		t.Errorf("sees %v, want both", s)
 	}
 	w.exec(`UPDATE flag.feature_flags SET enabled=false WHERE key='access.family_portal' AND unit_id=$1`, second)
-	w.openDoor() // an instance remembers a flag for a minute
 	if s := w.sees("ibu"); !slices.Equal(s, []string{"Siswa a1"}) {
-		t.Errorf("closed portal shows %v", s)
+		t.Error("closed portal still lists the child on the same server")
+	}
+	if w.resolves("ibu", "kakak") {
+		t.Error("closed portal still resolves the child on the same server")
 	}
 }
 
