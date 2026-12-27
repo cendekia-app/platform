@@ -90,6 +90,7 @@ const line: AssignmentLine = {
   handedIn: pupils.length - missing,
   missing,
   unscored: pupils.filter(({ done }) => !done).length,
+  recorded: true,
   sentCurrent: false,
   version: 2,
 };
