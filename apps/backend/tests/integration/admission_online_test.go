@@ -510,3 +510,40 @@ func TestTakeInWaitsForFamilyWithdrawal(t *testing.T) {
 		t.Error("a successful withdrawal must leave no application")
 	}
 }
+
+// An operator replaces a lost code while the request made with it is waiting to answer the offer.
+func TestSeatAnswerWaitsForRenewal(t *testing.T) {
+	t.Parallel()
+	w, wave := newOnlineWorld(t, 1)
+	code := w.apply(wave, "Bima", "2020-02-02")
+	form := w.form(wave, "Bima")
+	taken := w.must(w.post(w.operator, form, "/take", `{"documentsSeen":["family_card"]}`), 200)
+	w.decide(wave)
+	application := "/applications/" + taken["applicationId"].(string)
+	before := w.read(application)
+	ctx := t.Context()
+	office, err := w.db.Owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = office.Rollback(ctx) }()
+	if _, err := office.Exec(ctx, `SELECT id FROM admission.intake WHERE unit_id=$1 AND id=$2 FOR UPDATE`, w.unit, strings.TrimPrefix(wave, "/intakes/")); err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		result <- w.anyone("POST", "/own-application/answer", `{"answer":"accept"}`, "X-Application-Code", code)
+	}()
+	waitForLock(t, w.db.Owner)
+	if _, err := office.Exec(ctx, `UPDATE admission.submission SET code_digest=sha256(id::text::bytea), version=version+1 WHERE unit_id=$1 AND id=$2`, w.unit, strings.TrimPrefix(form, "/submissions/")); err != nil {
+		t.Fatal(err)
+	}
+	if err := office.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	w.refused(<-result, 404, "own-application-not-found")
+	after := w.read(application)
+	if after["version"] != before["version"] || after["status"] != before["status"] || len(rows(after, "history")) != len(rows(before, "history")) {
+		t.Error("the old code changed the offer after renewal")
+	}
+}

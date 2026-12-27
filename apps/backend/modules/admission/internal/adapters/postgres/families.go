@@ -198,7 +198,7 @@ func (f Families) readOwn(ctx context.Context, tx pgx.Tx) (a.Own, error) {
 		return out, nil
 	}
 	x := d.Application{}
-	if err := tx.QueryRow(ctx, `SELECT id,status,offer_until,reserve_place FROM admission.application`).Scan(&x.ID, &x.Status, &x.OfferUntil, &x.ReservePlace); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT id,status,offer_until,reserve_place,version FROM admission.application`).Scan(&x.ID, &x.Status, &x.OfferUntil, &x.ReservePlace, &x.Version); err != nil {
 		return out, failed("read outcome", err)
 	}
 	out.Application = &x

@@ -191,15 +191,20 @@ func (f *Families) Answer(ctx context.Context, code string, accept bool) (Own, e
 	}
 	office := tenancy.With(ctx, tenancy.Scope{Unit: o.Portal.Unit, Write: true, Subject: applicant})
 	office = tenancy.WithActor(office, tenancy.Actor{Kind: tenancy.ActorSystem, Subject: applicant})
-	if err := f.Office.answerOffer(office, o.Application.ID, accept); err != nil {
-		return o, err
-	}
-	return f.Read(ctx, code)
+	return f.Office.answerOffer(office, o, accept)
 }
 
-// answerOffer moves one application for its family, under the same lock and rules as at the counter.
-func (s *Service) answerOffer(ctx context.Context, id value.ID, accept bool) error {
-	_, _, err := s.editAs(ctx, d.Person{At: s.Clock.Now()}, id, anyVersion, func(q Session, _ d.Intake, a *d.Application, by d.Person) error {
+// A renewal changes the submission version even if the application is unchanged.
+// Check both versions under the wave lock and answer from the committed move.
+func (s *Service) answerOffer(ctx context.Context, o Own, accept bool) (Own, error) {
+	current, _, err := s.editAs(ctx, d.Person{At: s.Clock.Now()}, o.Application.ID, o.Application.Version, func(q Session, _ d.Intake, a *d.Application, by d.Person) error {
+		form, err := q.HoldSubmission(ctx, o.Submission.ID)
+		if err != nil {
+			return err
+		}
+		if form.Erased || form.Version != o.Submission.Version || form.Application == nil || *form.Application != a.ID {
+			return d.ErrNoOwn
+		}
 		answer := func() (d.Event, error) { return a.Withdraw(by, "") }
 		if accept {
 			answer = func() (d.Event, error) { return a.Accept(by) }
@@ -209,8 +214,14 @@ func (s *Service) answerOffer(ctx context.Context, id value.ID, accept bool) err
 			return err
 		}
 		return move(ctx, q, "admission.application.review", *a, e)
+
 	})
-	return err
+	if err != nil {
+		return Own{}, err
+	}
+	o.Application.Status, o.Application.OfferUntil, o.Application.ReservePlace = current.Status, current.OfferUntil, current.ReservePlace
+	o.Application.Version = current.Version
+	return o, nil
 }
 
 func unitOf(ctx context.Context) (value.ID, error) {
