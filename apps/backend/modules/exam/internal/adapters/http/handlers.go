@@ -9,38 +9,48 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
+	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
 
 var errNoDatabase = app.Refusal(501, "not-implemented", "Fitur ini belum tersedia")
 
 // known maps what the rules refuse to what a person reads.
 var known = map[error]*app.ProblemDetails{
-	domain.ErrOff:         app.Refusal(403, "exam-off", "Bank soal dan ujian belum dibuka untuk sekolah ini"),
-	domain.ErrNoStaff:     app.Refusal(409, "exam-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
-	domain.ErrNotFound:    app.Refusal(404, "not-found", "Data tidak ditemukan"),
-	domain.ErrSubject:     app.Refusal(422, "exam-subject-invalid", "Pilih mata pelajaran yang Anda ajar"),
-	domain.ErrClass:       app.Refusal(422, "exam-class-invalid", "Anda tidak mengajar mata pelajaran ini di rombel itu"),
-	domain.ErrQuestion:    app.Refusal(422, "exam-question-invalid", "Ada soal yang tidak bisa dipakai di ujian ini"),
-	domain.ErrState:       app.Refusal(409, "exam-state", "Status ujian sudah berubah"),
-	domain.ErrEmpty:       app.Refusal(422, "exam-empty", "Tambahkan soal lebih dulu"),
-	domain.ErrHasAnswers:  app.Refusal(409, "exam-has-answers", "Jawaban murid sudah dicatat"),
-	domain.ErrKeyReused:   app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
-	domain.ErrBookLocked:  app.Refusal(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
-	domain.ErrReportDone:  app.Refusal(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
-	domain.ErrBookNoScore: app.Refusal(409, "gradebook-narrative", "Mapel ini dilaporkan dengan uraian, tanpa nilai"),
-	domain.ErrBookFull:    app.Refusal(409, "gradebook-full", "Buku nilai sudah berisi 40 penilaian"),
-	domain.ErrUnavailable: app.Refusal(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
+	roster.ErrOff:           app.Refusal(403, "exam-off", "Bank soal dan ujian belum dibuka untuk sekolah ini"),
+	grading.ErrOff:          app.Refusal(403, "exam-off", "Bank soal dan ujian belum dibuka untuk sekolah ini"),
+	domain.ErrNoStaff:       app.Refusal(409, "exam-no-staff-record", "Akun Anda belum terhubung ke data pegawai"),
+	domain.ErrNotFound:      app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	roster.ErrNotFound:      app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	grading.ErrNotFound:     app.Refusal(404, "not-found", "Data tidak ditemukan"),
+	domain.ErrSubject:       app.Refusal(422, "exam-subject-invalid", "Pilih mata pelajaran yang Anda ajar"),
+	domain.ErrClass:         app.Refusal(422, "exam-class-invalid", "Anda tidak mengajar mata pelajaran ini di rombel itu"),
+	domain.ErrQuestion:      app.Refusal(422, "exam-question-invalid", "Ada soal yang tidak bisa dipakai di ujian ini"),
+	domain.ErrState:         app.Refusal(409, "exam-state", "Status ujian sudah berubah"),
+	domain.ErrEmpty:         app.Refusal(422, "exam-empty", "Tambahkan soal lebih dulu"),
+	domain.ErrHasAnswers:    app.Refusal(409, "exam-has-answers", "Jawaban murid sudah dicatat"),
+	domain.ErrKeyReused:     app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
+	grading.ErrLocked:       app.Refusal(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
+	grading.ErrReportLocked: app.Refusal(409, "report-locked", "Rapor sedang diperiksa atau sudah terbit"),
+	grading.ErrNoScores:     app.Refusal(409, "gradebook-narrative", "Mapel ini dilaporkan dengan uraian, tanpa nilai"),
+	grading.ErrBookFull:     app.Refusal(409, "gradebook-full", "Buku nilai sudah berisi 40 penilaian"),
+	domain.ErrUnavailable:   app.Refusal(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
+	roster.ErrUnavailable:   app.Refusal(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
+	grading.ErrUnavailable:  app.Refusal(503, "exam-unavailable", "Data ujian belum bisa diperiksa"),
 }
 
 func problem(err error) error {
 	var version *domain.VersionError
 	var field *domain.FieldError
+	var mark *grading.FieldError
 	var short *domain.IncompleteError
 	switch {
 	case errors.As(err, &version):
 		return app.StaleVersion(version.Current)
 	case errors.As(err, &field):
 		return app.FieldProblem(field.Field, field.Message)
+	case errors.As(err, &mark):
+		return app.FieldProblem(mark.Field, mark.Message)
 	case errors.As(err, &short):
 		p := app.Refusal(422, "exam-incomplete", "Jawaban belum lengkap")
 		p.Detail = "Belum ada murid dengan nilai"

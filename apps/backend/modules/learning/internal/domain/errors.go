@@ -7,7 +7,6 @@ import (
 )
 
 var (
-	ErrOff         = errors.New("learning: not switched on for this unit")
 	ErrNoStaff     = errors.New("learning: account has no staff record")
 	ErrNotFound    = errors.New("learning: not found")
 	ErrSubject     = errors.New("learning: caller does not teach this subject")
@@ -15,10 +14,6 @@ var (
 	ErrHasWork     = errors.New("learning: pupils' work is recorded")
 	ErrUnscored    = errors.New("learning: assignment takes no score")
 	ErrKeyReused   = errors.New("learning: key was used for something else")
-	ErrBookLocked  = errors.New("learning: grade book is handed in")
-	ErrReportDone  = errors.New("learning: report cards are with the principal or published")
-	ErrBookNoScore = errors.New("learning: grade book takes no score")
-	ErrBookFull    = errors.New("learning: grade book holds no more assessments")
 	ErrUnavailable = errors.New("learning: source unavailable")
 )
 

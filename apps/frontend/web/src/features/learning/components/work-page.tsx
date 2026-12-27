@@ -12,6 +12,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { toast } from "sonner";
 
 import { ExportMenu } from "~/components/data-transfer/export-menu";
+import { Told } from "~/components/display/told";
 import { AskDialog, MissingDialog } from "~/components/forms/ask-dialog";
 import { SaveBar } from "~/components/forms/save-bar";
 import { BackTitle } from "~/components/page/back-title";
@@ -255,10 +256,3 @@ function Asked({
       );
   }
 }
-
-const Told = ({ name, text }: { name: string; text: string }) => (
-  <div>
-    <dt className="text-muted-foreground">{name}</dt>
-    <dd className="max-w-prose whitespace-pre-line">{text}</dd>
-  </div>
-);
