@@ -95,10 +95,15 @@ export const childMessagesQuery = (child: string) =>
     refetchInterval: askAgain,
   });
 
-export const sendMessage = (child: string, idempotencyKey: string, body: string) =>
+export const sendMessage = (
+  child: string,
+  idempotencyKey: string,
+  body: string,
+  conversation: string,
+) =>
   ok(
     sendTeacherMessage(
-      { body },
+      { body, conversation },
       { headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey } },
     ),
   );
