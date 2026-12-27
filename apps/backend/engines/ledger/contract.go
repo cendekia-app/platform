@@ -42,7 +42,9 @@ const (
 	KindContributionCash   Kind = "contribution_cash"
 	KindContributionIncome Kind = "contribution_income"
 	KindOpeningBalance     Kind = "opening_balance"
-	KindDepositClearing    Kind = "deposit_clearing"
+	// KindFeeUnallocated is a liability: fee money taken off a wrong bill and not yet recorded on the right one.
+	KindFeeUnallocated  Kind = "fee_unallocated"
+	KindDepositClearing Kind = "deposit_clearing"
 	// KindStaffReceivable is an asset: a shortage a staff member owes.
 	KindStaffReceivable Kind = "staff_receivable"
 	// KindPayableRecipient is a liability: owed to a recipient of a deduction (canteen, vendor).
@@ -62,7 +64,7 @@ const (
 // Valid reports whether k is one of the defined account kinds.
 func (k Kind) Valid() bool {
 	switch k {
-	case KindFeeReceivable, KindFeeIncome, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindContributionIncome, KindOpeningBalance, KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient:
+	case KindFeeReceivable, KindFeeIncome, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindContributionIncome, KindOpeningBalance, KindFeeUnallocated, KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient:
 		return true
 	default:
 		return false
@@ -74,7 +76,7 @@ func (k Kind) NormalSide() Side {
 	switch k {
 	case KindFeeReceivable, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindCustodyCash, KindBank, KindStaffReceivable:
 		return Debit
-	case KindFeeIncome, KindOpeningBalance, KindContributionIncome, KindStudentSavings, KindSuspense, KindDepositClearing, KindPayableRecipient:
+	case KindFeeIncome, KindOpeningBalance, KindFeeUnallocated, KindContributionIncome, KindStudentSavings, KindSuspense, KindDepositClearing, KindPayableRecipient:
 		return Credit
 	default:
 		return ""
@@ -121,7 +123,7 @@ func (s AccountSpec) Valid() bool {
 		return (s.Holder == HolderStaff && hasID) || (s.Holder == HolderSafe && !hasID)
 	case KindFeeBank, KindContributionBank, KindBank:
 		return s.Holder == HolderBankAccount && hasID
-	case KindOpeningBalance, KindFeeIncome, KindContributionIncome, KindSuspense, KindDepositClearing:
+	case KindOpeningBalance, KindFeeIncome, KindFeeUnallocated, KindContributionIncome, KindSuspense, KindDepositClearing:
 		return s.Holder == HolderUnit && !hasID
 	case KindStaffReceivable:
 		return s.Holder == HolderStaff && hasID
@@ -171,6 +173,7 @@ const (
 	SourceFeeOpeningArrear   Source = "finance.fee_opening_arrear"
 	SourceFeeContribution    Source = "finance.fee_contribution"
 	SourceInvoiceReduction   Source = "finance.fee_credit"
+	SourceFeeReallocation    Source = "finance.fee_reallocation" // 0019: money held between a wrong and a right bill
 	SourceFeeRefund          Source = "finance.fee_refund"
 	SourceFeeHandover        Source = "finance.fee_handover"       // 0019: desk to safe, one stream
 	SourceFeeDeposit         Source = "finance.fee_deposit"        // 0019: safe to bank, one stream

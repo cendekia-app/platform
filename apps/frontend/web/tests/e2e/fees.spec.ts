@@ -114,6 +114,49 @@ for (const width of [360, 1280]) {
     await expect(main.getByText("Tidak ada koreksi yang menunggu keputusan")).toBeVisible();
   });
 
+  test(
+    "money on the wrong bill is recorded again on the right one at " + width,
+    async ({ page }) => {
+      test.setTimeout(90_000);
+      await open(page, width, "payments");
+      const main = page.getByRole("main");
+      const sheet = page.getByRole("dialog");
+      await page.getByRole("tab", { name: "Kuitansi" }).click();
+      await main.getByRole("button", { name: /Nadia/ }).click();
+      await sheet.getByRole("button", { name: "Ajukan pembatalan" }).click();
+      await choose(page, "Alasan", "Salah memilih tagihan");
+      await sheet.getByRole("textbox", { name: "Nomor berkas bukti" }).fill("021/KOR/2026");
+      await expect(sheet.getByText(/uangnya tetap di sekolah/)).toBeVisible();
+      await shoot(page, "ajukan-pindah-" + width);
+      await sheet.getByRole("button", { name: "Ajukan", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+
+      await page.getByRole("tab", { name: "Koreksi" }).click();
+      await main.getByRole("button", { name: /Nadia/ }).click();
+      await sheet.getByRole("button", { name: "Setujui" }).click();
+      await expect(sheet).toHaveCount(0);
+
+      // The money is still at school; only the bill it belongs to is missing.
+      await main.getByRole("tab", { name: "Perlu dicatat ulang" }).click();
+      await main.getByRole("button", { name: /Nadia/ }).click();
+      await shoot(page, "perlu-catat-ulang-" + width);
+      await sheet.getByRole("button", { name: "Catat ulang" }).click();
+      await expect(main.getByText("Masih Rp 350.000 belum masuk tagihan.")).toBeVisible();
+      await expect(main.getByRole("button", { name: "Catat ulang" })).toBeDisabled();
+      await main.getByRole("checkbox", { name: /Uang pangkal, cicilan 3/ }).click();
+      await expect(main.getByText("Jumlahnya sudah pas.")).toBeVisible();
+      await shoot(page, "catat-ulang-" + width);
+      await fits(page, width);
+      await main.getByRole("button", { name: "Catat ulang" }).click();
+      await expect(main.getByRole("heading", { name: "Pembayaran tersimpan" })).toBeVisible();
+      await shoot(page, "tercatat-ulang-" + width);
+      await main.getByRole("button", { name: "Pembayaran baru" }).click();
+      await page.getByRole("tab", { name: "Koreksi" }).click();
+      await main.getByRole("tab", { name: "Perlu dicatat ulang" }).click();
+      await expect(main.getByText("Tidak ada pembayaran yang perlu dicatat ulang")).toBeVisible();
+    },
+  );
+
   test("proposals start from the record they change at " + width, async ({ page }) => {
     test.setTimeout(90_000);
     const unit = await open(page, width, "fees");

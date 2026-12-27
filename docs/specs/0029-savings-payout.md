@@ -201,6 +201,8 @@ and publish. The daily close counts it as `payout_out`, the reports as "Pencaira
 
 ## Changes
 
+- 25 December 2026: a leaving dated ahead keeps the account open until its day, when a daily sweep closes or lists it;
+  paying locks the open payouts of the pupil, so ending a payout and paying from it cannot cross. Awaiting Fariz's review.
 - 24 December 2026: rewritten around the school's payout day. (1) One payout covers several classes, so the principal
   approves once instead of once per class. (2) Pupils are read from the class on the day, not copied into lines.
   (3) A pupil who left is listed from the savings account instead of a one-line batch. (4) `finance.payout_dates` is not

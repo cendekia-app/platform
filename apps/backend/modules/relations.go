@@ -117,7 +117,12 @@ func (in relationInputs) eligible(ctx context.Context, scope tenancy.Scope, a au
 	if a.Kind != auth.KindStaff || a.Status != auth.StatusActive || a.StaffID == nil || a.FoundationID == nil || *a.FoundationID != scope.Foundation {
 		return value.ID{}, false, nil
 	}
-	if err := in.People.StaffAssignable(ctx, *a.StaffID, value.Today(in.Clock)); err != nil {
+	// Somebody whose work here ended is no longer staff. That says nothing about the others in a list.
+	err := in.People.StaffAssignable(ctx, *a.StaffID, value.Today(in.Clock))
+	if errors.Is(err, people.ErrNotFound) {
+		return value.ID{}, false, nil
+	}
+	if err != nil {
 		return value.ID{}, false, err
 	}
 	return *a.StaffID, true, nil

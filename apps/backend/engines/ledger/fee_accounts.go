@@ -16,6 +16,8 @@ func allowsFeeAccount(src Source, k Kind) bool {
 		return slices.Contains([]Kind{KindFeeReceivable, KindFeeIncome, KindOpeningBalance}, k)
 	case SourceFeePayment:
 		return slices.Contains([]Kind{KindFeeReceivable, KindFeeCash, KindFeeBank}, k)
+	case SourceFeeReallocation:
+		return slices.Contains([]Kind{KindFeeUnallocated, KindFeeCash, KindFeeBank}, k)
 	case SourceFeeContribution:
 		return slices.Contains([]Kind{KindContributionIncome, KindContributionBank, KindContributionCash}, k)
 	case SourceFeeHandover:
@@ -33,7 +35,7 @@ func nonFeeAccount(k Kind) bool {
 	switch k {
 	case KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient:
 		return true
-	case KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindContributionIncome, KindContributionCash, KindContributionBank, KindOpeningBalance:
+	case KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindContributionIncome, KindContributionCash, KindContributionBank, KindOpeningBalance, KindFeeUnallocated:
 		return false
 	}
 	return false
@@ -52,7 +54,7 @@ func allowedAccounts(src Source, states map[AccountID]accountState) bool {
 func oneStream(states map[AccountID]accountState) bool {
 	var fees, contributions bool
 	for _, account := range states {
-		fees = fees || slices.Contains([]Kind{KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank}, account.Kind)
+		fees = fees || slices.Contains([]Kind{KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindFeeUnallocated}, account.Kind)
 		contributions = contributions || slices.Contains([]Kind{KindContributionIncome, KindContributionCash, KindContributionBank}, account.Kind)
 	}
 	return !fees || !contributions
