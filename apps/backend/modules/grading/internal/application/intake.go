@@ -17,10 +17,12 @@ type Incoming struct {
 	Title, Topic, Kind         string
 	Weight                     int32
 	Scores                     map[value.ID]int32
+	// Named says the title and topic belong to the source, so they follow it when it is sent again.
+	Named bool
 }
 
-// Receive adds the assessment to the caller's own book or updates the one it added before, and returns how many
-// pupils got a score. A remedial score stays. An excused pupil who has a score now is no longer excused.
+// Receive adds the assessment to the caller's own book, or updates the scores of the one it added before, and returns
+// how many pupils got a score. The kind and weight the teacher set in the book stay, and so does a remedial score. An excused pupil who has a score now is no longer excused.
 func (s *Service) Receive(ctx context.Context, in Incoming) (int, error) {
 	taken := 0
 	_, err := s.change(ctx, in.Teaching, in.Semester, anyVersion, true, func(tx Session, sheet *Sheet) (Change, error) {
@@ -34,12 +36,16 @@ func (s *Service) Receive(ctx context.Context, in Incoming) (int, error) {
 		rows := slices.Clone(plan.Assessments)
 		at := slices.IndexFunc(rows, func(a d.Assessment) bool { return a.Source != nil && *a.Source == in.Source })
 		if at < 0 {
-			at, rows = len(rows), append(rows, d.Assessment{ID: value.NewID(), Source: &in.Source})
+			at, rows = len(rows), append(rows, d.Assessment{
+				ID: value.NewID(), Source: &in.Source, Title: in.Title, Topic: in.Topic, Kind: in.Kind, Weight: in.Weight,
+			})
 			if len(rows) > d.MostAssessments {
 				return Change{}, d.ErrBookFull
 			}
 		}
-		rows[at].Title, rows[at].Topic, rows[at].Kind, rows[at].Weight = in.Title, in.Topic, in.Kind, in.Weight
+		if in.Named {
+			rows[at].Title, rows[at].Topic = in.Title, in.Topic
+		}
 		plan.Assessments = rows
 		plan, err := plan.Clean()
 		if err != nil {
