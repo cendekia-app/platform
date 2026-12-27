@@ -32,7 +32,7 @@ export function OptionFields({
       {options.map((option, index) => {
         const name = kind === "choice" || kind === "multiple" ? letter(index) : String(index + 1);
         return (
-          <div key={index} className="flex flex-wrap items-center gap-2">
+          <div key={letter(index)} className="flex flex-wrap items-center gap-2">
             {(kind === "choice" || kind === "multiple") && (
               <Checkbox
                 aria-label={m.exm_mark_right({ name })}

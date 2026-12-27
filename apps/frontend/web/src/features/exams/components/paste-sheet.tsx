@@ -116,32 +116,43 @@ export function PasteSheet({
               share(value);
             }}
           />
-          {found.length > 0 && (
-            <section aria-label={m.exm_paste_found({ count: formatNumber(found.length) })}>
-              <h3 className="mb-1 text-sm font-semibold">
-                {m.exm_paste_found({ count: formatNumber(found.length) })}
-              </h3>
-              <ol className="flex flex-col divide-y">
-                {found.map(({ question, issue }) => (
-                  <li key={question.number} className="flex gap-3 py-4">
-                    <span className="w-6 shrink-0 text-sm font-medium text-muted-foreground tabular">
-                      {question.number}.
-                    </span>
-                    <div className="flex min-w-0 flex-1 flex-col gap-2">
-                      <QuestionBody content={question} />
-                      <span>
-                        <Badge tone={issue ? "warning" : "neutral"}>
-                          {issue ?? kindName(question.kind)}
-                        </Badge>
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
+          {found.length > 0 && <Found questions={found} />}
         </>
       )}
     </FormSheet>
+  );
+}
+
+function Found({
+  questions,
+}: {
+  questions: readonly {
+    question: ReturnType<typeof readQuestions>[number];
+    issue: ReturnType<typeof contentIssue>;
+  }[];
+}) {
+  return (
+    <section aria-label={m.exm_paste_found({ count: formatNumber(questions.length) })}>
+      <h3 className="mb-1 text-sm font-semibold">
+        {m.exm_paste_found({ count: formatNumber(questions.length) })}
+      </h3>
+      <ol className="flex flex-col divide-y">
+        {questions.map(({ question, issue }) => (
+          <li key={question.number} className="flex gap-3 py-4">
+            <span className="w-6 shrink-0 text-sm font-medium text-muted-foreground tabular">
+              {question.number}.
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <QuestionBody content={question} />
+              <span>
+                <Badge tone={issue ? "warning" : "neutral"}>
+                  {issue ?? kindName(question.kind)}
+                </Badge>
+              </span>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

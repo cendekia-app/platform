@@ -72,8 +72,7 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
   }, [dirty]);
 
   const missing = pupils.filter(({ complete }) => !complete).length;
-  const close = () => ask(undefined);
-  const send = editable && pupils.length > 0 && !(sitting.sentAt && sitting.sentCurrent) && (
+  const send = editable && waitsToSend(sitting) && (
     <Button variant="primary" disabled={dirty} onClick={() => ask(missing ? "short" : "send")}>
       <PaperPlaneTiltIcon aria-hidden />
       {sitting.sentAt ? m.exm_send_again() : m.exm_send()}
@@ -117,39 +116,81 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
         {editable && dirty && <SaveBar work={answers.work} action={m.exm_answers_save()} />}
       </Block>
       {send && !dirty && <ActionDock>{send}</ActionDock>}
-      {asking === "import" && (
+      {asking && (
+        <Asked
+          unit={unit}
+          sitting={sitting}
+          answers={answers}
+          asking={asking}
+          missing={missing}
+          onClose={() => ask(undefined)}
+          onBack={onBack}
+        />
+      )}
+    </Page>
+  );
+}
+
+/** Whether the grade book does not have these answers yet. */
+const waitsToSend = ({ items, sentAt, sentCurrent }: ExamSitting) =>
+  items.length > 0 && !(sentAt && sentCurrent);
+
+/** What the open question or form needs to do its work. */
+function Asked({
+  unit,
+  sitting,
+  answers,
+  asking,
+  missing,
+  onClose,
+  onBack,
+}: {
+  unit: string;
+  sitting: ExamSitting;
+  answers: Answers;
+  asking: Asking;
+  missing: number;
+  onClose: () => void;
+  onBack: () => void;
+}) {
+  switch (asking) {
+    case "import":
+      return (
         <ImportSheet
           sitting={sitting}
           onBring={(found) => {
             answers.bring(found);
-            close();
+            onClose();
           }}
-          onClose={close}
+          onClose={onClose}
         />
-      )}
-      {asking === "short" && (
+      );
+    case "short":
+      return (
         <MissingDialog
           title={m.exm_short({ count: formatNumber(missing) })}
           lines={[m.exm_short_about()]}
-          onClose={close}
+          onClose={onClose}
         />
-      )}
-      {asking === "send" && (
+      );
+    case "send":
+      return (
         <SendSheet
           unit={unit}
           sitting={sitting}
           onSent={(sent) => {
             answers.replace(sent.sitting);
-            close();
+            onClose();
             toast.success(m.exm_sent({ count: formatNumber(sent.taken) }));
           }}
           onClose={() => {
-            close();
+            onClose();
             answers.reload();
           }}
         />
-      )}
-      {asking === "discard" && (
+      );
+    default:
+      return (
         <AskDialog
           title={m.exm_take_back_ask({ name: sitting.classGroupName })}
           about={m.exm_take_back_about()}
@@ -160,11 +201,10 @@ function Class({ unit, sitting, can, onDirty, onBack }: Props & { sitting: ExamS
             toast.success(m.exm_taken_back());
             onBack();
           }}
-          onClose={close}
+          onClose={onClose}
         />
-      )}
-    </Page>
-  );
+      );
+  }
 }
 
 function Entry({

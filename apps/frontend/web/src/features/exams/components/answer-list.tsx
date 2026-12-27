@@ -128,7 +128,7 @@ function TapAnswer(props: TapProps) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
       {options.map((_, line) => (
-        <div key={line} className="flex items-start gap-2">
+        <div key={letter(line)} className="flex items-start gap-2">
           <span className="w-4 pt-2.5 text-sm text-muted-foreground tabular">{line + 1}</span>
           <Letters
             name={m.exm_answer_line({ number: item.number, line: line + 1 })}

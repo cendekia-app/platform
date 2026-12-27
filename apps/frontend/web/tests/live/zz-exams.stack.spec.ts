@@ -92,6 +92,56 @@ async function prepare(pages: Record<"operator" | "principal" | "homeroom", Page
     await call(homeroom, "POST", `${path}/return`, { reason: "Ujian susulan" }, book.version);
 }
 
+/** The answers of the pupil at this place in the class; the first one is absent. */
+const given = (i: number) => [i % 3 ? "A" : "B", i % 2 ? "AC" : "A", String(2 + (i % 4)), "BSB"];
+
+/** On a phone: one pupil per sheet, each answer tapped. */
+async function tapAnswers(page: Page, pupils: number, look: () => Promise<void>) {
+  const main = page.getByRole("main");
+  const sheet = page.getByRole("dialog");
+  await main
+    .getByRole("button", { name: /kosong/ })
+    .first()
+    .click();
+  for (let i = 0; i < pupils; i++) {
+    if (i === 0) await sheet.getByRole("checkbox", { name: "Tidak hadir" }).click();
+    else {
+      const [one = "", two = "", points = "", lines = ""] = given(i);
+      const tap = (question: string, letter: string) =>
+        sheet.getByRole("group", { name: question }).getByRole("button", { name: letter }).click();
+      await tap("Jawaban nomor 1", one);
+      for (const letter of two) await tap("Jawaban nomor 2", letter);
+      await sheet.getByRole("textbox", { name: "Skor nomor 3" }).fill(points);
+      for (const [line, letter] of Array.from(lines).entries())
+        await tap(`Jawaban nomor 4 baris ${line + 1}`, letter);
+      if (i === 1) await look();
+    }
+    const next = sheet.getByRole("button", { name: "Murid berikutnya" });
+    if (await next.count()) await next.click();
+    else await sheet.getByRole("button", { name: "Selesai" }).click();
+  }
+}
+
+/** On a desk: the whole class typed into the table. */
+async function typeAnswers(page: Page, pupils: number) {
+  const main = page.getByRole("main");
+  await main
+    .getByRole("checkbox", { name: /hadir$/ })
+    .first()
+    .click();
+  const cells = main.getByRole("textbox", { name: /^Jawaban nomor 1,/ });
+  for (let i = 1; i < pupils; i++) {
+    const [one = "", two = "", points = "", lines = ""] = given(i);
+    await cells.nth(i - 1).click();
+    await page.keyboard.type(one);
+    await page.keyboard.type(two);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.type(points);
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.type(lines);
+  }
+}
+
 for (const { width, group, homeroom } of [
   { width: 360, group: "4A", homeroom: "homeroom_teacher" },
   { width: 1280, group: "4B", homeroom: "homeroom_4b" },
@@ -206,54 +256,8 @@ for (const { width, group, homeroom } of [
     await expect(page.getByRole("alertdialog")).toContainText("murid belum lengkap");
     await page.getByRole("alertdialog").getByRole("button").click();
     const names = school().students[group]?.map(({ name }) => name) ?? [];
-    const given = (i: number) => [
-      i % 3 ? "A" : "B",
-      i % 2 ? "AC" : "A",
-      String(2 + (i % 4)),
-      "BSB",
-    ];
-    if (width < 768) {
-      await main
-        .getByRole("button", { name: /kosong/ })
-        .first()
-        .click();
-      for (let i = 0; i < names.length; i++) {
-        if (i === 0) await sheet.getByRole("checkbox", { name: "Tidak hadir" }).click();
-        else {
-          const [one = "", two = "", points = "", lines = ""] = given(i);
-          const tap = (question: string, letter: string) =>
-            sheet
-              .getByRole("group", { name: question })
-              .getByRole("button", { name: letter })
-              .click();
-          await tap("Jawaban nomor 1", one);
-          for (const letter of two) await tap("Jawaban nomor 2", letter);
-          await sheet.getByRole("textbox", { name: "Skor nomor 3" }).fill(points);
-          for (const [line, letter] of Array.from(lines).entries())
-            await tap(`Jawaban nomor 4 baris ${line + 1}`, letter);
-          if (i === 1) await shot("11-jawaban-murid");
-        }
-        const next = sheet.getByRole("button", { name: "Murid berikutnya" });
-        if (await next.count()) await next.click();
-        else await sheet.getByRole("button", { name: "Selesai" }).click();
-      }
-    } else {
-      await main
-        .getByRole("checkbox", { name: /hadir$/ })
-        .first()
-        .click();
-      const cells = main.getByRole("textbox", { name: /^Jawaban nomor 1,/ });
-      for (let i = 1; i < names.length; i++) {
-        const [one = "", two = "", points = "", lines = ""] = given(i);
-        await cells.nth(i - 1).click();
-        await page.keyboard.type(one);
-        await page.keyboard.type(two);
-        await page.keyboard.press("ArrowRight");
-        await page.keyboard.type(points);
-        await page.keyboard.press("ArrowRight");
-        await page.keyboard.type(lines);
-      }
-    }
+    if (width < 768) await tapAnswers(page, names.length, () => shot("11-jawaban-murid"));
+    else await typeAnswers(page, names.length);
     await shot("12-jawaban");
     await button("Simpan jawaban").click();
     await expect(main.getByText(/perubahan belum disimpan/)).toHaveCount(0);
