@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 
 	"github.com/jackc/pgx/v5"
@@ -337,23 +336,7 @@ RETURNING kind,id,requested_by,account_id,student_id,purpose_id,amount,version`,
 
 // SweepDeductions expires overdue deductions in every unit. Only the worker's login may list the units.
 func (r *SavingsRepository) SweepDeductions(ctx context.Context) error {
-	rows, err := r.pool.Query(ctx, "SELECT * FROM due_deduction_units()")
-	if err != nil {
-		return fmt.Errorf("due deductions: %w", err)
-	}
-	units, err := pgx.CollectRows(rows, pgx.RowTo[value.ID])
-	if err != nil {
-		return fmt.Errorf("due units: %w", err)
-	}
-	ctx = tenancy.WithActor(ctx, tenancy.Actor{Kind: tenancy.ActorSystem, Subject: event.RelaySubject})
-	var failures []error
-	for _, unit := range units {
-		scoped := tenancy.With(ctx, tenancy.Scope{Subject: event.RelaySubject, Write: true, Unit: unit})
-		if err := r.ExpireDeductions(scoped, r.clock.Now()); err != nil {
-			failures = append(failures, fmt.Errorf("unit %s: %w", unit, err))
-		}
-	}
-	return errors.Join(failures...)
+	return r.sweep(ctx, "due_deduction_units", func(ctx context.Context, _ value.ID) error { return r.ExpireDeductions(ctx, r.clock.Now()) })
 }
 
 func requestFailure(operation string, err error) error {

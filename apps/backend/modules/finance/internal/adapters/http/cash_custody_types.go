@@ -291,8 +291,8 @@ func (DayClose) SchemaDescription() string {
 
 // SavingsTask describes savings task.
 type SavingsTask struct {
-	Kind          string        `json:"kind" enum:"handover_awaiting_count,handover_disputed,day_unclosed,shortage_open,deduction_awaiting_guardian,purpose_change_awaiting_approval,purpose_payment_awaiting_approval" doc:"The last three are defined by 0013/FR-025. Clients show an unknown kind as a generic task."`
-	TargetID      *value.ID     `json:"targetId,omitempty" format:"uuid" maxLength:"36" doc:"The handover, day close or cash difference; absent for day_unclosed without a close." nullable:"false"`
+	Kind          string        `json:"kind" enum:"handover_awaiting_count,handover_disputed,day_unclosed,shortage_open,deduction_awaiting_guardian,purpose_change_awaiting_approval,purpose_payment_awaiting_approval,payout_awaiting_approval,leaver_savings" doc:"Deductions and purposes are defined by 0013/FR-025, payouts by 0029/FR-012. Clients show an unknown kind as a generic task."`
+	TargetID      *value.ID     `json:"targetId,omitempty" format:"uuid" maxLength:"36" doc:"The handover, day close or cash difference; absent for day_unclosed without a close and for leaver_savings." nullable:"false"`
 	BusinessDate  *value.Date   `json:"businessDate,omitempty" format:"date" maxLength:"10" nullable:"false"`
 	HolderStaffID *value.ID     `json:"holderStaffId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
 	Amount        *value.Rupiah `json:"amount,omitempty" format:"int64" minimum:"0" maximum:"1000000000000" doc:"Absent when BR-002 hides it." nullable:"false"`

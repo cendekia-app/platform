@@ -6,6 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import { env } from "~/lib/env";
+import { forgetWorkspace } from "~/lib/workspace-choice";
 
 import { useShell } from "../hooks/use-shell";
 import { roleLabel } from "../model/role-label";
@@ -60,7 +61,6 @@ export function UserMenu(props: {
   const navigate = useNavigate();
   const name = workspace?.person ?? m.shell_account();
   const role = roleLabel(context?.access.roles ?? []);
-  const dark = theme.theme === "dark";
   const { open, setOpen, restoreBreakpointFocus } = useBreakpointDismissal(desktop);
 
   return (
@@ -100,11 +100,8 @@ export function UserMenu(props: {
           <GearSixIcon aria-hidden />
           {m.shell_account_settings()}
         </MenuItem>
-        <MenuItem onSelect={theme.toggle}>
-          {dark ? <SunMini /> : <MoonMini />}
-          {dark ? m.shell_theme_light() : m.shell_theme_dark()}
-        </MenuItem>
-        <ExitItem />
+        <ThemeItem dark={theme.theme === "dark"} toggle={theme.toggle} />
+        <ExitItem accountId={workspace?.accountId} />
       </MenuContent>
     </Menu>
   );
@@ -141,9 +138,26 @@ function ProfileRow(props: {
     </>
   );
 }
-function ExitItem() {
+
+function ThemeItem({ dark, toggle }: { dark: boolean; toggle: () => void }) {
+  return (
+    <MenuItem onSelect={toggle}>
+      {dark ? <SunMini /> : <MoonMini />}
+      {dark ? m.shell_theme_light() : m.shell_theme_dark()}
+    </MenuItem>
+  );
+}
+
+function ExitItem({ accountId }: { accountId: string | undefined }) {
   if (!env.VITE_CLERK_PUBLISHABLE_KEY || env.VITE_API_MOCK) return null;
   return (
-    <MenuItem onSelect={() => window.location.assign("/signed-out")}>{m.entry_exit()}</MenuItem>
+    <MenuItem
+      onSelect={() => {
+        forgetWorkspace(accountId);
+        window.location.assign("/signed-out");
+      }}
+    >
+      {m.entry_exit()}
+    </MenuItem>
   );
 }

@@ -198,6 +198,21 @@ func (b *Book) closeAccount(ctx context.Context, tx pgx.Tx, id AccountID) error 
 	return nil
 }
 
+// ReopenAccount opens a closed account again inside the caller's scoped transaction, because the reason it was closed was
+// taken back. An open account stays as it is.
+func (b *Book) ReopenAccount(ctx context.Context, tx pgx.Tx, id AccountID) error {
+	tag, err := tx.Exec(ctx, `
+		UPDATE ledger_account SET status = 'open', closed_at = NULL
+		WHERE unit_id = tenancy.current_unit() AND id = $1`, id)
+	if err != nil {
+		return mapErr("reopen account", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrAccountNotFound
+	}
+	return nil
+}
+
 // Post writes a balanced journal and updates touched account balances inside tx
 // (FR-001 to FR-004, FR-008, FR-012, FR-013). On any error it has written
 // nothing the caller's commit could keep: either no statement ran, or the

@@ -755,6 +755,56 @@ type OutboxFailure struct {
 	DeadAt        pgtype.Timestamptz
 }
 
+type Payout struct {
+	UnitID            uuid.UUID
+	ID                uuid.UUID
+	BatchID           pgtype.UUID
+	AccountID         uuid.UUID
+	StudentID         uuid.UUID
+	ClassGroupID      pgtype.UUID
+	Reason            string
+	Amount            int64
+	PaidFromAccountID uuid.UUID
+	PostingDate       pgtype.Date
+	JournalID         uuid.UUID
+	ReceiptNumber     string
+	GuardianID        uuid.UUID
+	PaidBy            uuid.UUID
+	PaidAt            pgtype.Timestamptz
+	ClosedAccount     bool
+}
+
+type PayoutBatch struct {
+	UnitID      uuid.UUID
+	ID          uuid.UUID
+	PayOn       pgtype.Date
+	Status      string
+	RequestedBy uuid.UUID
+	RequestedAt pgtype.Timestamptz
+	DecidedBy   pgtype.UUID
+	DecidedAt   pgtype.Timestamptz
+	EndedBy     pgtype.UUID
+	EndedAt     pgtype.Timestamptz
+	Reason      pgtype.Text
+	Version     int32
+}
+
+type PayoutBatchClass struct {
+	UnitID       uuid.UUID
+	BatchID      uuid.UUID
+	ClassGroupID uuid.UUID
+}
+
+type PayoutPinFailure struct {
+	UnitID      uuid.UUID
+	ID          uuid.UUID
+	AccountID   uuid.UUID
+	GuardianID  uuid.UUID
+	DeskStaffID uuid.UUID
+	Outcome     string
+	At          pgtype.Timestamptz
+}
+
 type PinFailure struct {
 	UnitID      uuid.UUID
 	ID          uuid.UUID
@@ -846,6 +896,11 @@ type SavingsAccount struct {
 	OpenedOn        pgtype.Date
 	ClosedOn        pgtype.Date
 	OpenKey         pgtype.Text
+	LeftOn          pgtype.Date
+	LeftEntryID     pgtype.UUID
+	LeftReason      pgtype.Text
+	LeftClassID     pgtype.UUID
+	LeftAt          pgtype.Timestamptz
 }
 
 type SavingsCard struct {
@@ -870,6 +925,12 @@ type SavingsEntry struct {
 	Amount    int64
 	Note      pgtype.Text
 	CreatedAt pgtype.Timestamptz
+}
+
+type SavingsReinstatement struct {
+	UnitID    uuid.UUID
+	StudentID uuid.UUID
+	EntryID   uuid.UUID
 }
 
 type ShortageSettlement struct {

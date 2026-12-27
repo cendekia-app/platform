@@ -79,6 +79,7 @@ type blindCountFixture struct {
 	exportJobID   value.ID
 	deductionID   value.ID
 	withdrawalID  value.ID
+	payoutBatchID value.ID
 	day1, day2    string
 }
 
@@ -492,6 +493,54 @@ var classifiedFinanceReads = []blindReadCase{
 		allowedStatuses: []int{404},
 	},
 	{
+		opID: "listDuePayouts", counterRole: "treasurer",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/savings/due-payouts", "", nil
+		},
+		allowedStatuses: []int{200},
+		extra: func(t *testing.T, f *blindCountFixture, rec *httptest.ResponseRecorder) {
+			var page struct {
+				Items []map[string]any `json:"items"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil {
+				t.Fatal(err)
+			}
+			// Only the counted 50000 is due, and nothing else about the uncounted cash is said.
+			if len(page.Items) != 1 || page.Items[0]["accountId"] != f.accounts["a1"].String() ||
+				page.Items[0]["amount"] != float64(50000) || page.Items[0]["pendingAmount"] != nil {
+				t.Errorf("listDuePayouts = %s, want only a1's counted 50000", rec.Body.String())
+			}
+		},
+	},
+	{
+		opID: "listPayoutBatches", counterRole: "treasurer",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/savings/payout-batches", "", nil
+		},
+		allowedStatuses: []int{200},
+	},
+	{
+		opID: "getPayoutBatch", counterRole: "treasurer",
+		request: func(f *blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/savings/payout-batches/" + f.payoutBatchID.String(), "", nil
+		},
+		allowedStatuses: []int{200},
+	},
+	{
+		opID: "listPayouts", counterRole: "treasurer",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/savings/payouts", "", nil
+		},
+		allowedStatuses: []int{200},
+	},
+	{
+		opID: "getPayout", counterRole: "treasurer",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/savings/payouts/" + value.NewID().String(), "", nil
+		},
+		allowedStatuses: []int{404},
+	},
+	{
 		opID: "getStudentStatement", counterRole: "treasurer",
 		request: func(f *blindCountFixture) (string, string, string, []string) {
 			return "GET", fmt.Sprintf("/finance/savings/reports/accounts/%s?from=%s&to=%s", f.accounts["a1"], f.day1, f.day2), "", nil
@@ -773,7 +822,7 @@ func newBlindCountFixture(t *testing.T) *blindCountFixture {
 	if err := seeder.Seed(tenancy.WithConsole(t.Context()), foundation, w.unit); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"finance.teller_deposit", "finance.cash_custody", "finance.day_close", "finance.deduction", "finance.withdrawal"} {
+	for _, key := range []string{"finance.teller_deposit", "finance.cash_custody", "finance.day_close", "finance.deduction", "finance.withdrawal", "finance.payout"} {
 		w.exec(`INSERT INTO flag.feature_flags (key, unit_id, enabled) VALUES ($1, $2, true)`, key, w.unit)
 	}
 	w.exec(`INSERT INTO access.membership (unit_id, subject, read_only) VALUES ($1, 'operator', false)`, w.unit)
@@ -830,12 +879,16 @@ func newBlindCountFixture(t *testing.T) *blindCountFixture {
 	f := &blindCountFixture{
 		savingsWorld: w, foundation: foundation, clock: clock,
 		cardCode: "BBBBBBBBBBBBBBBBBBBBBBBBBB", day1: "2027-02-11", day2: "2027-02-12",
-		weeklyID: value.NewID(), deductionID: value.NewID(), withdrawalID: value.NewID(),
+		weeklyID: value.NewID(), deductionID: value.NewID(), withdrawalID: value.NewID(), payoutBatchID: value.NewID(),
 	}
 	w.exec(`INSERT INTO finance.savings_card(id,unit_id,account_id,code,issue_key,status,issued_at) VALUES ($1,$2,$3,$4,'card-a1','active',now())`,
 		value.NewID(), w.unit, w.accounts["a1"], f.cardCode)
 	w.exec(`INSERT INTO finance.weekly_report(id,unit_id,week_start,staff) VALUES ($1,$2,'2027-02-01','[]'::jsonb)`,
 		f.weeklyID, w.unit)
+	// An open payout of the class whose later cash is still uncounted.
+	w.exec(`INSERT INTO finance.payout_batch(id,unit_id,pay_on,status,requested_by,requested_at,decided_by,decided_at) VALUES ($1,$2,'2027-02-11','open',$3,now(),$4,now())`,
+		f.payoutBatchID, w.unit, w.staff["treasurer"], w.staff["principal"])
+	w.exec(`INSERT INTO finance.payout_batch_class(unit_id,batch_id,class_group_id) VALUES ($1,$2,$3)`, w.unit, f.payoutBatchID, w.classes["homeroom_a"])
 
 	// First a1 saves 50000 and the treasurer counts it, so a1 has a settled receipt from before the hidden deposit.
 	earlier := w.must(w.call(w.subjects["homeroom_a"], "POST", "/finance/savings/deposits/collective",

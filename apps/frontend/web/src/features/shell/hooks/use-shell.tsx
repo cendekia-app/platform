@@ -23,6 +23,7 @@ import {
 
 import { isClientError, isNetworkError } from "~/api/errors";
 import { useUnitParameter } from "~/hooks";
+import { workspaceKey } from "~/lib/workspace-choice";
 import { useRepositories } from "~/providers/repositories";
 
 import type { SystemKey } from "../model/catalogue";
@@ -282,7 +283,7 @@ function useWorkspaceChoice() {
     queryFn: () => shell.getWorkspace(),
   });
   const accountId = workspace.data?.accountId;
-  const storageKey = accountId ? "workspace:" + accountId : null;
+  const storageKey = accountId ? workspaceKey(accountId) : null;
   const scope = useMemo(() => {
     const current = workspace.data;
     if (!current) return null;

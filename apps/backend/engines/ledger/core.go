@@ -141,7 +141,7 @@ func allowsSavingsSource(source Source) bool {
 	case SourceFeeInvoice, SourceFeePayment, SourceFeeContribution, SourceFeeOpeningArrear, SourceInvoiceReduction, SourceFeeRefund, SourceFeeHandover, SourceFeeDeposit, SourceHandover, SourceHandoverCorrection, SourceCashTransfer, SourceShortageSettlement, SourceDayCloseDifference, SourceReversal:
 		return false
 	case SourceTellerDeposit, SourceCollectiveDeposit, SourceDepositCredit, SourceDepositCorrection, SourceMigration,
-		"finance.withdrawal", "finance.deduction", "finance.payout":
+		"finance.withdrawal", "finance.deduction", "finance.payout", "finance.savings_payout":
 		return true
 	}
 	return false
