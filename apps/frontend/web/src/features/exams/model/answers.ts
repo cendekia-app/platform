@@ -135,6 +135,10 @@ const cellsOf = (line: string) => {
   return line.split(by).map((cell) => cell.trim().replace(/^"(.*)"$/, "$1"));
 };
 
+/** An answer for a pupil who was marked absent says they were there. */
+const present = (drafts: Drafts, pupil: ExamPupil) =>
+  isAbsent(pupil, drafts[pupil.studentId]) ? markAbsent(drafts, pupil, false) : drafts;
+
 export function readTable(
   text: string,
   items: readonly ExamItem[],
@@ -156,19 +160,20 @@ export function readTable(
   out.columns = columns.length;
   const nis = header.findIndex((cell) => /^nis$/i.test(cell));
   for (const cells of rows.slice(head + 1).map(cellsOf)) {
+    // A pupil can be without NIS too, so an empty cell names nobody.
+    if (!cells[nis]) continue;
     const pupil = pupils.find((one) => one.nis === cells[nis]);
     if (!pupil) {
       out.unknown.push(cells[nis] ?? "");
       continue;
     }
     out.pupils += 1;
-    if (pupil.absent) out.drafts = markAbsent(out.drafts, pupil, false);
     for (const { item, at } of columns) {
       const typed = cells[at] ?? "";
       if (!typed) continue;
       const value = readAnswer(item, typed);
       if (value === undefined) out.invalid += 1;
-      else out.drafts = typeCell(out.drafts, pupil, item, value);
+      else out.drafts = typeCell(present(out.drafts, pupil), pupil, item, value);
     }
   }
   return out;

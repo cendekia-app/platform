@@ -2979,7 +2979,7 @@ paths:
       x-scope: unit
   /sittings/{sittingId}/send:
     post:
-      description: "Sending again updates the same assessment; remedial scores stay. Problems: exam-off, exam-no-staff-record, exam-unavailable, version-conflict, exam-incomplete, gradebook-locked, report-locked, gradebook-narrative, gradebook-full."
+      description: "Sending again updates the scores of the same assessment; what is set for it in the grade book and remedial scores stay. Problems: exam-off, exam-no-staff-record, exam-unavailable, version-conflict, exam-incomplete, gradebook-locked, report-locked, gradebook-narrative, gradebook-full."
       operationId: sendExamResults
       parameters:
         - description: "Sitting ID: an exam given to a class."

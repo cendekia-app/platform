@@ -198,6 +198,7 @@
   "exm_send": "Kirim ke buku nilai",
   "exm_send_about": "Nilai masuk sebagai satu penilaian. Murid yang tidak hadir dibiarkan kosong.",
   "exm_send_again": "Kirim ulang ke buku nilai",
+  "exm_send_again_about": "Nilai murid di buku nilai diperbarui. Jenis dan bobot penilaian yang sudah Anda atur tidak berubah.",
   "exm_sent": "Nilai {count} murid masuk ke buku nilai",
   "exm_separation": "Daya pembeda",
   "exm_separation_few": "Daya pembeda dihitung mulai 10 murid.",
