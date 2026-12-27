@@ -17,6 +17,7 @@ type Incoming struct {
 	Title, Topic, Kind         string
 	Weight                     int32
 	Scores                     map[value.ID]int32
+	Clear                      []value.ID
 }
 
 // Receive adds the assessment to the caller's own book, or updates the scores of the one it added before, and returns
@@ -52,6 +53,13 @@ func (s *Service) Receive(ctx context.Context, in Incoming) (int, error) {
 		for _, r := range sheet.Rows {
 			score, ok := in.Scores[r.Pupil.ID]
 			if !ok {
+				old := r.Marks[id]
+				if old.Score != nil && slices.Contains(in.Clear, r.Pupil.ID) {
+					if old.Remedial != nil {
+						return Change{}, &d.FieldError{Field: "body.scores", Message: "Periksa nilai perbaikan di buku nilai sebelum menghapus nilai awal"}
+					}
+					marks = append(marks, d.Mark{Student: r.Pupil.ID, Assessment: id})
+				}
 				continue
 			}
 			m := d.Mark{Student: r.Pupil.ID, Assessment: id, Score: &score, Remedial: r.Marks[id].Remedial}
@@ -59,8 +67,8 @@ func (s *Service) Receive(ctx context.Context, in Incoming) (int, error) {
 				return Change{}, err
 			}
 			marks = append(marks, m)
+			taken++
 		}
-		taken = len(marks)
 		if err := tx.SaveBook(ctx, &sheet.Book, d.Person{}); err != nil {
 			return Change{}, err
 		}

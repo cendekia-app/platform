@@ -46,6 +46,7 @@ type Marks struct {
 	Title, Topic, Kind         string
 	Weight                     int32
 	Scores                     map[value.ID]int32
+	Clear                      []value.ID
 }
 
 // School is what exam asks of the modules that own people, classes, subjects and the grade book.
@@ -57,8 +58,6 @@ type School interface {
 	// Pupils lists a class by name.
 	Pupils(ctx context.Context, class value.ID, on value.Date) ([]Pupil, error)
 	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
-	// Send returns how many marks the grade book took.
-	Send(ctx context.Context, m Marks) (int, error)
 	// Seen records that the caller read these pupils' answers.
 	Seen(ctx context.Context, operation string, pupils []value.ID) error
 }
@@ -102,10 +101,12 @@ type Progress struct {
 }
 
 type Session interface {
+	// Send returns how many marks the grade book took.
+	Send(ctx context.Context, m Marks) (int, error)
 	Questions(ctx context.Context, f QuestionFilter) ([]d.Question, error)
 	// AddQuestions reports false when the key was used before.
-	AddQuestions(ctx context.Context, rows []d.Question, key string) (bool, error)
-	QuestionsByKey(ctx context.Context, author value.ID, key string) ([]d.Question, error)
+	AddQuestions(ctx context.Context, rows []d.Question, key value.Submission) (bool, error)
+	QuestionsByKey(ctx context.Context, author value.ID, key value.Submission) ([]d.Question, error)
 	SaveQuestion(ctx context.Context, q d.Question) error
 
 	// Papers come without their items.
