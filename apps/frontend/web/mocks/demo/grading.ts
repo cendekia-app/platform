@@ -56,8 +56,8 @@ type State = {
 };
 const units = new Map<string, State>();
 
-const nameOf = (seed: number) =>
-  `${(seed % 2 ? femaleNames : maleNames)[(seed * 7) % femaleNames.length] ?? "Bintang"} ${familyNames[(seed * 5) % familyNames.length] ?? "Contoh"}`;
+const nameOf = (at: number) =>
+  `${(at % 2 ? femaleNames : maleNames)[(at * 7) % femaleNames.length] ?? "Bintang"} ${familyNames[(at * 5) % familyNames.length] ?? "Contoh"}`;
 const pupilsOf = (index: number) =>
   Array.from({ length: classes[index]?.pupils ?? 0 }, (_, i) => ({
     studentId: `demo-grading-${index}-${i}`,
@@ -142,48 +142,43 @@ function seed(): State {
         version: 1,
       };
       book.items = pupilsOf(index).map((p, n) => {
-        const open = maths && n > 4;
-        return describe(book, {
-          ...p,
+        const waiting = maths && n > 4;
+        const pupil = Object.assign({}, p, {
           complete: false,
           composedDescription: "",
           description: words ? "Berani mencoba warna baru dan bercerita tentang gambarnya." : "",
           scores: plan.flatMap((a, k) => {
-            if (open && k > 0) return [];
+            if (waiting && k > 0) return [];
             const score = 64 + ((n * 13 + k * 7 + i * 5) % 34);
-            return [
-              {
-                assessmentId: a.id,
-                excused: false,
-                score,
-                ...(score < 70 ? { remedial: 76 } : {}),
-              },
-            ];
+            const remedial = score < 70 ? { remedial: 76 } : {};
+            return [Object.assign({ assessmentId: a.id, excused: false, score }, remedial)];
           }),
         });
+        return describe(book, pupil);
       });
       return book;
     }),
   );
-  const reports = classes.map((c, index) => ({
-    classGroupId: c.id,
-    classGroupName: c.name,
-    gradeLevelName: c.grade,
-    semesterId: semester,
-    ...(index < 2 ? { homeroomName: index ? "Dedi" : "Rina" } : {}),
-    status: "draft" as const,
-    returnReason: "",
-    mine: index === 0,
-    version: 1,
-    items: pupilsOf(index).map((p, n): ReportPupil => ({
-      ...p,
-      note: n < 2 ? "Rajin membaca dan suka membantu teman." : "",
-      cocurricular: "",
-      activities: n === 0 ? [{ name: "Pramuka", remark: "Aktif mengikuti latihan." }] : [],
-      ...(n < 2 ? { sick: n, excused: 1, unexcused: 0 } : {}),
-      register: { sick: n % 3, excused: n % 2, unexcused: 0 },
-    })),
-  }));
+  const reports = classes.map((c, index) =>
+    Object.assign(index < 2 ? { homeroomName: index ? "Dedi" : "Rina" } : {}, {
+      classGroupId: c.id,
+      classGroupName: c.name,
+      gradeLevelName: c.grade,
+      semesterId: semester,
+      status: "draft" as const,
+      returnReason: "",
+      mine: index === 0,
+      version: 1,
+      items: pupilsOf(index).map((p, n): ReportPupil =>
+        Object.assign({}, p, n < 2 ? { sick: n, excused: 1, unexcused: 0 } : {}, {
+          note: n < 2 ? "Rajin membaca dan suka membantu teman." : "",
+          cocurricular: "",
+          activities: n === 0 ? [{ name: "Pramuka", remark: "Aktif mengikuti latihan." }] : [],
+          register: { sick: n % 3, excused: n % 2, unexcused: 0 },
+        }),
+      ),
+    }),
+  );
   return { subjects, teaching, books, reports, cards: [] };
 }
 
@@ -359,11 +354,12 @@ export const demoGradingHandlers = [
     if (!row) return missing();
     const body = (await request.json()) as { items: TeachingPost[] };
     row.version += 1;
-    row.items = body.items.map((post) => ({
-      ...post,
-      id: `demo-teaching-${row.classGroupName}-${post.subjectId}`,
-      subjectName: state.subjects.find(({ id }) => id === post.subjectId)?.name ?? "",
-    }));
+    row.items = body.items.map((post) =>
+      Object.assign({}, post, {
+        id: `demo-teaching-${row.classGroupName}-${post.subjectId}`,
+        subjectName: state.subjects.find(({ id }) => id === post.subjectId)?.name ?? "",
+      }),
+    );
     return HttpResponse.json(row);
   }),
 
