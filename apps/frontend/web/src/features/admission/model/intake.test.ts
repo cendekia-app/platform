@@ -131,22 +131,22 @@ describe("an application", () => {
   });
 });
 
-describe("the counter form", () => {
-  const form = (more: Record<string, string> = {}) => {
-    const data = new FormData();
-    const all = {
-      name: " Anak Contoh ",
-      gender: "female",
-      birthDate: "02/04/2021",
-      guardianName: "Wali Contoh",
-      relationship: "mother",
-      phone: "0812-0000-1234",
-      ...more,
-    };
-    for (const [key, value] of Object.entries(all)) data.set(key, value);
-    return data;
+const form = (more: Record<string, string> = {}) => {
+  const data = new FormData();
+  const all = {
+    name: " Anak Contoh ",
+    gender: "female",
+    birthDate: "02/04/2021",
+    guardianName: "Wali Contoh",
+    relationship: "mother",
+    phone: "0812-0000-1234",
+    ...more,
   };
+  for (const [key, value] of Object.entries(all)) data.set(key, value);
+  return data;
+};
 
+describe("the counter form", () => {
   it("sends an ISO date and an international number, and leaves empty fields out", () => {
     expect(applicationForm(form(), ["photo"], { order: "registered" })).toEqual({
       child: { name: "Anak Contoh", gender: "female", birthDate: "2021-04-02" },
