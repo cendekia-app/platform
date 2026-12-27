@@ -12,10 +12,7 @@ const card = (
     schoolYear,
     semester,
     className: "6A",
-    subjects: Object.entries(scores).map(([name, score]) => ({
-      name,
-      ...(score === undefined ? {} : { score }),
-    })),
+    subjects: Object.entries(scores).map(([name, score]) => ({ name, score })),
   } as unknown as CardContent,
 });
 

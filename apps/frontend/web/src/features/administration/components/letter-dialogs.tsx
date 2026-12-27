@@ -87,4 +87,5 @@ export function LetterDialogs({
         />
       );
   }
+  return step satisfies never;
 }

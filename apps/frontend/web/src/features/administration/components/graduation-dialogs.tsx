@@ -94,4 +94,5 @@ export function GraduationDialogs({
         />
       );
   }
+  return step satisfies never;
 }

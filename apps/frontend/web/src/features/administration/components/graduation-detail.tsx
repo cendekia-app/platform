@@ -97,19 +97,7 @@ function Opened({
         actions={idle && <GraduationActions {...{ g, can }} onAsk={ask} />}
       />
       {g.reason && <Notice tone="warning" title={m.ofc_returned_why({ reason: g.reason })} />}
-      {idle && (
-        <Segmented<View>
-          className="self-start"
-          label={m.nav_graduation()}
-          value={view}
-          onChange={show}
-          options={[
-            { value: "marks", label: m.ofc_view_marks() },
-            ...(issued ? [{ value: "diplomas" as const, label: m.ofc_view_diplomas() }] : []),
-            { value: "documents", label: m.ofc_view_documents() },
-          ]}
-        />
-      )}
+      {idle && <Views {...{ issued, view, show }} />}
       <Block className="flex flex-1 flex-col gap-3">
         {view === "documents" ? (
           <DocumentsCard g={g} />
@@ -164,5 +152,29 @@ function Opened({
         />
       )}
     </Page>
+  );
+}
+
+function Views({
+  issued,
+  view,
+  show,
+}: {
+  issued: boolean;
+  view: View;
+  show: (view: View) => void;
+}) {
+  return (
+    <Segmented<View>
+      className="self-start"
+      label={m.nav_graduation()}
+      value={view}
+      onChange={show}
+      options={[
+        { value: "marks", label: m.ofc_view_marks() },
+        ...(issued ? [{ value: "diplomas" as const, label: m.ofc_view_diplomas() }] : []),
+        { value: "documents", label: m.ofc_view_documents() },
+      ]}
+    />
   );
 }

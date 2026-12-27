@@ -1,4 +1,4 @@
-import type { Graduation } from "@cendekia/api-client/administration";
+import type { Graduate, Graduation } from "@cendekia/api-client/administration";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -45,12 +45,7 @@ export function DocumentsCard({ g }: { g: Graduation }) {
   // Drafts never print among final transcripts, because the word over the sheet would cover them all.
   const ready = graduates.filter((one) => !isDraft(one));
   const all = ready.length ? ready : graduates;
-  const waiting = graduates.length - all.length;
   const sheets = printing === "one" ? [shown] : all;
-  const go = (to: number) => {
-    const next = graduates[to];
-    if (next) open(next.pupil.id);
-  };
   const single = kind === "decision";
   return (
     <Card>
@@ -62,38 +57,7 @@ export function DocumentsCard({ g }: { g: Graduation }) {
           onValueChange={(value) => show(kindOf(value) ?? "decision")}
           options={Object.entries(kinds).map(([value, label]) => ({ value, label: label() }))}
         />
-        {!single && (
-          <div className="flex min-w-0 flex-1 gap-2 max-sm:basis-full">
-            <Button
-              size="icon"
-              aria-label={m.rep_previous()}
-              disabled={index === 0}
-              onClick={() => go(index - 1)}
-            >
-              <CaretLeftIcon aria-hidden />
-            </Button>
-            <div className="min-w-0 flex-1 sm:max-w-72">
-              <SearchSelect
-                aria-label={m.aff_pupil()}
-                value={shown.pupil.id}
-                onValueChange={open}
-                options={graduates.map((one) => ({
-                  value: one.pupil.id,
-                  label: one.pupil.name,
-                  hint: one.pupil.className,
-                }))}
-              />
-            </div>
-            <Button
-              size="icon"
-              aria-label={m.rep_next()}
-              disabled={index === graduates.length - 1}
-              onClick={() => go(index + 1)}
-            >
-              <CaretRightIcon aria-hidden />
-            </Button>
-          </div>
-        )}
+        {!single && <PupilPicker {...{ graduates, index }} pupil={shown.pupil.id} onOpen={open} />}
         <div className="flex gap-2 max-sm:w-full max-sm:*:flex-1 sm:ml-auto">
           {!single && (
             <Button onClick={() => print("all")}>
@@ -105,13 +69,8 @@ export function DocumentsCard({ g }: { g: Graduation }) {
             {m.ofc_print()}
           </Button>
         </div>
-        {!single && issued && waiting > 0 && (
-          <p className="basis-full text-sm text-muted-foreground">
-            {m.ofc_transcripts_waiting({ count: formatNumber(waiting) })}
-          </p>
-        )}
-        {kind === "transcript" && issued && !ready.length && (
-          <p className="basis-full text-sm text-muted-foreground">{m.ofc_transcripts_draft()}</p>
+        {kind === "transcript" && issued && (
+          <TranscriptNotice ready={ready.length} total={graduates.length} />
         )}
       </div>
       <div className="flex flex-col gap-4 bg-muted p-3 sm:p-6">
@@ -129,5 +88,66 @@ export function DocumentsCard({ g }: { g: Graduation }) {
         </PrintJob>
       )}
     </Card>
+  );
+}
+
+function TranscriptNotice({ ready, total }: { ready: number; total: number }) {
+  if (ready === total) return null;
+  return (
+    <p className="basis-full text-sm text-muted-foreground">
+      {ready === 0
+        ? m.ofc_transcripts_draft()
+        : m.ofc_transcripts_waiting({ count: formatNumber(total - ready) })}
+    </p>
+  );
+}
+
+/** Steps through the graduates or finds one by name. */
+function PupilPicker({
+  graduates,
+  index,
+  pupil,
+  onOpen,
+}: {
+  graduates: Graduate[];
+  index: number;
+  pupil: string;
+  onOpen: (pupil: string) => void;
+}) {
+  const go = (to: number) => {
+    const next = graduates[to];
+    if (next) onOpen(next.pupil.id);
+  };
+  return (
+    <div className="flex min-w-0 flex-1 gap-2 max-sm:basis-full">
+      <Button
+        size="icon"
+        aria-label={m.rep_previous()}
+        disabled={index === 0}
+        onClick={() => go(index - 1)}
+      >
+        <CaretLeftIcon aria-hidden />
+      </Button>
+      <div className="min-w-0 flex-1 sm:max-w-72">
+        <SearchSelect
+          aria-label={m.aff_pupil()}
+          value={pupil}
+          onValueChange={onOpen}
+          options={graduates.map((one) => ({
+            value: one.pupil.id,
+            label: one.pupil.name,
+            hint: one.pupil.className,
+          }))}
+        />
+      </div>
+      <Button
+        size="icon"
+        aria-label={m.rep_next()}
+        disabled={index === graduates.length - 1}
+        onClick={() => go(index + 1)}
+      >
+        <CaretRightIcon aria-hidden />
+      </Button>
+    </div>
   );
 }

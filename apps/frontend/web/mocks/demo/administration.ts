@@ -94,7 +94,7 @@ const graduates = pupils.map((pupil, index): Graduate => ({
   marks: marks.map((mark) => ({ hundredths: mark + (index % 5) * 100 })),
   average: 8313 + (index % 5) * 100,
   missing: index ? [] : ["decision"],
-  ...(index ? { graduated: true } : {}),
+  graduated: index ? true : undefined,
 }));
 const graduation: Graduation = {
   id: "demo-graduation",
@@ -123,10 +123,9 @@ export const demoAdministrationHandlers = [
     return HttpResponse.json({
       items: letters
         .filter((one) => !state || one.state === state)
-        .map(({ body: _, head: __, pupil, studentId: ___, attachment: ____, ...line }) => ({
-          ...line,
-          ...(pupil ? { studentName: pupil.name } : {}),
-        })),
+        .map(({ body: _, head: __, pupil, studentId: ___, attachment: ____, ...line }) =>
+          Object.assign(line, pupil && { studentName: pupil.name }),
+        ),
     } satisfies LetterList);
   }),
   http.get(`${base}/letters/:id`, ({ params }) => {

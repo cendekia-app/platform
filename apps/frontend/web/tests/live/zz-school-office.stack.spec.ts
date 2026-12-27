@@ -253,6 +253,13 @@ async function fillMarks(office: Desk, names: string[]) {
   await expect(office.main.getByText("belum disimpan")).toHaveCount(0);
 }
 
+// The office completes a record from here, on a desk and on a phone.
+const complete = async (desk: Desk, nisn: string) => {
+  await desk.field("Tempat lahir").fill("Bandung");
+  await desk.field("NISN").fill(nisn);
+  await desk.choose("sheet", "NISN dicocokkan di", "Laman NISN Kemendikdasmen");
+};
+
 test("a class graduates with its documents at 1280 and 360 px", async ({ browser }) => {
   test.setTimeout(240_000);
   const pupils = school().students["4A"] ?? [];
@@ -284,12 +291,6 @@ test("a class graduates with its documents at 1280 and 360 px", async ({ browser
   await expect(office.ask.getByText(new RegExp(`${first}:.*NISN belum ada`))).toBeVisible();
   await office.shot("26-belum-lengkap");
   await office.ask.getByRole("button").click();
-  // The office completes a record from here, on a desk and on a phone.
-  const complete = async (desk: Desk, nisn: string) => {
-    await desk.field("Tempat lahir").fill("Bandung");
-    await desk.field("NISN").fill(nisn);
-    await desk.choose("sheet", "NISN dicocokkan di", "Laman NISN Kemendikdasmen");
-  };
   await office.main
     .getByRole("row", { name: new RegExp(first) })
     .getByRole("button", { name: /NISN belum ada/ })
@@ -328,7 +329,7 @@ test("a class graduates with its documents at 1280 and 360 px", async ({ browser
     .fill(
       [
         ["NIS", ...subjects],
-        ...names.map((_, i) => [`26000${i + 1}`, ...subjects.map(() => "84,75")]),
+        ...names.map((_, i) => [`26000${i + 1}`].concat(subjects.map(() => "84,75"))),
       ]
         .map((cells) => cells.join("\t"))
         .join("\n"),

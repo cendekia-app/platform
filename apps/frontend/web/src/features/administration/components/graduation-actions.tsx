@@ -27,6 +27,7 @@ export function GraduationActions({
 }) {
   const issued = g.state === "issued";
   const editable = g.state === "draft" && can.write;
+  const reopen = issued && can.approve;
   const step = (next: "submit" | "issue") => () => onAsk(g.complete ? next : "missing");
   return (
     <>
@@ -58,30 +59,40 @@ export function GraduationActions({
           </Button>
         )
       )}
-      {(editable || (issued && can.approve)) && (
-        <Menu>
-          <MenuTrigger asChild>
-            <Button size="icon" className="flex-none!" aria-label={m.ofc_more()}>
-              <DotsThreeIcon weight="bold" aria-hidden />
-            </Button>
-          </MenuTrigger>
-          <MenuContent align="end">
-            {editable && (
-              <>
-                <MenuItem className="sm:hidden" onSelect={() => onAsk("fill")}>
-                  {m.ofc_fill()}
-                </MenuItem>
-                <MenuItem onSelect={() => onAsk("subjects")}>{m.ofc_subjects_edit()}</MenuItem>
-                <MenuItem onSelect={() => onAsk("import")}>{m.ofc_marks_import()}</MenuItem>
-                <MenuItem onSelect={() => onAsk("setup")}>{m.ofc_setup_edit()}</MenuItem>
-              </>
-            )}
-            {issued && can.approve && (
-              <MenuItem onSelect={() => onAsk("return")}>{m.ofc_reopen()}</MenuItem>
-            )}
-          </MenuContent>
-        </Menu>
-      )}
+      {(editable || reopen) && <More {...{ editable, reopen, onAsk }} />}
     </>
+  );
+}
+
+function More({
+  editable,
+  reopen,
+  onAsk,
+}: {
+  editable: boolean;
+  reopen: boolean;
+  onAsk: (step: GraduationStep) => void;
+}) {
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button size="icon" className="flex-none!" aria-label={m.ofc_more()}>
+          <DotsThreeIcon weight="bold" aria-hidden />
+        </Button>
+      </MenuTrigger>
+      <MenuContent align="end">
+        {editable && (
+          <>
+            <MenuItem className="sm:hidden" onSelect={() => onAsk("fill")}>
+              {m.ofc_fill()}
+            </MenuItem>
+            <MenuItem onSelect={() => onAsk("subjects")}>{m.ofc_subjects_edit()}</MenuItem>
+            <MenuItem onSelect={() => onAsk("import")}>{m.ofc_marks_import()}</MenuItem>
+            <MenuItem onSelect={() => onAsk("setup")}>{m.ofc_setup_edit()}</MenuItem>
+          </>
+        )}
+        {reopen && <MenuItem onSelect={() => onAsk("return")}>{m.ofc_reopen()}</MenuItem>}
+      </MenuContent>
+    </Menu>
   );
 }

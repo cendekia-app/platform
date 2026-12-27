@@ -26,10 +26,11 @@ export function LetterActions({
   onPrint: () => void;
 }) {
   const draft = state === "draft";
+  const editable = draft && can.write;
   const open = draft || state === "submitted";
   return (
     <>
-      {draft && can.write && (
+      {editable && (
         <Button onClick={() => onAsk("edit")}>
           <PencilSimpleIcon aria-hidden />
           {m.tt_edit()}
@@ -44,8 +45,7 @@ export function LetterActions({
           {m.ofc_issue()}
         </Button>
       ) : (
-        draft &&
-        can.write && (
+        editable && (
           <Button variant="primary" onClick={() => onAsk("submit")}>
             <PaperPlaneTiltIcon aria-hidden />
             {m.ofc_submit()}
@@ -61,21 +61,23 @@ export function LetterActions({
           {m.ofc_print()}
         </Button>
       )}
-      {open && (
-        <Menu>
-          <MenuTrigger asChild>
-            <Button size="icon" className="flex-none!" aria-label={m.ofc_more()}>
-              <DotsThreeIcon weight="bold" aria-hidden />
-            </Button>
-          </MenuTrigger>
-          <MenuContent align="end">
-            <MenuItem onSelect={onPrint}>{m.ofc_print_draft()}</MenuItem>
-            {draft && can.write && (
-              <MenuItem onSelect={() => onAsk("discard")}>{m.ofc_discard()}</MenuItem>
-            )}
-          </MenuContent>
-        </Menu>
-      )}
+      {open && <More onPrint={onPrint} onDiscard={editable ? () => onAsk("discard") : undefined} />}
     </>
+  );
+}
+
+function More({ onPrint, onDiscard }: { onPrint: () => void; onDiscard?: () => void }) {
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button size="icon" className="flex-none!" aria-label={m.ofc_more()}>
+          <DotsThreeIcon weight="bold" aria-hidden />
+        </Button>
+      </MenuTrigger>
+      <MenuContent align="end">
+        <MenuItem onSelect={onPrint}>{m.ofc_print_draft()}</MenuItem>
+        {onDiscard && <MenuItem onSelect={onDiscard}>{m.ofc_discard()}</MenuItem>}
+      </MenuContent>
+    </Menu>
   );
 }
