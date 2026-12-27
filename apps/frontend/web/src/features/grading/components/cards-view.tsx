@@ -52,10 +52,6 @@ export function CardsView({
   );
   const card = cards[index];
   const name = card?.content.className ?? "";
-  const go = (to: number) => {
-    const next = cards[to];
-    if (next) onPupil(next.studentId);
-  };
   return (
     <Page className="wrap-anywhere">
       <PageHeader
@@ -91,42 +87,7 @@ export function CardsView({
             {() =>
               card && (
                 <>
-                  <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
-                    <Button
-                      size="icon"
-                      aria-label={m.rep_previous()}
-                      disabled={index === 0}
-                      onClick={() => go(index - 1)}
-                    >
-                      <CaretLeftIcon aria-hidden />
-                    </Button>
-                    <Select
-                      aria-label={m.rep_card_pupil()}
-                      className="min-w-0 flex-1 sm:max-w-72"
-                      value={card.studentId}
-                      onValueChange={onPupil}
-                      options={cards.map(({ studentId, content }) => ({
-                        value: studentId,
-                        label: content.name,
-                      }))}
-                    />
-                    <Button
-                      size="icon"
-                      aria-label={m.rep_next()}
-                      disabled={index === cards.length - 1}
-                      onClick={() => go(index + 1)}
-                    >
-                      <CaretRightIcon aria-hidden />
-                    </Button>
-                    <span className="text-sm text-muted-foreground max-sm:basis-full sm:ml-auto">
-                      {card.revision > 0 && card.issuedOn
-                        ? m.rep_revision({
-                            revision: card.revision,
-                            date: formatDate(new Date(card.issuedOn)),
-                          })
-                        : m.rep_draft()}
-                    </span>
-                  </div>
+                  <CardBar cards={cards} index={index} card={card} onPupil={onPupil} />
                   <div className="bg-muted p-3 sm:p-6">
                     <PaperPreview draft={card.revision === 0}>
                       <ReportPaper card={card} />
@@ -149,5 +110,60 @@ export function CardsView({
         </PrintJob>
       )}
     </Page>
+  );
+}
+
+function CardBar({
+  cards,
+  index,
+  card,
+  onPupil,
+}: {
+  cards: readonly ReportCard[];
+  index: number;
+  card: ReportCard;
+  onPupil: (id: string) => void;
+}) {
+  const go = (to: number) => {
+    const next = cards[to];
+    if (next) onPupil(next.studentId);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+      <Button
+        size="icon"
+        aria-label={m.rep_previous()}
+        disabled={index === 0}
+        onClick={() => go(index - 1)}
+      >
+        <CaretLeftIcon aria-hidden />
+      </Button>
+      <Select
+        aria-label={m.rep_card_pupil()}
+        className="min-w-0 flex-1 sm:max-w-72"
+        value={card.studentId}
+        onValueChange={onPupil}
+        options={cards.map(({ studentId, content }) => ({
+          value: studentId,
+          label: content.name,
+        }))}
+      />
+      <Button
+        size="icon"
+        aria-label={m.rep_next()}
+        disabled={index === cards.length - 1}
+        onClick={() => go(index + 1)}
+      >
+        <CaretRightIcon aria-hidden />
+      </Button>
+      <span className="text-sm text-muted-foreground max-sm:basis-full sm:ml-auto">
+        {card.revision > 0 && card.issuedOn
+          ? m.rep_revision({
+              revision: card.revision,
+              date: formatDate(new Date(card.issuedOn)),
+            })
+          : m.rep_draft()}
+      </span>
+    </div>
   );
 }

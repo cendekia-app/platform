@@ -106,12 +106,11 @@ export function toChanges(
       Object.entries(drafts[pupil.studentId] ?? {}).map(([assessmentId, text]) => {
         const score = parseScore(text) ?? undefined;
         const remedial = markOf(pupil, assessmentId)?.remedial;
-        return {
-          studentId: pupil.studentId,
-          assessmentId,
-          ...(score === undefined ? {} : { score }),
-          ...(score === undefined || remedial === undefined ? {} : { remedial }),
-        };
+        return Object.assign(
+          { studentId: pupil.studentId, assessmentId },
+          score === undefined ? {} : { score },
+          score === undefined || remedial === undefined ? {} : { remedial },
+        );
       }),
     ),
     descriptions: pupils.flatMap(({ studentId }) => {
