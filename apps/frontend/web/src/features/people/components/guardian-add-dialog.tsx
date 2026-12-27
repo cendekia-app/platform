@@ -29,7 +29,6 @@ import {
   type Outcome,
   type RelationDraft,
 } from "./guardian-form";
-import { control } from "./student-status-dialog";
 
 type Kind = "nik" | "phone";
 type Search = { kind: Kind; typed: string };
@@ -113,23 +112,20 @@ function Find({
         if (!wrong) found.mutate();
       }}
     >
-      <Button
-        variant="secondary"
-        className="pointer-coarse:min-h-11"
-        onClick={() => go({ name: "directory" })}
-      >
+      <Button variant="secondary" className="self-start" onClick={() => go({ name: "directory" })}>
         {m.family_local()}
       </Button>
-      <Field label={m.family_search_by()} htmlFor="search-by">
-        <select
-          id="search-by"
-          className={control}
+      <Field label={m.family_search_by()}>
+        <ChoiceGroup
+          className="grid grid-cols-2"
           value={kind}
-          onChange={(e) => change({ kind: e.target.value as Kind, typed: "" })}
+          onValueChange={(value) =>
+            change({ kind: value === "phone" ? "phone" : "nik", typed: "" })
+          }
         >
-          <option value="nik">{m.staff_nik()}</option>
-          <option value="phone">{m.family_phone()}</option>
-        </select>
+          <ChoiceItem value="nik">{m.staff_nik()}</ChoiceItem>
+          <ChoiceItem value="phone">{m.family_phone()}</ChoiceItem>
+        </ChoiceGroup>
       </Field>
       <Field label={kind === "nik" ? m.staff_nik() : m.family_phone()} error={problem}>
         <Input
@@ -144,7 +140,7 @@ function Find({
       </Field>
       <output>{nobody && m.family_not_found()}</output>
       <Button
-        className="justify-self-start"
+        className="self-start"
         onClick={() => go({ name: "register", known: nobody ? { [kind]: typed } : {} })}
       >
         {nobody ? m.family_register() : m.family_without_number()}
@@ -321,7 +317,7 @@ function Register({
 
 function SearchAgain({ again }: { again: () => void }) {
   return (
-    <Button className="justify-self-start" onClick={again}>
+    <Button className="self-start" onClick={again}>
       {m.family_search_again()}
     </Button>
   );

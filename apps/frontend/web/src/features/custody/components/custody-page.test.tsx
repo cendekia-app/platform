@@ -1,7 +1,13 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from "@tanstack/react-router";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { expect, it, vi, beforeEach } from "vitest";
 
@@ -29,8 +35,14 @@ const grants = {
   staffBalances: false,
 };
 function show(node: ReactNode) {
-  const client = new QueryClient();
-  render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const root = createRootRoute({ component: () => <>{node}</> });
+  const router = createRouter({ routeTree: root, history: createMemoryHistory() });
+  render(
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
   return client;
 }
 const page = (items: object[]) => ({ status: 200, data: { items } });
@@ -53,12 +65,15 @@ it("shows the treasurer the safe without a staff balance or bank creation", asyn
 it("sends only the last four digits when a principal adds a bank", async () => {
   api.createBankAccount.mockResolvedValue({ status: 201, data: { id: "bank" } });
   show(<CustodyPage unit="school" grants={{ ...grants, bank: true }} />);
-  const last = screen.getByLabelText(m.cash_last());
+  fireEvent.click((await screen.findAllByRole("button", { name: m.cash_bank_add() }))[0]!);
+  const last = await screen.findByLabelText(m.cash_last());
   expect(last).toHaveAttribute("maxlength", "4");
   fireEvent.change(last, { target: { value: "0012" } });
   fireEvent.change(screen.getByLabelText(m.cash_label()), { target: { value: "Sekolah" } });
   fireEvent.change(screen.getByLabelText(m.cash_bank()), { target: { value: "Bank Contoh" } });
-  fireEvent.click(screen.getByRole("button", { name: m.cash_bank_add() }));
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: m.cash_bank_add() }),
+  );
   await waitFor(() =>
     expect(api.createBankAccount).toHaveBeenCalledWith(
       { label: "Sekolah", bankName: "Bank Contoh", accountNumberLast4: "0012" },
@@ -74,11 +89,12 @@ it("retains a settlement and reuses its version and key on retry", async () => {
     .mockRejectedValueOnce(new Error("offline"))
     .mockResolvedValueOnce({ status: 201, data: { id: "paid" } });
   show(<CustodyPage unit="school" grants={{ ...grants, settle: true }} />);
-  const field = await screen.findByLabelText(m.cash_amount());
-  fireEvent.change(field, { target: { value: "5000" } });
-  fireEvent.click(screen.getByText(m.cash_settle()));
+  fireEvent.click(await screen.findByRole("button", { name: m.cash_settle() }));
+  const form = await screen.findByRole("dialog");
+  fireEvent.change(screen.getByLabelText(m.cash_amount()), { target: { value: "5000" } });
+  fireEvent.click(within(form).getByRole("button", { name: m.cash_settle() }));
   fireEvent.click(await screen.findByText(m.cash_retry()));
-  expect(await screen.findByText(m.cash_saved())).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(api.createShortageSettlement.mock.calls[1]).toEqual(
     api.createShortageSettlement.mock.calls[0],
   );
@@ -116,9 +132,27 @@ it("announces an empty task list", async () => {
   show(<SavingsTasks unit="school" allowed />);
   expect(await screen.findByText(m.cash_empty())).toBeVisible();
 });
-it("does not read tasks without a grant", () => {
+it("does not read tasks without a grant and renders NotFoundScreen once loaded", async () => {
   show(<SavingsTasks unit="school" allowed={false} />);
   expect(api.listSavingsTasks).not.toHaveBeenCalled();
+  expect(await screen.findByRole("heading", { level: 1, name: m.not_found() })).toBeVisible();
+});
+
+it("shows a loading skeleton instead of NotFoundScreen while custody or task grants load", async () => {
+  show(<CustodyPage unit="school" grants={{ ...grants, read: false }} loading />);
+  expect(await screen.findByRole("heading", { level: 1, name: m.cash_title() })).toBeVisible();
+  expect(screen.queryByRole("heading", { level: 1, name: m.not_found() })).toBeNull();
+});
+
+it("shows NotFoundScreen on CustodyPage once grants are loaded and denied", async () => {
+  show(<CustodyPage unit="school" grants={{ ...grants, read: false }} loading={false} />);
+  expect(await screen.findByRole("heading", { level: 1, name: m.not_found() })).toBeVisible();
+});
+
+it("shows a loading skeleton instead of NotFoundScreen while task grants load", async () => {
+  show(<SavingsTasks unit="school" allowed={false} loading />);
+  expect(await screen.findByRole("heading", { level: 1, name: m.cash_tasks() })).toBeVisible();
+  expect(screen.queryByRole("heading", { level: 1, name: m.not_found() })).toBeNull();
 });
 
 it("keeps unfamiliar tasks visible", async () => {
@@ -137,8 +171,10 @@ it("retains the settlement draft when the open list loses its row", async () => 
     .mockResolvedValue(page([]));
   api.createShortageSettlement.mockRejectedValueOnce(new Error("offline"));
   const client = show(<CustodyPage unit="school" grants={{ ...grants, settle: true }} />);
-  fireEvent.change(await screen.findByLabelText(m.cash_amount()), { target: { value: "10000" } });
-  fireEvent.click(screen.getByText(m.cash_settle()));
+  fireEvent.click(await screen.findByRole("button", { name: m.cash_settle() }));
+  const form = await screen.findByRole("dialog");
+  fireEvent.change(screen.getByLabelText(m.cash_amount()), { target: { value: "10000" } });
+  fireEvent.click(within(form).getByRole("button", { name: m.cash_settle() }));
   await screen.findByText(m.cash_retry());
   await client.invalidateQueries({ queryKey: ["cash", "school", "shortages"] });
   await waitFor(() => expect(api.listCashDifferences).toHaveBeenCalledTimes(2));
@@ -176,10 +212,11 @@ it("tracks a holder submission and groups counted class receipts without student
     channel: "collective",
     className: "Kelas 5B",
     studentName: "Contoh",
-    lineStatus: "credited",
+    lineStatus: "pending",
+    currentStatus: "credited",
   };
   api.listReceipts.mockResolvedValue(
-    page([receipt, receipt, { ...receipt, lineStatus: "pending" }]),
+    page([receipt, receipt, { ...receipt, currentStatus: "pending" }]),
   );
   api.createHandover.mockResolvedValue({ status: 201, data: { id: "own" } });
   api.getHandover.mockResolvedValue({ status: 200, data: { status: "open" } });
@@ -189,9 +226,43 @@ it("tracks a holder submission and groups counted class receipts without student
       grants={{ ...grants, handover: true, readHandovers: true, readClassReceipts: true }}
     />,
   );
-  expect(await screen.findByText(/Kelas 5B.*Dihitung bendahara \(2\)/)).toBeVisible();
+  const day = (await screen.findAllByText("Kelas 5B"))
+    .map((name) => name.closest("li")?.textContent)
+    .find((text) => text?.includes(m.cs_counted()));
+  expect(day).toContain(m.cash_receipt_count({ count: 2 }));
   expect(screen.queryByText(/Contoh/)).toBeNull();
   fireEvent.click(await screen.findByText(m.cash_hand_over()));
-  expect(await screen.findByText(m.cs_pending())).toBeVisible();
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole("status").some((node) => node.textContent?.includes(m.cs_pending())),
+    ).toBe(true),
+  );
   expect(api.getHandover).toHaveBeenCalledWith("own", { headers: { "X-Unit-ID": "school" } });
+});
+
+it("names each holder so a treasurer can tell two drawers apart", async () => {
+  api.listCustodyAccounts.mockResolvedValue(
+    page([
+      { id: "safe", kind: "safe", label: "Brankas", status: "active", balance: 0 },
+      { id: "a", kind: "staff", label: "Kas petugas", holderName: "Guru Satu", status: "active" },
+      { id: "b", kind: "staff", label: "Kas petugas", holderName: "Guru Dua", status: "active" },
+    ]),
+  );
+  api.createHandover.mockResolvedValue({ status: 201, data: { id: "h" } });
+  show(<CustodyPage unit="school" grants={{ ...grants, handover: true }} />);
+  fireEvent.click(await screen.findByRole("button", { name: `${m.cash_hand_over()}, Guru Dua` }));
+  await waitFor(() =>
+    expect(api.createHandover).toHaveBeenCalledWith({ custodyAccountId: "b" }, expect.anything()),
+  );
+  expect(screen.getAllByText("Guru Satu").at(-1)).toBeVisible();
+  expect(screen.queryByRole("button", { name: `${m.cash_hand_over()}, Guru Dua` })).toBeNull();
+});
+
+it("offers no handover when nothing is held", async () => {
+  api.listCustodyAccounts.mockResolvedValue(
+    page([{ id: "a", kind: "staff", label: "Kas petugas", status: "active", balance: 0 }]),
+  );
+  show(<CustodyPage unit="school" grants={{ ...grants, handover: true, staffBalances: true }} />);
+  expect(await screen.findByText(m.cash_in_hand_none())).toBeVisible();
+  expect(screen.queryByRole("button", { name: m.cash_hand_over() })).toBeNull();
 });

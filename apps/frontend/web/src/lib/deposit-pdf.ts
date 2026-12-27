@@ -7,7 +7,7 @@ export function depositCode(deposit: Pick<CollectiveDeposit, "id">): string {
  * Fetches the receipts PDF of the deposit and hands it to the device: the share sheet where it can share files, else
  * the PDF in a new tab, where the viewer prints it. A person who closes the share sheet is not told of an error.
  */
-export async function shareReceipts(deposit: CollectiveDeposit) {
+export async function shareReceipts(deposit: Pick<CollectiveDeposit, "id">) {
   const { data } = await getDepositReceipts(deposit.id);
   // apiFetch throws for any refusal, so a PDF answer is always a Blob.
   if (!(data instanceof Blob)) throw new Error("receipts: unexpected answer");

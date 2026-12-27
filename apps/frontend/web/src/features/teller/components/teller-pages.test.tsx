@@ -42,6 +42,7 @@ it("requests only the current teller's live receipts and keeps cash handover una
     number: "RC-01",
     amount: 2000,
     balanceAfter: 7000,
+    issuedOn: "2026-12-20",
   };
   server.use(
     http.get("*/savings/receipts", ({ request }) => {
@@ -49,7 +50,6 @@ it("requests only the current teller's live receipts and keeps cash handover una
       expect(request.headers.get("X-Unit-ID")).toBe("unit-a");
       return HttpResponse.json({ items: [receipt] });
     }),
-    http.get("*/savings/receipts/r", () => HttpResponse.json(receipt)),
   );
   const pages = renderDesk(false, false);
   pages.mine();

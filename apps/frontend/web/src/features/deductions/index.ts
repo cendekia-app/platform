@@ -1,2 +1,3 @@
 export { DeductionsPage } from "./components/deductions-page";
-export type { DeductionRepository } from "./model/deduction-repository";
+export { deductionApi } from "./hooks/deduction-api";
+export * from "./model/deduction-repository";

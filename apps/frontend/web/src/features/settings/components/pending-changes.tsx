@@ -1,13 +1,13 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
-import { CheckIcon, ClockIcon } from "@heroicons/react/24/outline";
+import { CheckIcon, ClockIcon } from "@phosphor-icons/react";
 
 import { policyLabel, schoolDay } from "../model/policy-text";
 import type { PolicyChange } from "../model/settings-repository";
 import { PolicyDiff } from "./policy-diff";
 
-const waitingIcon = <ClockIcon />;
+const waitingIcon = <ClockIcon aria-hidden />;
 
 interface Actions {
   canApprove: boolean;
@@ -92,7 +92,7 @@ function Pending({
               loading={actions.busy === c.id}
               onClick={() => actions.onApprove(c)}
             >
-              <CheckIcon />
+              <CheckIcon aria-hidden />
               {m.policy_approve()}
             </Button>
           </>

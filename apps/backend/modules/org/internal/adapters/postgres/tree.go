@@ -20,6 +20,7 @@ import (
 
 // ConsoleRepository is the PostgreSQL application.ConsoleRepository.
 type ConsoleRepository struct {
+	// pool is the console login; see db.ConsolePool.Or.
 	pool  *pgxpool.Pool
 	Audit interface {
 		RecordStructure(context.Context, pgx.Tx, string, value.ID, map[string]string, map[string]string) error
@@ -28,9 +29,9 @@ type ConsoleRepository struct {
 
 var _ application.ConsoleRepository = (*ConsoleRepository)(nil)
 
-// NewConsoleRepository returns a ConsoleRepository backed by org's pool.
-func NewConsoleRepository(pool *pgxpool.Pool) *ConsoleRepository {
-	return &ConsoleRepository{pool: pool}
+// NewConsoleRepository returns a ConsoleRepository on the console login.
+func NewConsoleRepository(pool *pgxpool.Pool, console db.ConsolePool) *ConsoleRepository {
+	return &ConsoleRepository{pool: console.Or(pool)}
 }
 
 // retryOnNoRows re-runs the scoped batch with a fresh statement snapshot if a

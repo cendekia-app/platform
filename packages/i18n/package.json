@@ -13,7 +13,7 @@
     "./vitest-plugin": "./vitest-plugin.ts"
   },
   "scripts": {
-    "gen": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy localStorage baseLocale",
+    "gen": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy localStorage baseLocale && node check-messages.mjs",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
@@ -34,7 +34,8 @@
       "gen": {
         "inputs": [
           "{projectRoot}/src/locales/**/*",
-          "{projectRoot}/project.inlang/settings.json"
+          "{projectRoot}/project.inlang/settings.json",
+          "{projectRoot}/check-messages.mjs"
         ],
         "outputs": [
           "{projectRoot}/src/paraglide"

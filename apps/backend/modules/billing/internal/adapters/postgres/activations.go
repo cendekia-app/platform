@@ -8,8 +8,8 @@ import (
 	"sort"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/application"
@@ -20,7 +20,7 @@ import (
 
 type Activations struct {
 	Environment string
-	Pool        *pgxpool.Pool
+	Console     db.ConsolePool
 	Ownership   org.ConsoleOwnership
 	Documents   document.UploadClaimer
 	Audit       audit.Service
@@ -62,7 +62,7 @@ func (s *Activations) List(ctx context.Context, foundation value.ID, cursor stri
 		}
 		ts, id = c.ts, c.id
 	}
-	err := inConsoleTx(ctx, s.Pool, func(tx pgx.Tx) error {
+	err := inConsoleTx(ctx, s.Console, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, activationSelect+`WHERE ($1::uuid IS NULL OR foundation_id=$1)
  AND ($2::timestamptz IS NULL OR (created_at,id)<($2,$3))
  ORDER BY created_at DESC,id DESC LIMIT $4`, f, ts, id, limit+1)
@@ -96,7 +96,7 @@ func activationLock(ctx context.Context, tx pgx.Tx, key string) error {
 
 func (s *Activations) Append(ctx context.Context, key string, r domain.ActivationRecord, validate application.ValidateActivation) (domain.ActivationRecord, bool, error) {
 	var replayed bool
-	err := inConsoleTx(ctx, s.Pool, func(tx pgx.Tx) error {
+	err := inConsoleTx(ctx, s.Console, func(tx pgx.Tx) error {
 		var err error
 		replayed, err = replayActivation(ctx, tx, key, &r)
 		if replayed || err != nil {

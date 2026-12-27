@@ -15,9 +15,9 @@ import { motionReady } from "~/lib/motion-features";
 let firstPage = true;
 
 /**
- * Page frame: the page spans the surface edge to edge (no max width, no inset card); the shell pads it. Blocks keep their natural height;
- * a `fill` block (a board, a calendar) takes the rest. Tips, help and offers sit in the gaps beside the feature they
- * speak about, never as a closing full-width row.
+ * Page frame: the page spans the surface edge to edge (no max width, no inset card); the shell pads it. Blocks keep
+ * the height of what they hold; a `fill` block (a board, a calendar) takes the rest. Tips, help and offers sit in the
+ * gaps beside the feature they speak about, never as a closing full-width row.
  */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
   // Pages start hidden only when the engine can reveal them, and never for people who ask for reduced motion.
@@ -32,6 +32,7 @@ export function Page({ children, className }: { children: ReactNode; className?:
         initial={enter ? "hidden" : false}
         animate="show"
         variants={stagger}
+        data-slot="page"
         className={cn("flex w-full flex-1 flex-col gap-3", className)}
       >
         {children}
@@ -50,6 +51,7 @@ export function Block({
   return (
     <motion.div
       variants={rise}
+      data-slot="block"
       className={cn(fill && "flex min-h-80 flex-1 flex-col *:flex-1", className)}
       {...props}
     >
@@ -78,7 +80,7 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <Block className="flex flex-col">
+    <Block data-slot="page-header" className="flex flex-col">
       <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="text-xl font-semibold tracking-tight @3xl:text-2xl">{title}</h1>
         {meta?.length ? (

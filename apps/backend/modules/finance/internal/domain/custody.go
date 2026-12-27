@@ -20,6 +20,7 @@ type CustodyAccount struct {
 	ID                  value.ID
 	Kind, Label, Status string
 	Holder              *value.ID
+	HolderName          string
 	Bank, Last4         *string
 	Balance             *value.Rupiah
 	Created             time.Time

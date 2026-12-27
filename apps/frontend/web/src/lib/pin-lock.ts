@@ -1,5 +1,11 @@
 import { getUnitProfile } from "@cendekia/api-client/org";
+import type { TimeZone } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+
+export function asTimeZone(value: string | undefined): TimeZone {
+  if (value === "Asia/Makassar" || value === "Asia/Jayapura") return value;
+  return "Asia/Jakarta";
+}
 
 export function unitZoneQuery(unit: string) {
   return {

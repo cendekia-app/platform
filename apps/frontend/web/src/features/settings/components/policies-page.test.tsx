@@ -251,3 +251,13 @@ it("identifies settings that do not yet affect operations", async () => {
     ),
   ).toBeVisible();
 });
+
+it("omits duplicate pending count chip beside the page title and puts an icon on sheet primary buttons", async () => {
+  show(demoSettings(), operator);
+  await screen.findByText("Pecahan uang yang diterima");
+  expect(screen.queryByText(/^\d+ menunggu keputusan/i)).toBeNull();
+  const sheet = await openProposal("Hari sekolah");
+  const submit = sheet.getByRole("button", { name: "Ajukan perubahan" });
+  expect(submit.querySelector("svg")).not.toBeNull();
+  expect(submit).toHaveClass("pointer-coarse:min-h-11");
+});

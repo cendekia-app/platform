@@ -1,197 +1,206 @@
 import type { ClassGroup, Semester } from "@cendekia/api-client/roster";
+import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@cendekia/ui/components/dialog";
+import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Select } from "@cendekia/ui/components/select";
+import {
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@cendekia/ui/components/sheet";
+import { Tags } from "@cendekia/ui/components/tag";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
+import { ListState, Pager } from "~/components/directory/directory-card";
+import { usePrivateList } from "~/components/directory/use-private-list";
+import { Notice } from "~/components/feedback/notice";
+
 import { api } from "../hooks/enrolments-api";
 import { problem } from "../model/problem";
-import { control, Message, numbers, Search, usePager } from "./search";
 
-type Props = { unit: string; groups: ClassGroup[]; term: Semester; initial: string };
+type Props = {
+  unit: string;
+  groups: ClassGroup[];
+  term: Semester;
+  /** The class the list was filtered on, if any. */
+  initial: string;
+  close: (saved: boolean) => void;
+};
 
-export function AddStudent(props: Props) {
-  const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState(false);
+/** Puts a registered student in a class for this semester. */
+export function AddStudent({ unit, groups, term, initial, close }: Props) {
   const client = useQueryClient();
   const key = useRef(crypto.randomUUID());
+  const [today] = useState(() => formatIsoDate(new Date()));
+  const [group, setGroup] = useState(groups.some((row) => row.id === initial) ? initial : "");
+  const [from, setFrom] = useState(
+    today >= term.startsOn && today <= term.endsOn ? today : term.startsOn,
+  );
+  const [student, setStudent] = useState("");
+  const [tried, setTried] = useState(false);
   const save = useMutation({
     gcTime: 0,
-    mutationFn: (body: Parameters<typeof api.create>[1]) =>
-      api.create(props.unit, body, key.current),
+    mutationFn: () =>
+      api.create(
+        unit,
+        { semesterId: term.id, classGroupId: group, effectiveFrom: from, studentId: student },
+        key.current,
+      ),
     onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ["enrolments", props.unit] });
-      setOpen(false);
-      setSaved(true);
+      await client.invalidateQueries({ queryKey: ["enrolments", unit] });
+      close(true);
     },
   });
-  function edit() {
+  /** A changed form is a new request, so a retry of the old one can never be mistaken for it. */
+  const edit = (set: (value: string) => void) => (value: string) => {
     key.current = crypto.randomUUID();
     save.reset();
-  }
-  if (!props.groups.length) return <p>{m.enrol_none()}</p>;
+    set(value);
+  };
+  const outside = from < term.startsOn || from > term.endsOn;
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(visible) => {
-        if (save.isPending) return;
-        edit();
-        setSaved(false);
-        setOpen(visible);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button className="justify-self-start">{m.enrol_add()}</Button>
-      </DialogTrigger>
-      {saved && <output>{m.enrol_saved()}</output>}
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{m.enrol_add()}</DialogTitle>
-        </DialogHeader>
-        <DialogBody>
-          <fieldset disabled={save.isPending} className="grid min-w-0 gap-4">
-            <Fields {...props} edit={edit} submit={save.mutate} />
-          </fieldset>
-          {save.error && <p role="alert">{problem(save.error)}</p>}
-        </DialogBody>
-        <DialogFooter>
-          <Button disabled={save.isPending} variant="secondary" onClick={() => setOpen(false)}>
+    <Sheet open onOpenChange={(open) => !open && !save.isPending && close(false)}>
+      <SheetContent width="lg" aria-describedby={undefined}>
+        <SheetHeader>
+          <SheetTitle>{m.enrol_add()}</SheetTitle>
+        </SheetHeader>
+        <SheetBody>
+          <form
+            id="add-student"
+            method="post"
+            autoComplete="off"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              setTried(true);
+              if (group && student && !outside && !save.isPending) save.mutate();
+            }}
+          >
+            <fieldset disabled={save.isPending} className="flex min-w-0 flex-col gap-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field
+                  label={m.enrol_class()}
+                  error={tried && !group ? m.enrol_choose_class() : undefined}
+                >
+                  <Select
+                    placeholder={m.group_prompt()}
+                    value={group}
+                    onValueChange={edit(setGroup)}
+                    options={groups.map((row) => ({ value: row.id, label: row.name }))}
+                  />
+                </Field>
+                <Field
+                  label={m.enrol_date()}
+                  error={tried && outside ? m.enrol_outside() : undefined}
+                >
+                  <Input
+                    type="date"
+                    required
+                    min={term.startsOn}
+                    max={term.endsOn}
+                    value={from}
+                    onChange={(event) => edit(setFrom)(event.target.value)}
+                  />
+                </Field>
+              </div>
+              <StudentPicker
+                unit={unit}
+                value={student}
+                change={edit(setStudent)}
+                missing={tried && !student}
+              />
+            </fieldset>
+          </form>
+          {save.error && <Notice className="mt-4" tone="danger" title={problem(save.error)} />}
+        </SheetBody>
+        <SheetFooter>
+          <Button variant="ghost" disabled={save.isPending} onClick={() => close(false)}>
             {m.period_cancel()}
           </Button>
-          <Button disabled={save.isPending} type="submit" form="add-student">
+          <Button
+            variant="primary"
+            className="sm:ml-auto"
+            type="submit"
+            form="add-student"
+            loading={save.isPending}
+          >
             {m.period_save()}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
 
-function Fields({
+function StudentPicker({
   unit,
-  groups,
-  initial,
-  term,
-  edit,
-  submit,
-}: Props & { edit: () => void; submit: (body: Parameters<typeof api.create>[1]) => void }) {
-  const [q, search] = useState("");
-  const [invalid, setInvalid] = useState("");
-  const pager = usePager();
-  const students = useQuery({
-    queryKey: ["enrolment-picker", unit, q, pager.cursor],
-    queryFn: () => api.students(unit, q, pager.cursor),
+  value,
+  change,
+  missing,
+}: {
+  unit: string;
+  value: string;
+  change: (id: string) => void;
+  missing: boolean;
+}) {
+  const list = usePrivateList();
+  const query = useQuery({
+    queryKey: ["enrolment-picker", unit, list.token],
+    queryFn: () => api.students(unit, list.term, list.cursor),
     gcTime: 0,
-    enabled: !!q,
   });
-  function changed() {
-    setInvalid("");
-    edit();
-  }
-  const selected = groups.find((g) => g.id === initial);
+  const next = query.data?.nextCursor;
   return (
     <>
-      <form
-        id="add-student"
-        className="grid gap-3"
-        noValidate
-        onChange={changed}
-        onSubmit={(e) => {
-          e.preventDefault();
-          const data = new FormData(e.currentTarget);
-          const group = data.get("group");
-          const date = data.get("date");
-          if (typeof group !== "string" || !group) return setInvalid(m.enrol_choose_class());
-          if (typeof date !== "string" || date < term.startsOn || date > term.endsOn)
-            return setInvalid(m.enrol_outside());
-          const studentId = data.get("student");
-          if (typeof studentId !== "string") {
-            setInvalid(m.enrol_pick());
-            return;
-          }
-          submit({
-            semesterId: term.id,
-            classGroupId: group,
-            effectiveFrom: date,
-            studentId,
-          });
-        }}
+      <Field label={m.enrol_find_student()} hint={list.tooShort ? m.enrol_short() : undefined}>
+        <Input
+          type="search"
+          maxLength={100}
+          placeholder={m.enrol_search()}
+          value={list.text}
+          onChange={(event) => {
+            list.type(event.target.value);
+            change("");
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            list.submit();
+          }}
+        />
+      </Field>
+      <ListState
+        query={query}
+        explain={problem}
+        empty={query.data?.items.length === 0 ? <EmptyState title={m.enrol_empty()} /> : undefined}
       >
-        <label>
-          {m.enrol_class()}
-          <select className={control} name="group" required defaultValue={selected?.id ?? ""}>
-            <option value="" disabled>
-              —
-            </option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {m.enrol_date()}
-          <Input
-            type="date"
-            name="date"
-            required
-            defaultValue={term.startsOn}
-            min={term.startsOn}
-            max={term.endsOn}
-          />
-        </label>
-      </form>
-      <Search
-        onEdit={() => {
-          search("");
-          changed();
-        }}
-        onSearch={(text) => {
-          pager.reset();
-          search(text);
-        }}
-      />
-      {q &&
-        (!students.data?.items.length || students.error ? (
-          <Message
-            error={students.error}
-            empty={!!students.data}
-            retry={() => void students.refetch()}
-          />
-        ) : (
-          <fieldset className="grid min-w-0 gap-2">
-            <legend>{m.enrol_pick()}</legend>
-            {students.data.items.map((s) => (
-              <label key={s.id} className="flex items-center gap-3 py-1 wrap-anywhere">
-                <input
-                  type="radio"
-                  form="add-student"
-                  name="student"
-                  value={s.id}
-                  onChange={changed}
-                />
-                <span>
-                  {s.fullName}
-                  <br />
-                  {numbers(s.nis, s.nisn)}
-                </span>
-              </label>
-            ))}
-          </fieldset>
-        ))}
-      {q && pager.buttons(students.data?.nextCursor)}
-      {invalid && <p role="alert">{invalid}</p>}
+        {(page) => (
+          <Field label={m.enrol_pick()} error={missing ? m.enrol_pick_one() : undefined}>
+            <ChoiceGroup value={value} onValueChange={change}>
+              {page.items.map((row) => (
+                <ChoiceItem key={row.id} value={row.id}>
+                  <span className="font-medium">{row.fullName}</span>
+                  <Tags
+                    items={[
+                      `${m.pupil_nis()} ${row.nis ?? "-"}`,
+                      row.nisn && `${m.pupil_nisn()} ${row.nisn}`,
+                    ]}
+                  />
+                </ChoiceItem>
+              ))}
+            </ChoiceGroup>
+          </Field>
+        )}
+      </ListState>
+      <Pager previous={list.previous} next={next ? () => list.next(next) : undefined} />
     </>
   );
 }

@@ -1,10 +1,12 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { Card } from "@cendekia/ui/components/card";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Popover, PopoverContent, PopoverTrigger } from "@cendekia/ui/components/popover";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { Block, Page, PageHeader } from "~/components/page/page";
 import { useActiveUnit } from "~/hooks";
@@ -90,7 +92,16 @@ function NoticeItem({
  * The popover's body for the notices' state: shapes while they load, the failure with a retry, the empty inbox only
  * once they loaded with nothing in it, and otherwise the list.
  */
-function NoticeBody({ items, now }: { items: readonly Notice[]; now: Date }) {
+function NoticeBody({
+  items,
+  now,
+  page,
+}: {
+  items: readonly Notice[];
+  now: Date;
+  /** On its own page the list runs its full length and an empty inbox sits in the middle. */
+  page?: boolean;
+}) {
   const { noticesStatus, retryNotices } = useShell();
   const { read } = useNoticeActions();
   if (noticesStatus === "pending")
@@ -121,12 +132,14 @@ function NoticeBody({ items, now }: { items: readonly Notice[]; now: Date }) {
           </Button>
         </div>
       )}
-      {items.length === 0 ? (
+      {items.length === 0 && page ? (
+        <EmptyState title={m.shell_no_notifications()} />
+      ) : items.length === 0 ? (
         <p className="px-4 py-8 text-center text-sm text-muted-foreground">
           {m.shell_no_notifications()}
         </p>
       ) : (
-        <ul className="max-h-96 overflow-y-auto p-1.5">
+        <ul className={page ? "p-1.5" : "max-h-96 overflow-y-auto p-1.5"}>
           {items.map((n) => (
             <NoticeItem
               key={n.id}
@@ -199,20 +212,27 @@ export function InboxPage() {
   const { notices, unreadCount, markNoticesRead } = useShell();
   const { writable } = useNoticeActions();
   const next = notices.at(-1)?.nextCursor;
+  const canMark = writable && unreadCount > 0;
+  const markRead = useMemo(
+    () =>
+      canMark ? (
+        <NoticeAction
+          key={unit}
+          title={m.shell_mark_read()}
+          prompt={m.notify_confirm_read()}
+          onConfirm={markNoticesRead}
+        />
+      ) : undefined,
+    [canMark, unit, markNoticesRead],
+  );
   return (
     <Page>
-      <PageHeader title={m.shell_notifications()} />
+      <PageHeader title={m.shell_notifications()} actions={markRead} />
       <Block>
-        {writable && unreadCount > 0 && (
-          <NoticeAction
-            key={unit}
-            title={m.shell_mark_read()}
-            prompt={m.notify_confirm_read()}
-            onConfirm={markNoticesRead}
-          />
-        )}
-        <NoticeBody items={notices} now={now} />
-        {unit && next && <OlderNotices key={unit + next} unit={unit} cursor={next} />}
+        <Card>
+          <NoticeBody page items={notices} now={now} />
+          {unit && next && <OlderNotices key={unit + next} unit={unit} cursor={next} />}
+        </Card>
       </Block>
     </Page>
   );
@@ -241,7 +261,7 @@ function OlderNotices({ unit, cursor }: { unit: string; cursor: string }) {
   if (page.isPending) return <Skeleton className="h-24" />;
   return (
     <>
-      <NoticeBody items={page.data} now={now} />
+      <NoticeBody page items={page.data} now={now} />
       {next && <OlderNotices unit={unit} cursor={next} />}
     </>
   );

@@ -1,10 +1,29 @@
 import type { Student } from "@cendekia/api-client/people";
 import { m } from "@cendekia/i18n/messages";
+import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardBody } from "@cendekia/ui/components/card";
+import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
+import { DetailHeader, FactGrid } from "@cendekia/ui/components/detail-header";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@cendekia/ui/components/menu";
+import { Tag } from "@cendekia/ui/components/tag";
+import { Trail, type TrailEntry } from "@cendekia/ui/components/timeline-trail";
+import {
+  ArrowCounterClockwiseIcon,
+  ArrowLeftIcon,
+  CaretDownIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  IdentificationCardIcon,
+  PencilSimpleIcon,
+} from "@phosphor-icons/react";
 import { useMutation, useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { ListState } from "~/components/directory/directory-card";
+import { Notice } from "~/components/feedback/notice";
+import { Block, Page } from "~/components/page/page";
 
 import { read } from "../hooks/student-api";
 import { classHistory, revealNik, statusHistory } from "../hooks/student-status-api";
@@ -24,7 +43,7 @@ import { GuardianDetail } from "./guardian-detail";
 import { StudentEditor } from "./student-editor";
 import { StudentGuardians } from "./student-guardians";
 import { changeTitle, StudentStatusDialog } from "./student-status-dialog";
-import { focus, Waiting } from "./waiting";
+import { focus, RecordWaiting } from "./waiting";
 
 type Props = {
   unit: string;
@@ -34,12 +53,14 @@ type Props = {
   back: () => void;
 };
 
-/** One student: identity, class history and status history. Opening it is an audited read. */
+type ClassRows = Awaited<ReturnType<typeof classHistory>>;
+type StatusRows = Awaited<ReturnType<typeof statusHistory>>;
+
+/** One student: identity, guardians, class history and status history. Opening it is an audited read. */
 export function StudentDetail({ unit, id, can, guardians, back }: Props) {
   const [guardian, viewGuardian] = useState<string>();
   const [lastGuardian, setLastGuardian] = useState<string>();
   const [open, setOpen] = useState<ChangeKind | "edit">();
-  const [saved, setSaved] = useState(false);
   const detail = useQuery({
     queryKey: ["student-detail", unit, id],
     queryFn: () => read(unit, id),
@@ -58,10 +79,10 @@ export function StudentDetail({ unit, id, can, guardians, back }: Props) {
     gcTime: 0,
   });
   const student = detail.data;
-  function close(success: boolean) {
+  function close(saved: boolean) {
     setOpen(undefined);
-    setSaved(success);
-    if (!success) return;
+    if (!saved) return;
+    toast.success(m.pupil_saved());
     void detail.refetch();
     void history.refetch();
     if (can.classes) void classes.refetch();
@@ -79,55 +100,88 @@ export function StudentDetail({ unit, id, can, guardians, back }: Props) {
       />
     );
   return (
-    <>
-      <Button
-        ref={lastGuardian ? undefined : focus}
-        variant="secondary"
-        className="justify-self-start"
-        onClick={back}
-      >
-        {m.student_back()}
-      </Button>
-      {saved && <output>{m.pupil_saved()}</output>}
-      {student ? (
-        <>
-          <Card>
-            <CardBody className="grid gap-4">
-              <div className="flex flex-wrap items-center gap-2 wrap-anywhere">
-                <h2 className="text-lg font-semibold">{student.fullName}</h2>
-                <Badge tone={student.status === "active" ? "success" : "neutral"}>
-                  {statusLabel[student.status]()}
-                </Badge>
-              </div>
-              {student.status !== "active" && (
-                <p>
-                  <strong>{m.student_view_only()}</strong> {departure(student, history.data)}
-                </p>
-              )}
-              <Actions student={student} can={can} open={setOpen} />
-              <Identity key={student.id} unit={unit} student={student} reveal={can.reveal} />
-            </CardBody>
-          </Card>
-          {guardians.read && (
-            <StudentGuardians
-              unit={unit}
-              student={student}
-              can={guardians}
-              last={lastGuardian}
-              open={viewGuardian}
-            />
-          )}
-          {can.classes && <Classes rows={classes} />}
-          <Statuses rows={history} />
-          {open === "edit" && <StudentEditor unit={unit} can={can} id={id} close={close} />}
-          {open && open !== "edit" && (
-            <StudentStatusDialog unit={unit} student={student} kind={open} close={close} />
-          )}
-        </>
-      ) : (
-        <Waiting query={detail} />
+    <Page className="wrap-anywhere">
+      <Block data-slot="page-header" className="flex flex-col items-start gap-3">
+        <Button ref={lastGuardian ? undefined : focus} variant="ghost" onClick={back}>
+          <ArrowLeftIcon aria-hidden />
+          {m.student_back()}
+        </Button>
+        {student && <StudentHeader student={student} can={can} open={setOpen} />}
+      </Block>
+      {student && student.status !== "active" && (
+        <Notice tone="warning" title={m.student_view_only()}>
+          {departure(student, history.data)}
+        </Notice>
       )}
-    </>
+      {student ? (
+        <Block className="grid items-start gap-3 @4xl:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-3 @4xl:col-span-2">
+            <Card>
+              <CardHeader icon={<IdentificationCardIcon />} title={m.pupil_section_identity()} />
+              <CardBody>
+                <Identity key={student.id} unit={unit} student={student} reveal={can.reveal} />
+              </CardBody>
+            </Card>
+            {guardians.read && (
+              <StudentGuardians
+                unit={unit}
+                student={student}
+                can={guardians}
+                last={lastGuardian}
+                open={viewGuardian}
+              />
+            )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            {can.classes && (
+              <History
+                title={m.student_classes()}
+                query={classes}
+                empty={m.student_no_class()}
+                entry={classEntry}
+              />
+            )}
+            <History
+              title={m.student_statuses()}
+              query={history}
+              empty={m.student_no_status()}
+              entry={statusEntry}
+            />
+          </div>
+        </Block>
+      ) : (
+        <RecordWaiting query={detail} explain={studentProblem} />
+      )}
+      {student && open === "edit" && <StudentEditor unit={unit} can={can} id={id} close={close} />}
+      {student && open && open !== "edit" && (
+        <StudentStatusDialog unit={unit} student={student} kind={open} close={close} />
+      )}
+    </Page>
+  );
+}
+
+function StudentHeader({
+  student,
+  can,
+  open,
+}: {
+  student: Student;
+  can: Access;
+  open: (action: ChangeKind | "edit") => void;
+}) {
+  return (
+    <DetailHeader
+      className="w-full"
+      visual={<Avatar name={student.fullName} size="xl" aria-hidden />}
+      title={student.fullName}
+      status={
+        <Badge tone={student.status === "active" ? "success" : "neutral"}>
+          {statusLabel[student.status]()}
+        </Badge>
+      }
+      facts={student.nis && <Tag>{`${m.pupil_nis()} ${student.nis}`}</Tag>}
+      actions={<Actions student={student} can={can} open={open} />}
+    />
   );
 }
 
@@ -140,51 +194,76 @@ function Actions({
   can: Access;
   open: (action: ChangeKind | "edit") => void;
 }) {
-  const active = student.status === "active";
-  const changes: ChangeKind[] = active
-    ? (["transfer", "graduate", "withdraw"] as const).filter((kind) => can[kind])
-    : can.reinstate
-      ? ["reinstate"]
-      : [];
-  const edit = active && can.edit;
-  if (!edit && !changes.length) return null;
-  return (
-    <div className="flex flex-wrap gap-2">
-      {edit && <Button onClick={() => open("edit")}>{m.pupil_edit_action()}</Button>}
-      {changes.map((kind) => (
-        <Button key={kind} variant="secondary" onClick={() => open(kind)}>
-          {changeTitle[kind]()}
+  if (student.status !== "active")
+    return (
+      can.reinstate && (
+        <Button onClick={() => open("reinstate")}>
+          <ArrowCounterClockwiseIcon aria-hidden />
+          {changeTitle.reinstate()}
         </Button>
-      ))}
-    </div>
+      )
+    );
+  const changes = (["transfer", "graduate", "withdraw"] as const).filter((kind) => can[kind]);
+  return (
+    <>
+      {changes.length > 0 && (
+        <Menu>
+          <MenuTrigger asChild>
+            <Button>
+              {m.student_change_status()}
+              <CaretDownIcon aria-hidden />
+            </Button>
+          </MenuTrigger>
+          <MenuContent align="end">
+            {changes.map((kind) => (
+              <MenuItem key={kind} onSelect={() => open(kind)}>
+                {changeTitle[kind]()}
+              </MenuItem>
+            ))}
+          </MenuContent>
+        </Menu>
+      )}
+      {can.edit && (
+        <Button
+          variant="primary"
+
+          onClick={() => open("edit")}
+        >
+          <PencilSimpleIcon aria-hidden />
+          {m.pupil_edit_action()}
+        </Button>
+      )}
+    </>
   );
 }
 
 function Identity({ unit, student, reveal }: { unit: string; student: Student; reveal: boolean }) {
-  const facts: [string, ReactNode][] = [
-    [m.pupil_nis(), student.nis],
-    [m.pupil_nisn(), student.nisn],
-    [
-      m.staff_nik(),
-      student.nikMasked && (
-        <Nik unit={unit} id={student.id} masked={student.nikMasked} reveal={reveal} />
-      ),
-    ],
-    [m.staff_gender(), student.gender === "male" ? m.staff_male() : m.staff_female()],
-    [m.pupil_birthplace(), student.birthPlace],
-    [m.pupil_birthday(), day(student.birthDate)],
-    [m.pupil_address(), student.address],
-    [m.pupil_origin(), student.originSchoolName],
-  ];
   return (
-    <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
-      {facts.map(([label, value]) => (
-        <div key={label} className="min-w-0">
-          <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd className="wrap-anywhere whitespace-pre-line">{value || "—"}</dd>
-        </div>
-      ))}
-    </dl>
+    <FactGrid
+      items={[
+        { label: m.pupil_nis(), value: student.nis || "-" },
+        { label: m.pupil_nisn(), value: student.nisn || "-" },
+        {
+          label: m.staff_gender(),
+          value: student.gender === "male" ? m.staff_male() : m.staff_female(),
+        },
+        { label: m.pupil_birthday(), value: day(student.birthDate) },
+        { label: m.pupil_birthplace(), value: student.birthPlace || "-" },
+        { label: m.pupil_origin(), value: student.originSchoolName || "-" },
+        {
+          label: m.pupil_address(),
+          value: <span className="whitespace-pre-line">{student.address || "-"}</span>,
+        },
+        {
+          label: m.staff_nik(),
+          value: student.nikMasked ? (
+            <Nik unit={unit} id={student.id} masked={student.nikMasked} reveal={reveal} />
+          ) : (
+            "-"
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -202,99 +281,92 @@ function Nik({
 }) {
   const full = useMutation({ gcTime: 0, mutationFn: () => revealNik(unit, id) });
   return (
-    <>
-      <span className="tabular-nums">{full.data ?? masked}</span>
-      {reveal && (
-        <span className="mt-1 flex flex-wrap items-center gap-2">
+    <span className="flex flex-col items-end gap-1">
+      <span className="flex flex-wrap items-center justify-end gap-2">
+        <span className="tabular">{full.data ?? masked}</span>
+        {reveal && (
           <Button
             size="sm"
-            variant="secondary"
-            disabled={full.isPending}
+
+            loading={full.isPending}
             aria-describedby="nik-logged"
             onClick={() => (full.data ? full.reset() : full.mutate())}
           >
+            {full.data ? <EyeSlashIcon aria-hidden /> : <EyeIcon aria-hidden />}
             {full.data ? m.student_hide() : m.student_show()}
           </Button>
-          <span id="nik-logged" className="text-sm text-muted-foreground">
-            {m.student_nik_logged()}
-          </span>
+        )}
+      </span>
+      {reveal && (
+        <span id="nik-logged" className="text-xs font-normal text-muted-foreground">
+          {m.student_nik_logged()}
         </span>
       )}
       {full.error && (
-        <span role="alert" className="block text-sm text-destructive-ink">
+        <span role="alert" className="text-sm font-normal text-destructive-ink">
           {studentProblem(full.error)}
         </span>
       )}
-    </>
+    </span>
   );
 }
 
-function Classes({ rows }: { rows: UseQueryResult<Awaited<ReturnType<typeof classHistory>>> }) {
-  return (
-    <History title={m.student_classes()} query={rows} empty={m.student_no_class()}>
-      {rows.data?.map((row) => (
-        <li key={row.enrolmentId + row.effectiveFrom + row.classGroupId} className="py-3">
-          <strong>{row.classGroupName}</strong>
-          <p className="text-sm text-muted-foreground">
-            {m.enrol_option({ year: row.schoolYearName, number: row.semesterNumber })}
-          </p>
-          <p className="text-sm">
-            {row.effectiveTo
-              ? m.student_range({ from: day(row.effectiveFrom), to: day(row.effectiveTo) })
-              : m.student_from({ from: day(row.effectiveFrom) })}
-            {row.endReason && " · " + placementEnd[row.endReason]()}
-          </p>
-        </li>
-      ))}
-    </History>
-  );
-}
+const classEntry = (row: ClassRows[number]): TrailEntry => ({
+  key: row.enrolmentId + row.effectiveFrom + row.classGroupId,
+  who: row.classGroupName,
+  what: m.enrol_option({ year: row.schoolYearName, number: row.semesterNumber }),
+  when: "",
+  tone: row.effectiveTo ? "default" : "success",
+  note: [
+    row.effectiveTo
+      ? m.student_range({ from: day(row.effectiveFrom), to: day(row.effectiveTo) })
+      : m.student_from({ from: day(row.effectiveFrom) }),
+    row.endReason && placementEnd[row.endReason](),
+  ]
+    .filter(Boolean)
+    .join(". "),
+});
 
-function Statuses({ rows }: { rows: UseQueryResult<Awaited<ReturnType<typeof statusHistory>>> }) {
-  return (
-    <History title={m.student_statuses()} query={rows} empty="—">
-      {rows.data?.map((row) => (
-        <li key={row.id} className="py-3 wrap-anywhere">
-          <strong>{eventLabel[row.event]()}</strong>
-          <p className="text-sm">
-            {[
-              day(row.effectiveOn),
-              row.destinationSchoolName,
-              row.withdrawalReason && reasonLabel[row.withdrawalReason](),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {row.note && <p className="text-sm text-muted-foreground">{row.note}</p>}
-        </li>
-      ))}
-    </History>
-  );
-}
+const statusEntry = (row: StatusRows[number]): TrailEntry => ({
+  key: row.id,
+  who: eventLabel[row.event](),
+  what: row.destinationSchoolName ?? "",
+  when: day(row.effectiveOn),
+  note:
+    [row.withdrawalReason && reasonLabel[row.withdrawalReason](), row.note]
+      .filter(Boolean)
+      .join(". ") || undefined,
+});
 
-function History({
+function History<T>({
   title,
   query,
   empty,
-  children,
+  entry,
 }: {
   title: string;
-  query: UseQueryResult<readonly unknown[]>;
+  query: UseQueryResult<readonly T[]>;
   empty: string;
-  children: ReactNode;
+  entry: (row: T) => TrailEntry;
 }) {
   return (
     <Card>
-      <CardBody>
-        <h2 className="font-semibold">{title}</h2>
-        {!query.data ? (
-          <Waiting query={query} />
-        ) : query.data.length ? (
-          <ol className="divide-y">{children}</ol>
-        ) : (
-          <p>{empty}</p>
+      <CardHeader title={title} />
+      <ListState
+        query={query}
+        explain={studentProblem}
+        empty={
+          query.data?.length === 0 ? (
+            <p className="px-5 pb-5 text-sm text-muted-foreground">{empty}</p>
+          ) : undefined
+        }
+      >
+        {(rows) => (
+          <CardBody>
+            <Trail entries={rows.map(entry)} />
+          </CardBody>
         )}
-      </CardBody>
+      </ListState>
     </Card>
   );
 }

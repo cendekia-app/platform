@@ -9,12 +9,29 @@ import { useScopeSelector } from "../hooks/use-class-scope";
  */
 export function ClassScopeSelect() {
   const scope = useScopeSelector();
-  return <ScopeSelect scope={scope} />;
+  return (
+    <span className="contents max-sm:hidden">
+      <ScopeSelect scope={scope} />
+    </span>
+  );
+}
+
+/** On a phone the top bar has no room for a readable choice, so it takes its own row above the page. */
+export function PhoneClassScope() {
+  const scope = useScopeSelector();
+  if (!scope.showSelector || scope.selected === null) return null;
+  return (
+    <div className="px-4 pt-3 sm:hidden">
+      <ScopeSelect scope={scope} className="w-full" />
+    </div>
+  );
 }
 
 export function ScopeSelect({
   scope,
+  className = "h-8 w-auto max-w-40 min-w-0 shrink text-sm sm:max-w-56",
 }: {
+  className?: string;
   scope: Pick<
     ReturnType<typeof useScopeSelector>,
     "kind" | "options" | "selected" | "showSelector" | "setSelected"
@@ -28,7 +45,7 @@ export function ScopeSelect({
       value={scope.selected}
       onValueChange={scope.setSelected}
       options={scope.options.map((o) => ({ value: o.value, label: o.label, hint: o.group }))}
-      className="h-8 w-auto max-w-40 min-w-0 shrink text-sm sm:max-w-56"
+      className={className}
     />
   );
 }

@@ -34,6 +34,20 @@ export function usePageAccess(route: string, permission: string) {
   };
 }
 
+/**
+ * True when the person may decide what waits in the module of `route`. The approvals page asks this instead of
+ * `useCanAct`: a principal reads the page a request came from in Pantau, or not at all, and still decides on it.
+ */
+export function useCanDecide(route: string, permission: string): boolean {
+  const { context } = useShell();
+  const found = findFeature(route);
+  if (!context || !found) return false;
+  return canAct(permission, "kelola", {
+    access: context.access,
+    state: moduleState(context.entitlements, found.section),
+  });
+}
+
 /** Read access is still available when the workspace disallows writes. */
 export function useReadPermission(permission: string) {
   const { context } = useShell();

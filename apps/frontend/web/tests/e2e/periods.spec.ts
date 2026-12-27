@@ -42,6 +42,6 @@ for (const width of [360, 1280]) {
     );
     await press("Aktifkan 2026/2027");
     await press("Ya, aktifkan");
-    await expect(page.getByRole("heading", { name: "2026/2027 · Aktif" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "2026/2027 Aktif" })).toBeVisible();
   });
 }

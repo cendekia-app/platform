@@ -608,6 +608,10 @@ components:
         lineStatus:
           $ref: "#/components/schemas/DepositLineStatus"
           description: Deposit receipts only; the line's status at issuance (FR-016).
+        currentStatus:
+          $ref: "#/components/schemas/DepositLineStatus"
+          description: >-
+            Deposit receipts only; the line's status now, so a history shows whether the treasurer counted the cash.
         pendingAmount:
           type: integer
           format: int64
@@ -678,6 +682,17 @@ components:
         reversalJournalId: { type: string, format: uuid, maxLength: 36 }
         replacementLineId: { type: string, format: uuid, maxLength: 36 }
         receiptId: { type: string, format: uuid, maxLength: 36 }
+        studentName:
+          { type: string, maxLength: 100, description: As printed on the original receipt. }
+        className:
+          { type: string, maxLength: 100, description: As printed on the original receipt. }
+        originalReceiptNumber: { type: string, maxLength: 40 }
+        requestedByName: { type: string, maxLength: 200 }
+        requestedByYou:
+          {
+            type: boolean,
+            description: "The caller asked for it, so they cannot decide it. Absent when unchecked.",
+          }
         version: { type: integer, format: int32, minimum: 1 }
     DepositCorrectionList:
       type: object
@@ -1538,3 +1553,7 @@ Given a recorded no-ban decision, when its review date passes or the unit change
 - 15 December 2026: deposits stay allowed on a `frozen` account under the close lock (FR-003, BR-005); credit
   journals carry source `finance.deposit_credit` and the lowest line ID of each batch (FR-025); one ledger lock order
   for deposits, handover credits and corrections (Ledger lock order).
+
+- 23 December 2026 (revised under Fariz's delegation, awaiting his review): a deposit correction names the student, the
+  class, the original receipt and who asked, so the principal can decide without opening other screens. Reads that name
+  a student are recorded (0009 FR-010). No rule about who may do what changed.

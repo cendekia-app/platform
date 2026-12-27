@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { clearDrafts, expireDrafts } from "~/lib/deposit-draft";
 import { reporter } from "~/lib/reporter";
 
-import { errorMessage, isClientError, isNetworkError } from "./errors";
+import { errorMessage, FormError, isClientError, isNetworkError } from "./errors";
 
 expireDrafts();
 function clearOnSignOut(error: unknown) {
@@ -19,6 +19,7 @@ export const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: clearOnSignOut }),
   mutationCache: new MutationCache({
     onError: (error) => {
+      if (error instanceof FormError) return;
       clearOnSignOut(error);
       toast.error(errorMessage(error));
       if (!isClientError(error) && !isNetworkError(error))

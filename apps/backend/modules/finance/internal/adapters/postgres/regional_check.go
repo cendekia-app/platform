@@ -38,6 +38,9 @@ func (r *SavingsRepository) RegionalClearance(ctx context.Context, unit value.ID
 		}
 		return r.clearance(ctx, tx, unit, on)
 	}
+	if tenancy.IsConsole(ctx) {
+		return r.clearance(ctx, r.Console.Or(r.pool), unit, on)
+	}
 	return r.clearance(ctx, r.pool, unit, on)
 }
 
@@ -142,13 +145,13 @@ func (r *SavingsRepository) RecordRegionalCheck(ctx context.Context, c domain.Re
 		return domain.RegionalCheck{}, err
 	}
 	var saved domain.RegionalCheck
-	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, r.Console.Or(r.pool), func(tx pgx.Tx) error {
 		if err := db.InConsoleBatch(ctx, tx, func(b *pgx.Batch) {
 			b.Queue("SELECT pg_advisory_xact_lock(hashtextextended($1::text,18))", c.UnitID.String())
 		}); err != nil {
 			return err
 		}
-		err := scanCheck(tx.QueryRow(ctx, "SELECT "+checkFields+" FROM regional_check WHERE unit_id=$1 AND submission_key=$2", c.UnitID, key), &saved)
+		err := scanCheck(tx.QueryRow(ctx, "SELECT "+checkFields+" FROM finance.regional_check WHERE unit_id=$1 AND submission_key=$2", c.UnitID, key), &saved)
 		if err == nil {
 			c.ID, c.RecordedAt = saved.ID, saved.RecordedAt
 			if !reflect.DeepEqual(saved, c) {
@@ -163,7 +166,7 @@ func (r *SavingsRepository) RecordRegionalCheck(ctx context.Context, c domain.Re
 			return err
 		}
 		c.ID = value.NewID()
-		err = scanCheck(tx.QueryRow(ctx, `INSERT INTO regional_check(id,unit_id,checked_on,review_by,authority,scope,region,outcome,sources,evidence_upload_id,recorded_by,submission_key)
+		err = scanCheck(tx.QueryRow(ctx, `INSERT INTO finance.regional_check(id,unit_id,checked_on,review_by,authority,scope,region,outcome,sources,evidence_upload_id,recorded_by,submission_key)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING `+checkFields, c.ID, c.UnitID, c.CheckedOn, c.ReviewBy, c.Authority, c.Scope, c.Region, c.Outcome, c.Sources, c.EvidenceUploadID, c.RecordedBy, key), &saved)
 		if err != nil {
 			return fmt.Errorf("insert check: %w", err)
@@ -209,8 +212,8 @@ func (r *SavingsRepository) RegionalChecks(ctx context.Context, unit value.ID, l
 		day, id = on, after
 	}
 	var out []domain.RegionalCheck
-	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
-		b.Queue("SELECT "+checkFields+` FROM regional_check WHERE unit_id=$1 AND ($2::date IS NULL OR (checked_on,id)<($2,$3))
+	err := db.InConsoleBatch(ctx, r.Console.Or(r.pool), func(b *pgx.Batch) {
+		b.Queue("SELECT "+checkFields+` FROM finance.regional_check WHERE unit_id=$1 AND ($2::date IS NULL OR (checked_on,id)<($2,$3))
  ORDER BY checked_on DESC,id DESC LIMIT $4`, unit, day, id, limit+1).Query(func(rows pgx.Rows) error {
 			var err error
 			out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[domain.RegionalCheck])

@@ -52,7 +52,7 @@ func (h *Savings) listCashDifferences(ctx context.Context, in *listCashDifferenc
 			page.NextCursor = new(rows[i-1].ID.String())
 			break
 		}
-		page.Items = append(page.Items, CashDifference{ID: d.ID, Source: d.Source, SourceID: d.SourceID, CustodyAccountID: d.Cash, HolderStaffID: d.Holder, Kind: d.Kind, Amount: d.Amount, OutstandingAmount: d.Outstanding, Status: d.Status, BusinessDate: d.On, CreatedAt: d.Created, Version: d.Version})
+		page.Items = append(page.Items, CashDifference{ID: d.ID, Source: d.Source, SourceID: d.SourceID, CustodyAccountID: d.Cash, HolderStaffID: d.Holder, HolderName: d.HolderName, Kind: d.Kind, Amount: d.Amount, OutstandingAmount: d.Outstanding, Status: d.Status, BusinessDate: d.On, CreatedAt: d.Created, Version: d.Version})
 	}
 	return &result[CashDifferencePage]{Body: page}, nil
 }

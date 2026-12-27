@@ -5,4 +5,4 @@ export type {
   Handover,
 } from "./model/class-savings-repository";
 export { depositHistoryApi } from "./hooks/deposit-history-api";
-export type { DepositHistoryRepository } from "./model/class-savings-repository";
+export type { DepositHistoryRepository } from "./model/deposit-history";

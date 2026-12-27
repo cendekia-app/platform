@@ -13,11 +13,11 @@ for (const width of [360, 1280]) {
       const dialog = page.getByRole("dialog");
       const add = button("Tambah murid");
       const save = button("Simpan");
-      const rows = page.getByRole("main").getByRole("button", { name: /^Lihat m/i });
+      const rows = page.getByRole("main").getByRole("button", { name: /^murid contoh/i });
       await expect(rows).toHaveCount(1);
       await add.press("Enter");
       await dialog.getByLabel("Nama lengkap").fill("murid contoh");
-      await dialog.getByLabel("Jenis kelamin").selectOption("female");
+      await dialog.getByRole("radio", { name: "Perempuan" }).press("Space");
       await dialog.getByLabel("Tanggal lahir").fill("2016-04-02");
       const nis = dialog.getByLabel(/^NIS\b/);
       await nis.fill("A B");
@@ -28,7 +28,9 @@ for (const width of [360, 1280]) {
       await expect(dialog.getByText(/NIS ini sudah/)).toBeVisible();
       await nis.fill("24002");
       await save.click();
-      await expect(dialog.getByText("Murid Contoh · NIS 24001 · Rombel 4A")).toBeVisible();
+      await expect(dialog.getByRole("listitem").filter({ hasText: "Murid Contoh" })).toContainText(
+        /NIS 24001.*Rombel 4A/,
+      );
       await expect(save).toBeDisabled();
       if (process.env.STUDENT_SCREENSHOTS) {
         await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
@@ -38,7 +40,7 @@ for (const width of [360, 1280]) {
         });
       }
       await dialog
-        .getByRole("checkbox", { name: "Saya sudah memeriksa, ini siswa yang berbeda" })
+        .getByRole("checkbox", { name: "Saya sudah memeriksa, ini murid yang berbeda" })
         .check();
       await save.click();
       await expect(add).toBeFocused();
@@ -46,8 +48,7 @@ for (const width of [360, 1280]) {
 
       const location = () => page.evaluate(() => [window.location.href, history.length]);
       const before = await location();
-      await page.getByRole("searchbox").fill("24001");
-      await page.getByRole("searchbox").press("Enter");
+      await page.getByRole("textbox", { name: "Nama, NIS, atau NISN" }).fill("24001");
       const edit = button("Ubah");
       await expect(rows).toHaveCount(1);
       expect(await location()).toEqual(before);
@@ -76,7 +77,7 @@ for (const width of [360, 1280]) {
       await address.fill("Jalan Baru");
       await save.click();
       await expect(edit).toBeFocused();
-      await expect(page.getByText("Data murid tersimpan.")).toBeVisible();
+      await expect(page.getByText("Data murid tersimpan.").first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       );

@@ -29,7 +29,10 @@ func Boot() (config.Config, *slog.Logger, error) {
 	if cfg.Version == "dev" {
 		cfg.Version = BuildVersion()
 	}
-	return cfg, obs.NewLogger(os.Stdout, cfg.LogLevel), nil
+	log := obs.NewLogger(os.Stdout, cfg.LogLevel)
+	// Code without an injected logger (problem.go) writes to the same place.
+	slog.SetDefault(log)
+	return cfg, log, nil
 }
 
 // RunUntilSignal starts an application built from opts with tracing for

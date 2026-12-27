@@ -820,3 +820,19 @@
     inset 0 0 0 1px rgb(255 255 255 / 0.12),
     0 6px 18px -6px color-mix(in oklab, var(--primary) 70%, transparent);
 }
+
+/*
+ * A card is as tall as what it holds. A card or panel with nothing to list yet keeps room around its one message, so
+ * the message reads as the page's answer and not as a thin strip.
+ */
+@layer base {
+  [data-slot="page"]
+    :is(
+      [data-slot="card"]:has(
+        > [data-slot="card-sheet"] > :is([data-slot="empty-state"], [data-fill])
+      ),
+      [data-slot="block"] > [data-fill]
+    ) {
+    min-height: min(22rem, 50dvh);
+  }
+}

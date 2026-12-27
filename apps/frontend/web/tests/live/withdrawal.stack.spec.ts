@@ -76,19 +76,26 @@ for (const [index, width] of [360, 1280].entries()) {
     await expect(teller.getByText(msg("withdrawal_authority_unknown"))).toBeVisible();
     await shot(teller, "06-review");
     await teller.getByRole("button", { name: msg("withdrawal_pin_hand_device") }).click();
-    const pin = teller.getByLabel(msg("withdrawal_pin_label"), { exact: true });
-    await pin.fill("000000");
-    await expect(teller.locator("[aria-invalid=true]")).toHaveCount(1);
-    await expect(teller.getByText(/Sisa percobaan:/)).toBeVisible();
+    const enterPin = (digits: string) =>
+      Array.from(digits).reduce(
+        (chain, digit) =>
+          chain.then(() => teller.getByRole("button", { name: digit, exact: true }).click()),
+        Promise.resolve(),
+      );
+    await enterPin("000000");
+    await expect(teller.locator('[data-invalid="true"]')).toHaveCount(1, { timeout: 15_000 });
+    await expect(teller.getByText(/Sisa percobaan:/)).toBeVisible({ timeout: 15_000 });
     await shot(teller, "07-wrong-pin");
 
     // Unknown outcome when the approval request never reaches the server: retry with same key succeeds.
     await teller.route("**/approve", (route) => route.abort(), { times: 1 });
-    await pin.fill(guardianPin);
-    await expect(teller.getByText(msg("withdrawal_unknown_title"))).toBeVisible();
+    await enterPin(guardianPin);
+    await expect(teller.getByText(msg("withdrawal_unknown_title"))).toBeVisible({
+      timeout: 15_000,
+    });
     await shot(teller, "08-unknown");
-    await pin.fill(guardianPin);
-    await expect(teller.getByText(msg("withdrawal_done_paid"))).toBeVisible();
+    await enterPin(guardianPin);
+    await expect(teller.getByText(msg("withdrawal_done_paid"))).toBeVisible({ timeout: 15_000 });
     await shot(teller, "09-paid");
 
     const download = teller.waitForEvent("download");
@@ -147,8 +154,8 @@ for (const [index, width] of [360, 1280].entries()) {
       },
       { times: 1 },
     );
-    await teller.getByLabel(msg("withdrawal_pin_label"), { exact: true }).fill(guardianPin);
-    await expect(teller.getByText(msg("withdrawal_done_paid"))).toBeVisible();
+    await enterPin(guardianPin);
+    await expect(teller.getByText(msg("withdrawal_done_paid"))).toBeVisible({ timeout: 15_000 });
 
     if (shotsDir && width === 1280) {
       await captureGuideMatrix(treasurer, unit, shotsDir);

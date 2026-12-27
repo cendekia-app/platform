@@ -1,14 +1,14 @@
 import { m } from "@cendekia/i18n/messages";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
-import { LockClosedIcon } from "@heroicons/react/24/outline";
+import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 
 import { OptionRow } from "~/components/common/settings-split";
 
 import { policyLabel, schoolDay, valueText } from "../model/policy-text";
 import type { PolicyChange } from "../model/settings-repository";
 
-const historyIcon = <LockClosedIcon />;
+const historyIcon = <ClockCounterClockwiseIcon aria-hidden />;
 const statuses: Record<PolicyChange["status"], { tone: BadgeTone; label: () => string }> = {
   proposed: { tone: "warning", label: m.settings_pending },
   approved: { tone: "success", label: m.policy_status_approved },
