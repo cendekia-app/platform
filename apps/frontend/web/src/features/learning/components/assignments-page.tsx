@@ -1,3 +1,4 @@
+import type { AssignmentLine } from "@cendekia/api-client/learning";
 import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -9,7 +10,7 @@ import { Tag } from "@cendekia/ui/components/tag";
 import { ClipboardTextIcon, PlusIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { parseAsString, useQueryStates } from "nuqs";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
@@ -101,7 +102,6 @@ function Assignments({
     queryFn: () => learningApi.assignments(unit, semesterId, cursor),
     enabled: semesterId !== "",
   });
-  const next = query.data?.nextCursor;
   const writes = canWrite && lessons.mine.length > 0;
   const button = writes && (
     <Button variant="primary" onClick={() => give(true)}>
@@ -125,53 +125,14 @@ function Assignments({
             <ListState
               query={query}
               explain={errorMessage}
-              empty={
-                empty ? (
-                  <EmptyState
-                    icon={<ClipboardTextIcon />}
-                    title={m.lrn_works_empty()}
-                    description={writes ? m.lrn_works_empty_hint() : m.lrn_works_empty_read()}
-                    action={button}
-                  />
-                ) : undefined
-              }
+              empty={empty ? <NoWork writes={writes} action={button} /> : undefined}
             >
               {({ items }) => (
-                <DataList
-                  columns={[
-                    { label: m.lrn_work(), main: true },
-                    { label: m.exm_class(), width: "w-20" },
-                    { label: m.exm_subject(), width: "w-36", hide: "@2xl" },
-                    { label: m.tt_teacher(), width: "w-40", hide: "@3xl" },
-                    { label: m.lrn_due_on(), width: "w-32", hide: "@xl" },
-                    { label: m.lrn_state_in(), width: "w-32", hide: "@2xl" },
-                    { label: m.exm_status(), width: "w-36" },
-                  ]}
-                  rows={items.map((line) => ({
-                    key: line.id,
-                    onClick: () => onOpen(line.id),
-                    cells: [
-                      // The class column is gone on a phone, where the same work for two classes would look alike.
-                      <span key="title" className="flex min-w-0 flex-col items-start gap-1">
-                        {line.title}
-                        <Tag className="@sm:hidden">{line.classGroupName}</Tag>
-                      </span>,
-                      line.classGroupName,
-                      lessons.subjectName(line.subjectId),
-                      line.mine ? m.exm_you() : (line.staffName ?? m.tch_gone()),
-                      formatDate(new Date(line.dueOn)),
-                      m.exm_pupils({ count: formatNumber(line.handedIn) }),
-                      <AssignmentState key="state" line={line} />,
-                    ],
-                  }))}
-                />
+                <Lines items={items} subjectName={lessons.subjectName} onOpen={onOpen} />
               )}
             </ListState>
           )}
-          <Pager
-            previous={cursors.length ? () => turn(cursors.slice(0, -1)) : undefined}
-            next={next ? () => turn([...cursors, next]) : undefined}
-          />
+          <Pages cursors={cursors} next={query.data?.nextCursor} onTurn={turn} />
         </Card>
       </Block>
       {giving && (
@@ -189,5 +150,74 @@ function Assignments({
         />
       )}
     </Page>
+  );
+}
+
+function Pages({
+  cursors,
+  next,
+  onTurn,
+}: {
+  cursors: readonly string[];
+  next: string | undefined;
+  onTurn: (cursors: readonly string[]) => void;
+}) {
+  return (
+    <Pager
+      previous={cursors.length ? () => onTurn(cursors.slice(0, -1)) : undefined}
+      next={next ? () => onTurn([...cursors, next]) : undefined}
+    />
+  );
+}
+
+function NoWork({ writes, action }: { writes: boolean; action: ReactNode }) {
+  return (
+    <EmptyState
+      icon={<ClipboardTextIcon />}
+      title={m.lrn_works_empty()}
+      description={writes ? m.lrn_works_empty_hint() : m.lrn_works_empty_read()}
+      action={action}
+    />
+  );
+}
+
+function Lines({
+  items,
+  subjectName,
+  onOpen,
+}: {
+  items: readonly AssignmentLine[];
+  subjectName: (id: string) => string;
+  onOpen: (id: string) => void;
+}) {
+  return (
+    <DataList
+      columns={[
+        { label: m.lrn_work(), main: true },
+        { label: m.exm_class(), width: "w-20" },
+        { label: m.exm_subject(), width: "w-36", hide: "@2xl" },
+        { label: m.tt_teacher(), width: "w-40", hide: "@3xl" },
+        { label: m.lrn_due_on(), width: "w-32", hide: "@xl" },
+        { label: m.lrn_state_in(), width: "w-32", hide: "@2xl" },
+        { label: m.exm_status(), width: "w-36" },
+      ]}
+      rows={items.map((line) => ({
+        key: line.id,
+        onClick: () => onOpen(line.id),
+        cells: [
+          // The class column is gone on a phone, where the same work for two classes would look alike.
+          <span key="title" className="flex min-w-0 flex-col items-start gap-1">
+            {line.title}
+            <Tag className="@sm:hidden">{line.classGroupName}</Tag>
+          </span>,
+          line.classGroupName,
+          subjectName(line.subjectId),
+          line.mine ? m.exm_you() : (line.staffName ?? m.tch_gone()),
+          formatDate(new Date(line.dueOn)),
+          m.exm_pupils({ count: formatNumber(line.handedIn) }),
+          <AssignmentState key="state" line={line} />,
+        ],
+      }))}
+    />
   );
 }

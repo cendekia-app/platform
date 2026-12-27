@@ -37,20 +37,37 @@ const invoices: Invoice[] = [
     ],
     payments: [{ amount: 1_537_500, receivedOn: "2026-10-09", bankReference: "TRF-1009" }],
   },
-].map(({ lines, payments, ...invoice }) => ({
-  ...invoice,
-  foundationId: "demo",
-  foundationName: "Yayasan Bina Bangsa",
-  agreementId: "demo",
-  reference: "PKS/2026/001",
-  planName: "Sekolah Mandiri",
-  lines: lines.map((line) => ({ kind: "usage" as const, ...line })),
-  payments: payments.map((payment) => ({
-    ...payment,
-    id: payment.bankReference,
-    recordedAt: `${payment.receivedOn}T03:00:00Z`,
-  })),
-}));
+].map(({ lines, payments, ...invoice }) =>
+  Object.assign(invoice, {
+    foundationId: "demo",
+    foundationName: "Yayasan Bina Bangsa",
+    agreementId: "demo",
+    reference: "PKS/2026/001",
+    planName: "Sekolah Mandiri",
+    lines: lines.map((line) => Object.assign({ kind: "usage" as const }, line)),
+    payments: payments.map((payment) =>
+      Object.assign(payment, {
+        id: payment.bankReference,
+        recordedAt: `${payment.receivedOn}T03:00:00Z`,
+      }),
+    ),
+  }),
+);
+
+const tariffs = (effectiveFrom: string): Wallet["tariffs"] => [
+  {
+    feature: "whatsapp",
+    current: {
+      feature: "whatsapp",
+      unitLabel: "message",
+      unitPrice: 250,
+      id: "demo",
+      effectiveFrom,
+    },
+  },
+  { feature: "sms" },
+  { feature: "ai" },
+];
 
 export function demoBilling(): BillingRepository {
   const requests = new Map<string, Wallet["requests"]>();
@@ -116,20 +133,7 @@ export function demoBilling(): BillingRepository {
           month,
           services: [{ feature: "whatsapp", quantity: 100, amount: 25000, units: [] }],
         },
-        tariffs: [
-          {
-            feature: "whatsapp",
-            current: {
-              feature: "whatsapp",
-              unitLabel: "message",
-              unitPrice: 250,
-              id: "demo",
-              effectiveFrom: startsOn,
-            },
-          },
-          { feature: "sms" },
-          { feature: "ai" },
-        ],
+        tariffs: tariffs(startsOn),
         requests: requests.get(unit) ?? [],
       };
     },

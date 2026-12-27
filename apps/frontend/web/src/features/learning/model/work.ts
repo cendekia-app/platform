@@ -68,11 +68,12 @@ export const isOpen = ({ state, score }: Draft, scored: boolean) =>
   !state || (scored && score === "" && (state === "handed_in" || state === "late"));
 
 export const toChanges = (drafts: Drafts): AssignmentWork => ({
-  items: Object.entries(drafts).map(([studentId, { state, score }]) => ({
-    studentId,
-    ...(state ? { state } : {}),
-    ...(score === "" ? {} : { score: Number(score) }),
-  })),
+  items: Object.entries(drafts).map(([studentId, { state, score }]) => {
+    const change: AssignmentWork["items"][number] = { studentId };
+    if (state) change.state = state;
+    if (score !== "") change.score = Number(score);
+    return change;
+  }),
 });
 
 export type Status = "waiting" | "scoring" | "recorded" | "changed" | "sent";

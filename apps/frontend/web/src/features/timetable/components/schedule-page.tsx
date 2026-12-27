@@ -77,19 +77,7 @@ function Schedule({
   const { items, year } = years;
   const query = useTimetable(unit, year?.id);
   const timetable = query.data;
-  const teachers = timetable ? teachersOf(timetable) : [];
-  const me = teachers.find(({ id }) => id === timetable?.staffId);
-  const view = asked.lihat ?? (me && !canSave ? "guru" : "rombel");
-  const row =
-    timetable?.classes.find(({ classGroupId }) => classGroupId === asked.rombel) ??
-    timetable?.classes[0];
-  const teacher = teachers.find(({ id }) => id === asked.guru) ?? me ?? teachers[0];
-  const sheet =
-    timetable &&
-    (view === "guru"
-      ? teacher && teacherSheet(timetable, teacher)
-      : row && classSheet(timetable, row));
-  const every = (timetable?.classes ?? []).filter(({ lessons }) => lessons.length > 0);
+  const { teachers, teacher, view, row, sheet } = shownOf(timetable, asked, canSave);
   const refresh = () => client.invalidateQueries({ queryKey: keys.timetable(unit, year?.id) });
   return (
     <Page className="wrap-anywhere">
@@ -105,36 +93,14 @@ function Schedule({
                 onChange={(tahun) => void ask({ tahun, rombel: null })}
               />
               {!editing && timetable && !!sheet?.tiles.size && (
-                <Menu>
-                  <MenuTrigger asChild>
-                    <Button>
-                      <PrinterIcon />
-                      {m.tt_print()}
-                    </Button>
-                  </MenuTrigger>
-                  <MenuContent align="end">
-                    <MenuItem onSelect={() => print([sheet])}>
-                      {m.tt_print_one({ name: sheet.name })}
-                    </MenuItem>
-                    <MenuItem
-                      disabled={!every.length}
-                      onSelect={() => print(every.map((c) => classSheet(timetable, c)))}
-                    >
-                      {m.tt_print_all({ count: formatNumber(every.length) })}
-                    </MenuItem>
-                  </MenuContent>
-                </Menu>
+                <PrintMenu timetable={timetable} sheet={sheet} onPrint={print} />
               )}
-              {canSave &&
-                view === "rombel" &&
-                !editing &&
-                !!row &&
-                !!timetable?.hours.days.length && (
-                  <Button variant="primary" onClick={() => edit(true)}>
-                    <PencilSimpleIcon />
-                    {m.tt_edit_schedule()}
-                  </Button>
-                )}
+              {canSave && !editing && view === "rombel" && hasHours(timetable) && (
+                <Button variant="primary" onClick={() => edit(true)}>
+                  <PencilSimpleIcon />
+                  {m.tt_edit_schedule()}
+                </Button>
+              )}
             </>
           )
         }
@@ -164,60 +130,15 @@ function Schedule({
                     }}
                   />
                 ) : (
-                  <Card>
-                    <Toolbar
-                      inset
-                      className="border-b"
-                      filters={
-                        <>
-                          <Segmented
-                            label={m.tt_view()}
-                            value={view}
-                            onChange={(lihat) => void ask({ lihat })}
-                            options={[
-                              { value: "rombel", label: m.tch_class() },
-                              { value: "guru", label: m.tt_teacher() },
-                            ]}
-                          />
-                          {view === "rombel" ? (
-                            <Select
-                              aria-label={m.tch_class()}
-                              className="w-36"
-                              value={row?.classGroupId ?? ""}
-                              onValueChange={(rombel) => void ask({ rombel })}
-                              options={shown.classes.map((c) => ({
-                                value: c.classGroupId,
-                                label: c.classGroupName,
-                              }))}
-                            />
-                          ) : (
-                            teacher && (
-                              <Select
-                                aria-label={m.tt_teacher()}
-                                className="w-56"
-                                value={teacher.id}
-                                onValueChange={(guru) => void ask({ guru })}
-                                options={teachers.map((t) => ({
-                                  value: t.id,
-                                  label: t.name ?? m.tch_gone(),
-                                  hint: m.tt_hours_a_week({ count: formatNumber(t.hours) }),
-                                }))}
-                              />
-                            )
-                          )}
-                        </>
-                      }
-                    />
-                    <Week
-                      timetable={shown}
-                      sheet={sheet}
-                      empty={
-                        view === "rombel" && row
-                          ? m.tt_class_empty({ name: row.classGroupName })
-                          : m.tt_no_schedule()
-                      }
-                    />
-                  </Card>
+                  <Shown
+                    timetable={shown}
+                    view={view}
+                    row={row}
+                    teacher={teacher}
+                    teachers={teachers}
+                    sheet={sheet}
+                    onAsk={(next) => void ask(next)}
+                  />
                 )
               }
             </ListState>
@@ -234,6 +155,133 @@ function Schedule({
         />
       )}
     </Page>
+  );
+}
+
+const hasHours = (timetable: Timetable | undefined) =>
+  !!timetable?.classes.length && timetable.hours.days.length > 0;
+
+type View = (typeof views)[number];
+type Asked = { lihat: View | null; rombel: string | null; guru: string | null };
+
+/** Whose week the address asks for: a teacher starts at their own, everybody else at the first class. */
+function shownOf(timetable: Timetable | undefined, asked: Asked, canSave: boolean) {
+  const teachers = timetable ? teachersOf(timetable) : [];
+  const me = teachers.find(({ id }) => id === timetable?.staffId);
+  const view = asked.lihat ?? (me && !canSave ? "guru" : "rombel");
+  const row =
+    timetable?.classes.find(({ classGroupId }) => classGroupId === asked.rombel) ??
+    timetable?.classes[0];
+  const teacher = teachers.find(({ id }) => id === asked.guru) ?? me ?? teachers[0];
+  const sheet =
+    timetable &&
+    (view === "guru"
+      ? teacher && teacherSheet(timetable, teacher)
+      : row && classSheet(timetable, row));
+  return { teachers, teacher, view, row, sheet } as const;
+}
+
+function PrintMenu({
+  timetable,
+  sheet,
+  onPrint,
+}: {
+  timetable: Timetable;
+  sheet: WeekSheet;
+  onPrint: (sheets: readonly WeekSheet[]) => void;
+}) {
+  const every = timetable.classes.filter(({ lessons }) => lessons.length > 0);
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button>
+          <PrinterIcon />
+          {m.tt_print()}
+        </Button>
+      </MenuTrigger>
+      <MenuContent align="end">
+        <MenuItem onSelect={() => onPrint([sheet])}>
+          {m.tt_print_one({ name: sheet.name })}
+        </MenuItem>
+        <MenuItem
+          disabled={!every.length}
+          onSelect={() => onPrint(every.map((c) => classSheet(timetable, c)))}
+        >
+          {m.tt_print_all({ count: formatNumber(every.length) })}
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/** One class or one teacher, and the choice between them. */
+function Shown({
+  timetable,
+  view,
+  row,
+  teacher,
+  teachers,
+  sheet,
+  onAsk: ask,
+}: {
+  timetable: Timetable;
+  onAsk: (next: Partial<Asked>) => void;
+} & ReturnType<typeof shownOf>) {
+  return (
+    <Card>
+      <Toolbar
+        inset
+        className="border-b"
+        filters={
+          <>
+            <Segmented
+              label={m.tt_view()}
+              value={view}
+              onChange={(lihat) => ask({ lihat })}
+              options={[
+                { value: "rombel", label: m.tch_class() },
+                { value: "guru", label: m.tt_teacher() },
+              ]}
+            />
+            {view === "rombel" ? (
+              <Select
+                aria-label={m.tch_class()}
+                className="w-36"
+                value={row?.classGroupId ?? ""}
+                onValueChange={(rombel) => ask({ rombel })}
+                options={timetable.classes.map((c) => ({
+                  value: c.classGroupId,
+                  label: c.classGroupName,
+                }))}
+              />
+            ) : (
+              teacher && (
+                <Select
+                  aria-label={m.tt_teacher()}
+                  className="w-56"
+                  value={teacher.id}
+                  onValueChange={(guru) => ask({ guru })}
+                  options={teachers.map((t) => ({
+                    value: t.id,
+                    label: t.name ?? m.tch_gone(),
+                    hint: m.tt_hours_a_week({ count: formatNumber(t.hours) }),
+                  }))}
+                />
+              )
+            )}
+          </>
+        }
+      />
+      <Week
+        timetable={timetable}
+        sheet={sheet}
+        empty={
+          view === "rombel" && row
+            ? m.tt_class_empty({ name: row.classGroupName })
+            : m.tt_no_schedule()
+        }
+      />
+    </Card>
   );
 }
 

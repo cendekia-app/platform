@@ -68,15 +68,10 @@ const schedule = (request: Request): PlannedMeeting[] =>
 const pupils = demoClassPupils()
   .filter(({ classGroupId }) => classGroupId === "demo-class-4a")
   .map(({ studentId, name, nis }, i): AssignmentPupil => {
-    const pupil = { studentId, name, nis };
-    if (i % 9 === 4) return { ...pupil, state: "missing", done: true };
-    if (i % 7 === 5) return { ...pupil, state: "handed_in", done: false };
-    return {
-      ...pupil,
-      state: i % 5 ? "handed_in" : "late",
-      score: 70 + ((i * 7) % 30),
-      done: true,
-    };
+    if (i % 9 === 4) return { studentId, name, nis, state: "missing", done: true };
+    if (i % 7 === 5) return { studentId, name, nis, state: "handed_in", done: false };
+    const state = i % 5 ? "handed_in" : "late";
+    return { studentId, name, nis, state, score: 70 + ((i * 7) % 30), done: true };
   });
 const missing = pupils.filter(({ state }) => state === "missing").length;
 const line: AssignmentLine = {

@@ -82,8 +82,9 @@ function Actions({ invoice, onStep }: { invoice: Invoice; onStep: (step: Step) =
   );
 }
 
+const day = (on: string) => formatDate(new Date(on));
+
 function InvoiceFacts({ invoice }: { invoice: Invoice }) {
-  const day = (on: string) => formatDate(new Date(on));
   return (
     <FactGrid
       className="@lg:grid-cols-1"

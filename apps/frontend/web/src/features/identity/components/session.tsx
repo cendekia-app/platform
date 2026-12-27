@@ -239,34 +239,33 @@ function InvitationAttempt({ retry }: { retry: () => void }) {
   );
 }
 
+type Identity = Awaited<ReturnType<Repositories["identity"]["me"]>>;
+
+/** Whose account signed in: not usable, or still owing the second step. */
+function standingOf(me: Identity | undefined) {
+  const active = !!me?.linked && me.account?.status === "active";
+  const kind = active ? me.account?.kind : undefined;
+  return {
+    active,
+    /** Guardians and students only have the family portal. */
+    family: kind === "guardian" || kind === "student",
+    challenge: !!me?.mfa.required && !me.mfa.verified,
+  };
+}
+
 function Workspace({ children }: { children: ReactNode }) {
   const { identity } = useRepositories();
   const me = useQuery({ queryKey: ["identity"], queryFn: () => identity.me(), retry: false });
-  const active = me.data?.linked && me.data.account?.status === "active";
+  const { active, family, challenge } = standingOf(me.data);
   const portal = isPortalPath(window.location.pathname);
-  const kind = active ? me.data?.account?.kind : undefined;
-  const family = kind === "guardian" || kind === "student";
   useEffect(() => {
     if (family && !portal) window.location.replace(portalHome);
   }, [family, portal]);
-  const challenge = me.data?.mfa.required && !me.data.mfa.verified;
   const clerk = useClerk();
-  if (problem(me.error) === "account-deactivated")
-    return (
-      <Frame title={m.entry_disabled()}>
-        <p>{m.entry_operator()}</p>
-        <Exit />
-      </Frame>
-    );
+  if (problem(me.error) === "account-deactivated") return <Closed title={m.entry_disabled()} />;
   if (me.isError) return <Unavailable retry={() => void me.refetch()} />;
   if (me.isPending) return <Loading />;
-  if (!active)
-    return (
-      <Frame title={me.data.linked ? m.entry_disabled() : m.entry_unlinked()}>
-        <p>{m.entry_operator()}</p>
-        <Exit />
-      </Frame>
-    );
+  if (!active) return <Closed title={me.data.linked ? m.entry_disabled() : m.entry_unlinked()} />;
   if (challenge)
     return (
       <Frame title={m.entry_verify()}>
@@ -284,6 +283,16 @@ function Loading() {
   return (
     <Frame title={m.entry_wait()}>
       <output>{m.shell_nav_loading()}</output>
+    </Frame>
+  );
+}
+
+/** Only the operator can open this account again. */
+function Closed({ title }: { title: string }) {
+  return (
+    <Frame title={title}>
+      <p>{m.entry_operator()}</p>
+      <Exit />
     </Frame>
   );
 }

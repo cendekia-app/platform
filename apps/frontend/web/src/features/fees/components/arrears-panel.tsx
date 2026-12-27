@@ -131,11 +131,9 @@ function BatchFacts({ batch }: { batch: FeeOpeningBatch }) {
           {m.fee_arrear_batch({ count: batch.rows.length })}
         </h3>
         <ul className="divide-y text-sm">
-          {batch.rows.map((row, index) => (
-            <li
-              key={`${index}-${row.legacyReference}`}
-              className="flex items-center justify-between gap-3 py-2.5"
-            >
+          {/* A row has no id, and without its name two can look the same; the list never changes order. */}
+          {Object.entries(batch.rows).map(([place, row]) => (
+            <li key={place} className="flex items-center justify-between gap-3 py-2.5">
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate font-medium">{row.studentDisplay ?? "–"}</span>
                 <span className="text-xs text-muted-foreground">

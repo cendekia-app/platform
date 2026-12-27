@@ -94,11 +94,9 @@ export const planFits = (plan: DayPlan) =>
 
 const formOf = (weekday: number, plan: DayPlan): SchoolDayForm => ({
   weekday,
-  hours: timed(plan).map(({ label, startsAt, endsAt }) => ({
-    startsAt,
-    endsAt,
-    ...(label === undefined ? {} : { label: label.trim() }),
-  })),
+  hours: timed(plan).map(({ label, startsAt, endsAt }) =>
+    label === undefined ? { startsAt, endsAt } : { startsAt, endsAt, label: label.trim() },
+  ),
 });
 
 /** The whole week with `plan` on the chosen days; a day of the edited group that was unticked has no lessons. */
