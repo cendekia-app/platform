@@ -61,7 +61,7 @@ export function TransfersPage({ unit, can }: { unit: string | null; can: Access 
         {unit && can.read ? (
           <Offers key={unit} unit={unit} can={can} />
         ) : (
-          <PageMessage>{unit ? m.pupil_denied() : m.pupil_choose()}</PageMessage>
+          <PageMessage>{unit ? m.pupil_denied() : m.sub_pick_unit()}</PageMessage>
         )}
       </Block>
     </Page>
