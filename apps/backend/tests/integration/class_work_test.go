@@ -141,9 +141,9 @@ func TestAssignment(t *testing.T) {
 	if changed["sentCurrent"] != false {
 		t.Error("a new title still counts as sent")
 	}
-	w.must(w.call(w.maths, "POST", one+"/send", send, "If-Match", `"5"`), 200)
+	w.must(w.call(w.maths, "POST", one+"/send", `{"kind":"semester","weight":1}`, "If-Match", `"5"`), 200)
 	book := w.must(w.call(w.maths, "GET", w.book(taught[0]), ""), 200)
-	if plan := rows(book, "plan"); len(plan) != 1 || plan[0]["title"] != "PR pecahan" || plan[0]["weight"] != float64(2) {
+	if plan := rows(book, "plan"); len(plan) != 1 || plan[0]["title"] != "PR pecahan" || plan[0]["kind"] != "topic" || plan[0]["weight"] != float64(2) {
 		t.Errorf("sending twice left %v", plan)
 	}
 	for _, p := range rows(book, "items") {

@@ -1451,7 +1451,7 @@ paths:
       x-scope: unit
   /assignments/{assignmentId}/send:
     post:
-      description: "Sending again updates the same assessment; remedial scores stay. Problems: learning-off, learning-no-staff-record, learning-unavailable, version-conflict, learning-incomplete, learning-unscored, gradebook-locked, report-locked, gradebook-narrative, gradebook-full."
+      description: "Sending again updates the name, topic and scores of the same assessment; its kind and weight in the grade book and remedial scores stay. Problems: learning-off, learning-no-staff-record, learning-unavailable, version-conflict, learning-incomplete, learning-unscored, gradebook-locked, report-locked, gradebook-narrative, gradebook-full."
       operationId: sendAssignmentScores
       parameters:
         - description: Assignment ID.

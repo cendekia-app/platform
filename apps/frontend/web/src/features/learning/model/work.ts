@@ -107,6 +107,8 @@ export function readScores(
   if (!table || column < 0) return undefined;
   const out: ReadScores = { drafts: {}, pupils: 0, unknown: [], invalid: 0 };
   for (const { nis, cells } of table.rows) {
+    // A pupil can be without NIS too, so an empty cell names nobody.
+    if (!nis) continue;
     const pupil = pupils.find((one) => one.nis === nis);
     const score = cells[column] ?? "";
     if (!pupil) out.unknown.push(nis);

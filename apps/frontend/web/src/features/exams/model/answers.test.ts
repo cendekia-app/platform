@@ -135,3 +135,10 @@ test("a table without NIS and question numbers brings nothing", () => {
   });
   expect(readTable("nis;1\n1001;D", items, [ayu]).drafts).toEqual({ a: { cells: { 1: "D" } } });
 });
+
+test("a row without answers or without NIS changes nobody", () => {
+  const unnumbered = { ...ayu, nis: "" };
+  const found = readTable("NIS\tNama\t1\n1002\tBudi\t\n\tAyu\tA\n", items, [unnumbered, budi]);
+  expect(found.drafts).toEqual({});
+  expect(found.unknown).toEqual([]);
+});

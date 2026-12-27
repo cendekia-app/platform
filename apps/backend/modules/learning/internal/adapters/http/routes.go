@@ -147,6 +147,6 @@ func (h Handler) assignmentContracts(c app.Contracts) {
 	}, h.saveWork)
 	app.Handle[sendInput, app.PrivateBody[AssignmentSent]](c, "unit", "learning.assignment.update", huma.Operation{
 		OperationID: "sendAssignmentScores", Method: "POST", Path: one + "/send", Summary: "Send the scores to the grade book", DefaultStatus: 200, RequestBody: body("How the assessment counts there."),
-		Description: "Sending again updates the same assessment; remedial scores stay." + always + ", version-conflict, learning-incomplete, learning-unscored, gradebook-locked, report-locked, gradebook-narrative, gradebook-full.", Errors: []int{409, 412, 428},
+		Description: "Sending again updates the name, topic and scores of the same assessment; its kind and weight in the grade book and remedial scores stay." + always + ", version-conflict, learning-incomplete, learning-unscored, gradebook-locked, report-locked, gradebook-narrative, gradebook-full.", Errors: []int{409, 412, 428},
 	}, h.send)
 }

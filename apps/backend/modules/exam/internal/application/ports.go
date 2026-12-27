@@ -46,6 +46,8 @@ type Marks struct {
 	Title, Topic, Kind         string
 	Weight                     int32
 	Scores                     map[value.ID]int32
+	// Named says the title and topic follow the source when it is sent again.
+	Named bool
 }
 
 // School is what exam asks of the modules that own people, classes, subjects and the grade book.
