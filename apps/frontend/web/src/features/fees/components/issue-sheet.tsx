@@ -23,12 +23,12 @@ import { toast } from "sonner";
 import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
+import { CheckList } from "~/components/forms/check-list";
 import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 
 import { activePlans, classGroups, issueRun, previewRun, resumeRun } from "../hooks/fees-api";
 import { currentPeriod, dayText, dueOf, periodsOf, periodText } from "../model/periods";
-import { CheckList } from "./check-list";
 
 type Choice = {
   plan: FeePlan;

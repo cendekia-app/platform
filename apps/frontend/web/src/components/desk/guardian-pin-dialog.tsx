@@ -27,10 +27,14 @@ import { deskCopy } from "./desk-copy";
 import type { DeskPort, DeskRequest, Guardian } from "./desk-request";
 import { useDeskDecision, useGuardians, type DeskState } from "./use-desk";
 
+type Port = Pick<DeskPort, "get" | "guardians" | "decide" | "demoPinHint">;
+
 type Props = {
   unit: string;
   request: DeskRequest;
-  port: DeskPort;
+  port: Port;
+  /** What the guardian confirms when the money is theirs already, so there is nothing to refuse (spec 0029). */
+  payment?: readonly (readonly [string, string])[];
   onClose: () => void;
   onDecided: (request: DeskRequest) => void;
 };
@@ -39,7 +43,7 @@ type Props = {
  * Desk approval (spec 0013 UX-002, UX-003): staff review the request, then hand the device to the guardian, who types
  * a masked 6-digit PIN on the shared 64 px keypad. A refusal needs the guardian's PIN too.
  */
-export function GuardianPinDialog({ unit, request, port, onClose, onDecided }: Props) {
+export function GuardianPinDialog({ unit, request, port, payment, onClose, onDecided }: Props) {
   const flow = usePinFlow(unit, port, request, onDecided);
   const { approve, desk, guardian, handed, locked, sending, unknown } = flow;
   const zone = useQuery(unitZoneQuery(unit));
@@ -75,11 +79,15 @@ export function GuardianPinDialog({ unit, request, port, onClose, onDecided }: P
             />
           ) : (
             <div className="flex flex-col gap-4">
-              <Summary request={request} approve={approve} />
+              {payment ? (
+                <PinSummary items={payment} />
+              ) : (
+                <Summary request={request} approve={approve} />
+              )}
               {!handed && <GuardianPicker flow={flow} />}
               {handed && unknown && (
                 <Unknown
-                  body={deskCopy(request.kind).unknown()}
+                  body={payment ? m.payout_unknown_body() : deskCopy(request.kind).unknown()}
                   onCheck={() => void flow.check()}
                 />
               )}
@@ -100,18 +108,13 @@ export function GuardianPinDialog({ unit, request, port, onClose, onDecided }: P
             </div>
           )}
         </DialogBody>
-        <Footer flow={flow} onClose={onClose} />
+        <Footer flow={flow} mayDecline={!payment} onClose={onClose} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function usePinFlow(
-  unit: string,
-  port: DeskPort,
-  request: DeskRequest,
-  onDecided: Props["onDecided"],
-) {
+function usePinFlow(unit: string, port: Port, request: DeskRequest, onDecided: Props["onDecided"]) {
   const guardians = useGuardians(unit, request.studentId, port);
   const desk = useDeskDecision(unit, port);
   const [chosen, setChosen] = useState("");
@@ -331,7 +334,15 @@ function Unknown({ body, onCheck }: { body: string; onCheck: () => void }) {
   );
 }
 
-function Footer({ flow, onClose }: { flow: Flow; onClose: () => void }) {
+function Footer({
+  flow,
+  mayDecline,
+  onClose,
+}: {
+  flow: Flow;
+  mayDecline: boolean;
+  onClose: () => void;
+}) {
   if (flow.locked) {
     return (
       <DialogFooter>
@@ -361,9 +372,15 @@ function Footer({ flow, onClose }: { flow: Flow; onClose: () => void }) {
       <Button variant="ghost" className="pointer-coarse:min-h-11" onClick={onClose}>
         {m.withdrawal_form_cancel()}
       </Button>
-      <Button variant="danger" className="pointer-coarse:min-h-11" onClick={() => flow.hand(false)}>
-        {m.withdrawal_pin_decline()}
-      </Button>
+      {mayDecline && (
+        <Button
+          variant="danger"
+          className="pointer-coarse:min-h-11"
+          onClick={() => flow.hand(false)}
+        >
+          {m.withdrawal_pin_decline()}
+        </Button>
+      )}
       <Button
         variant="primary"
         className="sm:ml-auto pointer-coarse:min-h-11"

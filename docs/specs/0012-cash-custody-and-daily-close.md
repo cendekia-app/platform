@@ -59,7 +59,7 @@ Custody accounts
 Handover with a blind count
 
 - FR-005: When a homeroom teacher or teller (for their own custody account) or a treasurer (for any staff custody account) creates a handover, the system shall, in one transaction, first lock the holder's custody ledger account row (the row lock a deposit takes before it posts, 0011 FR-012), then record the holder's custody balance as the handover's expected amount, attach the holder's `pending` deposit lines that are in no handover yet (0001 F5), set the handover to `open` and publish `finance.handover_submitted` (was 0001/R5). Each statement after the lock reads committed data, so the balance and the lines come from one point in time: a deposit that commits before the lock is in both, and one that commits after waits and joins the next handover. Approving a correction of a `pending` line (0001 Correction states) takes the same custody lock before it locks the line, so the two never wait on each other in opposite order.
-- FR-006: If the custody balance is zero, or the account already has a handover in `open` or `disputed`, then the system shall refuse the new handover with `nothing-to-hand-over` or `handover-already-open`.
+- FR-006: If the custody balance is zero and no deposit of the holder waits to be credited, or the account already has a handover in `open` or `disputed`, then the system shall refuse the new handover with `nothing-to-hand-over` or `handover-already-open`.
 - FR-007: While a handover is `open`, the system shall omit `expectedAmount`, `differenceAmount` and `counts` from every response that contains the handover, for every role (was 0001/R5). For a disputed handover, omit the same fields for each eligible recounter until that person submits a recount or the recount window closes. The initial count does not qualify.
 - FR-008: When a treasurer submits a count for an `open` handover and the counted amount equals the expected amount, the system shall post a journal moving the expected amount from the holder's custody account to the safe, credit the handover's pending lines to the students (0001 FR-025), set the handover to `closed`, and return it with the expected amount (was 0001/R5).
   - A late first count uses the handover business date for the transfer and credits if that date remains open. Otherwise post both on the current open date and record the original business date in both journal memos. A separate discrepancy resolution uses its current open posting date. A closed student account blocks new pending credits with HTTP 422; a frozen account still receives them (0001 BR-005). The transaction rolls back in full. A correction may restore a reduced amount up to the original deposit line amount, never above it.
@@ -1319,6 +1319,10 @@ recorded in the release notes for the threshold decision (no pass or fail until 
   another treasurer or the principal counts them; a unit with one treasurer and no counter keeps them `pending`.
 
 ## Changes
+
+- 24 December 2026: FR-006 lets a holder without cash hand over when deposits still wait to be credited, and FR-008
+  credits every line even when the holder paid a withdrawal or a payout from that cash (0013, 0029). Before this a teller
+  who had paid a guardian could not hand over the rest, and the pupils' deposits stayed uncredited.
 
 - 2026-12-05: first draft from 0001/R4–R6 and ROADMAP EP-14.
 

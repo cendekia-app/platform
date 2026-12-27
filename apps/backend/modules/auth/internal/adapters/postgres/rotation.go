@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -121,7 +120,7 @@ func (r Invitations) issue(ctx context.Context, tx pgx.Tx, key string, i *domain
 }
 
 func (r Invitations) ticket(ctx context.Context, email, token string) (application.ClerkInvitation, error) {
-	link := strings.TrimRight(r.WebOrigin, "/") + "/undangan?token=" + url.QueryEscape(token)
+	link := application.InvitationLink(r.WebOrigin, token)
 	ticket, err := r.Identity.CreateInvitation(ctx, email, link, 7)
 	if errors.Is(err, application.ErrEmailExists) {
 		return application.ClerkInvitation{URL: link}, nil

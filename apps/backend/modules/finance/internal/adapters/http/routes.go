@@ -57,6 +57,7 @@ type Savings struct {
 	Fees            *application.FeeAccess
 	Reports         application.Reports
 	Requests        application.Requests
+	Payouts         application.Payouts
 	Names           NameDirectory
 	cardLimits      cardWindow
 	Reconciliations ReconciliationStore
@@ -98,6 +99,7 @@ func (h *Savings) RegisterContracts(c app.Contracts) {
 	h.registerCardContracts(c)
 	h.registerReportContracts(c)
 	h.registerDebitContracts(c)
+	h.registerPayoutContracts(c)
 	h.registerCustodyContracts(c)
 	h.registerDepositContracts(c)
 }

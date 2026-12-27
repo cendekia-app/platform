@@ -16,3 +16,11 @@ it("removes invitation credentials before navigation and keeps one retry key per
   ).toBeNull();
   expect(replace).toHaveBeenCalledTimes(2);
 });
+
+it("accepts a private token fragment following a provider ticket and drops both", () => {
+  const replace = vi.fn<(path: string) => void>();
+  const token = "b".repeat(43);
+  const url = new URL("https://example.invalid/undangan?__clerk_ticket=example#token=" + token);
+  expect(takeInvitation(url, replace)).toMatchObject({ token, ticket: "example" });
+  expect(replace).toHaveBeenCalledWith("/invitations");
+});

@@ -11,7 +11,6 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
-	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
@@ -59,14 +58,9 @@ func (s CashStore) Withdraw(ctx context.Context, a domain.CashActor, c applicati
 			}
 			class = &group
 		}
-		var source value.ID
-		err = x.QueryRow(ctx, `SELECT id FROM ledger_account WHERE id=$1 AND kind='custody_cash' AND status='open'
- AND (($2 AND holder_kind='safe') OR (holder_kind='staff' AND holder_id=$3 AND $4)) FOR SHARE`, c.PaidFromAccountID, a.Treasurer, a.Staff, a.Teller).Scan(&source)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return d, application.ErrSource
-		}
+		source, err := x.payingCash(ctx, c.PaidFromAccountID)
 		if err != nil {
-			return d, requestFailure("withdrawal source", err)
+			return d, err
 		}
 		now := s.Repo.clock.Now()
 		expiry := x.day.AddDays(1).MidnightUTC().Add(-7 * time.Hour)
@@ -102,17 +96,7 @@ func (s CashStore) DecideDebit(ctx context.Context, a domain.CashActor, c applic
 		if err = validateDeskRequest(d, c, a, s.Repo.clock.Now()); err != nil {
 			return d, err
 		}
-		if s.People == nil {
-			return d, domain.ErrUnavailable
-		}
-		authority, _, _, err := s.People.GuardianAuthority(ctx, d.StudentID, c.GuardianID, value.Today(s.Repo.clock))
-		if errors.Is(err, people.ErrNotFound) || err == nil && authority == (value.ID{}) {
-			return d, application.ErrGuardian
-		}
-		if err != nil {
-			return d, err
-		}
-		if err = s.People.VerifyGuardianPINFor(ctx, c.GuardianID, pin, people.Purpose("finance."+c.Kind)); err != nil {
+		if err = x.confirmGuardian(ctx, d.StudentID, c.GuardianID, pin, "finance."+c.Kind); err != nil {
 			return d, err
 		}
 		return x.commitDecision(ctx, c, d)
@@ -127,17 +111,8 @@ func (s CashStore) DecideDebit(ctx context.Context, a domain.CashActor, c applic
 
 // The failed decision has rolled back. Never include credentials in this independent audit.
 func (s CashStore) pinFailure(ctx context.Context, a domain.CashActor, c application.DeskCommand, cause error) error {
-	var outcome string
-	var locked *people.ErrPINLocked
-	var wrong *people.ErrPINIncorrect
-	switch {
-	case errors.As(cause, &wrong):
-		outcome = "incorrect"
-	case errors.As(cause, &locked), errors.Is(cause, people.ErrPINRateLimited):
-		outcome = "locked"
-	case errors.Is(cause, people.ErrPINNotSet):
-		outcome = "not_set"
-	default:
+	outcome := pinOutcome(cause)
+	if outcome == "" {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)

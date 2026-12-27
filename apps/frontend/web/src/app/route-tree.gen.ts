@@ -68,6 +68,7 @@ import { Route as SavingsClosingRouteImport } from "./routes/savings/closing";
 import { Route as SavingsCustodyRouteImport } from "./routes/savings/custody";
 import { Route as SavingsDeductionsRouteImport } from "./routes/savings/deductions";
 import { Route as SavingsHandoversRouteImport } from "./routes/savings/handovers";
+import { Route as SavingsPayoutsRouteImport } from "./routes/savings/payouts";
 import { Route as SavingsPurposePaymentsRouteImport } from "./routes/savings/purpose-payments";
 import { Route as SavingsPurposesRouteImport } from "./routes/savings/purposes";
 import { Route as SavingsTasksRouteImport } from "./routes/savings/tasks";
@@ -380,6 +381,11 @@ const SavingsHandoversRoute = SavingsHandoversRouteImport.update({
   path: "/savings/handovers",
   getParentRoute: () => rootRouteImport,
 } as any);
+const SavingsPayoutsRoute = SavingsPayoutsRouteImport.update({
+  id: "/savings/payouts",
+  path: "/savings/payouts",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const SavingsPurposePaymentsRoute = SavingsPurposePaymentsRouteImport.update({
   id: "/savings/purpose-payments",
   path: "/savings/purpose-payments",
@@ -506,6 +512,7 @@ export interface FileRoutesByFullPath {
   "/savings/custody": typeof SavingsCustodyRoute;
   "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/payouts": typeof SavingsPayoutsRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/tasks": typeof SavingsTasksRoute;
@@ -580,6 +587,7 @@ export interface FileRoutesByTo {
   "/savings/custody": typeof SavingsCustodyRoute;
   "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/payouts": typeof SavingsPayoutsRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/tasks": typeof SavingsTasksRoute;
@@ -655,6 +663,7 @@ export interface FileRoutesById {
   "/savings/custody": typeof SavingsCustodyRoute;
   "/savings/deductions": typeof SavingsDeductionsRoute;
   "/savings/handovers": typeof SavingsHandoversRoute;
+  "/savings/payouts": typeof SavingsPayoutsRoute;
   "/savings/purpose-payments": typeof SavingsPurposePaymentsRoute;
   "/savings/purposes": typeof SavingsPurposesRoute;
   "/savings/tasks": typeof SavingsTasksRoute;
@@ -731,6 +740,7 @@ export interface FileRouteTypes {
     | "/savings/custody"
     | "/savings/deductions"
     | "/savings/handovers"
+    | "/savings/payouts"
     | "/savings/purpose-payments"
     | "/savings/purposes"
     | "/savings/tasks"
@@ -805,6 +815,7 @@ export interface FileRouteTypes {
     | "/savings/custody"
     | "/savings/deductions"
     | "/savings/handovers"
+    | "/savings/payouts"
     | "/savings/purpose-payments"
     | "/savings/purposes"
     | "/savings/tasks"
@@ -879,6 +890,7 @@ export interface FileRouteTypes {
     | "/savings/custody"
     | "/savings/deductions"
     | "/savings/handovers"
+    | "/savings/payouts"
     | "/savings/purpose-payments"
     | "/savings/purposes"
     | "/savings/tasks"
@@ -954,6 +966,7 @@ export interface RootRouteChildren {
   SavingsCustodyRoute: typeof SavingsCustodyRoute;
   SavingsDeductionsRoute: typeof SavingsDeductionsRoute;
   SavingsHandoversRoute: typeof SavingsHandoversRoute;
+  SavingsPayoutsRoute: typeof SavingsPayoutsRoute;
   SavingsPurposePaymentsRoute: typeof SavingsPurposePaymentsRoute;
   SavingsPurposesRoute: typeof SavingsPurposesRoute;
   SavingsTasksRoute: typeof SavingsTasksRoute;
@@ -1384,6 +1397,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SavingsHandoversRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/savings/payouts": {
+      id: "/savings/payouts";
+      path: "/savings/payouts";
+      fullPath: "/savings/payouts";
+      preLoaderRoute: typeof SavingsPayoutsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/savings/purpose-payments": {
       id: "/savings/purpose-payments";
       path: "/savings/purpose-payments";
@@ -1538,6 +1558,7 @@ const rootRouteChildren: RootRouteChildren = {
   SavingsCustodyRoute: SavingsCustodyRoute,
   SavingsDeductionsRoute: SavingsDeductionsRoute,
   SavingsHandoversRoute: SavingsHandoversRoute,
+  SavingsPayoutsRoute: SavingsPayoutsRoute,
   SavingsPurposePaymentsRoute: SavingsPurposePaymentsRoute,
   SavingsPurposesRoute: SavingsPurposesRoute,
   SavingsTasksRoute: SavingsTasksRoute,

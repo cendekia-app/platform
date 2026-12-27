@@ -168,7 +168,12 @@ func (s Requests) Scope(ctx context.Context, permission string) (access.Filter, 
 	if s.Roles == nil || s.Clock == nil || s.Store == nil {
 		return access.Filter{}, domain.ErrUnavailable
 	}
-	f, err := s.Roles.Filter(ctx, "finance."+permission, value.Today(s.Clock))
+	return readScope(ctx, s.Roles, s.Clock, permission)
+}
+
+// readScope is what the caller may read with permission; reading nothing is forbidden.
+func readScope(ctx context.Context, roles access.Service, clock value.Clock, permission string) (access.Filter, error) {
+	f, err := roles.Filter(ctx, "finance."+permission, value.Today(clock))
 	if errors.Is(err, access.ErrForbidden) {
 		return f, domain.ErrForbidden
 	}

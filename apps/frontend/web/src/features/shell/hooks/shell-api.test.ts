@@ -152,3 +152,38 @@ const row = (id: string) => ({
   foundationName: "Foundation",
   roles: ["foundation_board"],
 });
+
+it("uses the teller's actual grants to show deposits and omit day closing", async () => {
+  access.mockResolvedValueOnce({
+    status: 200,
+    data: {
+      unitId: "school",
+      roles: ["teller"],
+      readOnly: false,
+      permissions: [{ key: "finance.deposit.create", relation: "all" }],
+    },
+  });
+  entitlements.mockResolvedValueOnce({
+    status: 200,
+    data: {
+      items: [
+        { module: "core", state: "active" },
+        { module: "finance", state: "active" },
+        { module: "attendance", state: "not_active" },
+      ],
+    },
+  });
+  const context = await shellApi.getContext("school");
+  const routes = navigationFor(context).flatMap((system) =>
+    system.groups.flatMap((group) => group.items.map((item) => item.route)),
+  );
+  expect(access).toHaveBeenCalledWith({ headers: { "X-Unit-ID": "school" } });
+  expect(routes).toContain("/finance/savings");
+  expect(routes).not.toContain("/savings/closing");
+  expect(
+    canAct("finance.day_close.lock", "kelola", { access: context.access, state: "active" }),
+  ).toBe(false);
+  expect(
+    canAct("finance.deposit.create", "kelola", { access: context.access, state: "active" }),
+  ).toBe(true);
+});

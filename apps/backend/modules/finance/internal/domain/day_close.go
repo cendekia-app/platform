@@ -97,6 +97,9 @@ func CloseKind(source string, inflow bool) (string, error) {
 	if source == "finance.payout" && !inflow {
 		return "purpose_payment_out", nil
 	}
+	if source == "finance.savings_payout" && !inflow {
+		return "payout_out", nil
+	}
 	return "", fmt.Errorf("%w: %s", ErrUnmappedSource, source)
 }
 

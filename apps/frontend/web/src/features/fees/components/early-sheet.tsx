@@ -12,11 +12,11 @@ import { toast } from "sonner";
 import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { PersonPicker, type Found } from "~/components/directory/person-picker";
+import { CheckList } from "~/components/forms/check-list";
 import { FormSheet } from "~/components/forms/form-sheet";
 
 import { activePlans, findStudents, issueEarly } from "../hooks/fees-api";
 import { amountOf, periodsOf, periodText } from "../model/periods";
-import { CheckList } from "./check-list";
 
 const splits = ({ kind, schedule }: FeePlan) => kind === "spp" || Boolean(schedule.installments);
 function later(plan: FeePlan, today: string) {

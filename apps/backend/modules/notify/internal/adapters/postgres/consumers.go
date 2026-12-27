@@ -38,6 +38,7 @@ var routes = map[string]route{
 	access.OperatorExpiryRefused:           {template: a.WorkStatus},
 	"finance.handover_submitted":           {a.VerificationPending, "finance.handover.count", "holders", "", ""},
 	"finance.withdrawal_requested":         {a.ApprovalRequested, "finance.withdrawal.approve", "holders", "Penarikan", ""},
+	"finance.payout_requested":             {a.ApprovalRequested, "finance.payout_batch.approve", "holders", "Pembagian tabungan", ""},
 	"finance.deposit_correction_requested": {a.ApprovalRequested, "finance.correction.approve", "holders", "Koreksi setoran", ""},
 	"finance.purpose_proposed":             {a.ApprovalRequested, "finance.purpose.approve", "holders", "Keperluan", ""},
 	"finance.deduction_requested":          {a.ApprovalRequested, "finance.deduction.approve", "holders", "Potongan", ""},

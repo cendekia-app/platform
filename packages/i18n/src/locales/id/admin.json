@@ -1044,5 +1044,8 @@
   "console_fee_rule_opening_check": "Tunggakan dari pembukuan lama boleh dimasukkan",
   "console_fee_rule_dates": "Tanggal berakhir lebih awal dari tanggal mulai.",
   "console_fee_rule_needs_relief": "Biaya wajib hanya boleh ditagih bila skema keringanan disetujui.",
-  "console_fee_rule_needs_custody": "Tunggakan lama hanya boleh dimasukkan bila pemisahan kas disetujui."
+  "console_fee_rule_needs_custody": "Tunggakan lama hanya boleh dimasukkan bila pemisahan kas disetujui.",
+  "audit_thing_finance_payout": "pembayaran tabungan",
+  "audit_thing_finance_payout_batch": "pembagian tabungan",
+  "audit_verb_pay": "Membayarkan"
 }
