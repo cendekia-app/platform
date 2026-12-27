@@ -180,6 +180,16 @@ for (const { width, name, homeroom, teacher } of journeys) {
         path: `${process.env.CDK_LIVE_SHOTS}/rapor-${name}.pdf`,
         preferCSSPageSize: true,
       });
+
+    // The office finds the same card again on the student's own page.
+    const child = school().students[name]![0]!.name;
+    await operator.goto(`/people-data/students?unit=${unit}`);
+    await main(operator).getByRole("textbox").first().fill(child);
+    await row(operator, child).click();
+    await button(operator, "Buka rapor").click();
+    await expect(form.getByRole("article")).toContainText(child);
+    await expect(form.getByText(/Revisi 1, terbit/)).toBeVisible();
+    await shot(operator, width, "14-halaman-murid");
     for (const page of [operator, subject, own, principal]) await page.context().close();
   });
 }
