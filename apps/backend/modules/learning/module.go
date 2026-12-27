@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
@@ -55,7 +56,8 @@ func newService(in storage, owners sources, clock value.Clock) *application.Serv
 	if in.Pool == nil {
 		return nil
 	}
-	return &application.Service{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: school{sources: owners, clock: clock, audit: in.Audit}}
+	desk := school{sources: owners, clock: clock, audit: in.Audit}
+	return &application.Service{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit, SendMarks: desk.send}, School: desk}
 }
 
 // sources are the modules that own the facts. Each is optional, so the contract builds without them.
@@ -185,8 +187,8 @@ var refusals = map[error]error{
 	grading.ErrUnavailable: domain.ErrUnavailable,
 }
 
-func (s school) Send(ctx context.Context, m application.Marks) (int, error) {
-	taken, err := s.Books.Receive(ctx, grading.Incoming(m))
+func (s school) send(ctx context.Context, tx pgx.Tx, m application.Marks) (int, error) {
+	taken, err := s.Books.ReceiveIn(ctx, tx, grading.Incoming(m))
 	if err == nil {
 		return taken, nil
 	}

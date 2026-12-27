@@ -46,6 +46,7 @@ CREATE TABLE assignment (
     given_on       date NOT NULL,
     due_on         date NOT NULL CHECK (due_on >= given_on),
     scored         boolean NOT NULL,
+    recorded       boolean NOT NULL DEFAULT false,
     submission_key text NOT NULL,
     created_at     timestamptz NOT NULL,
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
@@ -87,7 +88,7 @@ GRANT USAGE ON SCHEMA learning TO cendekia_app;
 GRANT SELECT, INSERT ON plan, meeting, assignment, submission TO cendekia_app;
 GRANT UPDATE (subject_id, grade, title, meetings, goals, steps, assessment, materials, shared, archived, version) ON plan TO cendekia_app;
 GRANT UPDATE (plan_id), DELETE ON meeting TO cendekia_app;
-GRANT UPDATE (title, topic, instructions, given_on, due_on, scored, version, sent_version, sent_at), DELETE ON assignment TO cendekia_app;
+GRANT UPDATE (title, topic, instructions, given_on, due_on, scored, recorded, version, sent_version, sent_at), DELETE ON assignment TO cendekia_app;
 GRANT UPDATE (state, score), DELETE ON submission TO cendekia_app;
 
 -- +goose Down

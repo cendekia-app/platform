@@ -12,10 +12,10 @@ import (
 	d "github.com/cendekia-app/platform/apps/backend/modules/learning/internal/domain"
 )
 
-const assignmentColumns = "g.id,g.teaching_id,g.class_group_id,g.semester_id,g.title,g.topic,g.instructions,g.given_on,g.due_on,g.scored,g.created_at,g.version,g.sent_version,g.sent_at"
+const assignmentColumns = "g.id,g.teaching_id,g.class_group_id,g.semester_id,g.title,g.topic,g.instructions,g.given_on,g.due_on,g.scored,g.recorded,g.created_at,g.version,g.sent_version,g.sent_at"
 
 func into(g *d.Assignment) []any {
-	return []any{&g.ID, &g.Teaching, &g.Class, &g.Semester, &g.Title, &g.Topic, &g.Instructions, &g.GivenOn, &g.DueOn, &g.Scored, &g.CreatedAt, &g.Version, &g.SentVersion, &g.SentAt}
+	return []any{&g.ID, &g.Teaching, &g.Class, &g.Semester, &g.Title, &g.Topic, &g.Instructions, &g.GivenOn, &g.DueOn, &g.Scored, &g.Recorded, &g.CreatedAt, &g.Version, &g.SentVersion, &g.SentAt}
 }
 
 const progressColumns = assignmentColumns + `,(count(*) FILTER (WHERE w.state IN ('handed_in','late')))::int,(count(*) FILTER (WHERE w.state='missing'))::int,
@@ -68,8 +68,8 @@ func (s session) AddAssignments(ctx context.Context, rows []d.Assignment, key st
 }
 
 func (s session) SaveAssignment(ctx context.Context, g *d.Assignment) error {
-	return db.Doing("save assignment", s.tx.QueryRow(ctx, `UPDATE learning.assignment SET title=$2,topic=$3,instructions=$4,given_on=$5,due_on=$6,scored=$7,sent_version=$8,sent_at=$9,version=version+1
- WHERE unit_id=tenancy.current_unit() AND id=$1 RETURNING version`, g.ID, g.Title, g.Topic, g.Instructions, g.GivenOn, g.DueOn, g.Scored, g.SentVersion, g.SentAt).Scan(&g.Version))
+	return db.Doing("save assignment", s.tx.QueryRow(ctx, `UPDATE learning.assignment SET title=$2,topic=$3,instructions=$4,given_on=$5,due_on=$6,scored=$7,sent_version=$8,sent_at=$9,recorded=$10,version=version+1
+ WHERE unit_id=tenancy.current_unit() AND id=$1 RETURNING version`, g.ID, g.Title, g.Topic, g.Instructions, g.GivenOn, g.DueOn, g.Scored, g.SentVersion, g.SentAt, g.Recorded).Scan(&g.Version))
 }
 
 func (s session) RemoveAssignment(ctx context.Context, id value.ID) error {

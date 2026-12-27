@@ -30,7 +30,7 @@ type MessageStore interface {
 	// something is new to reader.
 	Messages(ctx context.Context, c d.Conversation, reader string, at time.Time, after *Position, limit int) ([]d.Message, bool, error)
 	// Send starts the conversation when needed. The bool tells that an earlier attempt with the same key already wrote it.
-	Send(ctx context.Context, c d.Conversation, m d.Message, key string) (d.Message, bool, error)
+	Send(ctx context.Context, c d.Conversation, m d.Message, request d.Submission) (d.Message, bool, error)
 	// Seen marks what reached reader up to until as read. It never moves back, nor past at.
 	Seen(ctx context.Context, c d.Conversation, reader string, until, at time.Time) error
 }
@@ -42,13 +42,4 @@ func messagePage(rows []d.Message, limit int) ([]d.Message, *Position) {
 	rows = rows[:limit]
 	last := rows[limit-1]
 	return rows, &Position{At: last.ReachesAt, ID: last.ID}
-}
-
-// send writes m, or returns what the same key wrote before.
-func send(ctx context.Context, store MessageStore, c d.Conversation, m d.Message, key string) (d.Message, bool, error) {
-	saved, again, err := store.Send(ctx, c, m, key)
-	if err == nil && again && saved.Body != m.Body {
-		return d.Message{}, false, d.ErrKeyReused
-	}
-	return saved, again, err
 }
