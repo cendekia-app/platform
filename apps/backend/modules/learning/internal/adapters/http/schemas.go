@@ -94,6 +94,7 @@ type AssignmentLine struct {
 	Missing        int32      `json:"missing" minimum:"0" maximum:"500" doc:"Pupils recorded as not having handed it in."`
 	Unscored       int32      `json:"unscored" minimum:"0" maximum:"500" doc:"Work that came in and still needs a score."`
 	SentAt         *time.Time `json:"sentAt,omitempty" format:"date-time" maxLength:"35" doc:"When the scores last went to the grade book."`
+	Recorded       bool       `json:"recorded" doc:"Work was recorded at least once, so the assignment can no longer be discarded."`
 	SentCurrent    bool       `json:"sentCurrent" doc:"Nothing changed since the scores were sent."`
 	Version        int32      `json:"version" minimum:"1" maximum:"2147483647"`
 }
@@ -170,7 +171,7 @@ func assignment(f AssignmentText) domain.Assignment {
 func lineBody(l application.AssignmentLine, by names) AssignmentLine {
 	return AssignmentLine{ID: l.ID, AssignmentText: AssignmentText{Title: l.Title, Topic: l.Topic, Instructions: l.Instructions, GivenOn: l.GivenOn, DueOn: l.DueOn, Scored: l.Scored},
 		SemesterID: l.Semester, SubjectID: l.Subject, ClassGroupName: l.ClassName, StaffName: by.of(l.Staff), Mine: l.Mine, HandedIn: l.HandedIn, Missing: l.Missing, Unscored: l.Unscored,
-		SentAt: l.SentAt, SentCurrent: l.SentVersion != nil && *l.SentVersion == l.Version, Version: l.Version}
+		SentAt: l.SentAt, Recorded: l.Recorded, SentCurrent: l.SentVersion != nil && *l.SentVersion == l.Version, Version: l.Version}
 }
 
 func sheetBody(s application.AssignmentSheet, by names) Assignment {

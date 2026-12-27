@@ -87,6 +87,7 @@ describe("where an assignment stands", () => {
     handedIn: 0,
     missing: 0,
     unscored: 0,
+    recorded: false,
     sentCurrent: false,
     version: 1,
   };
