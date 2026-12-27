@@ -237,7 +237,7 @@ const planOf = (plan: IntakePlan) => ({
   gradeLevelName: grades.find(({ id }) => id === plan.gradeLevelId)?.name ?? grades[0]!.name,
 });
 
-function written(wave: Wave, form: ApplicationForm) {
+function written(intake: Wave, form: ApplicationForm) {
   return {
     name: form.child.name,
     birthDate: form.child.birthDate,
@@ -247,26 +247,26 @@ function written(wave: Wave, form: ApplicationForm) {
     documentsSeen: form.documentsSeen.length,
     score: form.score,
     ready:
-      form.documentsSeen.length === wave.documents.length &&
-      (wave.order !== "score" || form.score !== undefined),
+      form.documentsSeen.length === intake.documents.length &&
+      (intake.order !== "score" || form.score !== undefined),
   };
 }
 
-function propose(state: State, wave: Intake, plan: SelectionPlan) {
+function propose(state: State, intake: Intake, plan: SelectionPlan) {
   const ready = state.rows.filter(
-    (row) => row.intakeId === wave.id && row.status === "registered" && row.ready,
+    (row) => row.intakeId === intake.id && row.status === "registered" && row.ready,
   );
   const rank = (row: ApplicationRow) =>
-    wave.order === "score"
+    intake.order === "score"
       ? -(row.score ?? 0)
-      : wave.order === "age"
+      : intake.order === "age"
         ? Date.parse(row.birthDate ?? "")
         : row.number;
   const placed = (row: ApplicationRow) => plan.tieOrder?.indexOf(row.id) ?? 0;
   const ordered = ready.toSorted(
     (a, b) => rank(a) - rank(b) || placed(a) - placed(b) || a.number - b.number,
   );
-  const seats = Math.max(0, wave.freeSeats - wave.counts.reserve);
+  const seats = Math.max(0, intake.freeSeats - intake.counts.reserve);
   const last = ordered[seats - 1];
   const next = ordered[seats];
   if (last && next && rank(last) === rank(next) && !plan.tieOrder?.length) {
@@ -275,22 +275,23 @@ function propose(state: State, wave: Intake, plan: SelectionPlan) {
       errors: tied.map((row) => ({ location: "body.tieOrder", message: String(row.number) })),
     });
   }
-  state.selections.set(wave.id, {
-    id: `${wave.id}-selection-${wave.version}`,
+  state.selections.set(intake.id, {
+    id: `${intake.id}-selection-${intake.version}`,
     status: "waiting",
     offerUntil: plan.offerUntil,
     proposed: operator(now()),
-    reserves: wave.counts.reserve,
-    rows: ordered.map((row, index) => ({
-      ...row,
-      place: index + 1,
-      result: index < seats ? "offered" : "reserve",
-    })),
+    reserves: intake.counts.reserve,
+    rows: ordered.map((row, index) =>
+      Object.assign({}, row, {
+        place: index + 1,
+        result: index < seats ? ("offered" as const) : ("reserve" as const),
+      }),
+    ),
     stale: false,
     ...(plan.tieReason ? { tieReason: plan.tieReason } : {}),
     version: 1,
   });
-  return answer(changeWave(state, wave.id));
+  return answer(changeWave(state, intake.id));
 }
 
 function decide(state: State, id: string, approve: boolean, reason?: string) {

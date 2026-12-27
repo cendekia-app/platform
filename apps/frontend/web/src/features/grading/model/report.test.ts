@@ -36,9 +36,10 @@ test("the register fills in only who is still empty, and keeps the note", () => 
   ]);
 });
 
+const at = (status: "draft" | "submitted" | "published", subjectsHandedIn: number) =>
+  stepStates({ status, subjects: 2, subjectsHandedIn });
+
 test("whose turn it is follows the subjects and the status", () => {
-  const at = (status: "draft" | "submitted" | "published", subjectsHandedIn: number) =>
-    stepStates({ status, subjects: 2, subjectsHandedIn });
   expect(at("draft", 1)).toEqual(["now", "next", "next"]);
   expect(at("draft", 2)).toEqual(["done", "now", "next"]);
   expect(at("submitted", 2)).toEqual(["done", "done", "now"]);

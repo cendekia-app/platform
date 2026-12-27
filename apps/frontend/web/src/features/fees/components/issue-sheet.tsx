@@ -177,31 +177,16 @@ export function IssueSheet({
               {m.fee_run_resume()}
             </Button>
           ) : checked ? (
-            <>
-              <Button
-                variant="ghost"
-                disabled={busy}
-                onClick={() => {
-                  issue.changed();
-                  setChecked(undefined);
-                }}
-              >
-                {m.fee_run_back()}
-              </Button>
-              <Button
-                className="sm:ml-auto"
-                variant="primary"
-                disabled={!checked.preview.totalEligibleCount && !checked.preview.openRun}
-                loading={issue.busy}
-                onClick={() => issue.run(checked)}
-              >
-                {checked.preview.totalEligibleCount
-                  ? m.fee_run_submit({ count: checked.preview.totalEligibleCount })
-                  : checked.preview.openRun
-                    ? m.fee_run_close()
-                    : m.fee_run_submit({ count: 0 })}
-              </Button>
-            </>
+            <Confirm
+              preview={checked.preview}
+              busy={busy}
+              issuing={issue.busy}
+              onBack={() => {
+                issue.changed();
+                setChecked(undefined);
+              }}
+              onIssue={() => issue.run(checked)}
+            />
           ) : (
             <>
               <Button variant="ghost" disabled={busy} onClick={onClose}>
@@ -221,6 +206,42 @@ export function IssueSheet({
         </SheetFooter>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Issues what was reviewed, or goes back to choose again. */
+function Confirm({
+  preview,
+  busy,
+  issuing,
+  onBack,
+  onIssue,
+}: {
+  preview: Checked["preview"];
+  busy: boolean;
+  issuing: boolean;
+  onBack: () => void;
+  onIssue: () => void;
+}) {
+  return (
+    <>
+      <Button variant="ghost" disabled={busy} onClick={onBack}>
+        {m.fee_run_back()}
+      </Button>
+      <Button
+        className="sm:ml-auto"
+        variant="primary"
+        disabled={!preview.totalEligibleCount && !preview.openRun}
+        loading={issuing}
+        onClick={onIssue}
+      >
+        {preview.totalEligibleCount
+          ? m.fee_run_submit({ count: preview.totalEligibleCount })
+          : preview.openRun
+            ? m.fee_run_close()
+            : m.fee_run_submit({ count: 0 })}
+      </Button>
+    </>
   );
 }
 

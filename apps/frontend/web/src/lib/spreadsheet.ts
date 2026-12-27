@@ -67,15 +67,13 @@ export async function readTable(file: File): Promise<Cell[][]> {
   book.worksheets[0]?.eachRow({ includeEmpty: true }, (row, at) => {
     const cells: Cell[] = [];
     row.eachCell({ includeEmpty: true }, (cell, column) => {
-      const value = cell.type === FORMULA ? cell.result : cell.value;
+      const value = cell.formula ? cell.result : cell.value;
       cells[column - 1] = typeof value === "number" || value instanceof Date ? value : cell.text;
     });
     rows[at - 1] = Array.from(cells, (cell) => cell ?? "");
   });
   return Array.from(rows, (row) => row ?? []);
 }
-/** ExcelJS's number for a formula cell; its enum would load the library with the page. */
-const FORMULA = 6;
 
 /** Excel on Indonesian Windows writes semicolons, because the comma is the decimal mark. */
 export function fromCsv(text: string): string[][] {

@@ -72,13 +72,10 @@ it("names what could not be read and still shows the rest", async () => {
 });
 
 it("says that nothing waits only after every topic was read", async () => {
-  let finish = () => {};
-  const slow = new Promise<{ items: unknown[] }>((resolve) => {
-    finish = () => resolve({ items: [] });
-  });
-  show([topic("Pembagian", async () => ({ items: [] })), topic("Mutasi", () => slow)]);
+  const slow = Promise.withResolvers<{ items: unknown[] }>();
+  show([topic("Pembagian", async () => ({ items: [] })), topic("Mutasi", () => slow.promise)]);
   expect(await screen.findByText("siap")).toBeVisible();
   expect(screen.queryByText("kosong")).toBeNull();
-  finish();
+  slow.resolve({ items: [] });
   expect(await screen.findByText("kosong")).toBeVisible();
 });
