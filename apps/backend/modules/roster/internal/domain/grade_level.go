@@ -42,6 +42,9 @@ var defaultGrades = map[string][]string{
 	"mdt_ula":    gradeRange(1, 4),
 	"mdt_wustha": gradeRange(1, 2),
 	"mdt_ulya":   gradeRange(1, 2),
+	// Paket A, B and C. A course provider has groups in place of grades.
+	"pkbm": gradeRange(1, 12),
+	"lkp":  nil,
 }
 
 func gradeRange(from, to int) []string {

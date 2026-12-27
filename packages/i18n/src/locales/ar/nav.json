@@ -286,5 +286,9 @@
   "nav_wellbeing": "الرفاه",
   "nav_wellness": "الصحة",
   "nav_withdrawals": "السحوبات",
-  "nav_work": "العمل"
+  "nav_work": "العمل",
+  "nav_course": "الدورات",
+  "nav_course_cohorts": "المجموعات الدراسية",
+  "nav_course_programmes": "البرامج",
+  "nav_course_sessions": "الجلسات"
 }

@@ -95,6 +95,8 @@ const LEVEL_DIGIT: Record<UnitScenario["level"], number> = {
   mdt_ula: 5,
   mdt_wustha: 5,
   mdt_ulya: 5,
+  pkbm: 6,
+  lkp: 6,
   office: 5,
 };
 

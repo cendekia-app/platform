@@ -287,5 +287,9 @@
   "nav_wellbeing": "Wellbeing",
   "nav_wellness": "Health",
   "nav_withdrawals": "Withdrawals",
-  "nav_work": "Work"
+  "nav_work": "Work",
+  "nav_course": "Courses",
+  "nav_course_cohorts": "Learning Groups",
+  "nav_course_programmes": "Programmes",
+  "nav_course_sessions": "Sessions"
 }

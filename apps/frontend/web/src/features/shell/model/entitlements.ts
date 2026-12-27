@@ -15,6 +15,7 @@ type ModuleKey =
   | "communication"
   | "consolidation"
   | "coop"
+  | "course"
   | "exam"
   | "finance"
   | "grading"

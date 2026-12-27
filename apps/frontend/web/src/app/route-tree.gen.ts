@@ -61,6 +61,9 @@ import { Route as ConfigurationNumberingRouteImport } from "./routes/configurati
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as ConfigurationSubscriptionRouteImport } from "./routes/configuration/subscription";
 import { Route as CounselingCasesRouteImport } from "./routes/counseling/cases";
+import { Route as CourseCohortsRouteImport } from "./routes/course/cohorts";
+import { Route as CourseProgrammesRouteImport } from "./routes/course/programmes";
+import { Route as CourseSessionsRouteImport } from "./routes/course/sessions";
 import { Route as CurriculumJournalRouteImport } from "./routes/curriculum/journal";
 import { Route as CurriculumScheduleRouteImport } from "./routes/curriculum/schedule";
 import { Route as DataQualityExportsRouteImport } from "./routes/data-quality/exports";
@@ -406,6 +409,21 @@ const ConfigurationSubscriptionRoute =
 const CounselingCasesRoute = CounselingCasesRouteImport.update({
   id: "/counseling/cases",
   path: "/counseling/cases",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CourseCohortsRoute = CourseCohortsRouteImport.update({
+  id: "/course/cohorts",
+  path: "/course/cohorts",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CourseProgrammesRoute = CourseProgrammesRouteImport.update({
+  id: "/course/programmes",
+  path: "/course/programmes",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CourseSessionsRoute = CourseSessionsRouteImport.update({
+  id: "/course/sessions",
+  path: "/course/sessions",
   getParentRoute: () => rootRouteImport,
 } as any);
 const CurriculumJournalRoute = CurriculumJournalRouteImport.update({
@@ -880,6 +898,9 @@ export interface FileRoutesByFullPath {
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
   "/counseling/cases": typeof CounselingCasesRoute;
+  "/course/cohorts": typeof CourseCohortsRoute;
+  "/course/programmes": typeof CourseProgrammesRoute;
+  "/course/sessions": typeof CourseSessionsRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/exports": typeof DataQualityExportsRoute;
@@ -1016,6 +1037,9 @@ export interface FileRoutesByTo {
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
   "/counseling/cases": typeof CounselingCasesRoute;
+  "/course/cohorts": typeof CourseCohortsRoute;
+  "/course/programmes": typeof CourseProgrammesRoute;
+  "/course/sessions": typeof CourseSessionsRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/exports": typeof DataQualityExportsRoute;
@@ -1153,6 +1177,9 @@ export interface FileRoutesById {
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
   "/counseling/cases": typeof CounselingCasesRoute;
+  "/course/cohorts": typeof CourseCohortsRoute;
+  "/course/programmes": typeof CourseProgrammesRoute;
+  "/course/sessions": typeof CourseSessionsRoute;
   "/curriculum/journal": typeof CurriculumJournalRoute;
   "/curriculum/schedule": typeof CurriculumScheduleRoute;
   "/data-quality/exports": typeof DataQualityExportsRoute;
@@ -1291,6 +1318,9 @@ export interface FileRouteTypes {
     | "/configuration/policies"
     | "/configuration/subscription"
     | "/counseling/cases"
+    | "/course/cohorts"
+    | "/course/programmes"
+    | "/course/sessions"
     | "/curriculum/journal"
     | "/curriculum/schedule"
     | "/data-quality/exports"
@@ -1427,6 +1457,9 @@ export interface FileRouteTypes {
     | "/configuration/policies"
     | "/configuration/subscription"
     | "/counseling/cases"
+    | "/course/cohorts"
+    | "/course/programmes"
+    | "/course/sessions"
     | "/curriculum/journal"
     | "/curriculum/schedule"
     | "/data-quality/exports"
@@ -1563,6 +1596,9 @@ export interface FileRouteTypes {
     | "/configuration/policies"
     | "/configuration/subscription"
     | "/counseling/cases"
+    | "/course/cohorts"
+    | "/course/programmes"
+    | "/course/sessions"
     | "/curriculum/journal"
     | "/curriculum/schedule"
     | "/data-quality/exports"
@@ -1700,6 +1736,9 @@ export interface RootRouteChildren {
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   ConfigurationSubscriptionRoute: typeof ConfigurationSubscriptionRoute;
   CounselingCasesRoute: typeof CounselingCasesRoute;
+  CourseCohortsRoute: typeof CourseCohortsRoute;
+  CourseProgrammesRoute: typeof CourseProgrammesRoute;
+  CourseSessionsRoute: typeof CourseSessionsRoute;
   CurriculumJournalRoute: typeof CurriculumJournalRoute;
   CurriculumScheduleRoute: typeof CurriculumScheduleRoute;
   DataQualityExportsRoute: typeof DataQualityExportsRoute;
@@ -2148,6 +2187,27 @@ declare module "@tanstack/react-router" {
       path: "/counseling/cases";
       fullPath: "/counseling/cases";
       preLoaderRoute: typeof CounselingCasesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/course/cohorts": {
+      id: "/course/cohorts";
+      path: "/course/cohorts";
+      fullPath: "/course/cohorts";
+      preLoaderRoute: typeof CourseCohortsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/course/programmes": {
+      id: "/course/programmes";
+      path: "/course/programmes";
+      fullPath: "/course/programmes";
+      preLoaderRoute: typeof CourseProgrammesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/course/sessions": {
+      id: "/course/sessions";
+      path: "/course/sessions";
+      fullPath: "/course/sessions";
+      preLoaderRoute: typeof CourseSessionsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/curriculum/journal": {
@@ -2780,6 +2840,9 @@ const rootRouteChildren: RootRouteChildren = {
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   ConfigurationSubscriptionRoute: ConfigurationSubscriptionRoute,
   CounselingCasesRoute: CounselingCasesRoute,
+  CourseCohortsRoute: CourseCohortsRoute,
+  CourseProgrammesRoute: CourseProgrammesRoute,
+  CourseSessionsRoute: CourseSessionsRoute,
   CurriculumJournalRoute: CurriculumJournalRoute,
   CurriculumScheduleRoute: CurriculumScheduleRoute,
   DataQualityExportsRoute: DataQualityExportsRoute,

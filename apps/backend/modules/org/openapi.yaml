@@ -150,6 +150,8 @@ components:
             - mdt_ula
             - mdt_wustha
             - mdt_ulya
+            - pkbm
+            - lkp
             - office
           type: string
         name:
@@ -806,6 +808,8 @@ components:
             - mdt_ula
             - mdt_wustha
             - mdt_ulya
+            - pkbm
+            - lkp
             - office
           type: string
         label:
@@ -929,6 +933,8 @@ components:
             - mdt_ula
             - mdt_wustha
             - mdt_ulya
+            - pkbm
+            - lkp
             - office
           type: string
         name:

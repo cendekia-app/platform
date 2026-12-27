@@ -5,9 +5,10 @@ package domain
 const Office = "office"
 
 // Levels are the unit levels: TK to SMA with their madrasah equivalents,
-// pesantren, the three levels of madrasah diniyah takmiliyah (0062), and the
+// pesantren, the three levels of madrasah diniyah takmiliyah (0062), the
+// learning centre and course provider of non-formal education (0065), and the
 // office. The unit table's level CHECK constraint lists the same values.
-var Levels = []string{"tk", "ra", "sd", "mi", "smp", "mts", "sma", "ma", "smk", "pesantren", "mdt_ula", "mdt_wustha", "mdt_ulya", "office"}
+var Levels = []string{"tk", "ra", "sd", "mi", "smp", "mts", "sma", "ma", "smk", "pesantren", "mdt_ula", "mdt_wustha", "mdt_ulya", "pkbm", "lkp", "office"}
 
 // LevelInfo is what a client needs to show a level.
 type LevelInfo struct {
@@ -32,5 +33,7 @@ var LevelInfos = []LevelInfo{
 	{"mdt_ula", "MDT Ula", "kemenag"},
 	{"mdt_wustha", "MDT Wustha", "kemenag"},
 	{"mdt_ulya", "MDT Ulya", "kemenag"},
+	{"pkbm", "PKBM", "kemendikdasmen"},
+	{"lkp", "LKP", "kemendikdasmen"},
 	{"office", "Kantor yayasan", "none"},
 }

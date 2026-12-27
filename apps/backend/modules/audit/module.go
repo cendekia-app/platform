@@ -172,6 +172,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	tahfizhFields(fields)
 	boardingFields(fields)
 	fields["inclusive.support_teacher.update"] = []string{"teachers"}
+	courseFields(fields)
 	communicationFields(fields)
 	peopleFields(fields)
 	rosterFields(fields)
@@ -309,6 +310,21 @@ func tahfizhFields(fields map[string][]string) {
 	fields["tahfizh.deposit.create"] = []string{"kind"}
 	fields["tahfizh.exam.create"] = []string{"passed"}
 	fields["tahfizh.goal.update"] = []string{"juz"}
+}
+
+// courseFields keeps kinds, days and counts; names, reasons and scores stay out of the trail.
+func courseFields(fields map[string][]string) {
+	for _, op := range []string{"create", "update"} {
+		fields["course.programme."+op] = []string{"kind", "materials", "pass", "share", "archived"}
+		fields["course.cohort."+op] = []string{"programme", "starts"}
+	}
+	fields["course.accreditation.update"] = []string{"until"}
+	fields["course.learner.create"] = []string{"cohort", "joined"}
+	fields["course.learner.end"] = []string{"left"}
+	fields["course.session.create"] = []string{"sessions", "first"}
+	fields["course.attendance.update"] = []string{"learners"}
+	fields["course.score.update"] = []string{"materials"}
+	fields["course.certificate.create"] = []string{"kind"}
 }
 
 // boardingFields keeps counts, kinds and who goes along; names, reasons and health data stay out of the trail.

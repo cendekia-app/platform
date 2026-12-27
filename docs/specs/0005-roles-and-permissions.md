@@ -698,6 +698,15 @@ These grants activate only with the requesting release and its feature and scope
 | `inclusive.plan.read` | Release v0.6.0, for 0064 | — | — | — | own | own | — | — | — | Special support teachers only; a guardian for their own child (0064) |
 | `inclusive.plan.update` | Release v0.6.0, for 0064 | — | — | — | own | own | — | — | — | Special support teachers only |
 | `inclusive.plan.approve` | Release v0.6.0, for 0064 | — | — | — | — | — | — | — | — | Guardian role only: own child (0064) |
+| `course.programme.update` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
+| `course.accreditation.update` | Release v1.0.0, for 0065 | — | — | — | — | — | Y | — | — | |
+| `course.cohort.read` | Release v1.0.0, for 0065 | Y | — | — | own | own | Y | — | — | Groups in which they have a session |
+| `course.cohort.update` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
+| `course.attendance.update` | Release v1.0.0, for 0065 | Y | — | — | own | own | — | — | — | Sessions they teach |
+| `course.score.update` | Release v1.0.0, for 0065 | Y | — | — | own | own | — | — | — | Groups in which they have a session |
+| `course.certificate.create` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
+| `course.certificate.cancel` | Release v1.0.0, for 0065 | — | — | — | — | — | Y | — | — | |
+| `course.progress.read` | Release v1.0.0, for 0065 | — | — | — | — | — | — | — | — | Guardian and student roles only: own child or oneself (0065) |
 
 ## Contract
 
