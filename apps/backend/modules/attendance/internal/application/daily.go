@@ -56,6 +56,8 @@ type Session interface {
 	Append(context.Context, Entry) error
 	// Leaves returns the notices about these pupils that end on or after from, newest first, without cancelled ones.
 	Leaves(ctx context.Context, students []value.ID, from value.Date) ([]d.Leave, error)
+	// LeavesOn returns the newest active notice for each pupil on day.
+	LeavesOn(ctx context.Context, students []value.ID, day value.Date) ([]d.Leave, error)
 }
 type Store interface {
 	Within(context.Context, bool, func(Session) error) error
