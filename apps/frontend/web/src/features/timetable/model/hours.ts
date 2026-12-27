@@ -1,21 +1,11 @@
 import type { LessonHours, SchoolDay, SchoolDayForm } from "@cendekia/api-client/academic";
 import { m } from "@cendekia/i18n/messages";
 
+import { dayName } from "~/lib/week";
+
 /** One part of a school day: a lesson, or a break with a name. */
 export type Part = { key: string; label?: string; minutes: number };
 export type DayPlan = { start: string; parts: Part[] };
-
-const names = [
-  m.policy_day_1,
-  m.policy_day_2,
-  m.policy_day_3,
-  m.policy_day_4,
-  m.policy_day_5,
-  m.policy_day_6,
-  m.policy_day_7,
-];
-export const weekdays = [1, 2, 3, 4, 5, 6, 7] as const;
-export const dayName = (weekday: number) => names[weekday - 1]?.() ?? "";
 
 export const toMinutes = (time: string) => {
   const [hour = 0, minute = 0] = time.split(":").map(Number);

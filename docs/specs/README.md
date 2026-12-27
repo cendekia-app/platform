@@ -48,5 +48,6 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0039   | [Online admissions for families](0039-online-admissions.md)                                    | v0.4.0         | EP-30                      | Adopted  |
 | 0040   | [Question bank and exams on paper](0040-question-bank-and-paper-exams.md)                      | v0.7.0         | EP-45, EP-40               | Adopted  |
 | 0041   | [Lesson plans, materials and assignments](0041-lesson-plans-and-assignments.md)                | v0.7.0         | EP-46                      | Adopted  |
+| 0042   | [Student affairs](0042-student-affairs.md)                                                     | v0.7.0         | EP-47                      | Adopted  |
 | 0050   | [School data copy](0050-school-data-copy.md)                                                   | v0.3.0         | EP-34                      | Adopted  |
 | 0051   | [Subscription invoices](0051-subscription-invoices.md)                                         | v0.3.0         | EP-25                      | Adopted  |

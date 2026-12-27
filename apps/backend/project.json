@@ -103,6 +103,7 @@
         "go",
         "{workspaceRoot}/.golangci.yml",
         "{projectRoot}/**/openapi.yaml",
+        "{workspaceRoot}/tools/openapi/ignore.yaml",
         "{workspaceRoot}/tools/openapi/ruleset.yaml"
       ],
       "options": {
@@ -110,7 +111,7 @@
         "commands": [
           "golangci-lint run --allow-parallel-runners ./...",
           "cd ../../tools/modcheck && go run . ../../apps/backend",
-          "cd ../../tools/openapi && go tool vacuum lint -r ruleset.yaml -d ../../apps/backend/modules/*/openapi.yaml"
+          "cd ../../tools/openapi && go tool vacuum lint -r ruleset.yaml --ignore-file ignore.yaml -d ../../apps/backend/modules/*/openapi.yaml"
         ],
         "parallel": false
       }

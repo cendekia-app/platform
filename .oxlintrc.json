@@ -81,6 +81,7 @@
     "react-perf/jsx-no-new-function-as-prop": "off",
     "react-perf/jsx-no-new-object-as-prop": "off",
     "react-perf/jsx-no-new-array-as-prop": "off",
+    "react-perf/jsx-no-jsx-as-prop": "off",
     "import/no-unassigned-import": "off",
     "import/no-named-as-default": "off",
     "import/namespace": "off",
@@ -114,6 +115,7 @@
       "files": ["**/*.{test,spec}.{ts,tsx}", "**/tests/**"],
       "rules": {
         "max-lines-per-function": "off",
+        "no-await-in-loop": "off",
         "typescript/no-floating-promises": "off"
       }
     },
