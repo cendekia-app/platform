@@ -114,6 +114,17 @@ for (const [width, group, name, teacher, nik] of [
     await expect(page.getByText("PIN belum dibuat")).toBeVisible();
     await shot("rincian-wali");
 
+    // The office sees the family card, so the mother may decide for her child.
+    await expect(page.getByText("Kewenangan belum diperiksa")).toBeVisible();
+    await press(page, `Periksa kewenangan ${name}`);
+    await dialog.getByRole("radio", { name: "Kartu keluarga (KK)" }).click();
+    await dialog.getByRole("checkbox").click();
+    await shot("periksa-kewenangan");
+    await press(dialog, "Simpan pemeriksaan");
+    await expect(page.getByText("Kewenangan sudah diperiksa")).toBeVisible();
+    await expect(page.getByText(/Kartu keluarga \(KK\), diperiksa/)).toBeVisible();
+    await shot("kewenangan-diperiksa");
+
     // Into the class, then to another one.
     await open("/people-data/enrolments");
     await expect(page.getByRole("button", { name: /Rombel:/ }).first()).toBeVisible();
@@ -135,6 +146,10 @@ for (const [width, group, name, teacher, nik] of [
     await open("/people-data/guardians");
     await expect(page.getByRole("button", { name: /PIN:/ }).first()).toBeVisible();
     await shot("wali");
+    await page.getByRole("tab", { name: "Belum diperiksa" }).click();
+    await expect(page.getByText("Semua wali sudah diperiksa")).toBeVisible();
+    await page.getByRole("tab", { name: "Semua" }).click();
+    await expect(page.getByRole("button", { name: /PIN:/ }).first()).toBeVisible();
     await open("/data-quality/transfers");
     await expect(page.getByText("Tidak ada mutasi dengan status ini.")).toBeVisible();
     await shot("mutasi");

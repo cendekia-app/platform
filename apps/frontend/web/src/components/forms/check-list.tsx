@@ -46,7 +46,7 @@ export function CheckList({
                   )
                 }
               />
-              <span className="min-w-0 truncate">{option.label}</span>
+              <span className="min-w-0 wrap-break-word">{option.label}</span>
             </label>
           );
         })}

@@ -30,12 +30,12 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0021   | [Exit export](0021-exit-export.md)                                                             | v0.3.0         | EP-34                      | Draft    |
 | 0022   | [Attendance](0022-attendance.md)                                                               | v0.4.0         | EP-28                      | Draft    |
 | 0023   | [Communication](0023-communication.md)                                                         | v0.4.0         | EP-29                      | Draft    |
-| 0024   | [Admissions (SPMB)](0024-admissions-spmb.md)                                                   | v0.4.0         | EP-30                      | Draft    |
+| 0024   | [Admissions (SPMB)](0024-admissions-spmb.md)                                                   | v0.4.0         | EP-30                      | Adopted  |
 | 0025   | [Mobile app](0025-mobile-app.md)                                                               | v0.4.0         | EP-31                      | Draft    |
 | 0026   | [Digital cards](0026-digital-cards.md)                                                         | v0.4.0         | EP-32                      | Draft    |
 | 0027   | [Search and task inbox](0027-search-and-task-inbox.md)                                         | v0.4.0         | EP-33                      | Draft    |
-| 0028   | [Year rollover](0028-year-rollover.md)                                                         | v0.5.0         | EP-35                      | Draft    |
-| 0029   | [Savings payout](0029-savings-payout.md)                                                       | v0.5.0         | EP-36                      | Draft    |
+| 0028   | [Year rollover](0028-year-rollover.md)                                                         | v0.5.0         | EP-35                      | Adopted  |
+| 0029   | [Savings payout](0029-savings-payout.md)                                                       | v0.5.0         | EP-36                      | Adopted  |
 | 0030   | [Scale to 1,000 students and Help centre](0030-scale-and-help-centre.md)                       | v0.5.0         | EP-37, EP-23               | Draft    |
 | 0031   | [Web design system and app shell](0031-web-design-system-and-app-shell.md)                     | v0.1.0         | EP-73                      | Approved |
 | 0032   | [Plans and prepaid credits](0032-plans-and-prepaid-credits.md)                                 | v0.2.0         | EP-75                      | Approved |

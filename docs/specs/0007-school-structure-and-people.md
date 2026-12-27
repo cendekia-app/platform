@@ -153,6 +153,7 @@ audit log.
 - FR-045: When a user reads a guardian, the system shall return links only to students of the request's unit.
 
 - FR-072: When an operator verifies a guardian’s legal authority for a child through the existing link edit, the system shall append an authority version for that child’s unit link with authority basis, restricted evidence reference, verifier, check time and validity dates. The system shall refuse an evidence reference outside the current unit, a future check time, or an end date on or before the start. When the operator revokes or replaces authority or ends the link, the system shall stop relying on the previous version at once. Authority is unverified by default, including on imported and transferred links. A primary contact, a relationship label and a valid PIN provide no proof of authority.
+- FR-073: When the operator has seen the original document, the system shall accept its kind (`birth_certificate`, `family_card` or `court_order`) and the day it was seen in place of an evidence reference, and register the evidence in the same transaction. The system shall refuse a day in the future, and shall refuse `legal_guardianship` without a `court_order`. It shall store no copy, number or other detail of the document. Authorised operators see the kind, the check time and the last day on the link, and can list the guardians whose authority over an active student is missing, expired or revoked.
 
 ### Guardian PIN (people)
 
@@ -318,7 +319,7 @@ Base path `/api/v1/people`.
 
 Orders (all end with `id`): students, guardians, staff `nameKey`; status history `effectiveOn` desc, `createdAt`
 desc; incoming transfers `createdAt` desc; student guardians `isPrimary` desc, `startedAt`. Filters:
-`listStudents?q&status` (default `active`); `listIncomingTransfers?status` (default `pending`); `listGuardians?q`;
+`listStudents?q&status` (default `active`); `listIncomingTransfers?status` (default `pending`); `listGuardians?q&authority` (`unverified` needs `people.guardian_link.update`);
 `listStudentGuardians?includeEnded`; `listStaff?q&position&includeEnded`. `matchGuardians` and `matchStaff` are
 POST so identifiers stay out of URLs; both are rate-limited (`rate-limited`, NFR-003). Reads of a non-active
 student keep working.
@@ -785,11 +786,14 @@ components:
     GuardianAuthority:
       type: object
       additionalProperties: false
-      required: [basis, evidenceRef, validFrom]
+      required: [basis, validFrom]
+      description: Either evidenceRef, or document with seenOn (FR-073).
       properties:
         basis: { type: string, enum: [parental_authority, legal_guardianship] }
         evidenceRef:
           { type: string, format: uuid, description: Restricted reference to unit-held evidence. }
+        document: { type: string, enum: [birth_certificate, family_card, court_order] }
+        seenOn: { $ref: "#/components/schemas/Date" }
         validFrom: { $ref: "#/components/schemas/Date" }
         validUntil: { $ref: "#/components/schemas/Date", description: Exclusive end date. }
     UpdateGuardianLinkRequest:
@@ -2071,6 +2075,11 @@ Given a pupil with pending NISN and NIK, when the operator records an issuer con
 Covers: FR-072
 Given a primary guardian with a valid PIN, when privacy queries legal authority for that child, then no verified version exists until the operator records evidence. After the authority expires or is revoked, the same lookup returns no verified version.
 
+### AC-067: The office verifies a guardian from the original document
+
+Covers: FR-073
+Given a mother linked to a student and not yet verified, when the operator records that they saw the family card today, then the link shows verified with the document and the check time, and she leaves the list of guardians to check. When the operator records a guardianship from a birth certificate, or a day in the future, then the system refuses with `validation-failed` and keeps no evidence. When the authority is revoked, then she returns to the list.
+
 ## Stories
 
 | Story    | Title                                                         | Delivers                                      | Depends on        | Size |
@@ -2130,6 +2139,8 @@ Given a primary guardian with a valid PIN, when privacy queries legal authority 
 - [NON-BLOCKING] Release v0.5.0, for 0028. The rollover cohort, staff and graduations, roster mutation fence contracts are built with spec 0028.
 
 ## Changes
+
+- 24 December 2026: added FR-073 and AC-067. FR-072 needed an evidence reference that nothing in the product could register, so no school could verify a guardian and every PIN approval would have been refused. The operator now records which original they saw. Built under Fariz's delegation; awaiting his review, with the question which documents a school may accept for a guardian who is not a parent.
 
 - 2026-12-05: first draft from 0002/R5, R7, R8, R9, R12, 0001/R9, R16 and ROADMAP EP-06.
 

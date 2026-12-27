@@ -160,7 +160,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction", "payout"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)
 		}
-		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true)", unit)
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true)", unit)
 	}
 	if now.Year() > start {
 		semesterStart = from(start+1, time.January, 1)
@@ -234,7 +234,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			{"Aisyah Rahmawati", "Dewi Rahmawati"}, {"Bima Nugraha", "Agus Nugraha"}, {"Citra Lestari", "Sari Lestari"},
 			{"Daffa Pratama", "Joko Pratama"}, {"Fitri Handayani", "Maya Handayani"},
 		}},
-		{"4B", 0, "Yuni Wali Kelas", [][2]string{{"Galih Saputra", "Hendra Saputra"}, {"Hana Permata", "Laras Permata"}, {"Iqbal Maulana", "Yusuf Maulana"}}},
+		{"4B", 0, "Yuni Wali Kelas", [][2]string{{"Galih Saputra", "Hendra Saputra"}, {"Hana Permata", "Laras Permata"}, {"Iqbal Maulana", "Yusuf Maulana"}, {"Jihan Lestari", "Kartika Lestari"}, {"Lukman Hakim", "Nurdin Hakim"}}},
 		{"7A", 1, "Dodi Wali Kelas", [][2]string{{"Kirana Wijaya", "Ratna Wijaya"}, {"Malik Hidayat", "Taufik Hidayat"}}},
 	} {
 		unit := out.units[c.unit]
@@ -250,16 +250,10 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			s.create(operator, unit, "/roster/enrolments", fmt.Sprintf(`{"studentId":%q,"semesterId":%q,"classGroupId":%q,"effectiveFrom":%q}`, student, semesters[c.unit], class, semesterStart))
 			linked := s.post(operator, unit, "/people/guardians", fmt.Sprintf(`{"fullName":%q,"phone":"+62812000%05d","link":{"studentId":%q,"relationship":"guardian","isPrimary":true}}`, names[1], number, student))
 			guardian := fmt.Sprint(linked["id"])
-			// A guardian approves money leaving an account only with verified legal authority over the child. Nothing
-			// in the product registers the evidence yet (people.RegisterGuardianEvidence has no caller), so the
-			// owner inserts it and the operator verifies the link against it.
-			evidence := value.NewID()
-			proof := &pgx.Batch{}
-			proof.Queue("INSERT INTO people.guardian_evidence(id,unit_id) VALUES($1,$2)", evidence, unit)
-			ownerExec(t, d, proof)
+			// A guardian approves money leaving an account only with verified legal authority over the child.
 			link := linked["links"].([]any)[0].(map[string]any)
 			verified := s.call(http.MethodPatch, operator, unit, fmt.Sprintf("/people/guardian-links/%s", link["id"]),
-				fmt.Sprintf(`{"authority":{"basis":"parental_authority","evidenceRef":%q,"validFrom":%q}}`, evidence, from(start, time.July, 1)),
+				fmt.Sprintf(`{"authority":{"basis":"legal_guardianship","document":"court_order","seenOn":%q,"validFrom":%q}}`, from(start, time.July, 1), from(start, time.July, 1)),
 				"If-Match", fmt.Sprintf(`"%v"`, link["version"]))
 			s.post(operator, unit, "/people/guardians/"+guardian+"/pin", fmt.Sprintf(`{"pin":%q,"pinConfirmation":%q}`, guardianPIN, guardianPIN))
 			entry := seededStudent{Name: names[0], Guardian: names[1], ID: student, guardian: guardian, authority: fmt.Sprint(verified["authorityId"])}
@@ -344,10 +338,12 @@ func entitle(t *testing.T, d *testpg.Database, foundation value.ID, units []valu
 		if err := grants.Seed(tenancy.WithConsole(t.Context()), foundation, unit); err != nil {
 			t.Fatal(err)
 		}
-		// The seeder activates what the first schools buy; attendance is on trial.
+		// The seeder activates what the first schools buy; attendance and admission are on trial.
 		trial := &pgx.Batch{}
-		trial.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
- SELECT $1,agreement_id,unit_id,'attendance',starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit)
+		for _, module := range []string{"attendance", "admission"} {
+			trial.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+ SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit, module)
+		}
 		ownerExec(t, d, trial)
 	}
 }

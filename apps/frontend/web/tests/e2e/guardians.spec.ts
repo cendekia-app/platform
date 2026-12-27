@@ -78,6 +78,45 @@ for (const width of [360, 1280]) {
     await fits(page, width);
   });
 
+  test("the office checks and withdraws a guardian's authority at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const unit = await openSchoolHome(page);
+    await page.goto("/people-data/students?lens=kelola&unit=" + unit);
+    const button = (name: string) => page.getByRole("button", { name, exact: true });
+    const dialog = page.getByRole("dialog");
+    const within = (name: string) => dialog.getByRole("button", { name, exact: true });
+    const row = (name: string) => page.getByRole("listitem").filter({ hasText: name });
+    const save = within("Simpan pemeriksaan");
+    await page.getByRole("button", { name: /^Murid Contoh/ }).press("Enter");
+    await expect(row("Ibu Contoh")).toContainText("Kartu keluarga (KK), diperiksa 13 Juli 2026");
+
+    // A new guardian who is no parent can only be accepted with the court's order.
+    await button("Tambah wali").press("Enter");
+    await dialog.getByLabel("NIK", { exact: true }).fill("3201234567890001");
+    await dialog.getByLabel("NIK", { exact: true }).press("Enter");
+    await pick(dialog, "Hubungan dengan murid", "Wali");
+    await within("Hubungkan").press("Enter");
+    await expect(row("Wati Contoh")).toContainText("Kewenangan belum diperiksa");
+    await shoot(page, "authority-list-" + width);
+    await button("Periksa kewenangan Wati Contoh").press("Enter");
+    await expect(dialog.getByRole("radio")).toHaveCount(1);
+    await expect(dialog.getByRole("radio")).toBeChecked();
+    await expect(save).toBeDisabled();
+    await dialog.getByRole("checkbox").press("Space");
+    await shoot(page, "authority-check-" + width);
+    await save.press("Enter");
+    await expect(row("Wati Contoh")).toContainText("Putusan atau penetapan pengadilan, diperiksa");
+    await expect(button("Periksa kewenangan Wati Contoh")).toHaveCount(0);
+
+    // Withdrawing it puts the guardian back among those to check.
+    await button("Pilihan untuk Wati Contoh").press("Enter");
+    await page.getByRole("menuitem", { name: "Cabut kewenangan" }).press("Enter");
+    await shoot(page, "authority-revoke-" + width);
+    await within("Cabut kewenangan").press("Enter");
+    await expect(row("Wati Contoh")).toContainText("Kewenangan dicabut");
+    await fits(page, width);
+  });
+
   test("guardian directory, contact edit and children at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const unit = await openSchoolHome(page);
@@ -88,6 +127,10 @@ for (const width of [360, 1280]) {
     await expect(page.getByText("Tidak ada wali yang cocok. Coba nama lain.")).toBeVisible();
     await button("Hapus pencarian").press("Enter");
     const open = page.getByRole("button", { name: /^Ibu Contoh/ });
+    await page.getByRole("tab", { name: "Belum diperiksa" }).click();
+    await expect(page.getByText("Semua wali sudah diperiksa")).toBeVisible();
+    await shoot(page, "authority-done-" + width);
+    await page.getByRole("tab", { name: "Semua" }).click();
     await open.press("Enter");
     await expect(button("Kembali")).toBeFocused();
     await expect(page.getByText("************0003")).toBeVisible();
