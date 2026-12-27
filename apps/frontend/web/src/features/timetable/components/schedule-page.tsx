@@ -74,7 +74,7 @@ function Schedule({
   const { items, year } = years;
   const query = useTimetable(unit, year?.id);
   const timetable = query.data;
-  const { editable, teachers, teacher, view, row, sheet } = shownOf(timetable, asked, canSave);
+  const { teachers, teacher, view, row, sheet } = shownOf(timetable, asked, canSave);
   const refresh = () => client.invalidateQueries({ queryKey: keys.timetable(unit, year?.id) });
   return (
     <Page className="wrap-anywhere">
@@ -92,7 +92,7 @@ function Schedule({
               {!editing && timetable && !!sheet?.tiles.size && (
                 <PrintMenu timetable={timetable} sheet={sheet} onPrint={print} />
               )}
-              {editable && !editing && (
+              {canSave && !editing && view === "rombel" && hasHours(timetable) && (
                 <Button variant="primary" onClick={() => edit(true)}>
                   <PencilSimpleIcon />
                   {m.tt_edit_schedule()}
@@ -155,6 +155,9 @@ function Schedule({
   );
 }
 
+const hasHours = (timetable: Timetable | undefined) =>
+  !!timetable?.classes.length && timetable.hours.days.length > 0;
+
 type View = (typeof views)[number];
 type Asked = { lihat: View | null; rombel: string | null; guru: string | null };
 
@@ -172,8 +175,7 @@ function shownOf(timetable: Timetable | undefined, asked: Asked, canSave: boolea
     (view === "guru"
       ? teacher && teacherSheet(timetable, teacher)
       : row && classSheet(timetable, row));
-  const editable = canSave && view === "rombel" && !!row && !!timetable?.hours.days.length;
-  return { editable, teachers, teacher, view, row, sheet } as const;
+  return { teachers, teacher, view, row, sheet } as const;
 }
 
 function PrintMenu({
@@ -221,7 +223,7 @@ function Shown({
 }: {
   timetable: Timetable;
   onAsk: (next: Partial<Asked>) => void;
-} & Omit<ReturnType<typeof shownOf>, "editable">) {
+} & ReturnType<typeof shownOf>) {
   return (
     <Card>
       <Toolbar
