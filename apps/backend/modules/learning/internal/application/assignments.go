@@ -247,10 +247,10 @@ func (s *Service) SaveAssignment(ctx context.Context, version int32, a d.Assignm
 	})
 }
 
-// DiscardAssignment takes an assignment back while no pupil's work is recorded.
+// DiscardAssignment takes an assignment back until the first pupil's work is recorded (0041 FR-009).
 func (s *Service) DiscardAssignment(ctx context.Context, id value.ID, version int32) error {
 	_, err := s.write(ctx, id, version, func(tx Session, sheet *AssignmentSheet, _ Term) (Change, error) {
-		if recorded(sheet.Rows, func(w d.Work) bool { return w.State != "" }) || sheet.SentAt != nil {
+		if sheet.Recorded {
 			return Change{}, d.ErrHasWork
 		}
 		return Change{Action: "learning.assignment.discard"}, tx.RemoveAssignment(ctx, id)
@@ -269,6 +269,7 @@ func (s *Service) SaveWork(ctx context.Context, id value.ID, version int32, rows
 			if err := sheet.Accept(w); err != nil {
 				return Change{}, err
 			}
+			sheet.Recorded = sheet.Recorded || w.State != ""
 		}
 		if err := tx.SaveWork(ctx, id, rows); err != nil {
 			return Change{}, err
@@ -277,43 +278,42 @@ func (s *Service) SaveWork(ctx context.Context, id value.ID, version int32, rows
 	})
 }
 
-// Send puts the scores of a finished class in the grade book. Repeating it updates the same assessment.
+// Send puts the scores of a finished class in the grade book, together with the version they were read at. Repeating it
+// updates the same assessment, and takes back the score of a pupil who no longer has one.
 func (s *Service) Send(ctx context.Context, id value.ID, version int32, kind string, weight int32) (AssignmentSheet, int, error) {
-	sheet, err := s.Assignment(ctx, id)
-	if err != nil {
-		return sheet, 0, err
-	}
-	switch {
-	case !sheet.Mine:
-		return sheet, 0, d.ErrNotFound
-	case sheet.Version != version:
-		return sheet, 0, &d.VersionError{Current: sheet.Version}
-	case !sheet.Scored:
-		return sheet, 0, d.ErrUnscored
-	}
-	m := Marks{Source: id, Teaching: sheet.Teaching, Semester: sheet.Semester, Title: sheet.Title, Topic: sheet.Topic, Kind: kind, Weight: weight, Scores: map[value.ID]int32{}, Named: true}
-	open := 0
-	for _, r := range sheet.Rows {
-		if !r.Done {
-			open++
-		}
-		if r.Work.Score != nil {
-			m.Scores[r.Pupil.ID] = *r.Work.Score
-		}
-	}
-	if open > 0 || len(m.Scores) == 0 {
-		return sheet, 0, &d.IncompleteError{Pupils: open}
-	}
-	// The grade book writes on its own. If what follows fails, sending again finds the same assessment.
-	taken, err := s.School.Send(ctx, m)
-	if err != nil {
-		return sheet, 0, err
-	}
 	me, err := s.School.Caller(ctx, ReadAssignments)
 	if err != nil {
-		return sheet, 0, err
+		return AssignmentSheet{}, 0, err
 	}
-	sheet, err = s.write(ctx, id, version, func(tx Session, sheet *AssignmentSheet, _ Term) (Change, error) {
+	taken := 0
+	sheet, err := s.write(ctx, id, version, func(tx Session, sheet *AssignmentSheet, _ Term) (Change, error) {
+		if !sheet.Scored {
+			return Change{}, d.ErrUnscored
+		}
+		m := Marks{Source: id, Teaching: sheet.Teaching, Semester: sheet.Semester, Title: sheet.Title, Topic: sheet.Topic, Kind: kind, Weight: weight, Scores: map[value.ID]int32{}, Named: true}
+		open := 0
+		seen := make([]value.ID, len(sheet.Rows))
+		for i, r := range sheet.Rows {
+			seen[i] = r.Pupil.ID
+			if !r.Done {
+				open++
+			}
+			if r.Work.Score != nil {
+				m.Scores[r.Pupil.ID] = *r.Work.Score
+			} else if sheet.SentAt != nil {
+				m.Clear = append(m.Clear, r.Pupil.ID)
+			}
+		}
+		if open > 0 || len(m.Scores) == 0 {
+			return Change{}, &d.IncompleteError{Pupils: open}
+		}
+		if err := s.School.Seen(ctx, "getAssignment", "people.student", seen); err != nil {
+			return Change{}, err
+		}
+		var err error
+		if taken, err = tx.Send(ctx, m); err != nil {
+			return Change{}, err
+		}
 		next := sheet.Version + 1
 		sheet.SentVersion, sheet.SentAt = &next, &me.At
 		return Change{Action: "learning.assignment.send", Fields: map[string]any{"pupils": taken}}, tx.SaveAssignment(ctx, &sheet.Assignment)

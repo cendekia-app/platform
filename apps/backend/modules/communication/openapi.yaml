@@ -330,19 +330,6 @@ components:
       required:
         - items
       type: object
-    MessageText:
-      additionalProperties: false
-      description: A message to send.
-      properties:
-        body:
-          description: Plain text with line breaks.
-          maxLength: 2000
-          minLength: 1
-          pattern: ^[^\x00-\x08\x0b-\x1f]*$
-          type: string
-      required:
-        - body
-      type: object
     MessageToGuardian:
       additionalProperties: false
       description: A message to one guardian about one child.
@@ -364,6 +351,26 @@ components:
       required:
         - studentId
         - guardianId
+        - body
+      type: object
+    MessageToTeacher:
+      additionalProperties: false
+      description: A message to the teacher shown in the inbox.
+      properties:
+        body:
+          description: Plain text with line breaks.
+          maxLength: 2000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b-\x1f]*$
+          type: string
+        conversation:
+          description: The conversation from the inbox where the message was written.
+          maxLength: 64
+          minLength: 64
+          pattern: ^[a-f0-9]{64}$
+          type: string
+      required:
+        - conversation
         - body
       type: object
     ProblemDetail:
@@ -496,6 +503,12 @@ components:
       additionalProperties: false
       description: The conversation with the child's homeroom teacher, the newest message first.
       properties:
+        conversation:
+          description: The destination for a message drafted in this conversation.
+          maxLength: 64
+          minLength: 64
+          pattern: ^[a-f0-9]{64}$
+          type: string
         items:
           items:
             $ref: "#/components/schemas/GuardianMessage"
@@ -1596,7 +1609,7 @@ paths:
       x-permission: communication.message.read
       x-scope: child
     post:
-      description: "Accepted at any hour. It reaches the teacher when the school is open. Problems: child-not-found, messages-off, no-homeroom-teacher, no-service-hours, idempotency-key-reused."
+      description: "Accepted at any hour. It reaches the teacher when the school is open. Problems: child-not-found, messages-off, no-homeroom-teacher, no-service-hours, conversation-not-found, idempotency-key-reused."
       operationId: sendTeacherMessage
       parameters:
         - description: One key per submission, reused for retries.
@@ -1622,7 +1635,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/MessageText"
+              $ref: "#/components/schemas/MessageToTeacher"
         description: The text.
         required: true
       responses:
@@ -1635,7 +1648,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Messages cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"
@@ -2068,7 +2081,7 @@ paths:
           headers:
             Cache-Control:
               schema:
-                description: Messages cannot be cached.
+                description: Personal data cannot be cached.
                 enum:
                   - private
                   - " no-store"

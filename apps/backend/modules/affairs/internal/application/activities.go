@@ -103,7 +103,7 @@ func (s *Service) won(ctx context.Context, me Person, a d.Achievement) (Won, err
 }
 
 // AddAchievement records what one or more pupils achieved.
-func (s *Service) AddAchievement(ctx context.Context, key string, a d.Achievement, students []value.ID) (Won, bool, error) {
+func (s *Service) AddAchievement(ctx context.Context, key value.Submission, a d.Achievement, students []value.ID) (Won, bool, error) {
 	me, a, err := s.prepare(ctx, a, students)
 	if err != nil {
 		return Won{}, false, err
@@ -119,11 +119,7 @@ func (s *Service) AddAchievement(ctx context.Context, key string, a d.Achievemen
 			return tx.Record(ctx, Change{Action: "affairs.achievement.create", Target: "affairs.achievement", ID: id, Fields: map[string]any{"pupils": len(students)}})
 		}
 		replay = true
-		first, err := tx.Achievement(ctx, id, false)
-		if err == nil && first.Version == 1 && first.Title != a.Title {
-			err = d.ErrKeyReused
-		}
-		a = first
+		a, err = tx.Achievement(ctx, id, false)
 		return err
 	})
 	if err != nil {

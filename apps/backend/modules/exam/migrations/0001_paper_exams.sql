@@ -11,7 +11,9 @@ CREATE TABLE question (
     content        jsonb NOT NULL CHECK (jsonb_typeof(content) = 'object'),
     shared         boolean NOT NULL DEFAULT false,
     archived       boolean NOT NULL DEFAULT false,
-    submission_key text NOT NULL,
+    submission_key text,
+    request_hash   bytea NOT NULL,
+    submitted      jsonb,
     ordinal        smallint NOT NULL,
     created_at     timestamptz NOT NULL,
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
@@ -111,7 +113,7 @@ $$;
 
 GRANT USAGE ON SCHEMA exam TO cendekia_app;
 GRANT SELECT, INSERT ON question, paper, paper_item, sitting, attempt, response TO cendekia_app;
-GRANT UPDATE (subject_id, grade, topic, indicator, kind, content, shared, archived, version) ON question TO cendekia_app;
+GRANT UPDATE (submission_key, submitted, subject_id, grade, topic, indicator, kind, content, shared, archived, version) ON question TO cendekia_app;
 GRANT UPDATE (grade, title, minutes, instructions, shared, status, version), DELETE ON paper TO cendekia_app;
 GRANT UPDATE (position, points, frozen), DELETE ON paper_item TO cendekia_app;
 GRANT UPDATE (version, sent_version, sent_at), DELETE ON sitting TO cendekia_app;

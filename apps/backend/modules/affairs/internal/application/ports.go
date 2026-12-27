@@ -103,7 +103,7 @@ type Conduct interface {
 	// Incident locks a report for a write, whoever wrote it.
 	Incident(ctx context.Context, id value.ID) (d.Incident, error)
 	// AddIncident returns the ID the key was used for first, and whether this request added it.
-	AddIncident(ctx context.Context, i d.Incident, key string) (value.ID, bool, error)
+	AddIncident(ctx context.Context, i d.Incident, key value.Submission) (value.ID, bool, error)
 	SaveIncident(ctx context.Context, i d.Incident) error
 	AchievementsOf(ctx context.Context, student value.ID) ([]d.Achievement, error)
 }
@@ -112,7 +112,7 @@ type Achievements interface {
 	Trail
 	AchievementsPage(ctx context.Context, before value.ID, limit int) ([]d.Achievement, error)
 	Achievement(ctx context.Context, id value.ID, lock bool) (d.Achievement, error)
-	AddAchievement(ctx context.Context, a d.Achievement, key string) (value.ID, bool, error)
+	AddAchievement(ctx context.Context, a d.Achievement, key value.Submission) (value.ID, bool, error)
 	SaveAchievement(ctx context.Context, a d.Achievement) error
 	RemoveAchievement(ctx context.Context, id value.ID) error
 }
@@ -137,7 +137,7 @@ type Clubs interface {
 	Trail
 	ClubList(ctx context.Context, coach value.ID, all bool) ([]ClubSize, error)
 	Club(ctx context.Context, id value.ID, lock bool) (d.Club, error)
-	AddClub(ctx context.Context, c d.Club, key string) (value.ID, bool, error)
+	AddClub(ctx context.Context, c d.Club, key value.Submission) (value.ID, bool, error)
 	SaveClub(ctx context.Context, c d.Club) error
 	// Members gives each member with their attendance since a day.
 	Members(ctx context.Context, club value.ID, since value.Date) (map[value.ID]Tally, error)
@@ -159,7 +159,7 @@ type Counselling interface {
 	Counselled(ctx context.Context) ([]Counselled, error)
 	Notes(ctx context.Context, student value.ID) ([]d.Note, error)
 	Note(ctx context.Context, id value.ID, lock bool) (d.Note, error)
-	AddNote(ctx context.Context, n d.Note, key string) (value.ID, bool, error)
+	AddNote(ctx context.Context, n d.Note, key value.Submission) (value.ID, bool, error)
 	SaveNote(ctx context.Context, n d.Note) error
 }
 

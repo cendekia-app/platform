@@ -20,8 +20,10 @@ export function ChildMessages({ child }: { child: string }) {
   return (
     <PartCard title={m.nav_messages()} icon={<ChatsCircleIcon />} query={query}>
       {(inbox) =>
-        inbox.teacherName && inbox.serviceHours ? (
+        inbox.teacherName && inbox.serviceHours && inbox.conversation ? (
           <Teacher
+            key={inbox.conversation}
+            conversation={inbox.conversation}
             child={child}
             name={inbox.teacherName}
             hours={inbox.serviceHours}
@@ -38,6 +40,7 @@ export function ChildMessages({ child }: { child: string }) {
 }
 
 function Teacher({
+  conversation,
   child,
   name,
   hours,
@@ -46,6 +49,7 @@ function Teacher({
   older,
 }: {
   child: string;
+  conversation: string;
   name: string;
   hours: ServiceHours;
   inbox: TeacherInbox;
@@ -72,7 +76,7 @@ function Teacher({
             text={text}
             onText={setText}
             hint={hoursText(hours)}
-            send={(key, body) => sendMessage(child, key, body)}
+            send={(key, body) => sendMessage(child, key, body, conversation)}
             onSent={() => void refresh()}
           />
         }

@@ -30,6 +30,7 @@ var leftOut = map[string]string{
 	"affairs.counselling_note":           "confidential to the counsellors, never exported (spec 0042)",
 	"communication.announcement_opening": "how often families read a text; the school sees a number and no names",
 	"communication.guardian_message":     "a private conversation the principal may not read (0037 FR-006)",
+	"communication.message_submission":   "retry receipts for private messages (0037 FR-006)",
 	"communication.guardian_thread":      "a private conversation the principal may not read (0037 FR-006)",
 	"finance.effective_deposit_line":     "a view over the copied deposits",
 	"finance.fee_bill_run":               "how a bill run was worked through; the invoices are copied",

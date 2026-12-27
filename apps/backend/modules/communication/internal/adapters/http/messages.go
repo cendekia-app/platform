@@ -52,6 +52,7 @@ func (ServiceHours) SchemaDescription() string {
 // TeacherInbox is the conversation as its guardian reads it.
 type TeacherInbox struct {
 	GuardianMessagePage
+	Conversation string        `json:"conversation,omitempty" minLength:"64" maxLength:"64" pattern:"^[a-f0-9]{64}$" doc:"The destination for a message drafted in this conversation."`
 	TeacherName  *string       `json:"teacherName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Absent while nobody leads the child's class. There is nobody to write to then."`
 	ServiceHours *ServiceHours `json:"serviceHours,omitempty"`
 	New          bool          `json:"new" doc:"The teacher wrote something the guardian has not opened."`
@@ -109,6 +110,16 @@ type MessageText struct {
 
 func (MessageText) SchemaDescription() string { return "A message to send." }
 
+// MessageToTeacher includes the conversation the guardian had open.
+type MessageToTeacher struct {
+	MessageText
+	Conversation string `json:"conversation" minLength:"64" maxLength:"64" pattern:"^[a-f0-9]{64}$" doc:"The conversation from the inbox where the message was written."`
+}
+
+func (MessageToTeacher) SchemaDescription() string {
+	return "A message to the teacher shown in the inbox."
+}
+
 // MessageToGuardian names the conversation by child and guardian.
 type MessageToGuardian struct {
 	StudentID  value.ID `json:"studentId" format:"uuid" maxLength:"36"`
@@ -149,20 +160,16 @@ type (
 		Cursor     string   `query:"cursor" maxLength:"200" pattern:"^[A-Za-z0-9_-]*$" doc:"Opaque token from the previous page."`
 	}
 	toGuardianInput struct {
-		AnnouncementKey
+		app.OnceKey
 		Body MessageToGuardian
 	}
 	toTeacherInput struct {
-		AnnouncementKey
-		Body MessageText
+		app.OnceKey
+		Body MessageToTeacher
 	}
 	shownToTeacherInput  struct{ Body ShownGuardianMessages }
 	shownToGuardianInput struct{ Body ShownMessages }
-	sentMessage          struct {
-		Replay string `header:"Idempotent-Replayed" enum:"true" doc:"True for an accepted retry."`
-		Cache  string `header:"Cache-Control" enum:"private, no-store" doc:"Messages cannot be cached."`
-		Body   GuardianMessage
-	}
+	sentMessage          = app.CreatedBody[GuardianMessage]
 )
 
 func (h Handler) messageContracts(c app.Contracts) {
@@ -195,7 +202,7 @@ func (h Handler) messageContracts(c app.Contracts) {
 	}, h.readTeacher)
 	app.Handle[toTeacherInput, sentMessage](c, app.ChildScope, write, huma.Operation{
 		OperationID: "sendTeacherMessage", Method: "POST", Path: family, Summary: "Write to the homeroom teacher", DefaultStatus: 201, RequestBody: body("The text."),
-		Description: "Accepted at any hour. It reaches the teacher when the school is open. Problems: child-not-found, messages-off, no-homeroom-teacher, no-service-hours, idempotency-key-reused.", Errors: []int{409},
+		Description: "Accepted at any hour. It reaches the teacher when the school is open. Problems: child-not-found, messages-off, no-homeroom-teacher, no-service-hours, conversation-not-found, idempotency-key-reused.", Errors: []int{404, 409},
 	}, h.writeTeacher)
 	app.Handle[shownToGuardianInput, struct{}](c, app.ChildScope, read, huma.Operation{
 		OperationID: "markTeacherMessagesSeen", Method: "POST", Path: family + "/seen", Summary: "Mark the teacher's messages as read", DefaultStatus: 204, RequestBody: body("How far the caller read."),
@@ -245,11 +252,7 @@ func sent(m domain.Message, again bool, err error) (*sentMessage, error) {
 	if err != nil {
 		return nil, messageProblem(err)
 	}
-	out := &sentMessage{Cache: "private, no-store", Body: message(m)}
-	if again {
-		out.Replay = "true"
-	}
-	return out, nil
+	return app.Created(message(m), again), nil
 }
 
 func (h Handler) threads(ctx context.Context, _ *struct{}) (*result[GuardianThreadList], error) {
@@ -331,6 +334,7 @@ func (h Handler) readTeacher(ctx context.Context, in *familyListInput) (*result[
 	out := TeacherInbox{GuardianMessagePage: messagePage(inbox.Messages, inbox.Next), New: inbox.New}
 	if inbox.Teacher != "" {
 		out.TeacherName = &inbox.Teacher
+		out.Conversation = inbox.Conversation
 		out.ServiceHours = &ServiceHours{Days: inbox.Hours.Days, OpensAt: clockTime(inbox.Hours.Open), ClosesAt: clockTime(inbox.Hours.Close), TimeZone: inbox.Hours.Zone.String()}
 	}
 	return private(out), nil
@@ -340,7 +344,7 @@ func (h Handler) writeTeacher(ctx context.Context, in *toTeacherInput) (*sentMes
 	if h.guardian == nil {
 		return nil, errNoDatabase
 	}
-	return sent(h.guardian.Send(ctx, in.Body.Body, in.Key))
+	return sent(h.guardian.Send(ctx, domain.Submission{Key: in.Key, Text: in.Body.Body, Conversation: in.Body.Conversation}))
 }
 
 func (h Handler) seenByGuardian(ctx context.Context, in *shownToGuardianInput) (*struct{}, error) {

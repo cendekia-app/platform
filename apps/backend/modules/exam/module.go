@@ -41,7 +41,7 @@ func newService(in storage, room grading.Classroom) *application.Service {
 	if in.Pool == nil {
 		return nil
 	}
-	return &application.Service{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: school{room}}
+	return &application.Service{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit, SendMarks: room.Send}, School: school{room}}
 }
 
 type school struct{ grading.Classroom }

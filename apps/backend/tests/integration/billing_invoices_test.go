@@ -440,3 +440,31 @@ func TestInvoiceKeyOnTwoInvoices(t *testing.T) {
 		t.Fatalf("codes %v, problems %v", codes, problems)
 	}
 }
+
+// The second school has no active pupils in November or the first of two December coverage periods.
+func TestInvoiceEmptyCoveragePeriods(t *testing.T) {
+	f := newInvoiceFixture(t)
+	f.exec(t, `UPDATE billing.plan SET unit_floor_month=0`)
+	f.exec(t, `UPDATE entitlement.activation SET ends_on='2026-12-05' WHERE unit_id=$1 AND module='attendance'`, f.second)
+	f.exec(t, `INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+ VALUES(uuidv7(),$1,$2,'finance','2026-12-16','2027-04-30','test')`, f.agreement, f.second)
+	var pupil value.ID
+	if err := f.owner.QueryRow(t.Context(), `SELECT id FROM people.student WHERE unit_id=$1`, f.second).Scan(&pupil); err != nil {
+		t.Fatal(err)
+	}
+	f.status(t, f.second, pupil, "withdrawn", "withdrawn", "2026-11-01")
+	f.status(t, f.second, pupil, "reinstated", "active", "2026-12-10")
+	path := "/console/agreements/" + f.agreement.String() + "/invoice-preview?fromMonth=2026-11-01&toMonth=2026-12-01"
+	code, problem, seen := f.call(t, nil, "GET", path, "", "")
+	f.want(t, "preview", code, problem, 200, "")
+	var usage [][3]int64
+	for _, l := range seen.Lines {
+		if l.Kind == "usage" && l.UnitID == f.second.String() {
+			usage = append(usage, [3]int64{int64(l.Days), l.StudentDays, l.Amount})
+		}
+	}
+	// December bills just the last 16 days, at 1,300 per month.
+	if len(usage) != 2 || usage[0] != [3]int64{15, 0, 0} || usage[1] != [3]int64{21, 16, 671} {
+		t.Fatalf("covered days, student days and charge: %v", usage)
+	}
+}

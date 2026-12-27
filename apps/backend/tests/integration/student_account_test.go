@@ -282,3 +282,25 @@ func TestFamilyPupilIsTheStudentOnly(t *testing.T) {
 		t.Errorf("pupil %+v %v %v", pupil, ok, err)
 	}
 }
+
+func TestStudentOpensAnnouncementWithoutGuardianReceipt(t *testing.T) {
+	t.Parallel()
+	w := newStudentWorld(t)
+	w.enrol("murid", "a1")
+	const path = "/communication/family/announcements"
+	id := value.NewID()
+	w.exec(`INSERT INTO communication.announcement(id,unit_id,title,body,audience,status,author_id,submission_key,published_by,published_at)
+ VALUES($1::uuid,$2,'Libur sekolah','Isi','school','published',$1,$1::text,$1,now())`, id, w.unit)
+	items := rows(w.must(w.about("murid", "a1", path), 200), "items")
+	if len(items) != 1 || items[0]["body"] != "Isi" {
+		t.Fatal("the pupil could not read the announcement")
+	}
+	open := func(id value.ID) *httptest.ResponseRecorder {
+		return w.as("murid", "POST", path+"/"+id.String()+"/open", "", tenancy.ChildHeader, w.students["a1"].String())
+	}
+	w.must(open(id), 204)
+	wantProblem(t, open(value.NewID()), 404, "not-found")
+	if n := w.count(`SELECT count(*) FROM communication.announcement_opening WHERE unit_id=$1`, w.unit); n != 0 {
+		t.Errorf("the school counted %d guardian openings", n)
+	}
+}

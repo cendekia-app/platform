@@ -66,6 +66,7 @@ const answer = {
 };
 const inbox = {
   teacherName: "Guru Contoh",
+  conversation: "a".repeat(64),
   new: true,
   serviceHours: {
     days: [1, 2, 3, 4, 5],
@@ -246,6 +247,7 @@ it("keeps the text and its key when sending gets no answer", async () => {
   await waitFor(() => expect(field).toHaveValue(""));
   const [first, second] = vi.mocked(sendTeacherMessage).mock.calls;
   expect(second).toEqual(first);
+  expect(first?.[0]).toEqual({ body: "Anak saya sakit", conversation: inbox.conversation });
 });
 
 it("points to an unexplained absence and sends the reason for exactly that day", async () => {
@@ -312,4 +314,13 @@ it("shows a student their own record without money, messages or leave", async ()
   expect(getChildSavings).not.toHaveBeenCalled();
   expect(listTeacherMessages).not.toHaveBeenCalled();
   expect(listChildLeaveNotices).not.toHaveBeenCalled();
+});
+
+it("lets a pupil read an announcement without sending a guardian receipt", async () => {
+  open({ ...child, self: true });
+  const row = await part("Pengumuman").findByRole("button", { name: /Libur/ });
+  expect(row).not.toHaveTextContent("Baru");
+  fireEvent.click(row);
+  expect(await screen.findByRole("dialog")).toHaveTextContent("Senin libur.");
+  expect(openChildAnnouncement).not.toHaveBeenCalled();
 });

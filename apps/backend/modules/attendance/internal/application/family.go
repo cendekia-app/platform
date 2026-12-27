@@ -19,7 +19,7 @@ type FamilySchool interface {
 // FamilyStore reads the child of a family request.
 type FamilyStore interface {
 	ChildDays(ctx context.Context) ([]d.ChildDay, error)
-	ChildLeaves(ctx context.Context) ([]d.Leave, error)
+	ActiveChildLeaves(ctx context.Context, from, to value.Date) ([]d.Leave, error)
 }
 
 // Family shows a guardian the days of their child (0036 FR-011).
@@ -42,10 +42,11 @@ func (f *Family) Days(ctx context.Context) ([]d.ChildDay, []value.Date, error) {
 	if _, own := tenancy.PupilFrom(ctx); own {
 		return days, nil, f.School.Seen(ctx, "getChildAttendance")
 	}
-	notices, err := f.Store.ChildLeaves(ctx)
+	today := value.DayOf(f.Clock.Now())
+	notices, err := f.Store.ActiveChildLeaves(ctx, today.AddDays(-d.LeaveDaysBack), today)
 	if err != nil {
 		return nil, nil, err
 	}
-	unexplained := d.Unexplained(days, notices, value.DayOf(f.Clock.Now()))
+	unexplained := d.Unexplained(days, notices, today)
 	return days, unexplained, f.School.Seen(ctx, "getChildAttendance")
 }

@@ -97,6 +97,7 @@ type (
 	}
 	saveMeetingInput struct {
 		MeetingPath
+		New  string `header:"If-None-Match" enum:"*" maxLength:"1" doc:"Send * for a new meeting, so it never replaces one that somebody else recorded for the day."`
 		Body ClubMeetingForm
 	}
 	addNoteInput struct {
@@ -212,7 +213,7 @@ func (h Handler) clubContracts(c app.Contracts) {
 	}, h.getMeeting)
 	app.Handle[saveMeetingInput, app.PrivateBody[ClubMeeting]](c, "unit", "affairs.club.update", huma.Operation{
 		OperationID: "saveClubMeeting", Method: "PUT", Path: meeting, Summary: "Record a meeting", RequestBody: form("What was done and who came."),
-		Description: "Saving a day again replaces it, so a retry changes nothing. Without marks the meeting is removed. " + writes + ".", Errors: []int{409},
+		Description: "Saving a day again replaces it, so a retry changes nothing. Without marks the meeting is removed. " + writes + ", affairs-meeting-taken.", Errors: []int{409, 412},
 	}, h.saveMeeting)
 }
 
