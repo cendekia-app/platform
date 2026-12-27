@@ -59,7 +59,11 @@ vi.mock("@cendekia/api-client/access", () => ({
   getMyAccess: access,
 }));
 const overview = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
-vi.mock("@cendekia/api-client/consolidation", () => ({ getFoundationOverview: overview }));
+const governance = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
+vi.mock("@cendekia/api-client/consolidation", () => ({
+  getFoundationOverview: overview,
+  getFoundationGovernance: governance,
+}));
 
 const schoolAccess = {
   status: 200,
@@ -205,11 +209,20 @@ it("opens the pages of Yayasan once a school is in the overview, and never for w
       unitId: "a",
       roles: ["foundation_board"],
       readOnly: false,
-      permissions: [{ key: "consolidation.overview.read", relation: "all" }],
+      permissions: [
+        { key: "consolidation.overview.read", relation: "all" },
+        { key: "consolidation.policies.read", relation: "all" },
+      ],
     },
   });
+  governance.mockRejectedValueOnce(new ApiError(503, ""));
   overview.mockResolvedValueOnce({ status: 200, data: { units: [{ unitId: "a" }] } });
   expect(await foundationPages()).toContain("/foundation-org/institutions");
+  governance.mockResolvedValue({ status: 200, data: { policies: [], audits: [] } });
+  overview.mockResolvedValue({ status: 200, data: { units: [{ unitId: "a" }] } });
+  expect(await foundationPages()).not.toContain("/foundation-org/policies");
+  governance.mockResolvedValue({ status: 200, data: { policies: [{}], audits: [] } });
+  expect(await foundationPages()).toContain("/foundation-org/policies");
   overview.mockResolvedValueOnce({ status: 200, data: { units: [] } });
   expect(await foundationPages()).not.toContain("/foundation-org/institutions");
   overview.mockRejectedValueOnce(new ApiError(403, ""));

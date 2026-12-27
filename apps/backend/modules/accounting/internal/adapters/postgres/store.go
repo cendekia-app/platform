@@ -59,7 +59,6 @@ func (s Store) Budgets(ctx context.Context, write bool, fn func(a.Budgets) error
 	return s.within(ctx, write, func(x session) error { return fn(x) })
 }
 
-// refused names the rule behind a constraint that two people met at the same moment.
 func (s Store) Transfers(ctx context.Context, write bool, fn func(a.Transfers) error) error {
 	return s.within(ctx, write, func(x session) error { return fn(x) })
 }
@@ -68,6 +67,7 @@ func (s Store) Contributions(ctx context.Context, write bool, fn func(a.Contribu
 	return s.within(ctx, write, func(x session) error { return fn(x) })
 }
 
+// refused names the rule behind a constraint that two people met at the same moment.
 func refused(err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
@@ -97,6 +97,12 @@ func (s session) Number(ctx context.Context, on value.Date) (string, error) {
 		return "", fmt.Errorf("number %s: %w", s.Series, err)
 	}
 	return number, nil
+}
+
+// hold makes other transactions that ask for the same name wait until this one ends.
+func (s session) hold(ctx context.Context, name string) error {
+	_, err := s.tx.Run(ctx, "wait for another request", `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, name)
+	return err
 }
 
 // first returns the one row of a query, or missing.

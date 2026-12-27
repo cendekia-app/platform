@@ -4,6 +4,9 @@ package integration
 
 import (
 	"fmt"
+	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -180,5 +183,76 @@ func TestContributions(t *testing.T) {
 	w.unit = w.hidden
 	if list = rows(w.must(w.call(w.treasurer, "GET", path, ""), 200), "items"); len(list) != 0 {
 		t.Errorf("a third unit sees %v", list)
+	}
+}
+
+// FR-026: money that a school sent for a month keeps the request for that month, also when the office refused it or both act at once.
+func TestContributionKeepsWhatIsSent(t *testing.T) {
+	t.Parallel()
+	w := newTransferWorld(t)
+	w.as(w.second)
+	asked := w.must(w.call(w.post(w.treasurer, "/accounting/contributions", "ask", fmt.Sprintf(`{"schoolId":"%s","name":"Dana gedung","amount":75000,"share":0,"firstMonth":"2027-01-01"}`, w.first))), 201)
+	form := func(month string) string {
+		return w.as(w.first).transfer(w.second, "2027-02-02", 75000, fmt.Sprintf(`,"pays":{"contributionId":"%s","month":"%s"}`, asked["id"], month))
+	}
+	end := func() *httptest.ResponseRecorder {
+		w.as(w.second)
+		return w.call(w.treasurer, "POST", fmt.Sprintf("/accounting/contributions/%s/end", asked["id"]), `{"lastMonth":"2026-12-01"}`, "If-Match", `"1"`)
+	}
+	w.must(w.call(w.post(w.treasurer, "/accounting/transfers", "later", form("2027-03-01"))), 422)
+	body := form("2027-01-01")
+	sent := w.must(w.call(w.post(w.treasurer, "/accounting/transfers", "send", body)), 201)
+	if again := w.must(w.call(w.post(w.treasurer, "/accounting/transfers", "send", body)), 201); again["paysName"] != "Dana gedung" {
+		t.Errorf("a retry answers %v", again)
+	}
+	w.refused(w.call(w.post(w.treasurer, "/accounting/transfers", "send", strings.Replace(body, w.accounts["1130"], w.accounts["1140"], 1))), 422, "idempotency-key-reused")
+	no := w.as(w.second).act(w.treasurer, sent, "refuse", `{"reason":"Belum masuk"}`, 200)
+	w.must(end(), 422)
+	w.as(w.first).act(w.treasurer, no, "take-back", `{"reason":"Tidak jadi"}`, 200)
+
+	// The school is sending when the office takes the request back.
+	other, err := w.db.Owner.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = other.Rollback(t.Context()) }()
+	if _, err := other.Exec(t.Context(), `SELECT pg_advisory_xact_lock(hashtextextended('accounting.contribution:'||$1,0))`, asked["id"]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Exec(t.Context(), `UPDATE accounting.unit_transfer SET state='sent',reason=''`); err != nil {
+		t.Fatal(err)
+	}
+	ending := make(chan *httptest.ResponseRecorder)
+	go func() { ending <- end() }()
+	waitForLock(t, w.db.Owner)
+	if err := other.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	w.must(<-ending, 422)
+}
+
+// NFR-002: requests with one key at the same moment get one answer.
+func TestBooksAnswerOneKeyOnce(t *testing.T) {
+	t.Parallel()
+	w := newTransferWorld(t)
+	w.as(w.first)
+	for path, body := range map[string]string{
+		"/accounting/transfers": w.transfer(w.second, "2027-02-02", 250000, ""),
+		"/accounting/entries":   w.entry("2027-02-02", "1130", "1140", w.general, 50000),
+		"/accounting/accounts":  `{"code":"1195","name":"Bank lain","line":"cash","archived":false}`,
+		"/accounting/funds":     `{"name":"Wakaf","restricted":true}`,
+	} {
+		var group sync.WaitGroup
+		answers := make([]*httptest.ResponseRecorder, 4)
+		for i := range answers {
+			group.Go(func() { answers[i] = w.call(w.post(w.treasurer, path, strings.TrimPrefix(path, "/accounting/"), body)) })
+		}
+		group.Wait()
+		first := w.must(answers[0], 201)
+		for _, a := range answers[1:] {
+			if again := w.must(a, 201); again["id"] != first["id"] || again["version"] != first["version"] {
+				t.Errorf("%s answers %v and %v", path, first, again)
+			}
+		}
 	}
 }

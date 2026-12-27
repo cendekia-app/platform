@@ -20,7 +20,7 @@ import { StatCard } from "~/components/dashboard/stat-card";
 import { ListState } from "~/components/directory/directory-card";
 
 import { useOverview } from "../hooks/use-overview";
-import { dayText, leftOpen, shareText, totalsOf } from "../model/view";
+import { dayText, leftOpen, schoolsOf, shareText, totalsOf } from "../model/view";
 import { SchoolsTable } from "./schools-table";
 
 /**
@@ -54,7 +54,7 @@ export function FoundationToday({
                 <SchoolsTable units={overview.units} onOpen={onOpen} />
               </Card>
             </Block>
-            <Compared units={overview.units} />
+            <Compared units={schoolsOf(overview.units)} />
           </>
         )}
       </ListState>
@@ -94,7 +94,7 @@ function Figures({ overview }: { overview: UnitsOverview }) {
       value={formatNumber(totals.pupils)}
       facts={[
         { label: m.foundation_staff(), value: formatNumber(totals.staff) },
-        { label: m.foundation_schools(), value: overview.units.length },
+        { label: m.foundation_schools(), value: schoolsOf(overview.units).length },
       ]}
     />,
   ];

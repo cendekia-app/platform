@@ -51,7 +51,7 @@ func (a *Account) Change(t AccountText, used bool) error {
 	if len(a.Filled) > 0 && (t.Archived || t.Line != a.Line) {
 		return ErrAccountInUse
 	}
-	if used && t.Line.Kind() != a.Line.Kind() {
+	if used && t.Line != a.Line && (t.Line.Kind() != a.Line.Kind() || t.Line.counted() || a.Line.counted()) {
 		return ErrAccountInUse
 	}
 	a.AccountText = t

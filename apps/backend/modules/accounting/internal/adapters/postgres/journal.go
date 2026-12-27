@@ -43,6 +43,9 @@ func (s session) Entry(ctx context.Context, id value.ID) (d.Entry, error) {
 }
 
 func (s session) Earlier(ctx context.Context, by value.ID, key string) (d.Entry, error) {
+	if err := s.hold(ctx, "accounting.key:"+by.String()+":"+key); err != nil {
+		return d.Entry{}, err
+	}
 	rows, err := db.List(ctx, s.tx, "find what the key recorded", entryQuery+` AND e.recorded_by=$1 AND e.submission_key=$2`, []any{by, key}, scanEntry)
 	return first(rows, err, d.ErrNotFound)
 }

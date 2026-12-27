@@ -27,7 +27,7 @@ export function StatementTable({
         <caption className="px-5 pt-5 pb-2 text-left">
           <span className="block text-md font-semibold">{reportTitle[kind]()}</span>
           <span className="text-muted-foreground">
-            {periodText(kind, current)} · {m.acc_in_rupiah()}
+            {periodText(kind, current)}, {m.acc_in_rupiah()}
           </span>
         </caption>
         <thead>

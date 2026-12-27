@@ -98,15 +98,21 @@ func (v *ContributionView) work(today value.Date, fees map[value.Date]value.Rupi
 
 // feesByMonth is what families paid in each month that a share is asked of. A unit that only pays fixed amounts reads nothing.
 func (s *Service) feesByMonth(ctx context.Context, me Person, items []ContributionView) (map[value.Date]value.Rupiah, error) {
-	from := me.Today
+	var asked []value.Date
 	for _, v := range items {
-		if months := v.Contribution.Months(me.Today); v.Out && v.Share > 0 && len(months) > 0 && months[len(months)-1].Before(from) {
-			from = months[len(months)-1]
+		if v.Out && v.Share > 0 {
+			asked = append(asked, v.Contribution.Months(me.Today)...)
 		}
 	}
 	out := map[value.Date]value.Rupiah{}
-	if from == me.Today {
+	if len(asked) == 0 {
 		return out, nil
+	}
+	from := asked[0]
+	for _, month := range asked {
+		if month.Before(from) {
+			from = month
+		}
 	}
 	sums, err := s.Finance.Sums(ctx, from, me.Today)
 	if err != nil {
@@ -163,7 +169,7 @@ func (s *Service) EndContribution(ctx context.Context, id value.ID, read int32, 
 	var c d.Contribution
 	var paid []Paid
 	err = s.Store.Contributions(ctx, true, func(tx Contributions) error {
-		if c, err = tx.Contribution(ctx, id); err != nil {
+		if c, err = tx.HoldContribution(ctx, id); err != nil {
 			return err
 		}
 		if c.Office != me.Unit {
@@ -175,7 +181,11 @@ func (s *Service) EndContribution(ctx context.Context, id value.ID, read int32, 
 		if paid, err = tx.Paid(ctx); err != nil {
 			return err
 		}
-		if err := c.End(last, lastPaid(paid, id)); err != nil {
+		sent, err := tx.LastSent(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := c.End(last, sent); err != nil {
 			return err
 		}
 		if err := tx.SaveContribution(ctx, c); err != nil {
@@ -186,16 +196,6 @@ func (s *Service) EndContribution(ctx context.Context, id value.ID, read int32, 
 	v := contributionView(c, me, units)
 	v.work(me.Today, nil, paid)
 	return v, err
-}
-
-func lastPaid(paid []Paid, id value.ID) *value.Date {
-	var last *value.Date
-	for _, p := range paid {
-		if p.Contribution == id && (last == nil || p.Month.After(*last)) {
-			last = &p.Month
-		}
-	}
-	return last
 }
 
 func contributionChange(done string, c d.Contribution) Change {

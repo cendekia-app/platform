@@ -126,7 +126,7 @@ func (s *Service) plan(ctx context.Context, year, version int32, action string, 
 		if err := tx.SaveBudget(ctx, plan); err != nil {
 			return err
 		}
-		return tx.Record(ctx, Change{Action: action, Target: "accounting.budget", ID: me.Account, Fields: map[string]any{"year": year}})
+		return tx.Record(ctx, Change{Action: action, Target: "accounting.budget", ID: me.Unit, Fields: map[string]any{"year": year}})
 	})
 	if err != nil {
 		return BudgetView{}, err

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/accounting/internal/domain"
@@ -109,10 +110,7 @@ func (s *Service) SendTransfer(ctx context.Context, key string, text d.TransferT
 		first, err := tx.Earlier(ctx, me.Account, key)
 		if err == nil {
 			replay = true
-			t, err = tx.TransferOf(ctx, first.ID)
-			if errors.Is(err, d.ErrNotFound) || err == nil && !t.Same(text) {
-				return d.ErrKeyReused
-			}
+			t, paid, err = sentBefore(ctx, tx, first, text, from)
 			return err
 		}
 		if !errors.Is(err, d.ErrNotFound) {
@@ -138,13 +136,27 @@ func (s *Service) SendTransfer(ctx context.Context, key string, text d.TransferT
 	return view(t, me, units, paid), replay, err
 }
 
+// sentBefore is the transfer of an earlier request with the same key, which must have asked for the same.
+func sentBefore(ctx context.Context, tx Transfers, first d.Entry, text d.TransferText, from d.Purse) (d.Transfer, []d.Contribution, error) {
+	t, err := tx.TransferOf(ctx, first.ID)
+	paidFrom := slices.ContainsFunc(first.Lines, func(l d.EntryLine) bool { return l.Account == from.Account && l.Fund == from.Fund })
+	if errors.Is(err, d.ErrNotFound) || err == nil && (!paidFrom || !t.Same(text)) {
+		return t, nil, d.ErrKeyReused
+	}
+	if err != nil || t.Pays == nil {
+		return t, nil, err
+	}
+	c, err := tx.HoldContribution(ctx, t.Pays.Contribution)
+	return t, []d.Contribution{c}, err
+}
+
 // pays checks that the receiver asked for this month.
 func pays(ctx context.Context, tx Transfers, me Person, t d.TransferText) (d.Contribution, error) {
-	c, err := tx.Contribution(ctx, t.Pays.Contribution)
+	c, err := tx.HoldContribution(ctx, t.Pays.Contribution)
 	if err != nil {
 		return c, err
 	}
-	if c.School != me.Unit || c.Office != t.To || !c.Covers(t.Pays.Month) {
+	if c.School != me.Unit || c.Office != t.To || !c.Covers(t.Pays.Month) || t.Pays.Month.After(me.Today) {
 		return c, &d.FieldError{Field: "body.month", Message: "Lembaga ini tidak meminta iuran untuk bulan ini"}
 	}
 	return c, nil
@@ -190,7 +202,7 @@ func (s *Service) answer(ctx context.Context, id value.ID, read int32, done stri
 			return err
 		}
 		if t.Pays != nil {
-			c, err := tx.Contribution(ctx, t.Pays.Contribution)
+			c, err := tx.HoldContribution(ctx, t.Pays.Contribution)
 			if err != nil {
 				return err
 			}

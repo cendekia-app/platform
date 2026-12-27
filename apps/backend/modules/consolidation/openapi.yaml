@@ -1,6 +1,694 @@
 # Generated from the Go code by `api openapi`. Do not edit.
 components:
   schemas:
+    AuditConclusion:
+      additionalProperties: false
+      properties:
+        conclusion:
+          maxLength: 5000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - conclusion
+      type: object
+    AuditFinding:
+      additionalProperties: false
+      properties:
+        answer:
+          description: What the school did. Empty before it answers.
+          maxLength: 3000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        answeredOn:
+          format: date
+          maxLength: 10
+          type: string
+        cause:
+          maxLength: 3000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        condition:
+          description: What was found.
+          maxLength: 3000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        criterion:
+          description: What should have been.
+          maxLength: 3000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        dueOn:
+          description: Last day to fix it.
+          format: date
+          maxLength: 10
+          type: string
+        effect:
+          maxLength: 3000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        late:
+          description: The last day has passed and it is not settled.
+          type: boolean
+        reason:
+          description: Why the answer came back, or why the finding was withdrawn.
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        recommendation:
+          maxLength: 3000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        sentOn:
+          description: Absent while the school does not know about it.
+          format: date
+          maxLength: 10
+          type: string
+        state:
+          enum:
+            - draft
+            - sent
+            - answered
+            - accepted
+            - withdrawn
+          type: string
+        title:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        weight:
+          enum:
+            - low
+            - medium
+            - high
+          type: string
+      required:
+        - id
+        - state
+        - answer
+        - reason
+        - late
+        - version
+        - title
+        - condition
+        - criterion
+        - cause
+        - effect
+        - recommendation
+        - weight
+        - dueOn
+      type: object
+    AuditForm:
+      additionalProperties: false
+      properties:
+        checkedFrom:
+          description: First day of the period that is checked.
+          format: date
+          maxLength: 10
+          type: string
+        checkedTo:
+          format: date
+          maxLength: 10
+          type: string
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        lead:
+          description: Who leads the audit.
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        schoolId:
+          description: Stays as it is when an audit changes.
+          format: uuid
+          maxLength: 36
+          type: string
+        startsOn:
+          description: First day of the work. The school sees the audit from this day.
+          format: date
+          maxLength: 10
+          type: string
+        subject:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - schoolId
+        - subject
+        - checkedFrom
+        - checkedTo
+        - startsOn
+        - endsOn
+        - lead
+      type: object
+    FindingAnswer:
+      additionalProperties: false
+      properties:
+        answer:
+          description: What the school did.
+          maxLength: 3000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - answer
+      type: object
+    FindingDecision:
+      additionalProperties: false
+      properties:
+        accept:
+          type: boolean
+        reason:
+          description: Required to return an answer.
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - accept
+        - reason
+      type: object
+    FindingForm:
+      additionalProperties: false
+      properties:
+        cause:
+          maxLength: 3000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        condition:
+          description: What was found.
+          maxLength: 3000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        criterion:
+          description: What should have been.
+          maxLength: 3000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        dueOn:
+          description: Last day to fix it.
+          format: date
+          maxLength: 10
+          type: string
+        effect:
+          maxLength: 3000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        recommendation:
+          maxLength: 3000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        title:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        weight:
+          enum:
+            - low
+            - medium
+            - high
+          type: string
+      required:
+        - title
+        - condition
+        - criterion
+        - cause
+        - effect
+        - recommendation
+        - weight
+        - dueOn
+      type: object
+    FoundationAudit:
+      additionalProperties: false
+      properties:
+        checkedFrom:
+          description: First day of the period that is checked.
+          format: date
+          maxLength: 10
+          type: string
+        checkedTo:
+          format: date
+          maxLength: 10
+          type: string
+        closedOn:
+          format: date
+          maxLength: 10
+          type: string
+        conclusion:
+          description: Empty until it is closed.
+          maxLength: 5000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        endsOn:
+          format: date
+          maxLength: 10
+          type: string
+        findings:
+          items:
+            $ref: "#/components/schemas/AuditFinding"
+          maxItems: 5000
+          type: array
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        lead:
+          description: Who leads the audit.
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        schoolId:
+          description: Stays as it is when an audit changes.
+          format: uuid
+          maxLength: 36
+          type: string
+        schoolName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        startsOn:
+          description: First day of the work. The school sees the audit from this day.
+          format: date
+          maxLength: 10
+          type: string
+        subject:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - schoolName
+        - conclusion
+        - findings
+        - version
+        - schoolId
+        - subject
+        - checkedFrom
+        - checkedTo
+        - startsOn
+        - endsOn
+        - lead
+      type: object
+    FoundationAuditList:
+      additionalProperties: false
+      properties:
+        items:
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/FoundationAudit"
+          maxItems: 200
+          type: array
+        office:
+          description: This unit is the office of the foundation.
+          type: boolean
+        schools:
+          description: Whom this unit may audit. Empty when it is not the office.
+          items:
+            $ref: "#/components/schemas/GovernedUnit"
+          maxItems: 500
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - schools
+        - office
+        - today
+      type: object
+    FoundationGovernance:
+      additionalProperties: false
+      properties:
+        audits:
+          description: Without findings that the school has not received.
+          items:
+            $ref: "#/components/schemas/FoundationAudit"
+          maxItems: 200
+          type: array
+        policies:
+          description: Policies that were issued.
+          items:
+            $ref: "#/components/schemas/FoundationPolicy"
+          maxItems: 200
+          type: array
+        profile:
+          $ref: "#/components/schemas/FoundationProfile"
+          description: Absent until the office wrote one.
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - policies
+        - audits
+        - today
+      type: object
+    FoundationMember:
+      additionalProperties: false
+      properties:
+        from:
+          format: date
+          maxLength: 10
+          type: string
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        organ:
+          description: Pembina, Pengurus or Pengawas.
+          enum:
+            - patrons
+            - management
+            - supervisors
+          type: string
+        position:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        until:
+          description: Last day of the term.
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - organ
+        - name
+        - position
+      type: object
+    FoundationPaper:
+      additionalProperties: false
+      properties:
+        number:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        "on":
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - number
+      type: object
+    FoundationPolicy:
+      additionalProperties: false
+      properties:
+        body:
+          maxLength: 20000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        issuedOn:
+          format: date
+          maxLength: 10
+          type: string
+        number:
+          description: Empty when it has none.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        reason:
+          description: Why it was withdrawn. Empty otherwise.
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        receipts:
+          description: Every unit it went to for the office, only itself for a school.
+          items:
+            $ref: "#/components/schemas/PolicyReceipt"
+          maxItems: 500
+          type: array
+        startsOn:
+          format: date
+          maxLength: 10
+          type: string
+        state:
+          enum:
+            - draft
+            - issued
+            - withdrawn
+          type: string
+        title:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - state
+        - reason
+        - receipts
+        - version
+        - title
+        - number
+        - body
+        - startsOn
+      type: object
+    FoundationPolicyList:
+      additionalProperties: false
+      properties:
+        items:
+          description: Newest first.
+          items:
+            $ref: "#/components/schemas/FoundationPolicy"
+          maxItems: 200
+          type: array
+        office:
+          description: This unit is the office of the foundation.
+          type: boolean
+        schools:
+          description: Whom this unit may send a policy to. Empty when it is not the office.
+          items:
+            $ref: "#/components/schemas/GovernedUnit"
+          maxItems: 500
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - schools
+        - office
+        - today
+      type: object
+    FoundationProfile:
+      additionalProperties: false
+      properties:
+        address:
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        decree:
+          $ref: "#/components/schemas/FoundationPaper"
+          description: Decision of the ministry that made the foundation a legal entity.
+        deed:
+          $ref: "#/components/schemas/FoundationPaper"
+        email:
+          maxLength: 200
+          pattern: ^([^@\s]+@[^@\s]+)?$
+          type: string
+        members:
+          items:
+            $ref: "#/components/schemas/FoundationMember"
+          maxItems: 50
+          type: array
+        phone:
+          maxLength: 30
+          pattern: ^[0-9+() -]*$
+          type: string
+        taxNumber:
+          description: NPWP, digits only.
+          maxLength: 16
+          pattern: ^([0-9]{15,16})?$
+          type: string
+        today:
+          format: date
+          maxLength: 10
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        website:
+          maxLength: 200
+          pattern: ^[^\x00-\x20]*$
+          type: string
+      required:
+        - today
+        - version
+        - deed
+        - decree
+        - taxNumber
+        - address
+        - phone
+        - email
+        - website
+        - members
+      type: object
+    FoundationProfileForm:
+      additionalProperties: false
+      properties:
+        address:
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        decree:
+          $ref: "#/components/schemas/FoundationPaper"
+          description: Decision of the ministry that made the foundation a legal entity.
+        deed:
+          $ref: "#/components/schemas/FoundationPaper"
+        email:
+          maxLength: 200
+          pattern: ^([^@\s]+@[^@\s]+)?$
+          type: string
+        members:
+          items:
+            $ref: "#/components/schemas/FoundationMember"
+          maxItems: 50
+          type: array
+        phone:
+          maxLength: 30
+          pattern: ^[0-9+() -]*$
+          type: string
+        taxNumber:
+          description: NPWP, digits only.
+          maxLength: 16
+          pattern: ^([0-9]{15,16})?$
+          type: string
+        website:
+          maxLength: 200
+          pattern: ^[^\x00-\x20]*$
+          type: string
+      required:
+        - deed
+        - decree
+        - taxNumber
+        - address
+        - phone
+        - email
+        - website
+        - members
+      type: object
+    GovernanceReason:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - reason
+      type: object
+    GovernedUnit:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - name
+      type: object
+    PolicyForm:
+      additionalProperties: false
+      properties:
+        body:
+          maxLength: 20000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        number:
+          description: Empty when it has none.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        startsOn:
+          format: date
+          maxLength: 10
+          type: string
+        title:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - title
+        - number
+        - body
+        - startsOn
+      type: object
+    PolicyIssue:
+      additionalProperties: false
+      properties:
+        schoolIds:
+          items:
+            format: uuid
+            maxLength: 36
+            type: string
+          maxItems: 500
+          minItems: 1
+          type: array
+      required:
+        - schoolIds
+      type: object
+    PolicyReceipt:
+      additionalProperties: false
+      properties:
+        confirmedOn:
+          description: Absent until its principal has read it.
+          format: date
+          maxLength: 10
+          type: string
+        school:
+          $ref: "#/components/schemas/GovernedUnit"
+      required:
+        - school
+      type: object
     ProblemDetail:
       additionalProperties: false
       description: Why one request field was rejected, and where it is.
@@ -182,6 +870,39 @@ components:
         - month
         - units
       type: object
+    VersionConflictProblem:
+      additionalProperties: false
+      description: An RFC 9457 version-conflict problem with the version now saved.
+      properties:
+        currentVersion:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        detail:
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        status:
+          format: int32
+          maximum: 412
+          minimum: 412
+          type: integer
+        title:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          enum:
+            - https://cendekia.app/problems/version-conflict
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - currentVersion
+      type: object
   securitySchemes:
     clerk:
       bearerFormat: JWT
@@ -189,11 +910,1459 @@ components:
       scheme: bearer
       type: http
 info:
-  description: A foundation's units side by side.
+  description: A foundation's units side by side, and its profile, policies and internal audits.
   title: Cendekia Consolidation API
   version: 0.1.0
 openapi: 3.1.0
 paths:
+  /audits:
+    get:
+      description: "The office reads all of them, a school those about itself that have begun, without drafts. Problems: governance-off, governance-unavailable."
+      operationId: listFoundationAudits
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationAuditList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List internal audits with their findings
+      tags:
+        - consolidation
+      x-permission: consolidation.audit.read
+      x-scope: unit
+    post:
+      description: "Problems: governance-off, governance-unavailable, office-only, idempotency-key-reused."
+      operationId: createFoundationAudit
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuditForm"
+        description: The whole plan.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationAudit"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Plan an audit of a school
+      tags:
+        - consolidation
+      x-permission: consolidation.audit.create
+      x-scope: unit
+  /audits/{auditId}:
+    get:
+      description: "Problems: governance-off, governance-unavailable."
+      operationId: getFoundationAudit
+      parameters:
+        - description: Audit ID.
+          in: path
+          name: auditId
+          required: true
+          schema:
+            description: Audit ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationAudit"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read an audit
+      tags:
+        - consolidation
+      x-permission: consolidation.audit.read
+      x-scope: unit
+    put:
+      description: "Problems: governance-off, governance-unavailable, office-only, version-conflict, audit-closed."
+      operationId: updateFoundationAudit
+      parameters:
+        - description: Audit ID.
+          in: path
+          name: auditId
+          required: true
+          schema:
+            description: Audit ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuditForm"
+        description: The whole plan.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationAudit"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Change the plan of an audit
+      tags:
+        - consolidation
+      x-permission: consolidation.audit.create
+      x-scope: unit
+  /audits/{auditId}/close:
+    post:
+      description: "Every finding has to be accepted or withdrawn. Problems: governance-off, governance-unavailable, office-only, version-conflict, audit-closed, findings-open."
+      operationId: closeFoundationAudit
+      parameters:
+        - description: Audit ID.
+          in: path
+          name: auditId
+          required: true
+          schema:
+            description: Audit ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuditConclusion"
+        description: The conclusion.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationAudit"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Close an audit
+      tags:
+        - consolidation
+      x-permission: consolidation.audit.create
+      x-scope: unit
+  /audits/{auditId}/findings:
+    post:
+      description: "It is a draft that the school does not see. Problems: governance-off, governance-unavailable, office-only, idempotency-key-reused, audit-closed."
+      operationId: createAuditFinding
+      parameters:
+        - description: Audit ID.
+          in: path
+          name: auditId
+          required: true
+          schema:
+            description: Audit ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingForm"
+        description: The whole finding.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditFinding"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Write a finding
+      tags:
+        - consolidation
+      x-permission: consolidation.audit.create
+      x-scope: unit
+  /findings/{findingId}:
+    put:
+      description: "Problems: governance-off, governance-unavailable, office-only, version-conflict, finding-moved."
+      operationId: updateAuditFinding
+      parameters:
+        - description: Finding ID.
+          in: path
+          name: findingId
+          required: true
+          schema:
+            description: Finding ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingForm"
+        description: The whole finding.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditFinding"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Change a draft finding
+      tags:
+        - consolidation
+      x-permission: consolidation.audit.create
+      x-scope: unit
+  /findings/{findingId}/answer:
+    post:
+      description: "Problems: governance-off, governance-unavailable, version-conflict, finding-moved."
+      operationId: answerAuditFinding
+      parameters:
+        - description: Finding ID.
+          in: path
+          name: findingId
+          required: true
+          schema:
+            description: Finding ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingAnswer"
+        description: The answer.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditFinding"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Say what the school did about a finding
+      tags:
+        - consolidation
+      x-permission: consolidation.audit.answer
+      x-scope: unit
+  /findings/{findingId}/decide:
+    post:
+      description: "Problems: governance-off, governance-unavailable, office-only, version-conflict, finding-moved."
+      operationId: decideAuditFinding
+      parameters:
+        - description: Finding ID.
+          in: path
+          name: findingId
+          required: true
+          schema:
+            description: Finding ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FindingDecision"
+        description: The decision.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditFinding"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Accept an answer or return it
+      tags:
+        - consolidation
+      x-permission: consolidation.audit.create
+      x-scope: unit
+  /findings/{findingId}/send:
+    post:
+      description: "Its text never changes after this. Problems: governance-off, governance-unavailable, office-only, version-conflict, finding-moved."
+      operationId: sendAuditFinding
+      parameters:
+        - description: Finding ID.
+          in: path
+          name: findingId
+          required: true
+          schema:
+            description: Finding ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditFinding"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Send a finding to the school
+      tags:
+        - consolidation
+      x-permission: consolidation.audit.create
+      x-scope: unit
+  /findings/{findingId}/withdraw:
+    post:
+      description: "Problems: governance-off, governance-unavailable, office-only, version-conflict, finding-moved."
+      operationId: withdrawAuditFinding
+      parameters:
+        - description: Finding ID.
+          in: path
+          name: findingId
+          required: true
+          schema:
+            description: Finding ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GovernanceReason"
+        description: Why.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditFinding"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Take back a finding that was a mistake
+      tags:
+        - consolidation
+      x-permission: consolidation.audit.create
+      x-scope: unit
+  /foundation/governance:
+    get:
+      description: "Problems: governance-unavailable."
+      operationId: getFoundationGovernance
+      parameters:
+        - description: Foundation whose permitted units are read.
+          in: header
+          name: X-Foundation-ID
+          required: true
+          schema:
+            description: Foundation whose permitted units are read.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationGovernance"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the profile, policies and audits of a foundation
+      tags:
+        - consolidation
+      x-permission: consolidation.governance.read
+      x-scope: foundation
   /foundation/overview:
     get:
       description: "Totals only. Units that are not in the view of their foundation are left out. Problems: consolidation-unavailable."
@@ -284,6 +2453,958 @@ paths:
         - consolidation
       x-permission: consolidation.overview.read
       x-scope: foundation
+  /policies:
+    get:
+      description: "The office reads all of them, a school those it received. Problems: governance-off, governance-unavailable."
+      operationId: listFoundationPolicies
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationPolicyList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List policies of the foundation
+      tags:
+        - consolidation
+      x-permission: consolidation.policies.read
+      x-scope: unit
+    post:
+      description: "It is a draft that no school sees. Problems: governance-off, governance-unavailable, office-only, idempotency-key-reused."
+      operationId: createFoundationPolicy
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyForm"
+        description: The whole policy.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationPolicy"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Write a policy
+      tags:
+        - consolidation
+      x-permission: consolidation.policies.create
+      x-scope: unit
+  /policies/{policyId}:
+    put:
+      description: "Problems: governance-off, governance-unavailable, office-only, version-conflict, policy-issued."
+      operationId: updateFoundationPolicy
+      parameters:
+        - description: Policy ID.
+          in: path
+          name: policyId
+          required: true
+          schema:
+            description: Policy ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyForm"
+        description: The whole policy.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationPolicy"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Change a draft
+      tags:
+        - consolidation
+      x-permission: consolidation.policies.create
+      x-scope: unit
+  /policies/{policyId}/confirm:
+    post:
+      description: "Doing it again changes nothing. Problems: governance-off, governance-unavailable, version-conflict, policy-closed."
+      operationId: confirmFoundationPolicy
+      parameters:
+        - description: Policy ID.
+          in: path
+          name: policyId
+          required: true
+          schema:
+            description: Policy ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationPolicy"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Say that the school has read a policy
+      tags:
+        - consolidation
+      x-permission: consolidation.policies.confirm
+      x-scope: unit
+  /policies/{policyId}/issue:
+    post:
+      description: "Its text never changes after this. Problems: governance-off, governance-unavailable, office-only, version-conflict, policy-issued."
+      operationId: issueFoundationPolicy
+      parameters:
+        - description: Policy ID.
+          in: path
+          name: policyId
+          required: true
+          schema:
+            description: Policy ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyIssue"
+        description: The schools that follow it.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationPolicy"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Send a policy to schools
+      tags:
+        - consolidation
+      x-permission: consolidation.policies.publish
+      x-scope: unit
+  /policies/{policyId}/withdraw:
+    post:
+      description: "Problems: governance-off, governance-unavailable, office-only, version-conflict, policy-closed."
+      operationId: withdrawFoundationPolicy
+      parameters:
+        - description: Policy ID.
+          in: path
+          name: policyId
+          required: true
+          schema:
+            description: Policy ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GovernanceReason"
+        description: Why.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationPolicy"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Withdraw a policy or drop a draft
+      tags:
+        - consolidation
+      x-permission: consolidation.policies.publish
+      x-scope: unit
+  /profile:
+    get:
+      description: "A profile nobody wrote is empty at version 1. Problems: governance-off, governance-unavailable, office-only."
+      operationId: getFoundationProfile
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationProfile"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the profile in the office
+      tags:
+        - consolidation
+      x-permission: consolidation.profile.read
+      x-scope: unit
+    put:
+      description: "Problems: governance-off, governance-unavailable, office-only, version-conflict."
+      operationId: saveFoundationProfile
+      parameters:
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FoundationProfileForm"
+        description: The whole profile.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoundationProfile"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Write the profile of the foundation
+      tags:
+        - consolidation
+      x-permission: consolidation.profile.update
+      x-scope: unit
 servers:
   - url: /api/v1/consolidation
 tags:

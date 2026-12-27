@@ -54,7 +54,7 @@ func TestStatementsTogetherAgree(t *testing.T) {
 		if unmatched != out-in {
 			t.Fatalf("unmatched is %d, sent %d and received %d", unmatched, out, in)
 		}
-		if a, b := total.Activities[d.FromUnits], total.Activities[d.ToUnits]; in > 0 && out > 0 && a.Free+a.Restricted != 0 && b.Free != 0 {
+		if a, b := total.Activities[d.FromUnits], total.Activities[d.ToUnits]; (in > 0) == (out > 0) && a.Free+a.Restricted != 0 && b.Free != 0 {
 			t.Fatalf("both sides stayed in the total: %+v and %+v", a, b)
 		}
 	})

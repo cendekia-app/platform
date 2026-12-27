@@ -5,7 +5,14 @@ import type { NavigationContext } from "./navigation";
 
 /** A unit (lembaga) the person may open. */
 /** A unit the person may open, with the facts its menu row shows when the source knows them (level, pupils). */
-export type WorkspaceUnit = { id: string; name: string; level?: string; students?: number };
+export type WorkspaceUnit = {
+  id: string;
+  name: string;
+  level?: string;
+  students?: number;
+  /** True for the office of the foundation. */
+  office?: boolean;
+};
 
 /**
  * Where the person may work (spec 0004): the yayasan, the units they may open, and whether they act for the whole

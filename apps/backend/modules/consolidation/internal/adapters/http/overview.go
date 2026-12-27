@@ -11,11 +11,16 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/consolidation/internal/application"
 )
 
-// Handler serves the overview. It has no service until the module has a database.
-type Handler struct{ service *application.Service }
+// Handler serves the overview and the governance of a foundation. It has no service until the module has a database.
+type Handler struct {
+	service    *application.Service
+	governance *application.Governance
+}
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service) Handler { return Handler{service: s} }
+func NewHandler(s *application.Service, g *application.Governance) Handler { return Handler{s, g} }
+
+var errNoDatabase = app.Refusal(501, "not-implemented", "Fitur ini belum tersedia")
 
 type foundationInput struct {
 	FoundationID value.ID `header:"X-Foundation-ID" required:"true" format:"uuid" maxLength:"36" doc:"Foundation whose permitted units are read."`
@@ -53,7 +58,7 @@ type UnitsOverview struct {
 
 // Routes describes the module's operations.
 func (h Handler) Routes() app.Routes {
-	return app.Routes{Module: "consolidation", Title: "Cendekia Consolidation API", Description: "A foundation's units side by side.",
+	return app.Routes{Module: "consolidation", Title: "Cendekia Consolidation API", Description: "A foundation's units side by side, and its profile, policies and internal audits.", WriteConventions: true,
 		Tags: []*huma.Tag{{Name: "consolidation", Description: "The view of a foundation."}}, Contracts: h.contracts}
 }
 
@@ -62,11 +67,13 @@ func (h Handler) contracts(c app.Contracts) {
 		OperationID: "getFoundationOverview", Method: "GET", Path: "/foundation/overview", Summary: "Read every unit of a foundation today",
 		Description: "Totals only. Units that are not in the view of their foundation are left out. Problems: consolidation-unavailable.",
 	}, h.overview)
+	h.governanceContracts(c)
+	h.auditContracts(c)
 }
 
 func (h Handler) overview(ctx context.Context, _ *foundationInput) (*app.PrivateBody[UnitsOverview], error) {
 	if h.service == nil {
-		return nil, app.Refusal(501, "not-implemented", "Fitur ini belum tersedia")
+		return nil, errNoDatabase
 	}
 	o, err := h.service.Overview(ctx)
 	if err != nil {

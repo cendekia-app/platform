@@ -21,6 +21,8 @@ export type NavigationContext = {
   entitlements: readonly UnitEntitlement[];
   flags: readonly UnitFlag[];
   access: Access;
+  /** True in the office of a foundation and in the view of the whole foundation, not in a school. */
+  office?: boolean;
 };
 
 /** A page's glyph: a catalogue page's Phosphor icon, or the Heroicons outline glyph of a Beranda page. */
@@ -34,6 +36,28 @@ const rank = (order: readonly string[] | undefined, value: string) => {
   const i = order?.indexOf(value) ?? -1;
   return i < 0 ? Number.MAX_SAFE_INTEGER : i;
 };
+
+/** The group a page belongs to, made with its first page. */
+function groupOf(
+  groups: Map<SystemKey, NavGroup[]>,
+  section: (typeof sections)[number],
+  feature: (typeof sections)[number]["features"][number],
+): NavGroup {
+  const system = feature.place?.system ?? section.system;
+  const id = feature.place?.group ?? section.id;
+  const list = groups.get(system) ?? [];
+  groups.set(system, list);
+  let group = list.find((g) => g.id === id);
+  if (!group) {
+    group = {
+      id,
+      label: feature.place ? groupLabel[feature.place.group] : section.label,
+      items: [],
+    };
+    list.push(group);
+  }
+  return group;
+}
 
 /**
  * The rail and sidebars a person sees: only features of entitled modules, released flows and pages the person has a
@@ -49,6 +73,7 @@ export function navigationFor(context: NavigationContext): NavSystem[] {
     if (!isEntitled(context.entitlements, section)) continue;
     for (const feature of section.features) {
       if (!isReleased(context.flags, feature.flag)) continue;
+      if (feature.office && !context.office) continue;
       const lenses = lensesFor(feature, context.access);
       if (lenses.length === 0) continue;
 
@@ -65,20 +90,7 @@ export function navigationFor(context: NavigationContext): NavSystem[] {
       };
       placed.set(feature.route, item);
 
-      const system = feature.place?.system ?? section.system;
-      const id = feature.place?.group ?? section.id;
-      const list = groups.get(system) ?? [];
-      groups.set(system, list);
-      let group = list.find((g) => g.id === id);
-      if (!group) {
-        group = {
-          id,
-          label: feature.place ? groupLabel[feature.place.group] : section.label,
-          items: [],
-        };
-        list.push(group);
-      }
-      group.items.push(item);
+      groupOf(groups, section, feature).items.push(item);
     }
   }
 

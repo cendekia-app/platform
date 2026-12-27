@@ -82,6 +82,20 @@ func (s session) Contribution(ctx context.Context, id value.ID) (d.Contribution,
 	return first(rows, err, d.ErrNotFound)
 }
 
+// HoldContribution locks by name, because a school may not update the row and so cannot lock it.
+func (s session) HoldContribution(ctx context.Context, id value.ID) (d.Contribution, error) {
+	if err := s.hold(ctx, "accounting.contribution:"+id.String()); err != nil {
+		return d.Contribution{}, err
+	}
+	return s.Contribution(ctx, id)
+}
+
+func (s session) LastSent(ctx context.Context, id value.ID) (*value.Date, error) {
+	var last *value.Date
+	err := s.tx.QueryRow(ctx, `SELECT max(month) FROM accounting.unit_transfer WHERE contribution_id=$1 AND state<>'cancelled'`, id).Scan(&last)
+	return last, db.Doing("find the last month that was sent", err)
+}
+
 func (s session) Paid(ctx context.Context) ([]a.Paid, error) {
 	return db.List(ctx, s.tx, "sum contributions", `SELECT contribution_id,month,sum(amount)::bigint,(coalesce(sum(amount) FILTER (WHERE state='received'),0))::bigint
  FROM accounting.unit_transfer WHERE contribution_id IS NOT NULL AND state IN ('sent','received') GROUP BY 1,2`, nil, func(row pgx.CollectableRow) (a.Paid, error) {
