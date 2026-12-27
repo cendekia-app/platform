@@ -173,6 +173,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	boardingFields(fields)
 	fields["inclusive.support_teacher.update"] = []string{"teachers"}
 	courseFields(fields)
+	vocationalFields(fields)
 	communicationFields(fields)
 	peopleFields(fields)
 	rosterFields(fields)
@@ -325,6 +326,21 @@ func courseFields(fields map[string][]string) {
 	fields["course.attendance.update"] = []string{"learners"}
 	fields["course.score.update"] = []string{"materials"}
 	fields["course.certificate.create"] = []string{"kind"}
+}
+
+// vocationalFields keeps days, kinds and counts; names, notes, scores and outcomes stay out of the trail.
+func vocationalFields(fields map[string][]string) {
+	for _, op := range []string{"create", "update"} {
+		fields["vocational.partner."+op] = []string{"kind", "archived"}
+		fields["vocational.vacancy."+op] = []string{"partner", "until", "closed"}
+		fields["vocational.placement."+op] = []string{"partner", "starts", "ends", "mode"}
+		fields["vocational.test."+op] = []string{"on", "pattern", "students"}
+	}
+	fields["vocational.result.update"] = []string{"on", "pattern", "students"}
+	fields["vocational.journal.read"] = []string{"entries"}
+	fields["vocational.journal.update"] = []string{"day"}
+	fields["vocational.visit.update"] = []string{"day", "way"}
+	fields["vocational.assessment.update"] = []string{"on"}
 }
 
 // boardingFields keeps counts, kinds and who goes along; names, reasons and health data stay out of the trail.

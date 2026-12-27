@@ -17,6 +17,7 @@ import { ChildOnward } from "./child-onward";
 import { ChildPickup } from "./child-pickup";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildSavings } from "./child-savings";
+import { ChildVocational } from "./child-vocational";
 
 /**
  * What the school shows a guardian about one child, or a student about themself. Every part asks for itself, so one that
@@ -53,6 +54,7 @@ export function ChildPage({ child }: { child: MyChild }) {
       {!child.self && <ChildHealth child={child.id} />}
       {!child.self && <ChildLearningPlans child={child.id} />}
       <ChildCourses child={child.id} />
+      <ChildVocational child={child.id} />
       <ChildMemorisation child={child.id} />
       <ChildReportCards child={child.id} />
       <ChildAnnouncements child={child.id} recordOpening={!child.self} />

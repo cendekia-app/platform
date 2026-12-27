@@ -64,3 +64,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0052   | [A school signs up](0052-school-sign-up.md)                                                    | v0.3.0         | EP-24                      | Adopted  |
 | 0064   | [Inclusive education: learning plans and accommodations](0064-individual-learning-plans.md)    | v1.0.0         | EP-65                      | Adopted  |
 | 0065   | [Courses and equivalency programmes](0065-courses-and-equivalency.md)                          | v1.0.0         | EP-66, EP-67               | Adopted  |
+| 0066   | [Internships and competency tests](0066-internships-and-competency-tests.md)                   | v1.0.0         | EP-68                      | Adopted  |
