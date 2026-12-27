@@ -20,7 +20,8 @@ export function ReasonSheet<T>({
   about: string;
   action: string;
   example?: string;
-  send: (reason: string) => Promise<T>;
+  /** `key` names this one command, for a write the server must not repeat. */
+  send: (reason: string, key: string) => Promise<T>;
   onDone: (result: T) => void;
   onClose: () => void;
 }) {
@@ -29,7 +30,7 @@ export function ReasonSheet<T>({
       title={title}
       description={about}
       submit={action}
-      send={(_, form) => send(formText(form, "reason"))}
+      send={(key, form) => send(formText(form, "reason"), key)}
       onSaved={onDone}
       onClose={onClose}
     >

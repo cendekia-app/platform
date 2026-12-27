@@ -660,6 +660,13 @@ These grants activate only with the requesting release and its feature and scope
 | `boarding.health_keeper.update` | Release v0.6.0, for 0063 | — | — | — | — | — | Y | — | — | |
 | `boarding.health_record.read` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only; a guardian for their own child (0063) |
 | `boarding.health_record.update` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only |
+| `accounting.book.read` | Release v0.8.0, for 0053 | — | Y | — | — | — | Y | Y | — | Journal, ledgers, statements and budget |
+| `accounting.book.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Opens the books; accounts and funds |
+| `accounting.entry.create` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Records and cancels entries |
+| `accounting.month.close` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | After finance locked the month |
+| `accounting.month.reopen` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | The last closed month, with a reason |
+| `accounting.budget.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | While it is a draft |
+| `accounting.budget.approve` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | Approves a budget or opens it again |
 
 ## Contract
 

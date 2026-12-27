@@ -525,4 +525,11 @@ var matrix = []Grant{
 	{Permission: "boarding.health_keeper.update", Spec: "0063", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
 	{Permission: "boarding.health_record.read", Spec: "0063", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Keepers of the health post only; a guardian for their own child (0063)"},
 	{Permission: "boarding.health_record.update", Spec: "0063", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Keepers of the health post only"},
+	{Permission: "accounting.book.read", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellNone, CellAll, CellAll, CellNone}, Note: "Journal, ledgers, statements and budget"},
+	{Permission: "accounting.book.update", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Opens the books; accounts and funds"},
+	{Permission: "accounting.entry.create", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Records and cancels entries"},
+	{Permission: "accounting.month.close", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "After finance locked the month"},
+	{Permission: "accounting.month.reopen", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "The last closed month, with a reason"},
+	{Permission: "accounting.budget.update", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellAll, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "While it is a draft"},
+	{Permission: "accounting.budget.approve", Spec: "0053", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Approves a budget or opens it again"},
 }

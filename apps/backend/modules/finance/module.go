@@ -76,7 +76,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	}, fx.ResultTags(`group:"export.sources,flatten"`))),
 	fx.Provide(fx.Annotate(func() roster.RolloverChecker { return rolloverMoney{} }, fx.ResultTags(`group:"roster.rollover_checks"`))),
 	fx.Provide(fx.Annotate(newActivationGuard, fx.ResultTags(`group:"entitlement.guards"`))),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Books)))),
 	app.ProvideRoutes(func(h *http.Savings) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Finance API",
 			Description: "Student finance. Savings (Tabungan) is a balance per student for school costs such as the canteen, " +
@@ -158,6 +158,22 @@ func (s *service) RecordCollectiveDeposit(ctx context.Context, in CollectiveDepo
 		return DepositReceipt{}, err
 	}
 	return DepositReceipt{BatchID: rc.BatchID, Total: rc.Total, Count: rc.Count}, nil
+}
+
+func (s *service) PostedSums(ctx context.Context, from, to value.Date) ([]PostedSum, error) {
+	rows, err := s.repo.PostedSums(ctx, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]PostedSum, len(rows))
+	for i, r := range rows {
+		out[i] = PostedSum(r)
+	}
+	return out, nil
+}
+
+func (s *service) FirstUnlockedDay(ctx context.Context, through value.Date) (*value.Date, error) {
+	return s.repo.FirstUnlockedDay(ctx, through)
 }
 
 type accountInputs struct {

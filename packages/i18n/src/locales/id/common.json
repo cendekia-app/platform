@@ -2382,5 +2382,7 @@
   "signup_need_learning": "Materi dan tugas",
   "signup_need_communication": "Pengumuman dan pesan ke wali",
   "signup_need_admission": "Penerimaan murid baru",
-  "signup_need_affairs": "Kesiswaan"
+  "signup_need_affairs": "Kesiswaan",
+  "month_previous": "Bulan sebelumnya",
+  "month_next": "Bulan berikutnya"
 }

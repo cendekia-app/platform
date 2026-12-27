@@ -43,12 +43,13 @@ statements in the form Indonesian nonprofits use, and can compare what was plann
   default accounts and the funds `Umum` (free) and `BOS` (restricted).
 - FR-002: A treasurer may add, rename and archive accounts and funds. An account keeps its kind once it has an entry. An account that
   finance fills cannot be archived.
-- FR-003: The opening balance is one entry per fund, dated on the first day of the books or the day before.
+- FR-003: The opening balance is one entry on the day before the books begin. Accounting adds what is left over in each fund to
+  the opening net assets, and refuses accounts that finance fills, because their balance is known.
 
 ### Entries
 
 - FR-010: When a treasurer records an expense, a receipt, a transfer between cash accounts or a general entry, accounting shall
-  store its day, description, proof number, fund and lines, and give it the next number of the year.
+  store its day, description, proof number and lines, each with a fund, and give it the next number of the year.
 - FR-011: If the lines do not balance, name an archived account, name an account that finance fills alone, or fall outside the open
   period, then accounting shall refuse the entry and store nothing.
 - FR-012: An entry never changes. When a treasurer cancels one with a reason, accounting shall add its mirror on an open day. An entry
@@ -86,6 +87,7 @@ statements in the form Indonesian nonprofits use, and can compare what was plann
 - BR-005: Cash flows follow the other lines of each entry that moves cash. A transfer between cash accounts is no flow, an opening
   balance is no flow.
 - BR-006: Whoever records may close a month. Only a principal reopens it or approves a budget.
+- BR-007: Income and expense accounts start every year of the books at zero. The other accounts carry their balance on.
 
 ## Quality Requirements
 
@@ -103,33 +105,33 @@ statements in the form Indonesian nonprofits use, and can compare what was plann
 
 ## Contract
 
-| Operation            | Method and path                             | Permission                  | Added errors                                          | Covers         |
-| -------------------- | ------------------------------------------- | --------------------------- | ----------------------------------------------------- | -------------- |
-| `getBooks`           | GET /accounting/books                       | `accounting.book.read`      | —                                                     | FR-001         |
-| `openBooks`          | POST /accounting/books                      | `accounting.book.update`    | `books-open`                                          | FR-001         |
-| `createAccount`      | POST /accounting/accounts                   | `accounting.book.update`    | `account-code-taken`                                  | FR-002         |
-| `updateAccount`      | PUT /accounting/accounts/{accountId}        | `accounting.book.update`    | `account-code-taken`, `account-in-use`                | FR-002         |
-| `createFund`         | POST /accounting/funds                      | `accounting.book.update`    | —                                                     | FR-002         |
-| `updateFund`         | PUT /accounting/funds/{fundId}              | `accounting.book.update`    | —                                                     | FR-002         |
-| `listEntries`        | GET /accounting/entries                     | `accounting.book.read`      | —                                                     | FR-010         |
-| `createEntry`        | POST /accounting/entries                    | `accounting.entry.create`   | `entry-unbalanced`, `month-closed`, `opening-exists`  | FR-003, FR-010 |
-| `reverseEntry`       | POST /accounting/entries/{id}/reverse       | `accounting.entry.create`   | `entry-reversed`, `month-closed`                      | FR-012         |
-| `listFinanceEntries` | GET /accounting/finance-entries             | `accounting.book.read`      | —                                                     | FR-013         |
-| `getAccountLedger`   | GET /accounting/accounts/{accountId}/ledger | `accounting.book.read`      | —                                                     | FR-014         |
-| `closeMonth`         | POST /accounting/closes                     | `accounting.month.close`    | `month-not-ended`, `month-closed`, `finance-day-open` | FR-020         |
-| `reopenMonth`        | POST /accounting/closes/reopen              | `accounting.month.reopen`   | `month-open`                                          | FR-021         |
-| `getStatements`      | GET /accounting/statements                  | `accounting.book.read`      | `period-invalid`                                      | FR-030         |
-| `getBudget`          | GET /accounting/budgets/{year}              | `accounting.book.read`      | —                                                     | FR-032         |
-| `saveBudget`         | PUT /accounting/budgets/{year}              | `accounting.budget.update`  | `budget-approved`                                     | FR-031         |
-| `approveBudget`      | POST /accounting/budgets/{year}/approve     | `accounting.budget.approve` | `budget-approved`                                     | FR-031         |
-| `reopenBudget`       | POST /accounting/budgets/{year}/reopen      | `accounting.budget.approve` | `budget-draft`                                        | FR-031         |
+| Operation                | Method and path                             | Permission                  | Added errors                                          | Covers         |
+| ------------------------ | ------------------------------------------- | --------------------------- | ----------------------------------------------------- | -------------- |
+| `getBooks`               | GET /accounting/books                       | `accounting.book.read`      | —                                                     | FR-001         |
+| `openBooks`              | POST /accounting/books                      | `accounting.book.update`    | `books-open`                                          | FR-001         |
+| `createBookAccount`      | POST /accounting/accounts                   | `accounting.book.update`    | `account-code-taken`                                  | FR-002         |
+| `updateBookAccount`      | PUT /accounting/accounts/{accountId}        | `accounting.book.update`    | `account-code-taken`, `account-in-use`                | FR-002         |
+| `createBookFund`         | POST /accounting/funds                      | `accounting.book.update`    | `fund-name-taken`                                     | FR-002         |
+| `updateBookFund`         | PUT /accounting/funds/{fundId}              | `accounting.book.update`    | `fund-name-taken`                                     | FR-002         |
+| `listJournalEntries`     | GET /accounting/entries                     | `accounting.book.read`      | —                                                     | FR-010         |
+| `createJournalEntry`     | POST /accounting/entries                    | `accounting.entry.create`   | `entry-unbalanced`, `month-closed`, `opening-exists`  | FR-003, FR-010 |
+| `reverseJournalEntry`    | POST /accounting/entries/{entryId}/reverse  | `accounting.entry.create`   | `entry-reversed`, `month-closed`                      | FR-012         |
+| `listFinanceJournal`     | GET /accounting/finance-entries             | `accounting.book.read`      | —                                                     | FR-013         |
+| `getBookLedger`          | GET /accounting/accounts/{accountId}/ledger | `accounting.book.read`      | —                                                     | FR-014         |
+| `closeBookMonth`         | POST /accounting/closes                     | `accounting.month.close`    | `month-not-ended`, `month-closed`, `finance-day-open` | FR-020         |
+| `reopenBookMonth`        | POST /accounting/closes/reopen              | `accounting.month.reopen`   | `month-open`                                          | FR-021         |
+| `getFinancialStatements` | GET /accounting/statements                  | `accounting.book.read`      | `period-invalid`                                      | FR-030         |
+| `getBookBudget`          | GET /accounting/budgets/{year}              | `accounting.book.read`      | —                                                     | FR-032         |
+| `updateBookBudget`       | PUT /accounting/budgets/{year}              | `accounting.budget.update`  | `budget-approved`                                     | FR-031         |
+| `approveBookBudget`      | POST /accounting/budgets/{year}/approve     | `accounting.budget.approve` | `budget-approved`                                     | FR-031         |
+| `reopenBookBudget`       | POST /accounting/budgets/{year}/reopen      | `accounting.budget.approve` | `budget-draft`                                        | FR-031         |
 
 Every operation may answer `accounting-off` and `books-missing`.
 
 ## Data
 
 `accounting.book` (one row per unit: first month, first day, closed through), `account`, `fund`, `entry` and `entry_line`
-(append-only, balanced by a deferred trigger), `budget` and `budget_line`. Finance offers `Books` in its contract: the sum of its
+(append-only, balanced by a deferred trigger, each line with its fund), `budget` and `budget_line`. Finance offers `Books` in its contract: the sum of its
 postings per day, source and account kind, and the last locked day. A reversal counts under the source it reverses.
 
 The ledger engine (0011) keeps a closed list of account kinds and a balance per holder. A chart of accounts that a school extends does
@@ -171,3 +173,4 @@ not fit it, so accounting keeps entries only and computes every balance from the
 ## Changes
 
 - 2026-12-25: First version.
+- 2026-12-25: Added BR-007 while building the ledger screen.
