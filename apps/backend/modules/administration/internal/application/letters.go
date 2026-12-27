@@ -101,27 +101,28 @@ func (s *Service) checked(ctx context.Context, t d.LetterText) (Person, d.Letter
 }
 
 // AddLetter keeps a draft.
-func (s *Service) AddLetter(ctx context.Context, key string, t d.LetterText) (d.Letter, bool, error) {
-	me, t, err := s.checked(ctx, t)
+func (s *Service) AddLetter(ctx context.Context, key string, form d.LetterText) (d.Letter, bool, error) {
+	me, t, err := s.checked(ctx, form)
 	if err != nil {
 		return d.Letter{}, false, err
 	}
-	l, replay := d.Letter{ID: value.NewID(), LetterText: t, State: d.Draft, Version: 1}, false
+	l := d.Letter{ID: value.NewID(), LetterText: t, State: d.Draft, Version: 1}
+	head, about, err := s.facts(ctx, me, l)
+	if err != nil {
+		return d.Letter{}, false, err
+	}
+	req := Creation{By: me.Account, Target: letterTarget, Key: key}
+	var replay bool
 	err = s.Store.Letters(ctx, true, func(tx Letters) error {
-		id, added, err := tx.AddLetter(ctx, l, me.Account, key)
-		if err != nil {
-			return err
-		}
-		if added {
-			return tx.Record(ctx, Change{Action: "administration.letter.create", Target: letterTarget, ID: id, Fields: map[string]any{"kind": t.Kind}})
-		}
-		replay = true
-		first, err := tx.Letter(ctx, id, false)
-		if err == nil && first.Version == 1 && first.Subject != t.Subject {
-			err = d.ErrKeyReused
-		}
-		l = first
-		return err
+		var e error
+		replay, e = tx.CreateOnce(ctx, req, form, &l, func() error {
+			l.Head, l.About = &head, about
+			if err := tx.AddLetter(ctx, l, me.Account); err != nil {
+				return err
+			}
+			return tx.Record(ctx, Change{Action: "administration.letter.create", Target: letterTarget, ID: l.ID, Fields: map[string]any{"kind": t.Kind}})
+		})
+		return e
 	})
 	if err != nil {
 		return l, false, err

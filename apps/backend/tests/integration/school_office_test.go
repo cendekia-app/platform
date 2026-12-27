@@ -314,3 +314,30 @@ func TestIncomingLetterConcurrentRetry(t *testing.T) {
 		t.Error("retry consumed a number")
 	}
 }
+
+// The seven-day receipt survives edits and discard without creating another draft.
+func TestLetterRetryAfterDiscard(t *testing.T) {
+	t.Parallel()
+	w := newOfficeWorld(t)
+	const path = "/administration/letters"
+	const form = `{"kind":"letter","subject":"Undangan rapat","addressee":"Wali murid kelas 7","attachment":"","body":"Pertemuan kelas"}`
+	post := func(body string) *httptest.ResponseRecorder { return w.call(w.post(w.operator, path, "draft", body)) }
+	first := post(form)
+	one := path + "/" + w.must(first, 201)["id"].(string)
+	change := strings.Replace(form, "Pertemuan kelas", "Rapat kelas", 1)
+	w.must(w.call(w.put(w.operator, one, 1, change)), 200)
+	w.must(w.call(w.step(w.operator, one+"/discard", 2, "")), 204)
+	again := post(form)
+	if again.Code != 201 || again.Header().Get("Idempotent-Replayed") != "true" || again.Body.String() != first.Body.String() {
+		t.Fatal("discarded draft was not replayed from the original receipt")
+	}
+	w.refused(post(change), 422, "idempotency-key-reused")
+	if w.count("SELECT count(*) FROM administration.letter WHERE unit_id=$1", w.unit) != 0 {
+		t.Error("retry recreated a discarded draft")
+	}
+	w.exec(`UPDATE administration.idempotency SET created_at=now()-interval '7 days' WHERE unit_id=$1`, w.unit)
+	fresh := post(change)
+	if w.must(fresh, 201)["id"] == w.must(first, 201)["id"] || fresh.Header().Get("Idempotent-Replayed") != "" {
+		t.Error("expired key did not start a new draft")
+	}
+}

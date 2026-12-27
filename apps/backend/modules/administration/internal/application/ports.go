@@ -60,8 +60,16 @@ const (
 	TranscriptSeries Series = "transcript"
 )
 
+// Creation is one form submission by the signed-in account.
+type Creation struct {
+	By          value.ID
+	Target, Key string
+}
+
 // Office is what every part of the module needs from storage.
 type Office interface {
+	// CreateOnce fills response on a retry, or runs create and keeps its response for seven days.
+	CreateOnce(ctx context.Context, req Creation, form, response any, create func() error) (bool, error)
 	Record(ctx context.Context, c Change) error
 	// Number gives the next number of a series. It is lost with the transaction.
 	Number(ctx context.Context, series Series, on value.Date) (string, error)
@@ -83,8 +91,7 @@ type Letters interface {
 	Office
 	Letters(ctx context.Context, f LetterFilter) ([]d.Letter, error)
 	Letter(ctx context.Context, id value.ID, lock bool) (d.Letter, error)
-	// AddLetter returns the ID the key was used for first, and whether this request added it.
-	AddLetter(ctx context.Context, l d.Letter, by value.ID, key string) (value.ID, bool, error)
+	AddLetter(ctx context.Context, l d.Letter, by value.ID) error
 	SaveLetter(ctx context.Context, l d.Letter) error
 	RemoveLetter(ctx context.Context, id value.ID) error
 }

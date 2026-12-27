@@ -33,16 +33,10 @@ func (s session) Letter(ctx context.Context, id value.ID, lock bool) (d.Letter, 
 	return first(db.List(ctx, s.tx, "read letter", query, []any{id}, scanLetter))
 }
 
-func (s session) AddLetter(ctx context.Context, l d.Letter, by value.ID, key string) (value.ID, bool, error) {
-	n, err := s.tx.Run(ctx, "add letter", `INSERT INTO administration.letter(id,kind,subject,addressee,attachment,body,student_id,created_by,submission_key)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (unit_id,created_by,submission_key) DO NOTHING`,
-		l.ID, l.Kind, l.Subject, l.Addressee, l.Attachment, l.Body, l.Student, by, key)
-	if err != nil || n > 0 {
-		return l.ID, err == nil, err
-	}
-	var id value.ID
-	err = s.tx.QueryRow(ctx, `SELECT id FROM administration.letter WHERE unit_id=tenancy.current_unit() AND created_by=$1 AND submission_key=$2`, by, key).Scan(&id)
-	return id, false, db.Doing("find what the key added", err)
+func (s session) AddLetter(ctx context.Context, l d.Letter, by value.ID) error {
+	_, err := s.tx.Run(ctx, "add letter", `INSERT INTO administration.letter(id,kind,subject,addressee,attachment,body,student_id,created_by)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, l.ID, l.Kind, l.Subject, l.Addressee, l.Attachment, l.Body, l.Student, by)
+	return err
 }
 
 func (s session) SaveLetter(ctx context.Context, l d.Letter) error {
