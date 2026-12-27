@@ -4,8 +4,11 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/academic"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/grading/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/grading/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
@@ -37,17 +40,22 @@ type (
 
 // Intake lets exam (0040) and learning (0041) put marks in the grade book of the signed-in teacher.
 type Intake interface {
-	// Receive returns how many pupils got a score. Sending the same source again updates its assessment.
-	Receive(ctx context.Context, in Incoming) (int, error)
+	// ReceiveIn records the marks in the caller's tenant transaction, together with the version they were read at, and
+	// returns how many pupils got a score. Sending the same source again updates its assessment.
+	ReceiveIn(ctx context.Context, tx pgx.Tx, in Incoming) (int, error)
 }
 
-type intake struct{ service *application.Service }
+type intake struct {
+	service *application.Service
+	audit   postgres.Trail
+}
 
-func (i intake) Receive(ctx context.Context, in Incoming) (int, error) {
-	if i.service == nil {
+func (i intake) ReceiveIn(ctx context.Context, tx pgx.Tx, in Incoming) (int, error) {
+	if i.service == nil || tx == nil {
 		return 0, domain.ErrUnavailable
 	}
-	return i.service.Receive(ctx, in)
+	s := application.Service{School: i.service.School, Store: postgres.Store{Tx: tx, Audit: i.audit}}
+	return s.Receive(ctx, in)
 }
 
 // IssuedScore is one subject of an issued report card.
@@ -103,9 +111,12 @@ func (c Classroom) Teaching(ctx context.Context, f academic.TeachingFilter) ([]T
 	return out, nil
 }
 
-// Send puts one assessment in the grade book and returns how many marks it took.
-func (c Classroom) Send(ctx context.Context, marks Incoming) (int, error) {
-	taken, err := c.Books.Receive(ctx, marks)
+// Send puts one assessment in the grade book within tx and returns how many marks it took.
+func (c Classroom) Send(ctx context.Context, tx pgx.Tx, marks Incoming) (int, error) {
+	if c.Books == nil {
+		return 0, ErrUnavailable
+	}
+	taken, err := c.Books.ReceiveIn(ctx, tx, marks)
 	if err != nil {
 		return 0, fmt.Errorf("send marks: %w", err)
 	}

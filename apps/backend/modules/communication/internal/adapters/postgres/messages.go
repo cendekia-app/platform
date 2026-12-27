@@ -1,7 +1,9 @@
 package postgres
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -105,30 +107,61 @@ func (s Messages) recordRead(ctx context.Context, student value.ID) error {
 	return failed("audit reading", s.Audit.RecordRead(ctx, audit.Read{Operation: "listGuardianMessages", Purpose: "view", TargetType: "people.student", TargetIDs: []value.ID{student}, TargetCount: 1}))
 }
 
-func (s Messages) Send(ctx context.Context, c d.Conversation, m d.Message, key string) (saved d.Message, again bool, err error) {
-	saved = m
+func (s Messages) Send(ctx context.Context, c d.Conversation, m d.Message, request d.Submission) (saved d.Message, again bool, err error) {
 	err = s.within(ctx, func(tx pgx.Tx) error {
+		saved, again, err = reserveMessage(ctx, tx, c, m, request)
+		if err != nil || again {
+			return err
+		}
+		if m.Author == d.ByGuardian && request.Conversation != c.Token() {
+			return d.ErrNoConversation
+		}
 		thread, err := s.thread(ctx, tx, c, m.SentAt)
 		if err != nil {
 			return err
 		}
-		tag, err := tx.Exec(ctx, `INSERT INTO communication.guardian_message(id,unit_id,thread_id,author,body,submission_key,sent_at,reaches_at)
- VALUES($1,`+unit+`,$2,$3,$4,$5,$6,$7) ON CONFLICT (unit_id,thread_id,author,submission_key) DO NOTHING`, m.ID, thread, m.Author, m.Body, key, m.SentAt, m.ReachesAt)
+		_, err = tx.Exec(ctx, `INSERT INTO communication.guardian_message(id,unit_id,thread_id,author,body,sent_at,reaches_at)
+ VALUES($1,`+unit+`,$2,$3,$4,$5,$6)`, m.ID, thread, m.Author, m.Body, m.SentAt, m.ReachesAt)
 		if err != nil {
 			return failed("write message", err)
 		}
-		if tag.RowsAffected() == 1 {
-			return s.record(ctx, tx, m)
-		}
-		again = true
-		rows, err := tx.Query(ctx, `SELECT `+messageColumns+` FROM communication.guardian_message m WHERE m.unit_id=`+unit+` AND m.thread_id=$1 AND m.author=$2 AND m.submission_key=$3`, thread, m.Author, key)
-		if err != nil {
-			return failed("read sent message", err)
-		}
-		saved, err = pgx.CollectExactlyOneRow(rows, scanMessage)
-		return failed("read sent message", err)
+		return s.record(ctx, tx, m)
 	})
 	return saved, again, err
+}
+
+// reserveMessage serializes attempts before a thread is opened. A retry returns the sender's own
+// text with the original receipt, without reading a conversation they may no longer have.
+func reserveMessage(ctx context.Context, tx pgx.Tx, c d.Conversation, m d.Message, request d.Submission) (d.Message, bool, error) {
+	author, target := c.Teacher, c.Student.String()+c.Guardian.String()
+	var child *value.ID
+	if m.Author == d.ByGuardian {
+		author, child, target = c.Guardian, &c.Student, request.Conversation
+	}
+	digest := sha256.Sum256([]byte(target + request.Text))
+	tag, err := tx.Exec(ctx, `INSERT INTO communication.message_submission AS prior
+ (unit_id,author,author_id,child_id,submission_key,request_hash,message_id,sent_at,reaches_at)
+ VALUES(`+unit+`,$1,$2,$3,$4,$5,$6,$7,$8)
+ ON CONFLICT (unit_id,author,author_id,child_id,submission_key) DO UPDATE SET
+ request_hash=excluded.request_hash,message_id=excluded.message_id,sent_at=excluded.sent_at,reaches_at=excluded.reaches_at
+ WHERE prior.sent_at<=excluded.sent_at-interval '7 days'`, m.Author, author, child, request.Key, digest[:], m.ID, m.SentAt, m.ReachesAt)
+	if err != nil {
+		return d.Message{}, false, failed("reserve message key", err)
+	}
+	if tag.RowsAffected() == 1 {
+		return m, false, nil
+	}
+	var old []byte
+	err = tx.QueryRow(ctx, `SELECT request_hash,message_id,sent_at,reaches_at FROM communication.message_submission
+ WHERE unit_id=`+unit+` AND author=$1 AND author_id=$2 AND child_id IS NOT DISTINCT FROM $3::uuid AND submission_key=$4`,
+		m.Author, author, child, request.Key).Scan(&old, &m.ID, &m.SentAt, &m.ReachesAt)
+	if err != nil {
+		return d.Message{}, false, failed("read message receipt", err)
+	}
+	if !bytes.Equal(old, digest[:]) {
+		return d.Message{}, false, d.ErrKeyReused
+	}
+	return m, true, nil
 }
 
 // thread returns the conversation's ID and starts it when nobody wrote yet.

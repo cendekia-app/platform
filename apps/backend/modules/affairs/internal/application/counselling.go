@@ -91,7 +91,7 @@ func (s *Service) Counselling(ctx context.Context, note value.ID) (File, error) 
 }
 
 // AddNote writes a note and opens the pupil's file.
-func (s *Service) AddNote(ctx context.Context, key string, n d.Note) (File, bool, error) {
+func (s *Service) AddNote(ctx context.Context, key value.Submission, n d.Note) (File, bool, error) {
 	me, err := s.School.Counsellor(ctx)
 	if err != nil {
 		return File{}, false, err
@@ -117,11 +117,7 @@ func (s *Service) AddNote(ctx context.Context, key string, n d.Note) (File, bool
 			return tx.Record(ctx, Change{Action: "affairs.counselling.create", Target: noteTarget, ID: id})
 		}
 		replay = true
-		first, err := tx.Note(ctx, id, false)
-		if err == nil && first.Version == 1 && (first.Student != n.Student || first.HeldOn != n.HeldOn) {
-			err = d.ErrKeyReused
-		}
-		n = first
+		n, err = tx.Note(ctx, id, false)
 		return err
 	})
 	if err != nil {

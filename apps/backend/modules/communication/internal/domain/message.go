@@ -1,7 +1,9 @@
 package domain
 
 import (
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -30,6 +32,16 @@ const longestMessage = 2000
 
 // Conversation is one guardian and one homeroom teacher about one child, while the child is in the teacher's class.
 type Conversation struct{ Student, Guardian, Teacher, Class value.ID }
+
+// Token binds a draft to the people and class in the inbox without publishing their identifiers.
+func (c Conversation) Token() string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(c.Student.String()+c.Guardian.String()+c.Teacher.String()+c.Class.String())))
+}
+
+// Submission keeps the request as sent, before its text is cleaned for display.
+type Submission struct {
+	Key, Text, Conversation string
+}
 
 type Message struct {
 	ID     value.ID

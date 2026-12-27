@@ -48,7 +48,6 @@ import {
 import { listStaff } from "@cendekia/api-client/people";
 
 import { json, ok } from "~/api/desk-requests";
-import { refusalOf } from "~/api/errors";
 import { readAll } from "~/api/savings-accounts";
 
 type Ref = { id: string; version: number };
@@ -118,16 +117,13 @@ export const affairsApi = {
     ok<Club>(saveClubMembers(one.id, { studentIds }, at(unit, one.version))),
   meeting: (unit: string, id: string, day: string) =>
     ok<ClubMeeting>(getClubMeeting(id, day, json(unit))),
-  hasMeeting: (unit: string, id: string, day: string) =>
-    affairsApi.meeting(unit, id, day).then(
-      () => true,
-      (error: unknown) => {
-        if (refusalOf(error) === "not-found") return false;
-        throw error;
-      },
-    ),
   saveMeeting: (unit: string, id: string, day: string, body: ClubMeetingForm) =>
     ok<ClubMeeting>(saveClubMeeting(id, day, body, json(unit))),
+  /** Saving a day replaces it, so the server refuses a new meeting on a day that already has one. */
+  addMeeting: (unit: string, id: string, day: string, body: ClubMeetingForm) =>
+    ok<ClubMeeting>(
+      saveClubMeeting(id, day, body, { headers: { "X-Unit-ID": unit, "If-None-Match": "*" } }),
+    ),
 
   /** Who may coach a club: everyone who works here now. */
   staff: async (unit: string) =>

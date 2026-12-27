@@ -56,7 +56,7 @@ func (s *Service) leavesOn(ctx context.Context, pupils []value.ID, day value.Dat
 	}
 	var out map[value.ID]d.Leave
 	err = s.Store.Within(ctx, false, func(tx Session) error {
-		notices, err := tx.Leaves(ctx, pupils, day)
+		notices, err := tx.LeavesOn(ctx, pupils, day)
 		out = d.LeavesOn(day, notices)
 		return err
 	})

@@ -2198,7 +2198,7 @@ paths:
       x-permission: affairs.club.read
       x-scope: unit
     put:
-      description: "Saving a day again replaces it, so a retry changes nothing. Without marks the meeting is removed. Problems: affairs-off, affairs-unavailable, affairs-no-staff-record."
+      description: "Saving a day again replaces it, so a retry changes nothing. Without marks the meeting is removed. Problems: affairs-off, affairs-unavailable, affairs-no-staff-record, affairs-meeting-taken."
       operationId: saveClubMeeting
       parameters:
         - description: Club ID.
@@ -2218,6 +2218,15 @@ paths:
             description: Day of the meeting.
             format: date
             maxLength: 10
+            type: string
+        - description: Send * for a new meeting, so it never replaces one that somebody else recorded for the day.
+          in: header
+          name: If-None-Match
+          schema:
+            description: Send * for a new meeting, so it never replaces one that somebody else recorded for the day.
+            enum:
+              - "*"
+            maxLength: 1
             type: string
         - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
           example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
@@ -2280,6 +2289,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
         "422":
           content:
             application/problem+json:

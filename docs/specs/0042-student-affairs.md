@@ -125,7 +125,7 @@ Base `/api/v1/affairs`. Changes take `If-Match`, except a club meeting, which it
 | `updateClub`            | PUT /clubs/{clubId}                             | `affairs.club.create`        | 200     | `not-found`                             | FR-007         |
 | `saveClubMembers`       | PUT /clubs/{clubId}/members                     | `affairs.club.update`        | 200     | `not-found`                             | FR-008         |
 | `getClubMeeting`        | GET /clubs/{clubId}/meetings/{day}              | `affairs.club.read`          | 200     | `not-found`                             | FR-009         |
-| `saveClubMeeting`       | PUT /clubs/{clubId}/meetings/{day}              | `affairs.club.update`        | 200     | `not-found`                             | FR-009         |
+| `saveClubMeeting`       | PUT /clubs/{clubId}/meetings/{day}              | `affairs.club.update`        | 200     | `not-found`, `affairs-meeting-taken`    | FR-009         |
 | `listCounselled`        | GET /counselling                                | `affairs.counselling.read`   | 200     | `affairs-counsellors-only`              | FR-012, FR-013 |
 | `createCounsellingNote` | POST /counselling/notes                         | `affairs.counselling.update` | 201     | `affairs-counsellors-only`              | FR-011         |
 | `getCounselling`        | GET /counselling/notes/{noteId}                 | `affairs.counselling.read`   | 200     | `affairs-counsellors-only`, `not-found` | FR-012, FR-013 |

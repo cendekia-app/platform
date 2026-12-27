@@ -40,13 +40,13 @@ func (s session) Club(ctx context.Context, id value.ID, lock bool) (d.Club, erro
 	return c, db.Doing("read club", err)
 }
 
-func (s session) AddClub(ctx context.Context, c d.Club, key string) (value.ID, bool, error) {
-	n, err := s.tx.Run(ctx, "add club", `INSERT INTO affairs.club(id,name,coach_id,weekday,starts_at,ends_at,place,recorded_by,submission_key)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (unit_id,recorded_by,submission_key) DO NOTHING`, c.ID, c.Name, c.Coach, c.Weekday, c.StartsAt, c.EndsAt, c.Place, c.RecordedBy, key)
+func (s session) AddClub(ctx context.Context, c d.Club, key value.Submission) (value.ID, bool, error) {
+	n, err := s.tx.Run(ctx, "add club", `INSERT INTO affairs.club(id,name,coach_id,weekday,starts_at,ends_at,place,recorded_by,submission_key,request_hash)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (unit_id,recorded_by,submission_key) DO NOTHING`, c.ID, c.Name, c.Coach, c.Weekday, c.StartsAt, c.EndsAt, c.Place, c.RecordedBy, key.Key, key.Hash[:])
 	if err != nil {
 		return c.ID, false, err
 	}
-	return s.added(ctx, n, c.ID, `SELECT id FROM affairs.club WHERE unit_id=tenancy.current_unit() AND recorded_by=$1 AND submission_key=$2`, c.RecordedBy, key)
+	return s.added(ctx, n, c.ID, `SELECT id,request_hash FROM affairs.club WHERE unit_id=tenancy.current_unit() AND recorded_by=$1 AND submission_key=$2`, c.RecordedBy, key)
 }
 
 func (s session) SaveClub(ctx context.Context, c d.Club) error {

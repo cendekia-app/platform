@@ -234,3 +234,22 @@ func TestLeaveNoticeRules(t *testing.T) {
 	w.clock.now = w.clock.now.Add(48 * time.Hour)
 	wantProblem(t, w.cancelAway("ibu", "a1", first["id"]), 409, "leave-notice-over")
 }
+
+func TestLeaveNoticeOutsideDisplayPages(t *testing.T) {
+	t.Parallel()
+	const today = "2027-02-12"
+	w := leaveWorld(t)
+	w.register("homeroom_a", today, 1, "a1", "alpa")
+	w.must(w.away("ibu", "a1", "sakit", today, today), 201)
+	// Newer notices fill both display pages. None applies today.
+	w.exec(`INSERT INTO attendance.leave_notice(id,unit_id,student_id,guardian_id,kind,first_day,last_day,reason,submission_key,sent_at,cancelled_at)
+ SELECT uuidv7(),unit_id,student_id,guardian_id,'izin',first_day+1,last_day+1,reason,'new-'||n,sent_at+n*interval '1 second',
+ CASE WHEN n>500 THEN sent_at+interval '10 minutes' END
+ FROM attendance.leave_notice CROSS JOIN generate_series(1,550) n WHERE unit_id=$1`, w.unit)
+	if got := w.suggested(w.registerOf("homeroom_a", today), "a1"); got != "sakit" {
+		t.Errorf("the register suggests %v, want sakit", got)
+	}
+	if got := w.unexplained("ibu", "a1"); got != "[]" {
+		t.Errorf("the guardian already explained %s", got)
+	}
+}

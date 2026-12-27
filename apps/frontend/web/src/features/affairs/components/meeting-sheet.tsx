@@ -7,7 +7,6 @@ import { Input } from "@cendekia/ui/components/input";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { useState } from "react";
 
-import { FormError } from "~/api/errors";
 import { FormSheet } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
@@ -43,12 +42,9 @@ export function MeetingSheet({
         meeting ? m.aff_meeting_of({ day: formatDate(new Date(meeting.day)) }) : m.aff_meeting_add()
       }
       submit={m.aff_meeting_save()}
-      send={async (_, form) => {
-        const day = meeting?.day ?? formText(form, "day");
-        // Saving a day replaces it, so a second meeting on it would wipe the first without a word.
-        if (!meeting && (await affairsApi.hasMeeting(unit, club.id, day)))
-          throw new FormError(m.aff_meeting_taken());
-        return affairsApi.saveMeeting(unit, club.id, day, {
+      send={(_, form) => {
+        const save = meeting ? affairsApi.saveMeeting : affairsApi.addMeeting;
+        return save(unit, club.id, meeting?.day ?? formText(form, "day"), {
           activity: formText(form, "activity"),
           marks: marks.map(({ pupil, state }) => ({ studentId: pupil.id, state })),
         });

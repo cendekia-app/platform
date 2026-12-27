@@ -14,7 +14,13 @@ const aboutOf = ({ publishedAt, classGroupName }: FamilyAnnouncement) => {
   return classGroupName ? m.child_news_class({ date, name: classGroupName }) : date;
 };
 
-export function ChildAnnouncements({ child }: { child: string }) {
+export function ChildAnnouncements({
+  child,
+  recordOpening,
+}: {
+  child: string;
+  recordOpening: boolean;
+}) {
   const client = useQueryClient();
   const options = childAnnouncementsQuery(child);
   const query = useInfiniteQuery(options);
@@ -35,8 +41,8 @@ export function ChildAnnouncements({ child }: { child: string }) {
                   key={item.id}
                   title={item.title}
                   about={aboutOf(item)}
-                  isNew={!item.opened}
-                  onOpen={() => !item.opened && open(item.id)}
+                  isNew={recordOpening && !item.opened}
+                  onOpen={() => recordOpening && !item.opened && open(item.id)}
                 >
                   <p className="wrap-anywhere whitespace-pre-line">{item.body}</p>
                 </ReaderRow>

@@ -45,6 +45,9 @@ components:
           maximum: 500
           minimum: 0
           type: integer
+        recorded:
+          description: Work was recorded at least once, so the assignment can no longer be discarded.
+          type: boolean
         scored:
           description: Without it the teacher only records who handed it in.
           type: boolean
@@ -102,6 +105,7 @@ components:
         - handedIn
         - missing
         - unscored
+        - recorded
         - sentCurrent
         - version
         - title
@@ -203,6 +207,9 @@ components:
           maximum: 500
           minimum: 0
           type: integer
+        recorded:
+          description: Work was recorded at least once, so the assignment can no longer be discarded.
+          type: boolean
         scored:
           description: Without it the teacher only records who handed it in.
           type: boolean
@@ -259,6 +266,7 @@ components:
         - handedIn
         - missing
         - unscored
+        - recorded
         - sentCurrent
         - version
         - title

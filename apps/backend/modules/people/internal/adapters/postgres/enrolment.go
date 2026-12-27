@@ -27,7 +27,7 @@ func (s *StudentStore) StudentDays(ctx context.Context, ranges []application.Day
 		b.Queue(`WITH spell AS (
  SELECT to_status, effective_on AS starts, lead(effective_on) OVER (PARTITION BY student_id ORDER BY effective_on, created_at, id) AS ends
  FROM student_status_entry WHERE unit_id = $3)
-SELECT coalesce(sum(least(coalesce(s.ends, r.last + 1), r.last + 1) - greatest(s.starts, r.first)), 0)::bigint
+SELECT coalesce(sum(least(coalesce(s.ends, r.last + 1), r.last + 1) - greatest(s.starts, r.first)) FILTER (WHERE s.starts IS NOT NULL), 0)::bigint
 FROM unnest($1::date[], $2::date[]) WITH ORDINALITY r(first, last, position)
 LEFT JOIN spell s ON s.to_status = 'active' AND s.starts <= r.last AND (s.ends IS NULL OR s.ends > r.first)
 GROUP BY r.position ORDER BY r.position`, from, to, scope.Unit).Query(func(rows pgx.Rows) error {

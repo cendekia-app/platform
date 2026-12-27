@@ -38,8 +38,6 @@ type School interface {
 	// Pupils lists a class by name.
 	Pupils(ctx context.Context, class value.ID, on value.Date) ([]Pupil, error)
 	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
-	// Send returns how many marks the grade book took.
-	Send(ctx context.Context, m Marks) (int, error)
 	// Seen records that the caller read these pupils' work.
 	Seen(ctx context.Context, operation, target string, pupils []value.ID) error
 }
@@ -93,6 +91,8 @@ type Progress struct {
 }
 
 type Session interface {
+	// Send puts the marks in the grade book in this transaction and returns how many it took.
+	Send(ctx context.Context, m Marks) (int, error)
 	Plans(ctx context.Context, f PlanFilter) ([]d.Plan, error)
 	// AddPlan reports false when the key was used before.
 	AddPlan(ctx context.Context, p d.Plan, key string) (bool, error)
