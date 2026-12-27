@@ -109,3 +109,10 @@ func yearTaken(err error) error {
 	}
 	return err
 }
+
+// The first request must finish before a retry looks for its response or takes a number.
+func (s session) holdCreation(ctx context.Context, by value.ID, operation, key string) error {
+	_, err := s.tx.Run(ctx, "hold school office request", `SELECT pg_advisory_xact_lock(hashtextextended(
+  tenancy.current_unit()::text || ':office:' || $1::uuid::text || ':' || $2 || ':' || $3,0))`, by, operation, key)
+	return err
+}

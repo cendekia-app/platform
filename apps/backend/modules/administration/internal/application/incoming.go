@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"errors"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/administration/internal/domain"
@@ -33,35 +32,32 @@ func (s *Service) Incoming(ctx context.Context, search string, p Page) (Incoming
 }
 
 // AddIncoming registers a letter under the next number of its series.
-func (s *Service) AddIncoming(ctx context.Context, key string, i d.Incoming) (d.Incoming, bool, error) {
+func (s *Service) AddIncoming(ctx context.Context, key string, form d.Incoming) (d.Incoming, bool, error) {
 	me, err := s.School.Caller(ctx)
+	if err != nil {
+		return form, false, err
+	}
+	i, err := form.Clean(me.Today)
 	if err != nil {
 		return i, false, err
 	}
-	if i, err = i.Clean(me.Today); err != nil {
-		return i, false, err
-	}
-	replay := false
+	req := Creation{By: me.Account, Target: incomingTarget, Key: key}
+	var replay bool
 	err = s.Store.Incoming(ctx, true, func(tx IncomingLetters) error {
-		first, err := tx.EarlierIncoming(ctx, me.Account, key)
-		if err == nil {
-			if first.Version == 1 && (first.Sender != i.Sender || first.Summary != i.Summary) {
-				return d.ErrKeyReused
+		var e error
+		replay, e = tx.CreateOnce(ctx, req, form, &i, func() error {
+			i.ID, i.Version = value.NewID(), 1
+			number, err := tx.Number(ctx, IncomingSeries, i.ReceivedOn)
+			if err != nil {
+				return err
 			}
-			i, replay = first, true
-			return nil
-		}
-		if !errors.Is(err, d.ErrNotFound) {
-			return err
-		}
-		i.ID, i.Version = value.NewID(), 1
-		if i.Number, err = tx.Number(ctx, IncomingSeries, i.ReceivedOn); err != nil {
-			return err
-		}
-		if err := tx.AddIncoming(ctx, i, me.Account, key); err != nil {
-			return err
-		}
-		return tx.Record(ctx, Change{Action: "administration.incoming_letter.create", Target: incomingTarget, ID: i.ID})
+			i.Number = number
+			if err := tx.AddIncoming(ctx, i, me.Account); err != nil {
+				return err
+			}
+			return tx.Record(ctx, Change{Action: "administration.incoming_letter.create", Target: incomingTarget, ID: i.ID})
+		})
+		return e
 	})
 	return i, replay, err
 }

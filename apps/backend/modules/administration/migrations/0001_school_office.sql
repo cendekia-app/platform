@@ -1,4 +1,23 @@
 -- +goose Up
+-- A retry replays the original result even after the office edits or discards a draft.
+CREATE TABLE idempotency (
+    unit_id        uuid NOT NULL DEFAULT tenancy.current_unit(),
+    created_by     uuid NOT NULL,
+    target         text NOT NULL,
+    submission_key text NOT NULL,
+    request_hash   bytea NOT NULL,
+    response       jsonb NOT NULL,
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (unit_id, created_by, target, submission_key)
+);
+CREATE INDEX receipt_expiry ON idempotency (unit_id, created_at);
+ALTER TABLE idempotency ENABLE ROW LEVEL SECURITY;
+ALTER TABLE idempotency FORCE ROW LEVEL SECURITY;
+CREATE POLICY idempotency_tenant ON idempotency
+    USING (unit_id = (SELECT tenancy.current_unit()))
+    WITH CHECK (unit_id = (SELECT tenancy.current_unit()));
+GRANT SELECT, INSERT, DELETE ON idempotency TO cendekia_app;
+
 -- Outgoing letters. The number, letterhead and pupil are kept as they were on the day the principal issued the letter.
 CREATE TABLE letter (
     id             uuid PRIMARY KEY,
@@ -16,12 +35,10 @@ CREATE TABLE letter (
     head           jsonb,
     about          jsonb,
     created_by     uuid NOT NULL,
-    submission_key text NOT NULL,
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
     CHECK ((state IN ('issued', 'void')) = (number IS NOT NULL)),
     CHECK ((number IS NULL) = (issued_on IS NULL) AND (number IS NULL) = (head IS NULL)),
-    UNIQUE (unit_id, number),
-    UNIQUE (unit_id, created_by, submission_key)
+    UNIQUE (unit_id, number)
 );
 CREATE INDEX letter_list ON letter (unit_id, id DESC);
 
@@ -54,10 +71,8 @@ CREATE TABLE incoming_letter (
     addressee      text NOT NULL DEFAULT '' CHECK (length(addressee) <= 200),
     note           text NOT NULL DEFAULT '' CHECK (length(note) <= 1000),
     created_by     uuid NOT NULL,
-    submission_key text NOT NULL,
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
-    UNIQUE (unit_id, number),
-    UNIQUE (unit_id, created_by, submission_key)
+    UNIQUE (unit_id, number)
 );
 CREATE INDEX incoming_letter_list ON incoming_letter (unit_id, id DESC);
 
@@ -76,13 +91,11 @@ CREATE TABLE graduation (
     issued_on      date,
     head           jsonb,
     created_by     uuid NOT NULL,
-    submission_key text NOT NULL,
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
     CHECK (state <> 'issued' OR (number IS NOT NULL AND issued_on IS NOT NULL AND head IS NOT NULL AND revision > 0)),
     UNIQUE (unit_id, id),
     UNIQUE (unit_id, number),
-    CONSTRAINT graduation_year UNIQUE (unit_id, school_year_id),
-    UNIQUE (unit_id, created_by, submission_key)
+    CONSTRAINT graduation_year UNIQUE (unit_id, school_year_id)
 );
 
 -- marks holds whole hundredths in the order of graduation.subjects. pupil is the identity the documents print.
@@ -127,6 +140,6 @@ GRANT UPDATE (school_year_id, year_name, decided_on, class_ids, subjects, state,
 GRANT UPDATE (position, pupil, graduated, marks, letter_number, transcript_number, diploma_number), DELETE ON graduate TO cendekia_app;
 
 -- +goose Down
-DROP TABLE graduate, graduation, incoming_letter, letter;
+DROP TABLE graduate, graduation, incoming_letter, letter, idempotency;
 DROP FUNCTION keep_issued_letter();
 REVOKE USAGE ON SCHEMA administration FROM cendekia_app;

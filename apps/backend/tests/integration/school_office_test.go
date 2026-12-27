@@ -4,8 +4,10 @@ package integration
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
@@ -260,4 +262,112 @@ func TestGraduation(t *testing.T) {
 		t.Errorf("list = %v", all)
 	}
 	w.keepsQuiet(t, "Siswa a1", "Nilai IPA tertukar", "Matematika")
+}
+
+// Hold the first insert after numbering until both requests are in flight.
+func TestIncomingLetterConcurrentRetry(t *testing.T) {
+	t.Parallel()
+	w := newOfficeWorld(t)
+	const path = "/administration/incoming-letters"
+	const form = `{"receivedOn":"2027-01-05","writtenOn":"2026-12-28","letterNumber":"421/7","sender":"Dinas","summary":"Undangan sosialisasi","addressee":"","note":""}`
+	ctx := t.Context()
+	hold, err := w.db.Owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = hold.Rollback(ctx) }()
+	if _, err := hold.Exec(ctx, "LOCK TABLE administration.incoming_letter IN SHARE MODE"); err != nil {
+		t.Fatal(err)
+	}
+	results := make(chan *httptest.ResponseRecorder, 2)
+	for range 2 {
+		go func() {
+			own := *w.savingsWorld
+			results <- own.call(w.post(w.operator, path, "same", form))
+		}()
+	}
+	var waiting int
+	for range 400 {
+		err = w.db.Owner.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'`).Scan(&waiting)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if waiting == 2 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := hold.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	first, second := <-results, <-results
+	if waiting != 2 {
+		t.Fatal("requests never overlapped")
+	}
+	if first.Code != 201 || second.Code != 201 {
+		t.Fatalf("concurrent retry returned %d and %d", first.Code, second.Code)
+	}
+	if first.Body.String() != second.Body.String() || (first.Header().Get("Idempotent-Replayed") == "true") == (second.Header().Get("Idempotent-Replayed") == "true") {
+		t.Error("expected one creation and one replay of its response")
+	}
+	if next := w.must(w.call(w.post(w.operator, path, "next", form)), 201); next["number"] != "0002/2027" {
+		t.Error("retry consumed a number")
+	}
+}
+
+// The seven-day receipt survives edits and discard without creating another draft.
+func TestLetterRetryAfterDiscard(t *testing.T) {
+	t.Parallel()
+	w := newOfficeWorld(t)
+	const path = "/administration/letters"
+	const form = `{"kind":"letter","subject":"Undangan rapat","addressee":"Wali murid kelas 7","attachment":"","body":"Pertemuan kelas"}`
+	post := func(body string) *httptest.ResponseRecorder { return w.call(w.post(w.operator, path, "draft", body)) }
+	first := post(form)
+	one := path + "/" + w.must(first, 201)["id"].(string)
+	change := strings.Replace(form, "Pertemuan kelas", "Rapat kelas", 1)
+	w.must(w.call(w.put(w.operator, one, 1, change)), 200)
+	w.must(w.call(w.step(w.operator, one+"/discard", 2, "")), 204)
+	again := post(form)
+	if again.Code != 201 || again.Header().Get("Idempotent-Replayed") != "true" || again.Body.String() != first.Body.String() {
+		t.Fatal("discarded draft was not replayed from the original receipt")
+	}
+	w.refused(post(change), 422, "idempotency-key-reused")
+	if w.count("SELECT count(*) FROM administration.letter WHERE unit_id=$1", w.unit) != 0 {
+		t.Error("retry recreated a discarded draft")
+	}
+	w.exec(`UPDATE administration.idempotency SET created_at=now()-interval '7 days' WHERE unit_id=$1`, w.unit)
+	fresh := post(change)
+	if w.must(fresh, 201)["id"] == w.must(first, 201)["id"] || fresh.Header().Get("Idempotent-Replayed") != "" {
+		t.Error("expired key did not start a new draft")
+	}
+}
+
+func TestSchoolOfficeCreationKeys(t *testing.T) {
+	t.Parallel()
+	w := newOfficeWorld(t)
+	const incoming = `{"receivedOn":"2027-01-05","writtenOn":"2026-12-28","letterNumber":"421/7","sender":"Dinas","summary":"Undangan sosialisasi","addressee":"","note":""}`
+	certificate := fmt.Sprintf(`{"kind":"certificate","subject":"Surat keterangan","addressee":"","attachment":"","body":"Benar siswa kami.","studentId":"%s"}`, w.students["a1"])
+	for _, c := range []struct{ path, body, changed string }{
+		{"letters", certificate, strings.Replace(certificate, w.students["a1"].String(), w.students["a2"].String(), 1)},
+		{"incoming-letters", incoming, strings.Replace(incoming, "421/7", "421/8", 1)},
+		{"graduations", w.graduationBody("2027-02-10", ""), w.graduationBody("2027-02-11", "")},
+	} {
+		t.Run(c.path, func(t *testing.T) {
+			path := "/administration/" + c.path
+			post := func(body string) *httptest.ResponseRecorder {
+				return w.call(w.post(w.operator, path, "submission", body))
+			}
+			first := post(c.body)
+			one := path + "/" + w.must(first, 201)["id"].(string)
+			if got := post(c.changed); got.Code != 422 || !strings.Contains(got.Body.String(), "/problems/idempotency-key-reused") {
+				t.Errorf("changed body returned %d", got.Code)
+			}
+			w.must(w.call(w.put(w.operator, one, 1, c.changed)), 200)
+			w.refused(post(c.changed), 422, "idempotency-key-reused")
+			again := post(c.body)
+			if again.Code != 201 || again.Header().Get("Idempotent-Replayed") != "true" || again.Body.String() != first.Body.String() {
+				t.Error("edit changed the original response")
+			}
+		})
+	}
 }

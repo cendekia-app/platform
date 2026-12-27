@@ -3,7 +3,6 @@ package postgres
 import (
 	"context"
 	"encoding/json"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -69,21 +68,13 @@ func (s session) GraduationOf(ctx context.Context, student value.ID) (d.Graduati
 	return g, err
 }
 
-func (s session) AddGraduation(ctx context.Context, g d.Graduation, by value.ID, key string) (value.ID, bool, error) {
-	n, err := s.tx.Run(ctx, "add graduation", `INSERT INTO administration.graduation(id,school_year_id,year_name,decided_on,class_ids,subjects,created_by,submission_key)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`, g.ID, g.SchoolYear, g.YearName, g.DecidedOn, g.Classes, g.Subjects, by, key)
+func (s session) AddGraduation(ctx context.Context, g d.Graduation, by value.ID) error {
+	_, err := s.tx.Run(ctx, "add graduation", `INSERT INTO administration.graduation(id,school_year_id,year_name,decided_on,class_ids,subjects,created_by)
+ VALUES($1,$2,$3,$4,$5,$6,$7)`, g.ID, g.SchoolYear, g.YearName, g.DecidedOn, g.Classes, g.Subjects, by)
 	if err != nil {
-		return g.ID, false, err
+		return yearTaken(err)
 	}
-	if n > 0 {
-		return g.ID, true, s.setGraduates(ctx, g)
-	}
-	var id value.ID
-	err = s.tx.QueryRow(ctx, `SELECT id FROM administration.graduation WHERE unit_id=tenancy.current_unit() AND created_by=$1 AND submission_key=$2`, by, key).Scan(&id)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return id, false, d.ErrYearTaken
-	}
-	return id, false, db.Doing("find what the key added", err)
+	return s.setGraduates(ctx, g)
 }
 
 func (s session) SaveGraduation(ctx context.Context, g d.Graduation) error {
