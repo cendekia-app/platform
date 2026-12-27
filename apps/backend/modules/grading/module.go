@@ -48,6 +48,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 		fx.ResultTags(`group:"export.sources,flatten"`))),
 	fx.Provide(fx.Annotate(func() roster.RolloverChecker { return unreported{} }, fx.ResultTags(`group:"roster.rollover_checks"`))),
 	fx.Provide(fx.Annotate(func(s *application.Service) intake { return intake{s} }, fx.As(new(Intake)))),
+	fx.Provide(fx.Annotate(func(s *application.Service) issued { return issued{s} }, fx.As(new(IssuedScores)))),
 	app.ProvideRoutes(http.Handler.Routes),
 	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),
@@ -224,39 +225,9 @@ func (s school) Letterhead(ctx context.Context, on value.Date) (application.Lett
 	if err != nil {
 		return application.Letterhead{}, fmt.Errorf("read letterhead: %w", err)
 	}
-	out := application.Letterhead{Name: l.Unit.Name, Number: l.Unit.NPSN, Address: strings.Join(l.AddressLines, ", "), Place: place(l.AddressLines), Level: l.Unit.Level}
-	if out.Number == "" {
-		out.Number = l.Unit.NSM
-	}
-	for _, o := range l.Officials {
-		if o.Position == "principal" {
-			out.Principal, out.PrincipalID = o.Name, staffNumber(o.IdentifierKind, o.IdentifierValue)
-			break
-		}
-	}
+	out := application.Letterhead{Name: l.Unit.Name, Number: l.SchoolNumber(), Address: strings.Join(l.AddressLines, ", "), Place: l.Place(), Level: l.Unit.Level}
+	out.Principal, out.PrincipalID = l.Principal()
 	return out, nil
-}
-
-// place is the regency or city of an address, without the word that says which it is.
-func place(address []string) string {
-	if len(address) == 0 {
-		return ""
-	}
-	// The last line reads "regency, province postal code".
-	name, _, _ := strings.Cut(address[len(address)-1], ",")
-	for _, kind := range [...]string{"Kabupaten ", "Kab. ", "Kota "} {
-		if rest, ok := strings.CutPrefix(name, kind); ok {
-			return rest
-		}
-	}
-	return name
-}
-
-func staffNumber(kind, number string) string {
-	if kind == "" || number == "" {
-		return ""
-	}
-	return strings.ToUpper(kind) + ". " + number
 }
 
 func (s school) StaffNumber(ctx context.Context, staff value.ID, on value.Date) (string, error) {
@@ -268,9 +239,9 @@ func (s school) StaffNumber(ctx context.Context, staff value.ID, on value.Date) 
 		return "", fmt.Errorf("read staff number: %w", err)
 	}
 	if info.NIP != "" {
-		return staffNumber("nip", info.NIP), nil
+		return org.StaffNumber("nip", info.NIP), nil
 	}
-	return staffNumber("nuptk", info.NUPTK), nil
+	return org.StaffNumber("nuptk", info.NUPTK), nil
 }
 
 func (s school) MayRead(ctx context.Context, student value.ID) error {

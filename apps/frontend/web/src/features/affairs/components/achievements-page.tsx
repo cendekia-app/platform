@@ -25,9 +25,9 @@ import { ListState, Pager } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { PickUnit } from "~/components/states/pick-unit";
+import { usePages } from "~/hooks/use-pages";
 
 import { affairsApi, keys } from "../hooks/affairs-api";
-import { usePages } from "../hooks/use-pages";
 import { achievementTable, fields, levels } from "../model/achievement";
 import { AchievementList } from "./achievement-list";
 import { AchievementSheet } from "./achievement-sheet";
