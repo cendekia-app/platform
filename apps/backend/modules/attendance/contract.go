@@ -20,6 +20,39 @@ type Absences interface {
 	ClassAbsences(ctx context.Context, class value.ID, first, last value.Date) (map[value.ID]AbsenceRecap, error)
 }
 
+// SchoolDays tells other modules which days the unit is open (0035). Each day follows the school week, the holidays and
+// the confirmation in force on that day. Known is false when no day of the period has a confirmed calendar.
+type SchoolDays interface {
+	SchoolDays(ctx context.Context, first, last value.Date) (open []value.Date, known bool, err error)
+}
+
+type schoolDays struct{ sources }
+
+func (s schoolDays) SchoolDays(ctx context.Context, first, last value.Date) ([]value.Date, bool, error) {
+	if s.Settings == nil {
+		return nil, false, nil
+	}
+	var out []value.Date
+	known := false
+	// shortcut: reads the policies once per day, read their changes over the period when a caller asks for a year.
+	for day := first; !day.After(last); day = day.AddDays(1) {
+		cal, err := s.Calendar(ctx, day)
+		if err != nil {
+			return nil, false, fmt.Errorf("read school calendar: %w", err)
+		}
+		known = known || cal.Confirmed
+		// Beside confirmed days, a day before the confirmation follows the school week in force on it.
+		cal.Confirmed = true
+		if cal.Open(day) {
+			out = append(out, day)
+		}
+	}
+	if !known {
+		return nil, false, nil
+	}
+	return out, true, nil
+}
+
 type absences struct {
 	service *application.Service
 	flags   *flag.Store

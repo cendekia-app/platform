@@ -14,10 +14,10 @@ import {
   type TeachingPost,
 } from "@cendekia/api-client/academic";
 import { listStaff } from "@cendekia/api-client/people";
-import { listSchoolYears, type SchoolYear } from "@cendekia/api-client/roster";
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
+import { readSchoolYears } from "~/api/school-years";
 
 const at = (unit: string, version: number) => ({
   headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
@@ -35,10 +35,7 @@ export const subjectsApi = {
   change: (unit: string, row: Subject, body: SubjectChange) =>
     ok<Subject>(updateSubject(row.id, body, at(unit, row.version))),
 
-  years: async (unit: string) =>
-    (
-      await readAll<SchoolYear>((page) => listSchoolYears({ limit: 100, ...page }, json(unit)))
-    ).toSorted((a, b) => b.startsOn.localeCompare(a.startsOn)),
+  years: readSchoolYears,
   teaching: async (unit: string, schoolYearId: string) =>
     (await ok<TeachingList>(listTeaching({ schoolYearId }, json(unit)))).items,
   saveTeaching: (unit: string, schoolYearId: string, row: ClassTeaching, items: TeachingPost[]) =>
