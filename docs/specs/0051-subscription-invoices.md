@@ -109,7 +109,7 @@ second and fourth; only the console login writes.
   Rp75.000 for those days, so no floor line.
 - AC-002 (FR-001): a student who left on the 11th counts for 10 days; a reinstated student counts again from that day.
 - AC-003 (FR-002, FR-003, NFR-003): of two people who issue the same month at once, one succeeds and one gets `month-billed`.
-- AC-004 (FR-004): a status change between preview and issue gives `usage-changed` and no invoice.
+- AC-004 (FR-004): a change in the total between preview and issue gives `usage-changed` and no invoice.
 - AC-005 (FR-005, FR-006, BR-004): two part payments make an invoice paid, one rupiah more is refused, and a reversal makes it
   partial again.
 - AC-006 (FR-007): a cancelled invoice frees its months, and an invoice with a payment is not cancelled.
