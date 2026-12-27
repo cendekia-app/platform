@@ -26,6 +26,8 @@ import { ArrearsUpload } from "./arrears-upload";
 import { EvidenceField } from "./evidence-field";
 
 type Debt = {
+  /** Tells two equal lines apart on screen. */
+  id: string;
   person: Found;
   kind: ArrearKind;
   label: string;
@@ -114,6 +116,7 @@ export function ArrearsForm({
               setDebts([
                 ...debts,
                 ...rows.map(({ person: owner, kind, label, dueOn, amount }) => ({
+                  id: crypto.randomUUID(),
                   person: owner,
                   kind,
                   label,
@@ -141,52 +144,60 @@ export function ArrearsForm({
             }}
           />
           {debts.length > 0 && (
-            <section className="flex flex-col gap-1">
-              <h3 className="flex justify-between gap-3 text-sm font-semibold">
-                {m.fee_arrear_list()}
-                <span className="tabular">
-                  {formatRupiah(debts.reduce((all, { amount }) => all + amount, 0))}
-                </span>
-              </h3>
-              <ul className="divide-y text-sm">
-                {debts.map((debt, index) => (
-                  <li key={`${index}-${debt.person.id}`} className="flex items-center gap-3 py-2">
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="truncate font-medium">{debt.person.name}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {debt.label}, {dayText(debt.dueOn)}
-                      </span>
-                      {debt.status && debt.status !== "valid" && (
-                        <span className="text-xs font-medium text-destructive-ink">
-                          {arrearProblems[debt.status]()}
-                        </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 font-medium tabular">
-                      {formatRupiah(debt.amount)}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={m.fee_arrear_remove({
-                        name: debt.person.name,
-                        label: debt.label,
-                      })}
-                      onClick={() => {
-                        changed();
-                        setDebts(debts.filter((_, at) => at !== index));
-                      }}
-                    >
-                      <TrashIcon aria-hidden />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <Debts
+              debts={debts}
+              onRemove={(id) => {
+                changed();
+                setDebts(debts.filter((debt) => debt.id !== id));
+              }}
+            />
           )}
         </>
       )}
     </FormSheet>
+  );
+}
+
+/** What will be proposed so far, with why the server refused a line. */
+function Debts({ debts, onRemove }: { debts: readonly Debt[]; onRemove: (id: string) => void }) {
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="flex justify-between gap-3 text-sm font-semibold">
+        {m.fee_arrear_list()}
+        <span className="tabular">
+          {formatRupiah(debts.reduce((all, { amount }) => all + amount, 0))}
+        </span>
+      </h3>
+      <ul className="divide-y text-sm">
+        {debts.map((debt) => (
+          <li key={debt.id} className="flex items-center gap-3 py-2">
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="truncate font-medium">{debt.person.name}</span>
+              <span className="text-xs text-muted-foreground">
+                {debt.label}, {dayText(debt.dueOn)}
+              </span>
+              {debt.status && debt.status !== "valid" && (
+                <span className="text-xs font-medium text-destructive-ink">
+                  {arrearProblems[debt.status]()}
+                </span>
+              )}
+            </span>
+            <span className="shrink-0 font-medium tabular">{formatRupiah(debt.amount)}</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={m.fee_arrear_remove({
+                name: debt.person.name,
+                label: debt.label,
+              })}
+              onClick={() => onRemove(debt.id)}
+            >
+              <TrashIcon aria-hidden />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -223,7 +234,7 @@ function DebtEntry({
       setFailure(m.fee_arrear_incomplete());
       return;
     }
-    onAdd({ person, kind, label: label.trim(), dueOn, amount });
+    onAdd({ id: crypto.randomUUID(), person, kind, label: label.trim(), dueOn, amount });
   }
   return (
     <div className="flex flex-col gap-4 rounded-lg border p-4">

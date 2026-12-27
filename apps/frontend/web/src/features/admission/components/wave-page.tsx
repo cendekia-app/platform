@@ -18,8 +18,8 @@ import {
   UserCheckIcon,
   UserPlusIcon,
 } from "@phosphor-icons/react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
@@ -93,25 +93,7 @@ export function WavePage({
     </span>
   );
   const data = wave.data;
-  if (!data)
-    return (
-      <Page>
-        <PageHeader title={title(m.adm_wave())} />
-        <Block>
-          <Card>
-            {wave.isError ? (
-              <ErrorState title={errorMessage(wave.error)} onRetry={() => void wave.refetch()} />
-            ) : (
-              <SkeletonGroup className="flex flex-col gap-3 p-4">
-                <Skeleton className="h-24" />
-                <Skeleton className="h-12" />
-                <Skeleton className="h-12" />
-              </SkeletonGroup>
-            )}
-          </Card>
-        </Block>
-      </Page>
-    );
+  if (!data) return <Waiting query={wave} title={title(m.adm_wave())} />;
   const state = waveState(data, formatIsoDate(now, { timeZone }));
   const register = can.register && data.takesApplicants && (
     <Button variant="primary" onClick={() => ask("register")}>
@@ -167,31 +149,87 @@ export function WavePage({
       </Block>
       {register && <ActionDock>{register}</ActionDock>}
 
+      {asking && (
+        <Opened
+          unit={unit}
+          wave={data}
+          can={can}
+          asking={asking}
+          done={done}
+          refresh={refresh}
+          close={close}
+        />
+      )}
+    </Page>
+  );
+}
+
+function Waiting({ query, title }: { query: UseQueryResult<Intake>; title: ReactNode }) {
+  return (
+    <Page>
+      <PageHeader title={title} />
+      <Block>
+        <Card>
+          {query.isError ? (
+            <ErrorState title={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+          ) : (
+            <SkeletonGroup className="flex flex-col gap-3 p-4">
+              <Skeleton className="h-24" />
+              <Skeleton className="h-12" />
+              <Skeleton className="h-12" />
+            </SkeletonGroup>
+          )}
+        </Card>
+      </Block>
+    </Page>
+  );
+}
+
+/** The sheet or dialog of the step that was asked for. */
+function Opened({
+  unit,
+  wave,
+  can,
+  asking,
+  done,
+  refresh,
+  close,
+}: {
+  unit: string;
+  wave: Intake;
+  can: Access;
+  asking: Asking;
+  done: (message: string) => (next?: Intake) => void;
+  refresh: (next?: Intake) => void;
+  close: () => void;
+}) {
+  return (
+    <>
       {(asking === "open" || asking === "close") && (
         <WaveDialog
           unit={unit}
-          wave={data}
+          wave={wave}
           kind={asking}
           onSaved={done(asking === "open" ? m.adm_opened() : m.adm_closed())}
           onClose={close}
         />
       )}
       {asking === "edit" && (
-        <IntakeSheet unit={unit} wave={data} onSaved={done(m.adm_saved())} onClose={close} />
+        <IntakeSheet unit={unit} wave={wave} onSaved={done(m.adm_saved())} onClose={close} />
       )}
       {asking === "register" && (
-        <RegisterSheet unit={unit} wave={data} onSaved={() => refresh()} onClose={close} />
+        <RegisterSheet unit={unit} wave={wave} onSaved={() => refresh()} onClose={close} />
       )}
       {asking === "propose" && (
-        <ProposeSheet unit={unit} wave={data} onSaved={done(m.adm_proposed())} onClose={close} />
+        <ProposeSheet unit={unit} wave={wave} onSaved={done(m.adm_proposed())} onClose={close} />
       )}
       {asking === "decide" && (
-        <DecisionSheet unit={unit} wave={data} can={can} onSaved={done} onClose={close} />
+        <DecisionSheet unit={unit} wave={wave} can={can} onSaved={done} onClose={close} />
       )}
       {asking === "offer" && (
         <OfferSheet
           unit={unit}
-          wave={data}
+          wave={wave}
           onSaved={({ application, intake }) =>
             done(m.adm_offered({ name: application.name }))(intake)
           }
@@ -199,19 +237,19 @@ export function WavePage({
         />
       )}
       {asking === "enrol" && (
-        <EnrolSheet unit={unit} wave={data} onSaved={refresh} onClose={close} />
+        <EnrolSheet unit={unit} wave={wave} onSaved={refresh} onClose={close} />
       )}
       {typeof asking === "object" && (
         <ApplicationSheet
           unit={unit}
-          wave={data}
+          wave={wave}
           id={asking.application}
           can={can}
           onChanged={() => refresh()}
           onClose={close}
         />
       )}
-    </Page>
+    </>
   );
 }
 

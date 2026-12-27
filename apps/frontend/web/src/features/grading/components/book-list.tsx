@@ -1,4 +1,4 @@
-import type { GradebookLine } from "@cendekia/api-client/grading";
+import type { ClassReportLine, GradebookLine } from "@cendekia/api-client/grading";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
@@ -51,15 +51,6 @@ export function BookList({
   const readable = classes.data ?? [];
   const chosen = classGroup ?? (teaches ? null : (readable[0]?.classGroupId ?? null));
   const waiting = !teaches && !chosen && classes.data === undefined;
-  const books = useQuery({
-    queryKey: keys.books(unit, semester, chosen ?? undefined),
-    queryFn: () => gradingApi.books(unit, semester, chosen ?? undefined),
-    enabled: !waiting,
-  });
-  const options = [
-    ...(teaches ? [{ value: mine, label: m.grd_mine() }] : []),
-    ...readable.map((c) => ({ value: c.classGroupId, label: c.classGroupName })),
-  ];
   const none = !teaches && classes.data?.length === 0;
   return (
     <Card>
@@ -69,14 +60,8 @@ export function BookList({
         filters={
           <>
             {picker}
-            {options.length > (teaches ? 1 : 0) && (
-              <Select
-                aria-label={m.grd_class()}
-                className="w-40"
-                value={chosen ?? mine}
-                onValueChange={(value) => onClass(value === mine ? null : value)}
-                options={options}
-              />
+            {readable.length > 0 && (
+              <ClassSelect teaches={teaches} classes={readable} chosen={chosen} onClass={onClass} />
             )}
           </>
         }
@@ -88,33 +73,80 @@ export function BookList({
           {() => null}
         </ListState>
       ) : (
-        <ListState
-          query={books}
-          explain={errorMessage}
-          empty={
-            books.data?.length === 0 ? (
-              <EmptyState
-                icon={<BookOpenIcon />}
-                title={chosen ? m.grd_class_empty() : m.grd_mine_empty()}
-                description={chosen ? m.grd_class_empty_hint() : m.grd_mine_empty_hint()}
-                action={onPlan && <Button onClick={onPlan}>{m.grd_go_plan()}</Button>}
-              />
-            ) : undefined
-          }
-        >
-          {(rows) => (
-            <DataList
-              columns={chosen ? classColumns : mineColumns}
-              rows={rows.map((row) => ({
-                key: row.teachingId,
-                onClick: () => onOpen(row.teachingId),
-                cells: cells(row, !!chosen),
-              }))}
-            />
-          )}
-        </ListState>
+        <Books unit={unit} semester={semester} chosen={chosen} onOpen={onOpen} onPlan={onPlan} />
       )}
     </Card>
+  );
+}
+
+function ClassSelect({
+  teaches,
+  classes,
+  chosen,
+  onClass,
+}: {
+  teaches: boolean;
+  classes: readonly ClassReportLine[];
+  chosen: string | null;
+  onClass: (id: string | null) => void;
+}) {
+  return (
+    <Select
+      aria-label={m.grd_class()}
+      className="w-40"
+      value={chosen ?? mine}
+      onValueChange={(value) => onClass(value === mine ? null : value)}
+      options={[
+        ...(teaches ? [{ value: mine, label: m.grd_mine() }] : []),
+        ...classes.map((c) => ({ value: c.classGroupId, label: c.classGroupName })),
+      ]}
+    />
+  );
+}
+
+function Books({
+  unit,
+  semester,
+  chosen,
+  onOpen,
+  onPlan,
+}: {
+  unit: string;
+  semester: string;
+  chosen: string | null;
+  onOpen: (teaching: string) => void;
+  onPlan?: () => void;
+}) {
+  const books = useQuery({
+    queryKey: keys.books(unit, semester, chosen ?? undefined),
+    queryFn: () => gradingApi.books(unit, semester, chosen ?? undefined),
+  });
+  return (
+    <ListState
+      query={books}
+      explain={errorMessage}
+      empty={
+        books.data?.length === 0 ? (
+          <EmptyState
+            icon={<BookOpenIcon />}
+            title={chosen ? m.grd_class_empty() : m.grd_mine_empty()}
+            description={chosen ? m.grd_class_empty_hint() : m.grd_mine_empty_hint()}
+            action={onPlan && <Button onClick={onPlan}>{m.grd_go_plan()}</Button>}
+          />
+        ) : undefined
+      }
+    >
+      {(rows) => (
+        <DataList
+          columns={chosen ? classColumns : mineColumns}
+          rows={rows.map((row) => ({
+            key: row.teachingId,
+            onClick: () => onOpen(row.teachingId),
+            cells: cells(row, !!chosen),
+          }))}
+        />
+      )}
+    </ListState>
   );
 }
 

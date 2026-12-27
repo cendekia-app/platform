@@ -53,7 +53,7 @@ export function AnnouncementSheet({
     placeholderData: known,
   });
   const zone = asTimeZone(useQuery(unitZoneQuery(unit)).data);
-  const [asking, ask] = useState<"publish" | "discard" | "withdraw">();
+  const [asking, ask] = useState<Asking>();
   const row = query.data;
   if (row && asking === "withdraw")
     return (
@@ -68,23 +68,13 @@ export function AnnouncementSheet({
       />
     );
   const writes = canWrite && row?.editable && !query.isPlaceholderData;
-  const stamp = row?.publishedAt ?? row?.createdAt;
   return (
     <>
       <Sheet open onOpenChange={(open) => !open && onClose()}>
         <SheetContent width="lg">
           <SheetHeader>
             <SheetTitle className="wrap-anywhere">{row?.title ?? m.nav_announcements()}</SheetTitle>
-            <SheetDescription>
-              {row &&
-                [
-                  audienceName(row),
-                  row.authorName,
-                  stamp && formatDateTime(new Date(stamp), { timeZone: zone }),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-            </SheetDescription>
+            <SheetDescription>{row && byline(row, zone)}</SheetDescription>
           </SheetHeader>
           <SheetBody>
             <ListState query={query} explain={errorMessage}>
@@ -106,50 +96,107 @@ export function AnnouncementSheet({
             </ListState>
           </SheetBody>
           {row && writes && (
-            <SheetFooter>
-              {row.status === "draft" ? (
-                <>
-                  <Button variant="ghost" onClick={() => ask("discard")}>
-                    {m.ann_discard()}
-                  </Button>
-                  <Button className="sm:ml-auto" onClick={() => onEdit(row)}>
-                    {m.ann_edit()}
-                  </Button>
-                  <Button variant="primary" onClick={() => ask("publish")}>
-                    {m.ann_publish()}
-                  </Button>
-                </>
-              ) : (
-                <Button onClick={() => ask("withdraw")}>{m.ann_withdraw()}</Button>
-              )}
-            </SheetFooter>
+            <Actions
+              draft={row.status === "draft"}
+              onEdit={() => onEdit(row)}
+              onAsk={(question) => ask(question)}
+            />
           )}
         </SheetContent>
       </Sheet>
-      {row && asking === "publish" && (
-        <AskDialog
-          title={m.ann_publish_title()}
-          about={readersOf(row)}
-          action={m.ann_publish()}
-          send={() => announcementsApi.publish(unit, row)}
-          onDone={() => {
-            ask(undefined);
-            onChanged(m.ann_published_done());
-          }}
-          onClose={() => ask(undefined)}
-        />
-      )}
-      {row && asking === "discard" && (
-        <AskDialog
-          title={m.ann_discard_title()}
-          about={m.ann_discard_about()}
-          action={m.ann_discard()}
-          send={() => announcementsApi.withdraw(unit, row)}
-          onDone={() => onChanged(m.ann_discarded())}
+      {row && asking && (
+        <Question
+          unit={unit}
+          row={row}
+          publish={asking === "publish"}
+          onChanged={onChanged}
           onClose={() => ask(undefined)}
         />
       )}
     </>
+  );
+}
+
+/** For whom, by whom and when. */
+const byline = (row: Announcement, timeZone: ReturnType<typeof asTimeZone>) =>
+  [
+    audienceName(row),
+    row.authorName,
+    formatDateTime(new Date(row.publishedAt ?? row.createdAt), { timeZone }),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+type Asking = "publish" | "discard" | "withdraw";
+
+/** What the writer may still do with it. */
+function Actions({
+  draft,
+  onEdit,
+  onAsk,
+}: {
+  draft: boolean;
+  onEdit: () => void;
+  onAsk: (question: Asking) => void;
+}) {
+  return (
+    <SheetFooter>
+      {draft ? (
+        <>
+          <Button variant="ghost" onClick={() => onAsk("discard")}>
+            {m.ann_discard()}
+          </Button>
+          <Button className="sm:ml-auto" onClick={onEdit}>
+            {m.ann_edit()}
+          </Button>
+          <Button variant="primary" onClick={() => onAsk("publish")}>
+            {m.ann_publish()}
+          </Button>
+        </>
+      ) : (
+        <Button onClick={() => onAsk("withdraw")}>{m.ann_withdraw()}</Button>
+      )}
+    </SheetFooter>
+  );
+}
+
+/** Confirms that a draft goes out, or is thrown away. */
+function Question({
+  unit,
+  row,
+  publish,
+  onChanged,
+  onClose,
+}: {
+  unit: string;
+  row: Announcement;
+  publish: boolean;
+  onChanged: (message: string) => void;
+  onClose: () => void;
+}) {
+  if (publish)
+    return (
+      <AskDialog
+        title={m.ann_publish_title()}
+        about={readersOf(row)}
+        action={m.ann_publish()}
+        send={() => announcementsApi.publish(unit, row)}
+        onDone={() => {
+          onClose();
+          onChanged(m.ann_published_done());
+        }}
+        onClose={onClose}
+      />
+    );
+  return (
+    <AskDialog
+      title={m.ann_discard_title()}
+      about={m.ann_discard_about()}
+      action={m.ann_discard()}
+      send={() => announcementsApi.withdraw(unit, row)}
+      onDone={() => onChanged(m.ann_discarded())}
+      onClose={onClose}
+    />
   );
 }
 

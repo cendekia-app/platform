@@ -25,7 +25,7 @@ export function MaterialFields({
       {materials.map(({ title, text, link }, index) => {
         const number = formatNumber(index + 1);
         return (
-          <div key={index} className="flex flex-col gap-3 border-t pt-3">
+          <div key={number} className="flex flex-col gap-3 border-t pt-3">
             <div className="flex items-end gap-2">
               <div className="min-w-0 flex-1">
                 <Field label={m.lrn_material_name({ number })}>
