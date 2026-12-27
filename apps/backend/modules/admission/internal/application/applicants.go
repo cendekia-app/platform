@@ -170,9 +170,6 @@ func (s *Service) edit(ctx context.Context, id value.ID, version int32, fn func(
 	return s.editAs(ctx, by, id, version, fn)
 }
 
-// anyVersion edits an application as it stands: a family sees its state, not its version.
-const anyVersion = 0
-
 func (s *Service) editAs(ctx context.Context, by d.Person, id value.ID, version int32, fn func(q Session, i d.Intake, a *d.Application, by d.Person) error) (d.Application, d.Intake, error) {
 	var a d.Application
 	var i d.Intake
@@ -188,7 +185,7 @@ func (s *Service) editAs(ctx context.Context, by d.Person, id value.ID, version 
 		if a, err = q.Application(ctx, id); err != nil {
 			return err
 		}
-		if version != anyVersion && a.Version != version {
+		if a.Version != version {
 			return &d.VersionError{Current: a.Version}
 		}
 		if err := fn(q, i, &a, by); err != nil {

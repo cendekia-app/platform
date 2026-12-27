@@ -171,7 +171,7 @@ func (s *Service) work(ctx context.Context, id value.ID, version int32, fn func(
 		if err != nil {
 			return err
 		}
-		if x, err = q.Submission(ctx, id); err != nil {
+		if x, err = q.HoldSubmission(ctx, id); err != nil {
 			return err
 		}
 		if x.Version != version {

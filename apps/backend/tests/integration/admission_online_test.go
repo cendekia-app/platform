@@ -476,3 +476,129 @@ func TestOnlineFormsAreLimited(t *testing.T) {
 		t.Errorf("Retry-After %q", rec.Header().Get("Retry-After"))
 	}
 }
+
+// The family has written its withdrawal but has not committed it yet. An office read can still see version one.
+func TestTakeInWaitsForFamilyWithdrawal(t *testing.T) {
+	t.Parallel()
+	w, wave := newOnlineWorld(t, 1)
+	code := w.apply(wave, "Bima", "2020-02-02")
+	form := w.form(wave, "Bima")
+	version := match(w.read(form))
+	ctx := t.Context()
+	family, err := w.db.Owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = family.Rollback(ctx) }()
+	if _, err := family.Exec(ctx, `UPDATE admission.submission SET state='withdrawn', version=version+1
+ WHERE unit_id=$1 AND id=$2`, w.unit, strings.TrimPrefix(form, "/submissions/")); err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		result <- w.call(w.operator, "POST", "/admission"+form+"/take", `{"documentsSeen":["family_card"]}`, "If-Match", version)
+	}()
+	waitForLock(t, w.db.Owner)
+	if err := family.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got := <-result
+	if got.Code != 412 {
+		t.Errorf("stale take returned %d", got.Code)
+	}
+	if w.follow(code)["state"] != "withdrawn" || w.count("SELECT count(*) FROM admission.application WHERE unit_id=$1", w.unit) != 0 {
+		t.Error("a successful withdrawal must leave no application")
+	}
+}
+
+// An operator replaces a lost code while the request made with it is waiting to answer the offer.
+func TestSeatAnswerWaitsForRenewal(t *testing.T) {
+	t.Parallel()
+	w, wave := newOnlineWorld(t, 1)
+	code := w.apply(wave, "Bima", "2020-02-02")
+	form := w.form(wave, "Bima")
+	taken := w.must(w.post(w.operator, form, "/take", `{"documentsSeen":["family_card"]}`), 200)
+	w.decide(wave)
+	application := "/applications/" + taken["applicationId"].(string)
+	before := w.read(application)
+	ctx := t.Context()
+	office, err := w.db.Owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = office.Rollback(ctx) }()
+	if _, err := office.Exec(ctx, `SELECT id FROM admission.intake WHERE unit_id=$1 AND id=$2 FOR UPDATE`, w.unit, strings.TrimPrefix(wave, "/intakes/")); err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		result <- w.anyone("POST", "/own-application/answer", `{"answer":"accept"}`, "X-Application-Code", code)
+	}()
+	waitForLock(t, w.db.Owner)
+	if _, err := office.Exec(ctx, `UPDATE admission.submission SET code_digest=sha256(id::text::bytea), version=version+1 WHERE unit_id=$1 AND id=$2`, w.unit, strings.TrimPrefix(form, "/submissions/")); err != nil {
+		t.Fatal(err)
+	}
+	if err := office.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	w.refused(<-result, 404, "own-application-not-found")
+	after := w.read(application)
+	if after["version"] != before["version"] || after["status"] != before["status"] || len(rows(after, "history")) != len(rows(before, "history")) {
+		t.Error("the old code changed the offer after renewal")
+	}
+}
+
+func TestReturnedFormRetryKeepsOfficeAnswer(t *testing.T) {
+	t.Parallel()
+	w, wave := newOnlineWorld(t, 1)
+	send := func() *httptest.ResponseRecorder {
+		return w.anyone("POST", "/pages/"+pageAddress+"/submissions", ownForm(wave, "Bima", "2020-02-02"), "Idempotency-Key", "again")
+	}
+	old := w.must(send(), 201)["code"].(string)
+	form := w.form(wave, "Bima")
+	w.must(w.post(w.operator, form, "/return", `{"reason":"Foto kartu keluarga buram"}`), 200)
+	before := w.read(form)
+	retry := send()
+	if retry.Code != 201 {
+		t.Fatalf("returned form retry gave %d", retry.Code)
+	}
+	fresh := w.must(retry, 201)["code"].(string)
+	w.refused(w.anyone("GET", "/own-application", "", "X-Application-Code", old), 404, "own-application-not-found")
+	if got := w.follow(fresh); got["state"] != "returned" || got["reason"] != "Foto kartu keluarga buram" || w.read(form)["version"] != before["version"] {
+		t.Error("a retry must only replace the follow-up code")
+	}
+}
+
+// With the original request, replacing a code still cannot return a form or rewrite the office's reason.
+func TestReturnedFormRetryCannotEdit(t *testing.T) {
+	t.Parallel()
+	w, wave := newOnlineWorld(t, 1)
+	w.apply(wave, "Bima", "2020-02-02")
+	form := w.form(wave, "Bima")
+	pool, err := pgxpool.New(t.Context(), w.db.AppURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var code, request string
+	if err := w.db.Owner.QueryRow(t.Context(), `SELECT encode(code_digest,'hex'),encode(request_digest,'hex')
+ FROM admission.submission WHERE unit_id=$1`, w.unit).Scan(&code, &request); err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []string{"waiting", "returned"} {
+		if state == "returned" {
+			w.must(w.post(w.operator, form, "/return", `{"reason":"Foto kartu keluarga buram"}`), 200)
+		}
+		err := pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(t.Context(), `SELECT set_config('app.applicant_code',$1,true),set_config('app.applicant_request',$2,true),set_config('role','cendekia_applicant',true)`, code, request); err != nil {
+				return err
+			}
+			_, err := tx.Exec(t.Context(), `UPDATE admission.submission SET state='returned',reason='Perlu koreksi'`)
+			return err
+		})
+		var pg *pgconn.PgError
+		if !errors.As(err, &pg) || pg.Code != "42501" {
+			t.Errorf("applicant could change the office response while %s", state)
+		}
+	}
+}
