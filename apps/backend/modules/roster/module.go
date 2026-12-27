@@ -402,3 +402,30 @@ func (s *service) YearClasses(ctx context.Context, year SchoolYearID, on value.D
 	})
 	return out, nil
 }
+
+func (s *service) Class(ctx context.Context, id ClassGroupID, on value.Date) (TermClass, error) {
+	state, err := s.groups.Store.Read(ctx)
+	if err != nil {
+		return TermClass{}, err
+	}
+	for _, g := range state.Groups {
+		if g.ID != id || g.Archived {
+			continue
+		}
+		year, err := s.years.Get(ctx, g.SchoolYearID)
+		if err != nil {
+			return TermClass{}, feeRosterError(err)
+		}
+		if year.Status == domain.Closed {
+			break
+		}
+		classes, err := s.YearClasses(ctx, g.SchoolYearID, on)
+		if err != nil {
+			return TermClass{}, err
+		}
+		if i := slices.IndexFunc(classes, func(c TermClass) bool { return c.ID == id }); i >= 0 {
+			return classes[i], nil
+		}
+	}
+	return TermClass{}, ErrNotFound
+}

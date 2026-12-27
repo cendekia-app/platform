@@ -2,14 +2,16 @@ import { m } from "@cendekia/i18n/messages";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 
-import { FormSheet } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
+
+import { FormSheet } from "./form-sheet";
 
 /** Sends work back with a reason the other person will read. */
 export function ReasonSheet<T>({
   title,
   about,
   action,
+  example = m.grd_reason_example(),
   send,
   onDone,
   onClose,
@@ -17,6 +19,7 @@ export function ReasonSheet<T>({
   title: string;
   about: string;
   action: string;
+  example?: string;
   send: (reason: string) => Promise<T>;
   onDone: (result: T) => void;
   onClose: () => void;
@@ -39,7 +42,7 @@ export function ReasonSheet<T>({
             maxLength={300}
             pattern=".*\S.*\S.*\S.*\S.*\S.*"
             title={m.grd_reason_invalid()}
-            placeholder={m.grd_reason_example()}
+            placeholder={example}
           />
         </Field>
       )}
