@@ -39,9 +39,10 @@ it("words values and reads today in Jakarta", () => {
   expect(jakartaToday(new Date("2027-01-10T18:00:00Z"))).toBe("2027-01-11");
 });
 
+const change = (id: string, status: PolicyChange["status"], proposedBy: string) =>
+  ({ id, status, proposedBy }) as PolicyChange;
+
 it("leaves a person's own proposal to someone else", () => {
-  const change = (id: string, status: PolicyChange["status"], proposedBy: string) =>
-    ({ id, status, proposedBy }) as PolicyChange;
   const changes = [
     change("own", "proposed", "me"),
     change("colleague", "proposed", "other"),

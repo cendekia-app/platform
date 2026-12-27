@@ -77,32 +77,21 @@ export function HoursSheet({
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-medium">{m.tt_days()}</legend>
               <div className="flex flex-wrap gap-2">
-                {weekdays.map((day) => {
-                  const on = chosen.includes(day);
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => {
-                        changed();
-                        choose(
-                          on
-                            ? chosen.filter((d) => d !== day)
-                            : [...chosen, day].toSorted((a, b) => a - b),
-                        );
-                      }}
-                      className={cn(
-                        "min-h-10 rounded-md px-3 text-sm shadow-control outline-none focus-visible:shadow-focus",
+                {weekdays.map((day) => (
+                  <Day
+                    key={day}
+                    day={day}
+                    on={chosen.includes(day)}
+                    onToggle={(on) => {
+                      changed();
+                      choose(
                         on
-                          ? "bg-primary-soft font-medium text-primary-ink shadow-selected"
-                          : "bg-card",
-                      )}
-                    >
-                      {dayName(day)}
-                    </button>
-                  );
-                })}
+                          ? [...chosen, day].toSorted((a, b) => a - b)
+                          : chosen.filter((d) => d !== day),
+                      );
+                    }}
+                  />
+                ))}
               </div>
               {taken.length > 0 && (
                 <p className="text-sm text-warning-ink">
@@ -120,55 +109,7 @@ export function HoursSheet({
                 }}
               />
             </Field>
-            <ol className="@container flex flex-col divide-y border-y" aria-label={m.tt_parts()}>
-              {timed(plan).map((row, i) => (
-                <li key={row.key} className="@container flex items-center gap-2 py-2 text-sm">
-                  <div className="flex min-w-0 flex-1 flex-col gap-1 @lg:flex-row @lg:items-center @lg:gap-3">
-                    <span className="w-24 shrink-0 text-muted-foreground tabular">
-                      {shown(row.startsAt)}–{shown(row.endsAt)}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      {row.number === undefined ? (
-                        <Input
-                          aria-label={m.tt_break_name()}
-                          maxLength={40}
-                          value={row.label}
-                          onChange={(event) =>
-                            change(
-                              plan.parts.map((p, n) =>
-                                n === i ? { ...p, label: event.target.value } : p,
-                              ),
-                            )
-                          }
-                        />
-                      ) : (
-                        <span className="font-medium">
-                          {m.tt_hour({ number: formatNumber(row.number) })}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                  <NumberStepper
-                    className="w-28 shrink-0"
-                    label={m.tt_minutes({ time: shown(row.startsAt) })}
-                    min={0}
-                    max={240}
-                    value={row.minutes}
-                    onValueChange={(minutes) =>
-                      change(plan.parts.map((p, n) => (n === i ? { ...p, minutes } : p)))
-                    }
-                  />
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label={m.tt_remove_part({ time: shown(row.startsAt) })}
-                    onClick={() => change(plan.parts.filter((_part, n) => n !== i))}
-                  >
-                    <XIcon />
-                  </Button>
-                </li>
-              ))}
-            </ol>
+            <Parts plan={plan} onChange={change} />
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => change([...plan.parts, part(lesson)])}>
                 <PlusIcon />
@@ -190,5 +131,80 @@ export function HoursSheet({
         );
       }}
     </FormSheet>
+  );
+}
+
+function Day({ day, on, onToggle }: { day: number; on: boolean; onToggle: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={() => onToggle(!on)}
+      className={cn(
+        "min-h-10 rounded-md px-3 text-sm shadow-control outline-none focus-visible:shadow-focus",
+        on ? "bg-primary-soft font-medium text-primary-ink shadow-selected" : "bg-card",
+      )}
+    >
+      {dayName(day)}
+    </button>
+  );
+}
+
+/** The lessons and breaks of the day in order, each with its times. */
+function Parts({
+  plan,
+  onChange: change,
+}: {
+  plan: DayPlan;
+  onChange: (parts: DayPlan["parts"]) => void;
+}) {
+  return (
+    <ol className="@container flex flex-col divide-y border-y" aria-label={m.tt_parts()}>
+      {timed(plan).map((row, i) => (
+        <li key={row.key} className="@container flex items-center gap-2 py-2 text-sm">
+          <div className="flex min-w-0 flex-1 flex-col gap-1 @lg:flex-row @lg:items-center @lg:gap-3">
+            <span className="w-24 shrink-0 text-muted-foreground tabular">
+              {shown(row.startsAt)}–{shown(row.endsAt)}
+            </span>
+            <span className="min-w-0 flex-1">
+              {row.number === undefined ? (
+                <Input
+                  aria-label={m.tt_break_name()}
+                  maxLength={40}
+                  value={row.label}
+                  onChange={(event) =>
+                    change(
+                      plan.parts.map((p, n) => (n === i ? { ...p, label: event.target.value } : p)),
+                    )
+                  }
+                />
+              ) : (
+                <span className="font-medium">
+                  {m.tt_hour({ number: formatNumber(row.number) })}
+                </span>
+              )}
+            </span>
+          </div>
+          <NumberStepper
+            className="w-28 shrink-0"
+            label={m.tt_minutes({ time: shown(row.startsAt) })}
+            min={0}
+            max={240}
+            value={row.minutes}
+            onValueChange={(minutes) =>
+              change(plan.parts.map((p, n) => (n === i ? { ...p, minutes } : p)))
+            }
+          />
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={m.tt_remove_part({ time: shown(row.startsAt) })}
+            onClick={() => change(plan.parts.filter((_part, n) => n !== i))}
+          >
+            <XIcon />
+          </Button>
+        </li>
+      ))}
+    </ol>
   );
 }

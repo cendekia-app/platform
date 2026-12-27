@@ -49,22 +49,7 @@ export function StaffPage({
         </Block>
       </Page>
     );
-  const actions = (can.create || (can.match && can.assign)) && (
-    <>
-      {can.match && can.assign && (
-        <Button onClick={() => setEditor({ kind: "match" })}>
-          <MagnifyingGlassIcon aria-hidden />
-          {m.staff_find()}
-        </Button>
-      )}
-      {can.create && (
-        <Button variant="primary" onClick={() => setEditor({ kind: "create" })}>
-          <UserPlusIcon aria-hidden />
-          {m.staff_add()}
-        </Button>
-      )}
-    </>
-  );
+  const actions = actionsOf(can, setEditor);
   return (
     <Page>
       <PageHeader
@@ -91,6 +76,28 @@ export function StaffPage({
         />
       )}
     </Page>
+  );
+}
+
+/** Finding somebody the foundation already knows, or adding a new person. */
+function actionsOf(can: StaffPermissions, open: (editor: Editor) => void) {
+  const find = can.match && can.assign;
+  if (!can.create && !find) return null;
+  return (
+    <>
+      {find && (
+        <Button onClick={() => open({ kind: "match" })}>
+          <MagnifyingGlassIcon aria-hidden />
+          {m.staff_find()}
+        </Button>
+      )}
+      {can.create && (
+        <Button variant="primary" onClick={() => open({ kind: "create" })}>
+          <UserPlusIcon aria-hidden />
+          {m.staff_add()}
+        </Button>
+      )}
+    </>
   );
 }
 

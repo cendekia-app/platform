@@ -105,10 +105,8 @@ const refusal = (type: string, title: string) =>
 
 const today = () => new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10);
 
-function week(request: Request) {
-  const { state, timetable } = open(request);
-  const from = new URL(request.url).searchParams.get("from") ?? today();
-  const days = Array.from({ length: 5 }, (_, i) => addDays(from, i));
+/** Every planned lesson of the days, hours in a row of one subject joined. */
+function lessonsOn(timetable: Timetable, days: readonly string[]) {
   const subjects = new Map(timetable.teaching.map((t) => [t.id, t]));
   const items: JournalLesson[] = [];
   for (const [i, on] of days.entries())
@@ -134,6 +132,14 @@ function week(request: Request) {
           planned: true,
         });
       }
+  return items;
+}
+
+function week(request: Request) {
+  const { state, timetable } = open(request);
+  const from = new URL(request.url).searchParams.get("from") ?? today();
+  const days = Array.from({ length: 5 }, (_, i) => addDays(from, i));
+  const items = lessonsOn(timetable, days);
   for (const [i, item] of items.entries()) {
     const key = [item.teachingId, item.day, item.firstHour].join("/");
     const written = state.journal.get(key);

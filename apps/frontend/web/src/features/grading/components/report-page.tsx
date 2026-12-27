@@ -9,8 +9,9 @@ import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Tag } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { FilesIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { parseAsString, useQueryStates } from "nuqs";
+import type { ComponentProps } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
@@ -62,29 +63,20 @@ function Reports({ unit, can, onBook }: Props & { unit: string }) {
   // A homeroom teacher has one class, so the page opens on it.
   const only = !can.publish && classes.data?.length === 1 ? classes.data[0]?.classGroupId : null;
   const open = asked.rombel ?? only;
-  if (semester && open && asked.lihat)
-    return (
-      <CardsView
-        unit={unit}
-        semester={semester}
-        classGroup={open}
-        pupil={asked.lihat}
-        onPupil={(id) => void ask({ lihat: id }, { history: "replace" })}
-        onBack={() => void ask({ lihat: null })}
-      />
-    );
   if (semester && open)
     return (
-      <ClassReportView
-        key={`${semester.id}:${open}`}
+      <OpenClass
         unit={unit}
         semester={semester}
-        classGroup={open}
+        open={open}
+        pupil={asked.lihat}
         can={can}
         picker={only ? picker : undefined}
         onBack={only ? undefined : () => void ask({ rombel: null })}
         onCards={(pupil) => void ask({ semester: semester.id, rombel: open, lihat: pupil })}
-        onBook={(teaching) => onBook(semester.id, teaching)}
+        onPupil={(id) => void ask({ lihat: id }, { history: "replace" })}
+        onClass={() => void ask({ lihat: null })}
+        onBook={onBook}
       />
     );
   return (
@@ -95,30 +87,11 @@ function Reports({ unit, can, onBook }: Props & { unit: string }) {
           {semester ? (
             <>
               <Toolbar inset className="border-b" filters={picker} />
-              <ListState
-                query={classes}
-                explain={errorMessage}
-                empty={
-                  classes.data?.length === 0 ? (
-                    <EmptyState
-                      icon={<FilesIcon />}
-                      title={can.publish ? m.rep_empty() : m.rep_empty_own()}
-                      description={can.publish ? undefined : m.rep_empty_own_hint()}
-                    />
-                  ) : undefined
-                }
-              >
-                {(rows) => (
-                  <DataList
-                    columns={columns}
-                    rows={rows.map((row) => ({
-                      key: row.classGroupId,
-                      cells: cells(row),
-                      onClick: () => void ask({ semester: semester.id, rombel: row.classGroupId }),
-                    }))}
-                  />
-                )}
-              </ListState>
+              <ClassList
+                classes={classes}
+                all={can.publish}
+                onOpen={(rombel) => void ask({ semester: semester.id, rombel })}
+              />
             </>
           ) : (
             <ListState query={query} explain={errorMessage}>
@@ -130,6 +103,90 @@ function Reports({ unit, can, onBook }: Props & { unit: string }) {
         </Card>
       </Block>
     </Page>
+  );
+}
+
+/** One class: its report cards on paper once a pupil is chosen, otherwise how far each subject is. */
+function OpenClass({
+  unit,
+  semester,
+  open,
+  pupil,
+  can,
+  picker,
+  onBack,
+  onCards,
+  onPupil,
+  onClass,
+  onBook,
+}: Props &
+  Pick<ComponentProps<typeof ClassReportView>, "semester" | "picker" | "onBack" | "onCards"> & {
+    unit: string;
+    open: string;
+    pupil: string | null;
+    onPupil: ComponentProps<typeof CardsView>["onPupil"];
+    onClass: () => void;
+  }) {
+  if (pupil)
+    return (
+      <CardsView
+        unit={unit}
+        semester={semester}
+        classGroup={open}
+        pupil={pupil}
+        onPupil={onPupil}
+        onBack={onClass}
+      />
+    );
+  return (
+    <ClassReportView
+      key={`${semester.id}:${open}`}
+      unit={unit}
+      semester={semester}
+      classGroup={open}
+      can={can}
+      picker={picker}
+      onBack={onBack}
+      onCards={onCards}
+      onBook={(teaching) => onBook(semester.id, teaching)}
+    />
+  );
+}
+
+function ClassList({
+  classes,
+  all,
+  onOpen,
+}: {
+  classes: UseQueryResult<ClassReportLine[]>;
+  all: boolean;
+  onOpen: (classGroup: string) => void;
+}) {
+  return (
+    <ListState
+      query={classes}
+      explain={errorMessage}
+      empty={
+        classes.data?.length === 0 ? (
+          <EmptyState
+            icon={<FilesIcon />}
+            title={all ? m.rep_empty() : m.rep_empty_own()}
+            description={all ? undefined : m.rep_empty_own_hint()}
+          />
+        ) : undefined
+      }
+    >
+      {(rows) => (
+        <DataList
+          columns={columns}
+          rows={rows.map((row) => ({
+            key: row.classGroupId,
+            cells: cells(row),
+            onClick: () => onOpen(row.classGroupId),
+          }))}
+        />
+      )}
+    </ListState>
   );
 }
 
