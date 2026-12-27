@@ -100,6 +100,7 @@ func (s *TeacherMessages) List(ctx context.Context, child, guardian value.ID, af
 
 // Send reaches the guardian at once: a teacher decides when to write.
 func (s *TeacherMessages) Send(ctx context.Context, child, guardian value.ID, body, key string) (d.Message, bool, error) {
+	request := d.Submission{Key: key, Text: body}
 	body, err := d.CleanMessage(body)
 	if err != nil {
 		return d.Message{}, false, err
@@ -108,7 +109,7 @@ func (s *TeacherMessages) Send(ctx context.Context, child, guardian value.ID, bo
 	if err != nil {
 		return d.Message{}, false, err
 	}
-	return send(ctx, s.Store, c, d.Message{ID: value.NewID(), Author: d.ByTeacher, Body: body, SentAt: by.At, ReachesAt: by.At}, key)
+	return s.Store.Send(ctx, c, d.Message{ID: value.NewID(), Author: d.ByTeacher, Body: body, SentAt: by.At, ReachesAt: by.At}, request)
 }
 
 func (s *TeacherMessages) Seen(ctx context.Context, child, guardian value.ID, until time.Time) error {

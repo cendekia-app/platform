@@ -176,7 +176,7 @@ func (s *Invoices) usage(ctx context.Context, unit CoveredUnit, months []value.D
 	return out, nil
 }
 
-// Issue saves the invoice the person saw. Counts that changed since the preview are refused (FR-004).
+// Issue saves the invoice the person saw. A changed total requires a fresh preview (FR-004).
 func (s *Invoices) Issue(ctx context.Context, r IssueRequest) (domain.Invoice, error) {
 	if id, found, err := s.Store.Issued(ctx, r.InvoiceRequest, actorSubject(ctx), r.Key); err != nil {
 		return domain.Invoice{}, err

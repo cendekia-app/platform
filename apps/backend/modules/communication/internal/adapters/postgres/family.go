@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/communication/internal/application"
 	d "github.com/cendekia-app/platform/apps/backend/modules/communication/internal/domain"
@@ -51,6 +52,9 @@ func (s Store) Opened(ctx context.Context, id value.ID, at time.Time) error {
 		}
 		if !visible {
 			return d.ErrNotFound
+		}
+		if _, self := tenancy.PupilFrom(ctx); self {
+			return nil
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO communication.announcement_opening(unit_id,announcement_id,guardian_id,opened_at)
  VALUES(tenancy.family_unit(),$1,tenancy.family_guardian(),$2) ON CONFLICT DO NOTHING`, id, at)

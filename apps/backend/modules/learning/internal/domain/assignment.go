@@ -21,10 +21,12 @@ type Assignment struct {
 	Title, Topic, Instructions    string
 	GivenOn, DueOn                value.Date
 	Scored                        bool
-	CreatedAt                     time.Time
-	Version                       int32
-	SentVersion                   *int32
-	SentAt                        *time.Time
+	// Recorded stays true after the last record is cleared: from the first one on, nobody can discard the assignment.
+	Recorded    bool
+	CreatedAt   time.Time
+	Version     int32
+	SentVersion *int32
+	SentAt      *time.Time
 }
 
 // Clean trims the texts and checks the days against the semester.

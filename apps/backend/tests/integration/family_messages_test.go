@@ -34,7 +34,14 @@ func messageWorld(t *testing.T) *familyWorld {
 // tell sends a guardian's message about child.
 func (w *familyWorld) tell(user, child, text string, headers ...string) *httptest.ResponseRecorder {
 	w.t.Helper()
-	return w.as(user, "POST", familyMessages, fmt.Sprintf(`{"body":"%s"}`, text), append(headers, tenancy.ChildHeader, w.students[child].String())...)
+	target := strings.Repeat("0", 64) // no inbox when the feature is off or nobody leads the class
+	if rec := w.about(user, child, familyMessages); rec.Code == 200 {
+		if conversation, ok := w.must(rec, 200)["conversation"].(string); ok {
+			target = conversation
+		}
+	}
+	body := fmt.Sprintf(`{"body":"%s","conversation":"%s"}`, text, target)
+	return w.as(user, "POST", familyMessages, body, append(headers, tenancy.ChildHeader, w.students[child].String())...)
 }
 
 // teacher sends a staff member's own request through the door.
@@ -223,6 +230,9 @@ func TestConversationIsPrivate(t *testing.T) {
 	if n, err := w.familyCount("a1", mother, `SELECT count(*) FROM communication.guardian_message`); err != nil || n != 1 {
 		t.Errorf("the database gives the mother %d messages, %v", n, err)
 	}
+	if n, err := w.familyCount("a1", father, `SELECT count(*) FROM communication.message_submission`); err != nil || n != 0 {
+		t.Errorf("the database gives the other guardian %d receipts, %v", n, err)
+	}
 	for _, sql := range []string{
 		`SELECT count(teacher_seen_at) FROM communication.guardian_thread`,
 		`WITH x AS (UPDATE communication.guardian_message SET body='lain' RETURNING 1) SELECT count(*) FROM x`,
@@ -268,6 +278,7 @@ func TestMessagesOnceAndNew(t *testing.T) {
 		t.Errorf("a repeated send %v", out)
 	}
 	wantProblem(t, w.tell("ibu", "a1", "Lain", "Idempotency-Key", "satu"), 422, "idempotency-key-reused")
+	wantProblem(t, w.tell("ibu", "a1", " Halo ", "Idempotency-Key", "satu"), 422, "idempotency-key-reused")
 
 	isNew := func() any {
 		return rows(w.must(w.teacher("homeroom_a", "GET", "/communication/guardian-threads", ""), 200), "items")[0]["new"]
@@ -347,5 +358,54 @@ func TestAnnouncementOpenings(t *testing.T) {
 	}
 	if got := w.must(w.teacher("operator", "GET", path+"/"+staff, ""), 200)["openedBy"]; got != nil {
 		t.Errorf("a text for the staff counts guardians: %v", got)
+	}
+}
+
+// A lost response must never redirect a message to the next homeroom teacher.
+func TestGuardianMessageRetryAfterReassignment(t *testing.T) {
+	t.Parallel()
+	for _, change := range []string{"teacher", "class"} {
+		t.Run(change, func(t *testing.T) {
+			w := messageWorld(t)
+			inbox := w.must(w.about("ibu", "a1", familyMessages), 200)
+			send := func(key, text string) *httptest.ResponseRecorder {
+				body := fmt.Sprintf(`{"body":"%s","conversation":"%s"}`, text, inbox["conversation"])
+				return w.as("ibu", "POST", familyMessages, body, "Idempotency-Key", key, tenancy.ChildHeader, w.students["a1"].String())
+			}
+			first := w.must(send("same", "Halo"), 201)
+			if change == "teacher" {
+				w.lead("homeroom_a", w.staff["teller"])
+			} else {
+				w.exec(`UPDATE roster.placement SET class_group_id=$3 WHERE unit_id=$1 AND enrolment_id IN (SELECT id FROM roster.enrolment WHERE student_id=$2)`, w.unit, w.students["a1"], w.classes["homeroom_b"])
+			}
+			again := send("same", "Halo")
+			if got := w.must(again, 201); got["id"] != first["id"] || again.Header().Get("Idempotent-Replayed") != "true" {
+				t.Error("the retry did not return the original receipt")
+			}
+			if got := texts(w.must(w.about("ibu", "a1", familyMessages), 200)); got != "" {
+				t.Error("a retried message reached the new conversation")
+			}
+			wantProblem(t, send("same", "Lain"), 422, "idempotency-key-reused")
+			wantProblem(t, send("other", "Halo"), 404, "conversation-not-found")
+			if n := w.count(`SELECT count(*) FROM communication.guardian_thread WHERE unit_id=$1`, w.unit); n != 1 {
+				t.Errorf("%d conversations, want one", n)
+			}
+			if n := w.count(`SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND action='communication.message.create'`, w.unit); n != 1 {
+				t.Errorf("%d message audits, want one", n)
+			}
+			w.must(w.tell("ibu", "a1", "Selamat pagi", "Idempotency-Key", "other"), 201)
+		})
+	}
+}
+
+func TestGuardianMessageKeyExpires(t *testing.T) {
+	t.Parallel()
+	w := messageWorld(t)
+	first := w.must(w.tell("ibu", "a1", "Halo", "Idempotency-Key", "same"), 201)
+	w.clock.now = w.clock.now.Add(7*24*time.Hour - time.Second)
+	wantProblem(t, w.tell("ibu", "a1", "Lain", "Idempotency-Key", "same"), 422, "idempotency-key-reused")
+	w.clock.now = w.clock.now.Add(time.Second)
+	if next := w.must(w.tell("ibu", "a1", "Lain", "Idempotency-Key", "same"), 201); next["id"] == first["id"] {
+		t.Error("a key can be used again after seven days")
 	}
 }
