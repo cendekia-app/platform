@@ -57,6 +57,7 @@ const answer = {
 };
 const inbox = {
   teacherName: "Guru Contoh",
+  conversation: "a".repeat(64),
   new: true,
   serviceHours: {
     days: [1, 2, 3, 4, 5],
@@ -219,4 +220,5 @@ it("keeps the text and its key when sending gets no answer", async () => {
   await waitFor(() => expect(field).toHaveValue(""));
   const [first, second] = vi.mocked(sendTeacherMessage).mock.calls;
   expect(second).toEqual(first);
+  expect(first?.[0]).toEqual({ body: "Anak saya sakit", conversation: inbox.conversation });
 });

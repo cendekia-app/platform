@@ -26,11 +26,12 @@ type GuardianMessages struct {
 
 // Inbox is the conversation as its guardian sees it.
 type Inbox struct {
-	Teacher  string // empty while nobody leads the class
-	New      bool
-	Hours    d.Hours
-	Messages []d.Message
-	Next     *Position
+	Conversation string
+	Teacher      string // empty while nobody leads the class
+	New          bool
+	Hours        d.Hours
+	Messages     []d.Message
+	Next         *Position
 }
 
 func (s *GuardianMessages) Read(ctx context.Context, after *Position, limit int) (Inbox, error) {
@@ -41,7 +42,7 @@ func (s *GuardianMessages) Read(ctx context.Context, after *Position, limit int)
 	if err != nil {
 		return Inbox{}, err
 	}
-	out := Inbox{Teacher: teacher.Name}
+	out := Inbox{Teacher: teacher.Name, Conversation: c.Token()}
 	if out.Hours, err = s.School.Hours(ctx); err != nil {
 		return Inbox{}, err
 	}
@@ -52,8 +53,8 @@ func (s *GuardianMessages) Read(ctx context.Context, after *Position, limit int)
 }
 
 // Send accepts a message at any hour. It reaches the teacher when the school is open.
-func (s *GuardianMessages) Send(ctx context.Context, body, key string) (d.Message, bool, error) {
-	body, err := d.CleanMessage(body)
+func (s *GuardianMessages) Send(ctx context.Context, request d.Submission) (d.Message, bool, error) {
+	body, err := d.CleanMessage(request.Text)
 	if err != nil {
 		return d.Message{}, false, err
 	}
@@ -70,7 +71,7 @@ func (s *GuardianMessages) Send(ctx context.Context, body, key string) (d.Messag
 	if err != nil {
 		return d.Message{}, false, err
 	}
-	return send(ctx, s.Store, c, d.Message{ID: value.NewID(), Author: d.ByGuardian, Body: body, SentAt: now, ReachesAt: reaches}, key)
+	return s.Store.Send(ctx, c, d.Message{ID: value.NewID(), Author: d.ByGuardian, Body: body, SentAt: now, ReachesAt: reaches}, request)
 }
 
 // Seen marks what the guardian was shown: until is when the newest of it reached them.
