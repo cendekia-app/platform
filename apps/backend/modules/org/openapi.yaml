@@ -993,6 +993,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Foundation"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: True when returning the first answer to this key.
+                enum:
+                  - "true"
+                type: string
         "400":
           content:
             application/problem+json:
@@ -1376,6 +1383,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Institution"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: True when returning the first answer to this key.
+                enum:
+                  - "true"
+                type: string
         "400":
           content:
             application/problem+json:
@@ -1687,6 +1701,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/UnitSummary"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: True when returning the first answer to this key.
+                enum:
+                  - "true"
+                type: string
         "400":
           content:
             application/problem+json:

@@ -1,10 +1,8 @@
 import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardHeader, CardBody } from "@cendekia/ui/components/card";
-import { useMemo } from "react";
 
-import type { useActivationHistory } from "../hooks/use-activations";
 import { supersededIds, type Activation } from "../model/evidence";
 
 function coverage(label: string, points: number, recorded: number, submitted: number) {
@@ -16,94 +14,72 @@ function coverage(label: string, points: number, recorded: number, submitted: nu
   });
 }
 
-interface Props {
-  history: ReturnType<typeof useActivationHistory>;
+const keep = (id: string) => id;
+
+/** Signed records, newest first; only the latest for a school can be corrected. */
+export function ActivationHistory({
+  history,
+  onCorrect,
+  nameOf = keep,
+}: {
+  history: { page: { items: Activation[] } };
   onCorrect: (record: Activation) => void;
-  saving: boolean;
+  nameOf?: (id: string) => string;
+}) {
+  const { items } = history.page;
+  const previous = supersededIds(items);
+  return (
+    <ol className="divide-y">
+      {items.map((r) => (
+        <li key={r.id} className="grid gap-3 px-5 py-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="grid min-w-0">
+              <span className="truncate font-semibold">{nameOf(r.unitId)}</span>
+              <time className="text-xs text-muted-foreground tabular" dateTime={r.activatedOn}>
+                {formatDate(new Date(r.activatedOn))}
+              </time>
+            </span>
+            {previous.has(r.id) ? (
+              <Badge>{m.activation_prior()}</Badge>
+            ) : (
+              <Button size="sm" onClick={() => onCorrect(r)}>
+                {m.activation_correct()}
+              </Button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-1 tabular-nums">
+            <span>
+              {coverage(
+                m.activation_students(),
+                r.studentCompleteness,
+                r.studentsRecorded,
+                r.studentsSubmitted,
+              )}
+            </span>
+            <span>
+              {coverage(
+                m.activation_groups(),
+                r.classGroupCompleteness,
+                r.classGroupsRecorded,
+                r.classGroupsSubmitted,
+              )}
+            </span>
+          </div>
+          <dl className="grid gap-1 text-xs text-muted-foreground">
+            <Reference label={m.activation_regional()} id={r.regionalCheckId} />
+            <Reference label={m.activation_approval()} id={r.deploymentEvidenceId} />
+          </dl>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
-export function ActivationHistory({ history, onCorrect, saving }: Props) {
-  const { page, busy, failure, load } = history;
-  const previous = supersededIds(page.items);
-  const refresh = useMemo(
-    () => (
-      <Button variant="secondary" size="sm" disabled={busy || saving} onClick={() => load()}>
-        {failure ? m.activation_retry() : m.activation_refresh()}
-      </Button>
-    ),
-    [busy, saving, failure, load],
-  );
+function Reference({ label, id }: { label: string; id: string }) {
   return (
-    <Card>
-      <CardHeader title={m.activation_history()} actions={refresh} />
-      <CardBody>
-        {failure && (
-          <p role="alert" className="text-sm text-destructive-ink">
-            {failure}
-          </p>
-        )}
-        {!failure && !busy && !page.items.length && (
-          <p className="text-sm text-muted-foreground">{m.activation_empty()}</p>
-        )}
-        <ol className="divide-y">
-          {page.items.map((r) => (
-            <li key={r.id} className="grid gap-2 py-4 text-sm first:pt-0">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <time className="font-semibold" dateTime={r.activatedOn}>
-                  {formatDate(new Date(r.activatedOn))}
-                </time>
-                {previous.has(r.id) ? (
-                  <span className="text-muted-foreground">{m.activation_prior()}</span>
-                ) : (
-                  <Button
-                    disabled={saving || busy}
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => onCorrect(r)}
-                  >
-                    {m.activation_correct()}
-                  </Button>
-                )}
-              </div>
-              <p className="break-all text-muted-foreground">{r.unitId}</p>
-              <div className="grid gap-1 tabular-nums">
-                <p>
-                  {coverage(
-                    m.activation_students(),
-                    r.studentCompleteness,
-                    r.studentsRecorded,
-                    r.studentsSubmitted,
-                  )}
-                </p>
-                <p>
-                  {coverage(
-                    m.activation_groups(),
-                    r.classGroupCompleteness,
-                    r.classGroupsRecorded,
-                    r.classGroupsSubmitted,
-                  )}
-                </p>
-              </div>
-              <p className="wrap-anywhere text-muted-foreground">
-                {m.activation_regional()} · {r.regionalCheckId}
-              </p>
-              <p className="wrap-anywhere text-muted-foreground">
-                {m.activation_approval()} · {r.deploymentEvidenceId}
-              </p>
-            </li>
-          ))}
-        </ol>
-        {busy && <output className="text-sm">{m.activation_loading()}</output>}
-        {page.nextCursor && (
-          <Button
-            variant="secondary"
-            disabled={busy || saving}
-            onClick={() => load(page.nextCursor)}
-          >
-            {m.activation_more()}
-          </Button>
-        )}
-      </CardBody>
-    </Card>
+    <div className="flex flex-wrap gap-x-2">
+      <dt>{label}</dt>
+      <dd className="font-mono wrap-anywhere">{id}</dd>
+    </div>
   );
 }

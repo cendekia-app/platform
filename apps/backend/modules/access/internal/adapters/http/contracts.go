@@ -134,8 +134,8 @@ const (
 )
 
 // RegisterContracts registers access's operations (spec 0005, Contract).
-func RegisterContracts(c app.Contracts, store application.Administration) {
-	h := handler{store: store}
+func RegisterContracts(c app.Contracts, store application.Administration, names Names) {
+	h := handler{store: store, names: names}
 	h.registerMyAccess(c)
 	h.registerMemberships(c)
 	h.registerSupportGrants(c)

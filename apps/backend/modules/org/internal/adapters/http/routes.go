@@ -104,6 +104,7 @@ func (*listFoundationsInput) Resolve(ctx huma.Context) []error {
 }
 
 type createFoundationInput struct {
+	Source writeSource
 	CreationHeaders
 	Body CreateFoundationRequest
 }
@@ -113,6 +114,7 @@ type getFoundationInput struct {
 }
 
 type updateFoundationInput struct {
+	Source       writeSource
 	FoundationID value.ID `path:"foundationId" format:"uuid" maxLength:"36" doc:"Foundation ID."`
 	VersionHeaders
 	Body UpdateNameRequest
@@ -124,11 +126,13 @@ type listInstitutionsInput struct {
 }
 
 type createInstitutionInput struct {
+	Source writeSource
 	CreationHeaders
 	Body CreateInstitutionRequest
 }
 
 type updateInstitutionInput struct {
+	Source        writeSource
 	InstitutionID value.ID `path:"institutionId" format:"uuid" maxLength:"36" doc:"Institution ID."`
 	VersionHeaders
 	Body UpdateNameRequest
@@ -141,24 +145,27 @@ type listConsoleUnitsInput struct {
 }
 
 type createUnitInput struct {
+	Source writeSource
 	CreationHeaders
 	Body CreateUnitRequest
 }
 
 type updateUnitIdentityInput struct {
+	Source writeSource
 	UnitID value.ID `path:"unitId" format:"uuid" maxLength:"36" doc:"Unit ID."`
 	VersionHeaders
 	Body UpdateUnitIdentityRequest
 }
 
 type moveUnitInput struct {
+	Source writeSource
 	UnitID value.ID `path:"unitId" format:"uuid" maxLength:"36" doc:"Unit ID."`
 	VersionHeaders
 	Body MoveUnitRequest
 }
 
 // RegisterContracts registers the organisation operations.
-func RegisterContracts(c app.Contracts, d Directory, roles access.Service, preview func(context.Context) ([]byte, error), profiles ProfileStore, store OfficialStore) {
+func RegisterContracts(c app.Contracts, d Directory, roles access.Service, preview func(context.Context) ([]byte, error), profiles ProfileStore, store OfficialStore, structure StructureStore) {
 	officials := officialHandlers{store}
 	op := huma.Operation{
 		OperationID: "listMyUnits", Method: "GET", Path: "/me/units",
@@ -219,67 +226,67 @@ func RegisterContracts(c app.Contracts, d Directory, roles access.Service, previ
 		OperationID: "listFoundationUnits", Method: "GET", Path: "/foundation/units",
 		Summary: "List foundation units", Description: "Read-only member units by level order, name and ID.",
 	}, listFoundationUnits(d))
-	registerConsole(c)
+	registerConsole(c, structureHandlers{structure})
 }
 
-func registerConsole(c app.Contracts) {
-	app.Stub[listFoundationsInput, result[FoundationPage]](c, "console", "org.foundation.read", huma.Operation{
+func registerConsole(c app.Contracts, h structureHandlers) {
+	app.Handle[listFoundationsInput, result[FoundationPage]](c, "console", "org.foundation.read", huma.Operation{
 		OperationID: "listFoundations", Method: "GET", Path: "/console/foundations",
 		Summary: "List foundations", Description: "Ordered by name and ID.",
-	})
-	app.Stub[createFoundationInput, result[Foundation]](c, "console", "org.foundation.create", huma.Operation{
+	}, h.listFoundations)
+	app.Handle[createFoundationInput, created[Foundation]](c, "console", "org.foundation.create", huma.Operation{
 		OperationID: "createFoundation", Method: "POST", Path: "/console/foundations",
 		Summary: "Create foundation", Description: "Create foundation.",
 		DefaultStatus: 201,
 		RequestBody:   &huma.RequestBody{Description: "Create foundation."},
-	})
-	app.Stub[getFoundationInput, result[Foundation]](c, "console", "org.foundation.read", huma.Operation{
+	}, h.createFoundation)
+	app.Handle[getFoundationInput, result[Foundation]](c, "console", "org.foundation.read", huma.Operation{
 		OperationID: "getFoundation", Method: "GET", Path: "/console/foundations/{foundationId}",
 		Summary: "Get foundation", Description: "Get foundation.",
-	})
-	app.Stub[updateFoundationInput, result[Foundation]](c, "console", "org.foundation.update", huma.Operation{
+	}, h.getFoundation)
+	app.Handle[updateFoundationInput, result[Foundation]](c, "console", "org.foundation.update", huma.Operation{
 		OperationID: "updateFoundation", Method: "PATCH", Path: "/console/foundations/{foundationId}",
 		Summary: "Update foundation", Description: "Update foundation.",
 		Errors:      []int{412, 428},
 		RequestBody: &huma.RequestBody{Description: "Update foundation."},
-	})
-	app.Stub[listInstitutionsInput, result[InstitutionPage]](c, "console", "org.institution.read", huma.Operation{
+	}, h.updateFoundation)
+	app.Handle[listInstitutionsInput, result[InstitutionPage]](c, "console", "org.institution.read", huma.Operation{
 		OperationID: "listInstitutions", Method: "GET", Path: "/console/institutions",
 		Summary: "List institutions", Description: "Ordered by name and ID.",
-	})
-	app.Stub[createInstitutionInput, result[Institution]](c, "console", "org.institution.create", huma.Operation{
+	}, h.listInstitutions)
+	app.Handle[createInstitutionInput, created[Institution]](c, "console", "org.institution.create", huma.Operation{
 		OperationID: "createInstitution", Method: "POST", Path: "/console/institutions",
 		Summary: "Create institution", Description: "Create institution.",
 		DefaultStatus: 201,
 		RequestBody:   &huma.RequestBody{Description: "Create institution."},
-	})
-	app.Stub[updateInstitutionInput, result[Institution]](c, "console", "org.institution.update", huma.Operation{
+	}, h.createInstitution)
+	app.Handle[updateInstitutionInput, result[Institution]](c, "console", "org.institution.update", huma.Operation{
 		OperationID: "updateInstitution", Method: "PATCH", Path: "/console/institutions/{institutionId}",
 		Summary: "Update institution", Description: "Update institution.",
 		Errors:      []int{412, 428},
 		RequestBody: &huma.RequestBody{Description: "Update institution."},
-	})
-	app.Stub[listConsoleUnitsInput, result[UnitSummaryPage]](c, "console", "org.unit.list", huma.Operation{
+	}, h.updateInstitution)
+	app.Handle[listConsoleUnitsInput, result[UnitSummaryPage]](c, "console", "org.unit.list", huma.Operation{
 		OperationID: "listConsoleUnits", Method: "GET", Path: "/console/units",
 		Summary: "List console units", Description: "Ordered by level order, name and ID.",
-	})
-	app.Stub[createUnitInput, result[UnitSummary]](c, "console", "org.unit.create", huma.Operation{
+	}, h.listUnits)
+	app.Handle[createUnitInput, created[UnitSummary]](c, "console", "org.unit.create", huma.Operation{
 		OperationID: "createUnit", Method: "POST", Path: "/console/units",
 		Summary: "Create unit", Description: "Create unit. Problems: school-number-taken.",
 		Errors:        []int{409},
 		DefaultStatus: 201,
 		RequestBody:   &huma.RequestBody{Description: "Create unit."},
-	})
-	app.Stub[updateUnitIdentityInput, result[UnitSummary]](c, "console", "org.unit_identity.update", huma.Operation{
+	}, h.createUnit)
+	app.Handle[updateUnitIdentityInput, result[UnitSummary]](c, "console", "org.unit_identity.update", huma.Operation{
 		OperationID: "updateUnitIdentity", Method: "PATCH", Path: "/console/units/{unitId}",
 		Summary: "Update unit identity", Description: "Update unit identity. Problems: school-number-taken.",
 		Errors:      []int{412, 428, 409},
 		RequestBody: &huma.RequestBody{Description: "Update unit identity."},
-	})
-	app.Stub[moveUnitInput, result[UnitSummary]](c, "console", "org.unit.move", huma.Operation{
+	}, h.updateUnit)
+	app.Handle[moveUnitInput, result[UnitSummary]](c, "console", "org.unit.move", huma.Operation{
 		OperationID: "moveUnit", Method: "POST", Path: "/console/units/{unitId}/move",
 		Summary: "Move unit", Description: "Move unit. Problems: unit-move-across-foundation.",
 		Errors:      []int{412, 428},
 		RequestBody: &huma.RequestBody{Description: "Move unit."},
-	})
+	}, h.moveUnit)
 }

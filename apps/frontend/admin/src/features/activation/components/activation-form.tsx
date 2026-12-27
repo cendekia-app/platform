@@ -1,130 +1,109 @@
-import { formatIsoDate } from "@cendekia/i18n";
+import { formatDate, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Button } from "@cendekia/ui/components/button";
-import { Card, CardHeader, CardBody } from "@cendekia/ui/components/card";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { FileDrop } from "@cendekia/ui/components/file-drop";
-import { Input } from "@cendekia/ui/components/input";
-import { useState, type FormEvent } from "react";
+import { Notice } from "@cendekia/ui/components/notice";
+import { Textarea } from "@cendekia/ui/components/textarea";
+import { useState } from "react";
+
+import { FormSheet, text } from "~/components/form-sheet";
+import { UnitField } from "~/components/record-fields";
+import { Refusal } from "~/lib/console-api";
+import { useDirectory } from "~/lib/directory";
 
 import { useSaveActivation } from "../hooks/use-activations";
 import { validPdf, type Activation } from "../model/evidence";
 
-interface Props {
+/** Records the signed go-live of a school, or corrects the latest record with a new signed copy. */
+export function ActivationForm({
+  correction,
+  onClose,
+}: {
   correction?: Activation;
-  onCancel: () => void;
-  onSaved: () => void;
-  onBusy: (busy: boolean) => void;
-  onEdit: () => void;
-  disabled: boolean;
-}
-
-export function ActivationForm({ correction, onCancel, onSaved, onBusy, onEdit, disabled }: Props) {
+  onClose: () => void;
+}) {
   const [files, setFiles] = useState<File[]>([]);
-  const [attempted, setAttempted] = useState(false);
-  const { save, saving, failure } = useSaveActivation();
-  const invalid = (attempted || files.length > 0) && !validPdf(files);
   const [today] = useState(() => new Date());
-  const offset = (days: number) => formatIsoDate(new Date(today.getTime() + days * 86400000));
-
-  if (failure === m.console_denied()) return <p role="alert">{failure}</p>;
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setAttempted(true);
-    const file = files[0];
-    if (!file || !validPdf(files) || saving || disabled) return;
-    const data = new FormData(event.currentTarget);
-    const field = (key: string) => {
-      const entry = data.get(key);
-      return typeof entry === "string" ? entry.trim() : "";
-    };
-    if (!window.confirm(m.activation_confirm({ unit: field("unitId"), date: field("date") })))
-      return;
-    onBusy(true);
-    const saved = await save(
-      {
-        unitId: field("unitId"),
-        activatedOn: field("date"),
-        ...(field("override") ? { overrideReason: field("override") } : {}),
-        ...(correction ? { supersedes: correction.id, supersedeReason: field("reason") } : {}),
-      },
-      file,
-    );
-    onBusy(false);
-    if (saved) onSaved();
-  }
-
+  const { nameOf } = useDirectory();
+  const save = useSaveActivation();
+  const offset = (days: number) => formatIsoDate(new Date(today.getTime() + days * 86_400_000));
+  const unitOf = (form: FormData) => correction?.unitId ?? text(form, "unitId") ?? "";
   return (
-    <Card>
-      <CardHeader title={correction ? m.activation_correction() : m.activation_new()} />
-      <CardBody>
-        <form onChange={onEdit} onSubmit={(event) => void submit(event)}>
-          <fieldset className="grid min-w-0 gap-5" disabled={saving || disabled}>
-            <Field label={m.activation_unit()}>
-              <Input
-                name="unitId"
-                required
-                readOnly={!!correction}
-                defaultValue={correction?.unitId}
-                pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
-              />
+    <FormSheet
+      title={correction ? m.activation_correction() : m.activation_new()}
+      description={m.activation_pending()}
+      submit={m.activation_save()}
+      saved={m.activation_saved()}
+      onClose={onClose}
+      confirm={(form) =>
+        m.activation_confirm({
+          unit: nameOf(unitOf(form)),
+          date: formatDate(new Date(text(form, "date") ?? "")),
+        })
+      }
+      send={async (form) => {
+        const [file] = files;
+        if (!file || !validPdf(files)) throw new Refusal(m.activation_pdf_hint());
+        const override = text(form, "override");
+        await save(
+          {
+            unitId: unitOf(form),
+            activatedOn: text(form, "date") ?? "",
+            ...(override ? { overrideReason: override } : {}),
+            ...(correction
+              ? { supersedes: correction.id, supersedeReason: text(form, "reason") }
+              : {}),
+          },
+          file,
+        );
+      }}
+    >
+      {(errors) => (
+        <>
+          {correction ? (
+            <Notice title={nameOf(correction.unitId)} />
+          ) : (
+            <UnitField error={errors.unitId} />
+          )}
+          <Field label={m.activation_date()} error={errors.date}>
+            <DatePicker
+              name="date"
+              required
+              min={offset(-7)}
+              max={offset(7)}
+              defaultValue={offset(0)}
+            />
+          </Field>
+          <Field label={m.activation_pdf()}>
+            <FileDrop
+              files={files}
+              onFiles={setFiles}
+              multiple={false}
+              accept="application/pdf"
+              maxBytes={10 * 1024 * 1024}
+              hint={m.activation_pdf_hint()}
+            />
+          </Field>
+          {correction && (
+            <Field
+              label={m.activation_reason()}
+              hint={m.activation_reason_hint()}
+              error={errors.reason}
+            >
+              <Textarea name="reason" minLength={20} maxLength={500} required rows={3} />
             </Field>
-            <Field label={m.activation_date()}>
-              <Input
-                name="date"
-                type="date"
-                required
-                min={offset(-7)}
-                max={offset(7)}
-                defaultValue={offset(0)}
-              />
-            </Field>
-            <div className="grid gap-2">
-              <p className="text-sm font-medium">{m.activation_pdf()}</p>
-              <FileDrop
-                files={files}
-                onFiles={(selected) => {
-                  onEdit();
-                  setFiles(selected);
-                }}
-                multiple={false}
-                accept="application/pdf"
-                hint={m.activation_pdf_hint()}
-                disabled={saving || disabled}
-              />
-              {invalid && (
-                <p role="alert" className="text-sm text-destructive-ink">
-                  {m.activation_pdf_hint()}
-                </p>
-              )}
-            </div>
-            {correction && (
-              <Field label={m.activation_reason()} hint={m.activation_reason_hint()}>
-                <Input name="reason" minLength={20} maxLength={500} required />
-              </Field>
-            )}
-            <Field label={m.activation_override()} hint={m.activation_reason_hint()} optional>
-              <Input name="override" minLength={20} maxLength={500} />
-            </Field>
-            <p className="text-sm text-muted-foreground">{m.activation_pending()}</p>
-            {failure && (
-              <p role="alert" className="text-sm text-destructive-ink">
-                {failure}
-              </p>
-            )}
-            <div className="flex flex-wrap justify-end gap-2">
-              {correction && (
-                <Button variant="secondary" onClick={onCancel}>
-                  {m.activation_cancel()}
-                </Button>
-              )}
-              <Button type="submit" variant="primary" loading={saving}>
-                {m.activation_save()}
-              </Button>
-            </div>
-          </fieldset>
-        </form>
-      </CardBody>
-    </Card>
+          )}
+          <Field
+            label={m.activation_override()}
+            hint={m.activation_reason_hint()}
+            error={errors.override}
+            optional
+          >
+            <Textarea name="override" minLength={20} maxLength={500} rows={3} />
+          </Field>
+        </>
+      )}
+    </FormSheet>
   );
 }

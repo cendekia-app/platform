@@ -10,16 +10,16 @@ import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { DataList, NameCell, type DataColumn } from "@cendekia/ui/components/data-list";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
 import { UserPlusIcon } from "@phosphor-icons/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
-import { DataList, NameCell, type DataColumn } from "~/components/common/data-list";
 import { DirectoryCard, ListState } from "~/components/directory/directory-card";
 import { usePrivateList } from "~/components/directory/use-private-list";
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
 
 import { api } from "../hooks/enrolments-api";

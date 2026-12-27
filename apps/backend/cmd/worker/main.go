@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/adapters/cloudtasks"
@@ -62,7 +64,7 @@ func work(cfg config.Config) fx.Option {
 	}
 	storage := fx.Options()
 	if files != nil {
-		storage = fx.Provide(func() importer.Objects { return files })
+		storage = fx.Provide(func() importer.Objects { return files }, func() audit.TrailFiles { return files })
 	}
 	return fx.Options(
 		modules.All,

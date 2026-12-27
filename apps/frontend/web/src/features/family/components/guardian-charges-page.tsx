@@ -2,10 +2,9 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
+import { DataList } from "@cendekia/ui/components/data-list";
+import { Block, Page } from "@cendekia/ui/components/page";
 import { CalendarDaysIcon, ClockIcon, InboxIcon } from "@heroicons/react/24/outline";
-
-import { DataList } from "~/components/common/data-list";
-import { Block, Page } from "~/components/page/page";
 
 import { demoFamilyData } from "../hooks/demo-family";
 import { openChargesTotal, type ChildChargeState } from "../model/family-repository";

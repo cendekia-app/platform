@@ -12,9 +12,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/privacy"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/obs"
@@ -42,6 +47,9 @@ func run(ctx context.Context, args []string) error {
 	if len(args) != 1 && !erasing {
 		return errors.New(usage)
 	}
+	if args[0] == "audit-digest" || args[0] == "audit-verify" {
+		return auditJob(ctx, args[0] == "audit-verify")
+	}
 	if args[0] == "seed" {
 		return runSeed(ctx, os.LookupEnv, "")
 	}
@@ -59,21 +67,46 @@ func run(ctx context.Context, args []string) error {
 		return eraseAddress(ctx, cfg, log, args[1:], os.Stdin)
 	}
 	switch args[0] {
+	case "privacy-due", "privacy-alerts":
+		return privacyJob(ctx, cfg, log, args[0])
 	case "migrate":
-		if err := fx.New(app.Kernel(ctx, cfg, log), modules.All, app.Migrate).Err(); err != nil {
-			return fmt.Errorf("migrate: %w", err)
-		}
-		return nil
+		return migrate(ctx, cfg, log)
 	case "version":
 		fmt.Println(cfg.Version)
 		return nil
 	}
-	fn, err := scheduled(args[0])
+	return runScheduled(ctx, cfg, log, args[0])
+}
+func privacyJob(ctx context.Context, cfg config.Config, log *slog.Logger, name string) error {
+	if name == "privacy-due" && (!cfg.PrivacyEnabled || !cfg.PrivacyRequestsEnabled) {
+		return errors.New("request reminders disabled")
+	}
+	if err := db.CheckRole(ctx, cfg.DatabaseURL); err != nil {
+		return err
+	}
+	pool, err := db.OpenPool(ctx, cfg.DatabaseURL, privacy.Name, 1)
 	if err != nil {
 		return err
 	}
-	if err := fn(ctx, cfg, log.With("unit", args[0])); err != nil {
-		return fmt.Errorf("job %s: %w", args[0], err)
+	defer pool.Close()
+	if name == "privacy-alerts" {
+		return privacy.AlertNotices(ctx, pool, log, value.SystemClock{})
+	}
+	return privacy.PublishDue(ctx, pool, value.SystemClock{})
+}
+func migrate(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	if err := fx.New(app.Kernel(ctx, cfg, log), modules.All, app.Migrate).Err(); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	return nil
+}
+func runScheduled(ctx context.Context, cfg config.Config, log *slog.Logger, name string) error {
+	fn, err := scheduled(name)
+	if err != nil {
+		return err
+	}
+	if err := fn(ctx, cfg, log.With("unit", name)); err != nil {
+		return fmt.Errorf("job %s: %w", name, err)
 	}
 	return nil
 }

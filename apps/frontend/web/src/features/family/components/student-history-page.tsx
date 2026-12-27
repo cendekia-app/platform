@@ -1,13 +1,12 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Tags } from "@cendekia/ui/components/tag";
 import { cn } from "@cendekia/ui/lib/utils";
 import { ClockIcon } from "@heroicons/react/24/outline";
 import { createElement, useState } from "react";
-
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { CHILD_LEDGER } from "../hooks/demo-family";
 import type { PassbookKind } from "../model/family-repository";

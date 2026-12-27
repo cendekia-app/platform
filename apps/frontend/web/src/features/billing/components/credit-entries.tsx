@@ -6,14 +6,14 @@ import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { entryNames, serviceNames } from "@cendekia/ui/components/credit-wallet";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Block } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { Tag } from "@cendekia/ui/components/tag";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { Block } from "~/components/page/page";
-import { ErrorState } from "~/components/states/error-state";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { useRepositories } from "~/providers/repositories";
 

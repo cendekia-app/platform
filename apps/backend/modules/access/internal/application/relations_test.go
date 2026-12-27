@@ -88,6 +88,7 @@ type school struct {
 	roster               *fakeRoster
 	memberships          *fakeMemberships
 	relations            *application.Relations
+	authorizer           *application.Authorizer
 }
 
 func newSchool(t *testing.T, clock value.Clock) *school {
@@ -118,8 +119,8 @@ func newSchool(t *testing.T, clock value.Clock) *school {
 		"teacher-a": s.teacherA, "teacher-b": s.teacherB,
 		"teller-1": s.teller1, "teller-2": s.teller2, "both": s.teacherA,
 	}
-	az := application.NewAuthorizer(s.memberships, nil, time.Minute, clock, false)
-	s.relations = application.NewRelations(az, staff, s.roster, time.Minute, clock)
+	s.authorizer = application.NewAuthorizer(s.memberships, nil, time.Minute, clock, false)
+	s.relations = application.NewRelations(s.authorizer, staff, s.roster, time.Minute, clock)
 	return s
 }
 
@@ -336,6 +337,10 @@ func TestRelationsAllAndRefusals(t *testing.T) {
 	}
 	if !slices.Equal(f.ClassGroups, []value.ID{s.class7A}) || f.HolderStaff == nil {
 		t.Errorf("teller and homeroom filter = %+v, want class 7A and own custody", f)
+	}
+	// Which of the two matched depends on the row, so the trail names both.
+	if role, err := s.authorizer.AuthorizeRole(s.as("both"), "finance.deposit.read"); err != nil || role != "teller,homeroom_teacher" {
+		t.Errorf("role of a read through two relations = %q, %v", role, err)
 	}
 	// An account without a staff record holds no own relation.
 	s.memberships.access["no-staff"] = member(false, domain.HomeroomTeacher)

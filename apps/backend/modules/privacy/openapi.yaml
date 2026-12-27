@@ -1803,7 +1803,7 @@ paths:
       x-permission: privacy.incident.manage
       x-scope: console
     post:
-      description: "Creates the required notices. Problems: detected-in-future."
+      description: "Creates the required notices. Problems: detected-in-future, idempotency-key-reused."
       operationId: createIncident
       parameters:
         - description: One unique key per submission. Reuse it for retries.
@@ -1830,6 +1830,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Incident"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: True when this key already recorded the incident.
+                enum:
+                  - "true"
+                type: string
         "400":
           content:
             application/problem+json:
@@ -2009,7 +2016,7 @@ paths:
       x-scope: console
   /console/incidents/{incidentId}/notices:
     post:
-      description: Adds a public notice.
+      description: "Adds a public notice, due by the foundation's own deadline. Problems: invalid-transition."
       operationId: createIncidentNotice
       parameters:
         - description: Incident ID.
@@ -2069,6 +2076,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
         "422":
           content:
             application/problem+json:

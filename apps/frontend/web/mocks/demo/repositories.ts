@@ -11,6 +11,7 @@ import { demoSavingsRequests } from "./savings-requests";
 import { scenario } from "./scenario";
 import { demoSettings } from "./settings";
 import { createDemoShell, activeDemoPersona } from "./shell";
+import { createDemoStaffAccounts } from "./staff-accounts";
 import { createDemoStore, type DemoStore } from "./store";
 import { createDemoSupportAccess } from "./support-access";
 import { demoWithdrawals } from "./withdrawals";
@@ -57,7 +58,7 @@ export function createDemoRepositories(
           ),
     ),
     tellerDeposits: apiRepositories.tellerDeposits,
-    identity: apiRepositories.identity,
+    identity: { ...apiRepositories.identity, ...createDemoStaffAccounts(now, newId) },
     staff: apiRepositories.staff!,
     shell: createDemoShell(store),
     billing: demoBilling(),

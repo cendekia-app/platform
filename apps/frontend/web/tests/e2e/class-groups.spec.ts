@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { pickDate } from "../pick-date";
 import { openSchoolHome, pick } from "./workspace-helpers";
 
 for (const width of [360, 1280]) {
@@ -27,7 +28,7 @@ for (const width of [360, 1280]) {
     await page.getByRole("button", { name: /^4C/ }).press("Enter");
     await expect(dialog.getByRole("list").getByText("Rina", { exact: true })).toBeVisible();
     await pick(dialog, "Wali kelas", "Dedi");
-    await dialog.getByLabel("Berlaku mulai").fill("2027-02-01");
+    await pickDate(dialog, "Berlaku mulai", "2027-02-01");
     await press("Tetapkan wali kelas");
     await expect(dialog.getByRole("list").getByText("Dedi", { exact: true })).toBeVisible();
     await expect(dialog.getByRole("list").getByText("Rina", { exact: true })).toBeVisible();

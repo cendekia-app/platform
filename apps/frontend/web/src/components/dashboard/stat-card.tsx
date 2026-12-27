@@ -1,12 +1,12 @@
 import { m } from "@cendekia/i18n/messages";
 import { Progress } from "@cendekia/ui/components/progress";
+import { TrendPill } from "@cendekia/ui/components/trend-pill";
 import { cn } from "@cendekia/ui/lib/utils";
 import { ArrowRightIcon } from "@heroicons/react/20/solid";
 
 import type { Icon } from "./icon";
 import { Money } from "./money";
 import { RouteLink } from "./route-link";
-import { TrendPill } from "./trend-pill";
 
 /** A labelled figure in a card's footer: a count or word, or a rupiah amount. */
 type Fact = { label: string } & ({ value: string | number } | { money: number });

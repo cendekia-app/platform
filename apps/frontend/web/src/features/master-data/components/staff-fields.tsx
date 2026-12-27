@@ -10,6 +10,7 @@ import {
 } from "@cendekia/contracts/people";
 import { m } from "@cendekia/i18n/messages";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
@@ -138,7 +139,7 @@ export function AssignmentFields({
       </Field>
       {!current && (
         <Field label={m.staff_start()} error={errors.startsOn}>
-          <Input name="startsOn" type="date" required />
+          <DatePicker name="startsOn" required />
         </Field>
       )}
     </div>

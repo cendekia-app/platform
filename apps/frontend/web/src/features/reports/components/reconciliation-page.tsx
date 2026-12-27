@@ -2,6 +2,7 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Cell, Table } from "@cendekia/ui/components/table";
 import { cn } from "@cendekia/ui/lib/utils";
 import { MoonIcon, ScaleIcon } from "@heroicons/react/24/outline";
@@ -10,7 +11,6 @@ import { useMemo } from "react";
 
 import { Money } from "~/components/dashboard/money";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { useReconciliation } from "../hooks/use-reports";
 import {

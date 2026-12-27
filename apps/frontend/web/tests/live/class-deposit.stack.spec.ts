@@ -45,7 +45,7 @@ for (const [width, row, amount] of [
 
     expect(await balance(treasurer)).toBe(before + BigInt(amount));
     await treasurer.goto("/savings/accounts?unit=" + unit);
-    await expect(treasurer.getByRole("row").filter({ hasText: student.name })).toContainText(
+    await expect(treasurer.getByRole("button", { name: new RegExp(student.name) })).toContainText(
       new RegExp(
         `Rp\\s?${(before + BigInt(amount)).toLocaleString("id-ID").replace(/\./g, "\\.")}`,
       ),

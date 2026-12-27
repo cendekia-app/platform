@@ -1,14 +1,14 @@
 import { ApiError } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 import { MoneyIcon, PercentIcon, WalletIcon } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 
 import { isClientError } from "~/api/errors";
 import { SettingsSplit } from "~/components/common/settings-split";
-import { Block, Page, PageHeader } from "~/components/page/page";
-import { ErrorState } from "~/components/states/error-state";
 import { PageMessage } from "~/components/states/page-message";
 
 import { usePolicies } from "../hooks/use-settings";
@@ -183,7 +183,10 @@ function Rules({ unit, settings, refresh, policies, changes, me, who, ...can }: 
       <Block>
         <div className="flex flex-col gap-4">
           {failure && (
-            <p role="alert" className="bg-danger-soft text-danger-ink rounded-xl p-4 text-sm">
+            <p
+              role="alert"
+              className="rounded-xl bg-destructive-soft p-4 text-sm text-destructive-ink"
+            >
               {failure}
             </p>
           )}

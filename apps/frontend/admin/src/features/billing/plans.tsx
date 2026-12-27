@@ -2,21 +2,33 @@ import {
   createCreditTariff,
   listCreditTariffHistory,
   listPlans,
+  type CreditTariff,
   type Plan,
 } from "@cendekia/api-client/billing";
 import { CreateCreditTariffBody } from "@cendekia/contracts/billing";
 import { formatDate, formatIsoDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
-import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
+import { Badge } from "@cendekia/ui/components/badge";
+import { Button } from "@cendekia/ui/components/button";
+import { Checkbox } from "@cendekia/ui/components/checkbox";
 import { ConfirmedForm } from "@cendekia/ui/components/confirmed-form";
 import { serviceNames, termNames, unitNames } from "@cendekia/ui/components/credit-wallet";
+import { DatePicker } from "@cendekia/ui/components/date-picker";
+import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
+import { Select } from "@cendekia/ui/components/select";
+import { PlusIcon } from "@heroicons/react/20/solid";
+import { useState } from "react";
 
-import { readOptions, writeOptions } from "../activation/hooks/console-api";
-import { BillingPage, integer, Records, useDecision } from "./common";
+import { RecordList } from "~/components/record-list";
+import { TwoLine } from "~/components/two-line";
+import { ok, readOptions, writeOptions } from "~/lib/console-api";
+import { usePages } from "~/lib/use-pages";
+
+import { DecisionSheet, integer, useDecision } from "./common";
 import { planDecision } from "./plan-decision";
 
-const selectClass = "block h-9 w-full rounded-lg bg-card px-3 shadow-control";
 const prices = {
   ratePerStudentMonth: m.prepaid_monthly,
   unitFloorMonth: m.prepaid_floor,
@@ -31,30 +43,24 @@ function PlanForm({ plan }: { plan?: Plan }) {
       label={plan ? m.prepaid_edit() : m.prepaid_create()}
       prepare={(form) => planDecision(form, plan)}
     >
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="grid items-end gap-3 sm:grid-cols-2">
         {!plan && (
-          <label>
-            {m.prepaid_code()}
+          <Field label={m.prepaid_code()}>
             <Input name="code" required pattern="[a-z0-9_]{2,40}" />
-          </label>
+          </Field>
         )}
-        <label>
-          {m.prepaid_name()}
+        <Field label={m.prepaid_name()}>
           <Input name="name" required defaultValue={plan?.name} />
-        </label>
-        <label>
-          {m.prepaid_term()}
-          <select name="term" className={selectClass} defaultValue={plan?.term ?? "one_year"}>
-            {Object.entries(termNames).map(([id, label]) => (
-              <option value={id} key={id}>
-                {label()}
-              </option>
-            ))}
-          </select>
-        </label>
+        </Field>
+        <Field label={m.prepaid_term()}>
+          <Select
+            name="term"
+            defaultValue={plan?.term ?? "one_year"}
+            options={Object.entries(termNames).map(([value, label]) => ({ value, label: label() }))}
+          />
+        </Field>
         {Object.entries(prices).map(([key, label]) => (
-          <label key={key}>
-            {label()}
+          <Field key={key} label={label()}>
             <Input
               name={key}
               required
@@ -64,10 +70,10 @@ function PlanForm({ plan }: { plan?: Plan }) {
                 (key === "termMultiplierBp" ? 10000 : undefined)
               }
             />
-          </label>
+          </Field>
         ))}
-        <label>
-          <input type="checkbox" name="active" defaultChecked={plan?.active ?? true} />{" "}
+        <label className="flex min-h-9 items-center gap-3 self-end text-sm pointer-coarse:min-h-11">
+          <Checkbox name="active" defaultChecked={plan?.active ?? true} />
           {m.prepaid_active()}
         </label>
       </div>
@@ -99,98 +105,117 @@ function TariffForm() {
         };
       }}
     >
-      <div className="grid gap-3 md:grid-cols-2">
-        <label>
-          {m.prepaid_service()}
-          <select className={selectClass} name="feature">
-            {Object.entries(serviceNames).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {m.prepaid_price()}
-          <select className={selectClass} name="unitLabel" defaultValue="1k_tokens">
-            {Object.entries(unitNames).map(([id, label]) => (
-              <option key={id} value={id}>
-                {label()}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {m.prepaid_amount()}
+      <div className="grid items-end gap-3 sm:grid-cols-2">
+        <Field label={m.prepaid_service()}>
+          <Select
+            name="feature"
+            defaultValue={Object.keys(serviceNames)[0]}
+            options={Object.entries(serviceNames).map(([value, label]) => ({ value, label }))}
+          />
+        </Field>
+        <Field label={m.prepaid_unit_kind()}>
+          <Select
+            name="unitLabel"
+            defaultValue="1k_tokens"
+            options={Object.entries(unitNames).map(([value, label]) => ({ value, label: label() }))}
+          />
+        </Field>
+        <Field label={m.prepaid_price()}>
           <Input name="unitPrice" required inputMode="numeric" />
-        </label>
-        <label>
-          {m.prepaid_effective()}
-          <Input type="date" name="effectiveFrom" required />
-        </label>
+        </Field>
+        <Field label={m.prepaid_effective()}>
+          <DatePicker name="effectiveFrom" required />
+        </Field>
       </div>
     </ConfirmedForm>
   );
 }
-async function plans(cursor?: string) {
-  const result = await listPlans({ cursor }, readOptions);
-  if (result.status !== 200) throw new Error();
-  return result.data;
-}
-async function tariffs(cursor?: string) {
-  const result = await listCreditTariffHistory({ cursor }, readOptions);
-  if (result.status !== 200) throw new Error();
-  return result.data;
-}
+const plansPage = (cursor?: string) => ok(listPlans({ cursor }, readOptions));
+const tariffsPage = (cursor?: string) => ok(listCreditTariffHistory({ cursor }, readOptions));
+
+/** What schools can buy and what each message or AI answer costs. */
 export function ConsolePlans() {
+  const [open, setOpen] = useState<string>();
+  const [adding, setAdding] = useState<"plan" | "tariff">();
+  const plans = usePages<Plan>(["billing", "plans"], plansPage);
+  const tariffs = usePages<CreditTariff>(["billing", "tariffs"], tariffsPage);
+  const picked = plans.items.find((item) => item.id === open);
   return (
-    <BillingPage title={m.prepaid_plans()}>
-      <Card>
-        <CardHeader title={m.prepaid_plan()} />
-        <CardBody>
-          <Records scope="plans" load={plans}>
-            {(items) =>
-              items.map((plan) => (
-                <details key={plan.id + "-" + plan.version} className="py-3">
-                  <summary className="cursor-pointer font-semibold">
-                    {plan.name} · {plan.code} · {termNames[plan.term]()} ·{" "}
-                    {formatRupiah(plan.ratePerStudentMonth)} ·{" "}
-                    {plan.active ? m.prepaid_active() : m.prepaid_inactive()}
-                  </summary>
-                  <PlanForm plan={plan} />
-                </details>
-              ))
-            }
-          </Records>
-          <details className="py-3">
-            <summary className="cursor-pointer font-semibold text-primary">
-              {m.prepaid_create()}
-            </summary>
-            <PlanForm />
-          </details>
-        </CardBody>
-      </Card>
-      <Card>
-        <CardHeader title={m.prepaid_tariff()} />
-        <CardBody>
-          <Records scope="tariffs" load={tariffs}>
-            {(items) => (
-              <ul className="divide-y">
-                {items.map((item) => (
-                  <li className="flex flex-wrap justify-between gap-2 py-3" key={item.id}>
-                    <strong>
-                      {serviceNames[item.feature]} · {formatRupiah(item.unitPrice)} /{" "}
-                      {unitNames[item.unitLabel]()}
-                    </strong>
-                    {formatDate(new Date(item.effectiveFrom))}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Records>
-          <TariffForm />
-        </CardBody>
-      </Card>
-    </BillingPage>
+    <Page>
+      <PageHeader
+        title={m.prepaid_plans()}
+        actions={
+          <Button variant="primary" onClick={() => setAdding("plan")}>
+            <PlusIcon aria-hidden />
+            {m.prepaid_create()}
+          </Button>
+        }
+      />
+      <Block>
+        <RecordList<Plan>
+          title={m.prepaid_plan()}
+          pages={plans}
+          columns={[
+            { label: m.prepaid_name(), main: true },
+            { label: m.prepaid_term(), width: "w-28", hide: "@2xl" },
+            { label: m.prepaid_fee(), width: "w-36", align: "right", hide: "@3xl" },
+            { label: m.prepaid_monthly(), width: "w-36", align: "right", strong: true },
+            { label: m.console_status(), width: "w-28", hide: "@xl" },
+          ]}
+          row={(plan) => ({
+            key: plan.id,
+            onClick: () => setOpen(plan.id),
+            cells: [
+              <TwoLine key="name" title={plan.name} note={plan.code} />,
+              termNames[plan.term](),
+              formatRupiah(plan.onboardingFee),
+              formatRupiah(plan.ratePerStudentMonth),
+              <Badge key="state" tone={plan.active ? "success" : "neutral"}>
+                {plan.active ? m.prepaid_active() : m.prepaid_inactive()}
+              </Badge>,
+            ],
+          })}
+          empty={{ title: m.console_plans_none(), description: m.console_plans_none_next() }}
+        />
+      </Block>
+      <Block>
+        <RecordList<CreditTariff>
+          title={m.prepaid_tariff()}
+          actions={<Button onClick={() => setAdding("tariff")}>{m.prepaid_newtariff()}</Button>}
+          pages={tariffs}
+          columns={[
+            { label: m.prepaid_service(), main: true },
+            { label: m.prepaid_effective(), width: "w-36", hide: "@lg" },
+            { label: m.prepaid_price(), width: "w-40", align: "right", strong: true },
+          ]}
+          row={(tariff) => ({
+            key: tariff.id,
+            cells: [
+              <TwoLine
+                key="service"
+                title={serviceNames[tariff.feature]}
+                note={m.console_per_unit({ unit: unitNames[tariff.unitLabel]() })}
+              />,
+              formatDate(new Date(tariff.effectiveFrom)),
+              formatRupiah(tariff.unitPrice),
+            ],
+          })}
+          empty={{ title: m.console_tariffs_none(), description: m.console_tariffs_none_next() }}
+        />
+      </Block>
+      {picked && (
+        <DecisionSheet title={picked.name} onClose={() => setOpen(undefined)}>
+          <PlanForm plan={picked} />
+        </DecisionSheet>
+      )}
+      {adding && (
+        <DecisionSheet
+          title={adding === "plan" ? m.prepaid_create() : m.prepaid_newtariff()}
+          onClose={() => setAdding(undefined)}
+        >
+          {adding === "plan" ? <PlanForm /> : <TariffForm />}
+        </DecisionSheet>
+      )}
+    </Page>
   );
 }

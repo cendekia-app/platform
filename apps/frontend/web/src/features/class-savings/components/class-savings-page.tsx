@@ -1,7 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { useQuery } from "@tanstack/react-query";
 
-import { Block, Page, PageHeader } from "~/components/page/page";
 import { PageMessage } from "~/components/states/page-message";
 import { useActiveUnit, useClassScope } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";

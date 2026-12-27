@@ -11,6 +11,8 @@ import (
 	"math"
 	"strings"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
+
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -26,6 +28,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/adapters/http"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/adapters/messaging"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit/internal/application"
 )
@@ -36,23 +39,58 @@ const Name = "audit"
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-// Module is the audit module. Its operations are contract stubs until ST-08.1 and ST-08.6 land.
+// Module is the audit module.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org"}},
 	fx.Provide(func(s Service) org.StructureAuditor { return officialAudit{s} }),
 	fx.Provide(func(s Service) org.ProfileAuditor { return officialAudit{s} }),
 	fx.Provide(func(s Service) org.OfficialAuditor { return officialAudit{s} }),
 	fx.Provide(NewService, func(s Service) access.Auditor { return accessAudit{s} }),
-	app.ProvideRoutes(func() app.Routes {
+	fx.Provide(newExports),
+	app.ProvideRoutes(func(in viewIn, exports postgres.Exports) app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Audit API",
 			Description: "The audit trail: every write with who made it, from where and what changed, hash-chained per unit " +
 				"so no one can alter or remove an entry unnoticed, plus the log of reads of children's sensitive data.",
 			Tags:      []*huma.Tag{{Name: "audit", Description: "Jejak audit"}},
-			Contracts: http.RegisterContracts,
+			Contracts: func(c app.Contracts) { http.RegisterContracts(c, viewer(in), exports.Ready()) },
 		}
 	}),
 	app.ProvideMigrations(Name, migrations),
+	app.ProvideOutbox(Name),
+	fx.Invoke(subscribe),
 )
+
+type subscribeIn struct {
+	fx.In
+	Bus     event.Bus     `optional:"true"`
+	Pool    *pgxpool.Pool `optional:"true"`
+	Exports postgres.Exports
+}
+
+// subscribe does nothing without a bus and a database, as when the API is only described.
+func subscribe(in subscribeIn) error {
+	if in.Bus == nil || in.Pool == nil {
+		return nil
+	}
+	if err := in.Exports.Subscribe(in.Bus); err != nil {
+		return fmt.Errorf("subscribe audit exports: %w", err)
+	}
+	return messaging.SubscribeGrants(in.Bus, in.Pool)
+}
+
+type viewIn struct {
+	fx.In
+	Pool    *pgxpool.Pool  `optional:"true"`
+	Console db.ConsolePool `optional:"true"`
+}
+
+// viewer is nil without a database, which leaves the lists unavailable.
+func viewer(in viewIn) http.Viewer {
+	if in.Pool == nil {
+		return nil
+	}
+	return postgres.Viewer{Pool: in.Pool, Console: in.Console.Or(in.Pool), Actor: actor}
+}
 
 // ErrNoActor means the context names nobody, so a write cannot be attributed and must fail.
 var ErrNoActor = errors.New("audit: no actor in context")
@@ -72,10 +110,11 @@ type service struct {
 // fields remain redacted by default (0009 FR-005).
 func NewService(pool *pgxpool.Pool) Service {
 	fields := map[string][]string{
-		"org.institution.create": {"foundationId"},
-		"org.unit.create":        {"institutionId", "level", "npsn"},
-		"org.unit.move":          {"institutionId"},
-		"org.unit.update":        {"timeZone", "level", "npsn", "nsm"},
+		"org.institution.create":   {"foundationId"},
+		"org.unit.create":          {"institutionId", "level", "npsn", "nsm"},
+		"org.unit.move":            {"institutionId"},
+		"org.unit.update":          {"timeZone", "level", "npsn", "nsm"},
+		"org.unit_identity.update": {"npsn", "nsm"},
 		"billing.activation_record.create": {
 			"id", "unitId", "foundationId", "activatedOn", "studentsSubmitted", "studentsRecorded",
 			"classGroupsSubmitted", "classGroupsRecorded", "studentCompleteness", "classGroupCompleteness",
@@ -87,6 +126,12 @@ func NewService(pool *pgxpool.Pool) Service {
 		"entitlement.activation.update": {"startsOn", "endsOn"},
 		"entitlement.flag.update":       {"key", "unitId", "enabled", "removed"},
 	}
+	for _, op := range []string{"create", "update"} {
+		fields["privacy.incident."+op] = []string{
+			"foundationId", "severity", "status", "processorAwareAt", "controllerAwareAt", "publicNoticeRequired", "affectedSubjectCount",
+		}
+	}
+	fields["privacy.incident_notice.send"] = []string{"status", "recipient", "channel"}
 	for _, action := range []string{"propose", "approve", "reject", "withdraw"} {
 		fields["setting.policy."+action] = []string{
 			"effectiveFrom", "value.choice", "value.choices[]", "value.amount", "value.noLimit", "value.timeOfDay",
@@ -201,6 +246,16 @@ func (s *service) RecordRead(ctx context.Context, r Read) error {
 	if err != nil {
 		return err
 	}
+	scope, _ := tenancy.From(ctx)
+	if scope.Support != "" || scope.SupportGrantID != (value.ID{}) {
+		if scope.SupportGrantID == (value.ID{}) || scope.Support == "" {
+			return ErrNoActor
+		}
+		r.Purpose = "support"
+		r.SupportGrantID = &scope.SupportGrantID
+	} else if r.Purpose == "support" || r.SupportGrantID != nil {
+		return ErrNoActor
+	}
 	// An empty slice, never nil: a nil slice is SQL NULL and violates NOT NULL on a count-only read.
 	ids := make([]value.ID, min(len(r.TargetIDs), maxReadTargets))
 	copy(ids, r.TargetIDs)
@@ -213,19 +268,13 @@ func (s *service) RecordRead(ctx context.Context, r Read) error {
 		if err := db.ScopeTx(ctx, tx); err != nil {
 			return err
 		}
-		var ip any
-		if who.IP.IsValid() {
-			ip = who.IP.Unmap().String()
+		row := postgres.ReadRow{Operation: r.Operation, Purpose: r.Purpose, TargetType: r.TargetType, Targets: ids, Count: count, Grant: r.SupportGrantID}
+		if r.Export != nil {
+			row.Export = r.Export
 		}
-		// unit_id is explicit: a read-only or foundation scope has no write unit for the column default. Row-level
-		// security still bounds it to the units the scope may read.
 		for _, unit := range units {
-			if _, err := tx.Exec(ctx, `INSERT INTO audit.read_entry(id, unit_id, actor_kind, actor_subject, role, source_ip,
- user_agent, operation, purpose, target_type, target_ids, target_count, support_grant_id, export_details)
- VALUES ($1, $2, $3, $4, NULLIF($5,''), $6::inet, NULLIF($7,''), $8, $9, $10, $11, $12, $13, $14)`,
-				value.NewID(), unit, who.Kind, who.Subject, who.Role, ip, who.UserAgent, r.Operation, r.Purpose, r.TargetType,
-				ids, count, r.SupportGrantID, r.Export); err != nil {
-				return fmt.Errorf("insert read entry: %w", err)
+			if err := postgres.LogRead(ctx, tx, who, unit, row); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -288,11 +337,24 @@ func (a officialAudit) RecordStructure(ctx context.Context, tx pgx.Tx, action st
 		entry.TargetType = "org.foundation"
 	case "org.institution.create", "org.institution.update":
 		entry.TargetType = "org.institution"
-	case "org.unit.create", "org.unit.update", "org.unit.move":
+	case "org.unit.create", "org.unit.update", "org.unit.move", "org.unit_identity.update":
 		entry.TargetType = "org.unit"
 		entry.Unit = &id
 	default:
 		return fmt.Errorf("unknown structure action %q", action)
 	}
 	return a.recordFields(ctx, tx, entry, before, after, []string{"foundationId", "institutionId", "name", "level", "npsn", "nsm", "regency"})
+}
+
+type exportOptions struct {
+	fx.In
+	Pool    *pgxpool.Pool `optional:"true"`
+	Files   TrailFiles    `optional:"true"`
+	Service Service       `optional:"true"`
+}
+
+func newExports(in exportOptions) postgres.Exports {
+	return postgres.Exports{Pool: in.Pool, Files: in.Files, Audit: func(ctx context.Context, tx pgx.Tx, id value.ID) error {
+		return in.Service.Record(ctx, tx, Entry{Action: "audit.entry.export", TargetType: "audit.export", TargetID: id})
+	}}
 }

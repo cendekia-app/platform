@@ -1,12 +1,11 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { CalendarDaysIcon } from "@heroicons/react/20/solid";
 import { useMemo, useState } from "react";
-
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { demoTasks, personById, personIdByName } from "../hooks/demo-tasks";
 import { inScope, matches } from "../model/board";

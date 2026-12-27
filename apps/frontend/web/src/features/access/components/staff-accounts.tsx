@@ -1,48 +1,35 @@
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card } from "@cendekia/ui/components/card";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { toast } from "sonner";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { ListError, ListLoading } from "@cendekia/ui/components/list-state";
+import {
+  KeyIcon,
+  PaperPlaneTiltIcon,
+  ProhibitIcon,
+  UserCheckIcon,
+  UserPlusIcon,
+  XCircleIcon,
+} from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
 
-import type { Repositories } from "~/api/repositories";
-import { Block } from "~/components/page/page";
 import { useRepositories } from "~/providers/repositories";
 
 import type { Member } from "../model/access-repository";
-import { grantableRoles } from "../model/roles";
-import { eligible, protectedAccount } from "../model/staff-access";
-
-const statusLabel = {
-  expired: m.entry_timeout,
-  pending: m.entry_pending,
-  revoked: m.entry_revoked,
-  accepted: m.entry_accepted,
-};
-const actions = {
-  invite: m.entry_invite,
-  enable: m.entry_enable,
-  disable: m.entry_disable,
-  reset: m.entry_reset,
-  resend: m.entry_resend,
-  revoke: m.entry_revoke,
-};
-const control = "border-input bg-background min-h-11 w-full rounded-md border px-3";
-type Change = Parameters<Repositories["identity"]["change"]>[1];
-export type StaffRights = {
-  accountsAllowed: boolean;
-  invitesAllowed: boolean;
-  invite: boolean;
-  reset: boolean;
-  enable: boolean;
-  disable: boolean;
-  resend: boolean;
-  revoke: boolean;
-};
-function emailOf(fields: FormData) {
-  const email = fields.get("email");
-  return typeof email === "string" ? email.trim() : "";
-}
+import { grantableRoles, roleInfo, sortRoles } from "../model/roles";
+import {
+  eligible,
+  staffChanges,
+  type StaffChange,
+  type StaffChangeKind,
+  type StaffRights,
+} from "../model/staff-access";
+import { InviteStaff } from "./invite-staff";
+import { PersonRow } from "./person-row";
+import { StaffChangeDialog } from "./staff-change-dialog";
 
 function useStaffData(unit: string, { accountsAllowed, invitesAllowed, invite }: StaffRights) {
   const { identity } = useRepositories();
@@ -62,204 +49,10 @@ function useStaffData(unit: string, { accountsAllowed, invitesAllowed, invite }:
     queryFn: () => identity.staff(unit),
     enabled: invite && accountsAllowed && invitesAllowed,
   });
-  return { accounts, invitations, staff, key };
+  return { accounts, invitations, staff };
 }
-type StaffData = ReturnType<typeof useStaffData>;
-type Actions = { rights: StaffRights; confirm: (change: Change, target: string) => void };
-function InviteForm({
-  accounts,
-  invitations,
-  staff,
-  roles,
-  confirm,
-}: Omit<StaffData, "key"> & Pick<Actions, "confirm"> & { roles: readonly string[] }) {
-  if (!accounts.isSuccess || !invitations.isSuccess || !staff.isSuccess) return null;
-  const available = staff.data.filter((person) =>
-    eligible(person, accounts.data, invitations.data),
-  );
-  const allowed = grantableRoles(roles).filter(
-    (role) => role !== "foundation_board" && role !== "guardian" && role !== "console_staff",
-  );
-  if (!allowed.length) return null;
-  return (
-    <form
-      className="grid items-end gap-3 @3xl:grid-cols-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const fields = new FormData(event.currentTarget);
-        const person = available.find((item) => item.id === fields.get("staff"));
-        const email = emailOf(fields);
-        const role = allowed.find((item) => item === fields.get("role"));
-        if (person && role && email)
-          confirm(
-            { action: "invite", body: { staffId: person.id, email, roles: [role] } },
-            [person.fullName, email, m[`role_${role}` as const]()].join(" · "),
-          );
-      }}
-    >
-      <label>
-        {m.entry_assignment()}
-        <select className={control} name="staff" required>
-          <option value="">{available.length ? m.entry_select() : m.entry_none()}</option>
-          {available.map((person) => (
-            <option key={person.id} value={person.id}>
-              {person.fullName}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {m.entry_email()}
-        <input className={control} required name="email" type="email" maxLength={254} />
-      </label>
-      <label>
-        {m.entry_role()}
-        <select className={control} name="role">
-          {allowed.map((role) => (
-            <option key={role} value={role}>
-              {m[`role_${role}` as const]()}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Button type="submit" disabled={!available.length}>
-        {m.entry_invite()}
-      </Button>
-    </form>
-  );
-}
-function InvitationList({
-  invitations,
-  rights: { resend, revoke },
-  confirm,
-}: Pick<StaffData, "invitations"> & Actions) {
-  return (
-    <>
-      {invitations.data?.length === 0 && (
-        <p>
-          {m.entry_invitation()} · {m.entry_none()}
-        </p>
-      )}
-      {invitations.data?.map((item) => (
-        <div className="flex flex-wrap items-center gap-2 border-t pt-3" key={item.id}>
-          <span className="min-w-0 flex-1 break-words">
-            {item.maskedEmail} · {statusLabel[item.status]()}
-          </span>
-          {(item.status === "pending" || item.status === "expired") && (
-            <>
-              {resend && (
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    confirm(
-                      { action: "resend", id: item.id, version: item.version },
-                      item.maskedEmail,
-                    )
-                  }
-                >
-                  {m.entry_resend()}
-                </Button>
-              )}
-              {item.status === "pending" && revoke && (
-                <Button
-                  variant="secondary"
-                  onClick={() =>
-                    confirm(
-                      { action: "revoke", id: item.id, version: item.version },
-                      item.maskedEmail,
-                    )
-                  }
-                >
-                  {m.entry_revoke()}
-                </Button>
-              )}
-            </>
-          )}
-        </div>
-      ))}
-    </>
-  );
-}
-function accountName(
-  account: { id: string; staffId?: string },
-  members: Member[],
-  staff: StaffData["staff"],
-) {
-  return (
-    members.find((member) => member.accountId === account.id)?.name ??
-    staff.data?.find((person) => person.id === account.staffId)?.fullName ??
-    [m.access_unnamed(), account.staffId ?? account.id].join(" · ")
-  );
-}
-function canApply(change: Change, rights: StaffRights, self: string | null, members: Member[]) {
-  if (!rights[change.action]) return false;
-  if (change.action === "disable") return !protectedAccount(change.id, self, members);
-  if (change.action === "reset" || change.action === "enable") return !!self && self !== change.id;
-  return true;
-}
-function AccountList({
-  accounts,
-  staff,
-  rights: { reset, enable, disable },
-  members,
-  self,
-  confirm,
-}: Pick<StaffData, "accounts" | "staff"> & Actions & { members: Member[]; self: string | null }) {
-  return (
-    <>
-      {accounts.data?.length === 0 && <p>{m.entry_none()}</p>}
-      {accounts.data?.map((account) => {
-        const name = accountName(account, members, staff);
-        if (account.kind !== "staff") return null;
-        const active = account.status === "active";
-        const target = { id: account.id, version: account.version };
-        return (
-          <div className="grid gap-2 border-t pt-3" key={account.id}>
-            <p>
-              {name} · {active ? m.entry_active() : m.entry_inactive()}
-            </p>
-            {self && self !== account.id && (
-              <>
-                {active && reset && (
-                  <form
-                    className="flex flex-wrap items-end gap-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const newEmail = emailOf(new FormData(event.currentTarget));
-                      confirm(
-                        { ...target, action: "reset", newEmail },
-                        [name, newEmail].filter(Boolean).join(" · "),
-                      );
-                    }}
-                  >
-                    <label>
-                      {m.entry_new_email()}
-                      <input className={control} name="email" type="email" maxLength={254} />
-                    </label>
-                    <Button variant="secondary" type="submit">
-                      {m.entry_reset()}
-                    </Button>
-                  </form>
-                )}
-                {(active ? disable && !protectedAccount(account.id, self, members) : enable) && (
-                  <Button
-                    className="justify-self-start"
-                    variant="secondary"
-                    onClick={() =>
-                      confirm({ ...target, action: active ? "disable" : "enable" }, name)
-                    }
-                  >
-                    {active ? m.entry_disable() : m.entry_enable()}
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
-        );
-      })}
-    </>
-  );
-}
+
+/** Who among the staff can sign in, who has been invited and not yet answered, and inviting the next person. */
 export function StaffAccounts({
   unit,
   self,
@@ -273,99 +66,234 @@ export function StaffAccounts({
   members: Member[];
   roles: readonly string[];
 }) {
-  const { identity } = useRepositories();
-  const client = useQueryClient();
-  const { accountsAllowed, invitesAllowed, invite } = rights;
-  const { accounts, invitations, staff, key } = useStaffData(unit, rights);
-  const [pending, setPending] = useState<{ change: Change; target: string; key: string } | null>(
-    null,
+  const { accounts, invitations, staff } = useStaffData(unit, rights);
+  const [inviting, setInviting] = useState(false);
+  const [change, setChange] = useState<StaffChange>();
+  if (!rights.accountsAllowed && !rights.invitesAllowed) return null;
+
+  const nameOf = (staffId: string | undefined, accountId?: string) =>
+    members.find((member) => member.accountId === accountId)?.name ??
+    staff.data?.find((person) => person.id === staffId)?.fullName;
+  const grantable = grantableRoles(roles);
+  const canInvite =
+    grantable.length > 0 && accounts.isSuccess && invitations.isSuccess && staff.isSuccess;
+  const open = (invitations.data ?? []).filter(
+    ({ status }) => status === "pending" || status === "expired",
   );
-  const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  if (!accountsAllowed && !invitesAllowed) return null;
-  function confirm(change: Change, target: string) {
-    setFailed(false);
-    setPending({ change, target, key: crypto.randomUUID() });
-  }
-  const allowed = pending && canApply(pending.change, rights, self, members);
-  async function apply() {
-    if (!pending || !allowed || busy) return;
-    setBusy(true);
-    try {
-      await identity.change(unit, pending.change, pending.key);
-      setPending(null);
-      toast.success(m.entry_sent());
-      await Promise.all([
-        client.invalidateQueries({ queryKey: key }),
-        client.invalidateQueries({ queryKey: ["access", "members", unit] }),
-      ]);
-    } catch {
-      setFailed(true);
-    } finally {
-      setBusy(false);
-    }
-  }
-  const errors = [accounts, invitations, staff].filter((query) => query.isError);
+  const queries = [accounts, invitations, staff];
+  const failed = queries.filter((query) => query.isError);
+  const loading = queries.some((query) => query.isLoading);
   return (
-    <Block>
-      <Card className="grid gap-4 p-4">
-        <h2 className="font-semibold">{m.entry_staff()}</h2>
-        {pending ? (
-          <div className="grid gap-3">
-            <p className="break-words">
-              {actions[pending.change.action]()} · {pending.target}
-            </p>
-            {failed && <p role="alert">{m.entry_failure()}</p>}
-            <div className="flex flex-wrap gap-2">
-              <Button disabled={busy || !allowed} onClick={() => void apply()}>
-                {m.entry_confirm()}
+    <>
+      <Card>
+        <CardHeader
+          title={m.entry_staff()}
+          actions={
+            canInvite && (
+              <Button onClick={() => setInviting(true)}>
+                <UserPlusIcon aria-hidden />
+                {m.entry_invite()}
               </Button>
-              <Button disabled={busy} variant="secondary" onClick={() => setPending(null)}>
-                {m.entry_cancel()}
-              </Button>
-            </div>
-          </div>
+            )
+          }
+        />
+        {failed.length > 0 ? (
+          <ListError onRetry={() => failed.forEach((query) => void query.refetch())} />
+        ) : loading ? (
+          <ListLoading rows={4} columns={2} />
         ) : (
           <>
-            {errors.length > 0 && (
-              <div role="alert">
-                {m.entry_unavailable()}{" "}
-                <Button
-                  variant="secondary"
-                  onClick={() => errors.forEach((query) => void query.refetch())}
-                >
-                  {m.list_retry()}
-                </Button>
-              </div>
-            )}
-            {(staff.isLoading || accounts.isLoading || invitations.isLoading) && (
-              <output>{m.entry_wait()}</output>
-            )}
-            {invite && (
-              <InviteForm
-                accounts={accounts}
-                invitations={invitations}
-                staff={staff}
-                roles={roles}
-                confirm={confirm}
-              />
-            )}
-            {invitesAllowed && (
-              <InvitationList invitations={invitations} rights={rights} confirm={confirm} />
-            )}
-            {accountsAllowed && (
-              <AccountList
-                accounts={accounts}
-                staff={staff}
+            <Invitations open={open} rights={rights} nameOf={nameOf} onChange={setChange} />
+            {rights.accountsAllowed && (
+              <Accounts
+                title={open.length > 0 ? m.entry_accounts() : undefined}
+                accounts={accounts.data}
                 rights={rights}
-                members={members}
                 self={self}
-                confirm={confirm}
+                members={members}
+                nameOf={nameOf}
+                onChange={setChange}
               />
             )}
           </>
         )}
       </Card>
-    </Block>
+      {inviting && canInvite && (
+        <InviteStaff
+          unit={unit}
+          people={staff.data.filter((person) => eligible(person, accounts.data, invitations.data))}
+          roles={grantable}
+          onClose={() => setInviting(false)}
+        />
+      )}
+      {change && (
+        <StaffChangeDialog
+          key={change.kind + change.id}
+          unit={unit}
+          change={change}
+          onClose={() => setChange(undefined)}
+        />
+      )}
+    </>
+  );
+}
+
+type NameOf = (staffId: string | undefined, accountId?: string) => string | undefined;
+type StaffData = ReturnType<typeof useStaffData>;
+
+function Invitations({
+  open,
+  rights,
+  nameOf,
+  onChange,
+}: {
+  open: NonNullable<StaffData["invitations"]["data"]>;
+  rights: StaffRights;
+  nameOf: NameOf;
+  onChange: (change: StaffChange) => void;
+}) {
+  if (open.length === 0) return null;
+  return (
+    <Section title={m.entry_invitations()}>
+      {open.map((invitation) => {
+        const name = nameOf(invitation.staffId) ?? invitation.maskedEmail;
+        const pending = invitation.status === "pending";
+        return (
+          <Person
+            key={invitation.id}
+            name={name}
+            note={[
+              name !== invitation.maskedEmail && invitation.maskedEmail,
+              sortRoles(invitation.roles)
+                .map((role) => roleInfo(role)?.name() ?? role)
+                .join(", "),
+              pending &&
+                m.entry_valid_until({
+                  date: formatDate(new Date(invitation.expiresAt), { month: "short" }),
+                }),
+            ]}
+            badge={
+              <Badge tone={pending ? "info" : "warning"}>
+                {pending ? m.entry_pending() : m.entry_timeout()}
+              </Badge>
+            }
+            kinds={[
+              ...(rights.resend ? (["resend"] as const) : []),
+              ...(pending && rights.revoke ? (["revoke"] as const) : []),
+            ]}
+            onPick={(kind) =>
+              onChange({ kind, name, id: invitation.id, version: invitation.version })
+            }
+          />
+        );
+      })}
+    </Section>
+  );
+}
+
+function Accounts({
+  title,
+  accounts,
+  rights,
+  self,
+  members,
+  nameOf,
+  onChange,
+}: {
+  title?: string;
+  accounts: StaffData["accounts"]["data"];
+  rights: StaffRights;
+  self: string | null;
+  members: Member[];
+  nameOf: NameOf;
+  onChange: (change: StaffChange) => void;
+}) {
+  const people = (accounts ?? []).filter((account) => account.kind === "staff");
+  return (
+    <Section title={title}>
+      {people.map((account) => {
+        const name = nameOf(account.staffId, account.id) ?? m.access_unnamed();
+        const active = account.status === "active";
+        return (
+          <Person
+            key={account.id}
+            name={name}
+            note={[
+              account.id === self && m.access_you(),
+              account.mfaEnrolled === false && m.entry_no_second_step(),
+            ]}
+            badge={
+              <Badge tone={active ? "success" : "neutral"}>
+                {active ? m.entry_active() : m.entry_inactive()}
+              </Badge>
+            }
+            kinds={staffChanges(account, rights, self, members)}
+            onPick={(kind) => onChange({ kind, name, id: account.id, version: account.version })}
+          />
+        );
+      })}
+      {people.length === 0 && (
+        <li>
+          <EmptyState className="py-8" title={m.entry_no_accounts()} />
+        </li>
+      )}
+    </Section>
+  );
+}
+
+function Section({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section>
+      {title && (
+        <h3 className="border-b px-5 pt-3 pb-2 text-xs font-medium text-muted-foreground">
+          {title}
+        </h3>
+      )}
+      <ul className="p-1.5">{children}</ul>
+    </section>
+  );
+}
+
+const items: Record<StaffChangeKind, { label: () => string; icon: ReactNode }> = {
+  resend: { label: m.entry_resend, icon: <PaperPlaneTiltIcon aria-hidden /> },
+  revoke: { label: m.entry_revoke, icon: <XCircleIcon aria-hidden /> },
+  reset: { label: m.entry_reset, icon: <KeyIcon aria-hidden /> },
+  disable: { label: m.entry_disable, icon: <ProhibitIcon aria-hidden /> },
+  enable: { label: m.entry_enable, icon: <UserCheckIcon aria-hidden /> },
+};
+
+function Person({
+  name,
+  note,
+  badge,
+  kinds,
+  onPick,
+}: {
+  name: string;
+  note: (string | false)[];
+  badge: ReactNode;
+  kinds: StaffChangeKind[];
+  onPick: (kind: StaffChangeKind) => void;
+}) {
+  return (
+    <PersonRow
+      name={name}
+      detail={note
+        .filter((line) => line !== false)
+        .map((line) => (
+          <span key={line} className="block text-xs wrap-anywhere text-muted-foreground">
+            {line}
+          </span>
+        ))}
+      badge={badge}
+      menuLabel={m.entry_manage({ name })}
+      actions={kinds.map((kind) => ({
+        key: kind,
+        label: items[kind].label(),
+        icon: items[kind].icon,
+        grave: kind === "disable" || kind === "revoke",
+        onSelect: () => onPick(kind),
+      }))}
+    />
   );
 }

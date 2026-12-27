@@ -14,14 +14,13 @@ import {
 } from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { SixDigitCode } from "@cendekia/ui/components/input-otp";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Progress } from "@cendekia/ui/components/progress";
 import { Switch } from "@cendekia/ui/components/switch";
 import { ComputerDesktopIcon, DevicePhoneMobileIcon } from "@heroicons/react/20/solid";
 import { KeyIcon, ShieldCheckIcon } from "@heroicons/react/24/outline";
 import { useState } from "react";
 import { toast } from "sonner";
-
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import type { AccountRepository } from "../model/account-repository";
 import { SettingsCard, SettingsSplit, SettingRow } from "./settings";

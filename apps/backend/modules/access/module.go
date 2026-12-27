@@ -69,7 +69,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 		func(s *service) RelationBinder { return s },
 		func() authz.Catalogue { return application.Catalogue{} },
 	),
-	app.ProvideRoutes(func(admin *postgres.Administration) app.Routes {
+	app.ProvideRoutes(func(admin *postgres.Administration, s *service) app.Routes {
 		var store application.Administration
 		if admin.Audit != nil {
 			store = admin
@@ -78,7 +78,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 			Description: "Roles, permissions and who holds them where. A member's access in a unit drives what the web app " +
 				"shows; operators and principals grant roles; principals let Cendekia support act in their unit for a limited time.",
 			Tags:      []*huma.Tag{{Name: "access", Description: "Peran, akses pengguna dan akses dukungan"}},
-			Contracts: func(c app.Contracts) { http.RegisterContracts(c, store) }}
+			Contracts: func(c app.Contracts) { http.RegisterContracts(c, store, s.staffNames) }}
 	}),
 	app.ProvideMigrations(Name, migrations), app.ProvideOutbox(Name), fx.Invoke(subscribe),
 )
@@ -98,6 +98,14 @@ func newService(admin *postgres.Administration, m *application.Memberships, repo
 
 func (s *service) Bind(source RelationSource) {
 	s.bind.Do(func() { s.source = source; s.relations.Bind(source) })
+}
+
+// staffNames knows no one until Bind, as when the API is only described.
+func (s *service) staffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error) {
+	if s.source == nil {
+		return nil, nil
+	}
+	return s.source.StaffNames(ctx, staff)
 }
 
 func (s *service) Invalidate(ctx context.Context, e event.Event, staff []value.ID, student *value.ID) error {

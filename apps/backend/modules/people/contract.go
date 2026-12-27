@@ -102,6 +102,8 @@ type Service interface {
 	VerifyGuardianPIN(ctx context.Context, id GuardianID, pin string) error
 	VerifyGuardianPINFor(ctx context.Context, id GuardianID, pin string, p Purpose) error
 	Staff(ctx context.Context, id StaffID, on value.Date) (StaffInfo, error)
+	// StaffNames maps staff to their full names, ended assignments included; one outside the scoped unit is left out.
+	StaffNames(ctx context.Context, ids []StaffID) (map[StaffID]string, error)
 	StaffAssignable(ctx context.Context, id StaffID, on value.Date) error
 	ActiveStudentsInFoundation(ctx context.Context, foundation value.ID) (int32, error)
 	// Import (0008): inside the importer's transaction, same rules as the operations, one outcome per row.

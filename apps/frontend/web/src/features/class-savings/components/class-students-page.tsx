@@ -5,6 +5,7 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader, updatedAt } from "@cendekia/ui/components/page";
 import { Facts } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { cn } from "@cendekia/ui/lib/utils";
@@ -13,7 +14,6 @@ import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 import { printTable } from "~/components/data-transfer/export-menu";
-import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 import { compareRupiah } from "~/lib/rupiah";
 
 import type { ClassPageProps } from "../model/class-savings-repository";

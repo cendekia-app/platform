@@ -1,9 +1,8 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Skeleton, SkeletonGroup } from "@cendekia/ui/components/skeleton";
 import { useMemo, type ComponentProps } from "react";
-
-import { ErrorState } from "~/components/states/error-state";
 
 import { DeskBoard } from "./desk-board";
 import { useDeskList } from "./use-desk";

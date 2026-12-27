@@ -18,6 +18,7 @@ import (
 	clerksdk "github.com/clerk/clerk-sdk-go/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 )
 
 // clerkKey is not a Clerk key: it only switches the production session
@@ -26,7 +27,10 @@ import (
 const clerkKey = "sk_test_live_stack"
 
 // identity plays Clerk for one run: a fresh signing key and its key set.
-type identity struct{ key *rsa.PrivateKey }
+type identity struct {
+	key  *rsa.PrivateKey
+	keys auth.SessionKeys
+}
 
 func newIdentity(t *testing.T) identity {
 	t.Helper()
@@ -50,8 +54,7 @@ func newIdentity(t *testing.T) identity {
 		_, _ = w.Write(set)
 	}))
 	t.Cleanup(keys.Close)
-	clerksdk.SetBackend(clerksdk.NewBackend(&clerksdk.BackendConfig{URL: clerksdk.String(keys.URL), Key: clerksdk.String(clerkKey)}))
-	return identity{key}
+	return identity{key, clerksdk.NewBackend(&clerksdk.BackendConfig{URL: clerksdk.String(keys.URL), Key: clerksdk.String(clerkKey)})}
 }
 
 // token is a session of account with the second factor verified, as treasurers,

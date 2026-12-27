@@ -3,6 +3,17 @@ import { createFileRoute } from "@tanstack/react-router";
 import { UsersPage } from "~/features/access";
 import { useAccountIdentity, useCanAct, useReadPermission } from "~/features/shell";
 
+const demoRights = {
+  accountsAllowed: true,
+  invitesAllowed: true,
+  invite: true,
+  reset: true,
+  enable: true,
+  disable: true,
+  resend: true,
+  revoke: true,
+};
+
 function UsersRoute() {
   const { roles } = useAccountIdentity();
   const live = useCanAct("/access/users", "access.membership.update");
@@ -20,7 +31,11 @@ function UsersRoute() {
   const callerRoles = demo ? ["principal"] : roles.map((role) => role.key);
   return (
     <UsersPage
-      rights={{ accountsAllowed, invitesAllowed, invite, reset, enable, disable, resend, revoke }}
+      rights={
+        demo
+          ? demoRights
+          : { accountsAllowed, invitesAllowed, invite, reset, enable, disable, resend, revoke }
+      }
       callerRoles={callerRoles}
       canWrite={demo || live}
     />

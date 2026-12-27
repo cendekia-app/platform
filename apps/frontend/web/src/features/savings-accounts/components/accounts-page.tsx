@@ -4,16 +4,16 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { BulkBar } from "@cendekia/ui/components/bulk-bar";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { DataList, type DataColumn } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Tag } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { PrinterIcon } from "@heroicons/react/20/solid";
 import { useMemo, useState } from "react";
 
-import { DataList, type DataColumn } from "~/components/common/data-list";
 import { Pagination } from "~/components/data-grid/pagination";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
-import { Block, Page, PageHeader } from "~/components/page/page";
 import type { ExportTable } from "~/lib/spreadsheet";
 
 import { demoSavingsAccounts } from "../hooks/demo-savings-accounts";
@@ -28,8 +28,8 @@ import {
 import { AccountImport } from "./account-import";
 import { AccountSheet } from "./account-sheet";
 import { AccountStatusBadge, accountStatusLabel } from "./account-status-badge";
-import { AccountsLiveLookup } from "./accounts-live-lookup";
 import { AccountsOverview } from "./accounts-overview";
+import { LiveAccounts } from "./live-accounts";
 import { accountDate, printPassbooks } from "./passbook";
 export function AccountsPage({
   rights,
@@ -67,7 +67,7 @@ export function AccountsScreen({
 }) {
   const initialRows = repository.list();
   if (repository.mode === "live" || initialRows === null) {
-    return <AccountsLiveLookup repository={repository} unitId={unitId} />;
+    return <LiveAccounts repository={repository} unitId={unitId} />;
   }
   if (lens === "pantau") {
     return <AccountsOverview rows={initialRows} updatedAt={repository.updatedAt} />;
