@@ -52,14 +52,14 @@ func (s session) Incident(ctx context.Context, id value.ID) (d.Incident, error) 
 	return first(db.List(ctx, s.tx, "read report", `SELECT `+incidentColumns+` FROM affairs.incident i WHERE i.unit_id=tenancy.current_unit() AND i.id=$1 FOR UPDATE`, []any{id}, scanIncident))
 }
 
-func (s session) AddIncident(ctx context.Context, i d.Incident, key string) (value.ID, bool, error) {
-	n, err := s.tx.Run(ctx, "add report", `INSERT INTO affairs.incident(id,student_id,class_group_id,class_name,school_year_id,happened_on,rule_id,rule_title,points,note,recorded_by,submission_key,created_at)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (unit_id,recorded_by,submission_key) DO NOTHING`,
-		i.ID, i.Student, i.Class, i.ClassName, i.SchoolYear, i.HappenedOn, i.Rule.ID, i.Rule.Title, i.Rule.Points, i.Note, i.RecordedBy, key, i.CreatedAt)
+func (s session) AddIncident(ctx context.Context, i d.Incident, key value.Submission) (value.ID, bool, error) {
+	n, err := s.tx.Run(ctx, "add report", `INSERT INTO affairs.incident(id,student_id,class_group_id,class_name,school_year_id,happened_on,rule_id,rule_title,points,note,recorded_by,submission_key,request_hash,created_at)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (unit_id,recorded_by,submission_key) DO NOTHING`,
+		i.ID, i.Student, i.Class, i.ClassName, i.SchoolYear, i.HappenedOn, i.Rule.ID, i.Rule.Title, i.Rule.Points, i.Note, i.RecordedBy, key.Key, key.Hash[:], i.CreatedAt)
 	if err != nil {
 		return i.ID, false, err
 	}
-	return s.added(ctx, n, i.ID, `SELECT id FROM affairs.incident WHERE unit_id=tenancy.current_unit() AND recorded_by=$1 AND submission_key=$2`, i.RecordedBy, key)
+	return s.added(ctx, n, i.ID, `SELECT id,request_hash FROM affairs.incident WHERE unit_id=tenancy.current_unit() AND recorded_by=$1 AND submission_key=$2`, i.RecordedBy, key)
 }
 
 func (s session) SaveIncident(ctx context.Context, i d.Incident) error {

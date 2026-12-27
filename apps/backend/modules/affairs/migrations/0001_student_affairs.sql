@@ -22,6 +22,7 @@ CREATE TABLE incident (
     note           text NOT NULL CHECK (length(note) BETWEEN 1 AND 2000),
     recorded_by    uuid NOT NULL,
     submission_key text NOT NULL,
+    request_hash   bytea NOT NULL,
     created_at     timestamptz NOT NULL,
     outcome        text CHECK (outcome IN ('confirmed', 'unfounded', 'referred')),
     guidance       text NOT NULL DEFAULT '' CHECK (length(guidance) <= 2000),
@@ -45,6 +46,7 @@ CREATE TABLE achievement (
     achieved_on    date NOT NULL,
     recorded_by    uuid NOT NULL,
     submission_key text NOT NULL,
+    request_hash   bytea NOT NULL,
     created_at     timestamptz NOT NULL,
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
     UNIQUE (unit_id, id),
@@ -73,6 +75,7 @@ CREATE TABLE club (
     archived       boolean NOT NULL DEFAULT false,
     recorded_by    uuid NOT NULL,
     submission_key text NOT NULL,
+    request_hash   bytea NOT NULL,
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
     UNIQUE (unit_id, id),
     UNIQUE (unit_id, recorded_by, submission_key)
@@ -117,6 +120,7 @@ CREATE TABLE counselling_note (
     follow_up      text NOT NULL DEFAULT '' CHECK (length(follow_up) <= 2000),
     follow_up_on   date CHECK (follow_up_on >= held_on),
     submission_key text NOT NULL,
+    request_hash   bytea NOT NULL,
     created_at     timestamptz NOT NULL,
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
     UNIQUE (unit_id, counsellor_id, submission_key)

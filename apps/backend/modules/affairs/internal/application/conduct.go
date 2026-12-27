@@ -154,7 +154,7 @@ func (s *Service) one(ctx context.Context, i d.Incident) (Report, error) {
 }
 
 // AddIncident reports a breach by any pupil of the unit.
-func (s *Service) AddIncident(ctx context.Context, key string, f IncidentForm) (Report, bool, error) {
+func (s *Service) AddIncident(ctx context.Context, key value.Submission, f IncidentForm) (Report, bool, error) {
 	me, err := s.writer(ctx, createIncidents)
 	if err != nil {
 		return Report{}, false, err
@@ -177,11 +177,7 @@ func (s *Service) AddIncident(ctx context.Context, key string, f IncidentForm) (
 			return tx.Record(ctx, Change{Action: "affairs.incident.create", Target: "affairs.incident", ID: id, Fields: map[string]any{"happenedOn": next.HappenedOn.String()}})
 		}
 		replay = true
-		first, err := tx.Incident(ctx, id)
-		if err == nil && first.Version == 1 && (first.Student != next.Student || first.HappenedOn != next.HappenedOn) {
-			err = d.ErrKeyReused
-		}
-		next = first
+		next, err = tx.Incident(ctx, id)
 		return err
 	})
 	if err != nil {

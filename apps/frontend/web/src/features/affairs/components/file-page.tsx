@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { isClientError } from "~/api/errors";
 import { Told } from "~/components/display/told";
 import { BackTitle } from "~/components/page/back-title";
 import { LoadingPage } from "~/components/page/loading-page";
@@ -28,7 +29,8 @@ export function FilePage(props: Props) {
     queryFn: () => affairsApi.file(unit, note),
     gcTime: 0,
   });
-  if (query.data)
+  // A refused read ends the view: whoever stops being a counsellor must not keep reading what is still on the screen.
+  if (query.data && !isClientError(query.error))
     return <OpenFile {...props} file={query.data} onChanged={() => void query.refetch()} />;
   return <LoadingPage query={query} title={m.aff_bk()} back={m.aff_bk_back()} onBack={onBack} />;
 }

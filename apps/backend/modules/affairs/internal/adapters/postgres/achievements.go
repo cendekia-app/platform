@@ -60,10 +60,10 @@ func (s session) setAchievers(ctx context.Context, v d.Achievement) error {
 	return err
 }
 
-func (s session) AddAchievement(ctx context.Context, v d.Achievement, key string) (value.ID, bool, error) {
-	n, err := s.tx.Run(ctx, "add achievement", `INSERT INTO affairs.achievement(id,title,organiser,level,field,achieved_on,recorded_by,submission_key,created_at)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (unit_id,recorded_by,submission_key) DO NOTHING`,
-		v.ID, v.Title, v.Organiser, v.Level, v.Field, v.AchievedOn, v.RecordedBy, key, v.CreatedAt)
+func (s session) AddAchievement(ctx context.Context, v d.Achievement, key value.Submission) (value.ID, bool, error) {
+	n, err := s.tx.Run(ctx, "add achievement", `INSERT INTO affairs.achievement(id,title,organiser,level,field,achieved_on,recorded_by,submission_key,request_hash,created_at)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (unit_id,recorded_by,submission_key) DO NOTHING`,
+		v.ID, v.Title, v.Organiser, v.Level, v.Field, v.AchievedOn, v.RecordedBy, key.Key, key.Hash[:], v.CreatedAt)
 	if err != nil {
 		return v.ID, false, err
 	}
@@ -71,7 +71,7 @@ func (s session) AddAchievement(ctx context.Context, v d.Achievement, key string
 		err = s.setAchievers(ctx, v)
 		return v.ID, true, err
 	}
-	return s.added(ctx, n, v.ID, `SELECT id FROM affairs.achievement WHERE unit_id=tenancy.current_unit() AND recorded_by=$1 AND submission_key=$2`, v.RecordedBy, key)
+	return s.added(ctx, n, v.ID, `SELECT id,request_hash FROM affairs.achievement WHERE unit_id=tenancy.current_unit() AND recorded_by=$1 AND submission_key=$2`, v.RecordedBy, key)
 }
 
 func (s session) SaveAchievement(ctx context.Context, v d.Achievement) error {
