@@ -54,7 +54,11 @@ const isRight = ({ kind, key }: Seed, i: number) =>
   kind === "statement" ? key.charAt(i) === "B" : key.includes("ABCD".charAt(i));
 
 const questions = seeds.map((seed, n): ExamQuestion => ({
-  ...seed,
+  kind: seed.kind,
+  text: seed.text,
+  topic: seed.topic,
+  key: seed.key,
+  guide: seed.guide,
   id: `demo-question-${n + 1}`,
   subjectId,
   grade: "Kelas 4",
@@ -89,15 +93,12 @@ const pupils = demoClassPupils()
       { number: 4, answer: "", points: essay },
     ];
     const earned = given.reduce((sum, { points }) => sum + points, 0);
-    return {
-      studentId,
-      name,
-      nis,
-      absent: away,
-      complete: true,
-      answers: away ? [] : given,
-      ...(away ? {} : { mark: Math.round((earned / maxPoints) * 100) }),
-    };
+    const pupil = { studentId, name, nis, absent: away, complete: true };
+    if (away) return Object.assign(pupil, { answers: [] });
+    return Object.assign(pupil, {
+      answers: given,
+      mark: Math.round((earned / maxPoints) * 100),
+    });
   });
 const marked = pupils.filter((pupil) => pupil.mark !== undefined);
 const marks = marked.map(({ mark = 0 }) => mark);

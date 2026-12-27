@@ -40,27 +40,25 @@ export function meetingsOf(
     .filter(({ planned, day }) => planned && isSchoolDay(week, day))
     .map((item): Meeting => {
       const plan = planAt.get(at(item));
-      return {
+      const meeting: Meeting = {
         day: item.day,
         teachingId: item.teachingId,
-        ...place(item.teachingId),
+        subjectId: place(item.teachingId).subjectId,
         staffId: item.staffId,
-        ...(item.staffName ? { staffName: item.staffName } : {}),
         className: item.classGroupName,
         subjectName: item.subjectName,
         hours: [item.firstHour, item.lastHour],
-        ...(plan ? { plan } : {}),
       };
+      if (item.staffName) meeting.staffName = item.staffName;
+      if (plan) meeting.plan = plan;
+      return meeting;
     });
   const taught = new Set(timetable.map(at));
   const loose = plans
     .filter((plan) => !taught.has(at(plan)))
-    .map((plan): Meeting => ({
-      day: plan.day,
-      teachingId: plan.teachingId,
-      ...place(plan.teachingId),
-      plan,
-    }));
+    .map((plan): Meeting =>
+      Object.assign(place(plan.teachingId), { day: plan.day, teachingId: plan.teachingId, plan }),
+    );
   return [...timetable, ...loose].toSorted(
     (a, b) => a.day.localeCompare(b.day) || (a.hours?.[0] ?? 99) - (b.hours?.[0] ?? 99),
   );

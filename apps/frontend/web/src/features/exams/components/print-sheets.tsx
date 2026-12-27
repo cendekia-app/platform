@@ -103,7 +103,7 @@ function Asked({ question: { kind, options } }: { question: ExamQuestion }) {
     return (
       <Ruled head={[m.exm_statement(), m.exm_true(), m.exm_false()]}>
         {options.map(({ text }, i) => (
-          <tr key={i}>
+          <tr key={letter(i)}>
             <td className={cell}>
               {i + 1}. {text}
             </td>
@@ -118,7 +118,7 @@ function Asked({ question: { kind, options } }: { question: ExamQuestion }) {
     return (
       <Ruled head={[m.exm_left_side(), m.exm_right_side()]}>
         {options.map(({ text }, i) => (
-          <tr key={i}>
+          <tr key={letter(i)}>
             <td className={`${cell} w-1/2`}>
               {i + 1}. {text}
             </td>
@@ -135,7 +135,7 @@ function Asked({ question: { kind, options } }: { question: ExamQuestion }) {
       {kind === "multiple" && <p className="italic">{m.exm_choose_all()}</p>}
       <ol className="mt-1">
         {options.map(({ text }, i) => (
-          <li key={i} className="flex gap-2">
+          <li key={letter(i)} className="flex gap-2">
             <span className="w-5 shrink-0">{letter(i)}.</span>
             <span className="min-w-0 whitespace-pre-line">{text}</span>
           </li>
@@ -218,7 +218,7 @@ function Circles({ question: { kind, options } }: { question: ExamQuestion }) {
   return (
     <span className="flex flex-col gap-1">
       {options.map((_, i) => (
-        <span key={i} className="flex gap-2">
+        <span key={letter(i)} className="flex gap-2">
           <span className="w-4">{i + 1}</span>
           {row}
         </span>

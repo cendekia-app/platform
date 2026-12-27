@@ -18,6 +18,23 @@ const journeys: { width: number; name: string; homeroom: Role; teacher: string }
   { width: 1280, name: "4B", homeroom: "homeroom_4b", teacher: "Yuni Wali Kelas" },
 ];
 
+/** Two scores for every pupil, typed down the column; gives the number of pupils. */
+async function typeScores(subject: Page, width: number) {
+  let count = 0;
+  for (const [n, title] of ["Tugas pecahan", "Tugas luas"].entries()) {
+    if (width < 768) await choose(subject, "Penilaian", title);
+    const cells = main(subject).getByRole("textbox", { name: new RegExp(`^${title}`) });
+    await expect(cells.first()).toBeVisible();
+    count = await cells.count();
+    await cells.first().click();
+    for (let i = 0; i < count; i++) {
+      await subject.keyboard.type(String(i ? 80 + i * 3 + n : 60 + n * 20));
+      await subject.keyboard.press("Enter");
+    }
+  }
+  return count;
+}
+
 for (const { width, name, homeroom, teacher } of journeys) {
   test(`class ${name} gets its report cards at ${width} px`, async ({ browser }) => {
     test.setTimeout(240_000);
@@ -72,18 +89,7 @@ for (const { width, name, homeroom, teacher } of journeys) {
     await sheet.getByRole("button", { name: "Simpan penilaian" }).click();
     await expect(sheet).toHaveCount(0);
 
-    let count = 0;
-    for (const [n, title] of ["Tugas pecahan", "Tugas luas"].entries()) {
-      if (width < 768) await choose(subject, "Penilaian", title);
-      const cells = main(subject).getByRole("textbox", { name: new RegExp(`^${title}`) });
-      await expect(cells.first()).toBeVisible();
-      count = await cells.count();
-      await cells.first().click();
-      for (let i = 0; i < count; i++) {
-        await subject.keyboard.type(String(i ? 80 + i * 3 + n : 60 + n * 20));
-        await subject.keyboard.press("Enter");
-      }
-    }
+    const count = await typeScores(subject, width);
     await expect(main(subject).getByText(`${count * 2} perubahan belum disimpan`)).toBeVisible();
     await shot(subject, width, "05-nilai");
     await button(subject, "Simpan nilai").click();

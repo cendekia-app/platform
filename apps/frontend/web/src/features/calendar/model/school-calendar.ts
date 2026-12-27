@@ -57,12 +57,13 @@ export function holidaysOf(policy: Pick<Policy, "value"> | undefined, changes: C
 
 /** The days off of the attendance policy; neighbouring days read as one break. */
 export const fromHolidays = (days: readonly string[]): Entry[] =>
-  dateRanges(days).map((range) => ({
-    key: `holiday-${range.from}`,
+  dateRanges(days).map(({ from, through }) => ({
+    key: `holiday-${from}`,
     kind: "holiday",
     title: m.cal_holiday(),
     note: "",
-    ...range,
+    from,
+    through,
   }));
 
 /** The first and last day of each semester. */

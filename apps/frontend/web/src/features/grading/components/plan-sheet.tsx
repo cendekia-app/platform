@@ -116,48 +116,60 @@ export function PlanSheet({
                 {m.grd_plan_add()}
               </Button>
             )}
-            <div className="flex flex-col gap-5 border-t pt-5">
-              <Field label={m.grd_plan_method()}>
-                <ChoiceGroup
-                  value={method}
-                  onValueChange={(value) => {
-                    changed();
-                    setMethod(value as Method);
-                  }}
-                >
-                  <ChoiceItem value="average">
-                    <span className="block font-medium">{m.grd_plan_average()}</span>
-                    <span className="block text-muted-foreground">{m.grd_plan_average_hint()}</span>
-                  </ChoiceItem>
-                  <ChoiceItem value="weighted">
-                    <span className="block font-medium">{m.grd_plan_weighted()}</span>
-                    <span className="block text-muted-foreground">
-                      {m.grd_plan_weighted_hint()}
-                    </span>
-                  </ChoiceItem>
-                </ChoiceGroup>
-              </Field>
-              <Field
-                label={m.grd_plan_passing()}
-                hint={m.grd_plan_passing_hint()}
-                error={errors.passing}
-              >
-                <Input
-                  name="passing"
-                  required
-                  inputMode="numeric"
-                  maxLength={3}
-                  pattern="[1-9][0-9]?|100"
-                  title={m.grd_plan_weight_invalid()}
-                  className="max-w-28 tabular"
-                  defaultValue={book.passing}
-                />
-              </Field>
-            </div>
+            <MethodFields
+              method={method}
+              passing={book.passing}
+              error={errors.passing}
+              onMethod={(next) => {
+                changed();
+                setMethod(next);
+              }}
+            />
           </>
         );
       }}
     </FormSheet>
+  );
+}
+
+function MethodFields({
+  method,
+  passing,
+  error,
+  onMethod,
+}: {
+  method: Method;
+  passing: number;
+  error: string | undefined;
+  onMethod: (method: Method) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-5 border-t pt-5">
+      <Field label={m.grd_plan_method()}>
+        <ChoiceGroup value={method} onValueChange={(value) => onMethod(value as Method)}>
+          <ChoiceItem value="average">
+            <span className="block font-medium">{m.grd_plan_average()}</span>
+            <span className="block text-muted-foreground">{m.grd_plan_average_hint()}</span>
+          </ChoiceItem>
+          <ChoiceItem value="weighted">
+            <span className="block font-medium">{m.grd_plan_weighted()}</span>
+            <span className="block text-muted-foreground">{m.grd_plan_weighted_hint()}</span>
+          </ChoiceItem>
+        </ChoiceGroup>
+      </Field>
+      <Field label={m.grd_plan_passing()} hint={m.grd_plan_passing_hint()} error={error}>
+        <Input
+          name="passing"
+          required
+          inputMode="numeric"
+          maxLength={3}
+          pattern="[1-9][0-9]?|100"
+          title={m.grd_plan_weight_invalid()}
+          className="max-w-28 tabular"
+          defaultValue={passing}
+        />
+      </Field>
+    </div>
   );
 }
 

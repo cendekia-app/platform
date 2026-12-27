@@ -1,4 +1,4 @@
-import type { Activity, ClassReport, ReportEntry } from "@cendekia/api-client/grading";
+import type { Activity, ClassReport, ReportEntry, ReportPupil } from "@cendekia/api-client/grading";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -17,7 +17,11 @@ import { isCounted, parseMeasure } from "../model/report";
 const days = "[0-9]|[1-9][0-9]|1[0-9]{2}|200";
 const measure = "[0-9]{1,3}([,.][0-9])?";
 type Days = { sick: string; excused: string; unexcused: string };
+type Errors = Readonly<Record<string, string>>;
 type Row = Activity & { key: string };
+
+const count = (away: Days, name: keyof Days) =>
+  away[name].trim() ? { [name]: Number(away[name]) } : {};
 
 /** What only the homeroom teacher knows about one pupil; saving moves on to the next one. */
 export function EntrySheet({
@@ -42,7 +46,7 @@ export function EntrySheet({
     unexcused: String(pupil?.unexcused ?? ""),
   });
   const [rows, setRows] = useState<Row[]>(() =>
-    (pupil?.activities ?? []).map((a) => ({ ...a, key: crypto.randomUUID() })),
+    (pupil?.activities ?? []).map((a) => Object.assign({ key: crypto.randomUUID() }, a)),
   );
   const [touched, touch] = useState(false);
   if (!pupil) return null;
@@ -52,12 +56,11 @@ export function EntrySheet({
   function entry(form: FormData): ReportEntry {
     const height = parseMeasure(formText(form, "height"));
     const weight = parseMeasure(formText(form, "weight"));
-    const count = (name: keyof Days) => (away[name].trim() ? { [name]: Number(away[name]) } : {});
     return {
       studentId: pupil?.studentId ?? "",
-      ...count("sick"),
-      ...count("excused"),
-      ...count("unexcused"),
+      ...count(away, "sick"),
+      ...count(away, "excused"),
+      ...count(away, "unexcused"),
       note: formText(form, "note"),
       cocurricular: formText(form, "cocurricular"),
       activities: rows.map(({ key }) => ({
@@ -100,49 +103,15 @@ export function EntrySheet({
                 <CaretRightIcon aria-hidden />
               </Button>
             </div>
-            <fieldset className="flex flex-col gap-3">
-              <legend className="mb-3 text-sm font-semibold">{m.rep_absence()}</legend>
-              {offer && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-subtle px-3 py-2.5 text-sm">
-                  <span className="min-w-48 flex-1">{m.rep_register_offer(offer)}</span>
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      changed();
-                      setAway({
-                        sick: String(offer.sick),
-                        excused: String(offer.excused),
-                        unexcused: String(offer.unexcused),
-                      });
-                    }}
-                  >
-                    {m.rep_register_use()}
-                  </Button>
-                </div>
-              )}
-              <div className="grid grid-cols-3 items-end gap-3">
-                {(
-                  [
-                    ["sick", m.rep_sick()],
-                    ["excused", m.rep_excused()],
-                    ["unexcused", m.rep_unexcused()],
-                  ] as const
-                ).map(([name, label]) => (
-                  <Field key={name} label={label} error={errors[name]}>
-                    <Input
-                      name={name}
-                      inputMode="numeric"
-                      maxLength={3}
-                      pattern={days}
-                      title={m.rep_days_invalid()}
-                      className="tabular"
-                      value={away[name]}
-                      onChange={(event) => setAway({ ...away, [name]: event.target.value })}
-                    />
-                  </Field>
-                ))}
-              </div>
-            </fieldset>
+            <AbsenceFields
+              away={away}
+              offer={offer}
+              errors={errors}
+              onChange={(next) => {
+                changed();
+                setAway(next);
+              }}
+            />
             <Field label={m.rep_note()} hint={m.rep_note_hint()} optional>
               <Textarea name="note" maxLength={1000} defaultValue={pupil.note} />
             </Field>
@@ -157,33 +126,96 @@ export function EntrySheet({
                 setRows(next);
               }}
             />
-            <fieldset>
-              <legend className="mb-3 text-sm font-semibold">{m.rep_growth()}</legend>
-              <div className="grid grid-cols-2 items-start gap-3">
-                {(
-                  [
-                    ["height", m.rep_height(), pupil.height],
-                    ["weight", m.rep_weight(), pupil.weight],
-                  ] as const
-                ).map(([name, label, value]) => (
-                  <Field key={name} label={label} error={errors[name]} optional>
-                    <Input
-                      name={name}
-                      inputMode="decimal"
-                      maxLength={5}
-                      pattern={measure}
-                      title={m.rep_growth_invalid()}
-                      className="tabular"
-                      defaultValue={value === undefined ? "" : formatNumber(value)}
-                    />
-                  </Field>
-                ))}
-              </div>
-            </fieldset>
+            <GrowthFields pupil={pupil} errors={errors} />
           </div>
         );
       }}
     </FormSheet>
+  );
+}
+
+function AbsenceFields({
+  away,
+  offer,
+  errors,
+  onChange,
+}: {
+  away: Days;
+  offer: ReportPupil["register"];
+  errors: Errors;
+  onChange: (next: Days) => void;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-3 text-sm font-semibold">{m.rep_absence()}</legend>
+      {offer && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-subtle px-3 py-2.5 text-sm">
+          <span className="min-w-48 flex-1">{m.rep_register_offer(offer)}</span>
+          <Button
+            size="sm"
+            onClick={() => {
+              onChange({
+                sick: String(offer.sick),
+                excused: String(offer.excused),
+                unexcused: String(offer.unexcused),
+              });
+            }}
+          >
+            {m.rep_register_use()}
+          </Button>
+        </div>
+      )}
+      <div className="grid grid-cols-3 items-end gap-3">
+        {(
+          [
+            ["sick", m.rep_sick()],
+            ["excused", m.rep_excused()],
+            ["unexcused", m.rep_unexcused()],
+          ] as const
+        ).map(([name, label]) => (
+          <Field key={name} label={label} error={errors[name]}>
+            <Input
+              name={name}
+              inputMode="numeric"
+              maxLength={3}
+              pattern={days}
+              title={m.rep_days_invalid()}
+              className="tabular"
+              value={away[name]}
+              onChange={(event) => onChange({ ...away, [name]: event.target.value })}
+            />
+          </Field>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function GrowthFields({ pupil, errors }: { pupil: ReportPupil; errors: Errors }) {
+  return (
+    <fieldset>
+      <legend className="mb-3 text-sm font-semibold">{m.rep_growth()}</legend>
+      <div className="grid grid-cols-2 items-start gap-3">
+        {(
+          [
+            ["height", m.rep_height(), pupil.height],
+            ["weight", m.rep_weight(), pupil.weight],
+          ] as const
+        ).map(([name, label, value]) => (
+          <Field key={name} label={label} error={errors[name]} optional>
+            <Input
+              name={name}
+              inputMode="decimal"
+              maxLength={5}
+              pattern={measure}
+              title={m.rep_growth_invalid()}
+              className="tabular"
+              defaultValue={value === undefined ? "" : formatNumber(value)}
+            />
+          </Field>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
