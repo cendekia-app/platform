@@ -66,14 +66,18 @@ type Report struct {
 
 // CardSubject is one line of a report card.
 type CardSubject struct {
-	Name         string `json:"name" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	Category     string `json:"category" enum:"general,religion,elective,local" maxLength:"8"`
-	Reporting    string `json:"reporting" enum:"score,narrative" maxLength:"9"`
-	Score        *int32 `json:"score,omitempty" minimum:"0" maximum:"100" doc:"Absent for a narrative, and when no assessment counts for the pupil."`
-	NameArabic   string `json:"nameArabic,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	Letter       string `json:"letter,omitempty" enum:"A,B,C,D" maxLength:"1" doc:"Only in an MDT."`
-	ClassAverage *int32 `json:"classAverage,omitempty" minimum:"0" maximum:"100" doc:"Only in an MDT, and only when at least five pupils have a score."`
-	Description  string `json:"description" maxLength:"4000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	Name               string `json:"name" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Category           string `json:"category" enum:"general,religion,elective,local" maxLength:"8"`
+	Reporting          string `json:"reporting" enum:"score,narrative" maxLength:"9"`
+	Score              *int32 `json:"score,omitempty" minimum:"0" maximum:"100" doc:"Absent for a narrative, and when no assessment counts for the pupil."`
+	NameArabic         string `json:"nameArabic,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Letter             string `json:"letter,omitempty" enum:"A,B,C,D" maxLength:"1" doc:"Only in an MDT."`
+	NameEnglish        string `json:"nameEnglish,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Makes the card print in Indonesian and English."`
+	Grade              string `json:"grade,omitempty" enum:"A*,A,B,C,D,E,F,G,U,a,b,c,d,e,9,8,7,6,5,4,3,2,1" maxLength:"2" doc:"The score on the scale of Cambridge or the IB."`
+	Scale              string `json:"scale,omitempty" enum:"igcse,igcse_9_1,as_level,a_level,ib_myp,ib_dp" maxLength:"9"`
+	DescriptionEnglish string `json:"descriptionEnglish,omitempty" maxLength:"1000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"Absent when the teacher wrote the description."`
+	ClassAverage       *int32 `json:"classAverage,omitempty" minimum:"0" maximum:"100" doc:"Only in an MDT, and only when at least five pupils have a score."`
+	Description        string `json:"description" maxLength:"4000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
 }
 
 func (CardSubject) SchemaDescription() string {

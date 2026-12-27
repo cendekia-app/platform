@@ -29,7 +29,7 @@ func (PublishedPlans) SchemaDescription() string { return "Plans with a public p
 // SignupUnit is one school a request is about.
 type SignupUnit struct {
 	Name     string `json:"name" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
-	Level    string `json:"level" enum:"tk,ra,sd,mi,smp,mts,sma,ma,smk,pesantren"`
+	Level    string `json:"level" enum:"tk,ra,sd,mi,smp,mts,sma,ma,smk,pesantren,mdt_ula,mdt_wustha,mdt_ulya,pkbm,lkp"`
 	NPSN     string `json:"npsn,omitempty" maxLength:"8" pattern:"^([0-9A-Z]{8})?$" doc:"NPSN or NSM is required."`
 	NSM      string `json:"nsm,omitempty" maxLength:"12" pattern:"^([0-9]{12})?$" doc:"NPSN or NSM is required."`
 	Students int32  `json:"students" minimum:"1" maximum:"100000" doc:"About how many students."`

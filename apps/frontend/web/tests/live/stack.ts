@@ -20,18 +20,20 @@ export interface School {
   diniyah: string;
   /** A pesantren of its own foundation, with the classes Wustha 1 and Wustha 2 and no dormitory. */
   pesantren: string;
-  /** The office of a foundation, and the school of the same foundation. Both keep books. */
-  office: string;
-  paying: string;
-  /** The primary school beside the kindergarten, and the office of their foundation. */
-  nextSchool: string;
-  nextOffice: string;
   /** A primary school of its own foundation, with the classes 3 Anggrek and 3 Dahlia and no learning plan. */
   inclusive: string;
   /** A PKBM of its own foundation, with the classes Kelas 7 and Kelas 8 and no programme. */
   course: string;
   /** An SMK of its own foundation, with the classes XI Otomotif and XII Otomotif and no partner. */
   vocational: string;
+  /** An SMP with a foreign curriculum, of its own foundation, with the classes Year 8 Maple and Year 9 Cedar. */
+  international: string;
+  /** The office of a foundation, and the school of the same foundation. Both keep books. */
+  office: string;
+  paying: string;
+  /** The primary school beside the kindergarten, and the office of their foundation. */
+  nextSchool: string;
+  nextOffice: string;
   guardianPin: string;
 }
 
@@ -74,13 +76,6 @@ export type Role =
   | "psn_principal"
   | "psn_guardian"
   | "psn_second_guardian"
-  | "office_treasurer"
-  | "csr_treasurer"
-  | "office_principal"
-  | "csr_principal"
-  | "csr_board"
-  | "next_principal"
-  | "tk_board"
   | "ink_operator"
   | "ink_teacher"
   | "ink_support"
@@ -101,7 +96,19 @@ export type Role =
   | "smk_guardian"
   | "smk_second_guardian"
   | "smk_student"
-  | "smk_second_student";
+  | "smk_second_student"
+  | "spk_operator"
+  | "spk_teacher"
+  | "spk_principal"
+  | "spk_guardian"
+  | "spk_second_guardian"
+  | "office_treasurer"
+  | "csr_treasurer"
+  | "office_principal"
+  | "csr_principal"
+  | "csr_board"
+  | "next_principal"
+  | "tk_board";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

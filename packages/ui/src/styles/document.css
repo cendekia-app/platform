@@ -107,6 +107,13 @@
   font-size: 1.2em;
   line-height: 1.6;
 }
+/* The second language of a sheet: smaller and quieter than the first. */
+@utility doc-english {
+  font-size: 0.85em;
+  font-style: italic;
+  font-weight: 400;
+  text-transform: none;
+}
 @utility doc-font-arial {
   font-family: Arial, Arimo, "Liberation Sans", Helvetica, sans-serif;
 }

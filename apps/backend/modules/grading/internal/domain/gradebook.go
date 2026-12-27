@@ -125,6 +125,32 @@ func (p Plan) Final(marks map[value.ID]Mark) *int32 {
 // Describe composes the description of the 2025 guide: the strongest topic, and the weakest when it is below the score
 // to reach. Assessments of the whole semester speak only when no topic was scored.
 func (p Plan) Describe(marks map[value.ID]Mark) string {
+	best, worst, high := p.extremes(marks)
+	if best == nil {
+		return ""
+	}
+	out := "Menunjukkan penguasaan yang " + []string{"cukup", "baik", "sangat baik"}[p.level(high)] + " dalam " + best.Topic + "."
+	if worst != nil {
+		out += " Perlu penguatan dalam " + worst.Topic + "."
+	}
+	return out
+}
+
+// DescribeEnglish says the same in English, with the topics as the teacher wrote them (0067 FR-005).
+func (p Plan) DescribeEnglish(marks map[value.ID]Mark) string {
+	best, worst, high := p.extremes(marks)
+	if best == nil {
+		return ""
+	}
+	out := "Shows " + []string{"adequate", "good", "very good"}[p.level(high)] + " mastery of " + best.Topic + "."
+	if worst != nil {
+		out += " Needs more practice in " + worst.Topic + "."
+	}
+	return out
+}
+
+// extremes finds the strongest topic with its score, and the weakest when it is below the score to reach.
+func (p Plan) extremes(marks map[value.ID]Mark) (strongest, weakest *Assessment, score int32) {
 	for _, kind := range []string{Topic, Semester} {
 		var best, worst *Assessment
 		var high, low int32
@@ -143,23 +169,23 @@ func (p Plan) Describe(marks map[value.ID]Mark) string {
 		if best == nil {
 			continue
 		}
-		out := "Menunjukkan penguasaan yang " + p.grade(high) + " dalam " + best.Topic + "."
-		if low < p.Passing && worst.ID != best.ID {
-			out += " Perlu penguatan dalam " + worst.Topic + "."
+		if low >= p.Passing || worst.ID == best.ID {
+			worst = nil
 		}
-		return out
+		return best, worst, high
 	}
-	return ""
+	return nil, nil, 0
 }
 
-func (p Plan) grade(score int32) string {
+// level is 0 below the score to reach, 1 from there and 2 from halfway to 100.
+func (p Plan) level(score int32) int {
 	switch {
 	case score < p.Passing:
-		return "cukup"
+		return 0
 	case 2*score < p.Passing+100:
-		return "baik"
+		return 1
 	default:
-		return "sangat baik"
+		return 2
 	}
 }
 

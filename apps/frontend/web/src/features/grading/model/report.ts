@@ -62,6 +62,7 @@ export const cardTable = (cards: readonly ReportCard[]): ExportTable => ({
     m.rcd_class(),
     m.rcd_subject(),
     m.rcd_score(),
+    m.rcd_grade(),
     m.rcd_reached(),
   ],
   rows: cards.flatMap(({ content: c }) =>
@@ -72,6 +73,7 @@ export const cardTable = (cards: readonly ReportCard[]): ExportTable => ({
       c.className,
       s.name,
       s.score ?? "",
+      s.grade ?? "",
       s.description,
     ]),
   ),
@@ -92,7 +94,7 @@ const printed: { name: () => string; holds: readonly Subject["category"][] }[] =
 export const subjectGroups = (subjects: readonly Subject[]) =>
   printed
     .map(({ name, holds }) => ({
-      name: name(),
+      name,
       subjects: subjects.filter(({ category }) => holds.includes(category)),
     }))
     .filter((group) => group.subjects.length > 0);

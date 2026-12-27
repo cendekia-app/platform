@@ -362,6 +362,15 @@ components:
           minLength: 2
           pattern: ^[A-Za-z0-9-]+$
           type: string
+        gradeLimits:
+          description: The lowest score of each grade of the scale, from the best down. The last grade has none.
+          items:
+            format: int32
+            maximum: 100
+            minimum: 1
+            type: integer
+          maxItems: 9
+          type: array
         name:
           maxLength: 100
           minLength: 2
@@ -369,6 +378,11 @@ components:
           type: string
         nameArabic:
           description: The name in Arabic script, printed under the name on a report card.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        nameEnglish:
+          description: With an English name the report card prints in Indonesian and English.
           maxLength: 100
           pattern: ^[^\x00-\x1f]*$
           type: string
@@ -383,6 +397,17 @@ components:
           enum:
             - score
             - narrative
+          maxLength: 9
+          type: string
+        scale:
+          description: The Cambridge or IB scale a report shows beside the score.
+          enum:
+            - igcse
+            - igcse_9_1
+            - as_level
+            - a_level
+            - ib_myp
+            - ib_dp
           maxLength: 9
           type: string
       required:
@@ -505,6 +530,15 @@ components:
           maxLength: 12
           pattern: ^[A-Z0-9-]+$
           type: string
+        gradeLimits:
+          description: The lowest score of each grade of the scale, from the best down. The last grade has none.
+          items:
+            format: int32
+            maximum: 100
+            minimum: 1
+            type: integer
+          maxItems: 9
+          type: array
         id:
           format: uuid
           maxLength: 36
@@ -519,6 +553,11 @@ components:
           maxLength: 100
           pattern: ^[^\x00-\x1f]*$
           type: string
+        nameEnglish:
+          description: With an English name the report card prints in Indonesian and English.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         position:
           description: Place in reports.
           format: int32
@@ -530,6 +569,17 @@ components:
           enum:
             - score
             - narrative
+          maxLength: 9
+          type: string
+        scale:
+          description: The Cambridge or IB scale a report shows beside the score.
+          enum:
+            - igcse
+            - igcse_9_1
+            - as_level
+            - a_level
+            - ib_myp
+            - ib_dp
           maxLength: 9
           type: string
         version:
@@ -560,6 +610,15 @@ components:
             - local
           maxLength: 8
           type: string
+        gradeLimits:
+          description: The lowest score of each grade of the scale, from the best down. The last grade has none.
+          items:
+            format: int32
+            maximum: 100
+            minimum: 1
+            type: integer
+          maxItems: 9
+          type: array
         name:
           maxLength: 100
           minLength: 2
@@ -567,6 +626,11 @@ components:
           type: string
         nameArabic:
           description: The name in Arabic script, printed under the name on a report card.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        nameEnglish:
+          description: With an English name the report card prints in Indonesian and English.
           maxLength: 100
           pattern: ^[^\x00-\x1f]*$
           type: string
@@ -581,6 +645,17 @@ components:
           enum:
             - score
             - narrative
+          maxLength: 9
+          type: string
+        scale:
+          description: The Cambridge or IB scale a report shows beside the score.
+          enum:
+            - igcse
+            - igcse_9_1
+            - as_level
+            - a_level
+            - ib_myp
+            - ib_dp
           maxLength: 9
           type: string
       required:

@@ -124,6 +124,7 @@ var family = []string{
 	"attendance.leave_notice.read", "attendance.leave_notice.create", "attendance.leave_notice.cancel",
 	"preschool.collector.read", "preschool.collector.create", "preschool.collector.withdraw", "preschool.diary.read", "tahfizh.progress.read",
 	"boarding.dormitory.read", "boarding.leave.read", "boarding.leave.create", "boarding.leave.cancel", "boarding.health_record.read",
+	"inclusive.plan.read", "inclusive.plan.approve", "course.progress.read", "vocational.progress.read",
 	"admission.onward.read", "admission.onward.create", "admission.onward.respond",
 	"inclusive.plan.read", "inclusive.plan.approve", "course.progress.read", "vocational.progress.read",
 }
