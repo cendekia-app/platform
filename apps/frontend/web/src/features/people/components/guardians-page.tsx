@@ -7,6 +7,7 @@ import { Segmented } from "@cendekia/ui/components/segmented";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { ExportList } from "~/components/data-transfer/export-list";
 import { DirectoryCard } from "~/components/directory/directory-card";
 import { usePrivateList } from "~/components/directory/use-private-list";
 import { PageMessage } from "~/components/states/page-message";
@@ -73,20 +74,23 @@ function Directory({ unit, can, opened }: Props & { unit: string }) {
           placeholder={m.family_search()}
           explain={guardianProblem}
           filters={
-            can.change && (
-              <Segmented
-                label={m.authority_filter()}
-                value={unverified ? "unverified" : "all"}
-                onChange={(next) => {
-                  onlyUnverified(next === "unverified");
-                  list.restart();
-                }}
-                options={[
-                  { value: "all", label: m.authority_filter_all() },
-                  { value: "unverified", label: m.authority_filter_pending() },
-                ]}
-              />
-            )
+            <>
+              <ExportList source="people.guardians" filters={{ q: list.term }} />
+              {can.change && (
+                <Segmented
+                  label={m.authority_filter()}
+                  value={unverified ? "unverified" : "all"}
+                  onChange={(next) => {
+                    onlyUnverified(next === "unverified");
+                    list.restart();
+                  }}
+                  options={[
+                    { value: "all", label: m.authority_filter_all() },
+                    { value: "unverified", label: m.authority_filter_pending() },
+                  ]}
+                />
+              )}
+            </>
           }
           empty={
             list.term

@@ -229,10 +229,10 @@ func TestUnitLevels(t *testing.T) {
 		t.Fatalf("first page: %d %+v", code, first)
 	}
 	code, rest := levels(t, "?limit=50&cursor="+*first.NextCursor)
-	if code != 200 || len(rest.Items) != 9 || rest.Items[0].Code != "smp" || rest.NextCursor != nil {
+	if code != 200 || len(rest.Items) != 10 || rest.Items[0].Code != "smp" || rest.NextCursor != nil {
 		t.Fatalf("second page: %d %+v", code, rest)
 	}
-	for _, q := range []string{"?limit=51", "?cursor=x", "?cursor=0", "?cursor=13"} {
+	for _, q := range []string{"?limit=51", "?cursor=x", "?cursor=0", "?cursor=14"} {
 		if code, _ := levels(t, q); code != 422 {
 			t.Errorf("%s: %d, want 422", q, code)
 		}

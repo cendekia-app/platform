@@ -59,12 +59,13 @@ func identifier(s string) bool {
 }
 
 type Row struct {
-	ProposedID value.ID
-	Sheet      string
-	Number     int32
-	Cells      map[string]string
-	Problems   []people.RowIssue
-	Excluded   bool
+	ExclusionReason string
+	ProposedID      value.ID
+	Sheet           string
+	Number          int32
+	Cells           map[string]string
+	Problems        []people.RowIssue
+	Excluded        bool
 }
 
 type cell struct {
