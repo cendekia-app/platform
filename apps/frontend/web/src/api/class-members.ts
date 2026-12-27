@@ -11,7 +11,7 @@ import { json } from "./desk-requests";
 import { readAll } from "./savings-accounts";
 
 /** The active year and the semester whose students its classes hold: today's, else the first. */
-function currentSemester(years: readonly SchoolYear[], today: string) {
+export function currentSemester(years: readonly SchoolYear[], today: string) {
   const year = years.find(({ status }) => status === "active");
   const semester =
     year?.semesters.find(({ startsOn, endsOn }) => startsOn <= today && today <= endsOn) ??

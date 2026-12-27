@@ -18,6 +18,7 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { AskDialog, MissingDialog } from "~/components/forms/ask-dialog";
 import { SaveBar } from "~/components/forms/save-bar";
+import { TapChoice } from "~/components/forms/tap-choice";
 import { mealName, moodName } from "~/lib/daily-note";
 import { longDay } from "~/lib/day-text";
 
@@ -25,7 +26,6 @@ import { keys, preschoolApi } from "../hooks/preschool-api";
 import { useDiary } from "../hooks/use-diary";
 import { activityOf, noteOf } from "../model/diary";
 import { ClassPage } from "./class-page";
-import { TapChoice } from "./tap-choice";
 
 /** What the guardians of a class read about one day (0060 UX-004). */
 export function DiaryPage({ unit }: { unit: string | null }) {

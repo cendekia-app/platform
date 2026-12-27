@@ -21,6 +21,7 @@ import {
   type PermitDays,
   withdrawChildCollector,
 } from "@cendekia/api-client/preschool";
+import { getChildTahfizh } from "@cendekia/api-client/tahfizh";
 import { infiniteQueryOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { ok } from "~/api/desk-requests";
@@ -135,6 +136,17 @@ export const childDiaryQuery = (child: string) =>
       orAbsent(async () => {
         const result = await listChildDiary(about(child));
         if (result.status !== 200) throw new Error("listChildDiary");
+        return result.data;
+      }),
+  });
+
+export const childMemorisationQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "memorisation"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildTahfizh(about(child));
+        if (result.status !== 200) throw new Error("getChildTahfizh");
         return result.data;
       }),
   });

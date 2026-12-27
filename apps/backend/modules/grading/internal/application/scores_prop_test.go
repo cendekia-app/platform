@@ -40,3 +40,18 @@ func TestFinalScoreStaysInRange(t *testing.T) {
 		}
 	})
 }
+
+// 0062 AC-004
+func TestHigherScoreNeverGetsALowerLetter(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		passing := rapid.Int32Range(1, 100).Draw(t, "passing")
+		low := rapid.Int32Range(0, 99).Draw(t, "low")
+		high := rapid.Int32Range(low+1, 100).Draw(t, "high")
+		if a, b := d.Letter(low, passing), d.Letter(high, passing); a < b {
+			t.Fatalf("passing %d: %d is %s but %d is %s", passing, low, a, high, b)
+		}
+		if (d.Letter(low, passing) == "D") != (low < passing) {
+			t.Fatalf("passing %d: %d is %s", passing, low, d.Letter(low, passing))
+		}
+	})
+}

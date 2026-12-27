@@ -101,6 +101,12 @@
 @utility doc-font-times {
   font-family: "Times New Roman", Tinos, "Liberation Serif", Times, serif;
 }
+/* Arabic words inside a sheet. Office computers and phones have at least one of these. */
+@utility doc-arabic {
+  font-family: "Traditional Arabic", "Noto Naskh Arabic", "Geeza Pro", "Times New Roman", serif;
+  font-size: 1.2em;
+  line-height: 1.6;
+}
 @utility doc-font-arial {
   font-family: Arial, Arimo, "Liberation Sans", Helvetica, sans-serif;
 }

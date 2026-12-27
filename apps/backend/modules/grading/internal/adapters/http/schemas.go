@@ -148,6 +148,7 @@ type ReportEntry struct {
 	Activities   []domain.Activity `json:"activities" maxItems:"6"`
 	Height       *float64          `json:"height,omitempty" minimum:"30" maximum:"250" multipleOf:"0.1" doc:"Centimetres."`
 	Weight       *float64          `json:"weight,omitempty" minimum:"3" maximum:"250" multipleOf:"0.1" doc:"Kilograms."`
+	domain.Manners
 }
 
 type ReportPupil struct {
@@ -159,9 +160,10 @@ type ReportPupil struct {
 
 type ClassReport struct {
 	ClassReportLine
-	Mine  bool            `json:"mine" doc:"The caller may fill in this class."`
-	Books []GradebookLine `json:"books" maxItems:"100"`
-	Items []ReportPupil   `json:"items" maxItems:"500" doc:"Every pupil of the class, by name."`
+	Mine    bool            `json:"mine" doc:"The caller may fill in this class."`
+	Diniyah bool            `json:"diniyah" doc:"The class gets the report book of a madrasah diniyah takmiliyah, which needs conduct, diligence and cleanliness."`
+	Books   []GradebookLine `json:"books" maxItems:"100"`
+	Items   []ReportPupil   `json:"items" maxItems:"500" doc:"Every pupil of the class, by name."`
 }
 
 type ReportEntries struct {
@@ -228,7 +230,7 @@ func reportLine(l application.ReportLine, semester value.ID, names map[value.ID]
 }
 
 func reportBody(s application.ReportSheet, names map[value.ID]string) ClassReport {
-	out := ClassReport{ClassReportLine: reportLine(s.ReportLine, s.Term.ID, names), Mine: s.Mine, Books: make([]GradebookLine, len(s.Books)), Items: make([]ReportPupil, len(s.Pupils))}
+	out := ClassReport{ClassReportLine: reportLine(s.ReportLine, s.Term.ID, names), Mine: s.Mine, Diniyah: s.Diniyah, Books: make([]GradebookLine, len(s.Books)), Items: make([]ReportPupil, len(s.Pupils))}
 	for i, b := range s.Books {
 		out.Books[i] = line(b, s.Term.ID, names)
 	}
@@ -238,7 +240,7 @@ func reportBody(s application.ReportSheet, names map[value.ID]string) ClassRepor
 			e.Activities = []domain.Activity{}
 		}
 		out.Items[i] = ReportPupil{Name: p.Pupil.Name, NIS: p.Pupil.NIS, ReportEntry: ReportEntry{StudentID: p.Pupil.ID, Sick: e.Sick, Excused: e.Excused, Unexcused: e.Unexcused,
-			Note: e.Note, Cocurricular: e.Cocurricular, Activities: e.Activities, Height: domain.Tenths(e.Height), Weight: domain.Tenths(e.Weight)}}
+			Note: e.Note, Cocurricular: e.Cocurricular, Activities: e.Activities, Height: domain.Tenths(e.Height), Weight: domain.Tenths(e.Weight), Manners: e.Manners}}
 		if r := p.Register; r != nil {
 			out.Items[i].Register = &RegisterAbsences{Sick: r.Sick, Excused: r.Excused, Unexcused: r.Unexcused}
 		}

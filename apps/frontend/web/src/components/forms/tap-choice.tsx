@@ -9,19 +9,21 @@ export function TapChoice<T extends string>({
   onChange,
 }: {
   label: string;
-  /** Whom it is about, for a screen reader. */
-  of: string;
+  /** Whom it is about, for a screen reader, where a page repeats the question; alone it reads as a field. */
+  of?: string;
   options: readonly { value: T; label: string }[];
   value: T | undefined;
   onChange: (value: T | undefined) => void;
 }) {
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-1.5 text-xs text-muted-foreground">
+      <legend
+        className={cn("mb-1.5", of ? "text-xs text-muted-foreground" : "text-sm font-medium")}
+      >
         {label}
-        <span className="sr-only"> {of}</span>
+        {of && <span className="sr-only"> {of}</span>}
       </legend>
-      <div className="grid grid-cols-3 gap-0.5 rounded-md bg-muted p-0.5 ring-hairline">
+      <div className="grid auto-cols-fr grid-flow-col gap-0.5 rounded-md bg-muted p-0.5 ring-hairline">
         {options.map((option) => {
           const picked = option.value === value;
           return (

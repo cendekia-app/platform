@@ -508,4 +508,8 @@ var matrix = []Grant{
 	{Permission: "administration.graduation.read", Spec: "0043", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Every pupil of the graduating classes"},
 	{Permission: "administration.graduation.update", Spec: "0043", Release: "v0.7.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Decisions, marks and diploma numbers"},
 	{Permission: "administration.graduation.approve", Spec: "0043", Release: "v0.7.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Issues or reopens a graduation"},
+	{Permission: "tahfizh.halaqah.read", Spec: "0061", Release: "v0.6.0", Cells: Cells{CellAll, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Circles they teach"},
+	{Permission: "tahfizh.halaqah.update", Spec: "0061", Release: "v0.6.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
+	{Permission: "tahfizh.progress.read", Spec: "0061", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Circles they teach; also the class it leads; a guardian and a student for their own record (0061)"},
+	{Permission: "tahfizh.progress.update", Spec: "0061", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Circles they teach"},
 }

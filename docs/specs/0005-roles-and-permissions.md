@@ -643,6 +643,10 @@ These grants activate only with the requesting release and its feature and scope
 | `administration.graduation.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Every pupil of the graduating classes |
 | `administration.graduation.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Decisions, marks and diploma numbers |
 | `administration.graduation.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Issues or reopens a graduation |
+| `tahfizh.halaqah.read` | Release v0.6.0, for 0061 | Y | — | — | own | own | Y | — | — | Circles they teach |
+| `tahfizh.halaqah.update` | Release v0.6.0, for 0061 | Y | — | — | — | — | Y | — | — | |
+| `tahfizh.progress.read` | Release v0.6.0, for 0061 | — | — | — | own | own | Y | — | — | Circles they teach; also the class it leads; a guardian and a student for their own record (0061) |
+| `tahfizh.progress.update` | Release v0.6.0, for 0061 | — | — | — | own | own | Y | — | — | Circles they teach |
 
 ## Contract
 

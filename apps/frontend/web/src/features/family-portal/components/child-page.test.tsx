@@ -20,6 +20,7 @@ import {
   listChildDiary,
   withdrawChildCollector,
 } from "@cendekia/api-client/preschool";
+import { getChildTahfizh } from "@cendekia/api-client/tahfizh";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -50,6 +51,9 @@ vi.mock("@cendekia/api-client/preschool", () => ({
   getChildPickup: vi.fn<typeof getChildPickup>(),
   listChildDiary: vi.fn<typeof listChildDiary>(),
   withdrawChildCollector: vi.fn<typeof withdrawChildCollector>(),
+}));
+vi.mock("@cendekia/api-client/tahfizh", () => ({
+  getChildTahfizh: vi.fn<typeof getChildTahfizh>(),
 }));
 
 const child = {
@@ -111,6 +115,9 @@ const noPreschool = () => new ApiError(403, "Layanan PAUD belum dibuka untuk sek
 beforeEach(() => {
   vi.mocked(getChildPickup).mockRejectedValue(noPreschool());
   vi.mocked(listChildDiary).mockRejectedValue(noPreschool());
+  vi.mocked(getChildTahfizh).mockRejectedValue(
+    new ApiError(403, "Layanan tahfizh belum dibuka untuk sekolah ini"),
+  );
   vi.mocked(getChildSavings).mockResolvedValue(
     ok({ balance: 20_000, status: "active", items: [move("m2", 10_000, 20_000)], nextCursor: "n" }),
   );
@@ -333,11 +340,11 @@ it("shows a student their own record without money, messages or leave", async ()
   expect(getChildPickup).not.toHaveBeenCalled();
 });
 
-it("leaves preschool out for a child whose school has none", async () => {
+it("leaves preschool and tahfizh out for a child whose school has neither", async () => {
   open();
   expect(await part("Presensi").findByText("Telat")).toBeVisible();
   await waitFor(() => expect(listChildDiary).toHaveBeenCalled());
-  for (const name of ["Penjemputan", "Catatan harian"])
+  for (const name of ["Penjemputan", "Catatan harian", "Hafalan"])
     expect(screen.queryByRole("region", { name })).toBeNull();
 });
 
@@ -437,4 +444,52 @@ it("lets a pupil read an announcement without sending a guardian receipt", async
   fireEvent.click(row);
   expect(await screen.findByRole("dialog")).toHaveTextContent("Senin libur.");
   expect(openChildAnnouncement).not.toHaveBeenCalled();
+});
+
+it("shows how far the child is and what the teacher heard", async () => {
+  const heard = { heardOn: "2027-01-08", recordedAt: "2027-01-08T01:00:00Z", note: "" };
+  vi.mocked(getChildTahfizh).mockResolvedValue(
+    ok({
+      verses: 575,
+      completeJuz: 1,
+      goal: { juz: 2, by: "2027-06-20" },
+      juz: Array.from({ length: 30 }, (_, i) => ({
+        juz: i + 1,
+        first: { surah: 78, ayah: 1 },
+        last: { surah: 114, ayah: 6 },
+        memorised: i === 29 ? 564 : 0,
+        size: 564,
+      })),
+      deposits: [
+        {
+          ...heard,
+          id: "d1",
+          kind: "new",
+          fluency: "hesitant",
+          first: { surah: 67, ayah: 1 },
+          last: { surah: 67, ayah: 11 },
+        },
+      ],
+      exams: [
+        {
+          id: "e1",
+          firstJuz: 30,
+          lastJuz: 30,
+          heldOn: "2027-01-07",
+          mark: 92,
+          passed: true,
+          note: "",
+        },
+      ],
+      today: "2027-01-11",
+    }),
+  );
+  open();
+  await screen.findByRole("region", { name: "Hafalan" });
+  const card = part("Hafalan");
+  expect(card.getByText("Al-Mulk 1–11")).toBeVisible();
+  expect(card.getByText("Hafalan baru, kurang lancar, Jumat, 8 Jan 2027")).toBeVisible();
+  expect(card.getByText("Selesai: 30")).toBeVisible();
+  expect(card.getByText("2 juz sampai 20 Juni 2027")).toBeVisible();
+  expect(card.getByText(/^Lulus, nilai 92/)).toBeVisible();
 });
