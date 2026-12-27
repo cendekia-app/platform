@@ -157,7 +157,15 @@ func TestPrivacyNoticeAndDecision(t *testing.T) {
 	listed(value.NewID().String())
 	student, guardian := value.NewID(), value.NewID()
 	decision := fmt.Sprintf(`{"studentId":"%s","guardianId":"%s","authorityId":"%s","purposeId":"%s","decision":"given","noticeId":"%s","evidence":"witnessed_in_person","decidedOn":"2027-03-02"}`, student, guardian, authority.id, purpose, next)
-	tenant("consent-decisions", strings.Replace(decision, next, first, 1), "wrong", "", 422)
+	refused := func(body, reason string) {
+		t.Helper()
+		if got := tenant("consent-decisions", body, reason, "", 422); !strings.Contains(got, reason) {
+			t.Fatalf("want %s, got %s", reason, got)
+		}
+	}
+	refused(strings.Replace(decision, next, first, 1), "notice-not-current")
+	refused(strings.Replace(decision, "witnessed_in_person", "signed_form", 1), "evidence-required")
+	refused(strings.Replace(decision, guardian.String(), unknownGuardian.String(), 1), "guardian-not-found")
 	tenant("consent-decisions", decision, "grant", "", 201)
 	scoped := tenancy.With(ctx, tenancy.Scope{Unit: u, Foundation: f, Write: true, Subject: "operator"})
 	check := func(student value.ID, want bool) {
@@ -183,6 +191,7 @@ func TestPrivacyNoticeAndDecision(t *testing.T) {
 	check(student, true)
 	callP("POST", "consent-purposes/"+purpose+"/deactivate", "{}", "off", 200)
 	listed(f.String(), purpose+"false")
+	refused(decision, "purpose-inactive")
 	check(student, false)
 	tenant("consent-decisions", strings.Replace(decision, "given", "withdrawn", 1), "withdraw", "", 201)
 	check(student, false)
@@ -203,7 +212,13 @@ type privacyAuthority struct {
 	id value.ID
 }
 
-func (p *privacyAuthority) Guardian(context.Context, value.ID) (people.GuardianInfo, error) {
+// unknownGuardian has no pupil in the school.
+var unknownGuardian = value.NewID()
+
+func (p *privacyAuthority) Guardian(_ context.Context, id value.ID) (people.GuardianInfo, error) {
+	if id == unknownGuardian {
+		return people.GuardianInfo{}, people.ErrNotFound
+	}
 	return people.GuardianInfo{}, nil
 }
 func (p *privacyAuthority) GuardianAuthority(context.Context, value.ID, value.ID, value.Date) (value.ID, value.Date, *value.Date, error) {
