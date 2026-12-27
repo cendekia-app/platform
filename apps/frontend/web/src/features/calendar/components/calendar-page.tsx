@@ -11,7 +11,7 @@ import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon, PlusIcon } from "@pho
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { parseAsString, useQueryStates } from "nuqs";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
@@ -69,8 +69,9 @@ function SchoolCalendar({ unit, can }: { unit: string; can: Can }) {
   const [open, setOpen] = useState<"new" | SchoolEvent>();
   const grid = weeksOf(month).flat();
   const calendar = useCalendar(unit, grid[0]!.date, grid.at(-1)!.date);
+  const entries = calendar.data?.entries ?? [];
   const span = day ? { from: day, through: day } : monthSpan(month);
-  const listed = within(calendar.data?.entries ?? [], span.from, span.through);
+  const listed = within(entries, span.from, span.through);
   const refresh = () => client.invalidateQueries({ queryKey: eventsKey(unit) });
   const finish = (message: string) => {
     setOpen(undefined);
@@ -95,7 +96,7 @@ function SchoolCalendar({ unit, can }: { unit: string; can: Can }) {
           <div className="@container px-2 pb-2 sm:px-4 sm:pb-4">
             <MonthGrid
               month={month}
-              entries={calendar.data?.entries ?? []}
+              entries={entries}
               isSchoolDay={(date) => {
                 // Every day looks open while the school week is unknown.
                 const week = calendar.data?.weekdays(date) ?? [];
@@ -107,50 +108,15 @@ function SchoolCalendar({ unit, can }: { unit: string; can: Can }) {
             />
           </div>
         </Card>
-        <Card>
-          <div className="flex min-h-14 items-center gap-2 border-b px-4 py-2">
-            <h2 aria-live="polite" className="flex-1 font-semibold">
-              {day ? longDate(day) : monthTitle(month)}
-            </h2>
-            {day && (
-              <Button variant="ghost" onClick={() => toDay(null)}>
-                {m.cal_month_view()}
-              </Button>
-            )}
-          </div>
-          <ListState
-            query={calendar}
-            explain={errorMessage}
-            empty={
-              calendar.data && !listed.length ? (
-                <EmptyState
-                  icon={<CalendarBlankIcon />}
-                  title={day ? m.cal_empty_day() : m.cal_empty_month()}
-                />
-              ) : undefined
-            }
-          >
-            {() => (
-              <EntryList
-                entries={listed}
-                onOpen={can.write ? ({ event }) => event && setOpen(event) : undefined}
-              />
-            )}
-          </ListState>
-          {can.holidays && calendar.data?.holidays.length === 0 && (
-            <CardFooter className="flex-wrap justify-between gap-2 px-4 text-sm text-muted-foreground">
-              {m.cal_no_holidays()}
-              <Button asChild>
-                <Link
-                  to="/configuration/policies"
-                  search={(kept) => ({ ...kept, topik: "attendance" })}
-                >
-                  {m.cal_set_holidays()}
-                </Link>
-              </Button>
-            </CardFooter>
-          )}
-        </Card>
+        <DayList
+          title={day ? longDate(day) : monthTitle(month)}
+          empty={day ? m.cal_empty_day() : m.cal_empty_month()}
+          calendar={calendar}
+          listed={listed}
+          onMonth={day ? () => toDay(null) : undefined}
+          onOpen={can.write ? ({ event }) => event && setOpen(event) : undefined}
+          canSetHolidays={can.holidays}
+        />
       </Block>
       {add && <ActionDock>{add}</ActionDock>}
       {open && (
@@ -170,6 +136,65 @@ function SchoolCalendar({ unit, can }: { unit: string; can: Can }) {
         />
       )}
     </Page>
+  );
+}
+
+/** What happens in the month, or on the day picked in the grid. */
+function DayList({
+  title,
+  empty,
+  calendar,
+  listed,
+  onMonth,
+  onOpen,
+  canSetHolidays,
+}: {
+  title: string;
+  empty: string;
+  calendar: ReturnType<typeof useCalendar>;
+  listed: ReturnType<typeof within>;
+  /** Back to the whole month while one day is picked. */
+  onMonth: (() => void) | undefined;
+  onOpen: ComponentProps<typeof EntryList>["onOpen"];
+  canSetHolidays: boolean;
+}) {
+  return (
+    <Card>
+      <div className="flex min-h-14 items-center gap-2 border-b px-4 py-2">
+        <h2 aria-live="polite" className="flex-1 font-semibold">
+          {title}
+        </h2>
+        {onMonth && (
+          <Button variant="ghost" onClick={onMonth}>
+            {m.cal_month_view()}
+          </Button>
+        )}
+      </div>
+      <ListState
+        query={calendar}
+        explain={errorMessage}
+        empty={
+          calendar.data && !listed.length ? (
+            <EmptyState icon={<CalendarBlankIcon />} title={empty} />
+          ) : undefined
+        }
+      >
+        {() => <EntryList entries={listed} onOpen={onOpen} />}
+      </ListState>
+      {canSetHolidays && calendar.data?.holidays.length === 0 && (
+        <CardFooter className="flex-wrap justify-between gap-2 px-4 text-sm text-muted-foreground">
+          {m.cal_no_holidays()}
+          <Button asChild>
+            <Link
+              to="/configuration/policies"
+              search={(kept) => ({ ...kept, topik: "attendance" })}
+            >
+              {m.cal_set_holidays()}
+            </Link>
+          </Button>
+        </CardFooter>
+      )}
+    </Card>
   );
 }
 
