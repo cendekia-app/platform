@@ -289,4 +289,5 @@ func registerConsole(c app.Contracts, h structureHandlers) {
 		Errors:      []int{412, 428},
 		RequestBody: &huma.RequestBody{Description: "Move unit."},
 	}, h.moveUnit)
+	registerFeeAuthorities(c, h)
 }

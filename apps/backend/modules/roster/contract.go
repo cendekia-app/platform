@@ -84,3 +84,18 @@ type DailyGroup struct {
 	ID   value.ID
 	Name string
 }
+
+type (
+	FeeYear      = application.FeeYear
+	FeeSemester  = application.FeeSemester
+	FeePlacement = application.FeePlacement
+)
+
+// FeeRoster serves billing inside its own transaction. In a writing scope it holds years and placements until commit, so a bill
+// matches the roster it was issued from. A year or student outside the unit is ErrNotFound.
+type FeeRoster interface {
+	FeeYear(ctx context.Context, tx pgx.Tx, year SchoolYearID) (FeeYear, error)
+	FeePlacement(ctx context.Context, tx pgx.Tx, year SchoolYearID, student people.StudentID, on value.Date) (FeePlacement, error)
+	// FeeCandidates lists students placed at any time that year, by ID; no classes means all of them.
+	FeeCandidates(ctx context.Context, tx pgx.Tx, year SchoolYearID, classes []ClassGroupID, limit int32) ([]people.StudentID, error)
+}

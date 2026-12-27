@@ -30,6 +30,12 @@ type Store interface {
 	Append(context.Context, Decision, string, value.ID, value.ID) (Decision, error)
 }
 
+// Standing is a guardian's latest decision for one child and purpose.
+type Standing struct {
+	Guardian, Authority value.ID
+	Decision            string
+}
+
 type Consent struct {
 	Store  Store
 	Roles  Roles
@@ -50,6 +56,7 @@ const (
 	Inactive     Problem = "purpose-inactive"
 	WrongNotice  Problem = "notice-not-current"
 	InvalidDate  Problem = "invalid-date-range"
+	Refused      Problem = "child-processing-refused"
 )
 
 func (c Consent) HasConsent(ctx context.Context, student, guardian value.ID, purpose string) (bool, error) {
@@ -65,6 +72,23 @@ func (c Consent) HasConsent(ctx context.Context, student, guardian value.ID, pur
 		return false, nil
 	}
 	return err == nil && current == id, err
+}
+
+// MayProcess allows a use of a child's data when a guardian with verified authority agreed and nobody who speaks for the child
+// refused or withdrew. current holds each guardian's authority today; a guardian without one no longer speaks for the child.
+func MayProcess(standing []Standing, current map[value.ID]value.ID) bool {
+	agreed := false
+	for _, s := range standing {
+		authority, speaks := current[s.Guardian]
+		if !speaks {
+			continue
+		}
+		if s.Decision != "given" {
+			return false
+		}
+		agreed = agreed || authority == s.Authority
+	}
+	return agreed
 }
 
 func (c Consent) Record(ctx context.Context, d Decision, key string) (Decision, error) {

@@ -93,6 +93,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 	fx.Provide(fx.Private, newConsent),
 	fx.Provide(func(c *application.Consent, d dependencies) Service {
 		return service{c, d.Console.Pool}
+	}, func(d dependencies) ChildProcessing {
+		return postgres.ChildProcessing{Consent: postgres.Consent{Pool: d.Pool}, People: d.People, Clock: d.Clock, Enabled: d.Config.PrivacyEnabled && d.Config.PrivacyConsentEnabled}
 	}),
 	app.ProvideRoutes(func(consent *application.Consent, d dependencies) app.Routes {
 		register := postgres.Register{Hours: d.Config.PrivacyResponseHours, Pool: d.Pool, Console: d.Console.Pool, Clock: d.Clock, People: d.People, Org: d.Org, Audit: d.Audit}
