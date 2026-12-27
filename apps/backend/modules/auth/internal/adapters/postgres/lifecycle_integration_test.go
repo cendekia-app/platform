@@ -112,10 +112,17 @@ func fixture(t *testing.T) (postgres.Invitations, context.Context, domain.Invita
 
 func TestRotation(t *testing.T) {
 	t.Parallel()
-	r, ctx, i, _, _ := fixture(t)
+	r, ctx, i, p, m := fixture(t)
 	next, replay, err := r.Resend(ctx, i.ID, "again")
-	if err != nil || replay || next.TokenHash == i.TokenHash {
+	if err != nil || replay || next.TokenHash == i.TokenHash || next.Status != "pending" || next.ExpiresAt.Sub(r.Clock.Now()) != 7*24*time.Hour {
 		t.Fatalf("rotate: %v", err)
+	}
+	if old, err := r.ByToken(t.Context(), i.TokenHash); err != nil || old.Status != "revoked" {
+		t.Fatalf("the old link is %s: %v", old.Status, err)
+	}
+	var replaces value.ID
+	if err := m.owner.QueryRow(ctx, "SELECT replaces_id FROM auth.invitation WHERE id=$1", next.ID).Scan(&replaces); err != nil || replaces != i.ID || p.revokes != 1 {
+		t.Fatalf("replaces %s, %d provider revocations: %v", replaces, p.revokes, err)
 	}
 	if _, _, _, err := r.Accept(t.Context(), "old", i.TokenHash, "old", i.Email); !errors.Is(err, domain.ErrInvitationRevoked) {
 		t.Fatalf("old: %v", err)
@@ -478,6 +485,10 @@ func TestOperatorDeactivation(t *testing.T) {
 	}
 	if one != nil || !errors.Is(two, application.ErrLast) || p.bans != 1 {
 		t.Fatalf("concurrent deactivation: %v %v", one, two)
+	}
+	var kept int
+	if err := m.owner.QueryRow(ctx, "SELECT count(*) FROM access.membership WHERE revoked_at IS NULL").Scan(&kept); err != nil || kept != 2 {
+		t.Fatalf("%d memberships after a deactivation, want 2: %v", kept, err)
 	}
 }
 
