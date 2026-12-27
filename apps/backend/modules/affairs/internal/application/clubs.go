@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -58,7 +59,7 @@ func (s *Service) coach(ctx context.Context, me Person, staff value.ID) error {
 }
 
 // AddClub sets up a club.
-func (s *Service) AddClub(ctx context.Context, key string, c d.Club) (ClubDetail, bool, error) {
+func (s *Service) AddClub(ctx context.Context, key value.Submission, c d.Club) (ClubDetail, bool, error) {
 	me, c, err := s.manager(ctx, c)
 	if err != nil {
 		return ClubDetail{}, false, err
@@ -77,11 +78,7 @@ func (s *Service) AddClub(ctx context.Context, key string, c d.Club) (ClubDetail
 			return tx.Record(ctx, Change{Action: "affairs.club.create", Target: "affairs.club", ID: id, Fields: map[string]any{"archived": false}})
 		}
 		replay = true
-		first, err := tx.Club(ctx, id, false)
-		if err == nil && first.Version == 1 && first.Name != c.Name {
-			err = d.ErrKeyReused
-		}
-		c = first
+		c, err = tx.Club(ctx, id, false)
 		return err
 	})
 	if err != nil {
@@ -286,8 +283,9 @@ func (s *Service) meeting(ctx context.Context, m d.Meeting) (MeetingDetail, erro
 	return out, nil
 }
 
-// SaveMeeting replaces what is recorded for a day. Marking nobody takes the meeting back.
-func (s *Service) SaveMeeting(ctx context.Context, id value.ID, m d.Meeting) (MeetingDetail, error) {
+// SaveMeeting replaces what is recorded for a day. Marking nobody takes the meeting back. A new meeting is refused on a
+// day that has one, unless it is the same person's retry of what they saved.
+func (s *Service) SaveMeeting(ctx context.Context, id value.ID, m d.Meeting, isNew bool) (MeetingDetail, error) {
 	me, err := s.writer(ctx, writeClubs)
 	if err != nil {
 		return MeetingDetail{}, err
@@ -300,7 +298,17 @@ func (s *Service) SaveMeeting(ctx context.Context, id value.ID, m d.Meeting) (Me
 		if _, err := s.open(ctx, tx, me, id, true); err != nil {
 			return err
 		}
-		if err := known(ctx, tx, id, m); err != nil {
+		before, found, err := recorded(ctx, tx, id, m.HeldOn)
+		if err != nil {
+			return err
+		}
+		if isNew && found {
+			if before.RecordedBy == m.RecordedBy && before.Activity == m.Activity && maps.Equal(before.Marks, m.Marks) {
+				return nil
+			}
+			return d.ErrMeetingTaken
+		}
+		if err := known(ctx, tx, id, before, m); err != nil {
 			return err
 		}
 		if len(m.Marks) == 0 {
@@ -319,14 +327,19 @@ func (s *Service) SaveMeeting(ctx context.Context, id value.ID, m d.Meeting) (Me
 	return s.meeting(ctx, m)
 }
 
+// recorded reads the meeting of a day, and whether there is one.
+func recorded(ctx context.Context, tx Clubs, club value.ID, day value.Date) (d.Meeting, bool, error) {
+	m, err := tx.Meeting(ctx, club, day)
+	if errors.Is(err, d.ErrNotFound) {
+		return m, false, nil
+	}
+	return m, err == nil, err
+}
+
 // known accepts members, and pupils who left the club but were marked on that day.
-func known(ctx context.Context, tx Clubs, club value.ID, m d.Meeting) error {
+func known(ctx context.Context, tx Clubs, club value.ID, before, m d.Meeting) error {
 	members, err := tx.Members(ctx, club, m.HeldOn)
 	if err != nil {
-		return err
-	}
-	before, err := tx.Meeting(ctx, club, m.HeldOn)
-	if err != nil && !errors.Is(err, d.ErrNotFound) {
 		return err
 	}
 	for id := range m.Marks {

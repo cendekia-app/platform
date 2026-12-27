@@ -20,6 +20,7 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrNotFound:        app.Refusal(404, "not-found", "Data tidak ditemukan"),
 	domain.ErrForbidden:       app.Refusal(403, "forbidden", "Anda tidak punya akses untuk ini"),
 	domain.ErrCounsellorsOnly: app.Refusal(403, "affairs-counsellors-only", "Hanya guru BK yang bisa membuka catatan konseling"),
+	domain.ErrMeetingTaken:    app.Refusal(412, "affairs-meeting-taken", "Pertemuan tanggal ini sudah dicatat. Buka dari daftar pertemuan."),
 	domain.ErrRule:            app.Refusal(422, "affairs-rule-invalid", "Pilih aturan dari tata tertib"),
 	domain.ErrConcluded:       app.Refusal(409, "affairs-concluded", "Catatan ini sudah ditindaklanjuti"),
 	domain.ErrKeyReused:       app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
@@ -70,10 +71,15 @@ func private[D, T any](ctx context.Context, h Handler, run func() (D, error), st
 	return app.Private(out), nil
 }
 
-func created[D, T any](ctx context.Context, h Handler, run func() (D, bool, error), staff func(D) []value.ID, show func(D, names) T) (*app.CreatedBody[T], error) {
+// created binds the key to the whole request, so a retry with anything changed is refused.
+func created[D, T any](ctx context.Context, h Handler, key string, request any, run func(value.Submission) (D, bool, error), staff func(D) []value.ID, show func(D, names) T) (*app.CreatedBody[T], error) {
 	replay := false
 	out, err := body(ctx, h, func() (d D, err error) {
-		d, replay, err = run()
+		once, err := value.NewSubmission(key, request)
+		if err != nil {
+			return d, err
+		}
+		d, replay, err = run(once)
 		return d, err
 	}, staff, show)
 	if err != nil {
@@ -116,7 +122,9 @@ func (h Handler) listIncidents(ctx context.Context, in *listIncidentsInput) (*ap
 }
 
 func (h Handler) addIncident(ctx context.Context, in *addIncidentInput) (*app.CreatedBody[ConductReport], error) {
-	return created(ctx, h, func() (application.Report, bool, error) { return h.service.AddIncident(ctx, in.Key, incident(in.Body)) }, oneReport, incidentBody)
+	return created(ctx, h, in.Key, in.Body, func(once value.Submission) (application.Report, bool, error) {
+		return h.service.AddIncident(ctx, once, incident(in.Body))
+	}, oneReport, incidentBody)
 }
 
 func (h Handler) saveIncident(ctx context.Context, in *saveIncidentInput) (*app.PrivateBody[ConductReport], error) {
@@ -147,8 +155,8 @@ func (h Handler) listAchievements(ctx context.Context, in *listAchievementsInput
 }
 
 func (h Handler) addAchievement(ctx context.Context, in *addAchievementInput) (*app.CreatedBody[Achievement], error) {
-	return created(ctx, h, func() (application.Won, bool, error) {
-		return h.service.AddAchievement(ctx, in.Key, achievement(in.Body), in.Body.StudentIDs)
+	return created(ctx, h, in.Key, in.Body, func(once value.Submission) (application.Won, bool, error) {
+		return h.service.AddAchievement(ctx, once, achievement(in.Body), in.Body.StudentIDs)
 	}, nobody, unnamed(wonBody))
 }
 
@@ -183,7 +191,9 @@ func (h Handler) listClubs(ctx context.Context, _ *struct{}) (*app.PrivateBody[C
 func coach(c application.ClubDetail) []value.ID { return []value.ID{c.Coach} }
 
 func (h Handler) addClub(ctx context.Context, in *addClubInput) (*app.CreatedBody[Club], error) {
-	return created(ctx, h, func() (application.ClubDetail, bool, error) { return h.service.AddClub(ctx, in.Key, club(in.Body)) }, coach, clubBody)
+	return created(ctx, h, in.Key, in.Body, func(once value.Submission) (application.ClubDetail, bool, error) {
+		return h.service.AddClub(ctx, once, club(in.Body))
+	}, coach, clubBody)
 }
 
 func (h Handler) getClub(ctx context.Context, in *ClubPath) (*app.PrivateBody[Club], error) {
@@ -211,7 +221,9 @@ func (h Handler) saveMeeting(ctx context.Context, in *saveMeetingInput) (*app.Pr
 	for _, m := range in.Body.Marks {
 		next.Marks[m.StudentID] = m.State
 	}
-	return private(ctx, h, func() (application.MeetingDetail, error) { return h.service.SaveMeeting(ctx, in.ID, next) }, nobody, unnamed(meetingBody))
+	return private(ctx, h, func() (application.MeetingDetail, error) {
+		return h.service.SaveMeeting(ctx, in.ID, next, in.New != "")
+	}, nobody, unnamed(meetingBody))
 }
 
 func counsellors(f application.File) []value.ID {
@@ -225,7 +237,7 @@ func (h Handler) listCounselled(ctx context.Context, _ *struct{}) (*app.PrivateB
 func (h Handler) addNote(ctx context.Context, in *addNoteInput) (*app.CreatedBody[CounsellingFile], error) {
 	next := note(in.Body.CounsellingText)
 	next.Student = in.Body.StudentID
-	return created(ctx, h, func() (application.File, bool, error) { return h.service.AddNote(ctx, in.Key, next) }, counsellors, fileBody)
+	return created(ctx, h, in.Key, in.Body, func(once value.Submission) (application.File, bool, error) { return h.service.AddNote(ctx, once, next) }, counsellors, fileBody)
 }
 
 func (h Handler) getCounselling(ctx context.Context, in *NotePath) (*app.PrivateBody[CounsellingFile], error) {

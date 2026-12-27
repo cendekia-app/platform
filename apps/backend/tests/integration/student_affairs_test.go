@@ -4,6 +4,7 @@ package integration
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -208,6 +209,18 @@ func TestClubs(t *testing.T) {
 	}
 	w.must(w.call(meet(w.maths, "2027-02-12", marks(mark("a1", "present"), mark("b1", "excused")))), 200)
 
+	// A new meeting never replaces the one of that day, whoever recorded it. The recorder's own retry changes nothing.
+	taken := func(who, body string) *httptest.ResponseRecorder {
+		who, method, path, body := meet(who, "2027-02-12", body)
+		return w.call(who, method, path, body, "If-None-Match", "*")
+	}
+	w.must(taken(w.maths, marks(mark("a1", "present"), mark("b1", "excused"))), 200)
+	w.refused(taken(w.operator, marks(mark("a1", "present"), mark("b1", "excused"))), 412, "affairs-meeting-taken")
+	w.refused(taken(w.maths, marks(mark("a1", "present"), mark("b1", "present"))), 412, "affairs-meeting-taken")
+	if got := rows(w.must(w.call(w.maths, "GET", one+"/meetings/2027-02-12", ""), 200), "marks"); len(got) != 2 || got[0]["state"] == got[1]["state"] {
+		t.Errorf("a refused meeting changed the marks: %v", got)
+	}
+
 	// Somebody who left keeps their marks and can still be corrected on that day.
 	w.must(w.call(w.put(w.maths, one+"/members", 2, members("a1"))), 200)
 	w.must(w.call(meet(w.maths, "2027-02-12", marks(mark("a1", "excused"), mark("b1", "present")))), 200)
@@ -243,6 +256,7 @@ func TestCounselling(t *testing.T) {
 	file := w.must(w.call(w.post(counsellor, notes, "n", form("Cerita pribadi", "2027-02-09"))), 201)
 	note := rows(file, "notes")[0]["id"].(string)
 	w.must(w.call(w.post(counsellor, notes, "n", form("Cerita pribadi", "2027-02-09"))), 201)
+	w.refused(w.call(w.post(counsellor, notes, "n", form("Cerita lain", "2027-02-09"))), 422, "idempotency-key-reused")
 	w.must(w.call(w.post(counsellor, notes, "m", form("Cerita lanjutan", "2027-02-11"))), 201)
 	if all := rows(w.must(w.call(counsellor, "GET", list, ""), 200), "items"); len(all) != 1 || all[0]["notes"] != float64(2) || all[0]["heldOn"] != "2027-02-11" {
 		t.Errorf("counselled = %v", all)
@@ -255,6 +269,8 @@ func TestCounselling(t *testing.T) {
 	text := `{"heldOn":"2027-02-09","field":"learning","note":"Diperbaiki","followUp":"Bertemu lagi","followUpOn":"2027-02-16"}`
 	w.must(w.call(w.put(counsellor, notes+"/"+note, 1, text)), 200)
 	w.refused(w.call(w.put(counsellor, notes+"/"+note, 1, text)), 412, "version-conflict")
+	w.must(w.call(w.post(counsellor, notes, "n", form("Cerita pribadi", "2027-02-09"))), 201)
+	w.refused(w.call(w.post(counsellor, notes, "n", form("Diperbaiki", "2027-02-09"))), 422, "idempotency-key-reused")
 
 	// Another counsellor reads it and changes nothing.
 	second := w.member("bk2", "teacher")
@@ -319,7 +335,7 @@ func TestAffairsStayOffAndApart(t *testing.T) {
 	w.refused(w.call(w.maths, "GET", "/affairs/clubs", ""), 403, "affairs-off")
 
 	other := value.NewID()
-	add := `INSERT INTO affairs.achievement(id,unit_id,title,level,field,achieved_on,recorded_by,submission_key,created_at) VALUES ($1,$2,'x','school','art','2027-02-01',$1,'k',now())`
+	add := `INSERT INTO affairs.achievement(id,unit_id,title,level,field,achieved_on,recorded_by,submission_key,request_hash,created_at) VALUES ($1,$2,'x','school','art','2027-02-01',$1,'k',sha256('test'),now())`
 	w.exec(add, value.NewID(), other)
 	tx, err := w.app().Begin(t.Context())
 	if err != nil {

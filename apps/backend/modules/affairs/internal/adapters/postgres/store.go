@@ -73,13 +73,19 @@ func first[T any](rows []T, err error) (T, error) {
 	return rows[0], nil
 }
 
-// added tells whether an insert took place, and otherwise finds what its key added before.
-func (s session) added(ctx context.Context, n int64, id value.ID, earlier string, staff value.ID, key string) (value.ID, bool, error) {
+// added tells whether an insert took place, and otherwise finds what the same request added before.
+func (s session) added(ctx context.Context, n int64, id value.ID, earlier string, staff value.ID, key value.Submission) (value.ID, bool, error) {
 	if n > 0 {
 		return id, true, nil
 	}
-	err := s.tx.QueryRow(ctx, earlier, staff, key).Scan(&id)
-	return id, false, db.Doing("find what the key added", err)
+	var hash []byte
+	if err := s.tx.QueryRow(ctx, earlier, staff, key.Key).Scan(&id, &hash); err != nil {
+		return id, false, db.Doing("find what the key added", err)
+	}
+	if !key.Matches(hash) {
+		return id, false, d.ErrKeyReused
+	}
+	return id, false, nil
 }
 
 // saved turns a write that found no row at the version before into a conflict.

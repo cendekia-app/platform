@@ -13,6 +13,7 @@ var (
 	ErrCounsellorsOnly = errors.New("affairs: caller is no counsellor")
 	ErrRule            = errors.New("affairs: no such school rule")
 	ErrConcluded       = errors.New("affairs: report is concluded")
+	ErrMeetingTaken    = errors.New("affairs: the day already has a meeting")
 	ErrKeyReused       = errors.New("affairs: key was used for something else")
 	ErrUnavailable     = errors.New("affairs: source unavailable")
 )

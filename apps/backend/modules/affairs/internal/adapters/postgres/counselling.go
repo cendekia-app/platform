@@ -46,14 +46,14 @@ func (s session) Note(ctx context.Context, id value.ID, lock bool) (d.Note, erro
 	return first(db.List(ctx, s.tx, "read note", query, []any{id}, scanNote))
 }
 
-func (s session) AddNote(ctx context.Context, n d.Note, key string) (value.ID, bool, error) {
-	added, err := s.tx.Run(ctx, "add note", `INSERT INTO affairs.counselling_note(id,student_id,counsellor_id,held_on,field,note,follow_up,follow_up_on,submission_key,created_at)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (unit_id,counsellor_id,submission_key) DO NOTHING`,
-		n.ID, n.Student, n.Counsellor, n.HeldOn, n.Field, n.Text, n.FollowUp, n.FollowUpOn, key, n.CreatedAt)
+func (s session) AddNote(ctx context.Context, n d.Note, key value.Submission) (value.ID, bool, error) {
+	added, err := s.tx.Run(ctx, "add note", `INSERT INTO affairs.counselling_note(id,student_id,counsellor_id,held_on,field,note,follow_up,follow_up_on,submission_key,request_hash,created_at)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (unit_id,counsellor_id,submission_key) DO NOTHING`,
+		n.ID, n.Student, n.Counsellor, n.HeldOn, n.Field, n.Text, n.FollowUp, n.FollowUpOn, key.Key, key.Hash[:], n.CreatedAt)
 	if err != nil {
 		return n.ID, false, err
 	}
-	return s.added(ctx, added, n.ID, `SELECT id FROM affairs.counselling_note WHERE unit_id=tenancy.current_unit() AND counsellor_id=$1 AND submission_key=$2`, n.Counsellor, key)
+	return s.added(ctx, added, n.ID, `SELECT id,request_hash FROM affairs.counselling_note WHERE unit_id=tenancy.current_unit() AND counsellor_id=$1 AND submission_key=$2`, n.Counsellor, key)
 }
 
 func (s session) SaveNote(ctx context.Context, n d.Note) error {
