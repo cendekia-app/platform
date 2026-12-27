@@ -25,6 +25,7 @@ type Trail interface {
 }
 
 type Store struct {
+	Tx    pgx.Tx
 	Pool  *pgxpool.Pool
 	Audit Trail
 }
@@ -37,6 +38,9 @@ type session struct {
 func (s Store) Within(ctx context.Context, write bool, fn func(a.Session) error) error {
 	if write && s.Audit == nil {
 		return d.ErrUnavailable
+	}
+	if s.Tx != nil {
+		return fn(session{s, s.Tx})
 	}
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		if err := db.ScopeTx(ctx, tx); err != nil {
