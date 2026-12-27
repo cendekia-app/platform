@@ -25,6 +25,13 @@ type School interface {
 	// Assignable is ErrTeaching when the person does not work in the unit today.
 	Assignable(ctx context.Context, staff value.ID) error
 	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
+	// Timetable is nil when the unit uses timetables, ErrTimetableOff or what Open returns.
+	Timetable(ctx context.Context) error
+	Today() value.Date
+	// Reader tells whose journals the caller may read: everybody's, or those of one member of staff.
+	Reader(ctx context.Context) (all bool, staff value.ID, err error)
+	// SchoolDays lists the open days of a period. Known is false when the unit has not confirmed its calendar.
+	SchoolDays(ctx context.Context, first, last value.Date) (days []value.Date, known bool, err error)
 }
 
 // Change is one audited write. It never carries a name.
@@ -47,6 +54,7 @@ type Session interface {
 	HoldPlan(ctx context.Context, class value.ID) (int32, error)
 	SavePlan(ctx context.Context, class Class, posts []d.Post) error
 	Record(ctx context.Context, c Change) error
+	TimetableSession
 }
 
 type Filter struct{ ID, Year, Class, Staff value.ID }
@@ -221,7 +229,13 @@ func (s *Service) SaveTeaching(ctx context.Context, year, class value.ID, versio
 		if err := s.check(ctx, tx, before, posts); err != nil {
 			return err
 		}
+		if err := tx.HoldYear(ctx, year); err != nil {
+			return err
+		}
 		if err := tx.SavePlan(ctx, out.Class, posts); err != nil {
+			return err
+		}
+		if err := noClash(ctx, tx, year); err != nil {
 			return err
 		}
 		out.Version = version + 1

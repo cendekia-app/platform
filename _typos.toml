@@ -12,6 +12,7 @@ extend-exclude = [
 ]
 
 [default.extend-words]
+jurnal = "jurnal"
 # Recovery time objective.
 RTO = "RTO"
 # Paket A/B/C: Indonesian equivalency programmes (PKBM).

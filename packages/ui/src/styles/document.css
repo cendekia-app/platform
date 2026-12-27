@@ -213,6 +213,45 @@
   size: A4;
   margin: 10mm;
 }
+@page doc-a4-landscape {
+  size: A4 landscape;
+  margin: 12mm;
+}
+/* A timetable for the wall: even columns, and rows that never split over two pages. */
+.doc-schedule {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 9pt;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.doc-schedule :is(th, td) {
+  height: 13mm;
+  border: 0.75pt solid #111827;
+  padding: 1mm 1.5mm;
+  text-align: center;
+  vertical-align: middle;
+}
+.doc-schedule thead th {
+  height: 8mm;
+}
+.doc-schedule :is(th:first-child) {
+  width: 22mm;
+}
+.doc-schedule tr {
+  break-inside: avoid;
+}
+.doc-schedule :is(small, strong) {
+  display: block;
+}
+.doc-schedule small {
+  font-size: 7.5pt;
+  font-weight: 400;
+}
+.doc-schedule-none {
+  background: #e5e7eb;
+}
 .doc-print {
   display: none;
 }
@@ -236,6 +275,12 @@
   }
   body.doc-printing .doc-print .doc-a4 {
     page: doc-a4;
+    width: auto;
+    min-height: 0;
+    padding: 0;
+  }
+  body.doc-printing .doc-print .doc-a4-landscape {
+    page: doc-a4-landscape;
     width: auto;
     min-height: 0;
     padding: 0;
