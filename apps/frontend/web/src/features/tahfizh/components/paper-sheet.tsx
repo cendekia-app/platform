@@ -16,6 +16,7 @@ import { useState } from "react";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { PaperPreview, PrintJob } from "~/components/documents/paper";
+import { useHijri } from "~/hooks/use-hijri";
 import { useLetterhead } from "~/hooks/use-letterhead";
 
 import { TahfizhPaper } from "./tahfizh-paper";
@@ -31,8 +32,11 @@ export function PaperSheet({
   onClose: () => void;
 }) {
   const school = useLetterhead(unit);
+  const hijriOf = useHijri(unit);
   const [printing, print] = useState(false);
-  const paper = school.data && <TahfizhPaper school={school.data} pupil={pupil} />;
+  const paper = school.data && (
+    <TahfizhPaper school={school.data} pupil={pupil} hijriOf={hijriOf} />
+  );
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent width="lg">

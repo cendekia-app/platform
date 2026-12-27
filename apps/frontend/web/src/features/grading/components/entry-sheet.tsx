@@ -9,6 +9,8 @@ import { CaretLeftIcon, CaretRightIcon, PlusIcon, TrashIcon } from "@phosphor-ic
 import { useState } from "react";
 
 import { FormSheet } from "~/components/forms/form-sheet";
+import { TapChoice } from "~/components/forms/tap-choice";
+import { type Manners, manners, markWords, type Mark } from "~/lib/diniyah";
 import { formText } from "~/lib/form-text";
 
 import { gradingApi } from "../hooks/grading-api";
@@ -48,6 +50,9 @@ export function EntrySheet({
   const [rows, setRows] = useState<Row[]>(() =>
     (pupil?.activities ?? []).map((a) => Object.assign({ key: crypto.randomUUID() }, a)),
   );
+  const [marks, setMarks] = useState<Manners>(() =>
+    Object.fromEntries(manners.flatMap(({ key }) => (pupil?.[key] ? [[key, pupil[key]]] : []))),
+  );
   const [touched, touch] = useState(false);
   if (!pupil) return null;
   const last = index === report.items.length - 1;
@@ -61,6 +66,7 @@ export function EntrySheet({
       ...count(away, "sick"),
       ...count(away, "excused"),
       ...count(away, "unexcused"),
+      ...marks,
       note: formText(form, "note"),
       cocurricular: formText(form, "cocurricular"),
       activities: rows.map(({ key }) => ({
@@ -112,6 +118,15 @@ export function EntrySheet({
                 setAway(next);
               }}
             />
+            {report.diniyah && (
+              <MannerFields
+                value={marks}
+                onChange={(next) => {
+                  changed();
+                  setMarks(next);
+                }}
+              />
+            )}
             <Field label={m.rep_note()} hint={m.rep_note_hint()} optional>
               <Textarea name="note" maxLength={1000} defaultValue={pupil.note} />
             </Field>
@@ -218,6 +233,35 @@ function GrowthFields({ pupil, errors }: { pupil: ReportPupil; errors: Errors })
     </fieldset>
   );
 }
+
+const markOptions = (Object.keys(markWords) as Mark[]).map((value) => ({
+  value,
+  label: markWords[value](),
+}));
+
+/** The three words an MDT report book asks for (spec 0062 FR-010). */
+const MannerFields = ({
+  value,
+  onChange,
+}: {
+  value: Manners;
+  onChange: (value: Manners) => void;
+}) => (
+  <div className="flex flex-col gap-4">
+    {manners.map(({ key, label }) => (
+      <TapChoice
+        key={key}
+        label={label()}
+        options={markOptions}
+        value={value[key]}
+        onChange={(mark) => {
+          const { [key]: _, ...rest } = value;
+          onChange(mark ? { ...rest, [key]: mark } : rest);
+        }}
+      />
+    ))}
+  </div>
+);
 
 function Activities({
   rows,

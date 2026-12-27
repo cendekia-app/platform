@@ -146,7 +146,7 @@ type StudentTahfizh struct {
 	StudentID   value.ID      `json:"studentId" format:"uuid" maxLength:"36"`
 	StudentName string        `json:"studentName" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Halaqah     *TahfizhNamed `json:"halaqah,omitempty" nullable:"false" doc:"Absent for a pupil in no circle."`
-	TeacherName *string       `json:"teacherName,omitempty" maxLength:"200" nullable:"false" doc:"Who teaches the circle."`
+	TeacherName *string       `json:"teacherName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" nullable:"false" doc:"Who teaches the circle."`
 	Next        *Verse        `json:"next,omitempty" nullable:"false" doc:"Where new memorisation goes on."`
 	CanWrite    bool          `json:"canWrite"`
 	Memorisation

@@ -40,6 +40,13 @@ export function Letterhead({
   );
 }
 
+/** Arabic words on a sheet, from right to left, and named as Arabic for a screen reader. */
+export const Arabic = ({ children }: { children: ReactNode }) => (
+  <span lang="ar" dir="rtl" className="doc-arabic block">
+    {children}
+  </span>
+);
+
 const Watermark = ({ className }: { className?: string }) => (
   <div
     aria-hidden

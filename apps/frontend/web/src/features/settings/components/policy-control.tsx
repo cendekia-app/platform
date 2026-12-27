@@ -161,6 +161,24 @@ function AmountControl({ policy, draft, onChange, error, disabled }: ControlProp
   );
 }
 
+function ChoiceControl({ policy, draft, onChange, error, disabled }: ControlProps) {
+  return (
+    <Field label={m.settings_new_value()} error={error}>
+      <ChoiceGroup
+        value={draft.choice ?? ""}
+        disabled={disabled}
+        onValueChange={(choice) => onChange({ choice })}
+      >
+        {(policy.constraints.options ?? []).map((option) => (
+          <ChoiceItem key={option} value={option}>
+            {optionLabel(option)}
+          </ChoiceItem>
+        ))}
+      </ChoiceGroup>
+    </Field>
+  );
+}
+
 function BooleanControl({ policy, draft, onChange, error, disabled }: ControlProps) {
   return (
     <Field label={m.settings_new_value()} error={error}>
@@ -242,6 +260,7 @@ function IntegerControl({ draft, onChange, error, disabled }: ControlProps) {
 }
 
 const controls: Partial<Record<Policy["type"], (props: ControlProps) => ReactNode>> = {
+  choice: ChoiceControl,
   choices: ChoicesControl,
   weekdays: WeekdaysControl,
   denominations: DenominationsControl,
