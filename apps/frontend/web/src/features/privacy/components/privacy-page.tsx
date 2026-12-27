@@ -26,7 +26,7 @@ export function PrivacyPage({ unit, can }: { unit: string | null; can: Access })
       <PageHeader title={m.nav_privacy()} />
       <Block className="grid gap-3">
         {!unit || !view ? (
-          <PageMessage>{unit ? m.pupil_denied() : m.pupil_choose()}</PageMessage>
+          <PageMessage>{unit ? m.fee_denied() : m.sub_pick_unit()}</PageMessage>
         ) : (
           <>
             {views.length > 1 && (
