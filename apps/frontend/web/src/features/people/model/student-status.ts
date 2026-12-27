@@ -10,7 +10,7 @@ import type {
   WithdrawRequest,
 } from "@cendekia/api-client/people";
 import type { ClassPlacementEndReason } from "@cendekia/api-client/roster";
-import { formatDate } from "@cendekia/i18n";
+import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
 export type ChangeKind = "transfer" | "graduate" | "withdraw" | "reinstate";
@@ -110,7 +110,6 @@ export function statusChange(kind: ChangeKind, form: FormData): StatusChange {
 const refusals: Record<string, () => string> = {
   "duplicate-nis": m.pupil_dup_nis,
   "duplicate-nisn": m.pupil_dup_nisn,
-  "student-quota-exceeded": m.pupil_limit,
   "student-read-only": m.pupil_readonly,
   "version-conflict": m.pupil_conflict,
   "destination-unit-invalid": m.student_bad_destination,
@@ -130,5 +129,7 @@ export function studentProblem(error: unknown): string {
       ? m.student_bad_date()
       : m.pupil_check();
   if (error.status === 403) return m.pupil_denied();
+  const limit = error.errors.find((e) => e.location === "quota.limit")?.message;
+  if (limit) return m.pupil_limit({ limit: formatNumber(Number(limit)) });
   return (refusals[code] ?? m.pupil_error)();
 }
