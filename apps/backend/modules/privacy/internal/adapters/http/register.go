@@ -36,7 +36,7 @@ func problem(err error) error {
 		a.NotFound:          {404, "Data tidak ditemukan"},
 		a.Replay:            {409, "Kunci permintaan sudah dipakai"},
 		a.Invalid:           {422, "Periksa kembali data yang dimasukkan"},
-		a.UnknownSubject:    {404, "Pemilik data tidak ditemukan"},
+		a.UnknownSubject:    {422, "Data orang yang dimaksud tidak ditemukan"},
 		a.Transition:        {409, "Status tidak dapat diubah"},
 	}[code]
 	if r.status == 0 {
