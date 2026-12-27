@@ -76,6 +76,9 @@ func (s session) IncomingLetter(ctx context.Context, id value.ID) (d.Incoming, e
 }
 
 func (s session) EarlierIncoming(ctx context.Context, by value.ID, key string) (d.Incoming, error) {
+	if err := s.holdCreation(ctx, by, "administration.incoming_letter", key); err != nil {
+		return d.Incoming{}, err
+	}
 	return first(db.List(ctx, s.tx, "find what the key added", incomingQuery+` AND created_by=$1 AND submission_key=$2`, []any{by, key}, scanIncoming))
 }
 
