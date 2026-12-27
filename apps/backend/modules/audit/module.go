@@ -171,6 +171,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	preschoolFields(fields)
 	tahfizhFields(fields)
 	boardingFields(fields)
+	fields["inclusive.support_teacher.update"] = []string{"teachers"}
 	communicationFields(fields)
 	peopleFields(fields)
 	rosterFields(fields)

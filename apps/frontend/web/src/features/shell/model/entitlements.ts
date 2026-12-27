@@ -19,6 +19,7 @@ type ModuleKey =
   | "finance"
   | "grading"
   | "hr"
+  | "inclusive"
   | "learning"
   | "library"
   | "payroll"

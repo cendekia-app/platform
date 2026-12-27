@@ -5,7 +5,7 @@ import { FirstAidKitIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { momentText } from "~/lib/boarding-leave";
+import { momentText } from "~/lib/day-text";
 import { outcomeLine } from "~/lib/health-visit";
 
 import { childHealthQuery } from "../hooks/child-api";

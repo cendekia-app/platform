@@ -17,8 +17,7 @@ import { useState } from "react";
 
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { FormSheet } from "~/components/forms/form-sheet";
-import { momentText } from "~/lib/boarding-leave";
-import { shortPlainDay } from "~/lib/day-text";
+import { momentText, shortPlainDay } from "~/lib/day-text";
 
 import { boardingApi } from "../hooks/boarding-api";
 import { type FreeRoom, roomsFor, type Sleeper } from "../model/beds";

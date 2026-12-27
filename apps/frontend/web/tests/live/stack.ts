@@ -26,6 +26,8 @@ export interface School {
   /** The primary school beside the kindergarten, and the office of their foundation. */
   nextSchool: string;
   nextOffice: string;
+  /** A primary school of its own foundation, with the classes 3 Anggrek and 3 Dahlia and no learning plan. */
+  inclusive: string;
   guardianPin: string;
 }
 
@@ -74,7 +76,13 @@ export type Role =
   | "csr_principal"
   | "csr_board"
   | "next_principal"
-  | "tk_board";
+  | "tk_board"
+  | "ink_operator"
+  | "ink_teacher"
+  | "ink_support"
+  | "ink_principal"
+  | "ink_guardian"
+  | "ink_second_guardian";
 
 function fromStack(name: string): unknown {
   const value = process.env[name];

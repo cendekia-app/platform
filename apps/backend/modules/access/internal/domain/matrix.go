@@ -557,4 +557,10 @@ var matrix = []Grant{
 	{Permission: "consolidation.audit.create", Spec: "0055", Release: "v0.8.0", Cells: Cells{CellAll, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Plans, writes findings and closes, only in the office of a foundation"},
 	{Permission: "consolidation.audit.answer", Spec: "0055", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}, Note: "Answers a finding about the school"},
 	{Permission: "consolidation.governance.read", Spec: "0055", Release: "v0.8.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone}, Note: "Foundation scope: profile, policies and audits"},
+	{Permission: "inclusive.support_teacher.read", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
+	{Permission: "inclusive.support_teacher.update", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellAll, CellNone, CellNone}},
+	{Permission: "inclusive.accommodation.read", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellAll, CellNone, CellNone}, Note: "Pupils of the classes they lead or teach today"},
+	{Permission: "inclusive.plan.read", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Special support teachers only; a guardian for their own child (0064)"},
+	{Permission: "inclusive.plan.update", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellOwn, CellOwn, CellNone, CellNone, CellNone}, Note: "Special support teachers only"},
+	{Permission: "inclusive.plan.approve", Spec: "0064", Release: "v0.6.0", Cells: Cells{CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone, CellNone}, Note: "Guardian role only: own child (0064)"},
 }

@@ -83,6 +83,9 @@ import { Route as FoundationOrgAuditRouteImport } from "./routes/foundation-org/
 import { Route as FoundationOrgInstitutionsRouteImport } from "./routes/foundation-org/institutions";
 import { Route as FoundationOrgPoliciesRouteImport } from "./routes/foundation-org/policies";
 import { Route as FoundationOrgProfileRouteImport } from "./routes/foundation-org/profile";
+import { Route as InclusiveAccommodationsRouteImport } from "./routes/inclusive/accommodations";
+import { Route as InclusivePlansRouteImport } from "./routes/inclusive/plans";
+import { Route as InclusiveSupportTeachersRouteImport } from "./routes/inclusive/support-teachers";
 import { Route as InstitutionHoursRouteImport } from "./routes/institution/hours";
 import { Route as InstitutionPeriodsRouteImport } from "./routes/institution/periods";
 import { Route as InstitutionProfileRouteImport } from "./routes/institution/profile";
@@ -519,6 +522,22 @@ const FoundationOrgProfileRoute = FoundationOrgProfileRouteImport.update({
   path: "/foundation-org/profile",
   getParentRoute: () => rootRouteImport,
 } as any);
+const InclusiveAccommodationsRoute = InclusiveAccommodationsRouteImport.update({
+  id: "/inclusive/accommodations",
+  path: "/inclusive/accommodations",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const InclusivePlansRoute = InclusivePlansRouteImport.update({
+  id: "/inclusive/plans",
+  path: "/inclusive/plans",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const InclusiveSupportTeachersRoute =
+  InclusiveSupportTeachersRouteImport.update({
+    id: "/inclusive/support-teachers",
+    path: "/inclusive/support-teachers",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 const InstitutionHoursRoute = InstitutionHoursRouteImport.update({
   id: "/institution/hours",
   path: "/institution/hours",
@@ -883,6 +902,9 @@ export interface FileRoutesByFullPath {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
+  "/inclusive/plans": typeof InclusivePlansRoute;
+  "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -1016,6 +1038,9 @@ export interface FileRoutesByTo {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
+  "/inclusive/plans": typeof InclusivePlansRoute;
+  "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -1150,6 +1175,9 @@ export interface FileRoutesById {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
+  "/inclusive/plans": typeof InclusivePlansRoute;
+  "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
   "/institution/hours": typeof InstitutionHoursRoute;
   "/institution/periods": typeof InstitutionPeriodsRoute;
   "/institution/profile": typeof InstitutionProfileRoute;
@@ -1285,6 +1313,9 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/inclusive/accommodations"
+    | "/inclusive/plans"
+    | "/inclusive/support-teachers"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1418,6 +1449,9 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/inclusive/accommodations"
+    | "/inclusive/plans"
+    | "/inclusive/support-teachers"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1551,6 +1585,9 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/inclusive/accommodations"
+    | "/inclusive/plans"
+    | "/inclusive/support-teachers"
     | "/institution/hours"
     | "/institution/periods"
     | "/institution/profile"
@@ -1685,6 +1722,9 @@ export interface RootRouteChildren {
   FoundationOrgInstitutionsRoute: typeof FoundationOrgInstitutionsRoute;
   FoundationOrgPoliciesRoute: typeof FoundationOrgPoliciesRoute;
   FoundationOrgProfileRoute: typeof FoundationOrgProfileRoute;
+  InclusiveAccommodationsRoute: typeof InclusiveAccommodationsRoute;
+  InclusivePlansRoute: typeof InclusivePlansRoute;
+  InclusiveSupportTeachersRoute: typeof InclusiveSupportTeachersRoute;
   InstitutionHoursRoute: typeof InstitutionHoursRoute;
   InstitutionPeriodsRoute: typeof InstitutionPeriodsRoute;
   InstitutionProfileRoute: typeof InstitutionProfileRoute;
@@ -2264,6 +2304,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof FoundationOrgProfileRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/inclusive/accommodations": {
+      id: "/inclusive/accommodations";
+      path: "/inclusive/accommodations";
+      fullPath: "/inclusive/accommodations";
+      preLoaderRoute: typeof InclusiveAccommodationsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/inclusive/plans": {
+      id: "/inclusive/plans";
+      path: "/inclusive/plans";
+      fullPath: "/inclusive/plans";
+      preLoaderRoute: typeof InclusivePlansRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/inclusive/support-teachers": {
+      id: "/inclusive/support-teachers";
+      path: "/inclusive/support-teachers";
+      fullPath: "/inclusive/support-teachers";
+      preLoaderRoute: typeof InclusiveSupportTeachersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/institution/hours": {
       id: "/institution/hours";
       path: "/institution/hours";
@@ -2741,6 +2802,9 @@ const rootRouteChildren: RootRouteChildren = {
   FoundationOrgInstitutionsRoute: FoundationOrgInstitutionsRoute,
   FoundationOrgPoliciesRoute: FoundationOrgPoliciesRoute,
   FoundationOrgProfileRoute: FoundationOrgProfileRoute,
+  InclusiveAccommodationsRoute: InclusiveAccommodationsRoute,
+  InclusivePlansRoute: InclusivePlansRoute,
+  InclusiveSupportTeachersRoute: InclusiveSupportTeachersRoute,
   InstitutionHoursRoute: InstitutionHoursRoute,
   InstitutionPeriodsRoute: InstitutionPeriodsRoute,
   InstitutionProfileRoute: InstitutionProfileRoute,
