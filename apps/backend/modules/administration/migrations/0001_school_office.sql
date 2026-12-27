@@ -71,10 +71,8 @@ CREATE TABLE incoming_letter (
     addressee      text NOT NULL DEFAULT '' CHECK (length(addressee) <= 200),
     note           text NOT NULL DEFAULT '' CHECK (length(note) <= 1000),
     created_by     uuid NOT NULL,
-    submission_key text NOT NULL,
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
-    UNIQUE (unit_id, number),
-    UNIQUE (unit_id, created_by, submission_key)
+    UNIQUE (unit_id, number)
 );
 CREATE INDEX incoming_letter_list ON incoming_letter (unit_id, id DESC);
 
@@ -93,13 +91,11 @@ CREATE TABLE graduation (
     issued_on      date,
     head           jsonb,
     created_by     uuid NOT NULL,
-    submission_key text NOT NULL,
     version        integer NOT NULL DEFAULT 1 CHECK (version > 0),
     CHECK (state <> 'issued' OR (number IS NOT NULL AND issued_on IS NOT NULL AND head IS NOT NULL AND revision > 0)),
     UNIQUE (unit_id, id),
     UNIQUE (unit_id, number),
-    CONSTRAINT graduation_year UNIQUE (unit_id, school_year_id),
-    UNIQUE (unit_id, created_by, submission_key)
+    CONSTRAINT graduation_year UNIQUE (unit_id, school_year_id)
 );
 
 -- marks holds whole hundredths in the order of graduation.subjects. pupil is the identity the documents print.

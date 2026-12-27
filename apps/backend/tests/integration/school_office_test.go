@@ -341,3 +341,33 @@ func TestLetterRetryAfterDiscard(t *testing.T) {
 		t.Error("expired key did not start a new draft")
 	}
 }
+
+func TestSchoolOfficeCreationKeys(t *testing.T) {
+	t.Parallel()
+	w := newOfficeWorld(t)
+	const incoming = `{"receivedOn":"2027-01-05","writtenOn":"2026-12-28","letterNumber":"421/7","sender":"Dinas","summary":"Undangan sosialisasi","addressee":"","note":""}`
+	certificate := fmt.Sprintf(`{"kind":"certificate","subject":"Surat keterangan","addressee":"","attachment":"","body":"Benar siswa kami.","studentId":"%s"}`, w.students["a1"])
+	for _, c := range []struct{ path, body, changed string }{
+		{"letters", certificate, strings.Replace(certificate, w.students["a1"].String(), w.students["a2"].String(), 1)},
+		{"incoming-letters", incoming, strings.Replace(incoming, "421/7", "421/8", 1)},
+		{"graduations", w.graduationBody("2027-02-10", ""), w.graduationBody("2027-02-11", "")},
+	} {
+		t.Run(c.path, func(t *testing.T) {
+			path := "/administration/" + c.path
+			post := func(body string) *httptest.ResponseRecorder {
+				return w.call(w.post(w.operator, path, "submission", body))
+			}
+			first := post(c.body)
+			one := path + "/" + w.must(first, 201)["id"].(string)
+			if got := post(c.changed); got.Code != 422 || !strings.Contains(got.Body.String(), "/problems/idempotency-key-reused") {
+				t.Errorf("changed body returned %d", got.Code)
+			}
+			w.must(w.call(w.put(w.operator, one, 1, c.changed)), 200)
+			w.refused(post(c.changed), 422, "idempotency-key-reused")
+			again := post(c.body)
+			if again.Code != 201 || again.Header().Get("Idempotent-Replayed") != "true" || again.Body.String() != first.Body.String() {
+				t.Error("edit changed the original response")
+			}
+		})
+	}
+}

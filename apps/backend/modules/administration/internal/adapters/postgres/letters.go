@@ -69,16 +69,9 @@ func (s session) IncomingLetter(ctx context.Context, id value.ID) (d.Incoming, e
 	return first(db.List(ctx, s.tx, "read incoming letter", incomingQuery+` AND id=$1 FOR UPDATE`, []any{id}, scanIncoming))
 }
 
-func (s session) EarlierIncoming(ctx context.Context, by value.ID, key string) (d.Incoming, error) {
-	if err := s.holdCreation(ctx, by, "administration.incoming_letter", key); err != nil {
-		return d.Incoming{}, err
-	}
-	return first(db.List(ctx, s.tx, "find what the key added", incomingQuery+` AND created_by=$1 AND submission_key=$2`, []any{by, key}, scanIncoming))
-}
-
-func (s session) AddIncoming(ctx context.Context, i d.Incoming, by value.ID, key string) error {
-	_, err := s.tx.Run(ctx, "add incoming letter", `INSERT INTO administration.incoming_letter(id,number,received_on,written_on,letter_number,sender,summary,addressee,note,created_by,submission_key)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, i.ID, i.Number, i.ReceivedOn, i.WrittenOn, i.LetterNumber, i.Sender, i.Summary, i.Addressee, i.Note, by, key)
+func (s session) AddIncoming(ctx context.Context, i d.Incoming, by value.ID) error {
+	_, err := s.tx.Run(ctx, "add incoming letter", `INSERT INTO administration.incoming_letter(id,number,received_on,written_on,letter_number,sender,summary,addressee,note,created_by)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, i.ID, i.Number, i.ReceivedOn, i.WrittenOn, i.LetterNumber, i.Sender, i.Summary, i.Addressee, i.Note, by)
 	return err
 }
 

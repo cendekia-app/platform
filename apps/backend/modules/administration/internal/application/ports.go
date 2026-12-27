@@ -100,9 +100,7 @@ type IncomingLetters interface {
 	Office
 	IncomingLetters(ctx context.Context, search string, p Page) ([]d.Incoming, error)
 	IncomingLetter(ctx context.Context, id value.ID) (d.Incoming, error)
-	// EarlierIncoming finds what the key registered before, or ErrNotFound.
-	EarlierIncoming(ctx context.Context, by value.ID, key string) (d.Incoming, error)
-	AddIncoming(ctx context.Context, i d.Incoming, by value.ID, key string) error
+	AddIncoming(ctx context.Context, i d.Incoming, by value.ID) error
 	SaveIncoming(ctx context.Context, i d.Incoming) error
 }
 
@@ -118,8 +116,8 @@ type Graduations interface {
 	Graduation(ctx context.Context, id value.ID, lock bool) (d.Graduation, error)
 	// GraduationOf is the issued graduation with only this pupil in it, or ErrNotFound.
 	GraduationOf(ctx context.Context, student value.ID) (d.Graduation, error)
-	// AddGraduation returns the ID the key was used for first, or ErrYearTaken.
-	AddGraduation(ctx context.Context, g d.Graduation, by value.ID, key string) (value.ID, bool, error)
+	// AddGraduation returns ErrYearTaken for a second graduation in the same school year.
+	AddGraduation(ctx context.Context, g d.Graduation, by value.ID) error
 	// SaveGraduation returns ErrYearTaken when another graduation has the school year.
 	SaveGraduation(ctx context.Context, g d.Graduation) error
 }

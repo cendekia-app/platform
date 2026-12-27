@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/administration/internal/domain"
@@ -115,36 +116,44 @@ func (s *Service) entered(ctx context.Context, f GraduationForm) (d.Graduation, 
 }
 
 // AddGraduation starts the graduation of the school year of the decision.
-func (s *Service) AddGraduation(ctx context.Context, key string, f GraduationForm) (d.Graduation, bool, error) {
+func (s *Service) AddGraduation(ctx context.Context, key string, form GraduationForm) (d.Graduation, bool, error) {
 	me, err := s.School.Caller(ctx)
 	if err != nil {
 		return d.Graduation{}, false, err
 	}
-	g, err := s.entered(ctx, f)
+	// Cleaning can trim subject names. Compare the original request, before enrolment.
+	f := form
+	f.Subjects = slices.Clone(form.Subjects)
+	prepared, err := s.entered(ctx, f)
+	if err != nil {
+		return prepared, false, err
+	}
+	if err := s.enrol(ctx, &prepared); err != nil {
+		return prepared, false, err
+	}
+	head, err := s.School.Head(ctx, prepared.DecidedOn)
+	if err != nil {
+		return prepared, false, err
+	}
+	req := Creation{By: me.Account, Target: graduationTarget, Key: key}
+	var g d.Graduation
+	var replay bool
+	err = s.Store.Graduations(ctx, true, func(tx Graduations) error {
+		var e error
+		replay, e = tx.CreateOnce(ctx, req, form, &g, func() error {
+			g = prepared
+			g.ID, g.Head = value.NewID(), &head
+			if err := tx.AddGraduation(ctx, g, me.Account); err != nil {
+				return err
+			}
+			return tx.Record(ctx, Change{Action: "administration.graduation.create", Target: graduationTarget, ID: g.ID, Fields: map[string]any{"pupils": len(g.Pupils)}})
+		})
+		return e
+	})
 	if err != nil {
 		return g, false, err
 	}
-	if err := s.enrol(ctx, &g); err != nil {
-		return g, false, err
-	}
-	g.ID = value.NewID()
-	replay := false
-	if err := s.Store.Graduations(ctx, true, func(tx Graduations) error {
-		id, added, err := tx.AddGraduation(ctx, g, me.Account, key)
-		if err != nil {
-			return err
-		}
-		if added {
-			return tx.Record(ctx, Change{Action: "administration.graduation.create", Target: graduationTarget, ID: id, Fields: map[string]any{"pupils": len(g.Pupils)}})
-		}
-		replay = true
-		g, err = tx.Graduation(ctx, id, false)
-		return err
-	}); err != nil {
-		return g, false, err
-	}
-	g, err = s.shown(ctx, g)
-	return g, replay, err
+	return g, replay, s.School.Seen(ctx, "getGraduation", pupilIDs(g))
 }
 
 // change runs one step of a graduation at the version the caller read, and records it.
