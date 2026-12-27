@@ -32,12 +32,13 @@ it("reads neighbouring days off as one break", () => {
   expect(breaks.map(spanText)).toEqual(["24 sampai 25 Desember 2026", "31 Desember 2026"]);
 });
 
+const change = (effectiveFrom: string, previousValue: PolicyValue, value: PolicyValue) => ({
+  effectiveFrom,
+  previousValue,
+  value,
+});
+
 it("reads the school week and the days off that hold on their own day", () => {
-  const change = (effectiveFrom: string, previousValue: PolicyValue, value: PolicyValue) => ({
-    effectiveFrom,
-    previousValue,
-    value,
-  });
   const [six, five] = [{ weekdays: [1, 2, 3, 4, 5, 6] }, { weekdays: [1, 2, 3, 4, 5] }];
   // Today's value is the five-day week; the change came with February, another waits in March.
   const week = policyOn({ value: five }, [
@@ -97,8 +98,9 @@ it("moves between months across a year and shows only the weeks of the month", (
   expect(weeksOf("2026-08")).toHaveLength(6);
 });
 
+const text = (from: string, through: string) => spanText({ from, through });
+
 it("says a shared month or year once", () => {
-  const text = (from: string, through: string) => spanText({ from, through });
   expect(text("2026-11-30", "2026-12-04")).toBe("30 November sampai 4 Desember 2026");
   expect(text("2026-12-28", "2027-01-02")).toBe("28 Desember 2026 sampai 2 Januari 2027");
 });

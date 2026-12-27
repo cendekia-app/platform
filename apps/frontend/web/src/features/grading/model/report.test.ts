@@ -36,9 +36,10 @@ test("the register fills in only who is still empty, and keeps the note", () => 
   ]);
 });
 
+const at = (status: "draft" | "submitted" | "published", subjectsHandedIn: number) =>
+  stepStates({ status, subjects: 2, subjectsHandedIn });
+
 test("whose turn it is follows the subjects and the status", () => {
-  const at = (status: "draft" | "submitted" | "published", subjectsHandedIn: number) =>
-    stepStates({ status, subjects: 2, subjectsHandedIn });
   expect(at("draft", 1)).toEqual(["now", "next", "next"]);
   expect(at("draft", 2)).toEqual(["done", "now", "next"]);
   expect(at("submitted", 2)).toEqual(["done", "done", "now"]);
@@ -53,19 +54,20 @@ test("a class names everything it still misses", () => {
   expect(shortcomings({ subjects: 0, subjectsHandedIn: 0, items: [] })).toHaveLength(1);
 });
 
+const of = (name: string, category: "general" | "religion" | "elective" | "local") => ({
+  name,
+  category,
+  reporting: "score" as const,
+  description: "",
+});
+
 test("the card groups subjects and keeps the school's order inside a group", () => {
-  const of = (name: string, category: "general" | "religion" | "elective" | "local") => ({
-    name,
-    category,
-    reporting: "score" as const,
-    description: "",
-  });
   const names = subjectGroups([
     of("Koding", "elective"),
     of("PAI", "religion"),
     of("Bahasa Daerah", "local"),
     of("Matematika", "general"),
-  ]).map(({ name, subjects }) => [name, ...subjects.map((s) => s.name)]);
+  ]).map(({ name, subjects }) => [name].concat(subjects.map((s) => s.name)));
   expect(names).toEqual([
     ["Kelompok umum", "PAI", "Matematika"],
     ["Kelompok pilihan", "Koding"],

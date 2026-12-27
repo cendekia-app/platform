@@ -97,31 +97,23 @@ function Report({
     void client.invalidateQueries({ queryKey: keys.reports(unit, semester.id) });
     void client.invalidateQueries({ queryKey: keys.cards(unit, semester.id, report.classGroupId) });
   };
-  const close = () => ask(undefined);
   const giveUp = () => {
-    close();
+    ask(undefined);
     void client.invalidateQueries({ queryKey: key });
-  };
-  const done = (text: string) => (next: ClassReport) => {
-    replace(next);
-    close();
-    toast.success(text);
   };
   const editable = report.mine && can.update && report.status === "draft";
   const missing = shortcomings(report);
-  const lead =
-    report.mine && can.submit && report.status === "draft" ? (
-      <Button variant="primary" onClick={() => ask(missing.length ? "short" : "submit")}>
-        {m.rep_submit()}
-      </Button>
-    ) : can.publish && report.status === "submitted" ? (
-      <Button variant="primary" onClick={() => ask("publish")}>
-        {m.rep_publish()}
-      </Button>
-    ) : undefined;
+  const step = nextStep(report, can);
+  const lead = step && (
+    <Button
+      variant="primary"
+      onClick={() => ask(step === "submit" && missing.length ? "short" : step)}
+    >
+      {step === "submit" ? m.rep_submit() : m.rep_publish()}
+    </Button>
+  );
   const first = report.items[0];
   const state = reportState(report);
-  const index = typeof asking === "object" ? position(report, asking) : -1;
   return (
     <Page className="wrap-anywhere">
       <PageHeader
@@ -151,12 +143,7 @@ function Report({
           </>
         }
       />
-      {report.returnReason && report.status === "draft" && (
-        <Notice tone="warning" title={m.rep_returned_note({ reason: report.returnReason })} />
-      )}
-      {report.mine && report.status === "submitted" && !can.publish && (
-        <Notice title={m.rep_wait_submitted()} />
-      )}
+      <Standing report={report} publisher={can.publish} />
       <Block>
         <Card>
           <CardBody className="@container pt-5">
@@ -165,32 +152,7 @@ function Report({
         </Card>
       </Block>
       <Block className="grid items-start gap-3 @4xl:grid-cols-5">
-        <Card className="@4xl:col-span-2">
-          <CardHeader icon={false} title={m.rep_books()} />
-          <DataList
-            header={false}
-            columns={bookColumns}
-            empty={m.grd_class_empty()}
-            rows={report.books.map((book) => {
-              const at = bookState(book);
-              return {
-                key: book.teachingId,
-                onClick: () => onBook(book.teachingId),
-                cells: [
-                  <span key="name" className="min-w-0">
-                    <span className="block">{book.subjectName}</span>
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      {book.staffName ?? m.tch_gone()}
-                    </span>
-                  </span>,
-                  <Badge key="state" tone={at.tone}>
-                    {at.label}
-                  </Badge>,
-                ],
-              };
-            })}
-          />
-        </Card>
+        <BookCard report={report} onBook={onBook} />
         <Card className="@4xl:col-span-3">
           <CardHeader
             icon={false}
@@ -209,6 +171,94 @@ function Report({
         </Card>
       </Block>
       {lead && <ActionDock>{lead}</ActionDock>}
+      <Asked
+        unit={unit}
+        report={report}
+        asking={asking}
+        ask={ask}
+        replace={replace}
+        giveUp={giveUp}
+      />
+    </Page>
+  );
+}
+
+const nextStep = ({ mine, status }: ClassReport, can: ReportAccess) => {
+  if (mine && can.submit && status === "draft") return "submit";
+  return can.publish && status === "submitted" ? "publish" : undefined;
+};
+
+/** Why the class came back, or whom it waits for. */
+function Standing({ report, publisher }: { report: ClassReport; publisher: boolean }) {
+  return (
+    <>
+      {report.returnReason && report.status === "draft" && (
+        <Notice tone="warning" title={m.rep_returned_note({ reason: report.returnReason })} />
+      )}
+      {report.mine && report.status === "submitted" && !publisher && (
+        <Notice title={m.rep_wait_submitted()} />
+      )}
+    </>
+  );
+}
+
+function BookCard({ report, onBook }: { report: ClassReport; onBook: (teaching: string) => void }) {
+  return (
+    <Card className="@4xl:col-span-2">
+      <CardHeader icon={false} title={m.rep_books()} />
+      <DataList
+        header={false}
+        columns={bookColumns}
+        empty={m.grd_class_empty()}
+        rows={report.books.map((book) => {
+          const at = bookState(book);
+          return {
+            key: book.teachingId,
+            onClick: () => onBook(book.teachingId),
+            cells: [
+              <span key="name" className="min-w-0">
+                <span className="block">{book.subjectName}</span>
+                <span className="block text-xs font-normal text-muted-foreground">
+                  {book.staffName ?? m.tch_gone()}
+                </span>
+              </span>,
+              <Badge key="state" tone={at.tone}>
+                {at.label}
+              </Badge>,
+            ],
+          };
+        })}
+      />
+    </Card>
+  );
+}
+
+/** The sheet or question that was asked for. */
+function Asked({
+  unit,
+  report,
+  asking,
+  ask,
+  replace,
+  giveUp,
+}: {
+  unit: string;
+  report: ClassReport;
+  asking: Asking | undefined;
+  ask: (next?: Asking) => void;
+  replace: (next: ClassReport) => void;
+  giveUp: () => void;
+}) {
+  const name = report.classGroupName;
+  const index = typeof asking === "object" ? position(report, asking) : -1;
+  const close = () => ask(undefined);
+  const done = (text: string) => (next: ClassReport) => {
+    replace(next);
+    close();
+    toast.success(text);
+  };
+  return (
+    <>
       {typeof asking === "object" && index >= 0 && (
         <EntrySheet
           key={asking.studentId}
@@ -225,7 +275,11 @@ function Report({
         />
       )}
       {asking === "short" && (
-        <MissingDialog title={m.rep_submit_short({ name })} lines={missing} onClose={close} />
+        <MissingDialog
+          title={m.rep_submit_short({ name })}
+          lines={shortcomings(report)}
+          onClose={close}
+        />
       )}
       {asking === "submit" && (
         <AskDialog
@@ -250,7 +304,7 @@ function Report({
       {asking === "return" && (
         <Return unit={unit} report={report} onDone={done(m.rep_returned())} onClose={giveUp} />
       )}
-    </Page>
+    </>
   );
 }
 
@@ -282,11 +336,12 @@ function Return({
   );
 }
 
+const of = (done: number, all: number) =>
+  m.grd_of({ done: formatNumber(done), all: formatNumber(all) });
+
 function Progress({ report }: { report: ClassReport }) {
   const [scores = "next", fill = "next", check = "next"] = stepStates(report);
   const counted = report.items.filter(isCounted).length;
-  const of = (done: number, all: number) =>
-    m.grd_of({ done: formatNumber(done), all: formatNumber(all) });
   return (
     <Steps
       items={[

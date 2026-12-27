@@ -45,43 +45,18 @@ export function CardSheet({
   onClose: () => void;
 }) {
   const [stopping, stop] = useState<"replace" | "block">();
-  const [reason, choose] = useState<StopReason>("lost");
   const { card, name } = holder;
   if (card && stopping) {
-    const replace = stopping === "replace";
     return (
-      <FormSheet<PrintableCard | undefined>
-        title={replace ? m.card_replace() : m.card_block()}
-        description={replace ? m.card_replace_about({ name }) : m.card_block_about({ name })}
-        submit={replace ? m.card_replace() : m.card_block()}
-        send={async () => {
-          if (replace) return cardsApi.replace(unit, card, reason);
-          await cardsApi.block(unit, card, reason);
-          return undefined;
-        }}
-        onSaved={(next) => (next ? onReplaced(next) : onBlocked())}
+      <StopForm
+        unit={unit}
+        name={name}
+        card={card}
+        replace={stopping === "replace"}
+        onReplaced={onReplaced}
+        onBlocked={onBlocked}
         onClose={() => stop(undefined)}
-      >
-        {(_, changed) => (
-          <Field label={m.grd_reason()}>
-            <ChoiceGroup
-              value={reason}
-              onValueChange={(value) => {
-                changed();
-                choose(value as StopReason);
-              }}
-            >
-              {stopReasons.map((key) => (
-                <ChoiceItem key={key} value={key}>
-                  <span className="block font-medium first-letter:uppercase">
-                    {reasonLabel(key)}
-                  </span>
-                </ChoiceItem>
-              ))}
-            </ChoiceGroup>
-          </Field>
-        )}
-      </FormSheet>
+      />
     );
   }
   const state = cardState(card);
@@ -123,5 +98,58 @@ export function CardSheet({
         </SheetFooter>
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** Asks why the card stops, then replaces or blocks it. */
+function StopForm({
+  unit,
+  name,
+  card,
+  replace,
+  onReplaced,
+  onBlocked,
+  onClose,
+}: {
+  unit: string;
+  name: string;
+  card: NonNullable<Holder["card"]>;
+  replace: boolean;
+  onReplaced: (card: PrintableCard) => void;
+  onBlocked: () => void;
+  onClose: () => void;
+}) {
+  const [reason, choose] = useState<StopReason>("lost");
+  return (
+    <FormSheet<PrintableCard | undefined>
+      title={replace ? m.card_replace() : m.card_block()}
+      description={replace ? m.card_replace_about({ name }) : m.card_block_about({ name })}
+      submit={replace ? m.card_replace() : m.card_block()}
+      send={async () => {
+        if (replace) return cardsApi.replace(unit, card, reason);
+        await cardsApi.block(unit, card, reason);
+        return undefined;
+      }}
+      onSaved={(next) => (next ? onReplaced(next) : onBlocked())}
+      onClose={onClose}
+    >
+      {(_, changed) => (
+        <Field label={m.grd_reason()}>
+          <ChoiceGroup
+            value={reason}
+            onValueChange={(value) => {
+              changed();
+              choose(value as StopReason);
+            }}
+          >
+            {stopReasons.map((key) => (
+              <ChoiceItem key={key} value={key}>
+                <span className="block font-medium first-letter:uppercase">{reasonLabel(key)}</span>
+              </ChoiceItem>
+            ))}
+          </ChoiceGroup>
+        </Field>
+      )}
+    </FormSheet>
   );
 }

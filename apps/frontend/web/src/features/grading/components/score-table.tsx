@@ -23,6 +23,18 @@ const steps: Record<string, [row: number, column: number]> = {
   ArrowLeft: [0, -1],
 };
 
+const stepOf = ({ key, shiftKey }: KeyboardEvent) =>
+  key === "Enter" ? (shiftKey ? steps.ArrowUp : steps.ArrowDown) : steps[key];
+
+/** Inside a number the side arrows move the caret; at its edge, or with all of it selected, they change cell. */
+function leaves(
+  { selectionStart: from, selectionEnd: to, value }: HTMLInputElement,
+  across: number,
+) {
+  const whole = from === 0 && to === value.length;
+  return whole || (from === to && from === (across > 0 ? value.length : 0));
+}
+
 /** Every assessment of every pupil. Enter and the arrow keys move between cells, as in a spreadsheet. */
 export function ScoreTable({ book, scores, editable, pupils, onPupil }: EntryProps) {
   const table = useRef<HTMLTableElement>(null);
@@ -30,14 +42,10 @@ export function ScoreTable({ book, scores, editable, pupils, onPupil }: EntryPro
 
   function move(event: KeyboardEvent<HTMLInputElement>) {
     const input = event.currentTarget;
-    const step =
-      event.key === "Enter" ? (event.shiftKey ? steps.ArrowUp : steps.ArrowDown) : steps[event.key];
+    const step = stepOf(event);
     if (!step || event.nativeEvent.isComposing) return;
     const [down, across] = step;
-    // Inside a number the side arrows move the caret; at its edge, or with all of it selected, they change cell.
-    const { selectionStart: from, selectionEnd: to, value } = input;
-    const whole = from === 0 && to === value.length;
-    if (across && !whole && !(from === to && from === (across > 0 ? value.length : 0))) return;
+    if (across && !leaves(input, across)) return;
     event.preventDefault();
     let [row = 0, column = 0] = (input.dataset.cell ?? "").split(":").map(Number);
     while (row >= 0 && row < pupils.length && column >= 0 && column < book.plan.length) {

@@ -90,9 +90,7 @@ export function PaperItems({
                 busy={busy}
                 onMove={(to) => arrange(movePick(picks, index, to))}
                 onRemove={() => arrange(picks.filter((_, i) => i !== index))}
-                onPoints={(points) =>
-                  arrange(picks.map((pick, i) => (i === index ? { ...pick, points } : pick)))
-                }
+                onPoints={(points) => arrange(picks.with(index, { ...picks[index]!, points }))}
               />
             )}
           </li>

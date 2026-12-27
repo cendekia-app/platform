@@ -19,6 +19,8 @@ export function openRecord(record: Opened) {
 /** The record this page was asked to open. `key` changes with every request, also for the same record. */
 export function useOpenedRecord() {
   const id = useLocation({ select: ({ state }) => state.open });
-  const visit = useLocation({ select: ({ state }) => (state.open ? state.__TSR_key : undefined) });
+  const visit = useLocation({
+    select: ({ state: { open, __TSR_key: key } }) => (open ? key : undefined),
+  });
   return { id, key: visit, name: latest?.id === id ? latest?.name : undefined };
 }

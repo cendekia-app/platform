@@ -64,7 +64,6 @@ export function UserMenu(props: {
   const navigate = useNavigate();
   const name = workspace?.person ?? m.shell_account();
   const role = roleLabel(context?.access.roles ?? []);
-  const dark = theme.theme === "dark";
   const { open, setOpen, restoreBreakpointFocus } = useBreakpointDismissal(desktop);
 
   return (
@@ -105,10 +104,7 @@ export function UserMenu(props: {
           {m.shell_account_settings()}
         </MenuItem>
         {open && <ChildrenItem />}
-        <MenuItem onSelect={theme.toggle}>
-          {dark ? <SunMini /> : <MoonMini />}
-          {dark ? m.shell_theme_light() : m.shell_theme_dark()}
-        </MenuItem>
+        <ThemeItem dark={theme.theme === "dark"} toggle={theme.toggle} />
         <ExitItem accountId={workspace?.accountId} />
       </MenuContent>
     </Menu>
@@ -146,6 +142,7 @@ function ProfileRow(props: {
     </>
   );
 }
+
 /** The way to their own children for staff who are also guardians: a full load, so no staff data goes along. */
 function ChildrenItem() {
   const { data } = useQuery({ ...hasChildren, retry: false });
@@ -158,6 +155,16 @@ function ChildrenItem() {
     )
   );
 }
+
+function ThemeItem({ dark, toggle }: { dark: boolean; toggle: () => void }) {
+  return (
+    <MenuItem onSelect={toggle}>
+      {dark ? <SunMini /> : <MoonMini />}
+      {dark ? m.shell_theme_light() : m.shell_theme_dark()}
+    </MenuItem>
+  );
+}
+
 function ExitItem({ accountId }: { accountId: string | undefined }) {
   if (!env.VITE_CLERK_PUBLISHABLE_KEY || env.VITE_API_MOCK) return null;
   return (

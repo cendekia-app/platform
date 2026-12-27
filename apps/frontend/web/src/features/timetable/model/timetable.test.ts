@@ -107,22 +107,23 @@ describe("a class's week", () => {
   });
 });
 
+const lesson = (day: string, staffId: string, written = false): JournalLesson => ({
+  day,
+  firstHour: 1,
+  lastHour: 1,
+  teachingId: `t-${staffId}`,
+  classGroupId: "a",
+  classGroupName: "4A",
+  subjectName: "Matematika",
+  staffId,
+  staffName: staffId,
+  planned: true,
+  ...(written
+    ? { entry: { lastHour: 1, outcome: "taught", topic: "Pecahan", note: "", version: 1 } }
+    : {}),
+});
+
 describe("journals", () => {
-  const lesson = (day: string, staffId: string, written = false): JournalLesson => ({
-    day,
-    firstHour: 1,
-    lastHour: 1,
-    teachingId: `t-${staffId}`,
-    classGroupId: "a",
-    classGroupName: "4A",
-    subjectName: "Matematika",
-    staffId,
-    staffName: staffId,
-    planned: true,
-    ...(written
-      ? { entry: { lastHour: 1, outcome: "taught", topic: "Pecahan", note: "", version: 1 } }
-      : {}),
-  });
   const items = [
     lesson("2027-02-08", "ana", true),
     lesson("2027-02-09", "ana"),

@@ -41,9 +41,9 @@ export function AnswerTable({ items, pupils, answers, editable }: EntryProps) {
     if (across && !whole && !(from === to && from === (across > 0 ? value.length : 0))) return;
     event.preventDefault();
     // Absent pupils have no cells: go past them.
-    for (let r = row + down; down && r >= 0 && r < pupils.length; r += down)
-      if (focus(r, column)) return;
     if (across) focus(row, column + across);
+    else
+      for (let r = row + down; r >= 0 && r < pupils.length; r += down) if (focus(r, column)) return;
   }
   return (
     <>

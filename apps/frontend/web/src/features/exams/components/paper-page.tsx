@@ -104,30 +104,14 @@ function Exam({ unit, paper, lessons, can, onClass, onBack }: Props & { paper: E
         }
       />
       <Block className="flex flex-col gap-3">
-        {final && (
-          <Segmented
-            className="self-start"
-            label={m.exm_views()}
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "questions", label: m.exm_view_questions() },
-              { value: "classes", label: m.exm_view_classes() },
-              { value: "analysis", label: m.exm_view_analysis() },
-            ]}
-          />
-        )}
-        {view === "questions" && (
-          <PaperItems paper={paper} draft={draft} editable={owner && !final} onAdd={ask} />
-        )}
-        {view === "classes" && (
-          <ClassList
-            paper={paper}
-            onOpen={onClass}
-            onGive={gives ? () => ask("class") : undefined}
-          />
-        )}
-        {view === "analysis" && <AnalysisView unit={unit} paper={paper} />}
+        {final && <Views value={view} onChange={setView} />}
+        <Shown
+          {...{ unit, paper, draft, view }}
+          editable={owner && !final}
+          onAdd={ask}
+          onOpen={onClass}
+          onGive={gives ? () => ask("class") : undefined}
+        />
       </Block>
       {main && <ActionDock>{main}</ActionDock>}
       <Asked
@@ -141,6 +125,47 @@ function Exam({ unit, paper, lessons, can, onClass, onBack }: Props & { paper: E
       />
     </Page>
   );
+}
+
+function Views({ value, onChange }: { value: View; onChange: (view: View) => void }) {
+  return (
+    <Segmented
+      className="self-start"
+      label={m.exm_views()}
+      value={value}
+      onChange={onChange}
+      options={[
+        { value: "questions", label: m.exm_view_questions() },
+        { value: "classes", label: m.exm_view_classes() },
+        { value: "analysis", label: m.exm_view_analysis() },
+      ]}
+    />
+  );
+}
+
+function Shown({
+  unit,
+  paper,
+  draft,
+  view,
+  editable,
+  onAdd,
+  onOpen,
+  onGive,
+}: {
+  unit: string;
+  paper: ExamPaper;
+  draft: ReturnType<typeof usePaper>;
+  view: View;
+  editable: boolean;
+  onAdd: (adding: Adding) => void;
+  onOpen: (sitting: string) => void;
+  onGive: (() => void) | undefined;
+}) {
+  if (view === "questions")
+    return <PaperItems paper={paper} draft={draft} editable={editable} onAdd={onAdd} />;
+  if (view === "classes") return <ClassList paper={paper} onOpen={onOpen} onGive={onGive} />;
+  return <AnalysisView unit={unit} paper={paper} />;
 }
 
 /** The step in the title bar. Choosing questions waits in the list, answers wait behind each class. */

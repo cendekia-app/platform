@@ -1,4 +1,4 @@
-import type { DuePayout, Payout, PayoutBatch } from "@cendekia/api-client/finance";
+import type { DuePayout, DuePayoutPage, Payout, PayoutBatch } from "@cendekia/api-client/finance";
 import { formatDateTime, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -8,7 +8,13 @@ import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Select } from "@cendekia/ui/components/select";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { HandCoinsIcon } from "@phosphor-icons/react";
-import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
+} from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 
 import { errorMessage } from "~/api/errors";
@@ -55,13 +61,11 @@ export function DeskCard({
     getNextPageParam: (page) => page.nextCursor,
     placeholderData: keepPreviousData,
   });
-  const first = due.data?.pages[0];
   // The list drops a line once it is paid; the sheet keeps the last one it saw to show the result.
   const current =
     opened &&
     (due.data?.pages.flatMap((page) => page.items).find((row) => lineOf(row) === lineOf(opened)) ??
       opened);
-  const filtered = q !== "" || group !== everyone;
   const classes = new Map(
     batches
       .filter((batch) => batch.status === "open")
@@ -107,32 +111,7 @@ export function DeskCard({
       {view === "paid" ? (
         <Paid unit={unit} />
       ) : (
-        <>
-          <ListState
-            query={due}
-            explain={errorMessage}
-            empty={
-              first?.items.length === 0 ? (
-                <EmptyState
-                  icon={<HandCoinsIcon />}
-                  title={filtered ? m.payout_due_none() : m.payout_due_empty()}
-                  description={filtered ? undefined : m.payout_due_empty_hint()}
-                />
-              ) : undefined
-            }
-          >
-            {({ pages }) => <Due rows={pages.flatMap((page) => page.items)} onOpen={open} />}
-          </ListState>
-          {due.hasNextPage && <More query={due} />}
-          {first && first.totalCount > 0 && (
-            <CardFooter className="justify-between">
-              <span>{m.payout_due_count({ count: formatNumber(first.totalCount) })}</span>
-              <span className="text-foreground">
-                <Money value={first.totalAmount} />
-              </span>
-            </CardFooter>
-          )}
-        </>
+        <DueList query={due} filtered={q !== "" || group !== everyone} onOpen={open} />
       )}
       {current && (
         <PaySheet
@@ -151,6 +130,46 @@ export function DeskCard({
         />
       )}
     </Card>
+  );
+}
+
+function DueList({
+  query,
+  filtered,
+  onOpen,
+}: {
+  query: UseInfiniteQueryResult<InfiniteData<DuePayoutPage>>;
+  filtered: boolean;
+  onOpen: (row: DuePayout) => void;
+}) {
+  const first = query.data?.pages[0];
+  return (
+    <>
+      <ListState
+        query={query}
+        explain={errorMessage}
+        empty={
+          first?.items.length === 0 ? (
+            <EmptyState
+              icon={<HandCoinsIcon />}
+              title={filtered ? m.payout_due_none() : m.payout_due_empty()}
+              description={filtered ? undefined : m.payout_due_empty_hint()}
+            />
+          ) : undefined
+        }
+      >
+        {({ pages }) => <Due rows={pages.flatMap((page) => page.items)} onOpen={onOpen} />}
+      </ListState>
+      {query.hasNextPage && <More query={query} />}
+      {first && first.totalCount > 0 && (
+        <CardFooter className="justify-between">
+          <span>{m.payout_due_count({ count: formatNumber(first.totalCount) })}</span>
+          <span className="text-foreground">
+            <Money value={first.totalAmount} />
+          </span>
+        </CardFooter>
+      )}
+    </>
   );
 }
 

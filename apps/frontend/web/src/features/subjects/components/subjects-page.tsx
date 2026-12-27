@@ -12,7 +12,7 @@ import { Tag } from "@cendekia/ui/components/tag";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { BookOpenIcon, ListPlusIcon, PlusIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
@@ -109,23 +109,7 @@ function SubjectList({ unit, can }: { unit: string; can: Access }) {
           <ListState
             query={query}
             explain={errorMessage}
-            empty={
-              none ? (
-                <EmptyState
-                  icon={<BookOpenIcon />}
-                  title={m.sub_empty()}
-                  description={can.create ? m.sub_empty_hint() : undefined}
-                  action={
-                    can.create ? (
-                      <div className="flex flex-wrap justify-center gap-2">
-                        {fill}
-                        {add}
-                      </div>
-                    ) : undefined
-                  }
-                />
-              ) : undefined
-            }
+            empty={none ? <NoSubjects create={can.create} fill={fill} add={add} /> : undefined}
           >
             {(all) => (
               <DataList
@@ -134,7 +118,7 @@ function SubjectList({ unit, can }: { unit: string; can: Access }) {
                 rows={matching(all, term).map((row) => ({
                   key: row.id,
                   cells: cells(row),
-                  ...(can.update ? { onClick: () => edit(row) } : {}),
+                  onClick: can.update ? () => edit(row) : undefined,
                 }))}
               />
             )}
@@ -143,22 +127,57 @@ function SubjectList({ unit, can }: { unit: string; can: Access }) {
       </Block>
       {add && rows.length > 0 && <ActionDock>{add}</ActionDock>}
       {editing && (
-        <SubjectSheet
-          unit={unit}
-          subject={editing === "new" ? undefined : editing}
-          position={nextPosition(rows)}
-          onSaved={() => {
-            toast.success(editing === "new" ? m.sub_added() : m.sub_saved());
-            edit(undefined);
-            void client.invalidateQueries({ queryKey: keys.subjects(unit) });
-          }}
-          onClose={() => {
-            edit(undefined);
-            void client.invalidateQueries({ queryKey: keys.subjects(unit) });
-          }}
-        />
+        <Editor unit={unit} editing={editing} rows={rows} close={() => edit(undefined)} />
       )}
     </Page>
+  );
+}
+
+function NoSubjects({ create, fill, add }: { create: boolean; fill: ReactNode; add: ReactNode }) {
+  return (
+    <EmptyState
+      icon={<BookOpenIcon />}
+      title={m.sub_empty()}
+      description={create ? m.sub_empty_hint() : undefined}
+      action={
+        create ? (
+          <div className="flex flex-wrap justify-center gap-2">
+            {fill}
+            {add}
+          </div>
+        ) : undefined
+      }
+    />
+  );
+}
+
+function Editor({
+  unit,
+  editing,
+  rows,
+  close,
+}: {
+  unit: string;
+  editing: "new" | Subject;
+  rows: Subject[];
+  close: () => void;
+}) {
+  const client = useQueryClient();
+  const leave = () => {
+    close();
+    void client.invalidateQueries({ queryKey: keys.subjects(unit) });
+  };
+  return (
+    <SubjectSheet
+      unit={unit}
+      subject={editing === "new" ? undefined : editing}
+      position={nextPosition(rows)}
+      onSaved={() => {
+        toast.success(editing === "new" ? m.sub_added() : m.sub_saved());
+        leave();
+      }}
+      onClose={leave}
+    />
   );
 }
 
