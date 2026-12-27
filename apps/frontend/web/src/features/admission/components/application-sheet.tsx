@@ -30,6 +30,8 @@ import { applicationForm, relationships, text } from "../model/form";
 import { day, documents, movesOf, pastState, stateOf, type Access } from "../model/intake";
 import { ApplicationFields } from "./application-fields";
 
+type Asking = "edit" | "withdraw" | "decline";
+
 type Props = {
   unit: string;
   wave: Intake;
@@ -48,7 +50,7 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
     queryFn: () => admissionApi.application(unit, id),
     gcTime: 0,
   });
-  const [asking, ask] = useState<"edit" | "withdraw" | "decline">();
+  const [asking, ask] = useState<Asking>();
   const saved = (message: string) => (next: Application) => {
     ask(undefined);
     toast.success(message);
@@ -78,7 +80,6 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
         onClose={back}
       />
     );
-  const moves = row && movesOf(row, can);
   return (
     <Sheet open onOpenChange={(visible) => !visible && !accept.busy && onClose()}>
       <SheetContent width="lg" aria-describedby={undefined}>
@@ -93,37 +94,53 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
           </ListState>
           <Failure text={accept.failure} />
         </SheetBody>
-        {row && moves && (moves.edit || moves.accept || moves.withdraw || moves.decline) && (
-          <SheetFooter>
-            {moves.withdraw && (
-              <Button variant="danger" disabled={accept.busy} onClick={() => ask("withdraw")}>
-                {m.adm_withdraw()}
-              </Button>
-            )}
-            {moves.decline && (
-              <Button variant="danger" onClick={() => ask("decline")}>
-                {m.adm_decline()}
-              </Button>
-            )}
-            {moves.edit && (
-              <Button className="sm:ml-auto" variant="primary" onClick={() => ask("edit")}>
-                {m.adm_edit()}
-              </Button>
-            )}
-            {moves.accept && (
-              <Button
-                className="sm:ml-auto"
-                variant="primary"
-                loading={accept.busy}
-                onClick={() => accept.run(row)}
-              >
-                {m.adm_accept()}
-              </Button>
-            )}
-          </SheetFooter>
-        )}
+        {row && <Moves row={row} can={can} accept={accept} ask={ask} />}
       </SheetContent>
     </Sheet>
+  );
+}
+
+function Moves({
+  row,
+  can,
+  accept,
+  ask,
+}: {
+  row: Application;
+  can: Access;
+  accept: { busy: boolean; run: (row: Application) => void };
+  ask: (move: Asking) => void;
+}) {
+  const moves = movesOf(row, can);
+  if (!Object.values(moves).some(Boolean)) return null;
+  return (
+    <SheetFooter>
+      {moves.withdraw && (
+        <Button variant="danger" disabled={accept.busy} onClick={() => ask("withdraw")}>
+          {m.adm_withdraw()}
+        </Button>
+      )}
+      {moves.decline && (
+        <Button variant="danger" onClick={() => ask("decline")}>
+          {m.adm_decline()}
+        </Button>
+      )}
+      {moves.edit && (
+        <Button className="sm:ml-auto" variant="primary" onClick={() => ask("edit")}>
+          {m.adm_edit()}
+        </Button>
+      )}
+      {moves.accept && (
+        <Button
+          className="sm:ml-auto"
+          variant="primary"
+          loading={accept.busy}
+          onClick={() => accept.run(row)}
+        >
+          {m.adm_accept()}
+        </Button>
+      )}
+    </SheetFooter>
   );
 }
 

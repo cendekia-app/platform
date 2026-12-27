@@ -28,7 +28,6 @@ export function SubjectSheet({
   onSaved: (saved: Subject) => void;
   onClose: () => void;
 }) {
-  const inUse = useId();
   const [reporting, report] = useState<SubjectReporting>(subject?.reporting ?? "score");
   const [active, activate] = useState(!subject?.archived);
   return (
@@ -116,23 +115,29 @@ export function SubjectSheet({
             </ChoiceGroup>
           </Field>
           {subject && (
-            <div className="flex items-start justify-between gap-4 border-t pt-5 text-sm">
-              <label htmlFor={inUse} className="min-w-0">
-                <span className="block font-medium">{m.sub_archive()}</span>
-                <span className="block text-muted-foreground">{m.sub_archive_hint()}</span>
-              </label>
-              <Switch
-                id={inUse}
-                checked={active}
-                onCheckedChange={(on) => {
-                  changed();
-                  activate(on);
-                }}
-              />
-            </div>
+            <InUse
+              active={active}
+              onChange={(on) => {
+                changed();
+                activate(on);
+              }}
+            />
           )}
         </>
       )}
     </FormSheet>
+  );
+}
+
+function InUse({ active, onChange }: { active: boolean; onChange: (on: boolean) => void }) {
+  const inUse = useId();
+  return (
+    <div className="flex items-start justify-between gap-4 border-t pt-5 text-sm">
+      <label htmlFor={inUse} className="min-w-0">
+        <span className="block font-medium">{m.sub_archive()}</span>
+        <span className="block text-muted-foreground">{m.sub_archive_hint()}</span>
+      </label>
+      <Switch id={inUse} checked={active} onCheckedChange={onChange} />
+    </div>
   );
 }

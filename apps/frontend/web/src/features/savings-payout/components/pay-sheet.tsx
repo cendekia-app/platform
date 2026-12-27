@@ -1,4 +1,4 @@
-import type { DuePayout, Payout } from "@cendekia/api-client/finance";
+import type { CustodyAccount, DuePayout, Payout } from "@cendekia/api-client/finance";
 import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
@@ -17,7 +17,7 @@ import {
 } from "@cendekia/ui/components/sheet";
 import { Tag } from "@cendekia/ui/components/tag";
 import { PrinterIcon, ShieldCheckIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 
 import { errorMessage } from "~/api/errors";
@@ -67,50 +67,13 @@ export function PaySheet({
             {payment ? (
               <Result unit={unit} payment={payment} who={who} onClose={onClose} />
             ) : (
-              <div className="@container flex flex-col gap-4">
-                <DetailHeader
-                  visual={<Avatar name={due.studentName ?? "-"} size="lg" aria-hidden />}
-                  title={due.studentName ?? "-"}
-                  facts={due.className && <Tag>{due.className}</Tag>}
-                  figure={<Money value={due.amount} size="lg" />}
-                  figureLabel={m.payout_whole_balance()}
-                />
-                {due.blocked && <Notice tone="warning" title={blocks[due.blocked].full()} />}
-                <Facts
-                  items={[
-                    { label: m.payout_col_reason(), value: reasons[due.reason]() },
-                    ...(due.leftOn
-                      ? [
-                          {
-                            label: m.payout_left_on(),
-                            value: formatDate(new Date(due.leftOn)),
-                          },
-                        ]
-                      : []),
-                    ...(sources.data?.length === 1 && source
-                      ? [{ label: m.payout_source(), value: source.label }]
-                      : []),
-                  ]}
-                />
-                {payable && (sources.data?.length ?? 0) > 1 && source && (
-                  <Field label={m.payout_source()}>
-                    <Select
-                      value={source.id}
-                      onValueChange={choose}
-                      options={sources.data!.map(({ id, label }) => ({ value: id, label }))}
-                    />
-                  </Field>
-                )}
-                <Failure
-                  text={
-                    sources.isError
-                      ? errorMessage(sources.error)
-                      : sources.data?.length === 0
-                        ? m.payout_no_source()
-                        : undefined
-                  }
-                />
-              </div>
+              <Handover
+                due={due}
+                payable={payable}
+                sources={sources}
+                source={source}
+                choose={choose}
+              />
             )}
           </SheetBody>
           {payable && !payment && (
@@ -148,6 +111,70 @@ export function PaySheet({
         />
       )}
     </>
+  );
+}
+
+/** What is handed over and from which cash, before the guardian confirms. */
+function Handover({
+  due,
+  payable,
+  sources,
+  source,
+  choose,
+}: {
+  due: DuePayout;
+  payable: boolean;
+  sources: UseQueryResult<CustodyAccount[]>;
+  source: CustodyAccount | undefined;
+  choose: (id: string) => void;
+}) {
+  const options = sources.data ?? [];
+  const name = due.studentName ?? "-";
+  return (
+    <div className="@container flex flex-col gap-4">
+      <DetailHeader
+        visual={<Avatar name={name} size="lg" aria-hidden />}
+        title={name}
+        facts={due.className && <Tag>{due.className}</Tag>}
+        figure={<Money value={due.amount} size="lg" />}
+        figureLabel={m.payout_whole_balance()}
+      />
+      {due.blocked && <Notice tone="warning" title={blocks[due.blocked].full()} />}
+      <Facts
+        items={[
+          { label: m.payout_col_reason(), value: reasons[due.reason]() },
+          ...(due.leftOn
+            ? [
+                {
+                  label: m.payout_left_on(),
+                  value: formatDate(new Date(due.leftOn)),
+                },
+              ]
+            : []),
+          ...(options.length === 1 && source
+            ? [{ label: m.payout_source(), value: source.label }]
+            : []),
+        ]}
+      />
+      {payable && options.length > 1 && source && (
+        <Field label={m.payout_source()}>
+          <Select
+            value={source.id}
+            onValueChange={choose}
+            options={options.map(({ id, label }) => ({ value: id, label }))}
+          />
+        </Field>
+      )}
+      <Failure
+        text={
+          sources.isError
+            ? errorMessage(sources.error)
+            : sources.data?.length === 0
+              ? m.payout_no_source()
+              : undefined
+        }
+      />
+    </div>
   );
 }
 
