@@ -38,7 +38,7 @@ export function ChildPage({ child }: { child: MyChild }) {
         </>
       )}
       <ChildReportCards child={child.id} />
-      <ChildAnnouncements child={child.id} />
+      <ChildAnnouncements child={child.id} recordOpening={!child.self} />
     </div>
   );
 }
