@@ -132,6 +132,10 @@ export type Imported = {
   columns?: number;
 };
 
+/** An answer for a pupil who was marked absent says they were there. */
+const present = (drafts: Drafts, pupil: ExamPupil) =>
+  isAbsent(pupil, drafts[pupil.studentId]) ? markAbsent(drafts, pupil, false) : drafts;
+
 export function readTable(
   text: string,
   items: readonly ExamItem[],
@@ -146,19 +150,20 @@ export function readTable(
   if (!table || !columns.length) return out;
   out.columns = columns.length;
   for (const { nis, cells } of table.rows) {
+    // A pupil can be without NIS too, so an empty cell names nobody.
+    if (!nis) continue;
     const pupil = pupils.find((one) => one.nis === nis);
     if (!pupil) {
       out.unknown.push(nis);
       continue;
     }
     out.pupils += 1;
-    if (pupil.absent) out.drafts = markAbsent(out.drafts, pupil, false);
     for (const { item, at } of columns) {
       const typed = cells[at] ?? "";
       if (!typed) continue;
       const value = readAnswer(item, typed);
       if (value === undefined) out.invalid += 1;
-      else out.drafts = typeCell(out.drafts, pupil, item, value);
+      else out.drafts = typeCell(present(out.drafts, pupil), pupil, item, value);
     }
   }
   return out;

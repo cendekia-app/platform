@@ -57,7 +57,8 @@ failed the class, and sends the marks to the grade book without copying a number
 - FR-009: When answers exist, exam shall show per question how many were right, how well it separates strong from weak
   pupils, and how often each option was chosen, for one class or all classes the caller may read.
 - FR-010: When a teacher sends the results of a class, exam shall refuse while a pupil is incomplete, and grading shall add
-  one assessment to the grade book or update the one it added before. A remedial score stays.
+  one assessment to the grade book or update the scores of the one it added before. Its name, kind and weight as they
+  stand in the grade book stay, and so does a remedial score.
 - FR-011: When any of these writes succeeds, exam shall audit it in the same transaction without questions, names, answers
   or marks. Opening the answers of a class shall be recorded as a sensitive read.
 

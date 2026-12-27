@@ -291,7 +291,7 @@ func (s *Service) Send(ctx context.Context, id value.ID, version int32, kind str
 	case !sheet.Scored:
 		return sheet, 0, d.ErrUnscored
 	}
-	m := Marks{Source: id, Teaching: sheet.Teaching, Semester: sheet.Semester, Title: sheet.Title, Topic: sheet.Topic, Kind: kind, Weight: weight, Scores: map[value.ID]int32{}}
+	m := Marks{Source: id, Teaching: sheet.Teaching, Semester: sheet.Semester, Title: sheet.Title, Topic: sheet.Topic, Kind: kind, Weight: weight, Scores: map[value.ID]int32{}, Named: true}
 	open := 0
 	for _, r := range sheet.Rows {
 		if !r.Done {
