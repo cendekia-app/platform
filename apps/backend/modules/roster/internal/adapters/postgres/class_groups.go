@@ -290,3 +290,12 @@ func replayGroup(ctx context.Context, q *Queries, key string, hash []byte, g *do
 	}
 	return true, nil
 }
+
+// LockDailyRoster shares the mutation guard with group, placement and semester writers.
+func LockDailyRoster(ctx context.Context, tx pgx.Tx) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || !scope.Write {
+		return tenancy.ErrForbidden
+	}
+	return lockGroups(ctx, New(tx), scope.Unit)
+}

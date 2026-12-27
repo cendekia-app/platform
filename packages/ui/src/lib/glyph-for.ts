@@ -13,6 +13,7 @@ import {
   CubeIcon,
   DocumentTextIcon,
   FingerPrintIcon,
+  HeartIcon,
   IdentificationIcon,
   LinkIcon,
   PencilSquareIcon,
@@ -21,6 +22,7 @@ import {
   ShieldCheckIcon,
   TrophyIcon,
   UserGroupIcon,
+  UserMinusIcon,
 } from "@heroicons/react/24/outline";
 import type { ComponentType, SVGProps } from "react";
 
@@ -28,13 +30,16 @@ type Glyph = ComponentType<SVGProps<SVGSVGElement>>;
 
 /** First match wins, so the more specific subjects sit above the general ones. */
 const RULES: [RegExp, Glyph][] = [
+  [/privasi|persetujuan|insiden/, ShieldCheckIcon],
   [/riwayat|mutasi|log\b|aktivitas|jejak|terakhir/, ClockIcon],
   [/alur|langkah|tahap|proses|sinkron/, ArrowPathIcon],
   [/pengaturan|atur|aturan|batas|izin akses|peran/, AdjustmentsHorizontalIcon],
   [/catatan|keterangan|deskripsi|ringkasan/, PencilSquareIcon],
   [/integrasi|koneksi|tautan|terhubung/, LinkIcon],
   [/prestasi|juara|lomba/, TrophyIcon],
-  [/hadir|alpa|izin|sakit|terlambat|presensi|absen/, FingerPrintIcon],
+  [/alpa/, UserMinusIcon],
+  [/sakit/, HeartIcon],
+  [/hadir|izin|terlambat|presensi|absen/, FingerPrintIcon],
   [/soal|ujian|token|tka|cbt|kuis/, ClipboardDocumentListIcon],
   [/nilai|rapor|tuntas|kktp|skor|remedial|capaian|sumatif/, AcademicCapIcon],
   [

@@ -1,13 +1,42 @@
 # 0022. Attendance
 
-Status: Draft
+Status: Adopted for build under Fariz's delegation, 2026-12-23; awaiting his review
 Owner: Fariz
 Lane: 3
 Release: v0.4.0
 Epics: EP-28
 Modules: attendance, roster, people, access, entitlement, setting, audit, privacy, notify, org, document
 Depends on: 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0010, 0015
-Updated: 2026-12-05
+Updated: 2026-12-23
+
+## Daily build boundary
+
+This section governs the first release candidate. The extended requirements and schemas below describe subsequent
+work wherever they go beyond this boundary. Keep the attendance entitlement and `attendance.daily_register` off
+until the school confirms its calendar and the access and offline checks pass.
+
+- Deliver daily class selection, preview (including the accepted revision), submission, in-window correction with
+  a reason code, and a principal's class recap. The class picker reads `GET /classes` with `attendance.register.read`.
+  Preview and submission follow the named operations below. The recap reads `GET /monthly-reports` for a class
+  and a bounded month. Show expected, recorded, missing and stale coverage. Late counts only with presence.
+- Homeroom teachers need the same class assignment today and on the recorded day. Principals may inspect and
+  correct within their own school. No other role sees pupil marks or this recap. Recheck before replay.
+- On a 360 px phone allow an explicit fill of unmarked rows, one-tap exceptions and a totals check. Measure 40
+  pupils in under one minute including a network interruption after preview. Keep the draft in the open tab only.
+  Warn before leaving. Do not persist a roster or a mark on disk. Retain one immutable command while disconnected,
+  retry it on reconnection and show success only after acknowledgement. Conflicts require a refreshed comparison.
+  Persistent encrypted recovery after closing a tab is deferred.
+- The class list says whether the day is a school day and shows the totals of each submitted class, so a principal
+  sees at a glance which classes are still open. A closed or unconfirmed day is said plainly before a class opens.
+- The calendar (confirmation, school week, holidays, correction window) lives with the school's other policies in 0010.
+  Each change needs a second person: the operator proposes and the principal approves.
+- A homeroom teacher may make the first entry until the Nth school day after the recorded day. After that only the
+  principal may, and the audit entry carries `late_entry`. A correction closes on the deadline stored at first entry.
+- A register whose class or calendar later changes is held. It counts as held in the recap, never as absence, and
+  cannot be edited until review exists.
+- Refuse late corrections until independent review exists. Never alter an accepted revision in place. Defer lesson
+  registers, grading, exports, foundation aggregates and parent communication. A parent receives no notice or
+  inference about a child's attendance. Collect no face, location, medical notes or free-text explanation.
 
 ## Objective
 
@@ -44,7 +73,7 @@ A _wali kelas_ (homeroom teacher) records daily attendance for a whole class on 
 
 ### User experience
 
-- UX-001: When marking, the system shall initially show `Belum diisi`, offer deliberate `Tandai semua hadir`, label every choice, disable late for absences, and show unresolved rows and totals before `Kirim absensi`.
+- UX-001: When marking, the system shall initially show `Belum diisi`, offer deliberate `Tandai sisanya hadir`, label every choice, disable late for absences, and show unresolved rows and totals before `Kirim presensi`.
 - UX-002: While queuing or syncing, the system shall distinguish `Draf di perangkat`, `Menunggu koneksi`, `Terkirim` and `Periksa perubahan`. Conflicts shall show saved and pending selections side by side. The commit time appears after server acknowledgement.
 - UX-003: When previewing a report or export, the system shall show unit, covered dates, scope, as-of day, withheld/missing counts and source version. The workbook for manually entering e-Rapor counts shall be labelled `Salin rekap ke e-Rapor`.
 - UX-004: When an absence notice is delivered, the system shall use neutral Indonesian and an authenticated destination. It shall omit the pupil's name, class, illness and absence category from email, push and lock-screen copy.
@@ -770,16 +799,16 @@ Write headers use AttendanceKey and AttendanceIfMatch. Scoped GETs have no reque
 
 | Code                             | Status | Title (shown to users)                  | When                                                                                                              |
 | -------------------------------- | ------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `attendance-source-unavailable`  | 503    | Data absensi belum bisa diperiksa       | Roster, policy, audit or report evidence is temporarily inaccessible.                                             |
+| `attendance-source-unavailable`  | 503    | Data presensi belum bisa diperiksa      | Roster, policy, audit or report evidence is temporarily inaccessible.                                             |
 | `attendance-semester-missing`    | 422    | Semester belum tersedia                 | No effective semester or a requested semester/class pair is invalid in scope.                                     |
-| `attendance-lesson-disabled`     | 403    | Absensi pelajaran belum tersedia        | Lesson flag, opt-in or timetable dependency is unavailable.                                                       |
+| `attendance-lesson-disabled`     | 403    | Presensi pelajaran belum tersedia       | Lesson flag, opt-in or timetable dependency is unavailable.                                                       |
 | `attendance-day-closed`          | 422    | Tanggal ini bukan hari masuk            | Future or non-working school day.                                                                                 |
-| `attendance-basis-conflict`      | 409    | Data kelas atau kalender berubah        | Preview digest no longer matches, or a daily pupil claim conflicts with another accepted class.                   |
-| `attendance-register-exists`     | 409    | Absensi kelas sudah tercatat            | Natural key matches a register previously accepted by a different command.                                        |
-| `attendance-roster-mismatch`     | 422    | Daftar siswa perlu diperiksa            | Missing, duplicate or ineligible mark, or empty roster.                                                           |
-| `attendance-class-limit`         | 422    | Jumlah siswa melebihi batas             | In-scope class has more than 200 eligible students.                                                               |
+| `attendance-basis-conflict`      | 409    | Data rombel atau kalender berubah       | Preview digest no longer matches, or a daily pupil claim conflicts with another accepted class.                   |
+| `attendance-register-exists`     | 409    | Presensi rombel sudah tercatat          | Natural key matches a register previously accepted by a different command.                                        |
+| `attendance-roster-mismatch`     | 422    | Daftar murid perlu diperiksa            | Missing, duplicate or ineligible mark, or empty roster.                                                           |
+| `attendance-class-limit`         | 422    | Jumlah murid melebihi batas             | In-scope class has more than 200 eligible students.                                                               |
 | `attendance-correction-window`   | 409    | Masa pengisian atau koreksi sudah lewat | The routine entry or amendment deadline passed. A principal may record a late first entry with an audited reason. |
-| `attendance-exception-open`      | 409    | Absensi perlu ditinjau                  | Held register requires principal review.                                                                          |
+| `attendance-exception-open`      | 409    | Presensi perlu ditinjau                 | Held register requires principal review.                                                                          |
 | `attendance-request-pending`     | 409    | Masih ada pengajuan koreksi             | One request for the register is already pending.                                                                  |
 | `attendance-request-decided`     | 409    | Pengajuan sudah diproses                | Request terminal or superseded.                                                                                   |
 | `attendance-maker-checker`       | 422    | Pengajuan perlu ditinjau petugas lain   | Maker and reviewer identify the same person.                                                                      |
@@ -985,7 +1014,7 @@ Use the approved retention schedule and legal holds for histories and audit. Pur
 
 ### Calendar and permissions
 
-Attendance uses 0010's effective `finance.school_week` as the shared school-week starting value solely if the unit confirms the same school week. Register a principal-confirmed boolean key `attendance.calendar_confirmed` (default false), `attendance.school_week` (weekdays 1–7, distinct) for the unit's own effective calendar, and require principal confirmation before initial release. Register `attendance.holidays` (dates, sorted unique, up to 366), `attendance.correction_school_days` (integer 1–10, default 3) and `attendance.lesson_enabled` (boolean, default false). An agreed baseline takes the unit's chosen working week and published days off; school holidays and local closures override weekdays. Calendar writers require effective dates and audit through 0010. This feature uses the upstream `Policy` method with the correct output type. A missing confirmed policy blocks starting registers. Routine correction closes at the start of the day after the Nth subsequent school-working day, Asia/Jakarta. Persist the deadline at first acceptance. Calendar facts later changed may open a hold; they never extend a stored deadline implicitly.
+Attendance uses 0010's effective `finance.school_week` as the shared school-week starting value solely if the unit confirms the same school week. Register a principal-confirmed boolean key `attendance.calendar_confirmed` (default false), `attendance.school_week` (weekdays 1–7, distinct) for the unit's own effective calendar, and require principal confirmation before initial release. Register `attendance.holidays` (dates, sorted unique, up to 50 per effective policy as required by 0010. Schedule a new effective list for later dates), `attendance.correction_school_days` (integer 1–10, default 3) and `attendance.lesson_enabled` (boolean, default false). An agreed baseline takes the unit's chosen working week and published days off; school holidays and local closures override weekdays. Calendar writers require effective dates and audit through 0010. This feature uses the upstream `Policy` method with the correct output type. A missing confirmed policy blocks starting registers. Routine correction closes at the start of the day after the Nth subsequent school-working day, Asia/Jakarta. Persist the deadline at first acceptance. Calendar facts later changed may open a hold; they never extend a stored deadline implicitly.
 
 For every write, resolve membership and scope before reading existing IDs. Recheck current-day and historical authority for the class under the locked facts. First creation is eligible for an authorised working day; a very late first entry after the correction window is principal-only and produces audited late-entry evidence. The principal must provide lateEntryReason after the deadline. Routine first entry rejects that field. Teacher preview reports the threshold even for a missing register. The lesson path additionally verifies exact unit/class/date, assigned teacher or principal, slot start time and active timetable binding. Slot removal places the lesson register on hold. The lesson path never discloses an unassigned register via another slot.
 
@@ -1206,6 +1235,10 @@ The contract story publishes 501 stubs and shared client/interface types so web 
 - [NON-BLOCKING] Confirm unit controller retention schedules, readiness of the report recipient role and whether the proposed board suppression thresholds and publication delay fit foundation reporting. Default assumed: no widening or publication until approved.
 
 ## Changes
+
+- 2026-12-24: The daily screens say _presensi_, _rombel_ and _murid_, the words e-Rapor and the current curriculum use, and error titles follow. Late is a fifth one-tap choice stored as present with a late flag, so the row needs no second control. The day, class and view live in the URL; changing them, or the class in the header, asks before unsent marks are dropped. The four attendance settings follow maker and checker: an operator proposes, the principal approves.
+
+- 2026-12-23: Adopted the daily scope under delegation, pending review. Clarified phone entry, offline limits, audience and deferred work.
 
 - 2026-12-05: Drafted dated daily and optional per-lesson registers, offline replay, correction review, guardian alerts, monthly and semester reporting, and the e-Rapor handoff.
 

@@ -5,6 +5,7 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { Link, useRouterState } from "@tanstack/react-router";
 
 import { entryOf, navigation } from "../navigation";
+import { AccountMenu } from "./account-menu";
 
 type SidebarProps = { collapsed?: boolean; onNavigate?: () => void; className?: string };
 
@@ -59,6 +60,7 @@ export function ConsoleSidebar({ collapsed = false, onNavigate, className }: Sid
           </section>
         ))}
       </nav>
+      <AccountMenu collapsed={collapsed} />
       <p className={cn("px-5 pt-2 text-xs text-faint-foreground", collapsed && "sr-only")}>
         {m.app_version({ version: import.meta.env.VITE_APP_VERSION })}
       </p>

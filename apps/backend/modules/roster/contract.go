@@ -72,3 +72,15 @@ type ReportSpan struct {
 type ImportGrades interface {
 	ImportGradeLevels(context.Context) ([]string, error)
 }
+
+// DailyClasses returns active year groups. A non-zero staff filter requires a
+// homeroom assignment both now and on the selected date.
+type DailyClasses interface {
+	DailyGroups(context.Context, value.ID, value.ID, value.Date, value.Date) ([]DailyGroup, error)
+	LockDailyRoster(context.Context, pgx.Tx) error
+}
+
+type DailyGroup struct {
+	ID   value.ID
+	Name string
+}

@@ -7,8 +7,9 @@ import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Select } from "@cendekia/ui/components/select";
 import { type ReactNode, useId } from "react";
 
-import { denominationLabel, optionLabel, weekdayLabel } from "../model/policy-text";
+import { booleanText, denominationLabel, optionLabel, weekdayLabel } from "../model/policy-text";
 import type { Policy, PolicyValue } from "../model/settings-repository";
+import { DatesControl } from "./dates-control";
 
 type Denomination = NonNullable<PolicyValue["denominations"]>[number];
 
@@ -158,7 +159,7 @@ function AmountControl({ policy, draft, onChange, error, disabled }: ControlProp
   );
 }
 
-function BooleanControl({ draft, onChange, error, disabled }: ControlProps) {
+function BooleanControl({ policy, draft, onChange, error, disabled }: ControlProps) {
   return (
     <Field label={m.settings_new_value()} error={error}>
       <ChoiceGroup
@@ -166,8 +167,8 @@ function BooleanControl({ draft, onChange, error, disabled }: ControlProps) {
         disabled={disabled}
         onValueChange={(v) => onChange({ boolean: v === "true" })}
       >
-        <ChoiceItem value="true">{m.policy_yes()}</ChoiceItem>
-        <ChoiceItem value="false">{m.policy_no()}</ChoiceItem>
+        <ChoiceItem value="true">{booleanText(policy.key, true)}</ChoiceItem>
+        <ChoiceItem value="false">{booleanText(policy.key, false)}</ChoiceItem>
       </ChoiceGroup>
     </Field>
   );
@@ -245,6 +246,7 @@ const controls: Partial<Record<Policy["type"], (props: ControlProps) => ReactNod
   amount_limit: AmountControl,
   boolean: BooleanControl,
   time_of_day: TimeControl,
+  dates: DatesControl,
 };
 
 /** The control for a policy's type (spec 0010 UX-002). */

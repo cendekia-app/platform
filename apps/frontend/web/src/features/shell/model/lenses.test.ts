@@ -10,6 +10,7 @@ const feature = (route: string) => {
 };
 const accounts = feature("/savings/accounts"); // finance.account, Kelola and Pantau
 const classDeposits = feature("/finance/savings"); // finance.deposit, Kelola and Kelas
+const privacy = feature("/integration/privacy"); // privacy.notice, read by every role
 const passbook = feature("/family-savings/passbook"); // finance.passbook, Pribadi
 
 const treasurer: Access = {
@@ -43,6 +44,7 @@ const homeroom: Access = {
   permissions: [
     { key: "finance.account.read", relation: "own" },
     { key: "finance.deposit.create", relation: "own" },
+    { key: "privacy.notice.read", relation: "all" },
   ],
 };
 const guardian: Access = {
@@ -70,6 +72,12 @@ describe("lensesFor", () => {
     ["a teller deposits for any student", classDeposits, teller, ["kelola"]],
     ["a guardian reads their own child's passbook", passbook, guardian, ["pribadi"]],
     ["a lens the feature does not offer is dropped", accounts, guardian, []],
+    [
+      "a teacher reads the privacy notice, whose writes are other permissions",
+      privacy,
+      homeroom,
+      ["pantau"],
+    ],
     ["a person without the resource gets no lens", passbook, treasurer, []],
   ])("%s", (_, f, access, lenses) => {
     expect(lensesFor(f, access)).toEqual(lenses);

@@ -12,6 +12,8 @@ const baseURL = "http://127.0.0.1:4183";
 
 export default defineConfig({
   testDir: "./tests/live",
+  // LIVE_GREP=presensi runs the journeys whose title or file matches.
+  grep: process.env.LIVE_GREP ? new RegExp(process.env.LIVE_GREP) : undefined,
   testMatch: stack
     ? "*.stack.spec.ts"
     : process.env.LIVE_TEACHER

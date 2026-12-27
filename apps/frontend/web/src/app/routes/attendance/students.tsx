@@ -1,0 +1,18 @@
+import { createFileRoute } from "@tanstack/react-router";
+
+import { AttendancePage } from "~/features/attendance";
+import { useCanDecide, useReadPermission, useScopeUnit } from "~/features/shell";
+
+const route = "/attendance/students";
+
+// A principal oversees this page in Pantau and still enters a late day or a correction, so the lens does not decide.
+function AttendanceRoute() {
+  const can = {
+    submit: useCanDecide(route, "attendance.register.create"),
+    correct: useCanDecide(route, "attendance.correction.create"),
+    month: useReadPermission("attendance.monthly_report.read"),
+    policies: useReadPermission("setting.policy.propose"),
+  };
+  return <AttendancePage unit={useScopeUnit()} can={can} />;
+}
+export const Route = createFileRoute("/attendance/students")({ component: AttendanceRoute });

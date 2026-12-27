@@ -67,8 +67,32 @@ const money = (
 const free = (...args: Parameters<typeof money>): Policy => ({ ...money(...args), money: false });
 const amounts = { minAmount: 1, maxAmount: 100_000_000 };
 
+const attendance = (...args: Parameters<typeof money>): Policy => ({
+  ...money(...args),
+  module: "attendance",
+});
+
 function seed(): Policy[] {
   return [
+    attendance("attendance.calendar_confirmed", "boolean", { boolean: true }),
+    attendance(
+      "attendance.correction_school_days",
+      "integer",
+      { integer: 3 },
+      { minInteger: 1, maxInteger: 10 },
+    ),
+    attendance(
+      "attendance.holidays",
+      "dates",
+      { dates: ["2027-01-01", "2027-03-15", "2027-03-16", "2027-03-17"] },
+      { maxItems: 50 },
+    ),
+    attendance(
+      "attendance.school_week",
+      "weekdays",
+      { weekdays: [1, 2, 3, 4, 5, 6] },
+      { minItems: 1, maxItems: 7 },
+    ),
     money(
       "finance.cash_denominations",
       "denominations",

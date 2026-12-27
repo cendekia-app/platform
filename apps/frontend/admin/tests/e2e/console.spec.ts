@@ -138,3 +138,31 @@ test("a public notice is never offered as the way to tell the authority", async 
   await page.getByRole("dialog").last().getByRole("combobox", { name: "Cara kirim" }).click();
   await expect(page.getByRole("option")).toHaveText(["Email", "Surat", "Portal pemerintah"]);
 });
+
+test("a notice is published once it is confirmed, and a use of data is closed", async ({
+  page,
+}) => {
+  const sent = await serveConsole(page);
+  await page.goto(`/foundations/${id(1, 0)}?tab=privacy`);
+  await expect(page.getByRole("button", { name: /Versi 2/ })).toContainText("Berlaku");
+  await expect(page.getByRole("button", { name: /Versi 3/ })).toContainText("Terjadwal");
+  await page.getByRole("button", { name: "Terbitkan versi baru" }).click();
+  const form = page.getByRole("dialog");
+  // A new version starts from the words of the last one.
+  await expect(form.getByLabel("Isi pemberitahuan")).toHaveValue(/^Sekolah menyimpan data murid/);
+  await form.getByRole("button", { name: "Terbitkan" }).click();
+  const question = page.getByRole("alertdialog");
+  await expect(question).toContainText("tidak bisa diubah");
+  expect(sent).toHaveLength(0);
+  await question.getByRole("button", { name: "Terbitkan" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]?.postDataJSON()).toMatchObject({
+    title: "Pemberitahuan privasi untuk wali murid",
+  });
+  await expect(form).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Tutup", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Tutup" }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]?.url()).toContain(`/consent-purposes/${id(16, 0)}/deactivate`);
+});

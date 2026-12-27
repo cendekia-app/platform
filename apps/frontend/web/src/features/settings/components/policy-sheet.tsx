@@ -54,7 +54,7 @@ function Result({
             <CheckCircleIcon className="size-8 shrink-0 text-success" aria-hidden />
             <span className="text-base font-semibold">{title}</span>
           </output>
-          <PolicyDiff before={change.previousValue} after={change.value} />
+          <PolicyDiff policy={change.key} before={change.previousValue} after={change.value} />
           <p className="text-sm">{nextStep(change)}</p>
         </SheetBody>
         <SheetFooter className="flex-col-reverse sm:flex-row">

@@ -4,7 +4,8 @@ import { Badge } from "@cendekia/ui/components/badge";
 import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
-import { MoneyIcon, PercentIcon, WalletIcon } from "@phosphor-icons/react";
+import { CalendarCheckIcon, MoneyIcon, PercentIcon, WalletIcon } from "@phosphor-icons/react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState, type ReactNode } from "react";
 
 import { isClientError } from "~/api/errors";
@@ -24,14 +25,19 @@ const icons: Record<Group, ReactNode> = {
   close: <MoneyIcon aria-hidden />,
   deposit: <WalletIcon aria-hidden />,
   debit: <PercentIcon aria-hidden />,
+  attendance: <CalendarCheckIcon aria-hidden />,
 };
 
 export interface PoliciesPageProps {
   canApprove?: boolean;
   canPropose?: boolean;
+  /** Topics of flows this unit does not run yet, left out of the page. */
+  hidden?: readonly Group[];
   /** The signed-in account, to tell the person which proposals are theirs. */
   accountId?: string;
 }
+
+const topic = parseAsStringLiteral(groups.map(({ key }) => key)).withDefault("close");
 
 function Loading() {
   return (
@@ -74,6 +80,7 @@ function Failed({ error, retry }: { error: Error; retry: () => void }) {
 export function PoliciesPage({
   canApprove = false,
   canPropose = false,
+  hidden,
   accountId,
 }: PoliciesPageProps) {
   const { unit, settings, policies, changes, names, refresh } = usePolicies(
@@ -93,7 +100,8 @@ export function PoliciesPage({
       />
     );
   }
-  if (!policies.data.length) return <Notice description={m.policy_empty()} />;
+  const listed = policies.data.filter(({ key }) => !hidden?.includes(policyGroup(key)));
+  if (!listed.length) return <Notice description={m.policy_empty()} />;
   const me = accountId ?? settings.actor?.();
   return (
     <Rules
@@ -101,7 +109,7 @@ export function PoliciesPage({
       unit={unit}
       settings={settings}
       refresh={refresh}
-      policies={policies.data}
+      policies={listed}
       changes={changes.data}
       me={me}
       who={(id) => (id === me ? m.policy_you() : (names[id] ?? m.policy_someone()))}
@@ -153,7 +161,8 @@ function useDecisions(
 }
 
 function Rules({ unit, settings, refresh, policies, changes, me, who, ...can }: RulesProps) {
-  const [selected, setSelected] = useState<Group>("close");
+  // In the URL, so a screen that depends on a topic can link straight to it.
+  const [selected, setSelected] = useQueryState("topik", topic);
   const [task, setTask] = useState<SheetTask | null>(null);
   const [withdrawing, setWithdrawing] = useState<PolicyChange | null>(null);
   const { busy, failure, decide } = useDecisions(unit, settings, refresh, setTask);
@@ -205,7 +214,7 @@ function Rules({ unit, settings, refresh, policies, changes, me, who, ...can }: 
           <SettingsSplit
             label={m.policy_topic()}
             value={current.key}
-            onChange={setSelected}
+            onChange={(key) => void setSelected(key)}
             sections={sections}
           >
             <PolicyGroupCard

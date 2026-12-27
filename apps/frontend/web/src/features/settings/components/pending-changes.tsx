@@ -65,7 +65,7 @@ function Pending({
         </p>
         <p className="text-sm break-words">{m.policy_reason_line({ reason: c.reason })}</p>
       </div>
-      <PolicyDiff before={c.previousValue} after={c.value} />
+      <PolicyDiff policy={c.key} before={c.previousValue} after={c.value} />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
         <p className="text-sm text-warning-ink sm:mr-auto">{turn(actions.canApprove, mine)}</p>
         {mine && actions.canPropose && (

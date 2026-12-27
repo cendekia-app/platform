@@ -5,6 +5,7 @@ export const foundationTabs = [
   "licence",
   "credits",
   "board",
+  "privacy",
   "support",
 ] as const;
 export type FoundationTab = (typeof foundationTabs)[number];
