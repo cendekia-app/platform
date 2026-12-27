@@ -45,7 +45,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		newGroups,
 		newHTTP,
 	),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)), fx.As(new(DailyClasses)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Groups) app.Routes {
@@ -248,4 +248,30 @@ func (s *service) ImportGradeLevels(ctx context.Context) ([]string, error) {
 		names[i] = g.Name
 	}
 	return names, nil
+}
+
+func (s *service) LockDailyRoster(ctx context.Context, tx pgx.Tx) error {
+	return postgres.LockDailyRoster(ctx, tx)
+}
+
+func (s *service) DailyGroups(ctx context.Context, year, staff value.ID, day, today value.Date) ([]DailyGroup, error) {
+	state, err := s.groups.Store.Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := []DailyGroup{}
+	for _, g := range state.Groups {
+		if g.Archived || g.SchoolYearID != year {
+			continue
+		}
+		if staff != (value.ID{}) {
+			past, ok := g.Homeroom(day)
+			current, active := g.Homeroom(today)
+			if !ok || !active || *past.StaffID != staff || *current.StaffID != staff {
+				continue
+			}
+		}
+		out = append(out, DailyGroup{g.ID, g.Name})
+	}
+	return out, nil
 }

@@ -62,6 +62,9 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
       permissions: [
         { key: "org.unit.read", relation: "all" },
         { key: "org.official.read", relation: "all" },
+        { key: "attendance.register.read", relation: "all" },
+        { key: "attendance.register.create", relation: "all" },
+        { key: "attendance.correction.create", relation: "all" },
       ],
     };
   if (persona === "guardian") {
@@ -115,6 +118,13 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "roster.enrolment.read",
             "audit.sensitive_read.read",
             "audit.entry.export",
+            "attendance.monthly_report.read",
+            "privacy.consent.read",
+            "privacy.consent.record",
+            "privacy.request.read",
+            "privacy.request.create",
+            "privacy.request.update",
+            "privacy.request.refuse",
             "people.student.list",
             "people.student.reveal",
             "people.student.transfer",
@@ -297,7 +307,10 @@ export function createDemoShell(store: DemoStore): ShellRepository {
         unitId === null && data.foundation ? [{ module: "consolidation", state: "active" }] : [];
       return {
         entitlements: [...entitlementsOf(units), ...own],
-        flags: [{ key: "finance.teller_deposit", enabled: true }],
+        flags: [
+          { key: "finance.teller_deposit", enabled: true },
+          { key: "attendance.daily_register", enabled: true },
+        ],
         access: accessOf(unitId, persona),
       };
     },

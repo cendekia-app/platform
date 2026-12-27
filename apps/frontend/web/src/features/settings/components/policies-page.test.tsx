@@ -1,6 +1,7 @@
 import { ApiError } from "@cendekia/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { expect, it, vi } from "vitest";
 
 import { apiRepositories } from "~/api/repositories";
@@ -19,7 +20,9 @@ function show(settings: SettingsRepository, props: PoliciesPageProps = {}) {
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <RepositoriesProvider repositories={{ ...apiRepositories, settings }}>
-        <PoliciesPage {...props} />
+        <NuqsTestingAdapter hasMemory>
+          <PoliciesPage {...props} />
+        </NuqsTestingAdapter>
       </RepositoriesProvider>
     </QueryClientProvider>,
   );

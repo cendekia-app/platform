@@ -4,7 +4,7 @@ import { m } from "@cendekia/i18n/messages";
 import type { Policy, PolicyValue } from "./settings-repository";
 
 type Key = Policy["key"];
-export type Group = "deposit" | "debit" | "close";
+export type Group = "deposit" | "debit" | "close" | "attendance";
 
 const catalogue: Record<Key, { group: Group; label: () => string }> = {
   "finance.collection_channels": { group: "deposit", label: m.policy_collection_channels },
@@ -19,12 +19,20 @@ const catalogue: Record<Key, { group: Group; label: () => string }> = {
   "finance.day_close_time": { group: "close", label: m.policy_day_close },
   "finance.cash_denominations": { group: "close", label: m.policy_denominations },
   "finance.school_week": { group: "close", label: m.policy_school_week },
+  "attendance.calendar_confirmed": { group: "attendance", label: m.policy_attendance_confirmed },
+  "attendance.school_week": { group: "attendance", label: m.policy_attendance_week },
+  "attendance.holidays": { group: "attendance", label: m.policy_attendance_holidays },
+  "attendance.correction_school_days": {
+    group: "attendance",
+    label: m.policy_attendance_window,
+  },
 };
 
 export const groups: { key: Group; label: () => string }[] = [
   { key: "close", label: m.policy_group_close },
   { key: "deposit", label: m.policy_group_deposit },
   { key: "debit", label: m.policy_group_debit },
+  { key: "attendance", label: m.policy_group_attendance },
 ];
 
 /** A key the screen does not know yet still shows, under its own name. */
@@ -71,24 +79,61 @@ function weekdays(days: number[]) {
     : sorted.map(weekdayLabel).join(", ");
 }
 
+/** A yes or no in the words of its key. */
+export function booleanText(key: Key | undefined, value: boolean) {
+  if (key === "attendance.calendar_confirmed")
+    return value ? m.policy_confirmed() : m.policy_unconfirmed();
+  return value ? m.policy_yes() : m.policy_no();
+}
+
+/** Consecutive days read as one range, first and last day included. */
+export function dateRanges(dates: readonly string[]): { from: string; through: string }[] {
+  const ranges: { from: string; through: string }[] = [];
+  for (const day of dates.toSorted()) {
+    const last = ranges.at(-1);
+    if (last && nextDay(last.through) === day) last.through = day;
+    else ranges.push({ from: day, through: day });
+  }
+  return ranges;
+}
+const nextDay = (day: string) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/** Every day from the first to the last, both included. */
+export function daysBetween(from: string, through: string): string[] {
+  const days: string[] = [];
+  for (let day = from; day <= through; day = nextDay(day)) days.push(day);
+  return days;
+}
+export const rangeText = ({ from, through }: { from: string; through: string }) =>
+  from === through
+    ? schoolDay(from)
+    : m.policy_date_range({ from: schoolDay(from), through: schoolDay(through) });
+
 /** One line that says what a value means. */
-export function valueText(value: PolicyValue): string {
+export function valueText(value: PolicyValue, key?: Key): string {
   if (value.choices) return value.choices.map(optionLabel).join(", ");
   if (value.amount !== undefined) return formatRupiah(value.amount);
   if (value.noLimit) return m.policy_no_limit();
   if (value.timeOfDay) return clock(value.timeOfDay);
   if (value.weekdays) return weekdays(value.weekdays);
   if (value.integer !== undefined) return m.policy_days({ count: value.integer });
-  if (value.boolean !== undefined) return value.boolean ? m.policy_yes() : m.policy_no();
+  if (value.boolean !== undefined) return booleanText(key, value.boolean);
   if (value.denominations) {
     const coins = value.denominations.filter((d) => d.form === "coin").length;
     return m.policy_cash_count({ notes: value.denominations.length - coins, coins });
   }
-  if (value.dates) return value.dates.map(schoolDay).join(", ") || "-";
+  if (value.dates) {
+    const ranges = dateRanges(value.dates);
+    return ranges.length > 2
+      ? m.policy_days({ count: value.dates.length })
+      : ranges.map(rangeText).join(", ") || m.policy_no_dates();
+  }
   return value.choice ? optionLabel(value.choice) : "-";
 }
 
 /** The parts of a list value, so two values can be compared item by item. */
 export function valueItems(value: PolicyValue): string[] {
+  if (value.dates) return dateRanges(value.dates).map(rangeText);
   return value.denominations?.map(denominationLabel) ?? [];
 }

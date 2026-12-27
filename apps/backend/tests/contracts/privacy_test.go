@@ -69,6 +69,7 @@ func TestPrivacyContracts(t *testing.T) {
 		{"operator", "POST", "privacy/data-subject-requests/" + unit + "/refuse", "privacy.request.refuse", note},
 		{"console", "GET", f + "/notices", "privacy.notice.manage", ""},
 		{"console", "POST", f + "/notices", "privacy.notice.manage", noticeIn},
+		{"console", "GET", f + "/consent-purposes", "privacy.purpose.manage", ""},
 		{"console", "POST", f + "/consent-purposes", "privacy.purpose.manage", purpose},
 		{"console", "POST", "privacy/console/consent-purposes/" + unit + "/deactivate", "privacy.purpose.manage", ""},
 		{"console", "GET", "privacy/console/incidents?status=open", "privacy.incident.manage", ""},

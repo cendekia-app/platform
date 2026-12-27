@@ -2,6 +2,7 @@ import { ApiError, configureApi } from "@cendekia/api-client";
 import { formatDateTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
+import { EntryFrame } from "@cendekia/ui/components/entry-frame";
 import { SignIn, useAuth, useClerk, useUser } from "@clerk/react";
 import { useSignUp } from "@clerk/react/legacy";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,14 +17,9 @@ import { useRepositories } from "~/providers/repositories";
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-background px-4 py-10 text-foreground">
-      <section className="grid w-full max-w-md min-w-0 gap-5 rounded-2xl border border-border bg-card p-5 sm:p-8">
-        <p className="font-semibold text-primary">Cendekia</p>
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        {children}
-        <AppVersion />
-      </section>
-    </main>
+    <EntryFrame title={title} footer={<AppVersion />}>
+      {children}
+    </EntryFrame>
   );
 }
 

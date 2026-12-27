@@ -37,7 +37,7 @@ export function ChangeHistory({
             key={c.id}
             label={policyLabel(c.key)}
             sub={m.policy_history_line({
-              value: valueText(c.value),
+              value: valueText(c.value, c.key),
               date: schoolDay(c.effectiveFrom),
               name: who(c.proposedBy),
             })}

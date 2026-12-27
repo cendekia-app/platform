@@ -188,6 +188,28 @@ function answer(path: string, url: URL): unknown {
     };
   if (path.endsWith("/board-members"))
     return list([{ accountId: id(13, 0), foundationId: id(1, 0), createdAt: at(-20) }]);
+  if (path.endsWith("/notices"))
+    return list(
+      [30, -60, -300].map((days, n) => ({
+        id: id(15, n),
+        foundationId: id(1, 0),
+        version: 3 - n,
+        title: "Pemberitahuan privasi untuk wali murid",
+        body: "Sekolah menyimpan data murid untuk menyelenggarakan pendidikan.\n\nWali dapat meminta untuk melihat atau memperbaiki data anaknya di kantor tata usaha.",
+        effectiveFrom: on(days),
+        publishedAt: at(days - 7),
+      })),
+    );
+  if (path.endsWith("/consent-purposes"))
+    return list(
+      ["Foto kegiatan di brosur sekolah", "Kabar sekolah lewat email"].map((title, n) => ({
+        id: id(16, n),
+        code: `purpose_${n}`,
+        title,
+        description: "Hanya dipakai setelah wali menyetujuinya.",
+        active: n === 0,
+      })),
+    );
   if (path.endsWith("/credits/entries"))
     return list([
       { id: id(14, 0), kind: "topup", amount: 1_250_000, createdAt: at(-9), source: "bank" },

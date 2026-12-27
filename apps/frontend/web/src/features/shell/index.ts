@@ -8,6 +8,7 @@ export {
   useScopeUnit,
   useCanAct,
   useCanDecide,
+  useIsOffered,
   usePageAccess,
   useReadPermission,
 } from "./hooks/use-can-act";

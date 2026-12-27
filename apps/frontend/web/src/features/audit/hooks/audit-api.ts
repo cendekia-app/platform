@@ -1,4 +1,4 @@
-import { listMemberships, listSupportGrants } from "@cendekia/api-client/access";
+import { listSupportGrants } from "@cendekia/api-client/access";
 import {
   createAuditExport,
   getAuditChainStatus,
@@ -9,6 +9,7 @@ import {
 } from "@cendekia/api-client/audit";
 
 import { allPages } from "~/api/all-pages";
+import { memberNames } from "~/api/member-names";
 
 import type { Filter, Person } from "../model/filter";
 
@@ -57,18 +58,7 @@ export async function chainStatus(unit: string) {
 
 /** Everyone who has or had access to the unit: the log names an account, this list its owner. */
 export async function people(unit: string): Promise<Person[]> {
-  const lists = await Promise.all(
-    (["active", "revoked"] as const).map((status) =>
-      allPages(async (cursor) => {
-        const result = await listMemberships({ status, cursor, limit: 200 }, scope(unit));
-        if (result.status !== 200) throw new Error("listMemberships");
-        return result.data;
-      }),
-    ),
-  );
-  const names = new Map<string, string>();
-  for (const member of lists.flat())
-    if (member.displayName) names.set(member.accountId, member.displayName);
+  const names = await memberNames(unit);
   return [...names]
     .map(([id, name]) => ({ id, name }))
     .toSorted((a, b) => a.name.localeCompare(b.name, "id"));

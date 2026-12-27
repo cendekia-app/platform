@@ -25,7 +25,7 @@ type PolicyValue struct {
 	Amount        server.PatchValue[value.Rupiah]   `json:"amount,omitzero" format:"int64" minimum:"1" maximum:"100000000"`
 	NoLimit       server.PatchValue[bool]           `json:"noLimit,omitzero" enum:"true"`
 	TimeOfDay     server.PatchValue[string]         `json:"timeOfDay,omitzero" maxLength:"5" pattern:"^([01][0-9]|2[0-3]):[0-5][05]$" doc:"Asia/Jakarta."`
-	Dates         server.PatchValue[[]value.Date]   `json:"dates,omitzero" maxItems:"12" uniqueItems:"true" format:"date" maxLength:"10"`
+	Dates         server.PatchValue[[]value.Date]   `json:"dates,omitzero" maxItems:"50" uniqueItems:"true" format:"date" maxLength:"10"`
 	Denominations server.PatchValue[[]Denomination] `json:"denominations,omitzero" minItems:"1" maxItems:"50" uniqueItems:"true"`
 	Weekdays      server.PatchValue[[]int32]        `json:"weekdays,omitzero" minItems:"1" maxItems:"7" uniqueItems:"true" minimum:"1" maximum:"7"`
 	Integer       server.PatchValue[int32]          `json:"integer,omitzero" minimum:"1" maximum:"730"`

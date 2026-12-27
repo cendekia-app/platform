@@ -87,7 +87,8 @@ func newSavingsWorld(t *testing.T) *savingsWorld {
 	return savingsWorldOn(t, nil)
 }
 
-func savingsWorldOn(t *testing.T, d *testpg.Database) *savingsWorld {
+// savingsWorldOn also activates the named modules, before the first request caches the entitlements.
+func savingsWorldOn(t *testing.T, d *testpg.Database, also ...string) *savingsWorld {
 	t.Helper()
 	mods := make([]fx.Option, 0, len(servingModules)+3)
 	for _, m := range servingModules {
@@ -116,6 +117,10 @@ func savingsWorldOn(t *testing.T, d *testpg.Database) *savingsWorld {
 	t.Cleanup(func() { _ = seed.Stop(context.WithoutCancel(t.Context())) })
 	if err := seeder.Seed(tenancy.WithConsole(t.Context()), foundation, w.unit); err != nil {
 		t.Fatal(err)
+	}
+	for _, key := range also {
+		w.exec(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+ SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='finance'`, value.NewID(), w.unit, key)
 	}
 	w.exec(`INSERT INTO access.membership (unit_id, subject, read_only) VALUES ($1, 'operator', false)`, w.unit)
 	w.exec(`INSERT INTO access.membership_role (unit_id, subject, role) VALUES ($1, 'operator', 'operator')`, w.unit)

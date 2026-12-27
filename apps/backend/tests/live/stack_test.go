@@ -107,6 +107,11 @@ func settings(url string) config.Config {
 	return config.Config{
 		Env: config.Local, Version: "live-stack", DatabaseURL: url, DBMaxConns: 4, ReqTimeout: 15 * time.Second,
 		LogLevel: "warn", ClerkSecretKey: clerkKey,
+		// Off everywhere else until the foundation and counsel approve them.
+		PrivacyEnabled: true, PrivacyConsentEnabled: true, PrivacyRequestsEnabled: true,
+		PrivacyResponseHours: map[string]int{
+			"access": 72, "correction": 72, "deletion": 72, "restriction": 72, "portability": 72, "objection": 72, "other": 72,
+		},
 		PeopleEncryptionKeyV1: key("A"), PeopleDigestKey: key("B"), PeoplePINPepperV1: key("C"),
 	}
 }

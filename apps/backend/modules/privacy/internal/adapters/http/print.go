@@ -9,7 +9,13 @@ import (
 	a "github.com/cendekia-app/platform/apps/backend/modules/privacy/internal/application"
 )
 
-// A4, fixed-width text, printable Latin-1. Fail closed on unsupported glyphs
+// errGlyph marks a letter the printed copy cannot show.
+var errGlyph = errors.New("unsupported notice glyph")
+
+// windows1252 places the punctuation word processors write where WinAnsiEncoding keeps it.
+var windows1252 = map[rune]byte{'\u20ac': 0x80, '\u2026': 0x85, '\u2018': 0x91, '\u2019': 0x92, '\u201c': 0x93, '\u201d': 0x94, '\u2022': 0x95, '\u2013': 0x96, '\u2014': 0x97}
+
+// A4, fixed-width text in WinAnsiEncoding. Fail closed on unsupported glyphs
 // rather than dropping a word from a published notice.
 func printNotice(n a.Notice) ([]byte, error) {
 	text := fmt.Sprintf("%s\nVersi %d    Berlaku %s\n\n%s", n.Title, n.Version, n.EffectiveFrom, n.Body)
@@ -18,8 +24,12 @@ func printNotice(n a.Notice) ([]byte, error) {
 	for _, line := range strings.Split(text, "\n") {
 		var b bytes.Buffer
 		for _, r := range line {
+			if c, ok := windows1252[r]; ok {
+				b.WriteByte(c)
+				continue
+			}
 			if r < 32 || r > 255 || r >= 127 && r < 160 {
-				return nil, errors.New("unsupported notice glyph")
+				return nil, errGlyph
 			}
 			b.WriteByte(byte(r))
 		}

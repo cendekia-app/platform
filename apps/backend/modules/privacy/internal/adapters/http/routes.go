@@ -84,6 +84,11 @@ type listNoticesInput struct {
 	PageParams
 }
 
+type listFoundationPurposesInput struct {
+	FoundationPath
+	PageParams
+}
+
 type createNoticeInput struct {
 	FoundationPath
 	CreationHeaders
@@ -206,9 +211,13 @@ func (h Handler) registerConsole(c app.Contracts) {
 	}, h.notices)
 	live[createNoticeInput, result[PrivacyNotice]](h.Enabled, c, "console", "privacy.notice.manage", huma.Operation{
 		OperationID: "createPrivacyNotice", Method: "POST", Path: "/console/foundations/{foundationId}/notices",
-		Summary: "Terbitkan pemberitahuan privasi", Description: "Problems: effective-date-passed, foundation-not-found.", DefaultStatus: 201,
+		Summary: "Terbitkan pemberitahuan privasi", Description: "Problems: effective-date-passed, notice-not-printable, foundation-not-found.", DefaultStatus: 201,
 		RequestBody: &huma.RequestBody{Description: "The new version."},
 	}, h.publish)
+	live[listFoundationPurposesInput, result[ConsentPurposeList]](h.Enabled && h.ConsentEnabled, c, "console", "privacy.purpose.manage", huma.Operation{
+		OperationID: "listFoundationConsentPurposes", Method: "GET", Path: "/console/foundations/{foundationId}/consent-purposes",
+		Summary: "Daftar tujuan persetujuan yayasan", Description: "Active and closed purposes, by code.",
+	}, h.foundationPurposes)
 	live[createPurposeInput, result[ConsentPurpose]](h.Enabled && h.ConsentEnabled, c, "console", "privacy.purpose.manage", huma.Operation{
 		OperationID: "createConsentPurpose", Method: "POST", Path: "/console/foundations/{foundationId}/consent-purposes",
 		Summary: "Buat tujuan persetujuan", Description: "Problems: purpose-code-taken.", DefaultStatus: 201, Errors: []int{409},

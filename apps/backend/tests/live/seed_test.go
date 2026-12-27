@@ -35,16 +35,17 @@ type seededStudent struct {
 }
 
 type school struct {
-	units    [2]value.ID
-	accounts map[string]value.ID
-	classes  map[string]value.ID
-	students map[string][]seededStudent // by class name
+	foundation value.ID
+	units      [2]value.ID
+	accounts   map[string]value.ID
+	classes    map[string]value.ID
+	students   map[string][]seededStudent // by class name
 }
 
 // fixture is what a spec needs to know about the school.
 func (s school) fixture() map[string]any {
 	return map[string]any{
-		"units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "guardianPin": guardianPIN,
+		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "guardianPin": guardianPIN,
 	}
 }
 
@@ -111,12 +112,15 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		classes: map[string]value.ID{}, students: map[string][]seededStudent{},
 	}
 	foundation, institution := value.NewID(), value.NewID()
+	out.foundation = foundation
 	org := &pgx.Batch{}
 	org.Queue("INSERT INTO org.foundation(id,name) VALUES($1,'Yayasan Contoh Harapan')", foundation)
 	org.Queue("INSERT INTO org.institution(id,name,foundation_id) VALUES($1,'Perguruan Contoh Harapan',$2)", institution, foundation)
 	for i, level := range []string{"sd", "smp"} {
 		org.Queue("INSERT INTO org.unit(id,name,institution_id,level) VALUES($1,$2,$3,$4)", out.units[i], unitNames[i], institution, level)
 	}
+	// Who decides over the data and who processes it is agreed on paper; no login may write it.
+	org.Queue("INSERT INTO privacy.consent_roles(foundation_id,effective_from,controller_ref,processor_ref) VALUES($1,'2026-01-01',$2,$3)", foundation, value.NewID(), value.NewID())
 	ownerExec(t, d, org)
 	for _, unit := range out.units {
 		d.ClearSavings(t, unit)
@@ -151,6 +155,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)
 		}
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true)", unit)
 	}
 	if now.Year() > start {
 		semesterStart = from(start+1, time.January, 1)
@@ -256,6 +261,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 	}
 	s.openAccounts(out)
 	s.openingBalances(out)
+	s.schoolWeek(out)
 	return out
 }
 
@@ -308,6 +314,15 @@ func (s seeder) openingBalances(out school) {
 		"If-Match", fmt.Sprintf(`"%v"`, handover["version"]))
 }
 
+// schoolWeek makes every day a school day, so the attendance spec runs on any date. The calendar itself
+// stays unconfirmed: the spec confirms it on screen.
+func (s seeder) schoolWeek(out school) {
+	s.t.Helper()
+	unit := out.units[0]
+	change := s.create(out.accounts["operator"], unit, "/setting/policy-changes", fmt.Sprintf(`{"key":"attendance.school_week","value":{"weekdays":[1,2,3,4,5,6,7]},"effectiveFrom":%q,"reason":"Sekolah berasrama"}`, value.Today(value.SystemClock{}).String()))
+	s.post(out.accounts["principal"], unit, "/setting/policy-changes/"+change.String()+"/approve", "{}")
+}
+
 // entitle gives every unit its agreement and module activations, as the console's seeder does.
 func entitle(t *testing.T, d *testpg.Database, foundation value.ID, units []value.ID) {
 	t.Helper()
@@ -321,5 +336,10 @@ func entitle(t *testing.T, d *testpg.Database, foundation value.ID, units []valu
 		if err := grants.Seed(tenancy.WithConsole(t.Context()), foundation, unit); err != nil {
 			t.Fatal(err)
 		}
+		// The seeder activates what the first schools buy; attendance is on trial.
+		trial := &pgx.Batch{}
+		trial.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+ SELECT $1,agreement_id,unit_id,'attendance',starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit)
+		ownerExec(t, d, trial)
 	}
 }
