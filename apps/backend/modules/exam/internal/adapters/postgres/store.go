@@ -105,12 +105,17 @@ func (s session) Questions(ctx context.Context, f a.QuestionFilter) ([]d.Questio
 		[]any{f.Reader.Staff, f.Mine, f.Reader.All, f.Subjects, f.IDs, f.Subject, f.Grade, f.Kind, pattern(f.Search), f.WithArchived, f.Archived, f.Before, f.Limit}, scanQuestion)
 }
 
-func (s session) AddQuestions(ctx context.Context, rows []d.Question, key string) (bool, error) {
+func (s session) AddQuestions(ctx context.Context, rows []d.Question, key value.Submission) (bool, error) {
+	first := rows[0]
+	if _, err := s.exec(ctx, "expire question submission", `UPDATE exam.question SET submission_key=NULL, submitted=NULL
+ WHERE unit_id=tenancy.current_unit() AND author_id=$1 AND submission_key=$2 AND created_at <= $3`, first.Author, key.Key, key.ExpireThrough(first.CreatedAt)); err != nil {
+		return false, err
+	}
 	batch := &pgx.Batch{}
 	for i, q := range rows {
-		batch.Queue(`INSERT INTO exam.question(id,author_id,subject_id,grade,topic,indicator,kind,content,shared,submission_key,ordinal,created_at)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (unit_id,author_id,submission_key,ordinal) DO NOTHING`,
-			q.ID, q.Author, q.Subject, q.Grade, q.Topic, q.Indicator, q.Kind, q.Content, q.Shared, key, i, q.CreatedAt)
+		batch.Queue(`INSERT INTO exam.question(id,author_id,subject_id,grade,topic,indicator,kind,content,shared,submission_key,ordinal,created_at,request_hash,submitted)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (unit_id,author_id,submission_key,ordinal) DO NOTHING`,
+			q.ID, q.Author, q.Subject, q.Grade, q.Topic, q.Indicator, q.Kind, q.Content, q.Shared, key.Key, i, q.CreatedAt, key.Hash[:], q)
 	}
 	results := s.tx.SendBatch(ctx, batch)
 	var added int64
@@ -130,9 +135,19 @@ func (s session) AddQuestions(ctx context.Context, rows []d.Question, key string
 	return added > 0, nil
 }
 
-func (s session) QuestionsByKey(ctx context.Context, author value.ID, key string) ([]d.Question, error) {
-	return collect(ctx, s, "read questions of a key", `SELECT `+questionColumns+` FROM exam.question q WHERE q.unit_id=tenancy.current_unit()
- AND q.author_id=$1 AND q.submission_key=$2 ORDER BY q.ordinal`, []any{author, key}, scanQuestion)
+func (s session) QuestionsByKey(ctx context.Context, author value.ID, key value.Submission) ([]d.Question, error) {
+	return collect(ctx, s, "read questions of a key", `SELECT request_hash,submitted FROM exam.question WHERE unit_id=tenancy.current_unit()
+ AND author_id=$1 AND submission_key=$2 ORDER BY ordinal`, []any{author, key.Key}, func(row pgx.CollectableRow) (d.Question, error) {
+		var hash []byte
+		var q d.Question
+		if err := row.Scan(&hash, &q); err != nil {
+			return q, failed("read submitted question", err)
+		}
+		if !key.Matches(hash) {
+			return q, d.ErrKeyReused
+		}
+		return q, nil
+	})
 }
 
 func (s session) SaveQuestion(ctx context.Context, q d.Question) error {

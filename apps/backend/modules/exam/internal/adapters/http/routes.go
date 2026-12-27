@@ -15,11 +15,6 @@ type Handler struct{ service *application.Service }
 // NewHandler returns the module's handler.
 func NewHandler(s *application.Service) Handler { return Handler{service: s} }
 
-// ExamKey makes a retry return what the first request created.
-type ExamKey struct {
-	Key string `header:"Idempotency-Key" required:"true" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$" doc:"One key per submission, reused for retries."`
-}
-
 // ExamMatch carries the version the caller read.
 type ExamMatch struct {
 	Match string `header:"If-Match" pattern:"^\"[1-9][0-9]{0,9}\"$" minLength:"3" maxLength:"12" doc:"Quoted record version. Missing values return 428."`
@@ -55,7 +50,7 @@ type (
 		Cursor   value.ID `query:"cursor" format:"uuid" maxLength:"36" doc:"Token from the previous page."`
 	}
 	addQuestionsInput struct {
-		ExamKey
+		app.OnceKey
 		Body ExamQuestionBatch
 	}
 	saveQuestionInput struct {
@@ -68,7 +63,7 @@ type (
 		Cursor value.ID `query:"cursor" format:"uuid" maxLength:"36" doc:"Token from the previous page."`
 	}
 	addPaperInput struct {
-		ExamKey
+		app.OnceKey
 		Body ExamPaperForm
 	}
 	savePaperInput struct {
@@ -82,7 +77,7 @@ type (
 	}
 	addSittingInput struct {
 		PaperPath
-		ExamKey
+		app.OnceKey
 		Body ExamSittingForm
 	}
 	moveSittingInput struct {

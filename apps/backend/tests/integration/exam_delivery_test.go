@@ -5,6 +5,7 @@ package integration
 import (
 	"fmt"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -85,5 +86,38 @@ func TestExamResendAfterAbsence(t *testing.T) {
 	if sent["taken"] != float64(1) || w.count(`SELECT count(*) FROM grading.score WHERE student_id=$1`, w.students["a1"]) != 0 ||
 		w.count(`SELECT count(*) FROM grading.score WHERE student_id=$1 AND score=0`, w.students["a2"]) != 1 {
 		t.Error("resending should clear the absent mark and keep the other pupil's zero")
+	}
+}
+
+func TestQuestionBatchRetry(t *testing.T) {
+	w := newExamWorld(t)
+	maths := w.subject("MTK", "Matematika", "score", 1)
+	w.teach(0, [2]string{maths, "maths"})
+	add := func(shared bool) *httptest.ResponseRecorder {
+		q := asked(maths, "choice", "Setengah tambah setengah", twoOptions, shared)
+		return w.call(w.maths, "POST", "/exam/questions", `{"items":[`+q+`]}`, "Idempotency-Key", "batch")
+	}
+	first := rows(w.must(add(false), 201), "items")[0]
+	retry := add(false)
+	if rows(w.must(retry, 201), "items")[0]["id"] != first["id"] || retry.Header().Get("Idempotent-Replayed") != "true" {
+		t.Fatal("same request did not replay")
+	}
+	if got := add(true); got.Code != 422 {
+		t.Errorf("different sharing choice returned %d, want 422", got.Code)
+	} else {
+		w.refused(got, 422, "idempotency-key-reused")
+	}
+	share := strings.TrimSuffix(asked(maths, "choice", "Setengah tambah setengah", twoOptions, true), "}") + `,"archived":false}`
+	w.must(w.call(w.maths, "PUT", "/exam/questions/"+first["id"].(string), share, "If-Match", `"1"`), 200)
+	if rows(w.must(add(false), 201), "items")[0]["version"] != first["version"] {
+		t.Error("replay returned the later edit")
+	}
+	if got := add(true); got.Code != 422 {
+		t.Errorf("editing the question changed the key binding, got %d", got.Code)
+	}
+	w.clock.now = w.clock.now.AddDate(0, 0, 7)
+	next := add(true)
+	if rows(w.must(next, 201), "items")[0]["id"] == first["id"] || next.Header().Get("Idempotent-Replayed") != "" {
+		t.Error("expired key still refers to the first question")
 	}
 }
