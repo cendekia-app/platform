@@ -32,6 +32,9 @@ func TestTenantTables(t *testing.T) {
 	}
 	const tenant = ` FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='unit_id' AND NOT a.attisdropped
  WHERE c.relkind IN ('r','p') AND c.relnamespace::regnamespace::text NOT LIKE 'pg\_%'`
+	const tenantPolicy = ` FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid AND a.attname='unit_id' AND NOT a.attisdropped
+ JOIN pg_policy p ON p.polrelid=c.oid AND p.polpermissive AND p.polcmd IN ('*','a') AND (p.polroles='{0}' OR 'cendekia_app'::regrole=ANY(p.polroles))
+ WHERE has_any_column_privilege('cendekia_app',c.oid,'INSERT')`
 	if n := len(names("SELECT c.oid::regclass::text" + tenant)); n < 50 {
 		t.Fatalf("only %d tenant tables", n)
 	}
@@ -40,10 +43,14 @@ func TestTenantTables(t *testing.T) {
  AND has_table_privilege('cendekia_app',c.oid,'SELECT') AND NOT (c.relrowsecurity AND c.relforcerowsecurity)`); len(open) != 0 {
 		t.Errorf("tables without forced row security: %v", open)
 	}
-	if open := names("SELECT c.oid::regclass::text" + tenant + ` AND has_table_privilege('cendekia_app',c.oid,'INSERT')
- AND EXISTS(SELECT FROM pg_policy p WHERE p.polrelid=c.oid AND p.polcmd IN ('*','a') AND (p.polroles='{0}' OR 'cendekia_app'::regrole=ANY(p.polroles))
-  AND coalesce(pg_get_expr(p.polwithcheck,p.polrelid),pg_get_expr(p.polqual,p.polrelid)) !~ 'unit|foundation|scope')`); len(open) != 0 {
-		t.Errorf("tables that take rows for any school: %v", open)
+	// A new row belongs to the school of the transaction and to no other: the check holds that comparison and no way
+	// around it. Two tables
+	// differ on purpose. The log of reads also takes entries for the schools a foundation reader may open, and a
+	// guardian's PIN, one per foundation, is set by a school that guardian has a child in.
+	if open := names(`SELECT t FROM (SELECT c.oid::regclass::text AS t,
+  replace(coalesce(pg_get_expr(p.polwithcheck,p.polrelid),pg_get_expr(p.polqual,p.polrelid),''),'( SELECT tenancy.current_unit() AS current_unit)','tenancy.current_unit()') AS rule` + tenantPolicy + `) x
+ WHERE t NOT IN ('audit.read_entry','people.guardian_pin') AND (rule !~ '\(unit_id = tenancy\.current_unit\(\)\)' OR rule ~ ' OR | NOT ')`); len(open) != 0 {
+		t.Errorf("tables that take rows for another school: %v", open)
 	}
 	written := []string{
 		"people.student_status_entry", "people.identifier_candidate", "people.identifier_check", "people.guardian_evidence",
