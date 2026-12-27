@@ -90,8 +90,8 @@ they know. Success: a class of 32 has its report cards approved and printed with
   change it. Publishing again issues a next revision for each pupil whose card differs; the earlier ones stay
   readable.
 - FR-013: When anyone with access opens the reports of a class or a pupil, grading shall show them as they will be
-  printed, and mark those that are not issued as drafts. Scored subjects stand under their group (general with religion,
-  elective, local content) when a card has more than one.
+  printed, and mark those that are not issued as drafts. Subjects stand under their group: general with
+  religion, elective, local content.
 - FR-014: When an operator, a principal or the homeroom teacher exports a class, the export shall hold one row per
   pupil and subject with the score and description, to copy into e-Rapor or RDM.
 - FR-015: When a school year is being closed (0028), grading shall warn how many pupils got no report card in the
@@ -121,6 +121,10 @@ they know. Success: a class of 32 has its report cards approved and printed with
   one assessment and fills in one column.
 - UX-002: What is not saved yet is counted beside the save button, and leaving the page asks first.
 - UX-003: The report page answers "whose turn is it" for every class.
+- UX-005: The card is laid out like the one e-Rapor 2025.1 prints (SD manual p. 121, SMA manual p. 130) and has no letterhead.
+  The pupil's details stand on top of every page; the class, name, NIS and page number stand at its foot, counted per pupil.
+  Boxes for project work, the homeroom teacher's note and the parents' response print also when they are empty. The three
+  signatures share one line, with place, date and staff number where the school recorded them.
 - UX-004: Words: Mata pelajaran, Pengajar, Penilaian, Nilai akhir, Remedial, Rapor, Kokurikuler, Terbitkan.
 
 ## Contract
@@ -263,3 +267,5 @@ subjects changes.
 - 24 December 2026: first draft from the brief of v0.6.0 and the 2025 guide. The brief planned a separate assessment
   engine before grading. The engine waits until exams (EP-45) need the same scores, so that it is drawn from two real
   uses instead of one guess.
+- 24 December 2026: the card follows the layout of the printed e-Rapor (UX-005). Staff numbers and the place are new, optional
+  fields of a card; cards issued earlier print without them. Not there yet: the line about moving up a class in semester 2.
