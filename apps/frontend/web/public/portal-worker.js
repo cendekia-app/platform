@@ -1,7 +1,7 @@
 // The family portal's worker (spec 0036 FR-016). It answers one case: a page opened without a connection. It keeps the
 // offline page and nothing else, because a family's phone may be shared.
 const offline = "/portal-offline.html";
-const cacheName = "portal-offline-1";
+const cacheName = "portal-offline-2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
