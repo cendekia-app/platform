@@ -51,8 +51,11 @@ func (s *Service) Applications(ctx context.Context, f Filter) ([]d.Application, 
 	if err != nil {
 		return nil, i, err
 	}
-	return out, i, s.School.Seen(ctx, "listApplications", ids(out))
+	return out, i, s.School.Seen(ctx, "listApplications", applicationKind, ids(out))
 }
+
+// applicationKind names applications in the audit trail.
+const applicationKind = "admission.application"
 
 func ids(rows []d.Application) []value.ID {
 	out := make([]value.ID, len(rows))
@@ -80,7 +83,7 @@ func (s *Service) Application(ctx context.Context, id value.ID) (d.Application, 
 	if err != nil {
 		return a, i, err
 	}
-	return a, i, s.School.Seen(ctx, "getApplication", []value.ID{id})
+	return a, i, s.School.Seen(ctx, "getApplication", applicationKind, []value.ID{id})
 }
 
 // Register adds a family that came to the counter (FR-003).
@@ -155,18 +158,26 @@ func applicationChange(action string, a d.Application, from d.Status) Change {
 	if a.Student != nil {
 		fields["studentId"] = *a.Student
 	}
-	return Change{Action: action, Target: "admission.application", ID: a.ID, Fields: fields}
+	return Change{Action: action, Target: applicationKind, ID: a.ID, Fields: fields}
 }
 
 // edit holds the wave of an application, checks the version the caller read and applies fn.
 func (s *Service) edit(ctx context.Context, id value.ID, version int32, fn func(q Session, i d.Intake, a *d.Application, by d.Person) error) (d.Application, d.Intake, error) {
-	var a d.Application
-	var i d.Intake
 	by, err := s.School.Caller(ctx)
 	if err != nil {
-		return a, i, err
+		return d.Application{}, d.Intake{}, err
 	}
-	err = s.Store.Within(ctx, true, func(q Session) error {
+	return s.editAs(ctx, by, id, version, fn)
+}
+
+// anyVersion edits an application as it stands: a family sees its state, not its version.
+const anyVersion = 0
+
+func (s *Service) editAs(ctx context.Context, by d.Person, id value.ID, version int32, fn func(q Session, i d.Intake, a *d.Application, by d.Person) error) (d.Application, d.Intake, error) {
+	var a d.Application
+	var i d.Intake
+	err := s.Store.Within(ctx, true, func(q Session) error {
+		var err error
 		if a, err = q.Application(ctx, id); err != nil {
 			return err
 		}
@@ -177,7 +188,7 @@ func (s *Service) edit(ctx context.Context, id value.ID, version int32, fn func(
 		if a, err = q.Application(ctx, id); err != nil {
 			return err
 		}
-		if a.Version != version {
+		if version != anyVersion && a.Version != version {
 			return &d.VersionError{Current: a.Version}
 		}
 		if err := fn(q, i, &a, by); err != nil {

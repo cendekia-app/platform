@@ -40,7 +40,7 @@ func (s *Service) Selection(ctx context.Context, intake value.ID) (d.Selection, 
 	if err != nil {
 		return out, i, nil, err
 	}
-	return out, i, ranked, s.School.Seen(ctx, "getSelection", ids(ranked))
+	return out, i, ranked, s.School.Seen(ctx, "getSelection", applicationKind, ids(ranked))
 }
 
 func (s *Service) selection(ctx context.Context, q Session, i d.Intake) (d.Selection, []d.Application, error) {

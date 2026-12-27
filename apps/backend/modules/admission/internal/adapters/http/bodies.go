@@ -11,9 +11,11 @@ import (
 
 // Handled is who did something and when.
 type Handled struct {
-	Name *string   `json:"name,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Absent when the staff record is gone."`
-	You  bool      `json:"you" doc:"True when it was the caller."`
-	At   time.Time `json:"at" format:"date-time"`
+	Name *string `json:"name,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Absent when the staff record is gone."`
+	You  bool    `json:"you" doc:"True when it was the caller."`
+	// Family is false for everything staff did.
+	Family bool      `json:"family,omitempty" doc:"True when the family did it online."`
+	At     time.Time `json:"at" format:"date-time"`
 }
 
 type IntakeCounts struct {
@@ -106,6 +108,7 @@ type ApplicationRow struct {
 	ReservePlace  *int32      `json:"reservePlace,omitempty" minimum:"1" maximum:"100000"`
 	OfferUntil    *value.Date `json:"offerUntil,omitempty" format:"date" maxLength:"10"`
 	RegisteredAt  time.Time   `json:"registeredAt" format:"date-time"`
+	Online        bool        `json:"online" doc:"The family applied online."`
 	StudentID     *value.ID   `json:"studentId,omitempty" format:"uuid" maxLength:"36"`
 	Erased        bool        `json:"erased"`
 	Version       int32       `json:"version" minimum:"1" maximum:"2147483647"`
@@ -232,7 +235,7 @@ func (h Handler) staff(ctx context.Context, everyone ...*domain.Person) (staff, 
 	seen := map[value.ID]bool{}
 	ids := []value.ID{}
 	for _, p := range everyone {
-		if p != nil && !seen[p.Staff] {
+		if p != nil && p.Staff != (value.ID{}) && !seen[p.Staff] {
 			seen[p.Staff] = true
 			ids = append(ids, p.Staff)
 		}
@@ -242,7 +245,8 @@ func (h Handler) staff(ctx context.Context, everyone ...*domain.Person) (staff, 
 }
 
 func (s staff) did(p domain.Person) Handled {
-	out := Handled{You: p.Staff == s.me, At: p.At}
+	family := p.Staff == (value.ID{})
+	out := Handled{You: !family && p.Staff == s.me, Family: family, At: p.At}
 	if name, ok := s.names[p.Staff]; ok {
 		out.Name = &name
 	}
@@ -278,7 +282,7 @@ func points(score *int32) *float64 {
 func rowBody(a domain.Application, i domain.Intake, today value.Date) ApplicationRow {
 	out := ApplicationRow{
 		ID: a.ID, Number: a.Number, Name: a.Child.Name, Status: string(a.StatusOn(today)), Ready: a.Ready(i), DocumentsSeen: len(a.Seen), Score: points(a.Score),
-		ReservePlace: a.ReservePlace, OfferUntil: a.OfferUntil, RegisteredAt: a.Made.At, StudentID: a.Student, Erased: a.Erased, Version: a.Version,
+		ReservePlace: a.ReservePlace, OfferUntil: a.OfferUntil, RegisteredAt: a.AppliedAt(), Online: a.Applied != nil, StudentID: a.Student, Erased: a.Erased, Version: a.Version,
 	}
 	if !a.Child.BirthDate.IsZero() {
 		out.BirthDate = &a.Child.BirthDate
@@ -286,13 +290,28 @@ func rowBody(a domain.Application, i domain.Intake, today value.Date) Applicatio
 	return out
 }
 
+func childBody(c domain.Child) *ApplicantChild {
+	return &ApplicantChild{Name: c.Name, Gender: c.Gender, BirthDate: c.BirthDate, BirthPlace: c.BirthPlace, NISN: c.NISN, PreviousSchool: c.From}
+}
+
+func guardianBody(g domain.Guardian) *ApplicantGuardian {
+	return &ApplicantGuardian{Name: g.Name, Relationship: g.Relationship, Phone: g.Phone}
+}
+
+func (c ApplicantChild) domain() domain.Child {
+	return domain.Child{Name: c.Name, Gender: c.Gender, BirthDate: c.BirthDate, BirthPlace: c.BirthPlace, NISN: c.NISN, From: c.PreviousSchool}
+}
+
+func (g ApplicantGuardian) domain() domain.Guardian {
+	return domain.Guardian{Name: g.Name, Relationship: g.Relationship, Phone: g.Phone}
+}
+
 func applicationBody(a domain.Application, i domain.Intake, today value.Date, s staff) Application {
 	out := Application{
 		ApplicationRow: rowBody(a, i, today), IntakeID: a.Intake, Seen: a.Seen, ConsentAt: a.ConsentAt, Registered: s.did(a.Made), History: make([]ApplicationEvent, len(a.History)),
 	}
 	if !a.Erased {
-		out.Child = &ApplicantChild{Name: a.Child.Name, Gender: a.Child.Gender, BirthDate: a.Child.BirthDate, BirthPlace: a.Child.BirthPlace, NISN: a.Child.NISN, PreviousSchool: a.Child.From}
-		out.Guardian = &ApplicantGuardian{Name: a.Guardian.Name, Relationship: a.Guardian.Relationship, Phone: a.Guardian.Phone}
+		out.Child, out.Guardian = childBody(a.Child), guardianBody(a.Guardian)
 	}
 	for n, e := range a.History {
 		out.History[n] = ApplicationEvent{From: string(e.From), To: string(e.To), By: s.did(e.By), Reason: e.Reason}

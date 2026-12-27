@@ -21,6 +21,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
+	"github.com/cendekia-app/platform/apps/backend/modules/admission"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
@@ -44,6 +45,7 @@ type savingsWorld struct {
 	db       *testpg.Database
 	logs     *bytes.Buffer
 	clock    *movingClock
+	files    *keptFiles
 }
 
 func (w *savingsWorld) call(subject, method, path, body string, headers ...string) *httptest.ResponseRecorder {
@@ -99,7 +101,7 @@ func savingsWorldOn(t *testing.T, d *testpg.Database, also ...string) *savingsWo
 		d = pg.NewDatabase(t)
 		migrate(t, d.OwnerURL, mods...)
 	}
-	w := &savingsWorld{t: t, db: d, logs: new(bytes.Buffer), staff: map[string]value.ID{}, unit: value.NewID(), classes: map[string]value.ID{}, subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{}}
+	w := &savingsWorld{t: t, db: d, logs: new(bytes.Buffer), staff: map[string]value.ID{}, unit: value.NewID(), classes: map[string]value.ID{}, subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{}, files: &keptFiles{kept: map[string][]byte{}}}
 	foundation := value.NewID()
 	seedOrgUnits(t, d.Owner, foundation, w.unit)
 	d.ClearSavings(t, w.unit)
@@ -132,7 +134,7 @@ func savingsWorldOn(t *testing.T, d *testpg.Database, also ...string) *savingsWo
 
 	w.clock = &movingClock{time.Date(2027, 2, 12, 3, 0, 0, 0, time.UTC)}
 	w.router = signedInHandlerWithLog(t, d.AppURL, slog.New(slog.NewJSONHandler(w.logs, nil)), append(mods, modules.BindRelations,
-		fx.Replace(fx.Annotate(w.clock, fx.As(new(value.Clock)))),
+		fx.Replace(fx.Annotate(w.clock, fx.As(new(value.Clock)))), fx.Provide(func() admission.Files { return w.files }),
 	)...)
 
 	w.subjects["operator"] = "operator" // the console grants the first operator; they then act as their own account
