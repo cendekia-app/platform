@@ -1,4 +1,4 @@
-import type { ConductReport } from "@cendekia/api-client/affairs";
+import type { ConductPolicy, ConductReport } from "@cendekia/api-client/affairs";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
@@ -144,7 +144,42 @@ function Conduct({
           <Pager {...pager(query.data?.nextCursor)} />
         </Card>
       </Block>
-      {asking?.kind === "add" &&
+      {asking && (
+        <Forms
+          {...{ unit, canWrite, rules, asking, ask, saved, close, reopen, mayOpen, onRecord }}
+        />
+      )}
+    </Page>
+  );
+}
+
+/** What is open on top of the list. */
+function Forms({
+  unit,
+  canWrite,
+  rules,
+  asking,
+  ask,
+  saved,
+  close,
+  reopen,
+  mayOpen,
+  onRecord,
+}: {
+  unit: string;
+  canWrite: boolean;
+  rules: ConductPolicy["rules"];
+  asking: Asking;
+  ask: (next: Asking) => void;
+  saved: (message: string) => void;
+  close: () => void;
+  reopen: () => void;
+  mayOpen: (classId: string) => boolean;
+  onRecord: (studentId: string) => void;
+}) {
+  return (
+    <>
+      {asking.kind === "add" &&
         (rules.length ? (
           <ReportSheet
             {...{ unit, rules }}
@@ -158,7 +193,7 @@ function Conduct({
             onClose={close}
           />
         ))}
-      {asking?.kind === "find" && (
+      {asking.kind === "find" && (
         <FindSheet
           unit={unit}
           onFound={(id) => {
@@ -168,7 +203,7 @@ function Conduct({
           onClose={close}
         />
       )}
-      {asking?.kind === "read" && (
+      {asking.kind === "read" && (
         <ReportDetail
           report={asking.report}
           onEdit={
@@ -187,21 +222,21 @@ function Conduct({
           onClose={close}
         />
       )}
-      {asking?.kind === "edit" && (
+      {asking.kind === "edit" && (
         <ReportSheet
           {...{ unit, rules, report: asking.report }}
           onSaved={() => saved(m.aff_conduct_saved())}
           onClose={reopen}
         />
       )}
-      {asking?.kind === "conclude" && (
+      {asking.kind === "conclude" && (
         <ConcludeSheet
           {...{ unit, report: asking.report }}
           onSaved={() => saved(m.aff_conduct_concluded())}
           onClose={reopen}
         />
       )}
-    </Page>
+    </>
   );
 }
 

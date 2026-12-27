@@ -1,27 +1,14 @@
-import type { Club, ClubMeeting, ClubMeetingLine } from "@cendekia/api-client/affairs";
-import { formatDate, formatNumber } from "@cendekia/i18n";
+import type { Club, ClubMeeting } from "@cendekia/api-client/affairs";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardHeader } from "@cendekia/ui/components/card";
-import { DataList } from "@cendekia/ui/components/data-list";
-import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { Card } from "@cendekia/ui/components/card";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
-import { CalendarCheckIcon, PencilSimpleIcon, PlusIcon, UsersIcon } from "@phosphor-icons/react";
+import { PencilSimpleIcon, PlusIcon, UsersIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { errorMessage } from "~/api/errors";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
-import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { BackTitle } from "~/components/page/back-title";
@@ -29,6 +16,8 @@ import { LoadingPage } from "~/components/page/loading-page";
 
 import { affairsApi, keys } from "../hooks/affairs-api";
 import { clubTime, memberTable } from "../model/club";
+import { dayOf, MeetingReader, Meetings } from "./club-meetings";
+import { ClubMembers } from "./club-members";
 import { ClubSheet } from "./club-sheet";
 import { MeetingSheet } from "./meeting-sheet";
 import { MembersSheet } from "./members-sheet";
@@ -52,8 +41,6 @@ type Asking =
   | { kind: "edit" | "members" | "meet" }
   | { kind: "meeting"; day: string }
   | { kind: "change" | "discard"; meeting: ClubMeeting };
-
-const dayOf = (day: string) => formatDate(new Date(day));
 
 function OpenClub({ unit, club, canWrite, onBack }: Props & { club: Club }) {
   const client = useQueryClient();
@@ -115,41 +102,7 @@ function OpenClub({ unit, club, canWrite, onBack }: Props & { club: Club }) {
         }
       />
       <Block className="grid items-start gap-3 @4xl:grid-cols-[3fr_2fr]">
-        <Card>
-          <CardHeader
-            title={m.aff_members()}
-            icon={<UsersIcon />}
-            actions={members.length > 0 && setMembers}
-          />
-          {members.length ? (
-            <DataList
-              columns={[
-                { label: m.aff_pupil(), main: true },
-                { label: m.aff_class(), width: "w-16", hide: "@lg" },
-                { label: m.aff_present(), width: "w-14", align: "right", strong: true },
-                { label: m.aff_excused(), width: "w-12", align: "right" },
-                { label: m.aff_absent(), width: "w-12", align: "right" },
-              ]}
-              rows={members.map(({ pupil, className, present, excused, absent }) => ({
-                key: pupil.id,
-                cells: [
-                  pupil.name || m.aff_gone(),
-                  className,
-                  formatNumber(present),
-                  formatNumber(excused),
-                  formatNumber(absent),
-                ],
-              }))}
-            />
-          ) : (
-            <EmptyState
-              icon={<UsersIcon />}
-              title={m.aff_members_empty()}
-              description={editable ? m.aff_members_empty_hint() : undefined}
-              action={setMembers}
-            />
-          )}
-        </Card>
+        <ClubMembers members={members} hint={editable} change={setMembers} />
         <div className="flex min-w-0 flex-col gap-3">
           <Card>
             <div className="px-5 py-3">
@@ -165,7 +118,38 @@ function OpenClub({ unit, club, canWrite, onBack }: Props & { club: Club }) {
           <Meetings items={meetings} onOpen={(day) => ask({ kind: "meeting", day })} />
         </div>
       </Block>
-      {asking?.kind === "edit" && (
+      {asking && (
+        <Forms {...{ unit, club, editable, asking, ask, done, replaced, close, reopen }} />
+      )}
+    </Page>
+  );
+}
+
+/** What is open on top of the club. */
+function Forms({
+  unit,
+  club,
+  editable,
+  asking,
+  ask,
+  done,
+  replaced,
+  close,
+  reopen,
+}: {
+  unit: string;
+  club: Club;
+  editable: boolean;
+  asking: Asking;
+  ask: (next: Asking) => void;
+  done: (message: string) => void;
+  replaced: (next: Club, message: string) => void;
+  close: () => void;
+  reopen: () => void;
+}) {
+  return (
+    <>
+      {asking.kind === "edit" && (
         <ClubSheet
           unit={unit}
           club={club}
@@ -173,7 +157,7 @@ function OpenClub({ unit, club, canWrite, onBack }: Props & { club: Club }) {
           onClose={reopen}
         />
       )}
-      {asking?.kind === "members" && (
+      {asking.kind === "members" && (
         <MembersSheet
           unit={unit}
           club={club}
@@ -181,7 +165,7 @@ function OpenClub({ unit, club, canWrite, onBack }: Props & { club: Club }) {
           onClose={reopen}
         />
       )}
-      {(asking?.kind === "meet" || asking?.kind === "change") && (
+      {(asking.kind === "meet" || asking.kind === "change") && (
         <MeetingSheet
           unit={unit}
           club={club}
@@ -190,7 +174,7 @@ function OpenClub({ unit, club, canWrite, onBack }: Props & { club: Club }) {
           onClose={close}
         />
       )}
-      {asking?.kind === "meeting" && (
+      {asking.kind === "meeting" && (
         <MeetingReader
           unit={unit}
           club={club.id}
@@ -200,7 +184,7 @@ function OpenClub({ unit, club, canWrite, onBack }: Props & { club: Club }) {
           onClose={close}
         />
       )}
-      {asking?.kind === "discard" && (
+      {asking.kind === "discard" && (
         <AskDialog
           title={m.aff_meeting_discard_ask({ day: dayOf(asking.meeting.day) })}
           about={m.aff_meeting_discard_about()}
@@ -212,107 +196,6 @@ function OpenClub({ unit, club, canWrite, onBack }: Props & { club: Club }) {
           onClose={close}
         />
       )}
-    </Page>
-  );
-}
-
-const Meetings = ({
-  items,
-  onOpen,
-}: {
-  items: readonly ClubMeetingLine[];
-  onOpen: (day: string) => void;
-}) => (
-  <Card>
-    <CardHeader title={m.aff_meetings()} icon={<CalendarCheckIcon />} />
-    {items.length ? (
-      <DataList
-        columns={[
-          { label: m.aff_date(), main: true },
-          { label: m.aff_present(), width: "w-32", align: "right" },
-        ]}
-        rows={items.map(({ day, activity, present, total }) => ({
-          key: day,
-          onClick: () => onOpen(day),
-          cells: [
-            <span key="day" className="flex min-w-0 flex-col gap-0.5">
-              {dayOf(day)}
-              {activity && <span className="font-normal text-muted-foreground">{activity}</span>}
-            </span>,
-            m.aff_meeting_came({ present: formatNumber(present), total: formatNumber(total) }),
-          ],
-        }))}
-      />
-    ) : (
-      <EmptyState icon={<CalendarCheckIcon />} title={m.aff_meetings_empty()} />
-    )}
-  </Card>
-);
-
-const stateName = {
-  present: m.aff_present,
-  excused: m.aff_excused,
-  absent: m.aff_absent,
-};
-
-function MeetingReader({
-  unit,
-  club,
-  day,
-  editable,
-  onAsk,
-  onClose,
-}: {
-  unit: string;
-  club: string;
-  day: string;
-  editable: boolean;
-  onAsk: (kind: "change" | "discard", meeting: ClubMeeting) => void;
-  onClose: () => void;
-}) {
-  const query = useQuery({
-    queryKey: keys.meeting(unit, club, day),
-    queryFn: () => affairsApi.meeting(unit, club, day),
-    gcTime: 0,
-  });
-  const meeting = query.data;
-  return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent aria-describedby={undefined}>
-        <SheetHeader>
-          <SheetTitle>{m.aff_meeting_of({ day: dayOf(day) })}</SheetTitle>
-        </SheetHeader>
-        <SheetBody>
-          <ListState query={query} explain={errorMessage}>
-            {({ activity, marks }) => (
-              <>
-                {activity && <p className="pb-3 text-sm">{activity}</p>}
-                <Facts
-                  className="border-t"
-                  items={marks.map(({ pupil, state }) => ({
-                    label: pupil.name || m.aff_gone(),
-                    value: stateName[state](),
-                  }))}
-                />
-              </>
-            )}
-          </ListState>
-        </SheetBody>
-        {editable && meeting && (
-          <SheetFooter>
-            <Button variant="ghost" onClick={() => onAsk("discard", meeting)}>
-              {m.aff_meeting_discard()}
-            </Button>
-            <Button
-              className="sm:ml-auto"
-              variant="primary"
-              onClick={() => onAsk("change", meeting)}
-            >
-              {m.tt_edit()}
-            </Button>
-          </SheetFooter>
-        )}
-      </SheetContent>
-    </Sheet>
+    </>
   );
 }

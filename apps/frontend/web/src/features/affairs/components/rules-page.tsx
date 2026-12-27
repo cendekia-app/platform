@@ -8,8 +8,8 @@ import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { ArrowUpTrayIcon } from "@heroicons/react/20/solid";
 import { ListChecksIcon, PencilSimpleIcon, StairsIcon } from "@phosphor-icons/react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
@@ -37,8 +37,9 @@ function Rules({ unit, canWrite }: { unit: string; canWrite: boolean }) {
   const [importing, bring] = useState(false);
   const policy = query.data;
   const empty = policy?.rules.length === 0;
-  const change = canWrite && policy && (
-    <Button variant="primary" onClick={() => edit(draftOf(policy))}>
+  const editable = canWrite ? policy : undefined;
+  const change = editable && (
+    <Button variant="primary" onClick={() => edit(draftOf(editable))}>
       <PencilSimpleIcon aria-hidden />
       {m.aff_rules_edit()}
     </Button>
@@ -49,7 +50,7 @@ function Rules({ unit, canWrite }: { unit: string; canWrite: boolean }) {
         title={m.aff_rules()}
         actions={
           <>
-            {canWrite && policy && (
+            {editable && (
               <Button onClick={() => bring(true)}>
                 <ArrowUpTrayIcon aria-hidden />
                 {m.kit_import()}
@@ -69,35 +70,7 @@ function Rules({ unit, canWrite }: { unit: string; canWrite: boolean }) {
         }
       />
       <Block className="grid items-start gap-3 @4xl:grid-cols-[2fr_1fr]">
-        <Card>
-          <CardHeader title={m.aff_rules_list()} icon={<ListChecksIcon />} />
-          <ListState
-            query={query}
-            explain={errorMessage}
-            empty={
-              empty ? (
-                <EmptyState
-                  title={m.aff_rules_empty()}
-                  description={canWrite ? m.aff_rules_empty_hint() : m.aff_rules_empty_read()}
-                  action={change}
-                />
-              ) : undefined
-            }
-          >
-            {({ rules }) => (
-              <DataList
-                columns={[
-                  { label: m.aff_rule(), main: true },
-                  { label: m.aff_points_label(), width: "w-16", align: "right", strong: true },
-                ]}
-                rows={rules.map(({ id, title, points }) => ({
-                  key: id,
-                  cells: [title, formatNumber(points)],
-                }))}
-              />
-            )}
-          </ListState>
-        </Card>
+        <RuleCard {...{ query, canWrite, change }} />
         {policy && !empty && <Steps policy={policy} />}
       </Block>
       {importing && policy && (
@@ -128,6 +101,49 @@ function Rules({ unit, canWrite }: { unit: string; canWrite: boolean }) {
         />
       )}
     </Page>
+  );
+}
+
+function RuleCard({
+  query,
+  canWrite,
+  change,
+}: {
+  query: UseQueryResult<ConductPolicy>;
+  canWrite: boolean;
+  change: ReactNode;
+}) {
+  const empty = query.data?.rules.length === 0;
+  return (
+    <Card>
+      <CardHeader title={m.aff_rules_list()} icon={<ListChecksIcon />} />
+      <ListState
+        query={query}
+        explain={errorMessage}
+        empty={
+          empty ? (
+            <EmptyState
+              title={m.aff_rules_empty()}
+              description={canWrite ? m.aff_rules_empty_hint() : m.aff_rules_empty_read()}
+              action={change}
+            />
+          ) : undefined
+        }
+      >
+        {({ rules }) => (
+          <DataList
+            columns={[
+              { label: m.aff_rule(), main: true },
+              { label: m.aff_points_label(), width: "w-16", align: "right", strong: true },
+            ]}
+            rows={rules.map(({ id, title, points }) => ({
+              key: id,
+              cells: [title, formatNumber(points)],
+            }))}
+          />
+        )}
+      </ListState>
+    </Card>
   );
 }
 

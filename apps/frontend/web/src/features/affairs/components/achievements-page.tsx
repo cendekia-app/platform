@@ -110,10 +110,35 @@ function Achievements({ unit, canWrite }: { unit: string; canWrite: boolean }) {
           <Pager {...pager(query.data?.nextCursor)} />
         </Card>
       </Block>
-      {asking?.kind === "add" && (
+      {asking && <Forms {...{ unit, canWrite, asking, ask, done, close, reopen }} />}
+    </Page>
+  );
+}
+
+/** What is open on top of the list. */
+function Forms({
+  unit,
+  canWrite,
+  asking,
+  ask,
+  done,
+  close,
+  reopen,
+}: {
+  unit: string;
+  canWrite: boolean;
+  asking: Asking;
+  ask: (next: Asking) => void;
+  done: (message: string) => void;
+  close: () => void;
+  reopen: () => void;
+}) {
+  return (
+    <>
+      {asking.kind === "add" && (
         <AchievementSheet unit={unit} onSaved={() => done(m.aff_ach_added())} onClose={close} />
       )}
-      {asking?.kind === "read" && (
+      {asking.kind === "read" && (
         <Reader
           one={asking.one}
           canEdit={canWrite && asking.one.canEdit}
@@ -121,7 +146,7 @@ function Achievements({ unit, canWrite }: { unit: string; canWrite: boolean }) {
           onClose={close}
         />
       )}
-      {asking?.kind === "edit" && (
+      {asking.kind === "edit" && (
         <AchievementSheet
           unit={unit}
           one={asking.one}
@@ -129,7 +154,7 @@ function Achievements({ unit, canWrite }: { unit: string; canWrite: boolean }) {
           onClose={reopen}
         />
       )}
-      {asking?.kind === "discard" && (
+      {asking.kind === "discard" && (
         <AskDialog
           title={m.aff_ach_discard_ask({ title: asking.one.title })}
           about={m.aff_ach_discard_about()}
@@ -139,7 +164,7 @@ function Achievements({ unit, canWrite }: { unit: string; canWrite: boolean }) {
           onClose={reopen}
         />
       )}
-    </Page>
+    </>
   );
 }
 

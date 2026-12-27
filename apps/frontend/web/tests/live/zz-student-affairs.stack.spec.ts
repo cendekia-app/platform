@@ -2,12 +2,13 @@ import { expect, type Page, test } from "@playwright/test";
 
 import { asRole, type Role, school } from "./stack";
 
+const unit = () => school().units[0];
+
 for (const { width, group, homeroom } of [
   { width: 360, group: "4A", homeroom: "homeroom_teacher" },
   { width: 1280, group: "4B", homeroom: "homeroom_4b" },
 ] as const) {
   const journey = `for ${group} at ${width} px`;
-  const unit = () => school().units[0];
   const open = (page: Page, path: string) => page.goto(`${path}?unit=${unit()}`);
   const pupil = (index: number) => {
     const found = school().students[group]?.[index]?.name;
