@@ -2413,3 +2413,7 @@ new approvals without erasing posted or pending verified refund evidence.
   correction with a fixed amount. Approved opening arrears can now be paid at the desk. Added `fee-payment-held` and
   `fee-cash-moved` (reason: a review showed a wrong bill could not be put right once the cash had left the teller).
   Awaiting Fariz's review.
+- 2026-12-25: Cash handed over before a day close is counted after it and booked on the open day. A payment whose cash
+  waits in an open handover is not taken back before the count. A credit is refused with `fee-credit-leaves-money` when
+  the pupil would then owe less than the money held after a billing error. A slip number is kept in capitals (reason: a
+  review found handovers nobody could finish and held money no bill could take). Awaiting Fariz's review.

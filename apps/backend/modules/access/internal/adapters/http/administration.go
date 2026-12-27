@@ -232,7 +232,7 @@ func (h handler) createOnboardingGrant(ctx context.Context, i *createOnboardingG
 
 func (h handler) getOnboarding(ctx context.Context, i *onboardingInput) (*result[Onboarding], error) {
 	now, err := h.store.Onboarding(ctx, i.UnitID)
-	return &result[Onboarding]{Body: now}, err
+	return &result[Onboarding]{Body: now}, problem(err)
 }
 
 func (h handler) revokeSupportGrant(ctx context.Context, i *revokeSupportGrantInput) (*result[SupportGrant], error) {

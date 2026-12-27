@@ -1,6 +1,7 @@
 import { ApiError } from "@cendekia/api-client";
 import { getMyAccess } from "@cendekia/api-client/access";
 import { getMyAccount } from "@cendekia/api-client/auth";
+import { listFoundationInvoices } from "@cendekia/api-client/billing";
 import { getFoundationGovernance, getFoundationOverview } from "@cendekia/api-client/consolidation";
 import { listUnitEntitlements, listUnitFlags } from "@cendekia/api-client/entitlement";
 import {
@@ -72,11 +73,12 @@ export const shellApi: ShellRepository = {
   },
   async getFoundationContext(foundation, unit) {
     const headers = { "X-Foundation-ID": foundation };
-    const [access, overview, governance] = await Promise.all([
+    const [access, overview, governance, invoices] = await Promise.all([
       getMyAccess(scoped(unit)),
       getFoundationOverview({ headers }).catch(orNone),
       // One part of the view must not close the rest of it.
       getFoundationGovernance({ headers }).catch(() => null),
+      listFoundationInvoices({ limit: 1 }, { headers }).catch(() => null),
     ]);
     if (access.status !== 200) throw new Error("Access unavailable");
     const shown = overview?.status === 200 && overview.data.units.length > 0;
@@ -88,6 +90,10 @@ export const shellApi: ShellRepository = {
       flags: [
         { key: "consolidation.foundation", enabled: shown },
         { key: "consolidation.governance", enabled: shown && governed },
+        {
+          key: "billing.subscription_invoices",
+          enabled: invoices?.status === 200 && invoices.data.items.length > 0,
+        },
       ],
       access: { ...access.data, readOnly: true },
     };
