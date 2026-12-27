@@ -1,6 +1,9 @@
 package finance
 
-import "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+import (
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+)
 
 // Events finance publishes through its outbox. Payloads are versioned: a
 // consumer decodes the version it knows and ignores fields it does not.
@@ -129,3 +132,49 @@ type WeeklyReportReadyV1 = domain.WeeklyReportReadyV1
 
 // WeeklyReportReady signals weekly report ready.
 const WeeklyReportReady = domain.WeeklyReportReady
+
+// Fee events carry opaque identifiers and amounts only.
+const (
+	FeeInvoiceIssued        = "finance.fee_invoice_issued"
+	FeePaymentRecorded      = "finance.fee_payment_recorded"
+	FeeContributionRecorded = "finance.fee_contribution_recorded"
+	FeeCorrectionApplied    = "finance.fee_correction_applied"
+)
+
+type FeeInvoiceIssuedV1 struct {
+	UnitID       value.ID     `json:"unit_id" maxLength:"36" format:"uuid"`
+	InvoiceID    value.ID     `json:"invoice_id" maxLength:"36" format:"uuid"`
+	SchoolYearID value.ID     `json:"school_year_id" maxLength:"36" format:"uuid"`
+	PostedOn     value.Date   `json:"posted_on" maxLength:"10" format:"date"`
+	Amount       value.Rupiah `json:"amount" minimum:"0" maximum:"100000000" format:"int64"`
+	Origin       string       `json:"origin" maxLength:"14" enum:"plan,early_issue,opening_arrear"`
+}
+
+type FeePaymentRecordedV1 struct {
+	UnitID    value.ID     `json:"unit_id" maxLength:"36" format:"uuid"`
+	PaymentID value.ID     `json:"payment_id" maxLength:"36" format:"uuid"`
+	ReceiptID value.ID     `json:"receipt_id" maxLength:"36" format:"uuid"`
+	SessionID *value.ID    `json:"session_id,omitempty" nullable:"false" maxLength:"36" format:"uuid"`
+	PostedOn  value.Date   `json:"posted_on" maxLength:"10" format:"date"`
+	Amount    value.Rupiah `json:"amount" minimum:"0" maximum:"100000000" format:"int64"`
+	Origin    string       `json:"origin" maxLength:"7" enum:"counter,online"`
+	OrderID   *value.ID    `json:"order_id,omitempty" nullable:"false" maxLength:"36" format:"uuid"`
+}
+
+type FeeContributionRecordedV1 struct {
+	UnitID         value.ID     `json:"unit_id" maxLength:"36" format:"uuid"`
+	ContributionID value.ID     `json:"contribution_id" maxLength:"36" format:"uuid"`
+	ReceiptID      value.ID     `json:"receipt_id" maxLength:"36" format:"uuid"`
+	PostedOn       value.Date   `json:"posted_on" maxLength:"10" format:"date"`
+	Amount         value.Rupiah `json:"amount" minimum:"0" maximum:"100000000" format:"int64"`
+}
+
+type FeeCorrectionAppliedV1 struct {
+	UnitID       value.ID     `json:"unit_id" maxLength:"36" format:"uuid"`
+	CorrectionID value.ID     `json:"correction_id" maxLength:"36" format:"uuid"`
+	TargetID     value.ID     `json:"target_id" maxLength:"36" format:"uuid"`
+	ReceiptID    value.ID     `json:"receipt_id" maxLength:"36" format:"uuid"`
+	PostedOn     value.Date   `json:"posted_on" maxLength:"10" format:"date"`
+	Kind         string       `json:"kind" maxLength:"24" enum:"invoice_credit,payment_reversal,payment_session_reversal,contribution_reversal"`
+	Amount       value.Rupiah `json:"amount" minimum:"0" maximum:"100000000" format:"int64"`
+}

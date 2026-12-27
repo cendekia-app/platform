@@ -169,6 +169,282 @@ components:
         - name
         - level
       type: object
+    FeeAuthority:
+      additionalProperties: false
+      description: One revision of the rule that lets a unit collect fees.
+      properties:
+        acceptVoluntary:
+          description: The unit may receive voluntary contributions.
+          type: boolean
+        allowedFeeKinds:
+          description: Compulsory fees the decree allows; always empty for a public unit.
+          items:
+            enum:
+              - spp
+              - admission
+              - reenrolment
+              - activity
+            type: string
+          maxItems: 4
+          minItems: 0
+          type: array
+          uniqueItems: true
+        custodyApproved:
+          description: The split between fee cash and other cash is approved.
+          type: boolean
+        decidedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        decreeNumber:
+          examples:
+            - 012/SK/VI/2026
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        decreedOn:
+          examples:
+            - "2026-06-20"
+          format: date
+          maxLength: 10
+          type: string
+        educationStream:
+          description: Which ministry's rules apply.
+          enum:
+            - sekolah
+            - madrasah
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        issuer:
+          description: Who signed the decree.
+          examples:
+            - Pengurus yayasan
+          maxLength: 160
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        jurisdiction:
+          description: The local rule or office the decree was checked against.
+          examples:
+            - Dinas Pendidikan Kota Bandung
+          maxLength: 160
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        note:
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        openingApproved:
+          description: Arrears from the old book may be brought in.
+          type: boolean
+        ownership:
+          description: Who runs the unit.
+          enum:
+            - public
+            - private
+          type: string
+        proposedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        proposedByMe:
+          description: The caller proposed it, so another member of staff approves it.
+          type: boolean
+        reliefApproved:
+          description: The decree sets a relief scheme.
+          type: boolean
+        revision:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        status:
+          enum:
+            - proposed
+            - approved
+            - rejected
+            - revoked
+          type: string
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+        validFrom:
+          examples:
+            - "2026-07-01"
+          format: date
+          maxLength: 10
+          type: string
+        validThrough:
+          examples:
+            - "2027-06-30"
+          format: date
+          maxLength: 10
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - unitId
+        - revision
+        - status
+        - proposedAt
+        - proposedByMe
+        - version
+        - ownership
+        - educationStream
+        - allowedFeeKinds
+        - acceptVoluntary
+        - reliefApproved
+        - custodyApproved
+        - openingApproved
+        - validFrom
+        - validThrough
+        - issuer
+        - decreeNumber
+        - decreedOn
+        - jurisdiction
+      type: object
+    FeeAuthorityDecision:
+      additionalProperties: false
+      description: One member of staff's decision on a fee rule.
+      properties:
+        decision:
+          description: Revoke stops an approved rule at once.
+          enum:
+            - approve
+            - reject
+            - revoke
+          type: string
+        note:
+          description: Why, for the audit trail.
+          maxLength: 500
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - decision
+        - note
+      type: object
+    FeeAuthorityList:
+      additionalProperties: false
+      description: A unit's fee rules, newest first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/FeeAuthority"
+          maxItems: 50
+          minItems: 0
+          type: array
+      required:
+        - items
+      type: object
+    FeeAuthorityRequest:
+      additionalProperties: false
+      description: What a signed decree lets one unit collect.
+      properties:
+        acceptVoluntary:
+          description: The unit may receive voluntary contributions.
+          type: boolean
+        allowedFeeKinds:
+          description: Compulsory fees the decree allows; always empty for a public unit.
+          items:
+            enum:
+              - spp
+              - admission
+              - reenrolment
+              - activity
+            type: string
+          maxItems: 4
+          minItems: 0
+          type: array
+          uniqueItems: true
+        custodyApproved:
+          description: The split between fee cash and other cash is approved.
+          type: boolean
+        decreeNumber:
+          examples:
+            - 012/SK/VI/2026
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        decreedOn:
+          examples:
+            - "2026-06-20"
+          format: date
+          maxLength: 10
+          type: string
+        educationStream:
+          description: Which ministry's rules apply.
+          enum:
+            - sekolah
+            - madrasah
+          type: string
+        issuer:
+          description: Who signed the decree.
+          examples:
+            - Pengurus yayasan
+          maxLength: 160
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        jurisdiction:
+          description: The local rule or office the decree was checked against.
+          examples:
+            - Dinas Pendidikan Kota Bandung
+          maxLength: 160
+          minLength: 3
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        openingApproved:
+          description: Arrears from the old book may be brought in.
+          type: boolean
+        ownership:
+          description: Who runs the unit.
+          enum:
+            - public
+            - private
+          type: string
+        reliefApproved:
+          description: The decree sets a relief scheme.
+          type: boolean
+        validFrom:
+          examples:
+            - "2026-07-01"
+          format: date
+          maxLength: 10
+          type: string
+        validThrough:
+          examples:
+            - "2027-06-30"
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - ownership
+        - educationStream
+        - allowedFeeKinds
+        - acceptVoluntary
+        - reliefApproved
+        - custodyApproved
+        - openingApproved
+        - validFrom
+        - validThrough
+        - issuer
+        - decreeNumber
+        - decreedOn
+        - jurisdiction
+      type: object
     Foundation:
       additionalProperties: false
       description: Foundation managed by console staff.
@@ -1890,6 +2166,324 @@ paths:
       tags:
         - org
       x-permission: org.unit_identity.update
+      x-scope: console
+  /console/units/{unitId}/fee-authorities:
+    get:
+      description: The unit's fee rules, newest first.
+      operationId: listFeeAuthorities
+      parameters:
+        - description: Unit ID.
+          in: path
+          name: unitId
+          required: true
+          schema:
+            description: Unit ID.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeAuthorityList"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List fee authorities
+      tags:
+        - org
+      x-permission: org.fee_authority.read
+      x-scope: console
+    post:
+      description: "Record a signed decree. It takes effect after another member of staff approves it. Problems: fee-authority-pending."
+      operationId: proposeFeeAuthority
+      parameters:
+        - description: Unit ID.
+          in: path
+          name: unitId
+          required: true
+          schema:
+            description: Unit ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One unique key per submission. Reuse it for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One unique key per submission. Reuse it for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeAuthorityRequest"
+        description: What the decree allows.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeAuthority"
+          description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: True when returning the first answer to this key.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Propose fee authority
+      tags:
+        - org
+      x-permission: org.fee_authority.propose
+      x-scope: console
+  /console/units/{unitId}/fee-authorities/{authorityId}/decide:
+    post:
+      description: "Approve, reject or stop a rule. Problems: same-person-refused, fee-authority-decided, fee-authority-approval-off."
+      operationId: decideFeeAuthority
+      parameters:
+        - description: Unit ID.
+          in: path
+          name: unitId
+          required: true
+          schema:
+            description: Unit ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Fee authority ID.
+          in: path
+          name: authorityId
+          required: true
+          schema:
+            description: Fee authority ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version, 1 to 2147483647.
+          in: header
+          name: If-Match
+          required: true
+          schema:
+            description: Quoted record version, 1 to 2147483647.
+            maxLength: 12
+            pattern: ^"([1-9][0-9]{0,8}|1[0-9]{9}|20[0-9]{8}|21[0-3][0-9]{7}|214[0-6][0-9]{6}|2147[0-3][0-9]{5}|21474[0-7][0-9]{4}|214748[0-2][0-9]{3}|2147483[0-5][0-9]{2}|21474836[0-3][0-9]|214748364[0-7])"$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeAuthorityDecision"
+        description: The decision and its reason.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeeAuthority"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Decide fee authority
+      tags:
+        - org
+      x-permission: org.fee_authority.decide
       x-scope: console
   /console/units/{unitId}/move:
     post:

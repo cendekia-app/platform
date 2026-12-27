@@ -294,7 +294,7 @@ func (x *cashTx) safeMovements(ctx context.Context, on value.Date) (opening, exp
 
 func (x *cashTx) refuseOpenHandovers(ctx context.Context, on value.Date) error {
 	var pending bool
-	if err := x.QueryRow(ctx, `SELECT EXISTS (SELECT FROM handover WHERE business_date=$1 AND status IN ('open','disputed'))`, on).Scan(&pending); err != nil {
+	if err := x.QueryRow(ctx, `SELECT EXISTS (SELECT FROM handover WHERE business_date=$1 AND status IN ('open','disputed')) OR EXISTS (SELECT FROM fee_handover WHERE business_date=$1 AND status IN ('open','disputed'))`, on).Scan(&pending); err != nil {
 		return fmt.Errorf("find pending handovers: %w", err)
 	}
 	if pending {
@@ -485,6 +485,13 @@ func (x *cashTx) sealClose(ctx context.Context, d domain.DayClose, note string, 
 	}
 	if err = x.book.LockThrough(ctx, x.Tx, d.Date); err != nil {
 		return d, err
+	}
+	var reserved bool
+	if err = x.QueryRow(ctx, "SELECT EXISTS(SELECT 1"+reservedFunds+")").Scan(&reserved); err != nil {
+		return d, fmt.Errorf("check pending fee replacements: %w", err)
+	}
+	if reserved {
+		return d, domain.ErrHandoversPending
 	}
 	if err = x.record(ctx, "day_close", "lock", d.ID, "counted", "locked", d.Version); err != nil {
 		return d, err

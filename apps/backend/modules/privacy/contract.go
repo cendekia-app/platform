@@ -5,9 +5,11 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/privacy/internal/adapters/postgres"
+	"github.com/cendekia-app/platform/apps/backend/modules/privacy/internal/application"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
@@ -39,4 +41,14 @@ func PublishDue(ctx context.Context, pool *pgxpool.Pool, clock value.Clock) erro
 
 func AlertNotices(ctx context.Context, pool *pgxpool.Pool, log *slog.Logger, clock value.Clock) error {
 	return postgres.Alerts(ctx, pool, log, clock.Now())
+}
+
+// ErrChildProcessingRefused means no guardian's consent covers this use of the child's data. It says nothing else.
+var ErrChildProcessingRefused = application.Refused
+
+// ChildProcessing checks, in the caller's transaction, that a child's data may be used for a purpose code such as
+// "fee_administration". At least one guardian with verified authority has agreed and none has refused or withdrawn. Any other
+// error means the check could not run.
+type ChildProcessing interface {
+	CheckChildProcessing(ctx context.Context, tx pgx.Tx, student value.ID, purpose string) error
 }
