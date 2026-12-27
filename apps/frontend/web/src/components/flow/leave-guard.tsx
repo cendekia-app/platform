@@ -13,7 +13,7 @@ import { Button } from "@cendekia/ui/components/button";
 import { useBlocker } from "@tanstack/react-router";
 
 /**
- * Asks before marks held only in this tab are lost: on a link to another page, on closing the tab, and when this
+ * Asks before work held only in this tab is lost: on a link to another page, on closing the tab, and when this
  * page's own day, class or unit has `moved`.
  */
 export function LeaveGuard({
@@ -21,11 +21,15 @@ export function LeaveGuard({
   moved,
   onStay,
   onLeave,
+  title = m.presence_leave(),
+  hint = m.presence_leave_hint(),
 }: {
   active: boolean;
   moved: boolean;
   onStay: () => void;
   onLeave: () => void;
+  title?: string;
+  hint?: string;
 }) {
   const leaving = useBlocker({
     shouldBlockFn: ({ current, next }) => active && current.pathname !== next.pathname,
@@ -44,8 +48,8 @@ export function LeaveGuard({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{m.presence_leave()}</AlertDialogTitle>
-          <AlertDialogDescription>{m.presence_leave_hint()}</AlertDialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{hint}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel asChild>

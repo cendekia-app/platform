@@ -112,14 +112,15 @@ gets 412 and the reader sees the saved state.
 
 Checks on a plan have `code`, `severity` (`blocker` or `warning`), `count` and, for money, `totalAmount`:
 
-| Code                | Severity | Meaning                                                            | Owner   |
-| ------------------- | -------- | ------------------------------------------------------------------ | ------- |
-| `undecided`         | blocker  | Pupils without a decision, or whose class changed after it         | roster  |
-| `class_invalid`     | blocker  | The chosen class was archived or moved to another grade            | roster  |
-| `teacher_invalid`   | blocker  | A class with pupils has no teacher who works here on the first day | roster  |
-| `over_capacity`     | warning  | Classes with more pupils than their capacity                       | roster  |
-| `graduates_savings` | warning  | Graduates with a savings balance, and its total                    | finance |
-| `unpaid_fees`       | warning  | Pupils with open bills, and the total                              | finance |
+| Code                  | Severity | Meaning                                                                            | Owner   |
+| --------------------- | -------- | ---------------------------------------------------------------------------------- | ------- |
+| `undecided`           | blocker  | Pupils without a decision, or whose class changed after it                         | roster  |
+| `class_invalid`       | blocker  | The chosen class was archived or moved to another grade                            | roster  |
+| `teacher_invalid`     | blocker  | A class with pupils has no teacher who works here on the first day                 | roster  |
+| `over_capacity`       | warning  | Classes with more pupils than their capacity                                       | roster  |
+| `graduates_savings`   | warning  | Graduates with a savings balance, and its total                                    | finance |
+| `unpaid_fees`         | warning  | Pupils with open bills, and the total                                              | finance |
+| `reports_unpublished` | warning  | Pupils without a report card in the last four months, where scores are kept (0033) | grading |
 
 ### Errors
 

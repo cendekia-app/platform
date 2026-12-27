@@ -261,7 +261,7 @@ type providerWorker struct{ postgres.Invitations }
 var Worker = fx.Invoke(func(w providerWorker, bus event.Bus) error { return w.Subscribe(bus) })
 
 func roleLabel(roles []string) string {
-	labels := map[string]string{"operator": "Operator", "treasurer": "Bendahara", "teller": "Teller", "homeroom_teacher": "Wali kelas", "principal": "Kepala sekolah", "foundation_board": "Pengurus yayasan"}
+	labels := map[string]string{"operator": "Operator", "treasurer": "Bendahara", "teller": "Teller", "homeroom_teacher": "Wali kelas", "teacher": "Guru mapel", "principal": "Kepala sekolah", "foundation_board": "Pengurus yayasan"}
 	names := make([]string, 0, len(roles))
 	for _, role := range roles {
 		names = append(names, labels[role])

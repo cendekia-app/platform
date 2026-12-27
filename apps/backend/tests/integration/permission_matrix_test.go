@@ -23,6 +23,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
+	"github.com/cendekia-app/platform/apps/backend/modules/academic"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/admission"
 	"github.com/cendekia-app/platform/apps/backend/modules/attendance"
@@ -32,6 +33,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
@@ -44,16 +46,16 @@ import (
 // servingModules are the modules that register operations today. The test
 // fails when another module starts to, so it is added here.
 var servingModules = map[string]fx.Option{
-	access.Name: access.Module, admission.Name: admission.Module, attendance.Name: attendance.Module, audit.Name: audit.Module, auth.Name: auth.Module,
+	academic.Name: academic.Module, access.Name: access.Module, admission.Name: admission.Module, attendance.Name: attendance.Module, audit.Name: audit.Module, auth.Name: auth.Module,
 	billing.Name: billing.Module, document.Name: document.Module, entitlement.Name: entitlement.Module,
-	finance.Name: finance.Module, importer.Name: importer.Module, notify.Name: notify.Module, org.Name: org.Module,
+	finance.Name: finance.Module, grading.Name: grading.Module, importer.Name: importer.Module, notify.Name: notify.Module, org.Name: org.Module,
 	people.Name: people.Module, privacy.Name: privacy.Module, roster.Name: roster.Module,
 	setting.Name: setting.Module,
 }
 
 // loginRoles are spec 0005's seven login roles (NFR-003); the board's
 // membership is read-only.
-var loginRoles = []string{"operator", "treasurer", "teller", "homeroom_teacher", "principal", "foundation_board", "console_staff"}
+var loginRoles = []string{"operator", "treasurer", "teller", "homeroom_teacher", "teacher", "principal", "foundation_board", "console_staff"}
 
 // implicitPermissions belong to every signed-in account (spec 0005).
 var implicitPermissions = []string{
@@ -88,11 +90,11 @@ func TestPermissionMatrix(t *testing.T) {
 	// features also return 403, independently of the caller's permissions.
 	seed.Queue(`INSERT INTO flag.feature_flags(key,unit_id,enabled)
  VALUES ('finance.cash_custody',$1,true),('finance.day_close',$1,true),
- ('finance.deduction',$1,true),('finance.withdrawal',$1,true),('finance.payout',$1,true),('admission.office',$1,true),('attendance.daily_register',$1,true)`, unit)
+ ('finance.deduction',$1,true),('finance.withdrawal',$1,true),('finance.payout',$1,true),('admission.office',$1,true),('attendance.daily_register',$1,true),('grading.report_cards',$1,true)`, unit)
 	agreementID := value.NewID()
 	seed.Queue(`INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
 VALUES($1,$2,'test','test',1000,'2000-01-01','2100-01-01','test')`, agreementID, f)
-	for _, key := range []string{"core", "finance", "attendance", "admission"} {
+	for _, key := range []string{"core", "finance", "attendance", "admission", "academic", "grading"} {
 		seed.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
 VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementID, unit, key)
 	}

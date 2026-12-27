@@ -65,6 +65,9 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
         { key: "attendance.register.read", relation: "all" },
         { key: "attendance.register.create", relation: "all" },
         { key: "attendance.correction.create", relation: "all" },
+        ...["gradebook.read", "gradebook.update", "gradebook.submit", "gradebook.return"]
+          .concat(["report_card.read", "report_card.update", "report_card.submit"])
+          .map((key) => ({ key: `grading.${key}`, relation: "own" as const })),
       ],
     };
   if (persona === "guardian") {
@@ -116,6 +119,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
             "setting.policy.approve",
             "people.staff.list",
             "roster.enrolment.read",
+            "academic.subject.update",
+            "academic.teaching.update",
             "roster.rollover.create",
             "roster.rollover.rollback",
             "audit.sensitive_read.read",
@@ -322,6 +327,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "roster.rollover", enabled: true },
           { key: "finance.payout", enabled: true },
           { key: "admission.office", enabled: true },
+          { key: "grading.report_cards", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };

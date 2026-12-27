@@ -43,6 +43,7 @@ type savingsWorld struct {
 	last     string
 	db       *testpg.Database
 	logs     *bytes.Buffer
+	clock    *movingClock
 }
 
 func (w *savingsWorld) call(subject, method, path, body string, headers ...string) *httptest.ResponseRecorder {
@@ -129,9 +130,9 @@ func savingsWorldOn(t *testing.T, d *testpg.Database, also ...string) *savingsWo
 	w.exec(`INSERT INTO roster.semester(id,unit_id,school_year_id,number,starts_on,ends_on) VALUES ($1,$2,$3,1,'2026-07-13','2026-12-19'),($4,$2,$3,2,'2027-01-04','2027-06-30')`, value.NewID(), w.unit, year, semester)
 	w.exec(`INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,'seven','Seven',7)`, grade, w.unit)
 
-	clock := value.FixedClock{T: time.Date(2027, 2, 12, 3, 0, 0, 0, time.UTC)}
+	w.clock = &movingClock{time.Date(2027, 2, 12, 3, 0, 0, 0, time.UTC)}
 	w.router = signedInHandlerWithLog(t, d.AppURL, slog.New(slog.NewJSONHandler(w.logs, nil)), append(mods, modules.BindRelations,
-		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))),
+		fx.Replace(fx.Annotate(w.clock, fx.As(new(value.Clock)))),
 	)...)
 
 	w.subjects["operator"] = "operator" // the console grants the first operator; they then act as their own account
