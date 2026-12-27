@@ -802,7 +802,7 @@
   "pupil_conflict": "Data ini baru saja diubah orang lain. Muat ulang untuk melihat perubahan.",
   "pupil_reload": "Muat ulang",
   "pupil_readonly": "Data murid yang sudah tidak aktif tidak bisa diubah.",
-  "pupil_limit": "Kuota murid yayasan sudah penuh. Hubungi pengelola yayasan.",
+  "pupil_limit": "Kuota murid yayasan sudah penuh ({limit} murid). Hubungi tim Cendekia untuk menambah kuota.",
   "pupil_check": "Periksa kembali data yang diisi.",
   "pupil_saved": "Data murid tersimpan.",
   "student_open": "Lihat",
