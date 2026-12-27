@@ -241,6 +241,24 @@ const byStatus = <T extends { status: string }>(items: T[], url: URL) => {
   return wanted ? items.filter((item) => item.status === wanted) : items;
 };
 
+function withLines(invoice: (typeof invoices)[number]) {
+  return {
+    ...invoice,
+    lines: invoiceLines,
+    payments: invoice.paid
+      ? [
+          {
+            id: id(19, 0),
+            amount: invoice.paid,
+            receivedOn: on(-3),
+            bankReference: "BCA-101",
+            recordedAt: at(-3),
+          },
+        ]
+      : [],
+  };
+}
+
 /** What each read answers; the path without its `/v1/<module>/console` start. */
 function answer(path: string, url: URL): unknown {
   const foundation = foundations.find((item) => path === `/foundations/${item.id}`);
@@ -254,22 +272,7 @@ function answer(path: string, url: URL): unknown {
       lines: invoiceLines,
     };
   const invoice = invoices.find((item) => path === `/invoices/${item.id}`);
-  if (invoice)
-    return {
-      ...invoice,
-      lines: invoiceLines,
-      payments: invoice.paid
-        ? [
-            {
-              id: id(19, 0),
-              amount: invoice.paid,
-              receivedOn: on(-3),
-              bankReference: "BCA-101",
-              recordedAt: at(-3),
-            },
-          ]
-        : [],
-    };
+  if (invoice) return withLines(invoice);
   if (path.endsWith("/credits"))
     return {
       balance: 1_250_000,
