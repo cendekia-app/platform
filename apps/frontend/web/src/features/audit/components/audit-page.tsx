@@ -53,7 +53,7 @@ export function AuditPage({
             {exporting && <ExportDialog unit={unit} onClose={() => setExporting(false)} />}
           </>
         ) : (
-          <PageMessage>{unit ? m.pupil_denied() : m.pupil_choose()}</PageMessage>
+          <PageMessage>{unit ? m.fee_denied() : m.sub_pick_unit()}</PageMessage>
         )}
       </Block>
     </Page>
