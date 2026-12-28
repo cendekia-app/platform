@@ -3,25 +3,31 @@ import { m } from "@cendekia/i18n/messages";
 import { cn } from "@cendekia/ui/lib/utils";
 import { CheckIcon } from "@phosphor-icons/react";
 
+import { Picture, Sound } from "~/components/questions/files";
+import { Line, Words } from "~/components/questions/words";
+
 import { letter, matchesOf, type Content } from "../model/question";
 
 /** A question as a teacher checks it on screen, with its key marked. */
 export function QuestionBody({ content }: { content: Omit<Content, "indicator"> }) {
-  const { kind, passage, text, options, guide } = content;
+  const { kind, passage, passagePicture, text, picture, audio, options, guide } = content;
   return (
     <div className="flex min-w-0 flex-col gap-2 text-sm wrap-anywhere">
-      {passage && (
-        <p className="rounded-md bg-subtle px-3 py-2 whitespace-pre-line text-muted-foreground">
-          {passage}
-        </p>
+      {(passage || passagePicture) && (
+        <div className="flex flex-col gap-2 rounded-md bg-subtle px-3 py-2 text-muted-foreground">
+          {passage && <Words text={passage} />}
+          {passagePicture && <Picture zoom media={passagePicture} className="max-h-56" />}
+        </div>
       )}
-      <p className="font-medium whitespace-pre-line">{text}</p>
+      {audio && <Sound media={audio} />}
+      <Words text={text} className="font-medium" />
+      {picture && <Picture zoom media={picture} className="max-h-56" />}
       {kind === "match" ? <Pairs options={options} /> : <Options options={options} kind={kind} />}
       {guide && (
-        <p className="whitespace-pre-line text-muted-foreground">
-          <span className="font-medium">{guideName(kind)}: </span>
-          {guide}
-        </p>
+        <div className="text-muted-foreground">
+          <span className="font-medium">{guideName(kind)}:</span>
+          <Words text={guide} />
+        </div>
       )}
     </div>
   );
@@ -48,7 +54,8 @@ function Options({ options, kind }: Pick<Content, "options" | "kind">) {
               !statement && option.correct && "font-medium text-success-ink",
             )}
           >
-            {option.text}
+            <Line text={option.text} />
+            {option.picture && <Picture media={option.picture} className="max-h-28" />}
           </span>
           {statement ? (
             <span className="ml-auto shrink-0 text-muted-foreground">
@@ -72,13 +79,14 @@ function Pairs({ options }: { options: readonly ExamOption[] }) {
   const matches = matchesOf(options);
   return (
     <ol className="flex flex-col gap-1">
-      {options.map(({ text, match = "" }, i) => (
+      {options.map(({ text, picture, match = "" }, i) => (
         <li key={letter(i)} className="grid grid-cols-2 gap-3">
           <span>
-            {i + 1}. {text}
+            {i + 1}. <Line text={text} />
+            {picture && <Picture media={picture} className="max-h-28" />}
           </span>
           <span className="text-muted-foreground">
-            {letter(matches.indexOf(match))}. {match}
+            {letter(matches.indexOf(match))}. <Line text={match} />
           </span>
         </li>
       ))}

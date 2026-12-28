@@ -12,10 +12,12 @@ import { toast } from "sonner";
 import { errorMessage } from "~/api/errors";
 import { firstPlace } from "~/api/lessons";
 import { DirectoryCard } from "~/components/directory/directory-card";
+import { QuestionFiles } from "~/components/questions/files";
 import { PickUnit } from "~/components/states/pick-unit";
 import { useLessons } from "~/hooks/use-lessons";
+import { plainWords } from "~/lib/rich-text";
 
-import { keys } from "../hooks/exam-api";
+import { examApi, keys } from "../hooks/exam-api";
 import { useQuestionList } from "../hooks/use-question-list";
 import { kindName } from "../model/question";
 import { BankFilters } from "./bank-filters";
@@ -28,7 +30,9 @@ type Props = { unit: string | null; canWrite: boolean };
 /** The questions a teacher keeps, and those colleagues of the same subject share. */
 export function BankPage({ unit, canWrite }: Props) {
   return unit ? (
-    <Bank key={unit} unit={unit} canWrite={canWrite} />
+    <QuestionFiles key={unit} scope={unit} load={(file) => examApi.file(unit, file)}>
+      <Bank unit={unit} canWrite={canWrite} />
+    </QuestionFiles>
   ) : (
     <PickUnit title={m.exm_bank()} />
   );
@@ -95,7 +99,7 @@ function Bank({ unit, canWrite }: Props & { unit: string }) {
                 onClick: () => setOpen(question),
                 cells: [
                   <span key="text" className="line-clamp-2">
-                    {question.text}
+                    {plainWords(question.text)}
                   </span>,
                   <span key="topic" className="line-clamp-2">
                     {question.topic}

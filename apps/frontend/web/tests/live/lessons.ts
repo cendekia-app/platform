@@ -3,7 +3,13 @@ import { expect, type Page } from "@playwright/test";
 import { school } from "./stack";
 
 /** One request as the person whose origin the page is on. */
-async function call<T>(page: Page, method: string, path: string, data?: unknown, version?: number) {
+export async function call<T>(
+  page: Page,
+  method: string,
+  path: string,
+  data?: unknown,
+  version?: number,
+) {
   const response = await page.request.fetch(`/api/v1${path}`, {
     method,
     data,
@@ -80,7 +86,13 @@ export async function openMaths(
   const book = await call<State>(homeroom, "GET", path);
   if (book.status === "submitted")
     await call(homeroom, "POST", `${path}/return`, { reason: "Ujian susulan" }, book.version);
-  return { schoolYearId: year.id, classGroupId: row.classGroupId, teachingId: teaching ?? "" };
+  if (!maths || !semester) throw new Error("The stack teaches mathematics today");
+  return {
+    schoolYearId: year.id,
+    classGroupId: row.classGroupId,
+    teachingId: teaching ?? "",
+    subjectId: maths,
+  };
 }
 
 type Post = { weekday: number; hour: number; teachingId: string };

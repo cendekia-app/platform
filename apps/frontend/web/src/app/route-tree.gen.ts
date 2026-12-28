@@ -157,6 +157,7 @@ import { Route as TellerDeskMineRouteImport } from "./routes/teller-desk/mine";
 import { Route as VocationalPartnersRouteImport } from "./routes/vocational/partners";
 import { Route as VocationalPlacementsRouteImport } from "./routes/vocational/placements";
 import { Route as VocationalTestsRouteImport } from "./routes/vocational/tests";
+import { Route as MyChildrenChildIdExamsExamIdRouteImport } from "./routes/my-children_.$childId_.exams.$examId";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -910,6 +911,12 @@ const VocationalTestsRoute = VocationalTestsRouteImport.update({
   path: "/vocational/tests",
   getParentRoute: () => rootRouteImport,
 } as any);
+const MyChildrenChildIdExamsExamIdRoute =
+  MyChildrenChildIdExamsExamIdRouteImport.update({
+    id: "/my-children_/$childId_/exams/$examId",
+    path: "/my-children/$childId/exams/$examId",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -1060,6 +1067,7 @@ export interface FileRoutesByFullPath {
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
+  "/my-children/$childId/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -1210,6 +1218,7 @@ export interface FileRoutesByTo {
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
+  "/my-children/$childId/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -1361,6 +1370,7 @@ export interface FileRoutesById {
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
+  "/my-children_/$childId_/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -1512,7 +1522,8 @@ export interface FileRouteTypes {
     | "/teller-desk/mine"
     | "/vocational/partners"
     | "/vocational/placements"
-    | "/vocational/tests";
+    | "/vocational/tests"
+    | "/my-children/$childId/exams/$examId";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -1662,7 +1673,8 @@ export interface FileRouteTypes {
     | "/teller-desk/mine"
     | "/vocational/partners"
     | "/vocational/placements"
-    | "/vocational/tests";
+    | "/vocational/tests"
+    | "/my-children/$childId/exams/$examId";
   id:
     | "__root__"
     | "/"
@@ -1812,7 +1824,8 @@ export interface FileRouteTypes {
     | "/teller-desk/mine"
     | "/vocational/partners"
     | "/vocational/placements"
-    | "/vocational/tests";
+    | "/vocational/tests"
+    | "/my-children_/$childId_/exams/$examId";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -1964,6 +1977,7 @@ export interface RootRouteChildren {
   VocationalPartnersRoute: typeof VocationalPartnersRoute;
   VocationalPlacementsRoute: typeof VocationalPlacementsRoute;
   VocationalTestsRoute: typeof VocationalTestsRoute;
+  MyChildrenChildIdExamsExamIdRoute: typeof MyChildrenChildIdExamsExamIdRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -3004,6 +3018,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof VocationalTestsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/my-children_/$childId_/exams/$examId": {
+      id: "/my-children_/$childId_/exams/$examId";
+      path: "/my-children/$childId/exams/$examId";
+      fullPath: "/my-children/$childId/exams/$examId";
+      preLoaderRoute: typeof MyChildrenChildIdExamsExamIdRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
@@ -3156,6 +3177,7 @@ const rootRouteChildren: RootRouteChildren = {
   VocationalPartnersRoute: VocationalPartnersRoute,
   VocationalPlacementsRoute: VocationalPlacementsRoute,
   VocationalTestsRoute: VocationalTestsRoute,
+  MyChildrenChildIdExamsExamIdRoute: MyChildrenChildIdExamsExamIdRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

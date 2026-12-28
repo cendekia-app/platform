@@ -90,13 +90,19 @@ export function PaperItems({
                 busy={busy}
                 onMove={(to) => arrange(movePick(picks, index, to))}
                 onRemove={() => arrange(picks.filter((_, i) => i !== index))}
-                onPoints={(points) => arrange(picks.with(index, { ...picks[index]!, points }))}
+                onPoints={(points) =>
+                  arrange(
+                    picks.map((pick, i) =>
+                      i === index ? Object.assign({}, pick, { points }) : pick,
+                    ),
+                  )
+                }
               />
             )}
           </li>
         ))}
       </ol>
-      <CardFooter actions className="justify-between">
+      <CardFooter className="flex-wrap justify-between gap-3">
         <p className="text-sm text-muted-foreground tabular">
           {m.exm_total({
             count: formatNumber(paper.items.length),

@@ -17,12 +17,14 @@ export function GiveSheet({
   unit,
   lessons,
   semesters,
+  screens,
   onGiven,
   onClose,
 }: {
   unit: string;
   lessons: readonly Lesson[];
   semesters: readonly Semester[];
+  screens: boolean;
   onGiven: (lines: AssignmentLine[]) => void;
   onClose: () => void;
 }) {
@@ -36,6 +38,7 @@ export function GiveSheet({
       title={m.lrn_give()}
       submit={m.lrn_give()}
       text={days}
+      screens={screens}
       send={async (key, text) => {
         if (!teachingIds.length) throw new FormError(m.lrn_give_no_class());
         const semester = semesters.find(

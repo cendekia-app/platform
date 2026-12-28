@@ -94,3 +94,31 @@ func TestWork(t *testing.T) {
 		}
 	}
 }
+
+// Work from the screen counts as handed in, or late after the due day in Jakarta, until the teacher decides (AC-002).
+func TestStanding(t *testing.T) {
+	t.Parallel()
+	a := Assignment{DueOn: value.DayOf(time.Date(2027, 2, 12, 0, 0, 0, 0, time.UTC))}
+	at := func(clock string) *Answer {
+		when, err := time.Parse(time.RFC3339, clock)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &Answer{Text: "x", At: when}
+	}
+	for name, tc := range map[string]struct {
+		recorded string
+		sent     *Answer
+		want     string
+	}{
+		"nothing":             {"", nil, ""},
+		"last minute":         {"", at("2027-02-12T16:59:59Z"), HandedIn},
+		"midnight in Jakarta": {"", at("2027-02-12T17:00:00Z"), Late},
+		"the teacher decided": {Excused, at("2027-02-13T17:00:00Z"), Excused},
+		"recorded on paper":   {Late, nil, Late},
+	} {
+		if got := a.Standing(Work{State: tc.recorded}, tc.sent).State; got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
+	}
+}
