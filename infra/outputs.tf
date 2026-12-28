@@ -12,3 +12,8 @@ output "neon_project_id" {
   description = "Neon project ID."
   value       = neon_project.main.id
 }
+
+output "migrate_job" {
+  description = "Cloud Run job that runs /job migrate before each deploy."
+  value       = google_cloud_run_v2_job.migrate.name
+}
