@@ -17,11 +17,12 @@ import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { AskDialog, MissingDialog } from "~/components/forms/ask-dialog";
 import { SaveBar } from "~/components/forms/save-bar";
 import { BackTitle } from "~/components/page/back-title";
+import { LoadingPage } from "~/components/page/loading-page";
+import type { Lessons } from "~/hooks/use-lessons";
 import { useMediaQuery } from "~/hooks/use-media-query";
 
 import { examApi, keys } from "../hooks/exam-api";
 import { useAnswers, type Answers } from "../hooks/use-answers";
-import type { Lessons } from "../hooks/use-lessons";
 import { missingCount } from "../model/answers";
 import { answerTable } from "../model/export";
 import { sittingState, type ExamAccess } from "../model/paper";
@@ -29,7 +30,6 @@ import { AnswerList } from "./answer-list";
 import { AnswerTable } from "./answer-table";
 import { SittingBadge } from "./class-list";
 import { ImportSheet } from "./import-sheet";
-import { LoadingPage } from "./loading-page";
 import { SendSheet } from "./send-sheet";
 
 type Props = {

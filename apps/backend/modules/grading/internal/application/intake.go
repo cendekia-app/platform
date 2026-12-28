@@ -17,7 +17,10 @@ type Incoming struct {
 	Title, Topic, Kind         string
 	Weight                     int32
 	Scores                     map[value.ID]int32
-	Clear                      []value.ID
+	// Clear lists pupils who lost the score they were sent with.
+	Clear []value.ID
+	// Named says the title and topic belong to the source, so they follow it when it is sent again.
+	Named bool
 }
 
 // Receive adds the assessment to the caller's own book, or updates the scores of the one it added before, and returns
@@ -42,6 +45,9 @@ func (s *Service) Receive(ctx context.Context, in Incoming) (int, error) {
 				return Change{}, d.ErrBookFull
 			}
 		}
+		if in.Named {
+			rows[at].Title, rows[at].Topic = in.Title, in.Topic
+		}
 		plan.Assessments = rows
 		plan, err := plan.Clean()
 		if err != nil {
@@ -49,25 +55,14 @@ func (s *Service) Receive(ctx context.Context, in Incoming) (int, error) {
 		}
 		sheet.Book.Plan = plan
 		id := plan.Assessments[at].ID
-		var marks []d.Mark
-		for _, r := range sheet.Rows {
-			score, ok := in.Scores[r.Pupil.ID]
-			if !ok {
-				old := r.Marks[id]
-				if old.Score != nil && slices.Contains(in.Clear, r.Pupil.ID) {
-					if old.Remedial != nil {
-						return Change{}, &d.FieldError{Field: "body.scores", Message: "Periksa nilai perbaikan di buku nilai sebelum menghapus nilai awal"}
-					}
-					marks = append(marks, d.Mark{Student: r.Pupil.ID, Assessment: id})
-				}
-				continue
+		marks, err := in.marks(id, sheet.Rows)
+		if err != nil {
+			return Change{}, err
+		}
+		for _, m := range marks {
+			if m.Score != nil {
+				taken++
 			}
-			m := d.Mark{Student: r.Pupil.ID, Assessment: id, Score: &score, Remedial: r.Marks[id].Remedial}
-			if err := m.Check(); err != nil {
-				return Change{}, err
-			}
-			marks = append(marks, m)
-			taken++
 		}
 		if err := tx.SaveBook(ctx, &sheet.Book, d.Person{}); err != nil {
 			return Change{}, err
@@ -78,4 +73,26 @@ func (s *Service) Receive(ctx context.Context, in Incoming) (int, error) {
 		return Change{Action: "grading.gradebook.receive", Fields: map[string]any{"scores": taken, "assessments": len(rows)}}, tx.SaveMarks(ctx, sheet.Book.ID, marks, nil)
 	})
 	return taken, err
+}
+
+// marks turns the scores into marks of assessment id, and empties the mark of a pupil who lost their score. A remedial
+// score has to go first, by hand: the book cannot keep it without the score it repairs.
+func (in Incoming) marks(id value.ID, rows []Row) ([]d.Mark, error) {
+	var out []d.Mark
+	for _, r := range rows {
+		old := r.Marks[id]
+		m := d.Mark{Student: r.Pupil.ID, Assessment: id}
+		if score, ok := in.Scores[r.Pupil.ID]; ok {
+			m.Score, m.Remedial = &score, old.Remedial
+		} else if old.Score == nil || !slices.Contains(in.Clear, r.Pupil.ID) {
+			continue
+		} else if old.Remedial != nil {
+			return nil, &d.FieldError{Field: "body.scores", Message: "Periksa nilai perbaikan di buku nilai sebelum menghapus nilai awal"}
+		}
+		if err := m.Check(); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, nil
 }
