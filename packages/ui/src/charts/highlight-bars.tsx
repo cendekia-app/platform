@@ -28,7 +28,6 @@ export function HighlightBars({
 }) {
   const [hover, setHover] = useState<number | null>(null);
   if (data.length === 0) return null;
-  const focus = hover ?? active;
   const max = Math.max(axis.ticks[axis.ticks.length - 1] ?? 0, 1);
   return (
     <div className={cn("flex gap-3", className)}>
@@ -52,7 +51,7 @@ export function HighlightBars({
           style={{ "--plot": `${String(height - 28)}px`, "--cols": data.length } as CSSProperties}
         >
           {data.map((d, i) => {
-            const on = i === focus;
+            const on = i === (hover ?? active);
             const pct = Math.max(4, (d.value / max) * 100);
             const posClass =
               i === data.length - 1 ? "right-0" : i === 0 ? "left-0" : "left-1/2 -translate-x-1/2";
@@ -62,13 +61,13 @@ export function HighlightBars({
               <button
                 key={d.label}
                 type="button"
-                aria-label={`${d.label}: ${format(d.value)}`}
                 className="relative flex h-full cursor-default items-end justify-center rounded-md outline-none focus-visible:shadow-focus"
                 onMouseEnter={() => setHover(i)}
                 onMouseLeave={() => setHover(null)}
                 onFocus={() => setHover(i)}
                 onBlur={() => setHover(null)}
               >
+                <span className="sr-only">{`${d.label}: ${format(d.value)} ${d.hint ?? ""}`}</span>
                 <motion.div
                   className="relative w-full max-w-14 overflow-hidden rounded-md"
                   initial={{ height: 0 }}
@@ -87,6 +86,7 @@ export function HighlightBars({
                   {on && (
                     <motion.div
                       key={d.label}
+                      aria-hidden
                       className={cn("pointer-events-none absolute bottom-(--lift) z-10", posClass)}
                       style={{ "--lift": `calc(${String(pct)}% + 10px)` } as CSSProperties}
                       initial={{ opacity: 0, y: 4, scale: 0.96 }}
@@ -120,7 +120,7 @@ export function HighlightBars({
               key={d.label}
               className={cn(
                 "truncate text-center text-xs transition-colors",
-                i === focus ? "font-medium text-foreground" : "text-faint-foreground",
+                i === (hover ?? active) ? "font-medium text-foreground" : "text-faint-foreground",
               )}
             >
               {d.label}
