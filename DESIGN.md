@@ -512,6 +512,10 @@ its look and its states; pages compose primitives and never restyle them.
 - **Overlays:** dialog, sheet (a drawer on phones), popover, menu, tooltip and toast (sonner) use `rounded-md` or
   `rounded-2xl` and `shadow-pop`, and return focus to the trigger on close. Which one to open is rule 5 of
   [Interaction principles](#interaction-principles).
+- **Conversation** (`message-thread.tsx`): oldest message first, the reader's own side on the right in a soft blue fill, the
+  other side on the left, the time under each, the newest in view. The page or sheet around it says who writes next and holds
+  the field for the next message. When an answer of the server is lost, the text is locked and the button asks what happened to it,
+  so nothing is sent twice.
 - **Feedback:** an action button turns into a done state with undo; effects in other modules are listed in the toast
   ("Juga masuk ke …") and undo reverts all of them. A toast is never the only place an error appears.
 - **States:** every data view has loading (skeleton), empty, error and success states. Error routes use one status
