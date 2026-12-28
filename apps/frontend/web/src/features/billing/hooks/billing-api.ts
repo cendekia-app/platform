@@ -4,6 +4,10 @@ import {
   lookupPlan,
   getCreditBalance,
   getCreditUsage,
+  getFoundationInvoice,
+  getInvoice,
+  listFoundationInvoices,
+  listInvoices,
   listCreditTariffs,
   listCreditEntries,
   listTopUpRequests,
@@ -18,11 +22,13 @@ import {
 
 import type { BillingRepository } from "../model/billing-repository";
 
-function options(unit: string, key?: string) {
-  const headers: Record<string, string> = { "X-Unit-ID": unit };
+function options(unit: string | null, key?: string) {
+  const headers: Record<string, string> = unit ? { "X-Unit-ID": unit } : {};
   if (key) headers["Idempotency-Key"] = key;
   return { headers, cache: "no-store", redirect: "error" } as const;
 }
+const whole = (foundation: string) =>
+  ({ ...options(null), headers: { "X-Foundation-ID": foundation } }) as const;
 const isProblem = (error: unknown, slug: string) =>
   error instanceof ApiError && error.status === 404 && !!error.type?.endsWith("/" + slug);
 
@@ -60,6 +66,22 @@ export const billingApi: BillingRepository = {
     ]);
     if (quota.status !== 200 || modules.status !== 200) throw new Error();
     return { agreement, plan, quota: quota.data, modules: modules.data.items };
+  },
+  // One page: a foundation gets a few invoices a year, and the server gives up to 200 at once.
+  async invoices({ unit, foundation }) {
+    const page = { limit: 200 };
+    const result = foundation
+      ? await listFoundationInvoices(page, whole(foundation))
+      : await listInvoices(page, options(unit));
+    if (result.status !== 200) throw new Error();
+    return result.data.items;
+  },
+  async invoice({ unit, foundation }, id) {
+    const result = foundation
+      ? await getFoundationInvoice(id, whole(foundation))
+      : await getInvoice(id, options(unit));
+    if (result.status !== 200) throw new Error();
+    return result.data;
   },
   async wallet(unit, month) {
     const opts = options(unit);

@@ -8,23 +8,31 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/http"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 // Name is the module's name: its schema, URL segment and fx module name.
@@ -35,7 +43,7 @@ var migrations embed.FS
 
 // Module provides credit and plan contracts to other modules and serves
 // all billing tenant and console operations (spec 0032).
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org", "audit", "finance", "document", "entitlement", "importer"}},
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "org", "audit", "finance", "document", "entitlement", "importer", "people"}},
 	app.ProvideMigrations(Name, migrations),
 	app.ProvideOutbox(Name),
 	fx.Provide(
@@ -52,6 +60,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		application.NewCreditReads,
 		http.NewConsole,
 		newActivations,
+		newInvoices,
 		fx.Annotate(func(pool db.ConsolePool, clock value.Clock, targets org.ConsoleTargets, service audit.Service) application.TicketStore {
 			return &postgres.Tickets{Console: pool, Clock: clock, Org: targets, Audit: service}
 		}, fx.ParamTags(`optional:"true"`, "", `optional:"true"`, `optional:"true"`)),
@@ -60,7 +69,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		fx.Annotate(application.NewCredits, fx.As(new(Credits))),
 		fx.Annotate(newPlansContract, fx.As(new(Plans))),
 	),
-	app.ProvideRoutes(func(h *http.Console, records *application.Activations, tickets application.TicketStore) app.Routes {
+	app.ProvideRoutes(func(h *http.Console, records *application.Activations, tickets application.TicketStore, invoices *application.Invoices) app.Routes {
+		h.Invoices = invoices
 		h.WithActivations(records)
 		h.Tickets = tickets
 		return app.Routes{
@@ -154,4 +164,86 @@ func Retain(ctx context.Context, url string, clock value.Clock) error {
 	}
 	defer pool.Pool.Close()
 	return postgres.ExpireTicketKeys(ctx, pool, clock)
+}
+
+type invoiceInputs struct {
+	fx.In
+	Pool       *pgxpool.Pool  `optional:"true"`
+	Console    db.ConsolePool `optional:"true"`
+	Clock      value.Clock
+	Plans      *application.Plans
+	Audit      audit.Service          `optional:"true"`
+	Agreements entitlement.Agreements `optional:"true"`
+	Names      org.ConsoleNames       `optional:"true"`
+	Enrolment  people.Enrolment       `optional:"true"`
+	Flags      *flag.Store            `optional:"true"`
+}
+
+func newInvoices(in invoiceInputs) *application.Invoices {
+	return &application.Invoices{
+		Store: &postgres.Invoices{Pool: in.Pool, Console: in.Console, Audit: in.Audit}, Plans: in.Plans, Clock: in.Clock, Meter: meter{in},
+	}
+}
+
+// meter answers what billing asks of the modules that own agreements, names and students.
+type meter struct{ in invoiceInputs }
+
+func (m meter) Contract(ctx context.Context, agreement value.ID) (application.Contract, error) {
+	if m.in.Agreements == nil || m.in.Names == nil {
+		return application.Contract{}, domain.ErrInvoicesUnavailable
+	}
+	covered, err := m.in.Agreements.Coverage(ctx, agreement)
+	if errors.Is(err, entitlement.ErrAgreementNotFound) {
+		return application.Contract{}, domain.ErrAgreementUnknown
+	}
+	if err != nil {
+		return application.Contract{}, fmt.Errorf("read agreement: %w", err)
+	}
+	names, err := m.in.Names.Names(ctx, covered.FoundationID)
+	if err != nil {
+		return application.Contract{}, fmt.Errorf("read names: %w", err)
+	}
+	out := application.Contract{
+		Foundation: covered.FoundationID, FoundationName: names.Name, Reference: covered.Reference, Plan: covered.PlanCode,
+		Period: domain.Days{From: covered.StartsOn, To: covered.EndsOn},
+	}
+	for unit, periods := range covered.Units {
+		row := application.CoveredUnit{ID: unit, Name: names.Units[unit]}
+		for _, p := range periods {
+			row.Active = append(row.Active, domain.Days{From: p.Start, To: p.End})
+		}
+		out.Units = append(out.Units, row)
+	}
+	slices.SortFunc(out.Units, func(a, b application.CoveredUnit) int { return strings.Compare(a.ID.String(), b.ID.String()) })
+	return out, nil
+}
+
+// StudentDays reads one unit in a read-only scope of its own; only the totals come back.
+func (m meter) StudentDays(ctx context.Context, unit value.ID, periods []domain.Days) ([]int64, error) {
+	if m.in.Enrolment == nil {
+		return nil, domain.ErrInvoicesUnavailable
+	}
+	ranges := make([]people.DayRange, len(periods))
+	for i, p := range periods {
+		ranges[i] = people.DayRange{From: p.From, To: p.To}
+	}
+	days, err := m.in.Enrolment.StudentDays(tenancy.With(ctx, tenancy.Scope{Unit: unit, Subject: Name}), ranges)
+	if err != nil {
+		return nil, fmt.Errorf("count students: %w", err)
+	}
+	return days, nil
+}
+
+func (m meter) Open(ctx context.Context, unit value.ID) error {
+	if m.in.Flags == nil {
+		return domain.ErrInvoicesUnavailable
+	}
+	on, err := m.in.Flags.Enabled(ctx, InvoicesFlag, unit, false)
+	if err != nil {
+		return fmt.Errorf("read invoice flag: %w", err)
+	}
+	if !on {
+		return domain.ErrInvoicesOff
+	}
+	return nil
 }

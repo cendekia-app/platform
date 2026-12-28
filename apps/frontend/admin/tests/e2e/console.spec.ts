@@ -7,6 +7,7 @@ const pages = {
   "/foundations": "Yayasan",
   "/agreements": "Langganan",
   "/support": "Tiket bantuan",
+  "/invoices": "Tagihan langganan",
   "/plans": "Paket",
   "/credits": "Kredit layanan",
   "/activation": "Aktivasi uji coba",
@@ -127,6 +128,50 @@ test("a transfer is shown once more before it is matched", async ({ page }) => {
   await form.getByRole("button", { name: "Konfirmasi" }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]?.postDataJSON()).toMatchObject({ receivedAmount: 2_000_000 });
+});
+
+test("an invoice shows its amount before it is issued and is issued at that amount", async ({
+  page,
+}) => {
+  const sent = await serveConsole(page);
+  await page.goto("/invoices");
+  await page.getByRole("button", { name: "Buat tagihan" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByRole("button", { name: "Perjanjian" }).click();
+  await page.getByRole("option", { name: /Al-Hikmah/ }).click();
+  await form.getByRole("combobox", { name: "Dari bulan" }).click();
+  await page.getByRole("option").last().click();
+  await expect(form.getByText("Rp 621.000")).toHaveCount(2);
+  await form.getByRole("button", { name: "Terbitkan" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("sebesar Rp 621.000");
+  expect(sent).toHaveLength(0);
+  await ask.getByRole("button", { name: "Terbitkan" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]?.postDataJSON()).toMatchObject({ total: 621_000, agreementId: id(4, 0) });
+});
+
+test("only an open invoice takes a payment, and only an unpaid one can be cancelled", async ({
+  page,
+}) => {
+  const sent = await serveConsole(page);
+  await page.goto("/invoices");
+  await page.getByRole("button", { name: /Cahaya Ilmu/ }).click();
+  const sheet = page.getByRole("dialog").first();
+  await expect(sheet.getByText("Rata-rata 107 murid")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Catat pembayaran" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /Bina Insani/ }).click();
+  await expect(sheet.getByText("BCA-101")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Batalkan tagihan" })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Catat pembayaran" }).click();
+  const form = page.getByRole("dialog").last();
+  await expect(form.getByLabel("Jumlah diterima")).toHaveValue("421000");
+  await form.getByLabel("Referensi bank").fill("BCA-102");
+  await form.getByRole("button", { name: "Simpan" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Simpan" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]?.postDataJSON()).toMatchObject({ amount: 421_000, bankReference: "BCA-102" });
 });
 
 test("a public notice is never offered as the way to tell the authority", async ({ page }) => {
