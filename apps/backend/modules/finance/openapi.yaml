@@ -2888,7 +2888,6 @@ components:
           minItems: 0
           type: array
         nextCursor:
-          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -3396,7 +3395,6 @@ components:
           minItems: 0
           type: array
         nextCursor:
-          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -3710,7 +3708,6 @@ components:
           minItems: 0
           type: array
         nextCursor:
-          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -3974,7 +3971,6 @@ components:
           minItems: 0
           type: array
         nextCursor:
-          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -4220,7 +4216,6 @@ components:
           minItems: 0
           type: array
         nextCursor:
-          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -4446,7 +4441,6 @@ components:
           minItems: 0
           type: array
         nextCursor:
-          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -4616,7 +4610,6 @@ components:
           minItems: 0
           type: array
         nextCursor:
-          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -5377,7 +5370,6 @@ components:
           minItems: 0
           type: array
         nextCursor:
-          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
