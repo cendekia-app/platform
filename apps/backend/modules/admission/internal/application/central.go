@@ -119,7 +119,7 @@ func (c *Central) staff(ctx context.Context) (d.Person, value.ID, error) {
 	if err != nil {
 		return d.Person{}, unit, err
 	}
-	by, err := c.Office.School.Caller(ctx)
+	by, err := c.Office.School.Staff(ctx)
 	return by, unit, err
 }
 
@@ -327,7 +327,7 @@ func (c *Central) send(ctx context.Context, from sender, school, intake value.ID
 	if err != nil {
 		return nil, err
 	}
-	if len(students) > class.room {
+	if len(students) > class.room && !class.fits(from, students, c.Office.Clock.Now(), c.Office.today()) {
 		return nil, d.ErrOnlineClosed
 	}
 	out := make([]Departure, 0, len(students))
@@ -370,6 +370,23 @@ func (c *Central) class(ctx context.Context, from sender, school, intake value.I
 	}
 	out.earlier, err = c.trips(ctx, from.origin.Unit, slices.DeleteFunc(rows, func(o d.Onward) bool { return o.Intake != intake }))
 	return out, err
+}
+
+// fits counts only new forms. A gap or a code renewed for the same attempt needs no place.
+func (k class) fits(from sender, students []value.ID, now time.Time, today value.Date) bool {
+	room := k.room
+	for _, student := range students {
+		_, attempt, gap := k.ready(from, student, now, today)
+		if gap == d.NoGap && !slices.ContainsFunc(k.earlier, func(t Trip) bool {
+			return t.Student == student && t.Attempt == attempt
+		}) {
+			room--
+			if room < 0 {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // ready fills the submission of one pupil and counts the attempt, or says why the pupil cannot go.

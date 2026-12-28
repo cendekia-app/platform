@@ -4,6 +4,8 @@ import {
   getOwnApplication,
   putOwnDocument,
   removeOwnDocument,
+  saveOwnAnswers,
+  sendOwnApplication,
   submitApplication,
   updateOwnApplication,
   type AdmissionPage,
@@ -13,6 +15,7 @@ import {
   type OwnAnswerAnswer,
   type OwnApplication,
   type OwnDetails,
+  type PartAnswers,
 } from "@cendekia/api-client/admission";
 
 import { ok } from "~/api/desk-requests";
@@ -33,13 +36,16 @@ async function base64(photo: Blob): Promise<string> {
 /** What a family does without an account (spec 0039). */
 export const ownApplicationApi = {
   page: (address: string) => ok<AdmissionPage>(getAdmissionPage(address, fresh)),
-  send: (address: string, key: string, form: NewSubmission) =>
+  start: (address: string, key: string, form: NewSubmission) =>
     ok<ApplicationReceipt>(
       submitApplication(address, form, { ...fresh, headers: { "Idempotency-Key": key } }),
     ),
   read: (code: string) => ok<OwnApplication>(getOwnApplication(holding(code))),
   correct: (code: string, form: OwnDetails) =>
     ok<OwnApplication>(updateOwnApplication(form, holding(code))),
+  saveAnswers: (code: string, part: string, body: PartAnswers) =>
+    ok<OwnApplication>(saveOwnAnswers(part, body, holding(code))),
+  send: (code: string) => ok<OwnApplication>(sendOwnApplication(holding(code))),
   putPhoto: async (code: string, document: IntakeDocumentsItem, file: File) =>
     ok<OwnApplication>(
       putOwnDocument(document, { data: await base64(await formPhoto(file)) }, holding(code)),

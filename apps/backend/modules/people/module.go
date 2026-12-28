@@ -41,7 +41,8 @@ const Name = "people"
 const (
 	nisAutoNumber = "people.nis_auto_number"
 	nisSeries     = "people.nis"
-	cardsFlag     = "people.cards" // identity cards (0026)
+	cardsFlag     = "people.cards"   // identity cards (0026)
+	biodataFlag   = "people.biodata" // the long biodata of students (0059)
 )
 
 //go:embed migrations/*.sql
@@ -58,7 +59,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newCards, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)), fx.As(new(Genders)), fx.As(new(Headcount)), fx.As(new(Leavers)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)), fx.As(new(Workforce)), fx.As(new(Genders)), fx.As(new(Headcount)), fx.As(new(Leavers)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -133,24 +134,30 @@ func newStudents(in inputs, s *postgres.StudentStore) *application.Students {
 	return application.NewStudents(s, in.Vault, nil, in, in.Clock)
 }
 
-func newCards(in inputs, s *postgres.StudentStore) *application.Cards {
-	return &application.Cards{Store: s, Clock: in.Clock, On: func(ctx context.Context) (bool, error) {
+// enabled reads a flag of the scoped unit. Without flags everything stays off.
+func (in inputs) enabled(key string) func(context.Context) (bool, error) {
+	return func(ctx context.Context) (bool, error) {
 		scope, ok := tenancy.From(ctx)
 		if !ok || in.Flags == nil {
 			return false, nil
 		}
-		on, err := in.Flags.Enabled(ctx, cardsFlag, scope.Unit, false)
+		on, err := in.Flags.Enabled(ctx, key, scope.Unit, false)
 		if err != nil {
-			return false, fmt.Errorf("read card flag: %w", err)
+			return false, fmt.Errorf("read flag %s: %w", key, err)
 		}
 		return on, nil
-	}}
+	}
+}
+
+func newCards(in inputs, s *postgres.StudentStore) *application.Cards {
+	return &application.Cards{Store: s, Clock: in.Clock, On: in.enabled(cardsFlag)}
 }
 
 func newHTTP(in inputs, s *postgres.StudentStore, staff *postgres.StaffStore, students *application.Students, cards *application.Cards) *http.Students {
 	return &http.Students{
 		Transfers: s, Guardians: s, Use: students, Directory: s, Access: in.Access, Audit: in.Audit, Core: in.Quota,
 		Staff: application.NewStaff(staff, in.Vault, in, in.Clock), Clock: in.Clock, Peers: in.Peers, Cards: cards,
+		Biodata: &application.Biodata{Store: s, Clock: in.Clock, On: in.enabled(biodataFlag)},
 	}
 }
 
@@ -437,6 +444,29 @@ func (s *service) Staff(ctx context.Context, id StaffID, on value.Date) (StaffIn
 
 func (s *service) StaffNames(ctx context.Context, ids []StaffID) (map[StaffID]string, error) {
 	return s.staff.Names(ctx, ids)
+}
+
+// staffPage is how many staff StaffOn reads at once.
+const staffPage = 200
+
+// StaffOn implements Workforce.
+func (s *service) StaffOn(ctx context.Context, on value.Date) ([]StaffInfo, error) {
+	out, after := []StaffInfo{}, ""
+	for {
+		page, next, err := s.staff.List(ctx, application.StaffQuery{On: on, After: after, Limit: staffPage})
+		if err != nil {
+			return nil, fmt.Errorf("list who works here: %w", err)
+		}
+		for _, st := range page {
+			if positions := st.Positions(on); len(positions) > 0 {
+				out = append(out, StaffInfo{ID: st.ID, FullName: st.FullName, Positions: positions})
+			}
+		}
+		if next == "" {
+			return out, nil
+		}
+		after = next
+	}
 }
 
 // StaffAssignable is nil only when the staff member holds an active assignment in the scoped unit on the date, so a

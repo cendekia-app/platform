@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/domain"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -178,6 +180,12 @@ type Identities interface {
 	Identities(ctx context.Context, ids []StudentID) ([]Identity, error)
 }
 
+// Workforce lists who works in the unit (0044).
+type Workforce interface {
+	// StaffOn lists the staff with a position in the scoped unit on the day, by name, without contact details.
+	StaffOn(ctx context.Context, on value.Date) ([]StaffInfo, error)
+}
+
 // Genders answers how students are recorded, for a dormitory that is for boys or for girls (0063).
 type Genders interface {
 	// Genders answers at most 500 students with male or female and leaves out one outside the scoped unit.
@@ -223,6 +231,9 @@ type Applicant = application.Applicant
 
 // AdmissionRefusal is why people made no student of an applicant.
 type AdmissionRefusal = application.AdmissionRefusal
+
+// BiodataParts is the catalogue of the long biodata, in the order of a form (0059/FR-001). The caller only reads it.
+func BiodataParts() []form.Part { return domain.BiodataParts() }
 
 // Admissions serves the admission module (0024).
 type Admissions interface {

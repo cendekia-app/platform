@@ -5,7 +5,7 @@ Business engines shared by many modules. An engine is a library: no endpoints an
 | Engine      | Status  | Used by                                                             |
 | ----------- | ------- | ------------------------------------------------------------------- |
 | `ledger`    | Done    | `finance`, `canteen`, `allowance`, `coop`, `accounting`, `donation` |
-| `form`      | Planned | `admission`, `office`, `affairs`, `settings`                        |
+| `form`      | Done    | `admission`, `people`; later `office`, `affairs`, `settings`        |
 | `workflow`  | Planned | `task`, `office`, `purchase`, `hr`                                  |
 | `schedule`  | Planned | `academic`, `exam`, `transport`                                     |
 | `numbering` | Planned | `office`, `finance`, `document`                                     |

@@ -50,6 +50,7 @@ var problems = []struct {
 	{domain.ErrAddressTaken, 409, "address-taken", "Alamat ini sudah dipakai"},
 	{domain.ErrCentralOff, 409, "central-off", "Pendaftaran satu yayasan belum dinyalakan untuk sekolah ini"},
 	{domain.ErrNotOffice, 409, "not-the-office", "Halaman yayasan diatur dari kantor yayasan"},
+	{domain.ErrSensitive, 403, "sensitive-answers", "Akun Anda tidak bisa membuka data kesehatan, penghasilan, dan nomor dokumen"},
 	{domain.ErrUnavailable, 503, "admission-unavailable", "Data penerimaan belum bisa diperiksa"},
 }
 
@@ -67,7 +68,10 @@ func problem(err error) error {
 	var tie *domain.TieError
 	var field *domain.FieldError
 	var gap *domain.GapError
+	var answers *domain.AnswerError
 	switch {
+	case errors.As(err, &answers):
+		return answerProblem(answers)
 	case errors.As(err, &gap):
 		p := fault(409, "onward-refused", "Murid ini belum bisa didaftarkan")
 		p.Detail = gaps[gap.Gap]
@@ -96,6 +100,22 @@ func problem(err error) error {
 		}
 	}
 	return app.Failure(503, "Data penerimaan belum bisa diproses", err)
+}
+
+// answerProblem names the questions, never the answers.
+func answerProblem(e *domain.AnswerError) error {
+	title := "Periksa lagi isiannya"
+	if len(e.Problems) == 1 { // the form shows the title, so one mistake is named there
+		title = e.Problems[0].Message
+	}
+	p := fault(422, "validation-failed", title)
+	if e.Missing {
+		p = fault(422, "answers-missing", "Masih ada isian wajib yang kosong")
+	}
+	for _, x := range e.Problems[:min(len(e.Problems), 100)] { // the contract lists at most 100 fields
+		p.Errors = append(p.Errors, app.ProblemDetail{Location: "body.answers." + x.Field, Message: x.Message})
+	}
+	return p
 }
 
 func version(match string) int32 {

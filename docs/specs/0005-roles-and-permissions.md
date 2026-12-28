@@ -566,6 +566,10 @@ These grants activate only with the requesting release and its feature and scope
 | `notify.console_support_ticket.reply`             | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
 | `notify.console_support_ticket.resolve`           | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
 
+| `people.biodata.read` | Release v0.4.0, for 0059 | Y | — | — | own | — | Y | — | — | class |
+| `people.biodata.update` | Release v0.4.0, for 0059 | Y | — | — | — | — | Y | — | — | |
+| `people.sensitive_biodata.read` | Release v0.4.0, for 0059 | Y | — | — | — | — | Y | — | — | health, income and document numbers; every read is audited |
+| `people.sensitive_biodata.update` | Release v0.4.0, for 0059 | Y | — | — | — | — | Y | — | — | |
 | `people.card.read` | Release v0.4.0, for 0026 | Y | Y | Y | — | — | Y | — | sR | print and desk only |
 | `people.card.create` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | — | treasurer through 0001's facade and directly |
 | `people.card.replace` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | — | same role grants as card issuance |
@@ -638,6 +642,11 @@ These grants activate only with the requesting release and its feature and scope
 | `affairs.club.update` | Release v0.7.0, for 0042 | Y | — | — | own | own | Y | — | — | Clubs they coach |
 | `affairs.counselling.read` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
 | `affairs.counselling.update` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
+| `library.book.read` | Release v0.7.0, for 0044 | Y | — | — | Y | Y | Y | — | — | Library catalogue and lending rules |
+| `library.book.update` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
+| `library.rules.update` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
+| `library.loan.read` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
+| `library.loan.update` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
 | `administration.letter.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Outgoing and incoming letters |
 | `administration.letter.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Drafts and incoming letters |
 | `administration.letter.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Returns, numbers or voids a letter |

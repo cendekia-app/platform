@@ -33,6 +33,8 @@ const waves = (unit: string): OnwardWave[] => {
       ownPupils: true,
       endsOn: day(20),
       documents: ["birth_certificate", "family_card"],
+      ownPapers: [],
+      language: "id",
     },
     {
       ...wave,
@@ -41,6 +43,8 @@ const waves = (unit: string): OnwardWave[] => {
       ownPupils: false,
       endsOn: day(48),
       documents: ["birth_certificate", "family_card"],
+      ownPapers: [],
+      language: "id",
     },
   ];
 };

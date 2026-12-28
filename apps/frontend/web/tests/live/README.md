@@ -17,7 +17,7 @@ Ports are free ones unless `CDK_LIVE_PORT=4310` sets the first of seven. `CDK_LI
 web builds and reuses them on the next run (delete it after changing the web app).
 
 Roles: `operator` (both units), `treasurer`, `teller`, `homeroom_teacher` (class 4A), `principal`,
-`foundation_board` (read-only, both units), `counselor` (a teacher with that position) and `console` (the admin app). Class 4B starts with balances of
+`foundation_board` (read-only, both units), `counselor` and `librarian` (teachers with that position) and `console` (the admin app). Class 4B starts with balances of
 Rp50.000, Rp100.000 and Rp150.000, 4A with none. The guardian PIN is `739214`.
 
 The session middleware, account lookup and permission checks are production code. The only fake is Clerk's

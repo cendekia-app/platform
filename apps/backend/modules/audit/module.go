@@ -107,6 +107,8 @@ type service struct {
 }
 
 func peopleFields(fields map[string][]string) {
+	fields["people.biodata.update"] = []string{"part"}
+	fields["people.sensitive_biodata.update"] = []string{"part"}
 	for _, op := range []string{"create", "block", "replace"} {
 		fields["people.card."+op] = []string{"status", "reason"}
 	}
@@ -168,6 +170,8 @@ func NewService(pool *pgxpool.Pool) Service {
 	examFields(fields)
 	learningFields(fields)
 	affairsFields(fields)
+	administrationFields(fields)
+	libraryFields(fields)
 	preschoolFields(fields)
 	tahfizhFields(fields)
 	boardingFields(fields)
@@ -290,6 +294,28 @@ func affairsFields(fields map[string][]string) {
 	fields["affairs.club.update"] = []string{"archived"}
 	fields["affairs.club.members"] = []string{"members"}
 	fields["affairs.club.meeting"] = []string{"day", "members"}
+}
+
+// administrationFields keeps kinds, counts and states; names, texts, numbers and marks stay out.
+func administrationFields(fields map[string][]string) {
+	fields["administration.letter.create"] = []string{"kind"}
+	fields["administration.graduation.create"] = []string{"pupils"}
+	for _, op := range []string{"update", "submit", "return", "issue", "void", "diplomas"} {
+		fields["administration.letter."+op] = []string{"status"}
+		fields["administration.graduation."+op] = []string{"status", "pupils"}
+	}
+}
+
+// libraryFields keeps counts, days and states. Who reads what stays out.
+func libraryFields(fields map[string][]string) {
+	fields["library.book.create"] = []string{"copies"}
+	fields["library.book.update"] = []string{"copies", "lendable"}
+	fields["library.book.import"] = []string{"books", "copies", "skipped"}
+	fields["library.copy.update"] = []string{"status"}
+	fields["library.rules.update"] = []string{"pupilBooks", "pupilDays", "staffBooks", "staffDays"}
+	fields["library.loan.create"] = []string{"dueOn", "againstRules"}
+	fields["library.loan.renew"] = []string{"dueOn"}
+	fields["library.loan.end"] = []string{"status"}
 }
 
 // preschoolFields keeps counts, days and ways; names of collectors, notes and observations stay out of the trail.
