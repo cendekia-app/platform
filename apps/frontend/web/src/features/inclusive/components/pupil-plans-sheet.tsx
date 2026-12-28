@@ -300,7 +300,7 @@ function Step({
       return (
         <AnswerSheet
           unit={unit}
-          plan={asked.plan.id}
+          plan={asked.plan}
           guardians={pupil.guardians}
           onSaved={settle}
           onClose={back}

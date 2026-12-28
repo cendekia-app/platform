@@ -1,15 +1,17 @@
-import type { PlanGuardian } from "@cendekia/api-client/inclusive";
+import type { PlanGuardian, StudentPlan } from "@cendekia/api-client/inclusive";
 import { m } from "@cendekia/i18n/messages";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { Field } from "@cendekia/ui/components/field";
 import { Textarea } from "@cendekia/ui/components/textarea";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { FormError, problemCode } from "~/api/errors";
 import { FormDialog } from "~/components/forms/form-sheet";
 import { GuardianWordFields, type WordVia } from "~/components/forms/guardian-word-fields";
 import { formText } from "~/lib/form-text";
 
-import { inclusiveApi } from "../hooks/inclusive-api";
+import { inclusiveApi, keys } from "../hooks/inclusive-api";
 
 /** Writes down what a verified guardian answered in a talk (0064 FR-006). */
 export function AnswerSheet({
@@ -20,11 +22,12 @@ export function AnswerSheet({
   onClose,
 }: {
   unit: string;
-  plan: string;
+  plan: StudentPlan;
   guardians: readonly PlanGuardian[];
   onSaved: (text: string) => void;
   onClose: () => void;
 }) {
+  const client = useQueryClient();
   const [agreed, setAgreed] = useState(true);
   const [via, setVia] = useState<WordVia>("in_person");
   return (
@@ -33,12 +36,19 @@ export function AnswerSheet({
       description={m.inc_answer_hint()}
       submit={m.inc_answer_save()}
       send={(_, form) =>
-        inclusiveApi.answer(unit, plan, {
-          guardianId: formText(form, "guardianId"),
-          agreed,
-          via,
-          note: formText(form, "note"),
-        })
+        inclusiveApi
+          .answer(unit, plan.id, {
+            version: plan.version,
+            guardianId: formText(form, "guardianId"),
+            agreed,
+            via,
+            note: formText(form, "note"),
+          })
+          .catch((error: unknown) => {
+            if (problemCode(error) !== "plan-moved-on") throw error;
+            void client.invalidateQueries({ queryKey: keys.all(unit) });
+            throw new FormError(m.inc_stale());
+          })
       }
       onSaved={() => onSaved(agreed ? m.lpl_agreed() : m.inc_answer_returned())}
       onClose={onClose}

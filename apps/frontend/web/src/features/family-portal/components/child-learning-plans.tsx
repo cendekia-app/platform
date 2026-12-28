@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { FormError, problemCode } from "~/api/errors";
 import { LearningPlan } from "~/components/display/learning-plan";
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { FormSheet } from "~/components/forms/form-sheet";
@@ -23,8 +24,16 @@ import { ReaderRow } from "./reader-row";
 export function ChildLearningPlans({ child }: { child: string }) {
   const client = useQueryClient();
   const query = useQuery(childLearningPlansQuery(child));
-  const [asked, ask] = useState<{ plan: string; agree: boolean }>();
+  const [asked, ask] = useState<{ plan: ChildPlan; agree: boolean }>();
   const close = () => ask(undefined);
+  const answer = (plan: ChildPlan, agreed: boolean, note: string) =>
+    answerLearningPlan(child, plan.id, { version: plan.version, agreed, note }).catch(
+      (error: unknown) => {
+        if (problemCode(error) !== "plan-moved-on") throw error;
+        void client.invalidateQueries({ queryKey: childLearningPlansQuery(child).queryKey });
+        throw new FormError(m.inc_stale());
+      },
+    );
   const settle = (text: string) => {
     void client.invalidateQueries({ queryKey: childLearningPlansQuery(child).queryKey });
     toast.success(text);
@@ -36,7 +45,7 @@ export function ChildLearningPlans({ child }: { child: string }) {
         {({ items }) => (
           <ul className="divide-y divide-border">
             {items.map((plan) => (
-              <Plan key={plan.id} plan={plan} onAnswer={(agree) => ask({ plan: plan.id, agree })} />
+              <Plan key={plan.id} plan={plan} onAnswer={(agree) => ask({ plan, agree })} />
             ))}
           </ul>
         )}
@@ -46,7 +55,7 @@ export function ChildLearningPlans({ child }: { child: string }) {
           title={m.lpl_agree_ask()}
           about={m.lpl_agree_about()}
           action={m.lpl_agree()}
-          send={() => answerLearningPlan(child, asked.plan, { agreed: true, note: "" })}
+          send={() => answer(asked.plan, true, "")}
           onDone={() => settle(m.lpl_agreed())}
           onClose={close}
         />
@@ -56,9 +65,7 @@ export function ChildLearningPlans({ child }: { child: string }) {
           title={m.lpl_talk()}
           description={m.lpl_talk_about()}
           submit={m.lpl_talk_send()}
-          send={(_, form) =>
-            answerLearningPlan(child, asked.plan, { agreed: false, note: formText(form, "note") })
-          }
+          send={(_, form) => answer(asked.plan, false, formText(form, "note"))}
           onSaved={() => settle(m.lpl_talked())}
           onClose={close}
         >

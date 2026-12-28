@@ -9,4 +9,5 @@ export {
   zoneLabel,
 } from "./formatters/date";
 export { formatHijri, formatHijriMonth, hijriDate, type HijriDate } from "./formatters/hijri";
+export { dateTag, speak } from "./spoken";
 export { compactParts, formatCompact, formatNumber } from "./formatters/number";

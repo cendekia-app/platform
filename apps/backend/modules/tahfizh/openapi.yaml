@@ -1,10 +1,56 @@
 # Generated from the Go code by `api openapi`. Do not edit.
 components:
   schemas:
+    BookPage:
+      additionalProperties: false
+      description: A page of a book.
+      properties:
+        bookId:
+          format: uuid
+          maxLength: 36
+          type: string
+        page:
+          format: int32
+          maximum: 700
+          minimum: 1
+          type: integer
+      required:
+        - bookId
+        - page
+      type: object
+    BookPages:
+      additionalProperties: false
+      description: Pages of a book.
+      properties:
+        bookId:
+          format: uuid
+          maxLength: 36
+          type: string
+        first:
+          format: int32
+          maximum: 700
+          minimum: 1
+          type: integer
+        last:
+          format: int32
+          maximum: 700
+          minimum: 1
+          type: integer
+      required:
+        - bookId
+        - first
+        - last
+      type: object
     ChildTahfizh:
       additionalProperties: false
       description: The memorisation of the caller's child.
       properties:
+        books:
+          description: In order, those of older records included.
+          items:
+            $ref: "#/components/schemas/ReadingBook"
+          maxItems: 500
+          type: array
         completeJuz:
           format: int32
           maximum: 30
@@ -19,7 +65,7 @@ components:
         exams:
           description: Newest first.
           items:
-            $ref: "#/components/schemas/JuzExam"
+            $ref: "#/components/schemas/TahfizhExam"
           maxItems: 200
           type: array
         goal:
@@ -30,6 +76,11 @@ components:
           maxItems: 30
           minItems: 30
           type: array
+        lastRead:
+          $ref: "#/components/schemas/DepositText"
+          description: The last pages or verses the pupil read.
+        readOn:
+          $ref: "#/components/schemas/ReadingPlace"
         today:
           format: date
           maxLength: 10
@@ -46,14 +97,14 @@ components:
         - juz
         - deposits
         - exams
+        - books
+        - readOn
         - today
       type: object
     Deposit:
       additionalProperties: false
       description: A deposit of a pupil.
       properties:
-        first:
-          $ref: "#/components/schemas/Verse"
         fluency:
           enum:
             - fluent
@@ -70,20 +121,22 @@ components:
           maxLength: 36
           type: string
         kind:
-          description: "earlier: known before the school began to record."
+          description: "earlier: known before the school began to record. reading: not from memory."
           enum:
             - new
             - revision
             - earlier
+            - reading
           maxLength: 8
           type: string
-        last:
-          $ref: "#/components/schemas/Verse"
         note:
           description: The family reads it.
           maxLength: 300
           pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
           type: string
+        pages:
+          $ref: "#/components/schemas/BookPages"
+          description: Only for reading, in place of verses.
         recordedAt:
           format: date-time
           maxLength: 40
@@ -92,6 +145,9 @@ components:
           maxLength: 200
           pattern: ^[^\x00-\x1f]*$
           type: string
+        verses:
+          $ref: "#/components/schemas/VerseRange"
+          description: Absent when pages of a book were read.
         voidReason:
           description: Present when the deposit was voided.
           maxLength: 300
@@ -103,16 +159,12 @@ components:
         - heardOn
         - kind
         - fluency
-        - first
-        - last
         - note
       type: object
     DepositForm:
       additionalProperties: false
-      description: Verses that a pupil recited.
+      description: What a pupil recited or read.
       properties:
-        first:
-          $ref: "#/components/schemas/Verse"
         fluency:
           enum:
             - fluent
@@ -125,39 +177,40 @@ components:
           maxLength: 10
           type: string
         kind:
-          description: "earlier: known before the school began to record."
+          description: "earlier: known before the school began to record. reading: not from memory."
           enum:
             - new
             - revision
             - earlier
+            - reading
           maxLength: 8
           type: string
-        last:
-          $ref: "#/components/schemas/Verse"
         note:
           description: The family reads it.
           maxLength: 300
           pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
           type: string
+        pages:
+          $ref: "#/components/schemas/BookPages"
+          description: Only for reading, in place of verses.
         studentId:
           format: uuid
           maxLength: 36
           type: string
+        verses:
+          $ref: "#/components/schemas/VerseRange"
+          description: Absent when pages of a book were read.
       required:
         - studentId
         - heardOn
         - kind
         - fluency
-        - first
-        - last
         - note
       type: object
     DepositText:
       additionalProperties: false
-      description: Verses that were heard.
+      description: What was heard.
       properties:
-        first:
-          $ref: "#/components/schemas/Verse"
         fluency:
           enum:
             - fluent
@@ -170,52 +223,96 @@ components:
           maxLength: 10
           type: string
         kind:
-          description: "earlier: known before the school began to record."
+          description: "earlier: known before the school began to record. reading: not from memory."
           enum:
             - new
             - revision
             - earlier
+            - reading
           maxLength: 8
           type: string
-        last:
-          $ref: "#/components/schemas/Verse"
         note:
           description: The family reads it.
           maxLength: 300
           pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
           type: string
+        pages:
+          $ref: "#/components/schemas/BookPages"
+          description: Only for reading, in place of verses.
+        verses:
+          $ref: "#/components/schemas/VerseRange"
+          description: Absent when pages of a book were read.
       required:
         - heardOn
         - kind
         - fluency
-        - first
-        - last
         - note
       type: object
     Goal:
       additionalProperties: false
-      description: Juz to know by a day.
+      description: A goal and how far the pupil is.
       properties:
         by:
           format: date
           maxLength: 10
           type: string
-        juz:
+        known:
+          description: Verses of the goal the pupil knows.
           format: int32
-          maximum: 30
-          minimum: 1
+          maximum: 6236
+          minimum: 0
+          type: integer
+        learn:
+          $ref: "#/components/schemas/VerseRange"
+          description: Verses to know by heart. A range that runs from a later to an earlier surah means those surahs as a whole.
+        read:
+          $ref: "#/components/schemas/BookPage"
+          description: The page to reach.
+        size:
+          description: Verses of the goal; 0 for a goal of reading only.
+          format: int32
+          maximum: 6236
+          minimum: 0
           type: integer
       required:
-        - juz
+        - known
+        - size
         - by
       type: object
     GoalForm:
       additionalProperties: false
-      description: What a pupil aims for.
+      description: One goal for some pupils.
       properties:
         goal:
-          $ref: "#/components/schemas/Goal"
+          $ref: "#/components/schemas/GoalText"
           description: Absent removes it.
+        studentIds:
+          items:
+            format: uuid
+            maxLength: 36
+            type: string
+          maxItems: 200
+          minItems: 1
+          type: array
+      required:
+        - studentIds
+      type: object
+    GoalText:
+      additionalProperties: false
+      description: "What a pupil should know by a day: at least one of the two."
+      properties:
+        by:
+          format: date
+          maxLength: 10
+          type: string
+        learn:
+          $ref: "#/components/schemas/VerseRange"
+          description: Verses to know by heart. A range that runs from a later to an earlier surah means those surahs as a whole.
+        read:
+          $ref: "#/components/schemas/BookPage"
+          description: The page to reach.
+      required:
+        - by
       type: object
     Halaqah:
       additionalProperties: false
@@ -319,6 +416,12 @@ components:
       additionalProperties: false
       description: What the caller may open.
       properties:
+        books:
+          description: Books pupils learn to read from, in order.
+          items:
+            $ref: "#/components/schemas/ReadingBook"
+          maxItems: 500
+          type: array
         classes:
           description: Classes the caller leads.
           items:
@@ -337,102 +440,26 @@ components:
       required:
         - halaqahs
         - classes
+        - books
         - today
       type: object
-    JuzExam:
+    JuzRange:
       additionalProperties: false
-      description: An exam of one or more juz.
+      description: Juz, the first and the last included.
       properties:
-        firstJuz:
+        first:
           format: int32
           maximum: 30
           minimum: 1
           type: integer
-        heldOn:
-          format: date
-          maxLength: 10
-          type: string
-        id:
-          format: uuid
-          maxLength: 36
-          type: string
-        lastJuz:
+        last:
           format: int32
           maximum: 30
           minimum: 1
           type: integer
-        mark:
-          format: int32
-          maximum: 100
-          minimum: 0
-          type: integer
-        note:
-          description: The family reads it.
-          maxLength: 300
-          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
-          type: string
-        passed:
-          type: boolean
-        staffName:
-          maxLength: 200
-          pattern: ^[^\x00-\x1f]*$
-          type: string
-        voidReason:
-          description: Present when the exam was voided.
-          maxLength: 300
-          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
-          type: string
       required:
-        - id
-        - heldOn
-        - firstJuz
-        - lastJuz
-        - mark
-        - passed
-        - note
-      type: object
-    JuzExamForm:
-      additionalProperties: false
-      description: The result of a pupil's exam.
-      properties:
-        firstJuz:
-          format: int32
-          maximum: 30
-          minimum: 1
-          type: integer
-        heldOn:
-          format: date
-          maxLength: 10
-          type: string
-        lastJuz:
-          format: int32
-          maximum: 30
-          minimum: 1
-          type: integer
-        mark:
-          format: int32
-          maximum: 100
-          minimum: 0
-          type: integer
-        note:
-          description: The family reads it.
-          maxLength: 300
-          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
-          type: string
-        passed:
-          type: boolean
-        studentId:
-          format: uuid
-          maxLength: 36
-          type: string
-      required:
-        - studentId
-        - heldOn
-        - firstJuz
-        - lastJuz
-        - mark
-        - passed
-        - note
+        - first
+        - last
       type: object
     JuzSpan:
       additionalProperties: false
@@ -559,12 +586,22 @@ components:
           type: integer
         goal:
           $ref: "#/components/schemas/Goal"
+        heardOn:
+          description: The last day anybody heard the pupil. Absent for a pupil nobody heard yet.
+          format: date
+          maxLength: 10
+          type: string
         last:
           $ref: "#/components/schemas/DepositText"
-          description: Absent for a pupil nobody heard yet.
+          description: The last verses from memory.
+        lastRead:
+          $ref: "#/components/schemas/DepositText"
+          description: The last pages or verses the pupil read.
         next:
           $ref: "#/components/schemas/Verse"
           description: Where new memorisation goes on.
+        readOn:
+          $ref: "#/components/schemas/ReadingPlace"
         studentId:
           format: uuid
           maxLength: 36
@@ -584,11 +621,96 @@ components:
         - studentName
         - verses
         - completeJuz
+        - readOn
+      type: object
+    ReadingBook:
+      additionalProperties: false
+      description: A book pupils learn to read from.
+      properties:
+        archived:
+          description: No longer in the school's list; older records still name it.
+          type: boolean
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        pages:
+          format: int32
+          maximum: 700
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - name
+        - pages
+        - archived
+      type: object
+    ReadingBookForm:
+      additionalProperties: false
+      description: A book of the list.
+      properties:
+        id:
+          description: Absent for a new book.
+          format: uuid
+          maxLength: 36
+          type: string
+        name:
+          maxLength: 60
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        pages:
+          format: int32
+          maximum: 700
+          minimum: 1
+          type: integer
+      required:
+        - name
+        - pages
+      type: object
+    ReadingBooksForm:
+      additionalProperties: false
+      description: The whole list. A book that is left out is archived.
+      properties:
+        books:
+          description: In the order pupils read them.
+          items:
+            $ref: "#/components/schemas/ReadingBookForm"
+          maxItems: 40
+          type: array
+      required:
+        - books
+      type: object
+    ReadingPlace:
+      additionalProperties: false
+      description: Where a pupil goes on reading.
+      properties:
+        page:
+          $ref: "#/components/schemas/BookPage"
+          description: Absent when the pupil reads the Quran.
+        testDue:
+          description: The book is read to its end, and its test is not passed yet.
+          type: boolean
+        verse:
+          $ref: "#/components/schemas/Verse"
+          description: Absent when the pupil reads a book.
+      required:
+        - testDue
       type: object
     StudentTahfizh:
       additionalProperties: false
       description: The memorisation of a pupil.
       properties:
+        books:
+          description: In order, those of older records included.
+          items:
+            $ref: "#/components/schemas/ReadingBook"
+          maxItems: 500
+          type: array
         canWrite:
           type: boolean
         completeJuz:
@@ -605,7 +727,7 @@ components:
         exams:
           description: Newest first.
           items:
-            $ref: "#/components/schemas/JuzExam"
+            $ref: "#/components/schemas/TahfizhExam"
           maxItems: 200
           type: array
         goal:
@@ -619,9 +741,14 @@ components:
           maxItems: 30
           minItems: 30
           type: array
+        lastRead:
+          $ref: "#/components/schemas/DepositText"
+          description: The last pages or verses the pupil read.
         next:
           $ref: "#/components/schemas/Verse"
           description: Where new memorisation goes on.
+        readOn:
+          $ref: "#/components/schemas/ReadingPlace"
         studentId:
           format: uuid
           maxLength: 36
@@ -654,7 +781,96 @@ components:
         - juz
         - deposits
         - exams
+        - books
+        - readOn
         - today
+      type: object
+    TahfizhExam:
+      additionalProperties: false
+      description: An exam of one or more juz, or of a book.
+      properties:
+        bookId:
+          description: The book that was tested, in place of juz.
+          format: uuid
+          maxLength: 36
+          type: string
+        heldOn:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        juz:
+          $ref: "#/components/schemas/JuzRange"
+          description: Absent for a test of a book.
+        mark:
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+        note:
+          description: The family reads it.
+          maxLength: 300
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        passed:
+          type: boolean
+        staffName:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        voidReason:
+          description: Present when the exam was voided.
+          maxLength: 300
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - id
+        - heldOn
+        - mark
+        - passed
+        - note
+      type: object
+    TahfizhExamForm:
+      additionalProperties: false
+      description: The result of a pupil's exam.
+      properties:
+        bookId:
+          description: The book that was tested, in place of juz.
+          format: uuid
+          maxLength: 36
+          type: string
+        heldOn:
+          format: date
+          maxLength: 10
+          type: string
+        juz:
+          $ref: "#/components/schemas/JuzRange"
+          description: Absent for a test of a book.
+        mark:
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+        note:
+          description: The family reads it.
+          maxLength: 300
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        passed:
+          type: boolean
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+        - heldOn
+        - mark
+        - passed
+        - note
       type: object
     TahfizhNamed:
       additionalProperties: false
@@ -676,6 +892,12 @@ components:
       additionalProperties: false
       description: The pupils of a circle or a class.
       properties:
+        books:
+          description: In order, those of older records included.
+          items:
+            $ref: "#/components/schemas/ReadingBook"
+          maxItems: 500
+          type: array
         canWrite:
           type: boolean
         id:
@@ -707,6 +929,7 @@ components:
         - name
         - pupils
         - juz
+        - books
         - canWrite
         - today
       type: object
@@ -739,6 +962,18 @@ components:
       required:
         - surah
         - ayah
+      type: object
+    VerseRange:
+      additionalProperties: false
+      description: Verses, the first and the last included.
+      properties:
+        first:
+          $ref: "#/components/schemas/Verse"
+        last:
+          $ref: "#/components/schemas/Verse"
+      required:
+        - first
+        - last
       type: object
     VersionConflictProblem:
       additionalProperties: false
@@ -780,14 +1015,99 @@ components:
       scheme: bearer
       type: http
 info:
-  description: Memorisation circles, deposits, revision and juz exams.
+  description: Memorisation circles, deposits, reading, revision and exams.
   title: Cendekia Tahfizh API
   version: 0.1.0
 openapi: 3.1.0
 paths:
+  /books:
+    put:
+      description: "A book that is left out is archived; older records still name it. The last list counts. Problems: tahfizh-off, tahfizh-unavailable."
+      operationId: setReadingBooks
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReadingBooksForm"
+        description: The whole list, in order.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Set the books pupils learn to read from
+      tags:
+        - tahfizh
+      x-permission: tahfizh.halaqah.update
+      x-scope: unit
   /deposits:
     post:
-      description: "Verses marked repeat do not count as memorised. Problems: tahfizh-off, tahfizh-unavailable, tahfizh-no-circle, tahfizh-closed-day, idempotency-key-reused."
+      description: "Name verses, or pages of a book for reading. Only new and earlier verses count as memorised, unless marked repeat. Problems: tahfizh-off, tahfizh-unavailable, tahfizh-no-circle, tahfizh-closed-day, idempotency-key-reused."
       operationId: recordDeposit
       parameters:
         - description: One key per submission, reused for retries.
@@ -814,7 +1134,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/DepositForm"
-        description: The verses and how it went.
+        description: What was heard and how it went.
         required: true
       responses:
         "201":
@@ -1006,8 +1326,8 @@ paths:
       x-scope: unit
   /exams:
     post:
-      description: "It never changes what counts as memorised. Problems: tahfizh-off, tahfizh-unavailable, tahfizh-no-circle, tahfizh-closed-day, idempotency-key-reused."
-      operationId: recordJuzExam
+      description: "An exam of juz never changes what counts as memorised. A passed test of a book lets the pupil go on to the next one. Problems: tahfizh-off, tahfizh-unavailable, tahfizh-no-circle, tahfizh-closed-day, idempotency-key-reused."
+      operationId: recordTahfizhExam
       parameters:
         - description: One key per submission, reused for retries.
           in: header
@@ -1032,15 +1352,15 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/JuzExamForm"
-        description: The juz and the result.
+              $ref: "#/components/schemas/TahfizhExamForm"
+        description: What was tested and the result.
         required: true
       responses:
         "201":
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/JuzExam"
+                $ref: "#/components/schemas/TahfizhExam"
           description: Created
           headers:
             Cache-Control:
@@ -1118,7 +1438,7 @@ paths:
           description: Service Unavailable
       security:
         - clerk: []
-      summary: Record a juz exam
+      summary: Record an exam of juz or of a book
       tags:
         - tahfizh
       x-permission: tahfizh.progress.update
@@ -1126,7 +1446,7 @@ paths:
   /exams/{examId}/void:
     post:
       description: "It stays readable to staff. Problems: tahfizh-off, tahfizh-unavailable, tahfizh-no-circle, tahfizh-voided."
-      operationId: voidJuzExam
+      operationId: voidTahfizhExam
       parameters:
         - description: Exam ID.
           in: path
@@ -1313,6 +1633,97 @@ paths:
         - tahfizh
       x-permission: tahfizh.progress.read
       x-scope: child
+  /goals:
+    put:
+      description: "Each pupil has one goal; the last one counts. Problems: tahfizh-off, tahfizh-unavailable, tahfizh-no-circle."
+      operationId: setTahfizhGoals
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoalForm"
+        description: The pupils and their goal, or none.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Set or remove what pupils aim for
+      tags:
+        - tahfizh
+      x-permission: tahfizh.progress.update
+      x-scope: unit
   /halaqahs:
     get:
       description: "Every circle for the office and the principal, their own for a teacher. Problems: tahfizh-off, tahfizh-unavailable."
@@ -1745,106 +2156,6 @@ paths:
       tags:
         - tahfizh
       x-permission: tahfizh.progress.read
-      x-scope: unit
-  /students/{studentId}/goal:
-    put:
-      description: "The last one counts. Problems: tahfizh-off, tahfizh-unavailable, tahfizh-no-circle."
-      operationId: setTahfizhGoal
-      parameters:
-        - description: Student ID.
-          in: path
-          name: studentId
-          required: true
-          schema:
-            description: Student ID.
-            format: uuid
-            maxLength: 36
-            type: string
-        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
-          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
-          in: header
-          name: X-Unit-ID
-          required: true
-          schema:
-            format: uuid
-            maxLength: 36
-            type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/GoalForm"
-        description: The goal, or none.
-        required: true
-      responses:
-        "204":
-          description: No Content
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Bad Request
-        "401":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Unauthorized
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Forbidden
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Not Found
-        "409":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Conflict
-        "422":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Unprocessable Entity
-        "429":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Too Many Requests
-        "500":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Internal Server Error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Not Implemented
-        "503":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Service Unavailable
-      security:
-        - clerk: []
-      summary: Set or remove what a pupil aims for
-      tags:
-        - tahfizh
-      x-permission: tahfizh.progress.update
       x-scope: unit
   /students/{studentId}/progress:
     get:

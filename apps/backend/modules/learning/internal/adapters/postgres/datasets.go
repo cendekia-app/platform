@@ -23,13 +23,18 @@ FROM learning.meeting WHERE unit_id = tenancy.current_unit() ORDER BY held_on, t
 		{
 			Name: "tugas", Title: "Tugas", Tables: []string{"learning.assignment"},
 			SQL: `SELECT id AS "ID tugas", teaching_id AS "ID pengampu", class_group_id AS "ID kelas", semester_id AS "ID semester", title AS "Judul", topic AS "Materi", instructions AS "Petunjuk", given_on AS "Diberikan",
- due_on AS "Batas waktu", scored AS "Dinilai", sent_at AS "Nilai dikirim pada"
+ due_on AS "Batas waktu", scored AS "Dinilai", on_screen AS "Dikumpulkan di layar", sent_at AS "Nilai dikirim pada"
 FROM learning.assignment WHERE unit_id = tenancy.current_unit() ORDER BY given_on, id`,
 		},
 		{
 			Name: "pengumpulan-tugas", Title: "Pengumpulan tugas", Tables: []string{"learning.submission"},
-			SQL: `SELECT assignment_id AS "ID tugas", student_id AS "ID siswa", state AS "Status", score AS "Nilai"
+			SQL: `SELECT assignment_id AS "ID tugas", student_id AS "ID siswa", state AS "Status", score AS "Nilai", note AS "Catatan"
 FROM learning.submission WHERE unit_id = tenancy.current_unit() ORDER BY assignment_id, student_id`,
+		},
+		{
+			Name: "jawaban-tugas", Title: "Jawaban tugas di layar", Tables: []string{"learning.answer"},
+			SQL: `SELECT assignment_id AS "ID tugas", student_id AS "ID siswa", body AS "Jawaban", handed_in_at AS "Dikumpulkan pada"
+FROM learning.answer WHERE unit_id = tenancy.current_unit() ORDER BY assignment_id, student_id`,
 		},
 	}
 }

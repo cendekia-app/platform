@@ -4,15 +4,17 @@ import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { SearchSelect } from "@cendekia/ui/components/search-select";
 import { Textarea } from "@cendekia/ui/components/textarea";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { FormError, problemCode } from "~/api/errors";
 import type { FormErrors } from "~/components/forms/form-sheet";
 import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
 import { shortPlainDay } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
 import { addDays } from "~/lib/week";
 
-import { inclusiveApi } from "../hooks/inclusive-api";
+import { inclusiveApi, keys } from "../hooks/inclusive-api";
 import { draftOf, longestDays, type Start, startOf } from "../model/draft";
 import { GoalFields, HelpFields } from "./draft-rows";
 
@@ -36,6 +38,8 @@ export function DraftSheet({
   onClose: () => void;
 } & Subject) {
   const known = "student" in subject ? subject : undefined;
+  const client = useQueryClient();
+  const [original] = useState(known?.draft);
   const pupils = "pupils" in subject ? subject.pupils : undefined;
   const [start] = useState(() => startOf(today, known?.draft, known?.used));
   const [goals, setGoals] = useState(start.goals);
@@ -106,7 +110,19 @@ export function DraftSheet({
       send={async (_, form) => {
         const student = known?.student.id ?? formText(form, "studentId");
         const draft = draftOf(form, goals, helps);
-        await inclusiveApi.save(unit, student, known?.draft?.version ?? 0, draft);
+        try {
+          await inclusiveApi.save(
+            unit,
+            student,
+            original?.version ?? 0,
+            original ? { ...draft, planId: original.id } : draft,
+          );
+        } catch (error) {
+          if (problemCode(error) !== "version-conflict" && problemCode(error) !== "plan-moved-on")
+            throw error;
+          void client.invalidateQueries({ queryKey: keys.all(unit) });
+          throw new FormError(m.inc_stale());
+        }
         return student;
       }}
       onSaved={onSaved}

@@ -16,7 +16,7 @@ const (
 	PaketC    = "paket_c"
 )
 
-// lessonMinutes is an hour of lessons in each equivalency programme (Permendiknas 14/2007).
+// lessonMinutes is an hour of lessons in each equivalency programme (Permendikdasmen 13/2025, annex II).
 var lessonMinutes = map[string]int32{PaketA: 35, PaketB: 40, PaketC: 45}
 
 // Material is one part of a programme that gets a final score.
@@ -26,11 +26,13 @@ type Material struct {
 }
 
 // Programme is what a school teaches. Pass is the lowest passing score and Share the lowest percentage of sessions attended.
+// Credits is the load of Paket A, B or C in SKK, as the school's own curriculum has it; nil when nobody wrote it down.
 type Programme struct {
 	ID          value.ID
 	Name, Kind  string
 	Materials   []Material
 	Pass, Share int32
+	Credits     *int32
 	Archived    bool
 	Version     int32
 }
@@ -42,6 +44,9 @@ func (p Programme) Equivalency() bool { return lessonMinutes[p.Kind] > 0 }
 func (p Programme) Clean(before []Material) (Programme, error) {
 	if p.Name = oneLine(p.Name); p.Name == "" {
 		return p, &FieldError{"body.name", "Isi nama program"}
+	}
+	if p.Credits != nil && !p.Equivalency() {
+		return p, &FieldError{"body.credits", "Hanya Paket A, B, dan C yang memakai SKK"}
 	}
 	known, names := map[value.ID]bool{}, map[string]bool{}
 	for _, m := range before {

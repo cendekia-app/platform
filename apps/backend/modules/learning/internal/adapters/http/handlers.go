@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -26,6 +27,7 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrSubject:       app.Refusal(422, "learning-subject-invalid", "Pilih mata pelajaran yang Anda ajar"),
 	domain.ErrClass:         app.Refusal(422, "learning-class-invalid", "Anda tidak mengajar mata pelajaran ini di rombel itu"),
 	domain.ErrHasWork:       app.Refusal(409, "learning-has-work", "Pengumpulan atau nilai murid sudah dicatat"),
+	domain.ErrClosed:        app.Refusal(409, "learning-closed", "Tugas ini tidak menerima jawaban di layar lagi"),
 	domain.ErrUnscored:      app.Refusal(422, "learning-unscored", "Tugas ini tidak dinilai"),
 	domain.ErrKeyReused:     app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
 	grading.ErrLocked:       app.Refusal(409, "gradebook-locked", "Nilai mapel ini sudah dikirim ke wali kelas"),
@@ -266,7 +268,7 @@ func (h Handler) saveAssignment(ctx context.Context, in *saveAssignmentInput) (*
 func (h Handler) saveWork(ctx context.Context, in *saveWorkInput) (*app.PrivateBody[Assignment], error) {
 	rows := make([]domain.Work, len(in.Body.Items))
 	for i, w := range in.Body.Items {
-		rows[i] = domain.Work{Student: w.StudentID, Score: w.Score}
+		rows[i] = domain.Work{Student: w.StudentID, Score: w.Score, Note: strings.TrimSpace(w.Note)}
 		if w.State != nil {
 			rows[i].State = *w.State
 		}

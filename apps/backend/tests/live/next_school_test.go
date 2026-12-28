@@ -53,6 +53,8 @@ func seedNextSchool(t *testing.T, d *testpg.Database, out *school) {
 	assign(head, out.nextSchool, "principal")
 	b.Queue("INSERT INTO auth.account(id,clerk_user_id,kind,staff_id,foundation_id) VALUES ($1,$2,'staff',$3,$4)", principal, principal.String(), head, foundation)
 	member(principal, out.nextSchool, "principal", false)
+	assign(head, out.preschool, "principal") // one head leads both schools
+	member(principal, out.preschool, "principal", false)
 	b.Queue("INSERT INTO auth.account(id,clerk_user_id,kind,foundation_id) VALUES ($1,$2,'board',$3)", board, board.String(), foundation)
 	b.Queue("INSERT INTO access.board_grant(foundation_id,account_id,created_at) VALUES ($1,$2,now())", foundation, board)
 	for _, unit := range append(units, out.preschool) {

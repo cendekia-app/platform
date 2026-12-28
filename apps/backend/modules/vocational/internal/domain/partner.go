@@ -7,7 +7,11 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
-// Partner is where pupils work: a business, industry, state company, government office or other.
+// OwnUnit is the kind of a partner that belongs to the school, such as a teaching factory. It stands in for a company
+// where none fits.
+const OwnUnit = "school"
+
+// Partner is where pupils work: a business, industry, state company, government office, unit of the school or other.
 type Partner struct {
 	ID                           value.ID
 	Name, Kind, Address, Contact string
@@ -35,7 +39,7 @@ func (p Partner) Takes(on value.Date) error {
 	if p.Archived {
 		return &FieldError{"body.partnerId", "Mitra ini sudah diarsipkan"}
 	}
-	if p.AgreementUntil == nil || on.After(*p.AgreementUntil) {
+	if p.Kind != OwnUnit && (p.AgreementUntil == nil || on.After(*p.AgreementUntil)) {
 		return ErrNoAgreement
 	}
 	return nil

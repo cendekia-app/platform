@@ -48,6 +48,7 @@ type PlanText struct {
 }
 
 type PlanDraftForm struct {
+	PlanID *value.ID `json:"planId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Required when editing an existing draft."`
 	PlanText
 	Goals []PlanGoalText `json:"goals" maxItems:"10" nullable:"false"`
 }
@@ -69,7 +70,8 @@ type KeptProgress struct {
 
 // PlanRecord is a plan as support teachers and guardians read it.
 type PlanRecord struct {
-	ID value.ID `json:"id" format:"uuid" maxLength:"36"`
+	Version int32    `json:"version" minimum:"1" maximum:"2147483647"`
+	ID      value.ID `json:"id" format:"uuid" maxLength:"36"`
 	PlanText
 	Goals     []PlanGoal `json:"goals" maxItems:"10" nullable:"false"`
 	SharedAt  *time.Time `json:"sharedAt,omitempty" format:"date-time" maxLength:"64" nullable:"false"`
@@ -82,7 +84,6 @@ type PlanRecord struct {
 type StudentPlan struct {
 	PlanRecord
 	State      string         `json:"state" enum:"draft,shared,agreed,ended"`
-	Version    int32          `json:"version" minimum:"1" maximum:"2147483647"`
 	AnswerNote string         `json:"answerNote" maxLength:"500" pattern:"^[^\\x00]*$" doc:"Of the guardian who wants to talk before agreeing."`
 	GuardianID *value.ID      `json:"guardianId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Who agreed."`
 	Via        *string        `json:"via,omitempty" enum:"portal,in_person,phone" maxLength:"20" nullable:"false"`
@@ -117,6 +118,7 @@ type PlanPupils struct {
 }
 
 type PlanAnswerForm struct {
+	Version    int32    `json:"version" minimum:"1" maximum:"2147483647"`
 	GuardianID value.ID `json:"guardianId" format:"uuid" maxLength:"36"`
 	Agreed     bool     `json:"agreed"`
 	Via        string   `json:"via" enum:"in_person,phone"`
@@ -158,6 +160,7 @@ type ChildPlans struct {
 }
 
 type ChildPlanAnswer struct {
-	Agreed bool   `json:"agreed"`
-	Note   string `json:"note" maxLength:"500" pattern:"^[^\\x00]*$" doc:"What the guardian wants to talk about. Required without an agreement."`
+	Version int32  `json:"version" minimum:"1" maximum:"2147483647"`
+	Agreed  bool   `json:"agreed"`
+	Note    string `json:"note" maxLength:"500" pattern:"^[^\\x00]*$" doc:"What the guardian wants to talk about. Required without an agreement."`
 }

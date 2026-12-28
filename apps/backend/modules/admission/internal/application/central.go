@@ -52,6 +52,9 @@ type OnwardSession interface {
 	AddOnward(ctx context.Context, o d.Onward) (bool, error)
 	CentralPage(ctx context.Context) (d.FoundationPage, error)
 	SaveCentralPage(ctx context.Context, p d.FoundationPage) error
+	// SharedForms are the waves whose form the scoped office shares.
+	SharedForms(ctx context.Context) ([]value.ID, error)
+	ShareForm(ctx context.Context, school, intake value.ID, by d.Person, shared bool) error
 	Record(ctx context.Context, c Change) error
 }
 
@@ -119,7 +122,7 @@ func (c *Central) staff(ctx context.Context) (d.Person, value.ID, error) {
 	if err != nil {
 		return d.Person{}, unit, err
 	}
-	by, err := c.Office.School.Caller(ctx)
+	by, err := c.Office.School.Staff(ctx)
 	return by, unit, err
 }
 
@@ -327,7 +330,7 @@ func (c *Central) send(ctx context.Context, from sender, school, intake value.ID
 	if err != nil {
 		return nil, err
 	}
-	if len(students) > class.room {
+	if len(students) > class.room && !class.fits(from, students, c.Office.Clock.Now(), c.Office.today()) {
 		return nil, d.ErrOnlineClosed
 	}
 	out := make([]Departure, 0, len(students))
@@ -370,6 +373,23 @@ func (c *Central) class(ctx context.Context, from sender, school, intake value.I
 	}
 	out.earlier, err = c.trips(ctx, from.origin.Unit, slices.DeleteFunc(rows, func(o d.Onward) bool { return o.Intake != intake }))
 	return out, err
+}
+
+// fits counts only new forms. A gap or a code renewed for the same attempt needs no place.
+func (k class) fits(from sender, students []value.ID, now time.Time, today value.Date) bool {
+	room := k.room
+	for _, student := range students {
+		_, attempt, gap := k.ready(from, student, now, today)
+		if gap == d.NoGap && !slices.ContainsFunc(k.earlier, func(t Trip) bool {
+			return t.Student == student && t.Attempt == attempt
+		}) {
+			room--
+			if room < 0 {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // ready fills the submission of one pupil and counts the attempt, or says why the pupil cannot go.
@@ -597,10 +617,7 @@ func (c *Central) Overview(ctx context.Context) ([]SchoolIntakes, error) {
 	out := []SchoolIntakes{}
 	since := c.Office.today().AddDays(-overviewDays)
 	err = tenancy.EachUnit(ctx, func(ctx context.Context, unit value.ID) error {
-		if err := c.Office.School.Central(ctx, unit); err != nil {
-			if errors.Is(err, d.ErrCentralOff) {
-				return nil
-			}
+		if on, err := c.takesPart(ctx, unit); err != nil || !on {
 			return err
 		}
 		one := SchoolIntakes{School: Peer{unit, names[unit]}}

@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -26,9 +27,6 @@ const (
 	IntakeOpen   IntakeStatus = "open"
 	IntakeClosed IntakeStatus = "closed"
 )
-
-// Documents are the originals a wave may ask to see.
-var Documents = []string{"birth_certificate", "family_card", "guardian_identity", "report_card", "graduation_letter", "photo"}
 
 // Unique sorts a list of documents and names each once. It is never nil.
 func Unique(documents []string) []string {
@@ -51,6 +49,7 @@ type Year struct {
 	Grade      value.ID
 	GradeName  string
 	FirstGrade bool
+	Untested   bool // no test and no mark may decide about these children (0059/FR-015)
 }
 
 // Intake is one wave (gelombang) with its own seats and order.
@@ -62,13 +61,20 @@ type Intake struct {
 	Seats            int32
 	Order            Order
 	Audience         Audience
-	Documents        []string
+	Documents        []string // asked at registration
+	LaterDocuments   []string // asked at re-registration (0059/FR-006)
+	Track            string   // the name of this track in a wave with several (0059/FR-004)
+	Form             Form
+	Language         string // of the questions: id or en
+	Information      string // what families read about costs and contact
+	Steps            []Step
 	Status           IntakeStatus
 	Version          int32
 	Made             Person
 	Opened, Closed   *Person
 	Counts           Counts
 	WaitingSelection bool
+	Moves            []SeatMove // only when one wave is read
 }
 
 // Counts are the applications of a wave by where they stand today.
@@ -82,8 +88,8 @@ func (c Counts) Held() int32 { return c.Offered + c.Accepted + c.Enrolled }
 // Free are the seats nobody has.
 func (i Intake) Free() int32 { return max(0, i.Seats-i.Counts.Held()) }
 
-// Check refuses a wave that cannot run (FR-001).
-func (i *Intake) Check(today value.Date) error {
+// Check refuses a wave that cannot run (FR-001). The catalogue holds the questions it may ask.
+func (i *Intake) Check(today value.Date, catalogue []form.Part) error {
 	i.Name = strings.Join(strings.Fields(i.Name), " ")
 	switch {
 	case i.Name == "" || utf8.RuneCountInString(i.Name) > 80:
@@ -96,20 +102,55 @@ func (i *Intake) Check(today value.Date) error {
 		return ErrYearEnded
 	case i.Audience != Everyone && i.Audience != OwnPupils:
 		return &FieldError{"body.audience", "Pilih untuk siapa gelombang ini"}
-	case i.Order == ByScore && i.Year.FirstGrade:
+	case i.Order == ByScore && i.Year.Untested:
 		return ErrScoreForbidden
 	}
-	i.Documents = Unique(i.Documents)
+	if err := i.checkSteps(); err != nil {
+		return err
+	}
+	if err := i.checkPapers(); err != nil {
+		return err
+	}
+	return i.checkForm(catalogue)
+}
+
+func (i *Intake) checkPapers() error {
+	i.Documents, i.LaterDocuments = Unique(i.Documents), Unique(i.LaterDocuments)
+	known := append(slices.Clone(Papers), OwnPapers[:min(len(i.Form.OwnPapers), len(OwnPapers))]...)
 	for _, d := range i.Documents {
-		if !slices.Contains(Documents, d) {
-			return &FieldError{"body.documents", "Pilih dokumen dari daftar"}
+		if !slices.Contains(known, d) || slices.Contains(i.LaterDocuments, d) {
+			return &FieldError{"body.documents", "Pilih setiap berkas satu kali dari daftar"}
+		}
+	}
+	for _, d := range i.LaterDocuments {
+		if !slices.Contains(known, d) {
+			return &FieldError{"body.laterDocuments", "Pilih setiap berkas satu kali dari daftar"}
 		}
 	}
 	return nil
 }
 
+func (i *Intake) checkForm(catalogue []form.Part) error {
+	var err error
+	if i.Track, err = line(i.Track, "body.track", "", maxTrack); err != nil {
+		return err
+	}
+	if i.Language == "" {
+		i.Language = "id"
+	}
+	if i.Language != "id" && i.Language != "en" {
+		return &FieldError{"body.language", "Pilih bahasa formulir"}
+	}
+	info, ok := form.CleanText(i.Information, true)
+	if !ok || utf8.RuneCountInString(info) > maxInfo {
+		return &FieldError{"body.information", "Tulis paling banyak 2.000 huruf"}
+	}
+	i.Information = info
+	return i.Form.check(catalogue)
+}
+
 // Open starts the wave (FR-002, BR-002).
-func (i *Intake) Open(by Person) error {
+func (i *Intake) Open(by Person, catalogue []form.Part) error {
 	today := value.DayOf(by.At)
 	switch {
 	case i.Status != IntakeDraft:
@@ -120,7 +161,7 @@ func (i *Intake) Open(by Person) error {
 		return ErrIntakeDay
 	}
 	i.Status, i.Opened = IntakeOpen, &by
-	return i.Check(today)
+	return i.Check(today, catalogue)
 }
 
 // Close stops registration. Offers and reserves carry on.

@@ -9,6 +9,9 @@ export function invitedTo(path: string) {
 
 export const portalHome = "/my-children";
 
+/** An exam that is being taken has no way out around it. */
+export const isExamPath = (path: string) => /^\/my-children\/[^/]+\/exams\//.test(path);
+
 /** The portal has its own frame and never loads the staff workspace. */
 export const isPortalPath = (path: string) =>
   path === portalHome || path.startsWith(portalHome + "/");

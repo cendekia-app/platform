@@ -1,4 +1,4 @@
-import type { ChildTahfizh, Deposit, JuzExam } from "@cendekia/api-client/tahfizh";
+import type { ChildTahfizh, Deposit, ReadingBook, TahfizhExam } from "@cendekia/api-client/tahfizh";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -9,15 +9,22 @@ import { type ReactNode, useState } from "react";
 import { Facts } from "~/components/display/fact-list";
 import { JuzMap } from "~/components/display/juz-map";
 import { plainDay, shortDay } from "~/lib/day-text";
-import { examText, fluencyName, kindName } from "~/lib/memorisation";
-import { passageText } from "~/lib/mushaf";
+import {
+  examText,
+  fluencyName,
+  goalFacts,
+  heardText,
+  kindName,
+  readOnText,
+  readsHere,
+} from "~/lib/memorisation";
 
 import { childMemorisationQuery } from "../hooks/child-api";
 import { PartCard, PartNote } from "./part-card";
 
 const recent = 3;
 
-/** How far the child is in memorising the Quran, and what the teacher heard last (0061 FR-009). */
+/** How far the child is in memorising and reading the Quran, and what the teacher heard last (0061 FR-009). */
 export function ChildMemorisation({ child }: { child: string }) {
   const query = useQuery(childMemorisationQuery(child));
   return (
@@ -33,7 +40,8 @@ export function ChildMemorisation({ child }: { child: string }) {
   );
 }
 
-function Progress({ completeJuz, verses, goal, juz, deposits, exams }: ChildTahfizh) {
+function Progress(progress: ChildTahfizh) {
+  const { completeJuz, verses, goal, juz, deposits, exams, books, readOn } = progress;
   const [all, showAll] = useState(false);
   return (
     <div className="flex flex-col gap-5">
@@ -45,27 +53,22 @@ function Progress({ completeJuz, verses, goal, juz, deposits, exams }: ChildTahf
             strong: true,
           },
           { label: m.hafalan_verses(), value: formatNumber(verses) },
-          ...(goal
-            ? [
-                {
-                  label: m.hafalan_goal(),
-                  value: m.hafalan_goal_by({
-                    count: formatNumber(goal.juz),
-                    date: plainDay(goal.by),
-                  }),
-                },
-              ]
+          ...(readsHere(progress)
+            ? [{ label: m.hafalan_read_on(), value: readOnText(readOn, books) }]
             : []),
+          ...goalFacts(goal, books, plainDay),
         ]}
       />
-      <Part title={m.hafalan_map()}>
-        <JuzMap juz={juz} />
-      </Part>
+      {verses > 0 && (
+        <Part title={m.hafalan_map()}>
+          <JuzMap juz={juz} />
+        </Part>
+      )}
       {exams.length > 0 && (
         <Part title={m.hafalan_exams()}>
           <ul className="divide-y">
             {exams.map((exam) => (
-              <Exam key={exam.id} exam={exam} />
+              <Exam key={exam.id} exam={exam} books={books} />
             ))}
           </ul>
         </Part>
@@ -73,7 +76,7 @@ function Progress({ completeJuz, verses, goal, juz, deposits, exams }: ChildTahf
       <Part title={m.hafalan_deposits()}>
         <ul className="divide-y">
           {(all ? deposits : deposits.slice(0, recent)).map((deposit) => (
-            <Heard key={deposit.id} deposit={deposit} />
+            <Heard key={deposit.id} deposit={deposit} books={books} />
           ))}
         </ul>
         {!all && deposits.length > recent && (
@@ -93,22 +96,24 @@ const Part = ({ title, children }: { title: string; children: ReactNode }) => (
   </section>
 );
 
-function Heard({ deposit: d }: { deposit: Deposit }) {
+type Books = readonly ReadingBook[];
+
+function Heard({ deposit: d, books }: { deposit: Deposit; books: Books }) {
   const facts = [
     kindName[d.kind](),
     ...(d.kind === "earlier" ? [] : [fluencyName[d.fluency]().toLocaleLowerCase()]),
     shortDay(d.heardOn),
   ];
-  return <Line title={passageText(d.first, d.last)} facts={facts} note={d.note} />;
+  return <Line title={heardText(d, books)} facts={facts} note={d.note} />;
 }
 
-function Exam({ exam: e }: { exam: JuzExam }) {
+function Exam({ exam: e, books }: { exam: TahfizhExam; books: Books }) {
   const facts = [
     e.passed ? m.hafalan_passed() : m.hafalan_failed(),
     m.hafalan_mark({ mark: formatNumber(e.mark) }),
     shortDay(e.heldOn),
   ];
-  return <Line title={examText(e)} facts={facts} note={e.note} />;
+  return <Line title={examText(e, books)} facts={facts} note={e.note} />;
 }
 
 const Line = ({ title, facts, note }: { title: string; facts: string[]; note: string }) => (

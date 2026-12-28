@@ -43,9 +43,9 @@ func newCentralWorld(t *testing.T, base *familyWorld) *centralWorld {
 				w.exec(`INSERT INTO people.staff_assignment(id,unit_id,foundation_id,staff_id,position,starts_on) SELECT gen_random_uuid(),$1,foundation_id,staff_id,$3,'2026-07-13' FROM auth.account WHERE id=$2`, u, who, role)
 			}
 		}
-		w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('admission.office',$1,true)`, u)
 	}
-	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('admission.online',$1,true),('admission.central',$1,true),('admission.central',$2,true),('admission.central',$3,true)`, w.next, w.origin, w.office)
+	// Only the next school runs an intake of its own: sending pupils and the foundation's page need no more than admission.central (BR-005).
+	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('admission.office',$1,true),('admission.online',$1,true),('admission.central',$1,true),('admission.central',$2,true),('admission.central',$3,true)`, w.next, w.origin, w.office)
 	w.exec(`INSERT INTO auth.account(id,clerk_user_id,kind,foundation_id) VALUES ($1,'board','board',$2)`, w.board, w.foundation)
 	for _, u := range units {
 		w.exec(`INSERT INTO access.membership(unit_id,account_id,foundation_id,read_only) VALUES ($1,$2,$3,true)`, u, w.board, w.foundation)
@@ -323,6 +323,25 @@ func TestGuardianSendsAChildOnward(t *testing.T) {
 	// The door started after the module was switched on for the origin; the other instance still remembers it without.
 	if row := w.outcome(w.must(w.as(w.operator, "GET", "/admission/onward-applications", "", tenancy.Header, w.origin.String()), 200), "a1"); row["state"] != "accepted" {
 		t.Errorf("the origin reads %v", row)
+	}
+}
+
+// NFR-002. A class retry needs room only for new forms, even when a pupil has a gap.
+func TestOnwardLastDraft(t *testing.T) {
+	t.Parallel()
+	w := newCentralWorld(t, newFamilyWorld(t, "admission"))
+	w.phone("a1", "+6281200000001")
+	w.phone("a2", "")
+	w.exec(`INSERT INTO admission.submission(id,unit_id,intake_id,consent_at,sent_at,erased_at)
+ SELECT gen_random_uuid(),$1,$2,now(),now(),now() FROM generate_series(1,199)`, w.next, w.onlyOwn)
+	body := w.class(w.onlyOwn, true, "a1", "a2")
+	for range 2 {
+		if sent := w.send("one", body); sent.Code != 201 {
+			t.Fatalf("sending one eligible pupil got %d", sent.Code)
+		}
+	}
+	if n := w.count(`SELECT count(*) FROM admission.submission WHERE unit_id=$1`, w.next); n != 200 {
+		t.Fatalf("sent %d forms in total", n)
 	}
 }
 

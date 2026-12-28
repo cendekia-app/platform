@@ -5,7 +5,8 @@ import { Input } from "@cendekia/ui/components/input";
 
 import { CheckList } from "~/components/forms/check-list";
 
-import { documents } from "../model/intake";
+import { paperName } from "../model/intake";
+import { scoredBySteps } from "../model/steps";
 import { FamilyFields } from "./family-fields";
 
 type Errors = Readonly<Record<string, string>>;
@@ -32,7 +33,10 @@ export function ApplicationFields({
       {wave.documents.length > 0 && (
         <CheckList
           label={m.adm_documents_seen()}
-          options={wave.documents.map((key) => ({ value: key, label: documents[key]() }))}
+          options={wave.documents.map((key) => ({
+            value: key,
+            label: paperName(key, wave.form?.ownPapers),
+          }))}
           value={seen}
           onChange={(next) => {
             changed();
@@ -40,7 +44,7 @@ export function ApplicationFields({
           }}
         />
       )}
-      {wave.order === "score" && (
+      {wave.order === "score" && !scoredBySteps(wave) && (
         <Field label={m.adm_score()} optional hint={m.adm_score_hint()} error={errors.score}>
           <Input
             name="score"

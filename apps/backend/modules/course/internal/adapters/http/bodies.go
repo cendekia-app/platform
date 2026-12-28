@@ -25,7 +25,7 @@ func clockOf(minutes int32) string {
 func dayText(d value.Date) string { return d.MidnightUTC().Format("02-01-2006") }
 
 func (f CourseProgrammeForm) programme(id value.ID, version int32) domain.Programme {
-	out := domain.Programme{ID: id, Name: f.Name, Kind: f.Kind, Pass: f.Pass, Share: f.Share, Archived: f.Archived, Version: version, Materials: make([]domain.Material, len(f.Materials))}
+	out := domain.Programme{ID: id, Name: f.Name, Kind: f.Kind, Pass: f.Pass, Share: f.Share, Credits: f.Credits, Archived: f.Archived, Version: version, Materials: make([]domain.Material, len(f.Materials))}
 	for i, m := range f.Materials {
 		out.Materials[i].Name = m.Name
 		if m.ID != nil {
@@ -36,7 +36,7 @@ func (f CourseProgrammeForm) programme(id value.ID, version int32) domain.Progra
 }
 
 func programmeBody(p domain.Programme) CourseProgramme {
-	out := CourseProgramme{ID: p.ID, CourseRules: CourseRules{Name: p.Name, Kind: p.Kind, Pass: p.Pass, Share: p.Share}, Archived: p.Archived, Materials: make([]CourseMaterial, len(p.Materials)), Version: p.Version}
+	out := CourseProgramme{ID: p.ID, CourseRules: CourseRules{Name: p.Name, Kind: p.Kind, Pass: p.Pass, Share: p.Share, Credits: p.Credits}, Archived: p.Archived, Materials: make([]CourseMaterial, len(p.Materials)), Version: p.Version}
 	for i, m := range p.Materials {
 		out.Materials[i] = CourseMaterial(m)
 	}
@@ -75,7 +75,7 @@ func learnerBody(l application.LearnerRow, p domain.Programme) CourseLearner {
 func progressBody(r domain.Progress, p domain.Programme) CourseProgress {
 	out := CourseProgress{Held: r.Held, Attended: r.Attended}
 	if p.Equivalency() {
-		out.CreditTenths = &r.CreditTenths
+		out.Load = &CourseLoad{HourTenths: r.HourTenths, CreditTenths: r.CreditTenths(), Credits: p.Credits}
 	}
 	return out
 }

@@ -94,9 +94,15 @@ components:
           maxLength: 1000
           pattern: ^[^\x00]*$
           type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
       required:
         - state
         - progress
+        - version
         - id
         - goals
         - endReason
@@ -119,7 +125,13 @@ components:
           maxLength: 500
           pattern: ^[^\x00]*$
           type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
       required:
+        - version
         - agreed
         - note
       type: object
@@ -277,12 +289,18 @@ components:
           maxLength: 500
           pattern: ^[^\x00]*$
           type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
         via:
           enum:
             - in_person
             - phone
           type: string
       required:
+        - version
         - guardianId
         - agreed
         - via
@@ -318,6 +336,11 @@ components:
         needs:
           maxLength: 1000
           pattern: ^[^\x00]*$
+          type: string
+        planId:
+          description: Required when editing an existing draft.
+          format: uuid
+          maxLength: 36
           type: string
         review:
           description: At most 366 days after begins.
@@ -683,9 +706,9 @@ components:
           type: string
       required:
         - state
-        - version
         - answerNote
         - progress
+        - version
         - id
         - goals
         - endReason
@@ -982,7 +1005,7 @@ paths:
       x-scope: child
   /family/plans/{planId}/answer:
     post:
-      description: "A shared plan is answered once. Problems: child-not-found, inclusive-off, plan-moved-on."
+      description: "Answer only the shared version read, once. Problems: child-not-found, inclusive-off, plan-moved-on."
       operationId: answerChildPlan
       parameters:
         - description: Plan ID.
@@ -1082,7 +1105,7 @@ paths:
       x-scope: child
   /plans/{planId}/answer:
     post:
-      description: "An agreement ends the plan before it. Problems: inclusive-off, inclusive-unavailable, support-teachers-only, guardian-not-verified, plan-moved-on."
+      description: "Answer the version read. An agreement ends the plan before it. Problems: inclusive-off, inclusive-unavailable, support-teachers-only, guardian-not-verified, plan-moved-on."
       operationId: recordPlanAnswer
       parameters:
         - description: Plan ID.
@@ -1714,7 +1737,7 @@ paths:
       x-scope: unit
   /students/{studentId}/draft:
     put:
-      description: "Version 0 begins one. A shared plan does not change. Problems: inclusive-off, inclusive-unavailable, support-teachers-only, plan-moved-on, version-conflict."
+      description: "Version 0 begins one. An edit identifies the planId and If-Match version read. A shared plan does not change. Problems: inclusive-off, inclusive-unavailable, support-teachers-only, plan-moved-on, version-conflict."
       operationId: savePlanDraft
       parameters:
         - description: Student ID.

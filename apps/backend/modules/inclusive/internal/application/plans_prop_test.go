@@ -32,14 +32,14 @@ func TestAPlanIsUsedOnlyAfterAVerifiedGuardianAgreed(t *testing.T) {
 			var err error
 			switch rapid.SampledFrom([]string{"begin", "change", "share", "answer", "end"}).Draw(t, "step") {
 			case "begin":
-				err = s.SaveDraft(t.Context(), pupil, 0, written(rapid.Bool().Draw(t, "whole")))
+				err = s.SaveDraft(t.Context(), pupil, nil, 0, written(rapid.Bool().Draw(t, "whole")))
 			case "change":
-				err = s.SaveDraft(t.Context(), pupil, target.Version, written(true))
+				err = s.SaveDraft(t.Context(), pupil, &target.ID, target.Version, written(true))
 			case "share":
 				err = s.Share(t.Context(), target.ID, target.Version)
 			case "answer":
 				who := rapid.SampledFrom([]value.ID{verified, unverified, value.NewID()}).Draw(t, "who")
-				err = s.RecordAnswer(t.Context(), target.ID, Answer{Guardian: who, Agreed: rapid.Bool().Draw(t, "agreed"), Via: d.ViaPhone})
+				err = s.RecordAnswer(t.Context(), target.ID, Answer{Version: target.Version, Guardian: who, Agreed: rapid.Bool().Draw(t, "agreed"), Via: d.ViaPhone})
 				if err == nil && who != verified {
 					t.Fatal("somebody without authority answered")
 				}
@@ -146,8 +146,8 @@ func (m *memoryPlans) AddDraft(_ context.Context, p d.Plan, _ value.ID, _ time.T
 	return nil
 }
 
-func (m *memoryPlans) SaveDraft(_ context.Context, _ value.ID, version int32, c d.Content, _ value.ID, _ time.Time) error {
-	p := m.find(func(p d.Plan) bool { return p.State == d.Draft && p.Version == version })
+func (m *memoryPlans) SaveDraft(_ context.Context, _, id value.ID, version int32, c d.Content, _ value.ID, _ time.Time) error {
+	p := m.find(func(p d.Plan) bool { return p.ID == id && p.State == d.Draft && p.Version == version })
 	if p == nil {
 		return &d.VersionError{}
 	}

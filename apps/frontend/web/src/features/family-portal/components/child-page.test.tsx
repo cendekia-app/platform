@@ -17,6 +17,7 @@ import {
   getChildBoarding,
   listChildHealthVisits,
   listChildLeaves,
+  setChildPickup,
 } from "@cendekia/api-client/boarding";
 import {
   listChildAnnouncements,
@@ -26,9 +27,11 @@ import {
   sendTeacherMessage,
 } from "@cendekia/api-client/communication";
 import { listChildCourses } from "@cendekia/api-client/course";
+import { listStudentExams } from "@cendekia/api-client/exam";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
 import { answerChildPlan, listChildPlans } from "@cendekia/api-client/inclusive";
+import { handInAssignment, listChildAssignments } from "@cendekia/api-client/learning";
 import {
   createChildCollector,
   getChildPickup,
@@ -39,6 +42,7 @@ import { getChildTahfizh } from "@cendekia/api-client/tahfizh";
 import { getChildVocational, writeJournalEntry } from "@cendekia/api-client/vocational";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ChildPage } from "./child-page";
@@ -47,6 +51,11 @@ vi.mock("@cendekia/api-client/admission", () => ({
   answerChildOnward: vi.fn<typeof answerChildOnward>(),
   getChildOnward: vi.fn<typeof getChildOnward>(),
   sendChildOnward: vi.fn<typeof sendChildOnward>(),
+}));
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ params, children }: { params: { examId: string }; children: ReactNode }) => (
+    <a href={`/exams/${params.examId}`}>{children}</a>
+  ),
 }));
 vi.mock("@cendekia/api-client/attendance", () => ({
   cancelChildLeaveNotice: vi.fn<typeof cancelChildLeaveNotice>(),
@@ -60,6 +69,7 @@ vi.mock("@cendekia/api-client/boarding", () => ({
   getChildBoarding: vi.fn<typeof getChildBoarding>(),
   listChildHealthVisits: vi.fn<typeof listChildHealthVisits>(),
   listChildLeaves: vi.fn<typeof listChildLeaves>(),
+  setChildPickup: vi.fn<typeof setChildPickup>(),
 }));
 vi.mock("@cendekia/api-client/communication", () => ({
   listChildAnnouncements: vi.fn<typeof listChildAnnouncements>(),
@@ -74,6 +84,13 @@ vi.mock("@cendekia/api-client/vocational", () => ({
 }));
 vi.mock("@cendekia/api-client/course", () => ({
   listChildCourses: vi.fn<typeof listChildCourses>(),
+}));
+vi.mock("@cendekia/api-client/exam", () => ({
+  listStudentExams: vi.fn<typeof listStudentExams>(),
+}));
+vi.mock("@cendekia/api-client/learning", () => ({
+  handInAssignment: vi.fn<typeof handInAssignment>(),
+  listChildAssignments: vi.fn<typeof listChildAssignments>(),
 }));
 vi.mock("@cendekia/api-client/finance", () => ({
   getChildSavings: vi.fn<typeof getChildSavings>(),
@@ -155,6 +172,8 @@ beforeEach(() => {
   vi.mocked(getChildOnward).mockRejectedValue(
     new ApiError(409, "Belum dinyalakan", undefined, "https://cendekia.app/problems/central-off"),
   );
+  vi.mocked(listStudentExams).mockResolvedValue(ok({ items: [] }));
+  vi.mocked(listChildAssignments).mockResolvedValue(ok({ items: [] }));
   vi.mocked(getChildPickup).mockRejectedValue(noPreschool());
   vi.mocked(listChildDiary).mockRejectedValue(noPreschool());
   vi.mocked(getChildTahfizh).mockRejectedValue(
@@ -524,7 +543,22 @@ it("shows how far the child is and what the teacher heard", async () => {
     ok({
       verses: 575,
       completeJuz: 1,
-      goal: { juz: 2, by: "2027-06-20" },
+      goal: {
+        learn: { first: { surah: 67, ayah: 1 }, last: { surah: 68, ayah: 52 } },
+        read: { bookId: "b1", page: 40 },
+        by: "2027-06-20",
+        known: 11,
+        size: 82,
+      },
+      books: [{ id: "b1", name: "Jilid 3", pages: 40, archived: false }],
+      lastRead: {
+        heardOn: "2027-01-08",
+        kind: "reading",
+        fluency: "fluent",
+        pages: { bookId: "b1", first: 21, last: 22 },
+        note: "",
+      },
+      readOn: { page: { bookId: "b1", page: 23 }, testDue: false },
       juz: Array.from({ length: 30 }, (_, i) => ({
         juz: i + 1,
         first: { surah: 78, ayah: 1 },
@@ -538,15 +572,13 @@ it("shows how far the child is and what the teacher heard", async () => {
           id: "d1",
           kind: "new",
           fluency: "hesitant",
-          first: { surah: 67, ayah: 1 },
-          last: { surah: 67, ayah: 11 },
+          verses: { first: { surah: 67, ayah: 1 }, last: { surah: 67, ayah: 11 } },
         },
       ],
       exams: [
         {
           id: "e1",
-          firstJuz: 30,
-          lastJuz: 30,
+          juz: { first: 30, last: 30 },
           heldOn: "2027-01-07",
           mark: 92,
           passed: true,
@@ -557,12 +589,14 @@ it("shows how far the child is and what the teacher heard", async () => {
     }),
   );
   open();
-  await screen.findByRole("region", { name: "Hafalan" });
-  const card = part("Hafalan");
+  await screen.findByRole("region", { name: "Al-Qur’an" });
+  const card = part("Al-Qur’an");
   expect(card.getByText("Al-Mulk 1–11")).toBeVisible();
   expect(card.getByText("Hafalan baru, kurang lancar, Jumat, 8 Jan 2027")).toBeVisible();
   expect(card.getByText("Selesai: 30")).toBeVisible();
-  expect(card.getByText("2 juz sampai 20 Juni 2027")).toBeVisible();
+  expect(card.getByText(/Al-Mulk – Al-Qalam, 13%.*20 Juni 2027/)).toBeVisible();
+  expect(card.getByText(/Jilid 3, hal. 40.*20 Juni 2027/)).toBeVisible();
+  expect(card.getByText("Jilid 3, hal. 23")).toBeVisible();
   expect(card.getByText(/^Lulus, nilai 92/)).toBeVisible();
 });
 
@@ -584,7 +618,7 @@ const stayLeave: ChildLeave = {
 
 it("shows a boarder's room, asks for leave and takes it back", async () => {
   vi.mocked(getChildBoarding).mockResolvedValue(
-    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" } }),
+    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" }, holidays: [] }),
   );
   vi.mocked(listChildLeaves).mockResolvedValue(ok({ items: [stayLeave], today: "2027-01-11" }));
   vi.mocked(cancelChildLeave).mockResolvedValue(done);
@@ -599,12 +633,50 @@ it("shows a boarder's room, asks for leave and takes it back", async () => {
   await waitFor(() => expect(cancelChildLeave).toHaveBeenCalledWith("s1", expect.anything()));
 });
 
+const holiday = {
+  id: "h1",
+  name: "Libur Ramadan",
+  message: "Jemput di gerbang timur.",
+  from: "2027-02-06T01:00:00Z",
+  dueAt: "2027-02-20T10:00:00Z",
+};
+
+it("lets a guardian say who fetches the child for a holiday", async () => {
+  vi.mocked(getChildBoarding).mockResolvedValue(
+    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" }, holidays: [holiday] }),
+  );
+  const fetched: ChildLeave = { ...stayLeave, id: "s2", kind: "holiday", holidayId: "h1" };
+  vi.mocked(listChildLeaves).mockResolvedValue(
+    ok({ items: [fetched, { ...fetched, id: "s3", state: "cancelled" }], today: "2027-01-11" }),
+  );
+  vi.mocked(setChildPickup).mockResolvedValue(done);
+  open();
+  const card = await screen.findByRole("region", { name: "Libur bersama" });
+  expect(within(card).getByText("Jemput di gerbang timur.")).toBeVisible();
+  expect(within(card).getByText("Dijemput Paman Contoh (Kerabat)")).toBeVisible();
+  // The replaced pickup and the running one are told with the holiday, not as leaves of their own.
+  expect(part("Asrama").getByText("Belum ada izin keluar dalam 90 hari terakhir.")).toBeVisible();
+  fireEvent.click(within(card).getByRole("button", { name: "Ubah penjemput" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.click(dialog.getByRole("radio", { name: "Sendiri atau rombongan" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Simpan penjemput" }));
+  await waitFor(() =>
+    expect(setChildPickup).toHaveBeenCalledWith(
+      "h1",
+      { company: "alone", companionName: "", companionRelationship: "" },
+      expect.anything(),
+    ),
+  );
+});
+
 it("shows a student their room and nothing about leave or health", async () => {
   vi.mocked(getChildBoarding).mockResolvedValue(
-    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" } }),
+    ok({ bed: { dormitory: "Asrama Abu Bakar", room: "Kamar 2" }, holidays: [holiday] }),
   );
   open({ ...child, self: true });
   expect(await screen.findByText("Asrama Abu Bakar, Kamar 2")).toBeVisible();
+  expect(screen.getByText("Libur Ramadan")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Atur penjemput" })).toBeNull();
   expect(listChildLeaves).not.toHaveBeenCalled();
   expect(listChildHealthVisits).not.toHaveBeenCalled();
   expect(listChildPlans).not.toHaveBeenCalled();
@@ -632,13 +704,15 @@ it("shows what the health post did", async () => {
   expect(part("Pos kesehatan").getByText("Istirahat sampai 12 Jan 2027")).toBeVisible();
 });
 
-it("shows a learning plan and sends it back with what the guardian wants to talk about", async () => {
+/** Opens the shared plan, asks to talk first and sends the note. */
+async function talkFirst() {
   vi.mocked(listChildPlans).mockResolvedValue(
     ok({
       today: "2027-01-11",
       items: [
         {
           id: "p1",
+          version: 5,
           state: "shared" as const,
           assessedOn: "2027-01-04",
           strengths: "Lancar berhitung",
@@ -655,7 +729,6 @@ it("shows a learning plan and sends it back with what the guardian wants to talk
       ],
     }),
   );
-  vi.mocked(answerChildPlan).mockResolvedValue(done);
   open();
   expect(await screen.findByText("Menunggu Anda")).toBeVisible();
   fireEvent.click(part("Rencana belajar").getByRole("button", { name: /Membaca satu paragraf/ }));
@@ -668,10 +741,29 @@ it("shows a learning plan and sends it back with what the guardian wants to talk
   await waitFor(() =>
     expect(answerChildPlan).toHaveBeenCalledWith(
       "p1",
-      { agreed: false, note: "Boleh pakai kacamata?" },
+      { version: 5, agreed: false, note: "Boleh pakai kacamata?" },
       expect.anything(),
     ),
   );
+  return note;
+}
+
+it("sends a plan back with what the guardian wants to talk about", async () => {
+  vi.mocked(answerChildPlan).mockResolvedValue(done);
+  const note = await talkFirst();
+  await waitFor(() => expect(note).not.toBeInTheDocument());
+});
+
+it("keeps the note and reads again when the plan changed after the guardian read it", async () => {
+  vi.mocked(answerChildPlan).mockRejectedValue(
+    new ApiError(409, "Rencana berubah", undefined, "https://cendekia.app/problems/plan-moved-on"),
+  );
+  const note = await talkFirst();
+  expect(
+    await screen.findByText("Rencana sudah berubah. Buka lagi dan baca versi terbaru."),
+  ).toBeVisible();
+  expect(note).toHaveValue("Boleh pakai kacamata?");
+  await waitFor(() => expect(listChildPlans).toHaveBeenCalledTimes(2));
 });
 
 it("shows a learner the next session, attendance, scores and the certificate of a course", async () => {
@@ -787,4 +879,67 @@ it("shows a guardian the journal without a way to write it", async () => {
   const sheet = await screen.findByRole("dialog");
   expect(sheet).toHaveTextContent("Demam");
   expect(sheet).toHaveTextContent("Sudah dibaca guru");
+});
+
+const task = {
+  id: "t1",
+  title: "Latihan pecahan",
+  topic: "Pecahan",
+  instructions: "Kerjakan nomor 1.",
+  subjectName: "Matematika",
+  givenOn: "2027-01-10",
+  dueOn: "2027-01-12",
+  scored: true,
+  onScreen: true,
+  open: true,
+};
+const exam = {
+  id: "e1",
+  title: "Ulangan pecahan",
+  subjectName: "Matematika",
+  instructions: "",
+  state: "open" as const,
+  minutes: 60,
+  questions: 4,
+  secondsLeft: 0,
+  opensAt: "2027-01-11T00:30:00Z",
+  closesAt: "2027-01-11T01:45:00Z",
+  guard: "none" as const,
+  held: false,
+};
+
+it("lets a student hand in a task and puts the exam they can start before past ones", async () => {
+  vi.mocked(listChildAssignments).mockResolvedValue(ok({ items: [task] }));
+  vi.mocked(listStudentExams).mockResolvedValue(
+    ok({ items: [{ ...exam, id: "e0", title: "Lama", state: "finished", mark: 80 }, exam] }),
+  );
+  vi.mocked(handInAssignment).mockResolvedValue(ok(task));
+  open({ ...child, self: true });
+  await screen.findByRole("region", { name: "Ujian" });
+  const links = part("Ujian").getAllByRole("link");
+  expect(links.map((link) => link.getAttribute("href"))).toEqual(["/exams/e1", "/exams/e0"]);
+  fireEvent.click(await part("Tugas").findByRole("button", { name: /Latihan pecahan/ }));
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByRole("textbox", { name: "Jawaban" }), {
+    target: { value: "Setengah" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Kumpulkan" }));
+  await waitFor(() =>
+    expect(handInAssignment).toHaveBeenCalledExactlyOnceWith(
+      "t1",
+      { text: "Setengah" },
+      expect.anything(),
+    ),
+  );
+});
+
+it("lets a guardian read a task but not hand it in, and shows them no exam", async () => {
+  vi.mocked(listChildAssignments).mockResolvedValue(ok({ items: [task] }));
+  open();
+  await screen.findByRole("region", { name: "Tugas" });
+  fireEvent.click(part("Tugas").getByRole("button", { name: /Latihan pecahan/ }));
+  const sheet = within(await screen.findByRole("dialog"));
+  expect(sheet.getByText("Kerjakan nomor 1.")).toBeVisible();
+  expect(sheet.queryByRole("textbox")).toBeNull();
+  expect(listStudentExams).not.toHaveBeenCalled();
 });

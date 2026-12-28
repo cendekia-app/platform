@@ -17,8 +17,13 @@ FROM boarding.dormitory h LEFT JOIN boarding.room r ON (r.unit_id, r.dormitory_i
 FROM boarding.resident WHERE unit_id = tenancy.current_unit() ORDER BY since, id`,
 		},
 		{
+			Name: "libur-asrama", Title: "Libur bersama asrama", Tables: []string{"boarding.holiday"},
+			SQL: `SELECT id AS "ID", name AS "Nama", message AS "Pesan untuk wali", dormitories::text AS "ID asrama", from_at AS "Boleh pulang mulai", due_at AS "Harus kembali", cancelled AS "Dibatalkan"
+FROM boarding.holiday WHERE unit_id = tenancy.current_unit() ORDER BY from_at, id`,
+		},
+		{
 			Name: "izin-keluar-asrama", Title: "Izin keluar asrama", Tables: []string{"boarding.leave"},
-			SQL: `SELECT id AS "ID", student_id AS "ID siswa", kind AS "Jenis", reason AS "Alasan", begins_on AS "Tanggal pergi", due_at AS "Harus kembali", company AS "Pergi bersama", companion_name AS "Nama penjemput",
+			SQL: `SELECT id AS "ID", student_id AS "ID siswa", holiday_id AS "ID libur", kind AS "Jenis", reason AS "Alasan", begins_on AS "Tanggal pergi", due_at AS "Harus kembali", company AS "Pergi bersama", companion_name AS "Nama penjemput",
  companion_relationship AS "Hubungan", guardian_id AS "ID wali", given_via AS "Disampaikan lewat", state AS "Status", asked_at AS "Diajukan pada", decided_at AS "Diputuskan pada", note AS "Catatan keputusan",
  cancelled_at AS "Dibatalkan pada", identity_checked AS "Identitas dicocokkan", went_at AS "Pergi pada", back_at AS "Kembali pada"
 FROM boarding.leave WHERE unit_id = tenancy.current_unit() ORDER BY asked_at, id`,

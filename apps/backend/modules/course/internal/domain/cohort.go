@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"sort"
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -68,19 +69,45 @@ func (c Cohort) Admit(learners []Learner, student value.ID, on value.Date) error
 	if !c.Open(on) {
 		return ErrClosed
 	}
-	var now int32
 	for _, l := range learners {
-		if l.Left == nil {
-			now++
-		}
 		if l.Student == student && (l.Left == nil || on.Before(*l.Left)) {
 			return ErrLearning
 		}
 	}
-	if c.Places != nil && now >= *c.Places {
+	if c.Places != nil && peakFrom(learners, on) >= *c.Places {
 		return ErrFull
 	}
 	return nil
+}
+
+// A new learner takes a place from on until the end of the group. Combine arrivals and
+// departures on each day because a place is available again on the day somebody leaves.
+func peakFrom(learners []Learner, on value.Date) int32 {
+	changes := make(map[value.Date]int32)
+	for _, l := range learners {
+		if l.Left != nil {
+			if !on.Before(*l.Left) {
+				continue
+			}
+			changes[*l.Left]--
+		}
+		start := l.Joined
+		if start.Before(on) {
+			start = on
+		}
+		changes[start]++
+	}
+	days := make([]value.Date, 0, len(changes))
+	for day := range changes {
+		days = append(days, day)
+	}
+	sort.Slice(days, func(i, j int) bool { return days[i].Before(days[j]) })
+	var present, peak int32
+	for _, day := range days {
+		present += changes[day]
+		peak = max(peak, present)
+	}
+	return peak
 }
 
 const (

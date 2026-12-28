@@ -24,6 +24,19 @@ func (s Store) Bed(ctx context.Context) (*a.Bed, error) {
 	return &beds[0], nil
 }
 
+// Holidays asks a function that knows the child's dormitory.
+func (s Store) Holidays(ctx context.Context, at time.Time) (out []d.Holiday, err error) {
+	err = db.InTenantTx(ctx, s.Pool, "read a child's holidays", func(tx db.TenantTx) error {
+		out, err = db.List(ctx, tx, "read holidays", `SELECT id,name,message,from_at,due_at FROM boarding.family_holidays($1)`, []any{at},
+			func(row pgx.CollectableRow) (d.Holiday, error) {
+				var h d.Holiday
+				return h, db.Doing("scan holiday", row.Scan(&h.ID, &h.Name, &h.Message, &h.From, &h.Due))
+			})
+		return err
+	})
+	return out, err
+}
+
 // ChildVisits leaves out voided visits and who recorded them.
 func (s Store) ChildVisits(ctx context.Context, since time.Time) (out []d.Visit, err error) {
 	err = db.InTenantTx(ctx, s.Pool, "read a child's health visits", func(tx db.TenantTx) error {

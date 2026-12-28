@@ -1,6 +1,7 @@
 import {
   cancelLeave,
   createDormitory,
+  createHoliday,
   createLeave,
   decideLeave,
   type Dormitories,
@@ -11,6 +12,9 @@ import {
   type HealthKeepers,
   type HealthVisitForm,
   type HealthVisits,
+  type Holiday,
+  type HolidayDepartureForm,
+  type HolidayForm,
   type LeaveForm,
   type LeaveOptions,
   type LeaveRecord,
@@ -19,6 +23,9 @@ import {
   listHealthVisits,
   listLeaves,
   recordHealthVisit,
+  recordHolidayDeparture,
+  recordHolidayGroup,
+  recordHolidayReturns,
   recordLeaveDeparture,
   recordLeaveReturn,
   type ResidentLeaves,
@@ -27,6 +34,7 @@ import {
   setStudentHealthNote,
   type StudentHealth,
   updateDormitory,
+  updateHoliday,
   voidHealthVisit,
 } from "@cendekia/api-client/boarding";
 import { listStaff, type StaffSummary } from "@cendekia/api-client/people";
@@ -42,6 +50,19 @@ const once = (unit: string, key: string) => ({
 const at = (unit: string, version: number) => ({
   headers: { ...json(unit).headers, "If-Match": `"${version}"` },
 });
+
+/** The most pupils one request takes. */
+const atOnce = 100;
+
+/** Sends a long list in parts, one after the other, so that a refusal stops the rest. */
+async function inParts(
+  ids: readonly string[],
+  send: (ids: string[]) => Promise<unknown>,
+): Promise<void> {
+  if (ids.length === 0) return;
+  await send(ids.slice(0, atOnce));
+  await inParts(ids.slice(atOnce), send);
+}
 
 export const keys = {
   all: (unit: string) => ["boarding", unit],
@@ -91,6 +112,18 @@ export const boardingApi = {
     recordLeaveDeparture(id, { identityChecked }, json(unit)),
   back: (unit: string, id: string) => recordLeaveReturn(id, json(unit)),
   cancel: (unit: string, id: string) => cancelLeave(id, json(unit)),
+  saveHoliday: (unit: string, form: HolidayForm, holiday?: Holiday) =>
+    holiday
+      ? updateHoliday(holiday.id, { ...form, cancelled: false }, at(unit, holiday.version))
+      : createHoliday(form, json(unit)),
+  callOff: (unit: string, { id, version, ...form }: Holiday) =>
+    updateHoliday(id, { ...form, cancelled: true }, at(unit, version)),
+  goHome: (unit: string, key: string, holiday: string, form: HolidayDepartureForm) =>
+    recordHolidayDeparture(holiday, form, once(unit, key)),
+  goTogether: (unit: string, holiday: string, ids: readonly string[]) =>
+    inParts(ids, (studentIds) => recordHolidayGroup(holiday, { studentIds }, json(unit))),
+  homeAgain: (unit: string, holiday: string, ids: readonly string[]) =>
+    inParts(ids, (studentIds) => recordHolidayReturns(holiday, { studentIds }, json(unit))),
   keepers: (unit: string) => ok<HealthKeepers>(listHealthKeepers(json(unit))),
   setKeepers: (unit: string, staffIds: string[]) => setHealthKeepers({ staffIds }, json(unit)),
   visits: (unit: string) => ok<HealthVisits>(listHealthVisits(read(unit))),
@@ -107,3 +140,10 @@ export const boardingApi = {
       listStaff({ limit: 100, includeEnded: false, ...page }, json(unit)),
     ),
 };
+
+/** Who is outside changes at the gate, so opening a page always asks again. */
+export const leavesQuery = (unit: string) => ({
+  queryKey: keys.leaves(unit),
+  queryFn: () => boardingApi.leaves(unit),
+  staleTime: 0,
+});

@@ -62,6 +62,9 @@ func TestPartnerTakes(t *testing.T) {
 	if err := (Partner{}).Takes(first); !errors.Is(err, ErrNoAgreement) {
 		t.Errorf("no agreement: %v", err)
 	}
+	if err := (Partner{Kind: OwnUnit}).Takes(first); err != nil {
+		t.Errorf("a unit of the school itself: %v", err)
+	}
 }
 
 func TestNeeds(t *testing.T) {
@@ -84,6 +87,32 @@ func TestNeeds(t *testing.T) {
 	p.Assessed = true
 	if got := p.Needs(Follow{}, p.Ends); got != (Needs{}) {
 		t.Errorf("an assessed placement needs %+v", got)
+	}
+}
+
+// FR-009: the goals of the mark sheet, each once, and no more days away than the internship had.
+func TestAssess(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(*Assessment)
+		field  string
+	}{
+		"whole":                      {func(*Assessment) {}, ""},
+		"away every day":             {func(a *Assessment) { a.Absent = 31 }, ""},
+		"away longer than it lasted": {func(a *Assessment) { a.Absent = 32 }, "body.absent"},
+		"a goal of spaces":           {func(a *Assessment) { a.Goals[1].Text = " " }, "body.goals[1].text"},
+		"a goal twice":               {func(a *Assessment) { a.Goals[1].Text = " Rem  dan ban" }, "body.goals[1].text"},
+		"a mentor of spaces":         {func(a *Assessment) { a.Mentor = " " }, "body.mentor"},
+		"tomorrow":                   {func(a *Assessment) { a.On = a.On.AddDays(1) }, "body.on"},
+	} {
+		p := placement()
+		a := Assessment{Goals: []Goal{{Text: "Rem dan ban", Score: 90}, {Text: "Oli", Score: 70}}, Mentor: "Pak Joko", On: p.Ends}
+		c.change(&a)
+		if _, err := p.Assess(a, p.Ends); field(err) != c.field || (err != nil) != (c.field != "") {
+			t.Errorf("%s: %v, want field %q", name, err, c.field)
+		}
+	}
+	if _, err := placement().Assess(Assessment{}, first); !errors.Is(err, ErrRunning) {
+		t.Errorf("on the first day: %v", err)
 	}
 }
 

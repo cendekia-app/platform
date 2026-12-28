@@ -50,6 +50,28 @@ type (
 		LeavePath
 		Body LeaveDeparture
 	}
+	HolidayPath struct {
+		ID value.ID `path:"holidayId" format:"uuid" maxLength:"36" doc:"Holiday ID."`
+	}
+	createHolidayInput struct{ Body HolidayForm }
+	updateHolidayInput struct {
+		HolidayPath
+		app.ReadVersion
+		Body HolidayChange
+	}
+	homewardInput struct {
+		HolidayPath
+		app.OnceKey
+		Body HolidayDepartureForm
+	}
+	holidayPupilsInput struct {
+		HolidayPath
+		Body HolidayPupilsForm
+	}
+	pickupInput struct {
+		HolidayPath
+		Body LeaveCompanyForm
+	}
 	keepersInput struct{ Body HealthKeepersForm }
 	noteInput    struct {
 		StudentPath
@@ -89,6 +111,7 @@ func (h Handler) contracts(c app.Contracts) {
 	h.dormitoryContracts(c)
 	h.leaveContracts(c)
 	h.stepContracts(c)
+	h.holidayContracts(c)
 	h.keeperContracts(c)
 	h.healthContracts(c)
 	h.familyContracts(c)
@@ -145,6 +168,29 @@ func (h Handler) stepContracts(c app.Contracts) {
 	}, h.cancel)
 }
 
+func (h Handler) holidayContracts(c app.Contracts) {
+	app.Handle[createHolidayInput, app.PrivateBody[HolidaySaved]](c, "unit", application.ManageDormitory, huma.Operation{
+		OperationID: "createHoliday", Method: "POST", Path: "/holidays", Summary: "Let the residents of dormitories go home", DefaultStatus: 201, RequestBody: body("When and whose residents."),
+		Description: "Guardians read it at once. A repeated request adds no second one." + always + ", holiday-exists.", Errors: []int{409},
+	}, h.createHoliday)
+	app.Handle[updateHolidayInput, app.PrivateBody[HolidaySaved]](c, "unit", application.ManageDormitory, huma.Operation{
+		OperationID: "updateHoliday", Method: "PUT", Path: "/holidays/{holidayId}", Summary: "Change a holiday or call it off", RequestBody: body("The whole holiday."),
+		Description: "Pupils who are away get the new moment to be back." + always + ", holiday-exists, holiday-in-use, version-conflict.", Errors: []int{409, 412, 428},
+	}, h.updateHoliday)
+	app.Handle[homewardInput, app.CreatedBody[LeaveRecord]](c, "unit", application.PassGate, huma.Operation{
+		OperationID: "recordHolidayDeparture", Method: "POST", Path: "/holidays/{holidayId}/departures", Summary: "Record that a pupil goes home on a holiday", DefaultStatus: 201, RequestBody: body("With whom, and on whose word."),
+		Description: "Takes the place of what a guardian named in the portal. To follow that instead, use recordLeaveDeparture." + always + ", not-resident, leave-not-allowed, leave-open, guardian-not-verified, identity-not-checked, idempotency-key-reused.", Errors: []int{409},
+	}, h.goHome)
+	app.Handle[holidayPupilsInput, noContent](c, "unit", application.PassGate, huma.Operation{
+		OperationID: "recordHolidayGroup", Method: "POST", Path: "/holidays/{holidayId}/groups", Summary: "Record that pupils leave together", DefaultStatus: 204, RequestBody: body("The pupils."),
+		Description: "All of them or none, and only pupils whose guardian said in the portal that nobody fetches them." + always + ", not-resident, leave-not-allowed, leave-moved-on, guardian-not-verified.", Errors: []int{409},
+	}, h.travelTogether)
+	app.Handle[holidayPupilsInput, noContent](c, "unit", application.PassGate, huma.Operation{
+		OperationID: "recordHolidayReturns", Method: "POST", Path: "/holidays/{holidayId}/returns", Summary: "Record who is back from a holiday", DefaultStatus: 204, RequestBody: body("The pupils."),
+		Description: "All of them or none. The time of the request counts." + always + ", leave-moved-on.", Errors: []int{409},
+	}, h.homeAgain)
+}
+
 func (h Handler) keeperContracts(c app.Contracts) {
 	app.Handle[struct{}, app.PrivateBody[HealthKeepers]](c, "unit", application.ReadKeepers, huma.Operation{
 		OperationID: "listHealthKeepers", Method: "GET", Path: "/health/keepers", Summary: "Read who keeps the health post", Description: "Shows no health record." + always + ".",
@@ -188,6 +234,10 @@ func (h Handler) familyContracts(c app.Contracts) {
 		OperationID: "askChildLeave", Method: "POST", Path: "/family/leaves", Summary: "Ask for a leave for one's own child", DefaultStatus: 201, RequestBody: body("The leave."),
 		Description: "The caretaker decides." + child + ", not-resident, leave-open, idempotency-key-reused.", Errors: []int{409},
 	}, h.askChildLeave)
+	app.Handle[pickupInput, noContent](c, app.ChildScope, application.AskLeave, huma.Operation{
+		OperationID: "setChildPickup", Method: "PUT", Path: "/family/holidays/{holidayId}/pickup", Summary: "Say who fetches one's own child for a holiday", DefaultStatus: 204, RequestBody: body("Who goes along."),
+		Description: "Replaces what was said before, by whichever guardian. Needs no approval." + child + ", leave-moved-on.", Errors: []int{409},
+	}, h.setPickup)
 	app.Handle[LeavePath, noContent](c, app.ChildScope, application.CancelLeave, huma.Operation{
 		OperationID: "cancelChildLeave", Method: "POST", Path: "/family/leaves/{leaveId}/cancel", Summary: "Cancel a leave of one's own child", DefaultStatus: 204,
 		Description: "Asked and approved leaves only, whoever asked." + child + ", leave-moved-on.", Errors: []int{409},

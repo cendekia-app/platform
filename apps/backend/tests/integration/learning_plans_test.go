@@ -92,7 +92,7 @@ func (w *familyWorld) planStep(role string, plan any, step, body string) *httpte
 }
 
 func (w *familyWorld) said(guardian any, agreed bool) string {
-	return fmt.Sprintf(`{"guardianId":"%v","agreed":%t,"via":"in_person","note":""}`, guardian, agreed)
+	return fmt.Sprintf(`{"version":2,"guardianId":"%v","agreed":%t,"via":"in_person","note":""}`, guardian, agreed)
 }
 
 func (w *familyWorld) parentAnswers(user, child string, plan any, body string) *httptest.ResponseRecorder {
@@ -105,7 +105,7 @@ func (w *familyWorld) helps(role string) []map[string]any {
 	return rows(w.must(w.teacher(role, "GET", accommodations, ""), 200), "items")
 }
 
-const agrees = `{"agreed":true,"note":""}`
+const agrees = `{"version":2,"agreed":true,"note":""}`
 
 func TestLearningPlansAreOffByDefault(t *testing.T) {
 	t.Parallel()
@@ -183,11 +183,12 @@ func TestADraftIsSharedWhenComplete(t *testing.T) {
 	w.must(w.draft("homeroom_b", "a1", noDrafts, planText("", "", "")), 204)
 	wantProblem(t, w.draft("homeroom_b", "a1", noDrafts, wholePlan()), 412, "version-conflict")
 	wantProblem(t, w.share("a1"), 409, "plan-incomplete")
-	w.must(w.draft("homeroom_b", "a1", `"1"`, wholePlan()), 204)
-	wantProblem(t, w.draft("homeroom_b", "a1", `"1"`, wholePlan()), 412, "version-conflict")
+	edit := editPlan(w.plans("a1")[0], wholePlan())
+	w.must(w.draft("homeroom_b", "a1", `"1"`, edit), 204)
+	wantProblem(t, w.draft("homeroom_b", "a1", `"1"`, edit), 412, "version-conflict")
 	w.must(w.share("a1"), 204)
 	p := w.plans("a1")[0]
-	if rec := w.draft("homeroom_b", "a1", fmt.Sprintf(`"%v"`, p["version"]), wholePlan()); rec.Code != 412 && rec.Code != 409 {
+	if rec := w.draft("homeroom_b", "a1", fmt.Sprintf(`"%v"`, p["version"]), editPlan(p, wholePlan())); rec.Code != 412 && rec.Code != 409 {
 		t.Errorf("a shared plan changes: %d %s", rec.Code, rec.Body)
 	}
 	wantProblem(t, w.share("a1"), 409, "plan-moved-on")
@@ -280,8 +281,8 @@ func TestGuardianAnswersAPlan(t *testing.T) {
 	if rec := w.parentAnswers("murid", "a1", plan, agrees); rec.Code < 400 {
 		t.Errorf("the pupil answers: %d", rec.Code)
 	}
-	wantProblem(t, w.parentAnswers("ibu", "a1", plan, `{"agreed":false,"note":" "}`), 422, "validation-failed")
-	w.must(w.parentAnswers("ibu", "a1", plan, `{"agreed":false,"note":"Boleh pakai kacamata?"}`), 204)
+	wantProblem(t, w.parentAnswers("ibu", "a1", plan, `{"version":2,"agreed":false,"note":" "}`), 422, "validation-failed")
+	w.must(w.parentAnswers("ibu", "a1", plan, `{"version":2,"agreed":false,"note":"Boleh pakai kacamata?"}`), 204)
 	if p := w.plans("a1")[0]; p["state"] != "draft" || p["answerNote"] != "Boleh pakai kacamata?" {
 		t.Errorf("after a no the plan is %v", p)
 	}
@@ -289,7 +290,7 @@ func TestGuardianAnswersAPlan(t *testing.T) {
 		t.Errorf("the list shows %v", got)
 	}
 	w.must(w.share("a1"), 204)
-	w.must(w.parentAnswers("ibu", "a1", plan, agrees), 204)
+	w.must(w.parentAnswers("ibu", "a1", plan, `{"version":4,"agreed":true,"note":""}`), 204)
 	wantProblem(t, w.parentAnswers("ibu", "a1", plan, agrees), 409, "plan-moved-on")
 	w.progressReachesTheGuardian(plan)
 
@@ -343,7 +344,7 @@ func TestTwoAnswersLeaveOneOutcome(t *testing.T) {
 	var wait sync.WaitGroup
 	wait.Go(func() { codes[0] = w.parentAnswers("ibu", "a1", plan, agrees).Code })
 	wait.Go(func() {
-		codes[1] = w.planStep("homeroom_b", plan, "answer", `{"guardianId":"`+w.guardians["a1"].String()+`","agreed":false,"via":"phone","note":"Nanti dulu"}`).Code
+		codes[1] = w.planStep("homeroom_b", plan, "answer", `{"version":2,"guardianId":"`+w.guardians["a1"].String()+`","agreed":false,"via":"phone","note":"Nanti dulu"}`).Code
 	})
 	wait.Wait()
 	if codes[0]+codes[1] != 204+409 {
@@ -352,4 +353,52 @@ func TestTwoAnswersLeaveOneOutcome(t *testing.T) {
 	if n := w.count(`SELECT count(*) FROM inclusive.plan WHERE state='agreed'`); n != 1 {
 		t.Errorf("%d plans in use", n)
 	}
+}
+
+func TestDraftEditNamesThePlanRead(t *testing.T) {
+	t.Parallel()
+	w := inclusiveWorld(t)
+	w.must(w.draft("homeroom_b", "a1", noDrafts, wholePlan()), 204)
+	old := w.plans("a1")[0]
+	w.must(w.share("a1"), 204)
+	w.must(w.planStep("homeroom_b", old["id"], "answer", w.said(w.guardians["a1"], true)), 204)
+	w.must(w.draft("homeroom_b", "a1", noDrafts, wholePlan()), 204)
+	next := w.plans("a1")[0]
+	if next["id"] == old["id"] || next["version"] != old["version"] {
+		t.Fatal("expected a new plan with the same initial version")
+	}
+	wantProblem(t, w.draft("homeroom_b", "a1", `"1"`, editPlan(old, strings.Replace(wholePlan(), extraTime, "Teks lebih besar", 1))), 412, "version-conflict")
+	if got := w.plans("a1")[0]; got["version"] != next["version"] {
+		t.Fatal("replacement draft changed")
+	}
+}
+
+func editPlan(plan map[string]any, body string) string {
+	return fmt.Sprintf(`{"planId":"%v",`, plan["id"]) + body[1:]
+}
+
+func TestAnswersNameTheShareRead(t *testing.T) {
+	t.Parallel()
+	w := inclusiveWorld(t)
+	active := w.proposed("a1")
+	w.must(w.planStep("homeroom_b", active, "answer", w.said(w.guardians["a1"], true)), 204)
+	plan := w.proposed("a1")
+	var version any
+	for _, shared := range rows(w.must(w.about("ibu", "a1", childPlans), 200), "items") {
+		if shared["id"] == plan {
+			version = shared["version"]
+		}
+	}
+	if fmt.Sprint(version) != "2" {
+		t.Fatal("guardian did not receive the shared version")
+	}
+	w.must(w.parentAnswers("ibu", "a1", plan, `{"version":2,"agreed":false,"note":"Baca lagi"}`), 204)
+	w.must(w.draft("homeroom_b", "a1", `"3"`, editPlan(w.plans("a1")[0], strings.Replace(wholePlan(), extraTime, "Teks lebih besar", 1))), 204)
+	w.must(w.share("a1"), 204)
+	wantProblem(t, w.parentAnswers("ibu", "a1", plan, agrees), 409, "plan-moved-on")
+	wantProblem(t, w.planStep("homeroom_b", plan, "answer", w.said(w.guardians["a1"], true)), 409, "plan-moved-on")
+	if got := w.plans("a1"); got[0]["state"] != "shared" || got[1]["id"] != active || got[1]["state"] != "agreed" {
+		t.Fatal("stale answer displaced the plan in use")
+	}
+	w.must(w.parentAnswers("ibu", "a1", plan, `{"version":5,"agreed":true,"note":""}`), 204)
 }

@@ -18,23 +18,27 @@ import {
   NotebookIcon,
   PencilSimpleIcon,
   PlusIcon,
+  PrinterIcon,
 } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Facts } from "~/components/display/fact-list";
+import { InternshipMarks } from "~/components/display/internship-marks";
 import { Failure } from "~/components/forms/form-sheet";
 import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { useCommand } from "~/components/forms/use-command";
 import { BackTitle } from "~/components/page/back-title";
 import { LoadingPage } from "~/components/page/loading-page";
 import { shortDay } from "~/lib/day-text";
-import { assessmentFacts, entryStatuses, periodText, visitWays, workModes } from "~/lib/vocational";
+import { entryStatuses, periodText, visitWays, workModes } from "~/lib/vocational";
 
 import { keys, vocationalApi } from "../hooks/vocational-api";
+import { lengthText } from "../model/length";
 import { isOpen, placementStanding, unreadOf } from "../model/standing";
 import { AssessmentSheet } from "./assessment-sheet";
+import { type InternshipPaper, InternshipPaperSheet } from "./internship-papers";
 import { PlacementSheet } from "./placement-sheet";
 import { VisitSheet } from "./visit-sheet";
 
@@ -56,7 +60,10 @@ export function PlacementPage(props: Props) {
   );
 }
 
-type Asked = { sheet: "change" | "cancel" | "assess" } | { sheet: "visit"; visit?: PlacementVisit };
+type Asked =
+  | { sheet: "change" | "cancel" | "assess" }
+  | { sheet: "visit"; visit?: PlacementVisit }
+  | { sheet: "paper"; paper: InternshipPaper };
 
 function OpenPlacement({ unit, page, can, onBack }: Props & { page: VocationalPlacementPage }) {
   const client = useQueryClient();
@@ -100,6 +107,7 @@ function OpenPlacement({ unit, page, can, onBack }: Props & { page: VocationalPl
           {...{ unit, page }}
           reads={supervises}
           onRead={() => settle(m.voc_journal_marked())}
+          onPrint={() => ask({ sheet: "paper", paper: "journal" })}
         />
       </Block>
       {asked && <PlacementSheets {...{ unit, page, asked }} onSaved={settle} onClose={close} />}
@@ -180,11 +188,21 @@ function AssessmentCard({ page, supervises, onAsk }: CardProps) {
       <CardHeader
         icon={<ClipboardTextIcon />}
         title={m.voc_assessment()}
-        actions={assessment && assess}
+        actions={
+          <>
+            {cancelReason === undefined && (
+              <PrintButton
+                name={assessment ? m.voc_marks_print() : m.voc_marks_print_blank()}
+                onClick={() => onAsk({ sheet: "paper", paper: "marks" })}
+              />
+            )}
+            {assessment && assess}
+          </>
+        }
       />
       {assessment ? (
         <div className="px-5 pb-3">
-          <Facts items={assessmentFacts(assessment)} />
+          <InternshipMarks assessment={assessment} journal={page.journal} />
         </div>
       ) : (
         <EmptyState
@@ -237,6 +255,9 @@ function PlacementSheets({
           onClose={onClose}
         />
       )}
+      {asked.sheet === "paper" && (
+        <InternshipPaperSheet {...{ unit, page }} paper={asked.paper} onClose={onClose} />
+      )}
       {asked.sheet === "assess" && (
         <AssessmentSheet
           {...{ unit, placement: page }}
@@ -248,12 +269,20 @@ function PlacementSheets({
   );
 }
 
+const PrintButton = ({ name, onClick }: { name: string; onClick: () => void }) => (
+  <Button variant="ghost" className="pointer-coarse:min-h-11" onClick={onClick}>
+    <PrinterIcon aria-hidden />
+    {name}
+  </Button>
+);
+
 const factsOf = (page: VocationalPlacementPage) =>
   [
     { label: m.voc_partner(), value: page.partner },
     { label: m.voc_address(), value: page.address },
     { label: m.voc_contact(), value: page.contact },
     { label: m.voc_period(), value: periodText(page) },
+    { label: m.voc_length(), value: lengthText(page) },
     { label: m.pkl_mode(), value: workModes[page.mode]() },
     { label: m.pkl_mentor(), value: page.mentor },
     { label: m.voc_supervisor(), value: page.supervisor },
@@ -267,11 +296,13 @@ function Journal({
   page,
   reads,
   onRead,
+  onPrint,
 }: {
   unit: string;
   page: VocationalPlacementPage;
   reads: boolean;
   onRead: () => void;
+  onPrint: () => void;
 }) {
   const [all, showAll] = useState(false);
   const { journal } = page;
@@ -285,7 +316,13 @@ function Journal({
   const shown = all ? journal : journal.slice(0, Math.max(shownEntries, lastUnread + 1));
   return (
     <Card>
-      <CardHeader icon={<NotebookIcon />} title={m.pkl_journal()} />
+      <CardHeader
+        icon={<NotebookIcon />}
+        title={m.pkl_journal()}
+        actions={
+          journal.length > 0 && <PrintButton name={m.voc_journal_print()} onClick={onPrint} />
+        }
+      />
       {journal.length === 0 ? (
         <EmptyState
           icon={<NotebookIcon />}

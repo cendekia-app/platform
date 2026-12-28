@@ -28,6 +28,8 @@ type (
 		Journal    []d.Entry
 		Visits     []d.Visit
 		Assessment d.Assessment
+		Goals      []string // what the mentor assesses
+		Card       Card
 		Mine       bool // the caller supervises it, or is the office
 		Today      value.Date
 	}
@@ -100,10 +102,19 @@ func (s *Service) Placement(ctx context.Context, id value.ID) (PlacementPage, er
 		if out.Visits, err = tx.Visits(ctx, id); err != nil {
 			return err
 		}
-		out.Assessment, err = tx.Assessment(ctx, id)
+		if out.Assessment, err = tx.Assessment(ctx, id); err != nil {
+			return err
+		}
+		out.Goals, err = tx.GoalsAt(ctx, row.Partner)
 		return err
 	})
 	if err != nil {
+		return out, err
+	}
+	if len(out.Goals) == 0 {
+		out.Goals = d.StandardGoals
+	}
+	if out.Card, err = s.School.Card(ctx, row.Student, row.Ends); err != nil {
 		return out, err
 	}
 	row.PartnerName, row.Follow = out.Partner.Name, follow(out.Journal, out.Visits)

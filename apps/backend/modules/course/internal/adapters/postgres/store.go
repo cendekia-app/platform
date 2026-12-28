@@ -102,7 +102,7 @@ func (s session) SaveAccreditation(ctx context.Context, x d.Accreditation, by va
 	return &d.VersionError{Current: now.Version}
 }
 
-const programmes = `SELECT id,name,kind,materials,pass,share,archived,version FROM course.programme WHERE unit_id=tenancy.current_unit()`
+const programmes = `SELECT id,name,kind,materials,pass,share,credits,archived,version FROM course.programme WHERE unit_id=tenancy.current_unit()`
 
 func (s session) Programmes(ctx context.Context) ([]d.Programme, error) {
 	return db.List(ctx, s.tx, "read programmes", programmes+` ORDER BY archived,lower(name),id`, nil, pgx.RowToStructByPos[d.Programme])
@@ -113,11 +113,11 @@ func (s session) Programme(ctx context.Context, id value.ID) (d.Programme, error
 }
 
 func (s session) SaveProgramme(ctx context.Context, p d.Programme) error {
-	sql := `UPDATE course.programme SET name=$2,kind=$3,materials=$4,pass=$5,share=$6,archived=$7,version=$8 WHERE unit_id=tenancy.current_unit() AND id=$1 AND version=$8-1`
+	sql := `UPDATE course.programme SET name=$2,kind=$3,materials=$4,pass=$5,share=$6,credits=$7,archived=$8,version=$9 WHERE unit_id=tenancy.current_unit() AND id=$1 AND version=$9-1`
 	if p.Version == 1 {
-		sql = `INSERT INTO course.programme(id,name,kind,materials,pass,share,archived,version) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`
+		sql = `INSERT INTO course.programme(id,name,kind,materials,pass,share,credits,archived,version) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`
 	}
-	n, err := s.tx.Run(ctx, "save programme", sql, p.ID, p.Name, p.Kind, p.Materials, p.Pass, p.Share, p.Archived, p.Version)
+	n, err := s.tx.Run(ctx, "save programme", sql, p.ID, p.Name, p.Kind, p.Materials, p.Pass, p.Share, p.Credits, p.Archived, p.Version)
 	if err != nil || n > 0 {
 		return refused(err, "programme_name", d.ErrNameTaken)
 	}

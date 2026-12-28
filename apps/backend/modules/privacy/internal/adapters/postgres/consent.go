@@ -19,6 +19,8 @@ import (
 )
 
 type Consent struct {
+	People    people.Service
+	Clock     value.Clock
 	Pool      *pgxpool.Pool
 	Audit     audit.Service
 	Documents document.UploadClaimer
@@ -85,7 +87,7 @@ func (c ChildProcessing) CheckChildrenProcessing(ctx context.Context, tx pgx.Tx,
 			pairs = append(pairs, people.ChildGuardian{Student: student, Guardian: s.Guardian})
 		}
 	}
-	authorities, err := c.People.GuardianAuthorities(ctx, pairs, value.Today(c.Clock))
+	authorities, err := c.People.GuardianAuthoritiesIn(ctx, tx, pairs, value.Today(c.Clock))
 	if err != nil {
 		return nil, fmt.Errorf("check guardian authority: %w", err)
 	}
@@ -152,16 +154,16 @@ func (c Consent) Append(ctx context.Context, d application.Decision, key string,
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("append: %w", err)
 		}
+		if d.Decision != "withdrawn" {
+			if err := c.holdAuthority(ctx, tx, d); err != nil {
+				return err
+			}
+		}
 		if err := validate(ctx, tx, d); err != nil {
 			return err
 		}
-		if d.Evidence == "signed_form" {
-			if c.Documents == nil || d.UploadID == nil {
-				return application.Evidence
-			}
-			if _, err := c.Documents.ClaimUpload(ctx, tx, nil, *d.UploadID, "privacy.consent_form"); err != nil {
-				return application.Evidence
-			}
+		if err := c.claimEvidence(ctx, tx, d); err != nil {
+			return err
 		}
 		err = tx.QueryRow(ctx, `INSERT INTO consent_decision(id,student_id,guardian_id,authority_id,purpose_id,decision,notice_id,evidence,upload_id,decided_on,controller_ref,processor_ref,recorded_by,submission_key)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING recorded_at`, d.ID, d.StudentID, d.GuardianID, d.AuthorityID, d.PurposeID, d.Decision, d.NoticeID, d.Evidence, d.UploadID, d.DecidedOn, controller, processor, actor.Subject, key).Scan(&d.RecordedAt)
@@ -174,6 +176,39 @@ func (c Consent) Append(ctx context.Context, d application.Decision, key string,
 		return application.Decision{}, fmt.Errorf("record consent: %w", err)
 	}
 	return d, nil
+}
+
+func (c Consent) claimEvidence(ctx context.Context, tx pgx.Tx, d application.Decision) error {
+	if d.Evidence == "signed_form" {
+		if c.Documents == nil || d.UploadID == nil {
+			return application.Evidence
+		}
+		if _, err := c.Documents.ClaimUpload(ctx, tx, nil, *d.UploadID, "privacy.consent_form"); err != nil {
+			return application.Evidence
+		}
+	}
+	return nil
+}
+
+func (c Consent) holdAuthority(ctx context.Context, tx pgx.Tx, d application.Decision) error {
+	if c.People == nil || c.Clock == nil {
+		return application.Unavailable
+	}
+	pair := people.ChildGuardian{Student: d.StudentID, Guardian: d.GuardianID}
+	today := value.Today(c.Clock)
+	for _, on := range []value.Date{d.DecidedOn, today} {
+		ids, err := c.People.GuardianAuthoritiesIn(ctx, tx, []people.ChildGuardian{pair}, on)
+		if err != nil {
+			return fmt.Errorf("hold guardian authority: %w", err)
+		}
+		if id, ok := ids[pair]; !ok || id != d.AuthorityID {
+			return application.Authority
+		}
+		if d.DecidedOn == today {
+			break
+		}
+	}
+	return nil
 }
 
 func validate(ctx context.Context, tx pgx.Tx, d application.Decision) error {

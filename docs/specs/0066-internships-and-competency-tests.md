@@ -7,7 +7,7 @@ Release: v1.0.0
 Epic: EP-68
 Modules: vocational, access, roster, people, audit, apps/frontend/web
 Depends on: 0005 (permissions), 0009 (audit), 0036 (guardian accounts), 0038 (student accounts), 0050 (school copy)
-Updated: 2026-12-25
+Updated: 2026-12-26
 
 ## Objective
 
@@ -30,7 +30,16 @@ visited and which marks are missing.
   [secondary article](https://www.komunitasbelajar.id/2026/11/pedoman-juknis-ukk-smk-tahun-2027.html): a certification body
   (LSP) or the world of work tests; the examiner is not the pupil's own teacher; 80 to 100 is competent and 0 to 79 is not
   yet; a pupil may be tested again. If the primary text differs: the limit is one constant.
-- The internship guide of 2024 could not be opened from this machine. This spec therefore sets no number of hours.
+- The [internship guide of 2024](https://kurikulum.kemendikdasmen.go.id/file/1725502167_manage_file.pdf) of the ministry,
+  read in full:
+  - appendix 5, the mark sheet: four learning goals, each with a score and a description, then a note, the days sick,
+    excused and without a word, and the signatures of the teacher and the mentor;
+  - appendix 2, the journal: the day, the work, and room for the mentor's remark;
+  - pages 22 to 24: where no company fits, the pupil works in their own enterprise or a unit of the school, such as a
+    teaching factory, and the school then issues the certificate;
+  - page 26: the final mark is not the mean of the scores.
+- [Permendikdasmen 13/2025](https://peraturan.go.id/files/permendikdasmen-no-13-tahun-2025.pdf), annex: class XII needs 736
+  lesson hours, or at least one semester or 16 effective weeks; class XIII needs 1,216, or 10 months or 26 effective weeks.
 - Assumption: pupils in class XI to XIII have a phone and a student account (0038). If wrong: the supervisor still records
   visits and the assessment, and the journal stays empty.
 
@@ -48,7 +57,8 @@ visited and which marks are missing.
 ### Partners and vacancies
 
 - FR-001: When the office saves a partner, vocational shall keep its name, kind, address, contact, and the number and last
-  day of the agreement. A partner can be archived, and then takes no new pupils.
+  day of the agreement. A partner can be archived, and then takes no new pupils. A partner that is a unit of the school
+  itself needs no agreement.
 - FR-002: When the office publishes a vacancy of a partner, vocational shall show its title, description, way to apply and
   last day to pupils and guardians until that day or until the office closes it.
 
@@ -66,10 +76,15 @@ visited and which marks are missing.
   opened it is not marked.
 - FR-008: When the supervisor records a visit, vocational shall keep the day, the way (visit, call or online) and a note that
   the pupil and guardian can read. One visit per day; recording it again corrects it.
-- FR-009: When the supervisor or the office records the assessment, vocational shall keep the mentor's three scores from 0 to
-  100, the mentor's name, the day, and the number of the partner's certificate if there is one. It is taken from the last
-  day of the placement on.
+- FR-009: When the supervisor or the office records the assessment, vocational shall keep 1 to 8 learning goals, each with a
+  score from 0 to 100 and a description, the days without a word, a note, the mentor's name, the day, and the number of the
+  partner's certificate if there is one. The goals start from those last used at this partner, or else from the four of the
+  guide, and the school can change them. It is taken from the last day of the placement on.
 - FR-010: Vocational shall show which placements nobody has visited, which have unread entries and which lack an assessment.
+- FR-015: Vocational shall print the mark sheet and the journal in the layout of the guide. Before the assessment the mark
+  sheet is empty, for the mentor to fill in and sign.
+- FR-016: While the office chooses the days of a placement, vocational shall show how long it lasts, and what class XII needs
+  when that is less than 16 weeks. It refuses nothing: a pupil may work at several places, and holidays do not count.
 
 ### Competency tests
 
@@ -165,10 +180,13 @@ journal through one more. The school copy holds all of them.
   nothing.
 - AC-008 (FR-002, FR-014): pupil and guardian read their own record only; a vacancy disappears after its last day.
 - AC-009: office, supervisor, principal, pupil and guardian finish the journey on the live stack at 360 and 1280 px.
+- AC-010 (FR-001, FR-009, FR-015): the next pupil at a partner is offered the goals the school changed there, and a pupil
+  elsewhere those of the guide; more days without a word than the placement has are refused; a unit of the school takes
+  pupils without an agreement; the empty and the filled mark sheet and the journal each print.
 
 ## Open Questions
 
-1. How many hours must an internship last under the present curriculum? The guide of 2024 has to be read first.
-2. Should the internship mark flow into the report card as a subject? Today a teacher enters it in grading.
-3. How should the daily register count a pupil who is at a partner? Today the homeroom teacher marks them present.
-4. Is teaching factory wanted at all? No school asked for it yet.
+1. Should the internship mark flow into the report card as a subject? Today a teacher enters it in grading. A mean is wrong
+   by the guide, so a person has to choose the final mark either way.
+2. How should the daily register count a pupil who is at a partner? Today the homeroom teacher marks them present.
+3. Is teaching factory (orders, stock and sales) wanted at all? No school asked for it yet.

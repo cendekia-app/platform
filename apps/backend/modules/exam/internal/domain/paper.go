@@ -85,6 +85,7 @@ func (p Paper) Most() int32 {
 type Sitting struct {
 	ID, Paper, Teaching, Class, Semester value.ID
 	HeldOn                               value.Date
+	Screen                               *Screen // nil on paper
 	Version                              int32
 	SentVersion                          *int32
 	SentAt                               *time.Time

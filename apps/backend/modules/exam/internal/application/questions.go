@@ -54,6 +54,11 @@ func (s *Service) AddQuestions(ctx context.Context, key value.Submission, rows [
 	}
 	out, replay := QuestionPage{Me: me, Items: rows}, false
 	err = s.Store.Within(ctx, true, func(tx Session) error {
+		for i, q := range rows {
+			if err := checkFiles(ctx, tx, q.Content); err != nil {
+				return at(err, fmt.Sprintf("body.items[%d].", i))
+			}
+		}
 		added, err := tx.AddQuestions(ctx, rows, key)
 		if err != nil {
 			return err
@@ -98,6 +103,9 @@ func (s *Service) SaveQuestion(ctx context.Context, version int32, q d.Question)
 		}
 		if q.Subject != old.Subject && !slices.Contains(subjects, q.Subject) {
 			return d.ErrSubject
+		}
+		if err := checkFiles(ctx, tx, q.Content); err != nil {
+			return at(err, "body.")
 		}
 		q.Author, q.CreatedAt, q.Version = old.Author, old.CreatedAt, old.Version+1
 		if err := tx.SaveQuestion(ctx, q); err != nil {

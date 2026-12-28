@@ -62,7 +62,8 @@ func newSignIn(t *testing.T) *signIn {
 		_, _ = w.Write(set)
 	}))
 	t.Cleanup(srv.Close)
-	return &signIn{key: key, email: map[string]string{}, keys: clerksdk.NewBackend(&clerksdk.BackendConfig{URL: new(srv.URL), Key: new("not-a-real-key")})}
+	// The SDK remembers keys by address and secret, and a finished test's port is soon used again: each test needs its own secret.
+	return &signIn{key: key, email: map[string]string{}, keys: clerksdk.NewBackend(&clerksdk.BackendConfig{URL: new(srv.URL), Key: new(value.NewID().String())})}
 }
 
 func (s *signIn) CreateInvitation(_ context.Context, _, link string, _ int) (auth.ClerkInvitation, error) {

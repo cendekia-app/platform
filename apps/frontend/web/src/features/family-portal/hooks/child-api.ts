@@ -16,10 +16,13 @@ import {
 import {
   askChildLeave,
   cancelChildLeave,
+  type ChildBoarding,
   getChildBoarding,
+  type LeaveCompanyForm,
   type LeavePlan,
   listChildHealthVisits,
   listChildLeaves,
+  setChildPickup,
 } from "@cendekia/api-client/boarding";
 import {
   listChildAnnouncements,
@@ -36,6 +39,7 @@ import {
   type ChildPlanAnswer,
   listChildPlans,
 } from "@cendekia/api-client/inclusive";
+import { handInAssignment, listChildAssignments } from "@cendekia/api-client/learning";
 import {
   createChildCollector,
   getChildPickup,
@@ -214,10 +218,11 @@ export const childBedQuery = (child: string) =>
   queryOptions({
     queryKey: key(child, "bed"),
     queryFn: () =>
-      orAbsent(async () => {
+      orAbsent(async (): Promise<Required<ChildBoarding> | { absent: string }> => {
         const result = await getChildBoarding(about(child));
         if (result.status !== 200) throw new Error("getChildBoarding");
-        return result.data.bed ?? { absent: "" };
+        const { bed, holidays } = result.data;
+        return bed ? { bed, holidays } : { absent: "" };
       }),
   });
 
@@ -238,6 +243,9 @@ export const askStayLeave = (child: string, idempotencyKey: string, plan: LeaveP
       headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey },
     }),
   );
+
+export const setStayPickup = (child: string, holiday: string, company: LeaveCompanyForm) =>
+  setChildPickup(holiday, company, about(child));
 
 export const cancelStayLeave = (child: string, id: string) => cancelChildLeave(id, about(child));
 
@@ -307,6 +315,20 @@ export const childReportCardsQuery = (child: string) =>
         return result.data;
       }),
   });
+
+export const childTasksQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "tasks"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildAssignments(about(child));
+        if (result.status !== 200) throw new Error("listChildAssignments");
+        return result.data;
+      }),
+  });
+
+export const handIn = (child: string, task: string, text: string) =>
+  ok(handInAssignment(task, { text }, about(child)));
 
 /** Asks again while the page is open, so an answer appears without a reload. */
 const askAgain = 30_000;

@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { groupsOf } from "./groups";
 import { circleOf } from "./membership";
 import { isBackwards, startAt, startWith } from "./passage";
+import { readFrom, readingOf } from "./reading";
 import { agoText, waitedLongest } from "./standing";
 
 const pupil = (studentName: string, heardOn?: string): PupilTahfizh => ({
@@ -11,16 +12,8 @@ const pupil = (studentName: string, heardOn?: string): PupilTahfizh => ({
   studentName,
   verses: 0,
   completeJuz: 0,
-  ...(heardOn && {
-    last: {
-      heardOn,
-      kind: "new",
-      fluency: "fluent",
-      first: { surah: 1, ayah: 1 },
-      last: { surah: 1, ayah: 7 },
-      note: "",
-    },
-  }),
+  readOn: { testDue: false },
+  ...(heardOn && { heardOn }),
 });
 
 test("who waited longest comes first, and before them who was never heard", () => {
@@ -57,9 +50,19 @@ test("the form opens where the last new deposit ended", () => {
 });
 
 test("a passage does not run backwards", () => {
-  expect(isBackwards({ surah: 2, ayah: 5 }, { surah: 2, ayah: 4 })).toBe(true);
-  expect(isBackwards({ surah: 3, ayah: 1 }, { surah: 2, ayah: 286 })).toBe(true);
-  expect(isBackwards({ surah: 2, ayah: 286 }, { surah: 3, ayah: 1 })).toBe(false);
+  expect(isBackwards({ first: { surah: 2, ayah: 5 }, last: { surah: 2, ayah: 4 } })).toBe(true);
+  expect(isBackwards({ first: { surah: 3, ayah: 1 }, last: { surah: 2, ayah: 286 } })).toBe(true);
+  expect(isBackwards({ first: { surah: 2, ayah: 286 }, last: { surah: 3, ayah: 1 } })).toBe(false);
+});
+
+test("reading goes on at a page of a book, and in the Quran itself after the last one", () => {
+  const page = readFrom({ page: { bookId: "b1", page: 7 }, testDue: false });
+  expect(readingOf({ ...page, last: 8 })).toEqual({ pages: { bookId: "b1", first: 7, last: 8 } });
+  const verse = readFrom({ verse: { surah: 2, ayah: 6 }, testDue: false });
+  verse.passage.last.ayah = 10;
+  expect(readingOf(verse)).toEqual({
+    verses: { first: { surah: 2, ayah: 6 }, last: { surah: 2, ayah: 10 } },
+  });
 });
 
 const circle: Halaqah = {
@@ -76,6 +79,7 @@ test("closed circles are not offered, and classes follow the circles", () => {
   const groups = groupsOf({
     halaqahs: [{ ...circle, id: "h0", archived: true }, circle],
     classes: [{ id: "k1", name: "5A" }],
+    books: [],
     today: "2027-01-11",
   });
   expect(groups.map(({ kind, id }) => [kind, id])).toEqual([

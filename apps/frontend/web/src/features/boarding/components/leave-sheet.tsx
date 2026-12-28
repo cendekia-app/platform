@@ -10,7 +10,6 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
-import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { type Fact, Facts } from "~/components/display/fact-list";
@@ -19,10 +18,11 @@ import { Check } from "~/components/forms/check";
 import { Failure } from "~/components/forms/form-sheet";
 import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { useCommand } from "~/components/forms/use-command";
-import { companyLine, leaveKinds, standingOf } from "~/lib/boarding-leave";
+import { companyLine, leaveKinds, pickupLine, standingOf } from "~/lib/boarding-leave";
 import { longDay, momentText, shortPlainDay } from "~/lib/day-text";
 
-import { boardingApi, keys } from "../hooks/boarding-api";
+import { boardingApi } from "../hooks/boarding-api";
+import { useAgreed } from "../hooks/use-agreed";
 import { mayGo } from "../model/leaves";
 import type { LeaveAccess } from "./leaves-page";
 
@@ -58,7 +58,9 @@ export function LeaveSheet(props: Props) {
       <SheetContent>
         <SheetHeader>
           <SheetTitle className="wrap-anywhere">{leave.studentName}</SheetTitle>
-          <SheetDescription>{companyLine(leave)}</SheetDescription>
+          <SheetDescription>
+            {leave.holidayId ? pickupLine(leave) : companyLine(leave)}
+          </SheetDescription>
         </SheetHeader>
         <SheetBody className="flex flex-col gap-5">
           <Badge tone={standing.tone} className="self-start">
@@ -179,14 +181,7 @@ const Step = ({ failure, children }: { failure?: string; children: React.ReactNo
 const via = { portal: m.lvo_portal, in_person: m.lvo_in_person, phone: m.lvo_phone };
 
 function LeaveFacts({ unit, leave }: { unit: string; leave: ResidentLeave }) {
-  const { guardianId } = leave;
-  const options = useQuery({
-    queryKey: keys.options(unit, leave.studentId),
-    queryFn: () => boardingApi.options(unit, leave.studentId),
-    enabled: !!guardianId,
-    gcTime: 0,
-  });
-  const agreed = options.data?.guardians.find(({ id }) => id === guardianId)?.name;
+  const agreed = useAgreed(unit, leave);
   const items: (Fact | false | undefined)[] = [
     { label: m.brd_kind(), value: leaveKinds[leave.kind]() },
     { label: m.brd_begins(), value: shortPlainDay(leave.begins) },
@@ -194,7 +189,7 @@ function LeaveFacts({ unit, leave }: { unit: string; leave: ResidentLeave }) {
     !!leave.wentAt && { label: m.brd_went(), value: momentText(leave.wentAt) },
     !!leave.returnedAt && { label: m.brd_back(), value: momentText(leave.returnedAt) },
     { label: m.brd_reason(), value: leave.reason },
-    !!guardianId && { label: m.lvo_agreed(), value: agreed ?? "–" },
+    !!leave.guardianId && { label: m.lvo_agreed(), value: agreed ?? "–" },
     !!leave.via && { label: m.lvo_via(), value: via[leave.via]() },
     !!leave.note && { label: m.brd_note(), value: leave.note },
   ];

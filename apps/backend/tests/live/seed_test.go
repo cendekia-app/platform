@@ -169,11 +169,14 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			first, unit, years[i], from(start, time.July, 1), from(start, time.December, 31), second, from(start+1, time.January, 1), from(start+1, time.June, 30))
 		calendar.Queue(`INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,$3,$4,$5)`,
 			grades[i], unit, []string{"four", "seven"}[i], []string{"Kelas 4", "Kelas 7"}[i], []int{4, 7}[i])
+		if i == 0 { // a grade above the first one, where children may be ranked by score
+			calendar.Queue("INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,'five','Kelas 5',5)", value.NewID(), unit)
+		}
 		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "importer.reports", unit)
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction", "payout"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)
 		}
-		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('access.family_portal',$1,true),('billing.subscription_invoices',$1,true),('admission.online',$1,true),('access.student_accounts',$1,true),('communication.family_messages',$1,true),('attendance.leave_notices',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('accounting.books',$1,true),('quality.leadership',$1,true),('consolidation.foundation',$1,true)", unit)
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('people.biodata',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('exam.screen_exams',$1,true),('exam.locked_browser',$1,true),('learning.class_work',$1,true),('learning.online_work',$1,true),('access.family_portal',$1,true),('billing.subscription_invoices',$1,true),('admission.online',$1,true),('access.student_accounts',$1,true),('communication.family_messages',$1,true),('attendance.leave_notices',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('accounting.books',$1,true),('quality.leadership',$1,true),('consolidation.foundation',$1,true),('library.circulation',$1,true),('hr.staff_office',$1,true),('payroll.pay_runs',$1,true),('integration.api',$1,true)", unit)
 	}
 	if now.Year() > start {
 		semesterStart = from(start+1, time.January, 1)
@@ -209,7 +212,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 	}
 
 	var homeroomStaff value.ID
-	// account names the sign-in where it differs from the role: a counsellor is a teacher by role.
+	// account names the sign-in where it differs from the role: a counsellor and a librarian are teachers by role.
 	for _, p := range []struct{ role, name, gender, position, account string }{
 		{"treasurer", "Budi Bendahara", "male", "treasurer", "treasurer"},
 		{"teller", "Tono Teller", "male", "administration", "teller"},
@@ -217,6 +220,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		{"principal", "Sri Kepala Sekolah", "female", "principal", "principal"},
 		{"teacher", "Tari Guru Mapel", "female", "teacher", "teacher"},
 		{"teacher", "Kemal Guru BK", "male", "counselor", "counselor"},
+		{"teacher", "Lina Pustakawan", "female", "librarian", "librarian"},
 	} {
 		staff := s.create(operator, out.units[0], "/people/staff", fmt.Sprintf(`{"fullName":%q,"gender":%q,"assignment":{"position":%q,"startsOn":%q}}`, p.name, p.gender, p.position, from(start, time.July, 1)))
 		member(account(p.account, "staff", &staff, &foundation), out.units[0], p.role, false)
@@ -224,6 +228,8 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			homeroomStaff = staff
 		}
 	}
+	head := s.create(operator, out.units[1], "/people/staff", fmt.Sprintf(`{"fullName":"Hadi Kepala SMP","gender":"male","assignment":{"position":"principal","startsOn":%q}}`, from(start, time.July, 1)))
+	member(account("smp_principal", "staff", &head, &foundation), out.units[1], "principal", false)
 	board := account("foundation_board", "board", nil, &foundation)
 	grant := &pgx.Batch{}
 	grant.Queue("INSERT INTO access.board_grant(foundation_id,account_id,created_at) VALUES($1,$2,now())", foundation, board)
@@ -285,6 +291,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 	s.feeConsent(out)
 	s.invitedSignIns(out)
 	pastSubscription(t, d, out)
+	lateBooks(t, d, out)
 	openSignUp(t, d)
 	return out
 }
@@ -307,6 +314,27 @@ func pastSubscription(t *testing.T, d *testpg.Database, out school) {
 		for _, student := range out.students[class] {
 			b.Queue(`INSERT INTO people.student_status_entry(id,unit_id,student_id,event,to_status,effective_on,recorded_by)
  VALUES($1,$2,$3,'registered','active','2026-09-01','seeder')`, value.NewID(), unit, student.ID)
+		}
+	}
+	ownerExec(t, d, b)
+}
+
+// lateBooks lets one pupil of each class have two books since ten days ago, one late and one not yet. No screen lends a
+// book in the past.
+func lateBooks(t *testing.T, d *testpg.Database, out school) {
+	t.Helper()
+	unit, by := out.units[0], out.accounts["librarian"]
+	b := &pgx.Batch{}
+	for _, class := range []string{"4A", "4B"} {
+		for _, lent := range []struct {
+			title, code string
+			due         int // days from today
+		}{{"Hujan di Halaman ", "LAMA-", -3}, {"Atlas Lama ", "ATLAS-", 2}} {
+			book, loaned := value.NewID(), value.NewID()
+			b.Queue(`INSERT INTO library.book(id,unit_id,title,authors,call_number,recorded_by,submission_key) VALUES($1,$2,$3,'Penulis Contoh','813 PEN h',$4,$3)`, book, unit, lent.title+class, by)
+			b.Queue(`INSERT INTO library.copy(id,unit_id,book_id,code) VALUES($1,$2,$3,$4)`, loaned, unit, book, lent.code+class)
+			b.Queue(`INSERT INTO library.loan(id,unit_id,copy_id,book_id,student_id,borrowed_on,due_on,lent_by,submission_key) VALUES($1,$2,$3,$4,$5,(now() AT TIME ZONE 'Asia/Jakarta')::date-10,(now() AT TIME ZONE 'Asia/Jakarta')::date+$6::int,$7,$8)`,
+				value.NewID(), unit, loaned, book, out.students[class][3].ID, lent.due, by, lent.code+class)
 		}
 	}
 	ownerExec(t, d, b)
@@ -395,7 +423,7 @@ func entitle(t *testing.T, d *testpg.Database, foundation value.ID, units []valu
 		}
 		// The seeder activates what the first schools buy; the modules of the later specs are on trial.
 		trial := &pgx.Batch{}
-		for _, module := range []string{"attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration", "accounting", "quality", "consolidation"} {
+		for _, module := range []string{"attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration", "accounting", "quality", "consolidation", "library", "hr", "payroll"} {
 			trial.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
  SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit, module)
 		}

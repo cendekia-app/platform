@@ -717,6 +717,16 @@
 @utility pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
+/* Reading text a person made larger. */
+@utility zoom-text {
+  zoom: var(--zoom, 1);
+}
+/* A pattern repeated over a surface, dot for dot. */
+@utility pattern-fill {
+  background-image: var(--pattern);
+  background-size: var(--pattern-size);
+  image-rendering: pixelated;
+}
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {

@@ -52,13 +52,13 @@ teacher, sees what to do, without the assessment behind it.
 
 - FR-002: When a support teacher opens the list, inclusive shall show the pupils of the unit with their class, and for each
   the state of the plan: none, being written, with the guardian, in use, or due for review.
-- FR-003: When a support teacher saves a draft, inclusive shall keep the day of the assessment, what the pupil can do, the
+- FR-003: A draft edit must match both `planId` and the `If-Match` version read. Version zero starts a plan without an ID. When a support teacher saves a draft, inclusive shall keep the day of the assessment, what the pupil can do, the
   barriers, the needs, up to 10 goals and up to 20 accommodations, the first day and the day of review.
 - FR-004: A goal shall name the aim, the steps towards it and how the school sees that it was reached. An accommodation shall
   name its kind (content, questions, tools, time, place, method, other) and what a teacher does.
 - FR-005: When a support teacher shares a draft, inclusive shall show it to the child's guardians and close it for changes.
 - FR-006: When a verified guardian agrees, in the portal or in a talk that staff record, inclusive shall put the plan in use
-  and end the one before it. When the guardian wants to talk first, the plan goes back to draft with their note.
+  and end the one before it. Both answers must name the shared plan and version read. When the guardian wants to talk first, the plan goes back to draft with their note.
 - FR-007: When a support teacher notes progress on a goal, inclusive shall keep the day, whether the goal is not reached,
   partly reached or reached, and a note. A wrong note is voided by its writer with a reason.
 - FR-008: When a support teacher ends a plan, inclusive shall keep the reason. An ended plan stays readable.

@@ -17,7 +17,7 @@ func (s Store) ChildCourses(ctx context.Context) (out []a.ChildCourse, err error
 	var lessons []childSession
 	var papers []d.Certificate
 	err = db.InTenantTx(ctx, s.Pool, "read a child's courses", func(tx db.TenantTx) error {
-		if out, err = db.List(ctx, tx, "read groups of a child", `SELECT id,joined_on,left_on,cohort_id,cohort,starts_on,ends_on,programme,kind,materials,pass,share FROM course.family_courses()`, nil, scanChildCourse); err != nil {
+		if out, err = db.List(ctx, tx, "read groups of a child", `SELECT id,joined_on,left_on,cohort_id,cohort,starts_on,ends_on,programme,kind,materials,pass,share,credits FROM course.family_courses()`, nil, scanChildCourse); err != nil {
 			return err
 		}
 		if lessons, err = db.List(ctx, tx, "read sessions of a child", `SELECT learner_id,id,day,begins,minutes,mode,topic,place,version,status FROM course.family_sessions()`, nil, scanChildSession); err != nil {
@@ -50,7 +50,7 @@ func (s Store) ChildCourses(ctx context.Context) (out []a.ChildCourse, err error
 func scanChildCourse(row pgx.CollectableRow) (a.ChildCourse, error) {
 	c := a.ChildCourse{Marks: map[value.ID]string{}}
 	p := &c.Programme
-	return c, db.Doing("scan group of a child", row.Scan(&c.Learner.ID, &c.Learner.Joined, &c.Learner.Left, &c.Cohort.ID, &c.Cohort.Name, &c.Cohort.Starts, &c.Cohort.Ends, &p.Name, &p.Kind, &p.Materials, &p.Pass, &p.Share))
+	return c, db.Doing("scan group of a child", row.Scan(&c.Learner.ID, &c.Learner.Joined, &c.Learner.Left, &c.Cohort.ID, &c.Cohort.Name, &c.Cohort.Starts, &c.Cohort.Ends, &p.Name, &p.Kind, &p.Materials, &p.Pass, &p.Share, &p.Credits))
 }
 
 type childSession struct {

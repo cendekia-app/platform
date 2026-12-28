@@ -30,6 +30,12 @@ var (
 	ErrAddressTaken   = errors.New("admission: the address belongs to another unit")
 	ErrCentralOff     = errors.New("admission: central admissions are off for this unit")
 	ErrNotOffice      = errors.New("admission: only the office of the foundation does this")
+	ErrSensitive      = errors.New("admission: the caller may not open answers about health or income")
+	ErrStepForbidden  = errors.New("admission: these children take no test")
+	ErrSessionFull    = errors.New("admission: the session is full")
+	ErrHasResult      = errors.New("admission: the step has a result")
+	ErrSessionUsed    = errors.New("admission: children are placed in the session")
+	ErrNoSeatToMove   = errors.New("admission: no free seat to move")
 	ErrNoReserve      = errors.New("admission: no reserve waits")
 )
 

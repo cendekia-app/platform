@@ -17,8 +17,12 @@ import { useState } from "react";
 import { Check } from "~/components/forms/check";
 
 import { isAbsent, missingCount, shown, tapLetter, tapLine } from "../model/answers";
+import { canType, isWorking } from "../model/progress";
 import { hasKey, letter } from "../model/question";
 import type { EntryProps } from "./answer-table";
+
+// A line of an answer is named by its place.
+/* oxlint-disable react/no-array-index-key */
 
 /** The same answers on a phone: open one pupil, tap what they chose, and go on to the next. */
 export function AnswerList({ items, pupils, answers, editable }: EntryProps) {
@@ -29,6 +33,7 @@ export function AnswerList({ items, pupils, answers, editable }: EntryProps) {
   const about = (one: ExamPupil) => {
     const draft = answers.drafts[one.studentId];
     if (isAbsent(one, draft)) return m.exm_absent();
+    if (isWorking(one)) return m.exm_state_working();
     const missing = missingCount(items, one, draft);
     if (missing) return m.exm_missing({ count: missing });
     return draft ? m.exm_unsaved() : m.exm_mark_of({ mark: one.mark ?? 0 });
@@ -54,11 +59,13 @@ export function AnswerList({ items, pupils, answers, editable }: EntryProps) {
               <SheetTitle>{pupil.name}</SheetTitle>
             </SheetHeader>
             <SheetBody key={pupil.studentId} className="flex flex-col gap-2">
-              <Check
-                label={m.exm_absent()}
-                checked={isAbsent(pupil, answers.drafts[pupil.studentId])}
-                onChange={(away) => editable && answers.absent(pupil, away)}
-              />
+              {!pupil.seat && (
+                <Check
+                  label={m.exm_absent()}
+                  checked={isAbsent(pupil, answers.drafts[pupil.studentId])}
+                  onChange={(away) => editable && answers.absent(pupil, away)}
+                />
+              )}
               {!isAbsent(pupil, answers.drafts[pupil.studentId]) && (
                 <ol className="flex flex-col divide-y">
                   {items.map((item) => (
@@ -69,7 +76,7 @@ export function AnswerList({ items, pupils, answers, editable }: EntryProps) {
                       <TapAnswer
                         item={item}
                         value={shown(item, pupil, answers.drafts[pupil.studentId])}
-                        disabled={!editable}
+                        disabled={!editable || !canType(item, pupil)}
                         onChange={(text) => answers.type(pupil, item, text)}
                       />
                     </li>
@@ -129,7 +136,7 @@ function TapAnswer(props: TapProps) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
       {options.map((_, line) => (
-        <div key={letter(line)} className="flex items-start gap-2">
+        <div key={line} className="flex items-start gap-2">
           <span className="w-4 pt-2.5 text-sm text-muted-foreground tabular">{line + 1}</span>
           <Letters
             name={m.exm_answer_line({ number: item.number, line: line + 1 })}

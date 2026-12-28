@@ -150,6 +150,21 @@ func (s session) Entries(ctx context.Context, year value.ID, first, last value.D
 	return out, failed("list journal", err)
 }
 
+func (s session) LessonsTaught(ctx context.Context, first, last value.Date) (map[value.ID]int32, error) {
+	rows, err := s.tx.Query(ctx, `SELECT staff_id,sum(last_hour-first_hour+1)::int FROM academic.journal_entry WHERE unit_id=`+readable+` AND outcome='taught' AND taught_on BETWEEN $1 AND $2 GROUP BY staff_id`, first, last)
+	if err != nil {
+		return nil, failed("add up lessons", err)
+	}
+	out := map[value.ID]int32{}
+	var staff value.ID
+	var hours int32
+	_, err = pgx.ForEachRow(rows, []any{&staff, &hours}, func() error {
+		out[staff] = hours
+		return nil
+	})
+	return out, failed("add up lessons", err)
+}
+
 func (s session) Entry(ctx context.Context, teaching value.ID, on value.Date, first int32) (*d.Entry, error) {
 	// Two first writes of one lesson follow each other.
 	if err := s.exec(ctx, "hold journal", `SELECT pg_advisory_xact_lock(hashtextextended('academic.journal'||$1::text||$2::text||$3::int::text,0))`, teaching.String(), on.String(), first); err != nil {

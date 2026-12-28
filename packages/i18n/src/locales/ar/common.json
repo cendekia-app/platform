@@ -404,5 +404,21 @@
   "imp_no_rows": "لا توجد صفوف مطابقة.",
   "imp_busy": "جارٍ معالجة الملف.",
   "imp_changed": "راجع التغييرات قبل الحفظ.",
-  "imp_cancel": "إلغاء الاستيراد"
+  "imp_cancel": "إلغاء الاستيراد",
+  "bio_title": "البيانات الكاملة",
+  "bio_empty": "لم تُملأ بعد",
+  "bio_full": "مكتملة",
+  "bio_filled": "مُلئ {count} من {total}",
+  "bio_recorded": "يُسجَّل كل اطلاع",
+  "bio_open": "فتح",
+  "bio_view": "عرض",
+  "bio_edit": "تعديل",
+  "bio_fill": "ملء",
+  "bio_action_of": "{action} {part}",
+  "bio_form_hint": "املأ ما تعرفه. ويمكن إكمال الباقي لاحقًا.",
+  "bio_saved": "حُفظ {part}",
+  "bio_no_answer": "لم تُملأ بعد",
+  "bio_number": "أدخل رقمًا من {min} إلى {max}",
+  "bio_digits": "أدخل {count} رقمًا",
+  "bio_digits_range": "أدخل من {min} إلى {max} أرقام"
 }

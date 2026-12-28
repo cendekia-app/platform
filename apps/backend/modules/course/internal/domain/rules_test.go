@@ -16,18 +16,24 @@ func TestCreditsWeighTheWayOfLearning(t *testing.T) {
 	for name, c := range map[string]struct {
 		kind, mode string
 		minutes    int32
-		want       int32
+		sessions   int
+		hours      int32 // tenths, as the credits
+		credits    int32
 	}{
-		"one hour of Paket A":            {PaketA, FaceToFace, 35, 10},
-		"two hours of tutorial":          {PaketB, Tutorial, 80, 10},
-		"three hours alone":              {PaketC, Independent, 135, 10},
-		"half an hour is rounded down":   {PaketC, FaceToFace, 22, 4},
-		"a skills programme has no such": {Skill, FaceToFace, 90, 0},
+		"one hour of Paket A":            {PaketA, FaceToFace, 35, 1, 10, 0},
+		"two hours of tutorial":          {PaketB, Tutorial, 80, 1, 10, 0},
+		"three hours alone":              {PaketC, Independent, 135, 1, 10, 0},
+		"half an hour is rounded down":   {PaketC, FaceToFace, 22, 1, 4, 0},
+		"an hour a week for a year":      {PaketB, FaceToFace, 40, 36, 360, 10},
+		"a skills programme has no such": {Skill, FaceToFace, 90, 1, 0, 0},
 	} {
-		s := Session{ID: value.NewID(), Day: monday, Minutes: c.minutes, Mode: c.mode, Version: 1}
-		got := Programme{Kind: c.kind}.Follow(l, []Session{s}, Marks{s.ID: {l.ID: Present}})
-		if got.CreditTenths != c.want {
-			t.Errorf("%s: %d tenths, want %d", name, got.CreditTenths, c.want)
+		sessions, marks := make([]Session, c.sessions), Marks{}
+		for i := range sessions {
+			sessions[i] = Session{ID: value.NewID(), Day: monday, Minutes: c.minutes, Mode: c.mode, Version: 1}
+			marks[sessions[i].ID] = map[value.ID]string{l.ID: Present}
+		}
+		if got := (Programme{Kind: c.kind}).Follow(l, sessions, marks); got.HourTenths != c.hours || got.CreditTenths() != c.credits {
+			t.Errorf("%s: %d tenths of an hour and %d of a credit, want %d and %d", name, got.HourTenths, got.CreditTenths(), c.hours, c.credits)
 		}
 	}
 }
@@ -128,6 +134,17 @@ func TestMaterialsKeepTheirIDs(t *testing.T) {
 		var field *FieldError
 		if _, err := (Programme{Name: "P", Materials: materials}).Clean(before); !errors.As(err, &field) {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// Only Paket A, B and C are measured in credits (FR-001).
+func TestOnlyPaketHasALoad(t *testing.T) {
+	t.Parallel()
+	for kind, ok := range map[string]bool{PaketB: true, Skill: false} {
+		_, err := Programme{Name: "Program", Kind: kind, Credits: new(int32(115)), Materials: []Material{{Name: "Matematika"}}}.Clean(nil)
+		if (err == nil) != ok {
+			t.Errorf("%s with 115 credits: %v", kind, err)
 		}
 	}
 }

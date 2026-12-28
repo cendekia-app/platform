@@ -774,6 +774,31 @@ components:
         - left
         - reason
       type: object
+    CourseLoad:
+      additionalProperties: false
+      properties:
+        creditTenths:
+          description: "Tenths of a credit (SKK): 36 lesson hours make one."
+          format: int32
+          maximum: 1073741824
+          minimum: 0
+          type: integer
+        credits:
+          description: The load of the programme.
+          format: int32
+          maximum: 999
+          minimum: 1
+          type: integer
+        hourTenths:
+          description: Tenths of a lesson hour face to face. A tutorial counts half and independent study a third.
+          format: int32
+          maximum: 1073741824
+          minimum: 0
+          type: integer
+      required:
+        - hourTenths
+        - creditTenths
+      type: object
     CourseMark:
       additionalProperties: false
       properties:
@@ -844,6 +869,12 @@ components:
       properties:
         archived:
           type: boolean
+        credits:
+          description: The load in credits (SKK), as the school's curriculum has it. Only for Paket A, B and C.
+          format: int32
+          maximum: 999
+          minimum: 1
+          type: integer
         id:
           format: uuid
           maxLength: 36
@@ -901,6 +932,12 @@ components:
         archived:
           description: Opens no new group.
           type: boolean
+        credits:
+          description: The load in credits (SKK), as the school's curriculum has it. Only for Paket A, B and C.
+          format: int32
+          maximum: 999
+          minimum: 1
+          type: integer
         kind:
           enum:
             - skill
@@ -965,18 +1002,15 @@ components:
           maximum: 100000
           minimum: 0
           type: integer
-        creditTenths:
-          description: Tenths of a credit (SKK). Only for Paket A, B and C.
-          format: int32
-          maximum: 1073741824
-          minimum: 0
-          type: integer
         held:
           description: Sessions with attendance while the learner was in the group.
           format: int32
           maximum: 100000
           minimum: 0
           type: integer
+        load:
+          $ref: "#/components/schemas/CourseLoad"
+          description: Only for Paket A, B and C.
       required:
         - held
         - attended

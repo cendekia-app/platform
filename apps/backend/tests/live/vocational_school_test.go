@@ -15,7 +15,7 @@ func seedVocationalSchool(t *testing.T, d *testpg.Database, api http.Handler, id
 	t.Helper()
 	out.vocational = seedPack(t, d, api, idp, out, packSchool{
 		foundation: "Yayasan Contoh Karya", institution: "SMK Contoh Karya", name: "SMK Contoh Karya", level: "smk",
-		module: "vocational", flags: []string{"vocational.internships", "access.student_accounts"}, born: "2009-03-04", phone: "+62812700",
+		module: "vocational", flags: []string{"vocational.internships", "access.student_accounts", "admission.office", "admission.online"}, born: "2009-03-04", phone: "+62812700",
 		staff: []packStaff{
 			{"smk_operator", "Wati Tata Usaha", "operator", "operator"},
 			{"smk_teacher", "Agus Pembimbing", "teacher", "teacher"},
