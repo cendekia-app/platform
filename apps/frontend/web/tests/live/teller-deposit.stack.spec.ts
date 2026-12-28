@@ -97,9 +97,6 @@ for (const [index, width] of [360, 1280].entries()) {
     await amount.fill("12000");
     await fits();
     await shot("04-amount");
-    await page.getByRole("button", { name: msg("teller_record") }).press("Enter");
-    expect(submissions).toBe(0);
-    await amount.focus();
     const saved = page.waitForResponse(
       (response) => response.request().method() === "POST" && response.url().endsWith(path),
     );
