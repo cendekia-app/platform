@@ -31,5 +31,6 @@ describe("audit words", () => {
     expect(valueText("note", null)).toBe("–");
     expect(valueText("classGroupId", "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69")).toBe("Data terkait");
     expect(valueText("tags", ["a"])).toBe('["a"]');
+    expect(valueText("data", ["classes", "students"])).toBe("Kelas, Siswa");
   });
 });

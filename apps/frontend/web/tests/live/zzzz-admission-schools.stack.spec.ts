@@ -198,7 +198,7 @@ for (const width of [360, 1280])
       const sure = principal.getByRole("alertdialog");
       await sure.getByRole("button", { name: "Buka pendaftaran" }).click();
       await expect(main(principal).getByText("Dibuka", { exact: true }).first()).toBeVisible();
-      const address = `${kind.key}-contoh-${width}`;
+      const address = `jenis-${kind.key}-${width}`;
       const page = await operator.request.put("/api/v1/admission/portal", {
         headers,
         data: { address, published: true },
