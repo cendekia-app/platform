@@ -23,10 +23,8 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/job"
 
 	"github.com/cendekia-app/platform/apps/backend/adapters/clerk"
-	"github.com/cendekia-app/platform/apps/backend/adapters/fingerspot"
 	"github.com/cendekia-app/platform/apps/backend/adapters/r2"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
-	"github.com/cendekia-app/platform/apps/backend/modules/attendance"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer"
@@ -65,7 +63,7 @@ func run(ctx context.Context, args []string) error {
 		if files != nil {
 			storage = fx.Options(fx.Provide(func() document.LogoObjects { return files }, func() importer.Objects { return files }, func() audit.TrailFiles { return files }, func() admission.Files { return files }, func() communication.Files { return files }))
 		}
-		return app.RunUntilSignal(ctx, cfg, "api", app.Kernel(ctx, cfg, log.With("unit", "api")), modules.All, storage, fx.Provide(func() auth.IdentityProvider { return clerk.New(cfg.ClerkSecretKey) }), fx.Provide(func() attendance.CardReader { return fingerspot.Reader{} }), app.Serve)
+		return app.RunUntilSignal(ctx, cfg, "api", app.Kernel(ctx, cfg, log.With("unit", "api")), modules.All, storage, fx.Provide(func() auth.IdentityProvider { return clerk.New(cfg.ClerkSecretKey) }), app.Serve)
 	case args[0] == "openapi" && len(args) == 2:
 		if err := fx.New(app.Kernel(ctx, cfg, log), modules.All, app.OpenAPI(args[1])).Err(); err != nil {
 			return fmt.Errorf("openapi: %w", err)

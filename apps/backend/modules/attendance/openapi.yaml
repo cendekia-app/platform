@@ -635,15 +635,10 @@ components:
       additionalProperties: false
       description: A reader with a fresh random secret.
       properties:
-        cloudId:
-          maxLength: 64
-          pattern: ^[a-zA-Z0-9_-]*$
-          type: string
         kind:
           enum:
             - kiosk
-            - machine
-          maxLength: 7
+          maxLength: 5
           type: string
         label:
           maxLength: 60
@@ -651,7 +646,7 @@ components:
           pattern: ^[^\x00-\x1f]+$
           type: string
         secret:
-          maxLength: 64
+          maxLength: 16
           minLength: 16
           pattern: ^[a-f0-9]+$
           type: string
@@ -960,11 +955,6 @@ components:
       description: The one-time code of a kiosk, then its own token.
       in: header
       name: X-Gate-Credential
-      type: apiKey
-    gateMachine:
-      description: The secret in the callback address of a machine, which cannot send a header.
-      in: query
-      name: secret
       type: apiKey
 info:
   description: Daily attendance records and corrections.
@@ -1312,7 +1302,7 @@ paths:
       x-scope: unit
   /devices:
     post:
-      description: "Register a kiosk code or machine callback. Problems: gate-off, gate-conflict, idempotency-key-reused."
+      description: "Register a kiosk code. Problems: gate-off, gate-conflict, idempotency-key-reused."
       operationId: createGateDevice
       parameters:
         - description: One key per submission, reused for retries.
@@ -2475,84 +2465,6 @@ paths:
         - attendance
       x-permission: attendance.leave_notice.read
       x-scope: unit
-  /machine:
-    post:
-      description: Acknowledge machine callbacks uniformly.
-      operationId: receiveGateScan
-      requestBody:
-        content:
-          application/json:
-            schema:
-              additionalProperties: false
-              description: The event of the machine, read only after its secret is checked.
-              type: object
-        description: Machine scan.
-        required: true
-      responses:
-        "200":
-          description: OK
-        "400":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Bad Request
-        "401":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Unauthorized
-        "403":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Forbidden
-        "404":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Not Found
-        "422":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Unprocessable Entity
-        "429":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Too Many Requests
-        "500":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Internal Server Error
-        "501":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Not Implemented
-        "503":
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetails"
-          description: Service Unavailable
-      security:
-        - gateMachine: []
-      summary: Terima pemindaian kartu
-      tags:
-        - attendance
-      x-permission: attendance.device.connect
-      x-public: true
-      x-scope: global
   /monthly-reports:
     get:
       description: "Counts pupil-days. A day without a register is missing, never an absence. Problems: attendance-off, attendance-class-unknown, attendance-no-staff-record, attendance-semester-missing, attendance-calendar-unconfirmed, attendance-source-unavailable, attendance-month-closed."

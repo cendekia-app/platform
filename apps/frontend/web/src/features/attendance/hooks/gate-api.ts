@@ -1,6 +1,5 @@
 import {
   createGateDevice,
-  getReceiveGateScanUrl,
   getSchoolGate,
   linkGateChip,
   pairGateKiosk,
@@ -16,7 +15,6 @@ import {
 } from "@cendekia/api-client/attendance";
 
 import { ok, json } from "~/api/desk-requests";
-import { env } from "~/lib/env";
 
 const write = (unit: string, key: string) => ({
   headers: { "X-Unit-ID": unit, "Idempotency-Key": key },
@@ -46,5 +44,4 @@ export const gateApi = {
         headers: { "Idempotency-Key": key, "X-Gate-Credential": token },
       }),
     ),
-  callback: (secret: string) => env.VITE_API_URL + getReceiveGateScanUrl() + "?secret=" + secret,
 };

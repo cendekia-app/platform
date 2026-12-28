@@ -79,18 +79,17 @@ func newService(in storage, school sources, clock value.Clock) *application.Serv
 // sources are the modules that own the facts. Each is optional, so the contract builds without them.
 type sources struct {
 	fx.In
-	GateCards   people.GateCards       `optional:"true"`
-	ClassNames  roster.ClassNames      `optional:"true"`
-	Org         org.Service            `optional:"true"`
-	Entitlement entitlement.Service    `optional:"true"`
-	Reader      application.CardReader `optional:"true"`
-	Access      access.Service         `optional:"true"`
-	People      people.Service         `optional:"true"`
-	Roster      roster.Service         `optional:"true"`
-	Groups      roster.DailyClasses    `optional:"true"`
-	Settings    setting.Service        `optional:"true"`
-	Flags       *flag.Store            `optional:"true"`
-	Audit       audit.Service          `optional:"true"`
+	GateCards   people.GateCards    `optional:"true"`
+	ClassNames  roster.ClassNames   `optional:"true"`
+	Org         org.Service         `optional:"true"`
+	Entitlement entitlement.Service `optional:"true"`
+	Access      access.Service      `optional:"true"`
+	People      people.Service      `optional:"true"`
+	Roster      roster.Service      `optional:"true"`
+	Groups      roster.DailyClasses `optional:"true"`
+	Settings    setting.Service     `optional:"true"`
+	Flags       *flag.Store         `optional:"true"`
+	Audit       audit.Service       `optional:"true"`
 }
 
 // Viewer returns the signed-in person as attendance sees them: the principal, or a homeroom teacher with a staff recordomain.
@@ -305,7 +304,7 @@ func newGate(in storage, school sources, clock value.Clock) *application.Gate {
 	if in.Pool == nil {
 		return nil
 	}
-	return &application.Gate{School: school, Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, Reader: school.Reader, Clock: clock}
+	return &application.Gate{School: school, Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, Clock: clock}
 }
 
 func (s sources) Enabled(ctx context.Context) (bool, error) {

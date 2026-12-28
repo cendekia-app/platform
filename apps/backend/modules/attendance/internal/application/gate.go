@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"encoding/hex"
 	"errors"
 	"time"
 
@@ -10,10 +9,6 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/domain"
 )
-
-type CardReader interface {
-	CardEntry(raw []byte, cloud string, zone *time.Location) (string, time.Time, bool)
-}
 
 type GateSchool interface {
 	Enabled(context.Context) (bool, error)
@@ -38,7 +33,6 @@ type GateStore interface {
 type Gate struct {
 	School GateSchool
 	Store  GateStore
-	Reader CardReader
 	Clock  value.Clock
 }
 
@@ -110,23 +104,6 @@ func (g *Gate) Tap(ctx context.Context, token, code, key string, age int32) (Fee
 	}
 	now := g.Clock.Now()
 	return g.capture(ctx, device, token, code, key, now.Add(-time.Duration(age)*time.Second), now, zone)
-}
-
-func (g *Gate) Machine(ctx context.Context, secret string, raw []byte) error {
-	if g.Reader == nil || len(secret) != 64 {
-		return d.ErrGateDenied
-	}
-	ctx, device, zone, err := g.Authorize(ctx, secret, "machine", "active")
-	if err != nil {
-		return err
-	}
-	code, at, ok := g.Reader.CardEntry(raw, device.Cloud, zone)
-	if !ok {
-		return d.ErrUnreadable
-	}
-	key := hex.EncodeToString(d.Credential(code + at.UTC().Format(time.RFC3339)))
-	_, err = g.capture(ctx, device, secret, code, key, at, g.Clock.Now(), zone)
-	return err
 }
 
 func (g *Gate) capture(ctx context.Context, device d.Device, token, code, key string, at, now time.Time, zone *time.Location) (Feedback, error) {

@@ -157,38 +157,33 @@ func TestSchoolGate(t *testing.T) {
 	}
 }
 
-func TestGateMachineFamily(t *testing.T) {
+func TestGateFamily(t *testing.T) {
 	w := portalWorld(t)
 	enableGate(w.savingsWorld)
 	op := w.subjects["operator"]
-	secret := strings.Repeat("f", 64)
+	code, token := strings.Repeat("a", 16), strings.Repeat("f", 64)
 	card, _ := issueGateCard(w.savingsWorld, "a1")
 	gateResult(t, w.call(op, "POST", "/attendance/chips", fmt.Sprintf(`{"cardId":%q,"chip":"0000098765"}`, card)), 200)
-	gateResult(t, w.call(op, "POST", "/attendance/devices", fmt.Sprintf(`{"label":"Timur","kind":"machine","cloudId":"east","secret":%q}`, secret)), 201)
-	const event = `{"type":"attlog","cloud_id":"east","data":{"pin":"0000098765","scan":"2027-02-12 06:47","verify":"3","status_scan":"0"}}`
-	send := func(key, raw string) string {
-		r := w.call("", "POST", "/attendance/machine?secret="+key, raw)
-		gateResult(t, r, 200)
-		return r.Body.String()
+	gateResult(t, w.call(op, "POST", "/attendance/devices", fmt.Sprintf(`{"label":"Timur","kind":"machine","secret":%q}`, code)), 422)
+	gateResult(t, w.call(op, "POST", "/attendance/devices", fmt.Sprintf(`{"label":"Timur","kind":"kiosk","secret":%q}`, code)), 201)
+	gateResult(t, w.call("", "POST", "/attendance/kiosk/pair", fmt.Sprintf(`{"token":%q}`, token), "X-Gate-Credential", code), 200)
+	age := int(w.clock.now.Sub(time.Date(2027, 2, 11, 23, 47, 0, 0, time.UTC)) / time.Second)
+	tap := func(credential, key string, status int) {
+		t.Helper()
+		body := fmt.Sprintf(`{"code":"0000098765","ageSeconds":%d}`, age)
+		gateResult(t, w.call("", "POST", "/attendance/kiosk/taps", body, "Idempotency-Key", key, "X-Gate-Credential", credential), status)
 	}
 	checkCount := func(want int) {
 		t.Helper()
 		var n int
 		if err := w.db.Owner.QueryRow(t.Context(), "SELECT count(*) FROM attendance.gate_tap WHERE unit_id=$1", w.unit).Scan(&n); err != nil || n != want {
-			t.Fatalf("saw %d machine arrivals, want %d, query error %v", n, want, err)
+			t.Fatalf("saw %d arrivals, want %d, query error %v", n, want, err)
 		}
 	}
-	ack := send(strings.Repeat("d", 64), event)
-	for _, raw := range []string{"{", strings.Replace(event, `"3"`, `"1"`, 1), strings.Replace(event, `"0"`, `"1"`, 1)} {
-		if send(secret, raw) != ack {
-			t.Fatal("callback disclosed refusal")
-		}
-	}
+	tap(strings.Repeat("d", 64), "wrong", 401)
 	checkCount(0)
 	for range 2 {
-		if send(secret, event) != ack {
-			t.Fatal("callback disclosed acceptance")
-		}
+		tap(token, "first", 200)
 	}
 	checkCount(1)
 	const path = "/attendance/family/attendance"
@@ -212,10 +207,10 @@ func TestGateMachineFamily(t *testing.T) {
 	keptApart(t, w.db, w.unit, pgx.Identifier{"attendance", "gate_device"}, pgx.Identifier{"attendance", "gate_policy"}, pgx.Identifier{"attendance", "gate_tap"}, pgx.Identifier{"people", "card_chip"})
 	w.exec(`UPDATE entitlement.activation SET ends_on='2027-02-11' WHERE unit_id=$1 AND module='attendance'`, w.unit)
 	w.clock.now = w.clock.now.Add(time.Minute) // refresh the activation calendar
-	send(secret, strings.Replace(event, "06:47", "06:48", 1))
+	tap(token, "lapsed", 401)
 	checkCount(1)
-	if strings.Contains(w.logs.String(), secret) || strings.Contains(w.logs.String(), "0000098765") {
-		t.Fatal("machine payload or secret logged")
+	if strings.Contains(w.logs.String(), token) || strings.Contains(w.logs.String(), "0000098765") {
+		t.Fatal("card or credential logged")
 	}
 	gateResult(t, w.call(op, "POST", "/attendance/devices/"+value.NewID().String()+"/revoke", "", "If-Match", `"1"`), 403)
 }

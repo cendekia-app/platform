@@ -124,9 +124,7 @@ function GateDesk({
                     <span className="min-w-0 font-semibold">{device.label}</span>
                     <Badge tone={tones[device.state]}>{status[device.state]()}</Badge>
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {device.kind === "kiosk" ? m.gate_kiosk() : m.gate_machine()}
-                  </p>
+                  <p className="mt-1 text-sm text-muted-foreground">{m.gate_kiosk()}</p>
                   {device.lastContact && (
                     <p className="text-sm text-muted-foreground tabular-nums">
                       {m.gate_last({ when: formatDateTime(new Date(device.lastContact)) })}

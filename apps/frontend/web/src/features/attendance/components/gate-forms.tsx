@@ -10,7 +10,6 @@ import {
 } from "@cendekia/ui/components/alert-dialog";
 import { Button } from "@cendekia/ui/components/button";
 import { Checkbox } from "@cendekia/ui/components/checkbox";
-import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import {
   Dialog,
   DialogBody,
@@ -36,26 +35,21 @@ type Actions = { unit: string; refresh: () => void; close: () => void };
 
 export function EnrolReader({ unit, refresh, close }: Actions) {
   const { gate } = useRepositories();
-  const [machine, setMachine] = useState(false);
-  const [secrets] = useState(() => ({ machine: gateSecret(32), kiosk: gateSecret(8) }));
+  const [secret] = useState(() => gateSecret(8));
   const [created, setCreated] = useState(false);
-  const kind = machine ? "machine" : "kiosk";
-  const secret = secrets[kind];
   if (created)
     return (
       <Dialog open onOpenChange={close}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{machine ? m.gate_machine_url() : m.gate_code()}</DialogTitle>
+            <DialogTitle>{m.gate_code()}</DialogTitle>
             <DialogDescription>
-              {machine
-                ? m.gate_machine_hint()
-                : m.gate_pair_hint({ address: window.location.origin + "/kiosk" })}
+              {m.gate_pair_hint({ address: window.location.origin + "/kiosk" })}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>
             <p className="rounded-md bg-subtle p-4 text-base font-semibold wrap-anywhere tabular-nums select-all">
-              {machine ? gate.callback(secret) : secret}
+              {secret}
             </p>
             <p className="mt-3 text-sm text-muted-foreground">{m.gate_private()}</p>
           </DialogBody>
@@ -73,9 +67,8 @@ export function EnrolReader({ unit, refresh, close }: Actions) {
       send={(key, form) =>
         gate.add(unit, key, {
           label: formText(form, "label"),
-          kind,
+          kind: "kiosk",
           secret,
-          ...(machine ? { cloudId: formText(form, "cloud") } : {}),
         })
       }
       onSaved={() => {
@@ -83,35 +76,16 @@ export function EnrolReader({ unit, refresh, close }: Actions) {
         setCreated(true);
       }}
     >
-      {(errors, changed) => (
-        <>
-          <Field label={m.gate_reader_name()} error={errors.label}>
-            <Input
-              name="label"
-              required
-              maxLength={60}
-              pattern=".*\S.*"
-              placeholder={m.gate_reader_example()}
-            />
-          </Field>
-          <Field label={m.gate_reader_kind()}>
-            <ChoiceGroup
-              value={kind}
-              onValueChange={(v) => {
-                setMachine(v === "machine");
-                changed();
-              }}
-            >
-              <ChoiceItem value="kiosk">{m.gate_kiosk()}</ChoiceItem>
-              <ChoiceItem value="machine">{m.gate_machine()}</ChoiceItem>
-            </ChoiceGroup>
-          </Field>
-          {machine && (
-            <Field label={m.gate_cloud()} hint={m.gate_cloud_hint()} error={errors.cloud}>
-              <Input name="cloud" required maxLength={64} pattern="[A-Za-z0-9_\-]+" />
-            </Field>
-          )}
-        </>
+      {(errors) => (
+        <Field label={m.gate_reader_name()} error={errors.label}>
+          <Input
+            name="label"
+            required
+            maxLength={60}
+            pattern=".*\S.*"
+            placeholder={m.gate_reader_example()}
+          />
+        </Field>
       )}
     </FormDialog>
   );
