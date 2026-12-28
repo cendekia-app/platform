@@ -33,7 +33,7 @@ type SitePageForm struct {
 }
 
 type SitePageRevision struct {
-	PageID  value.ID `json:"pageId"`
+	PageID  value.ID `json:"pageId" format:"uuid" maxLength:"36"`
 	Version int32    `json:"version" minimum:"1" maximum:"2147483647"`
 }
 type SitePageState struct {
