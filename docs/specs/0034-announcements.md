@@ -59,6 +59,7 @@ families through the group the class already uses. Nobody outside the audience r
 - UX-002: `Salin teks` copies the title, text and school name for a WhatsApp group; on a phone `Bagikan` opens the share
   sheet. The page says that Cendekia sends nothing to guardians yet.
 - UX-003: Publishing asks for confirmation and names who will read it.
+- UX-004: The home page shows the three newest announcements the person may read, and nothing when there are none.
 
 ## Contract
 
@@ -107,3 +108,4 @@ role cannot delete, and a trigger refuses a change to a published text.
 ## Changes
 
 - 24 December 2026: taken out of 0023 so that staff notices need not wait for guardian accounts and WhatsApp approval.
+- 24 December 2026: UX-004, the newest announcements on the home page.

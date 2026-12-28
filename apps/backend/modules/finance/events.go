@@ -133,6 +133,12 @@ type WeeklyReportReadyV1 = domain.WeeklyReportReadyV1
 // WeeklyReportReady signals weekly report ready.
 const WeeklyReportReady = domain.WeeklyReportReady
 
+// FeesOverdueV1 is the public overdue fee reminder payload.
+type FeesOverdueV1 = domain.FeesOverdueV1
+
+// FeesOverdue signals bills that passed their due date.
+const FeesOverdue = domain.FeesOverdue
+
 // Fee events carry opaque identifiers and amounts only.
 const (
 	FeeInvoiceIssued        = "finance.fee_invoice_issued"

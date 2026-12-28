@@ -14,12 +14,14 @@ import type {
   FeePlan,
   FeePlanCreate,
   FeeReceipt,
+  FeeOpeningBatch,
+  FeeOpeningBatchCreate,
   FeeRelief,
   FeeReliefCreate,
   FeeReliefRevokeCreate,
 } from "@cendekia/api-client/finance";
 import { formatIsoDate } from "@cendekia/i18n";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 
 // Synthetic school fees for mock mode. The rules here are only as deep as the screens need; the server keeps the real ones.
 const base = "*/api/v1/finance";
@@ -147,6 +149,7 @@ type Store = {
   payments: FeePayment[];
   receipts: FeeReceipt[];
   reliefs: FeeRelief[];
+  arrears: FeeOpeningBatch[];
   corrections: FeeCorrection[];
   handovers: FeeHandover[];
   /** What the desk really recorded; the screen learns it only after a count. */
@@ -219,6 +222,7 @@ function seed(): Store {
     invoices,
     payments,
     receipts,
+    arrears: [],
     reliefs: seedReliefs(),
     corrections: [
       {
@@ -442,6 +446,7 @@ const planHandlers = [
 ];
 
 const previews = new Map<string, FeeBillSelection>();
+const runs = new Map<string, () => object>();
 const billHandlers = [
   http.get(`${base}/fee-invoices`, ({ request }) => {
     const at = query(request);
@@ -529,24 +534,40 @@ const billHandlers = [
           issuedOn: today(),
         }),
       );
-    store.invoices.push(...added);
-    return HttpResponse.json(
-      {
-        id: crypto.randomUUID(),
-        feePlanId: of.id,
-        occurrence: chosen.occurrence,
-        status: "completed",
-        issuedCount: added.length,
-        skippedCount: 1,
-        totalEligibleCount: added.length,
-        completedChunks: 1,
-        totalChunks: 1,
-        billedAmount: added.reduce((all, row) => all + row.balance, 0),
-        postedOn: today(),
-        version: 1,
-      },
-      { status: 201 },
-    );
+    // Issued in two steps, the way a large school is billed.
+    const run = {
+      id: crypto.randomUUID(),
+      feePlanId: of.id,
+      occurrence: chosen.occurrence,
+      skippedCount: 1,
+      totalEligibleCount: added.length,
+      totalChunks: 2,
+      postedOn: today(),
+    };
+    const upTo = (count: number, version: number) => ({
+      ...run,
+      status: count === added.length ? "completed" : "paused",
+      issuedCount: count,
+      completedChunks: version,
+      billedAmount: added.slice(0, count).reduce((all, row) => all + row.balance, 0),
+      version,
+    });
+    const first = added.slice(0, 3);
+    const rest = added.slice(3);
+    store.invoices.push(...first);
+    if (rest.length)
+      runs.set(run.id, () => {
+        store.invoices.push(...rest);
+        return upTo(added.length, 2);
+      });
+    return HttpResponse.json(upTo(first.length, 1), { status: rest.length ? 202 : 201 });
+  }),
+  http.post(`${base}/fee-bill-runs/:id/resume`, async ({ params }) => {
+    await delay(600);
+    const finish = runs.get(String(params.id));
+    if (!finish) return stale();
+    runs.delete(String(params.id));
+    return HttpResponse.json(finish());
   }),
   http.post(`${base}/fee-invoices/early-issue`, async ({ request }) => {
     const store = storeOf(request);
@@ -678,6 +699,52 @@ const proposalHandlers = [
     }
     return HttpResponse.json(row);
   }),
+  http.get(`${base}/fee-opening-arrears`, ({ request }) => {
+    const status = query(request).get("status");
+    return page(storeOf(request).arrears.filter((row) => !status || row.status === status));
+  }),
+  http.post(`${base}/fee-opening-arrears/preview`, async ({ request }) => {
+    const { cutoffOn, rows } = (await request.json()) as FeeOpeningBatchCreate;
+    return HttpResponse.json({
+      previewId: crypto.randomUUID(),
+      previewDigest: "demo",
+      expiresAt: new Date(Date.now() + 900_000).toISOString(),
+      cutoffOn,
+      ready: true,
+      totalAmount: rows.reduce((all, row) => all + row.amount, 0),
+      rows: rows.map(({ studentId, legacyReference, amount }) => ({
+        studentId,
+        legacyReference,
+        amount,
+        rowStatus: "valid",
+      })),
+    });
+  }),
+  http.post(`${base}/fee-opening-arrears`, async ({ request }) => {
+    const { cutoffOn, evidenceReference, rows } = (await request.json()) as FeeOpeningBatchCreate;
+    const row: FeeOpeningBatch = {
+      id: crypto.randomUUID(),
+      cutoffOn,
+      evidenceReference,
+      rows: rows.map(
+        ({ studentId, underlyingKind, label, legacyReference, originalDueOn, amount }) => ({
+          studentDisplay: nameOf(studentId),
+          underlyingKind,
+          label,
+          legacyReference,
+          originalDueOn,
+          amount,
+        }),
+      ),
+      rowCount: rows.length,
+      totalAmount: rows.reduce((all, { amount }) => all + amount, 0),
+      status: "proposed",
+      createdAt: stamp(0),
+      version: 1,
+    };
+    storeOf(request).arrears.unshift(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
   http.get(`${base}/fee-reliefs`, ({ request }) => {
     const status = query(request).get("status");
     return page(
@@ -761,7 +828,8 @@ const reportHandlers = [
     const all = part(owed);
     return HttpResponse.json({
       asOf: today(),
-      reconciliation: "matched",
+      reconciliation: "pending",
+      reconciledThrough: formatIsoDate(new Date(Date.now() - 86_400_000)),
       total: all.total,
       buckets: all.buckets,
       currentBills: all,

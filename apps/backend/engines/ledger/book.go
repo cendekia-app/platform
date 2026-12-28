@@ -420,6 +420,16 @@ type reversal struct {
 // write inserts the journal, its postings and the new balances as one batch.
 func write(ctx context.Context, tx pgx.Tx, j Journal, states map[AccountID]accountState, after []value.Rupiah,
 	rev *reversal) (JournalID, error) {
+	batch := &pgx.Batch{}
+	id, _ := queueJournal(batch, j, states, after, rev)
+	if err := writeErr(tx.SendBatch(ctx, batch).Close(), rev); err != nil {
+		return JournalID{}, err
+	}
+	return id, nil
+}
+
+// queueJournal adds the statements that write one journal and returns its id and its postings' ids.
+func queueJournal(batch *pgx.Batch, j Journal, states map[AccountID]accountState, after []value.Rupiah, rev *reversal) (JournalID, []value.ID) {
 	id := value.NewID()
 	n := len(j.Postings)
 	pids := make([]value.ID, n)
@@ -432,7 +442,6 @@ func write(ctx context.Context, tx pgx.Tx, j Journal, states map[AccountID]accou
 		pids[i], lines[i], accs[i], amts[i], bals[i] = value.NewID(), int32(i+1), p.Account, int64(p.Amount), int64(after[i])
 		prevs[i] = states[p.Account].Last
 	}
-	batch := &pgx.Batch{}
 	var revOf, corr, req, appr any
 	var reason any
 	if rev != nil {
@@ -455,19 +464,24 @@ func write(ctx context.Context, tx pgx.Tx, j Journal, states map[AccountID]accou
 		FROM unnest($1::uuid[], $2::bigint[], $3::uuid[]) AS u(id, balance, posting_id)
 		WHERE a.unit_id = tenancy.current_unit() AND a.id = u.id`,
 		accs, bals, pids)
-	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
-		var pg *pgconn.PgError
-		if errors.As(err, &pg) && pg.Code == "23505" {
-			switch {
-			case rev != nil:
-				return JournalID{}, ErrAlreadyReversed
-			case pg.ConstraintName == "ledger_journal_unit_id_source_source_ref_key":
-				return JournalID{}, ErrSourceConflict
-			}
-		}
-		return JournalID{}, mapErr("post", err)
+	return id, pids
+}
+
+// writeErr names what a failed write of a journal means to the caller.
+func writeErr(err error, rev *reversal) error {
+	if err == nil {
+		return nil
 	}
-	return id, nil
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" {
+		switch {
+		case rev != nil:
+			return ErrAlreadyReversed
+		case pg.ConstraintName == "ledger_journal_unit_id_source_source_ref_key":
+			return ErrSourceConflict
+		}
+	}
+	return mapErr("post", err)
 }
 
 // OpenDay returns the earliest day open for posting inside tx (BR-007).

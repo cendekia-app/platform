@@ -90,12 +90,17 @@ type Completeness struct {
 	Guardians, GuardiansWithContact                   int32 // contact: phone or email
 }
 
+// ChildGuardian names one child and one guardian.
+type ChildGuardian = application.ChildGuardian
+
 type Service interface {
 	Student(ctx context.Context, id StudentID) (StudentInfo, error)
 	StudentsByIDs(ctx context.Context, ids []StudentID) ([]StudentInfo, error) // at most 500
 	Guardian(ctx context.Context, id GuardianID) (GuardianInfo, error)         // active link in the scoped unit required
 	// GuardianAuthority returns the currently verified authority version for the scoped child.
 	GuardianAuthority(ctx context.Context, student StudentID, guardian GuardianID, on value.Date) (authorityID value.ID, validFrom value.Date, validUntil *value.Date, err error)
+	// GuardianAuthorities answers GuardianAuthority for many pairs at once. A pair without authority on the day is left out.
+	GuardianAuthorities(ctx context.Context, pairs []ChildGuardian, on value.Date) (map[ChildGuardian]value.ID, error)
 	GuardiansOf(ctx context.Context, id StudentID) ([]GuardianInfo, error) // active links
 	// VerifyGuardianPIN uses purpose "unspecified". Both verify functions commit
 	// the attempt even if the caller's transaction rolls back.

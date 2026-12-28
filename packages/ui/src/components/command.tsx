@@ -28,12 +28,12 @@ export function CommandInput({
   ...props
 }: ComponentProps<typeof CommandPrimitive.Input> & { children?: ReactNode }) {
   return (
-    <div className="flex items-center gap-2.5 border-b px-4">
+    <div className="flex items-center gap-2.5 border-b px-4 transition-colors has-focus-visible:border-primary">
       <MagnifyingGlassIcon className="size-4 shrink-0 text-faint-foreground" aria-hidden />
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(
-          "h-12 min-w-0 flex-1 bg-transparent text-base placeholder:text-faint-foreground",
+          "h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-faint-foreground",
           className,
         )}
         {...props}

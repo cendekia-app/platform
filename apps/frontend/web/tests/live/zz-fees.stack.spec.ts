@@ -135,6 +135,91 @@ for (const { width, fee, kind, pupil } of runs) {
   });
 }
 
+for (const width of [360, 1280]) {
+  test(`debts from the old books are carried over at ${width} px`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const unit = school().units[0];
+    const [, , first, second] = school().students["4A"]!;
+    const treasurer = await as(browser, "treasurer", width);
+    const main = treasurer.getByRole("main");
+    const sheet = treasurer.getByRole("dialog");
+    await treasurer.goto(`/billing/receivables?unit=${unit}`);
+    await treasurer.getByRole("tab", { name: "Tunggakan awal" }).click();
+    await shot(treasurer, width, "12-tunggakan-kosong");
+    const label = `SPP lama ${width}`;
+    const fill = async (name: string, amount: string) => {
+      await sheet.getByRole("searchbox", { name: "Murid" }).fill(name);
+      await sheet.getByRole("button", { name: new RegExp("^" + name) }).click();
+      await sheet.getByRole("textbox", { name: "Nama tagihan" }).fill(label);
+      await sheet.getByRole("textbox", { name: "Sisa yang belum dibayar" }).fill(amount);
+      await sheet.getByRole("button", { name: "Tambahkan ke daftar" }).click();
+    };
+    await main.getByRole("button", { name: "Catat tunggakan" }).click();
+    await sheet.getByRole("textbox", { name: /^Nomor berkas bukti/ }).fill(`BUKU/${width}`);
+    await fill(first!.name, "300000");
+    // The same debt twice is refused by name, and the rest stays.
+    await fill(first!.name, "300000");
+    // The rest comes from the school's spreadsheet. A file with one wrong row adds nothing.
+    const found = await treasurer.request.get(
+      `/api/v1/people/students?q=${encodeURIComponent(second!.name)}`,
+      { headers: { "X-Unit-ID": unit } },
+    );
+    const nis: string = (await found.json()).items[0].nis;
+    const upload = (rows: string[]) =>
+      sheet.locator("input[type=file]").setInputFiles({
+        name: "tunggakan.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          ["NIS;Nama;Jenis biaya;Nama tagihan;Jatuh tempo;Sisa", ...rows].join("\r\n"),
+        ),
+      });
+    const good = `${nis};${second!.name};SPP;${label};30/11/2026;150.000`;
+    await upload([good, `999999;;SPP;${label};30/11/2026;150.000`]);
+    await expect(sheet.getByText("Baris 3: tidak ada murid aktif dengan NIS 999999")).toBeVisible();
+    await expect(sheet.getByRole("button", { name: `Hapus ${second!.name}` })).toHaveCount(0);
+    await sheet.getByText("Baris 3:").scrollIntoViewIfNeeded();
+    await shot(treasurer, width, "16-tunggakan-berkas-salah");
+    await upload([good]);
+    await expect(
+      sheet.getByRole("button", { name: `Hapus ${second!.name}, ${label}` }),
+    ).toBeVisible();
+    await expect(sheet.getByText("Baris 3:")).toHaveCount(0);
+    await shot(treasurer, width, "17-tunggakan-dari-berkas");
+    await sheet.getByRole("button", { name: "Ajukan", exact: true }).click();
+    await expect(sheet.getByText("Tunggakan ini sudah tercatat")).toBeVisible();
+    await sheet.getByText("Tunggakan ini sudah tercatat").scrollIntoViewIfNeeded();
+    await shot(treasurer, width, "13-tunggakan-ganda");
+    await sheet
+      .getByRole("button", { name: `Hapus ${first!.name}, ${label}` })
+      .last()
+      .click();
+    await sheet.getByRole("button", { name: "Ajukan", exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    await main.getByRole("button", { name: new RegExp(`BUKU-${width}`) }).click();
+    await expect(sheet.getByText(first!.name)).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Setujui" })).toHaveCount(0);
+
+    const principal = await as(browser, "principal", width);
+    const report = principal.getByRole("main");
+    await principal.goto(`/approvals?unit=${unit}`);
+    const open = report.getByRole("link", { name: "Buka Tunggakan awal" });
+    await expect(open).toBeVisible();
+    await shot(principal, width, "15-persetujuan");
+    await open.click();
+    await report.getByRole("button", { name: new RegExp(`BUKU-${width}`) }).click();
+    await expect(principal.getByRole("dialog").getByText(second!.name)).toBeVisible();
+    await shot(principal, width, "14-tunggakan-putuskan");
+    await principal.getByRole("dialog").getByRole("button", { name: "Setujui" }).click();
+    await expect(principal.getByRole("dialog")).toHaveCount(0);
+    await principal.goto(`/billing/invoices?unit=${unit}`);
+    await expect(report.getByText(label).first()).toBeVisible();
+    for (const page of [treasurer, principal]) {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await page.context().close();
+    }
+  });
+}
+
 async function as(browser: Browser, role: Role, width: number) {
   const page = await asRole(browser, role, { width });
   page.setDefaultTimeout(15_000);

@@ -56,6 +56,37 @@ func (s *StudentStore) GuardianAuthority(ctx context.Context, student, guardian 
 	return
 }
 
+// GuardianAuthorities reads the authority in force for each pair, by the same rule as GuardianAuthority.
+func (s *StudentStore) GuardianAuthorities(ctx context.Context, pairs []application.ChildGuardian, on value.Date) (map[application.ChildGuardian]value.ID, error) {
+	out := make(map[application.ChildGuardian]value.ID, len(pairs))
+	if len(pairs) == 0 {
+		return out, nil
+	}
+	students, guardians := make([]value.ID, len(pairs)), make([]value.ID, len(pairs))
+	for i, p := range pairs {
+		students[i], guardians[i] = p.Student, p.Guardian
+	}
+	err := s.inTx(ctx, func(tx pgx.Tx, _ value.ID) error {
+		rows, err := tx.Query(ctx, `SELECT student_id,guardian_id,id FROM
+ (SELECT DISTINCT ON (l.student_id,l.guardian_id) l.student_id,l.guardian_id,a.id,a.revokes_id,a.valid_from,a.valid_until
+ FROM unnest($1::uuid[],$2::uuid[]) AS wanted(student,guardian)
+ JOIN people.guardian_link l ON l.student_id=wanted.student AND l.guardian_id=wanted.guardian AND l.ended_at IS NULL
+ JOIN people.guardian_authority a ON a.link_id=l.id ORDER BY l.student_id,l.guardian_id,a.revision DESC) latest
+ WHERE revokes_id IS NULL AND valid_from<=$3 AND (valid_until IS NULL OR valid_until>$3)`, students, guardians, on)
+		if err != nil {
+			return peopleError("guardian authorities", err)
+		}
+		var pair application.ChildGuardian
+		var id value.ID
+		_, err = pgx.ForEachRow(rows, []any{&pair.Student, &pair.Guardian, &id}, func() error {
+			out[pair] = id
+			return nil
+		})
+		return peopleError("guardian authorities", err)
+	})
+	return out, err
+}
+
 func (s *StudentStore) EditLink(ctx context.Context, in application.LinkEdit, now time.Time) (out application.Link, err error) {
 	err = guardianWrite(ctx, s, in.Key, in, &out, func(tx pgx.Tx, unit value.ID) (value.ID, error) {
 		var e error

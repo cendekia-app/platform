@@ -21,6 +21,9 @@ var (
 	ErrEvidence          = errors.New("invalid authority evidence")
 )
 
+// ChildGuardian names one child and one guardian.
+type ChildGuardian struct{ Student, Guardian value.ID }
+
 type Guardian struct {
 	Replayed                                 bool `json:"-"`
 	ID                                       value.ID

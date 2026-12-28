@@ -17,3 +17,10 @@ export function useLiveHandovers(unit: string) {
     getNextPageParam: (page) => page.nextCursor,
   });
 }
+
+/** The first page of handovers nobody has counted yet. */
+export async function openHandovers(unit: string) {
+  const response = await listHandovers({ status: ["open"] }, { headers: { "X-Unit-ID": unit } });
+  if (response.status !== 200) throw new Error(`Unexpected status: ${response.status}`);
+  return response.data;
+}

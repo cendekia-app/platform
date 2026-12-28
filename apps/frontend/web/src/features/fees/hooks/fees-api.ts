@@ -5,6 +5,10 @@ import {
   decideFeeCorrection,
   decideFeeRelief,
   decideFeeReliefRevocation,
+  decideOpeningArrears,
+  listOpeningArrearBatches,
+  previewOpeningArrears,
+  proposeOpeningArrears,
   getFeeAging,
   getFeeInvoice,
   getFeeMonthlySummary,
@@ -44,13 +48,17 @@ import {
   type FeeHandoverCreate,
   type FeeHandoverResolve,
   type FeeBillIssue,
+  type FeeBillPreview,
   type FeeBillRun,
+  type FeeBillRunResume,
   type FeeBillSelection,
   type FeePayment,
   type FeePaymentSessionCreate,
   type FeePlan,
   type FeePlanCreate,
   type FeePlanPatch,
+  type FeeOpeningArrearRowInput,
+  type FeeOpeningBatch,
   type FeeReceipt,
   type FeeRelief,
   type FeeReliefCreate,
@@ -103,6 +111,22 @@ export async function findStudents(unit: string, q: string): Promise<Found[]> {
   if (result.status !== 200) throw new Error("listStudents");
   return result.data.items.map(({ id, fullName, nis }) => ({ id, name: fullName, note: nis }));
 }
+/** Finds active pupils by their exact NIS, a few at a time. The page never asks for the whole school to match a short list. */
+export async function studentsByNis(unit: string, wanted: string[]): Promise<Map<string, Found>> {
+  const found = new Map<string, Found>();
+  const waiting = [...new Set(wanted)].filter((nis) => nis.length >= 2);
+  const next = async (): Promise<void> => {
+    const nis = waiting.pop();
+    if (!nis) return;
+    const result = await listStudents({ q: nis, status: "active", limit: 50 }, scope(unit));
+    if (result.status !== 200) throw new Error("listStudents");
+    const match = result.data.items.find((row) => row.nis === nis);
+    if (match) found.set(nis, { id: match.id, name: match.fullName, note: match.nis });
+    await next();
+  };
+  await Promise.all(Array.from({ length: 5 }, next));
+  return found;
+}
 export async function student(unit: string, id: string): Promise<Found> {
   const result = await getStudent(id, scope(unit));
   if (result.status !== 200) throw new Error("getStudent");
@@ -151,10 +175,31 @@ export async function previewRun(unit: string, key: string, body: FeeBillSelecti
   if (result.status !== 200) throw new Error("previewFeeBillRun");
   return result.data;
 }
-export const issueRun = async (unit: string, key: string, body: FeeBillIssue) =>
-  (await issueFeeBillRun(body, keyed(unit, key))).data as FeeBillRun;
-export const resumeRun = async (unit: string, key: string, run: FeeBillRun) =>
-  (await resumeFeeBillRun(run.id, {}, keyed(unit, key, run.version))).data as FeeBillRun;
+/**
+ * Issues what a preview showed to the end, up to 200 pupils per request, and reports each step. Every step has its own key
+ * made from the first one, so a retry after a lost answer carries on where the run stopped and never bills a pupil twice.
+ */
+export async function issueRun(
+  unit: string,
+  key: string,
+  body: FeeBillIssue,
+  { previewId, previewDigest, openRun }: FeeBillPreview,
+  onStep: (run: FeeBillRun) => void,
+) {
+  const resume = async (from: FeeBillRun, reviewed: FeeBillRunResume) =>
+    (await resumeFeeBillRun(from.id, reviewed, keyed(unit, `${key}-${from.version}`, from.version)))
+      .data as FeeBillRun;
+  const finish = async (run: FeeBillRun): Promise<FeeBillRun> => {
+    if (run.status === "completed") return run;
+    onStep(run);
+    return finish(await resume(run, {}));
+  };
+  return finish(
+    openRun
+      ? await resume(openRun, { previewId, previewDigest })
+      : ((await issueFeeBillRun(body, keyed(unit, key))).data as FeeBillRun),
+  );
+}
 export const issueEarly = (unit: string, key: string, body: FeeEarlyIssueCreate) =>
   issueEarlyFeeInvoices(body, keyed(unit, key));
 
@@ -233,6 +278,34 @@ export const decideRelief = (unit: string, key: string, row: FeeRelief, body: Fe
     body,
     keyed(unit, key, row.version),
   );
+
+export async function arrearBatches(
+  unit: string,
+  status: FeeOpeningBatch["status"],
+  cursor?: string,
+) {
+  const result = await listOpeningArrearBatches({ status, cursor, limit: 20 }, scope(unit));
+  if (result.status !== 200) throw new Error("listOpeningArrearBatches");
+  return result.data;
+}
+/** Checks every debt, then proposes them together. Returns the state of each row when one of them cannot be carried over. */
+export async function proposeArrears(
+  unit: string,
+  key: string,
+  { evidence, ...body }: { cutoffOn: string; evidence: string; rows: FeeOpeningArrearRowInput[] },
+) {
+  const checked = await previewOpeningArrears(body, keyed(unit, `${key}-check`));
+  if (checked.status !== 200) throw new Error("previewOpeningArrears");
+  if (!checked.data.ready) return checked.data.rows.map(({ rowStatus }) => rowStatus);
+  const { previewId, previewDigest } = checked.data;
+  await proposeOpeningArrears(
+    { ...body, evidenceReference: evidence, previewId, previewDigest },
+    keyed(unit, key),
+  );
+  return undefined;
+}
+export const decideArrears = (unit: string, key: string, row: FeeOpeningBatch, body: FeeDecision) =>
+  decideOpeningArrears(row.id, body, keyed(unit, key, row.version));
 
 export async function aging(unit: string) {
   const result = await getFeeAging(undefined, scope(unit));
