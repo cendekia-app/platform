@@ -80,6 +80,7 @@ const things: Words = {
   "roster.enrolment": m.audit_thing_roster_enrolment,
   "roster.grade_level": m.audit_thing_roster_grade_level,
   "roster.rollover": m.audit_thing_roster_rollover,
+  "roster.school_event": m.audit_thing_roster_school_event,
   "roster.school_year": m.audit_thing_roster_school_year,
   "roster.semester": m.audit_thing_roster_semester,
   "setting.numbering": m.audit_thing_setting_numbering,

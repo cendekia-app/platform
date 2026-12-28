@@ -1,6 +1,8 @@
 import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
+import { dateRanges } from "~/lib/day-ranges";
+
 import type { Policy, PolicyValue } from "./settings-repository";
 
 type Key = Policy["key"];
@@ -88,25 +90,6 @@ export function booleanText(key: Key | undefined, value: boolean) {
   return value ? m.policy_yes() : m.policy_no();
 }
 
-/** Consecutive days read as one range, first and last day included. */
-export function dateRanges(dates: readonly string[]): { from: string; through: string }[] {
-  const ranges: { from: string; through: string }[] = [];
-  for (const day of dates.toSorted()) {
-    const last = ranges.at(-1);
-    if (last && nextDay(last.through) === day) last.through = day;
-    else ranges.push({ from: day, through: day });
-  }
-  return ranges;
-}
-const nextDay = (day: string) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-
-/** Every day from the first to the last, both included. */
-export function daysBetween(from: string, through: string): string[] {
-  const days: string[] = [];
-  for (let day = from; day <= through; day = nextDay(day)) days.push(day);
-  return days;
-}
 export const rangeText = ({ from, through }: { from: string; through: string }) =>
   from === through
     ? schoolDay(from)

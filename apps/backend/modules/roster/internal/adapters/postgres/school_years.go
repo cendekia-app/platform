@@ -3,15 +3,11 @@
 package postgres
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -232,20 +228,10 @@ func (c created) year() (domain.SchoolYear, error) {
 }
 
 func (w *writer) Replay(ctx context.Context, key string, request []byte) (domain.SchoolYear, bool, error) {
-	row, err := w.q.FindKey(ctx, key)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.SchoolYear{}, false, nil
-	}
-	if err != nil {
-		return domain.SchoolYear{}, false, fmt.Errorf("find idempotency key: %w", err)
-	}
-	hash := sha256.Sum256(request)
-	if !bytes.Equal(row.RequestHash, hash[:]) {
-		return domain.SchoolYear{}, false, domain.ErrIdempotencyKeyReused
-	}
 	var c created
-	if err := json.Unmarshal(row.Response, &c); err != nil {
-		return domain.SchoolYear{}, false, fmt.Errorf("read idempotency response: %w", err)
+	found, err := savedResponse(ctx, w.q, key, request, &c)
+	if err != nil || !found {
+		return domain.SchoolYear{}, false, err
 	}
 	y, err := c.year()
 	if err != nil {
@@ -255,21 +241,7 @@ func (w *writer) Replay(ctx context.Context, key string, request []byte) (domain
 }
 
 func (w *writer) Remember(ctx context.Context, key string, request []byte, y domain.SchoolYear) error {
-	hash := sha256.Sum256(request)
-	response, err := json.Marshal(snapshot(y))
-	if err != nil {
-		return fmt.Errorf("idempotency response: %w", err)
-	}
-	n, err := w.q.SaveKey(ctx, SaveKeyParams{Key: key, RequestHash: hash[:], StatusCode: 201, Response: response})
-	if err != nil {
-		return fmt.Errorf("save idempotency key: %w", err)
-	}
-	if n == 0 {
-		// Replay found no live row under the same lock, so a live one here
-		// means another writer got past the lock.
-		return errors.New("save idempotency key: key is still live")
-	}
-	return nil
+	return saveResponse(ctx, w.q, key, request, snapshot(y))
 }
 
 // readYears reads the unit's years, one row per semester, newest year first.
