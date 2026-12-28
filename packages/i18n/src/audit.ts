@@ -181,6 +181,29 @@ const sentences: Words = {
   "affairs.club.meeting": m.audit_action_affairs_club_meeting,
   "affairs.counselling.create": m.audit_action_affairs_counselling_create,
   "affairs.counselling.update": m.audit_action_affairs_counselling_update,
+  "administration.letter.create": m.audit_action_administration_letter_create,
+  "administration.letter.update": m.audit_action_administration_letter_update,
+  "administration.letter.submit": m.audit_action_administration_letter_submit,
+  "administration.letter.return": m.audit_action_administration_letter_return,
+  "administration.letter.issue": m.audit_action_administration_letter_issue,
+  "administration.letter.void": m.audit_action_administration_letter_void,
+  "administration.letter.discard": m.audit_action_administration_letter_discard,
+  "administration.incoming_letter.create": m.audit_action_administration_incoming_letter_create,
+  "administration.incoming_letter.update": m.audit_action_administration_incoming_letter_update,
+  "administration.graduation.create": m.audit_action_administration_graduation_create,
+  "administration.graduation.update": m.audit_action_administration_graduation_update,
+  "administration.graduation.submit": m.audit_action_administration_graduation_submit,
+  "administration.graduation.return": m.audit_action_administration_graduation_return,
+  "administration.graduation.issue": m.audit_action_administration_graduation_issue,
+  "administration.graduation.diplomas": m.audit_action_administration_graduation_diplomas,
+  "library.book.create": m.audit_action_library_book_create,
+  "library.book.update": m.audit_action_library_book_update,
+  "library.book.import": m.audit_action_library_book_import,
+  "library.copy.update": m.audit_action_library_copy_update,
+  "library.rules.update": m.audit_action_library_rules_update,
+  "library.loan.create": m.audit_action_library_loan_create,
+  "library.loan.renew": m.audit_action_library_loan_renew,
+  "library.loan.end": m.audit_action_library_loan_end,
   "preschool.arrival.create": m.audit_action_preschool_arrival,
   "preschool.pickup.create": m.audit_action_preschool_pickup,
   "preschool.gate_record.void": m.audit_action_preschool_void,
@@ -384,6 +407,16 @@ const fields: Words = {
   descriptions: m.audit_field_descriptions,
   pupils: m.audit_field_pupils,
   issued: m.audit_field_issued,
+  copies: m.audit_field_copies,
+  lendable: m.audit_field_lendable,
+  books: m.audit_field_books,
+  skipped: m.audit_field_skipped,
+  pupilBooks: m.audit_field_pupil_books,
+  pupilDays: m.audit_field_pupil_days,
+  staffBooks: m.audit_field_staff_books,
+  staffDays: m.audit_field_staff_days,
+  dueOn: m.audit_field_due_on,
+  againstRules: m.audit_field_against_rules,
 };
 const states: Words = {
   active: m.audit_state_active,
@@ -419,6 +452,11 @@ const states: Words = {
   accepted: m.audit_state_accepted,
   enrolled: m.audit_state_enrolled,
   declined: m.audit_state_declined,
+  issued: m.audit_state_issued,
+  void: m.audit_state_void,
+  lost: m.audit_state_lost,
+  damaged: m.audit_state_damaged,
+  available: m.audit_state_available,
 };
 
 // People, classes and schools are added, not made.
@@ -456,6 +494,7 @@ export function valueText(field: string, value: unknown): string {
     return /amount$/i.test(field) ? formatRupiah(value) : String(value);
   return typeof value === "string" ? recordedText(field, value) : JSON.stringify(value);
 }
+
 function recordedText(field: string, value: string) {
   if (day.test(value)) return formatDate(new Date(`${value}T12:00:00+07:00`));
   if (moment.test(value)) return formatDateTime(new Date(value));

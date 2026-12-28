@@ -136,22 +136,9 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
         })),
       ],
     };
-  if (persona === "guardian") {
+  if (persona === "guardian" || persona === "student") {
     const resources = sections
-      .filter((s) => s.id.startsWith("family-"))
-      .flatMap((s) => s.features.map((f) => f.permission));
-    return {
-      roles: ["guardian"],
-      readOnly: false,
-      permissions: [...new Set(resources)].map((resource) => ({
-        key: `${resource}.read`,
-        relation: "own",
-      })),
-    };
-  }
-  if (persona === "student") {
-    const resources = sections
-      .filter((s) => s.id.startsWith("student-"))
+      .filter((s) => s.id.startsWith(persona === "guardian" ? "family-" : "student-"))
       .flatMap((s) => s.features.map((f) => f.permission));
     return {
       roles: ["guardian"],
@@ -357,6 +344,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "affairs.student_life", enabled: true },
           { key: "affairs.counselling", enabled: true },
           { key: "administration.office", enabled: true },
+          { key: "library.circulation", enabled: true },
           { key: "accounting.books", enabled: true },
           { key: "quality.leadership", enabled: true },
           { key: "consolidation.foundation", enabled: true },

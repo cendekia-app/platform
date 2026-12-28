@@ -98,6 +98,8 @@ import { Route as InstitutionSubjectsRouteImport } from "./routes/institution/su
 import { Route as InstitutionTeachingRouteImport } from "./routes/institution/teaching";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
 import { Route as IntegrationPrivacyRouteImport } from "./routes/integration/privacy";
+import { Route as LibraryCatalogRouteImport } from "./routes/library/catalog";
+import { Route as LibraryCirculationRouteImport } from "./routes/library/circulation";
 import { Route as LmsAssignmentsRouteImport } from "./routes/lms/assignments";
 import { Route as LmsPlansRouteImport } from "./routes/lms/plans";
 import { Route as MessagingAnnouncementsRouteImport } from "./routes/messaging/announcements";
@@ -605,6 +607,16 @@ const IntegrationPrivacyRoute = IntegrationPrivacyRouteImport.update({
   path: "/integration/privacy",
   getParentRoute: () => rootRouteImport,
 } as any);
+const LibraryCatalogRoute = LibraryCatalogRouteImport.update({
+  id: "/library/catalog",
+  path: "/library/catalog",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const LibraryCirculationRoute = LibraryCirculationRouteImport.update({
+  id: "/library/circulation",
+  path: "/library/circulation",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const LmsAssignmentsRoute = LmsAssignmentsRouteImport.update({
   id: "/lms/assignments",
   path: "/lms/assignments",
@@ -953,6 +965,8 @@ export interface FileRoutesByFullPath {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/library/catalog": typeof LibraryCatalogRoute;
+  "/library/circulation": typeof LibraryCirculationRoute;
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
@@ -1095,6 +1109,8 @@ export interface FileRoutesByTo {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/library/catalog": typeof LibraryCatalogRoute;
+  "/library/circulation": typeof LibraryCirculationRoute;
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
@@ -1238,6 +1254,8 @@ export interface FileRoutesById {
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/library/catalog": typeof LibraryCatalogRoute;
+  "/library/circulation": typeof LibraryCirculationRoute;
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
@@ -1382,6 +1400,8 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/library/catalog"
+    | "/library/circulation"
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
@@ -1524,6 +1544,8 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/library/catalog"
+    | "/library/circulation"
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
@@ -1666,6 +1688,8 @@ export interface FileRouteTypes {
     | "/institution/teaching"
     | "/institution/units"
     | "/integration/privacy"
+    | "/library/catalog"
+    | "/library/circulation"
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
@@ -1809,6 +1833,8 @@ export interface RootRouteChildren {
   InstitutionTeachingRoute: typeof InstitutionTeachingRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
   IntegrationPrivacyRoute: typeof IntegrationPrivacyRoute;
+  LibraryCatalogRoute: typeof LibraryCatalogRoute;
+  LibraryCirculationRoute: typeof LibraryCirculationRoute;
   LmsAssignmentsRoute: typeof LmsAssignmentsRoute;
   LmsPlansRoute: typeof LmsPlansRoute;
   MessagingAnnouncementsRoute: typeof MessagingAnnouncementsRoute;
@@ -2487,6 +2513,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof IntegrationPrivacyRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/library/catalog": {
+      id: "/library/catalog";
+      path: "/library/catalog";
+      fullPath: "/library/catalog";
+      preLoaderRoute: typeof LibraryCatalogRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/library/circulation": {
+      id: "/library/circulation";
+      path: "/library/circulation";
+      fullPath: "/library/circulation";
+      preLoaderRoute: typeof LibraryCirculationRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/lms/assignments": {
       id: "/lms/assignments";
       path: "/lms/assignments";
@@ -2937,6 +2977,8 @@ const rootRouteChildren: RootRouteChildren = {
   InstitutionTeachingRoute: InstitutionTeachingRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
   IntegrationPrivacyRoute: IntegrationPrivacyRoute,
+  LibraryCatalogRoute: LibraryCatalogRoute,
+  LibraryCirculationRoute: LibraryCirculationRoute,
   LmsAssignmentsRoute: LmsAssignmentsRoute,
   LmsPlansRoute: LmsPlansRoute,
   MessagingAnnouncementsRoute: MessagingAnnouncementsRoute,

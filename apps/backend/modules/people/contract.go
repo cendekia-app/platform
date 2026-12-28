@@ -176,6 +176,12 @@ type Identities interface {
 	Identities(ctx context.Context, ids []StudentID) ([]Identity, error)
 }
 
+// Workforce lists who works in the unit (0044).
+type Workforce interface {
+	// StaffOn lists the staff with a position in the scoped unit on the day, by name, without contact details.
+	StaffOn(ctx context.Context, on value.Date) ([]StaffInfo, error)
+}
+
 // Genders answers how students are recorded, for a dormitory that is for boys or for girls (0063).
 type Genders interface {
 	// Genders answers at most 500 students with male or female and leaves out one outside the scoped unit.
