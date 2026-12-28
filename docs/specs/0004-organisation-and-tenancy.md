@@ -713,6 +713,10 @@ components:
 
 ### Module contracts
 
+The worker uses `RelayDirectory.FoundationPeers(context.Context) ([]value.ID, error)` to route last-operator refusal notices
+(0015). It returns only sibling unit IDs in the current unit’s stored foundation, in ID order. The relay login alone may
+execute the lookup. Ordinary staff continue to use `UnitsOfFoundation` under their readable unit scope.
+
 `org/contract.go` (shared names kept; the rest are additions):
 
 ```go
@@ -1156,7 +1160,7 @@ as actor.
 Covers: FR-019, FR-020
 Given a 360 px wide screen and a screen reader, when a staff member with two units uses any page, then the header
 shows the current unit's level label and name, the switcher is reachable by keyboard and announced as
-"Ganti unit, saat ini {unit}", and switching clears the old unit's data before showing the new.
+"Pilih lembaga, sekarang {unit}", and switching clears the old unit's data before showing the new.
 Shows: UX-001, UX-002, UX-003
 
 ### AC-020: C1 happy path: levels come from org

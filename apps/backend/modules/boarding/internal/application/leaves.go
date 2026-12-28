@@ -175,7 +175,7 @@ func addLeave(ctx context.Context, tx interface {
 }, l d.Leave, by value.ID, me Caller, key string) (d.Leave, bool, error) {
 	before, err := tx.LeaveByKey(ctx, l.Student, key)
 	if err == nil {
-		if before.Kind != l.Kind || before.Begins != l.Begins || !before.Due.Equal(l.Due) || before.Company != l.Company || before.Reason != l.Reason {
+		if !before.SameAs(l) {
 			return l, false, d.ErrKeyReused
 		}
 		return before, true, nil

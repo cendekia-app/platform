@@ -1,16 +1,13 @@
-import type { Policy, PolicyChange, PolicyChangeCreate } from "@cendekia/api-client/setting";
+import type {
+  NumberSeries,
+  NumberSeriesUpdate,
+  Policy,
+  PolicyChange,
+  PolicyChangeCreate,
+} from "@cendekia/api-client/setting";
 
-export type { Policy, PolicyChange, PolicyChangeCreate };
+export type { NumberSeries, NumberSeriesUpdate, Policy, PolicyChange, PolicyChangeCreate };
 export type PolicyValue = Policy["value"];
-
-export type NumberSeries = {
-  key: string;
-  label: string;
-  format: string;
-  example: string;
-  next: string;
-  resets: string;
-};
 
 export interface SettingsRepository {
   /** Who this adapter writes as, for one that has no signed-in workspace account (the demo). */
@@ -26,6 +23,8 @@ export interface SettingsRepository {
   approve(unit: string, id: string): Promise<PolicyChange>;
   reject(unit: string, id: string, note: string): Promise<PolicyChange>;
   withdraw(unit: string, id: string): Promise<PolicyChange>;
-  /** Null until the numbering screen can read the active unit. */
-  numbering(unit: string): Promise<NumberSeries[] | null>;
+  /** Every document that gets a number, by code. */
+  numbering(unit: string): Promise<NumberSeries[]>;
+  /** Refused when `series` changed since it was read. */
+  renumber(unit: string, series: NumberSeries, change: NumberSeriesUpdate): Promise<NumberSeries>;
 }
