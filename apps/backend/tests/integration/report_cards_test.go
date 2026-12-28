@@ -22,9 +22,9 @@ type reportWorld struct {
 	year, semester, classA      string
 }
 
-func newReportWorld(t *testing.T) reportWorld {
+func newReportWorld(t *testing.T, also ...string) reportWorld {
 	t.Helper()
-	w := reportWorld{savingsWorld: savingsWorldOn(t, nil, "academic", "grading", "attendance")}
+	w := reportWorld{savingsWorld: savingsWorldOn(t, nil, append(also, "academic", "grading", "attendance")...)}
 	w.operator, w.head, w.home, w.classA = w.subjects["operator"], w.principal("kepala"), w.subjects["homeroom_a"], w.classes["homeroom_a"].String()
 	w.maths = w.member("maths", "teacher")
 	if err := w.db.Owner.QueryRow(t.Context(), `SELECT s.id::text,s.school_year_id::text FROM roster.semester s WHERE unit_id=$1 AND number=2`, w.unit).Scan(&w.semester, &w.year); err != nil {

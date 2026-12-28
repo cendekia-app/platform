@@ -267,7 +267,7 @@ func (s *Service) change(ctx context.Context, teaching, semester value.ID, versi
 		if err := sheet.load(ctx, tx, pupils); err != nil {
 			return err
 		}
-		if sheet.Book.Version != version {
+		if version != anyVersion && sheet.Book.Version != version {
 			return &d.VersionError{Current: sheet.Book.Version}
 		}
 		if sheet.Report.Status != d.Draft {
@@ -313,6 +313,7 @@ func (s *Service) SavePlan(ctx context.Context, teaching, semester value.ID, ver
 				return Change{}, d.ErrNotFound
 			}
 			used[a.ID] = true
+			plan.Assessments[i].Source = known[slices.IndexFunc(known, func(k d.Assessment) bool { return k.ID == a.ID })].Source
 		}
 		sheet.Book.Plan = plan
 		if err := tx.SaveBook(ctx, &sheet.Book, d.Person{}); err != nil {

@@ -7,11 +7,11 @@ import { parseAsString, useQueryStates } from "nuqs";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { LeaveGuard } from "~/components/flow/leave-guard";
-import { PageMessage } from "~/components/states/page-message";
+import { PickUnit } from "~/components/states/pick-unit";
 import { useUnitParameter } from "~/hooks";
 import { useHeld } from "~/hooks/use-held";
+import { useSemester } from "~/hooks/use-semester";
 
-import { useSemester } from "../hooks/use-semester";
 import { BookList } from "./book-list";
 import { ScorePage, type ScoreAccess } from "./score-page";
 import { SemesterSelect } from "./semester-select";
@@ -69,12 +69,7 @@ export function GradebookPage({
           onPlan={onPlan}
         />
       ) : (
-        <Page>
-          <PageHeader title={m.nav_gradebook()} />
-          <Block>
-            <PageMessage>{m.sub_pick_unit()}</PageMessage>
-          </Block>
-        </Page>
+        <PickUnit title={m.nav_gradebook()} />
       )}
     </>
   );

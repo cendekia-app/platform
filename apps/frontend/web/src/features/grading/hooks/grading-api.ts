@@ -22,13 +22,8 @@ import {
   type ReportEntry,
   type ScoreChanges,
 } from "@cendekia/api-client/grading";
-import { listSchoolYears, type SchoolYear } from "@cendekia/api-client/roster";
-import { formatIsoDate } from "@cendekia/i18n";
 
 import { json, ok } from "~/api/desk-requests";
-import { readAll } from "~/api/savings-accounts";
-
-import { semestersOf } from "../model/semester";
 
 const at = (unit: string, version: number) => ({
   headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
@@ -39,7 +34,6 @@ type ClassRef = Pick<ClassReport, "classGroupId" | "semesterId" | "version">;
 
 export const keys = {
   all: (unit: string) => ["grading", unit],
-  semesters: (unit: string) => ["grading", unit, "semesters"],
   books: (unit: string, semester: string, classGroup?: string) => [
     "grading",
     unit,
@@ -72,12 +66,6 @@ export const keys = {
 };
 
 export const gradingApi = {
-  semesters: async (unit: string) =>
-    semestersOf(
-      await readAll<SchoolYear>((page) => listSchoolYears({ limit: 100, ...page }, json(unit))),
-      formatIsoDate(new Date()),
-    ),
-
   /** The subjects of one class, or without a class those the person teaches. */
   books: async (unit: string, semesterId: string, classGroupId?: string) =>
     (

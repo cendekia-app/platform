@@ -13,12 +13,13 @@ import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
+import { PickUnit } from "~/components/states/pick-unit";
 
 import { keys, useSchoolYear, useTimetable } from "../hooks/timetable-api";
 import { dayGroups, dayName, daysName, planOf, shown, usualDay, weekdays } from "../model/hours";
 import { lessonsIn } from "../model/schedule";
 import { HoursSheet, type HoursDraft } from "./hours-sheet";
-import { PickUnit, YearSelect, YearState } from "./year-frame";
+import { YearSelect, YearState } from "./year-frame";
 
 /** When lessons and breaks start and end, per day of the week (spec 0035 FR-001). */
 export function HoursPage({ unit, canSave }: { unit: string | null; canSave: boolean }) {

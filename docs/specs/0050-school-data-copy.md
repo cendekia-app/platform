@@ -51,6 +51,7 @@ that opens in a spreadsheet and that another system can load, and it can trust t
   never leave. Phone numbers and emails of guardians and staff leave readable, because the school needs them to go on.
 - BR-002: Text that a spreadsheet would run as a formula gets an apostrophe in front.
 - BR-003: Amounts are whole rupiah, dates are `yyyy-mm-dd` and moments carry their offset.
+- BR-004: A question that its teacher has not shared and an exam paper that is neither shared nor final stay out.
 
 ## Quality Requirements
 

@@ -16,9 +16,9 @@ import type { ComponentProps } from "react";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { PageMessage } from "~/components/states/page-message";
+import { useSemester } from "~/hooks/use-semester";
 
 import { gradingApi, keys } from "../hooks/grading-api";
-import { useSemester } from "../hooks/use-semester";
 import { reportState } from "../model/state";
 import { CardsView } from "./cards-view";
 import { ClassReportView, type ReportAccess } from "./class-report-view";

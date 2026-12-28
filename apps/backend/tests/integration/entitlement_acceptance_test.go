@@ -393,7 +393,7 @@ func TestEntitlementFlagHistoryAndPaging(t *testing.T) {
 		t.Helper()
 		var seen []string
 		cursor := ""
-		for range 20 {
+		for range 200 {
 			w := get(path + cursor)
 			var p page
 			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &p) != nil {
