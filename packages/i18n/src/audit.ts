@@ -552,20 +552,6 @@ const states: Words = {
   available: m.audit_state_available,
 };
 
-/** Parts of a pupil's biodata, named like the form. */
-const biodataParts: Words = {
-  child: m.audit_part_child,
-  address: m.audit_field_address,
-  father: m.audit_part_father,
-  mother: m.audit_part_mother,
-  guardian: m.audit_part_guardian,
-  previous_school: m.audit_part_previous_school,
-  identity: m.audit_part_identity,
-  health: m.nav_health,
-  support: m.audit_part_support,
-  arrival: m.audit_part_arrival,
-};
-
 /** Codes kept in lists: the data of an API key and the events of an address. */
 const listed: Words = {
   classes: m.api_data_classes,
