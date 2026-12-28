@@ -36,7 +36,7 @@ tree='backend infra web workflow dockerfile sqlc api openapi'
 heavy='backend image infra web workflow dockerfile sqlc api openapi vuln'
 story "nothing" ''
 story "repo config under .github" 'workflow' .github/zizmor.yml .github/dependabot.yml .github/labels.yml .github/ISSUE_TEMPLATE/bug.yml .github/pull_request_template.md
-story "workflow file" "$all" .github/workflows/labels.yml
+story "workflow that checks no code" 'workflow' .github/workflows/labels.yml
 story "composite action" "$all" .github/actions/setup/action.yml
 story "docs only" '' README.md docs/specs/0001-student-savings.md docs/architecture/diagram.png
 story "docs mixed with infra" 'infra' README.md infra/main.tf
@@ -52,7 +52,12 @@ story "backend module and API types" 'backend api vuln' apps/backend/modules/fin
 story "operation file" 'backend api vuln' apps/backend/modules/finance/internal/adapters/http/operations.go
 story "backend unit test" 'backend vuln' apps/backend/modules/finance/internal/domain/deposit_test.go
 story "backend e2e harness" 'backend vuln' apps/backend/tests/e2e/main_test.go
-story "backend markdown" 'backend vuln' apps/backend/modules/finance/README.md
+story "module markdown" 'backend vuln' apps/backend/modules/finance/README.md
+story "readme of an app or package" '' apps/backend/README.md apps/frontend/web/README.md packages/ui/README.md infra/README.md
+story "design rules a UI test reads" 'web' DESIGN.md
+story "permission table an access test reads" 'backend vuln' docs/specs/0005-roles-and-permissions.md
+story "Go kernel, whose contract changes reach the web as openapi.yaml" 'backend api vuln' apps/backend/kernel/value/clock.go
+story "Go engine" 'backend api vuln' apps/backend/engines/ledger/post.go
 story "backend project metadata" 'backend vuln' apps/backend/project.json
 story "OpenAPI contract" 'backend web web_all api openapi vuln' apps/backend/modules/finance/openapi.yaml
 story "OpenAPI rules" 'backend openapi vuln' tools/openapi/ruleset.yaml
@@ -71,9 +76,8 @@ story "Trivy ignore rules" 'image' .trivyignore
 story "hadolint config" 'image dockerfile' .hadolint.yaml
 story "NUL-delimited filename" 'web' $'apps/frontend/web/src/hello\nworld.ts'
 story "multiple inputs" 'backend infra web api vuln' README.md infra/main.tf apps/backend/cmd/api/main.go packages/ui/src/a.ts
-for shared in .github/workflows/ci.yml .github/workflows/labels.yml .github/actions/setup/action.yml \
-  .github/scripts/changes.sh .tool-versions .nvmrc \
-  apps/backend/kernel/value/clock.go apps/backend/engines/ledger/post.go; do
+for shared in .github/workflows/ci.yml .github/actions/setup/action.yml \
+  .github/scripts/changes.sh .tool-versions .nvmrc; do
   story "$shared selects everything" "$all" "$shared"
 done
 

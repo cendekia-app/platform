@@ -3,8 +3,9 @@
 # whole tree, all scans and browser tests, and rerun every Go test. Weekly and manual runs use the main gate. See ADR
 # 0016 for the checks at each gate.
 #
-# Speed and cost: a small `changes` job picks what to run, then quality, web, e2e, backend, image and infra run as
-# parallel jobs, each only when its inputs changed, and `ci` sums them up. Every merge into develop checks its own diff and
+# Speed: a small `changes` job picks what to run, then every other job starts at once, each only when its inputs changed,
+# and `ci` sums them up. The long test suites are split over runners: the wait is the slowest shard, not the sum. The
+# shards add up to 20 jobs, the most GitHub's Free plan runs at a time. Every merge into develop checks its own diff and
 # saves the Go, Nx, pnpm, Playwright and Trivy caches, so pull request runs start warm and Go reruns only the packages
 # whose inputs changed. A newer push to a pull request cancels its older run. Drafts do not run.
 name: ci
@@ -214,15 +215,17 @@ jobs:
             .nx/workspace-data/*-v*.db
           key: nx-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', 'pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: nx-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', 'pnpm-lock.yaml') }}-
+      # From the committed openapi.yaml files; the backend job proves that those match the Go code, so nothing here
+      # compiles Go.
       - name: Generate TypeScript code (routes, i18n, API client)
         env:
           NX_SKIP_NX_CACHE: ${{ needs.changes.outputs.web_all == 'true' || needs.changes.outputs.full == 'true' }}
-        run: pnpm nx run-many -t gen --exclude=backend,tools
+        run: pnpm nx run-many -t gen --exclude=backend,tools --excludeTaskDependencies
       - name: Lint and unused code (oxlint, knip)
         run: |
           pnpm exec oxlint --deny-warnings
           pnpm exec knip
-      - name: Web projects (typecheck, test, build)
+      - name: Web projects (typecheck, build)
         env:
           NX_BASE: ${{ needs.changes.outputs.base }}
           NX_HEAD: ${{ github.sha }}
@@ -231,15 +234,13 @@ jobs:
           WEB_ALL: ${{ needs.changes.outputs.web_all }}
           FULL: ${{ needs.changes.outputs.full }}
           STAGE: ${{ needs.changes.outputs.stage }}
-          # A story pull request runs the unit tests that import a changed file; every other run, all tests of each selected project.
-          VITEST_CHANGED_FROM: ${{ github.event_name == 'pull_request' && needs.changes.outputs.stage == '1' && needs.changes.outputs.web_all != 'true' && needs.changes.outputs.full != 'true' && needs.changes.outputs.base || '' }}
         run: |
           if [ "$WEB_ALL" = true ] || [ "$FULL" = true ] || [ "$STAGE" -ge 2 ] || [ -z "$NX_BASE" ]; then
             cmd=run-many
           else
             cmd=affected
           fi
-          pnpm nx "$cmd" -t typecheck test build --exclude=backend,tools
+          pnpm nx "$cmd" -t typecheck build --exclude=backend,tools --excludeTaskDependencies
       - name: Save Nx cache on develop
         if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.nx-cache.outcome == 'success' && steps.nx-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -249,9 +250,9 @@ jobs:
             .nx/workspace-data/*-v*.db
           key: ${{ steps.nx-cache.outputs.cache-primary-key }}
 
-  # The browser tests, split over runners that each build the demo once. They start with the unit tests, not after them.
-  e2e:
-    name: Web E2E (${{ matrix.shard }}/3)
+  # The web app's unit tests, split over runners, and those of every other TypeScript project on one more.
+  web-test:
+    name: Web tests (${{ matrix.part }})
     needs: changes
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
@@ -259,7 +260,55 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        part: [web 1/3, web 2/3, web 3/3, packages]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout with history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Setup Node and pnpm
+        uses: ./.github/actions/setup
+      - name: Generate TypeScript code (routes, i18n, API client)
+        run: pnpm nx run-many -t gen --exclude=backend,tools --excludeTaskDependencies
+      - name: Unit tests
+        env:
+          NX_BASE: ${{ needs.changes.outputs.base }}
+          NX_HEAD: ${{ github.sha }}
+          ALL: ${{ needs.changes.outputs.web_all == 'true' || needs.changes.outputs.full == 'true' || needs.changes.outputs.stage != '1' || needs.changes.outputs.base == '' }}
+          PART: ${{ matrix.part }}
+          # A story pull request runs the unit tests that import a changed file; every other run, all tests of each selected project.
+          VITEST_CHANGED_FROM: ${{ github.event_name == 'pull_request' && needs.changes.outputs.stage == '1' && needs.changes.outputs.web_all != 'true' && needs.changes.outputs.full != 'true' && needs.changes.outputs.base || '' }}
+        run: |
+          if [ "$PART" = packages ]; then
+            if [ "$ALL" = true ]; then cmd=run-many; else cmd=affected; fi
+            pnpm nx "$cmd" -t test --exclude=backend,tools,web --excludeTaskDependencies
+            exit
+          fi
+          if [ "$ALL" != true ]; then
+            affected="$(pnpm -s nx show projects --affected -t test --json)"
+            echo "affected projects with unit tests: $affected"
+            jq -e 'index("web")' <<< "$affected" > /dev/null || exit 0
+          fi
+          args=(--shard="${PART#web }")
+          # A small change can touch fewer test files than there are shards.
+          if [ -n "$VITEST_CHANGED_FROM" ]; then args+=(--passWithNoTests); fi
+          pnpm --filter @cendekia/web test "${args[@]}"
+
+  # The browser tests, split over runners that each build the demo once. They start with the unit tests, not after them.
+  e2e:
+    name: Web E2E (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         shell: bash
@@ -281,10 +330,12 @@ jobs:
             .nx/workspace-data/*-v*.db
           key: nx-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', 'pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: nx-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions', 'pnpm-lock.yaml') }}-
+      # From the committed openapi.yaml files; the backend job proves that those match the Go code, so nothing here
+      # compiles Go.
       - name: Generate TypeScript code (routes, i18n, API client)
         env:
           NX_SKIP_NX_CACHE: ${{ needs.changes.outputs.web_all == 'true' || needs.changes.outputs.full == 'true' }}
-        run: pnpm nx run-many -t gen --exclude=backend,tools
+        run: pnpm nx run-many -t gen --exclude=backend,tools --excludeTaskDependencies
       - name: Browser tests are affected
         id: affected
         env:
@@ -314,8 +365,8 @@ jobs:
       - name: Web E2E (Playwright)
         if: steps.affected.outputs.e2e == 'true'
         env:
-          SHARD: ${{ matrix.shard }}
-        run: pnpm --filter @cendekia/web e2e --shard="$SHARD/3"
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: pnpm --filter @cendekia/web e2e --shard="$SHARD"
       - name: Playwright report on failure
         if: failure() && steps.affected.outputs.e2e == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -354,15 +405,17 @@ jobs:
         run: |
           echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
           echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
-      - name: Restore Go modules, builds and test results
+      - name: Restore Go modules, builds and lint results
         id: go-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ${{ steps.go-paths.outputs.build }}
             ${{ steps.go-paths.outputs.modules }}
-          key: go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ github.sha }}-${{ github.run_id }}
+            ~/.cache/golangci-lint
+          key: go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('**/go.mod', '**/go.sum') }}-static-${{ github.sha }}-${{ github.run_id }}
           restore-keys: |
+            go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('**/go.mod', '**/go.sum') }}-static-
             go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('**/go.mod', '**/go.sum') }}-
             go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-
       - name: Install sqlc and vacuum
@@ -416,7 +469,10 @@ jobs:
         with:
           version-file: .tool-versions
           args: --build-tags=integration,e2e
-          skip-save-cache: ${{ env.WARM_CACHES != 'true' }}
+          skip-cache: true # Kept with the Go cache; the action's own saves once a week, from whichever run comes first.
+      - name: Every Go test is in exactly one shard
+        if: needs.changes.outputs.backend == 'true'
+        run: .github/scripts/go-test-shard_test.sh 5
       - name: Module rules (modcheck)
         if: needs.changes.outputs.backend == 'true'
         run: go run ./tools/modcheck apps/backend
@@ -426,18 +482,80 @@ jobs:
         env:
           VACUUM: ${{ needs.changes.outputs.vacuum_version }}
         run: mise exec "vacuum@$VACUUM" -- vacuum lint -r ruleset.yaml --ignore-file ignore.yaml -d ../../apps/backend/modules/*/openapi.yaml
+      - name: Known vulnerabilities in reachable code (govulncheck)
+        if: needs.changes.outputs.vuln == 'true'
+        run: go tool govulncheck ./...
+      # Go marks a cache entry as used at most once an hour, so anything older than this job's longest run plus that hour
+      # belongs to an earlier commit. Without this the cache grows with every merge.
+      - name: Drop Go build results this run did not use
+        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && needs.changes.outputs.backend == 'true' }}
+        env:
+          GO_BUILD_CACHE: ${{ steps.go-paths.outputs.build }}
+        run: |
+          du -sh "$GO_BUILD_CACHE"
+          find "$GO_BUILD_CACHE" -type f -mmin +90 -delete
+          du -sh "$GO_BUILD_CACHE"
+      - name: Save Go modules, builds and lint results on develop
+        if: ${{ !cancelled() && env.WARM_CACHES == 'true' && steps.go-cache.outcome == 'success' && steps.go-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-paths.outputs.build }}
+            ${{ steps.go-paths.outputs.modules }}
+            ~/.cache/golangci-lint
+          key: ${{ steps.go-cache.outputs.cache-primary-key }}
+
+  # Every Go test, split over runners by .github/scripts/go-test-shard.sh.
+  backend-test:
+    name: Backend tests (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Locate Go caches
+        id: go-paths
+        run: |
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+      - name: Restore Go modules, builds and test results
+        id: go-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go-paths.outputs.build }}
+            ${{ steps.go-paths.outputs.modules }}
+          key: go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('**/go.mod', '**/go.sum') }}-test${{ matrix.shard }}-${{ github.sha }}-${{ github.run_id }}
+          restore-keys: |
+            go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('**/go.mod', '**/go.sum') }}-test${{ matrix.shard }}-
+            go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-${{ hashFiles('**/go.mod', '**/go.sum') }}-
+            go-ci-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.tool-versions') }}-
       # Go caches test results per package, so with the develop cache only packages whose inputs changed rerun.
       - name: Unit, property, integration and e2e tests (Postgres via Testcontainers)
-        if: needs.changes.outputs.backend == 'true'
         env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
           STAGE: ${{ needs.changes.outputs.stage }}
         run: |
           flags=()
           if [ "$STAGE" = 3 ]; then flags+=(-count=1); fi
-          go test -race -timeout=20m "${flags[@]}" -tags=integration,e2e ./...
-      - name: Known vulnerabilities in reachable code (govulncheck)
-        if: needs.changes.outputs.vuln == 'true'
-        run: go tool govulncheck ./...
+          .github/scripts/go-test-shard.sh "$SHARD" "$SHARDS" "${flags[@]}"
       # Go marks a cache entry as used at most once an hour, so anything older than this job's longest run plus that hour
       # belongs to an earlier commit. Without this the cache grows with every merge.
       - name: Drop Go build results this run did not use
@@ -535,7 +653,7 @@ jobs:
   # The required check. It passes only when every selected job passed; jobs whose inputs did not change are skipped.
   ci:
     name: ci
-    needs: [changes, quality, web, e2e, backend, image, infra]
+    needs: [changes, quality, web, web-test, e2e, backend, backend-test, image, infra]
     if: ${{ always() && needs.changes.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2

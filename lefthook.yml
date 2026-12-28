@@ -45,19 +45,16 @@ commit-msg:
     - name: commitlint
       run: pnpm exec commitlint --edit {1}
 
-# CI minutes are billed, so the push finds the failures first: the same checks CI runs on what this branch changed,
-# served from the local Nx cache when nothing changed since the last run.
+# What fails fast and often: a stale lockfile, unused code, lint and types of what the branch changed, from the local Nx
+# cache where nothing changed. The tests are not here: CI runs all of them, split over runners, sooner than one laptop
+# does, and a merge waits for it. Run the tests of what you changed while you work, and `pnpm check` before you call it done.
 pre-push:
-  parallel: false
+  parallel: true
   jobs:
-    # The same frozen install CI starts with, so a stale lockfile fails here instead of in a billed run.
+    # The same frozen install CI starts with.
     - name: lockfile
       run: pnpm install --frozen-lockfile --lockfile-only
     - name: knip
       run: pnpm exec knip
-    # The web tests narrow further, to those that import a changed file; the merge into develop runs them all.
-    # One task at a time and four web test workers: more runs a laptop out of memory, and slow tests then time out.
     - name: affected
-      run: >-
-        VITEST_MAX_WORKERS=4 VITEST_CHANGED_FROM="$(git merge-base origin/develop HEAD)"
-        pnpm nx affected -t lint typecheck test --base=origin/develop --head=HEAD --parallel=1
+      run: pnpm nx affected -t lint typecheck --base=origin/develop --head=HEAD --parallel=2
