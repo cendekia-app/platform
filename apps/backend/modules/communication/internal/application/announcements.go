@@ -60,6 +60,8 @@ type Session interface {
 	// Add returns the row an earlier attempt with the same key made, if any.
 	Add(ctx context.Context, a d.Announcement, key string) (d.Announcement, bool, error)
 	Save(ctx context.Context, a d.Announcement) error
+	// Openings counts the guardians who opened an announcement.
+	Openings(ctx context.Context, id value.ID) (int32, error)
 	Record(ctx context.Context, c Change) error
 }
 
@@ -76,6 +78,8 @@ type Service struct {
 type Sheet struct {
 	d.Announcement
 	Editable bool
+	// OpenedBy counts the guardians who opened it. Get fills it for whoever may change a text that families read.
+	OpenedBy *int32
 }
 
 func (s *Service) open(ctx context.Context, permission string) (Caller, d.Reach, error) {
@@ -126,18 +130,27 @@ func (s *Service) Get(ctx context.Context, id value.ID) (Sheet, error) {
 	if err != nil {
 		return Sheet{}, err
 	}
-	var a d.Announcement
-	err = s.Store.Within(ctx, false, func(tx Session) (e error) {
-		a, e = tx.Get(ctx, id, false)
-		return e
+	var out Sheet
+	err = s.Store.Within(ctx, false, func(tx Session) error {
+		a, err := tx.Get(ctx, id, false)
+		if err != nil {
+			return err
+		}
+		if !a.Visible(by.Staff, reach) {
+			return d.ErrNotFound
+		}
+		out = sheet(a, reach)
+		if !out.Editable || a.Status != d.Published || a.Audience == d.Staff {
+			return nil
+		}
+		n, err := tx.Openings(ctx, id)
+		out.OpenedBy = &n
+		return err
 	})
 	if err != nil {
 		return Sheet{}, err
 	}
-	if !a.Visible(by.Staff, reach) {
-		return Sheet{}, d.ErrNotFound
-	}
-	return sheet(a, reach), nil
+	return out, nil
 }
 
 // address checks the text and that the caller may write to the audience.

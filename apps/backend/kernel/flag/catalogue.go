@@ -63,6 +63,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
 		{Key: "billing.subscription_invoices", Module: "billing", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Cendekia bills the foundation for the months its units used"},
 		{Key: "people.cards", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Identity cards for students and staff"},
+		{Key: "communication.family_messages", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Messages between guardians and homeroom teachers"},
 		{Key: "communication.announcements", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Announcements for staff, the school and classes"},
 		{Key: "finance.guardian_fee_web", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Verified guardian fee access"},
 		{Key: "finance.gateway_applied_refunds", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Confirmed full fee refunds"},

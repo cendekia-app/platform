@@ -216,11 +216,12 @@ func admissionFields(fields map[string][]string) {
 	fields["admission.ranking.publish"] = []string{"status", "rows", "offerUntil", "tieBroken", "number", "from", "documentsSeen"}
 }
 
-// communicationFields keeps who an announcement was for; its text stays out of the trail.
+// communicationFields keeps who an announcement was for; and who wrote a message; the text stays out of the trail.
 func communicationFields(fields map[string][]string) {
 	for _, op := range []string{"create", "update", "publish", "withdraw"} {
 		fields["communication.announcement."+op] = []string{"audience", "status"}
 	}
+	fields["communication.message.create"] = []string{"author"}
 }
 
 // gradingFields keeps the counts and states of subjects, scores and reports; names, scores and texts stay redacted.

@@ -7,7 +7,9 @@ import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Select } from "@cendekia/ui/components/select";
 import { type ReactNode, useId } from "react";
 
-import { booleanText, denominationLabel, optionLabel, weekdayLabel } from "../model/policy-text";
+import { weekdayLabel } from "~/lib/weekdays";
+
+import { booleanText, denominationLabel, optionLabel } from "../model/policy-text";
 import type { Policy, PolicyValue } from "../model/settings-repository";
 import { DatesControl } from "./dates-control";
 

@@ -52,6 +52,10 @@ func (f families) Links(ctx context.Context, account value.ID) ([]access.FamilyL
 	return f.in.Links.FamilyLinks(ctx, account)
 }
 
+func (f families) Linked(ctx context.Context, guardians []value.ID) ([]value.ID, error) {
+	return f.in.Links.GuardiansLinked(ctx, guardians)
+}
+
 func (f families) PortalOn(ctx context.Context, unit value.ID) (bool, error) {
 	// A school can withdraw portal access between two requests on the same instance.
 	flags, err := f.in.Flags.EffectiveForUnit(ctx, unit, []flag.Definition{{Key: familyPortal}})
@@ -61,6 +65,14 @@ func (f families) PortalOn(ctx context.Context, unit value.ID) (bool, error) {
 // MaySee is one question: consent holds only while it names the authority version in force on an active link.
 func (f families) MaySee(ctx context.Context, child, guardian value.ID) (bool, error) {
 	return f.in.Consent.HasConsent(ctx, child, guardian, mobileView)
+}
+
+func (f families) ClassOf(ctx context.Context, child value.ID) (value.ID, error) {
+	class, err := f.in.Classes.ClassGroupOf(ctx, child, value.Today(f.in.Clock))
+	if errors.Is(err, roster.ErrNotFound) {
+		return value.ID{}, nil
+	}
+	return class, err
 }
 
 func (f families) Children(ctx context.Context, guardian value.ID) ([]access.FamilyChild, error) {
@@ -87,11 +99,11 @@ func (f families) Children(ctx context.Context, guardian value.ID) ([]access.Fam
 			continue
 		}
 		child := access.FamilyChild{ID: g.Student, Name: g.FullName, UnitID: scope.Unit, UnitName: unit.Name}
-		class, err := f.in.Classes.ClassGroupOf(ctx, g.Student, today)
-		if err != nil && !errors.Is(err, roster.ErrNotFound) {
+		class, err := f.ClassOf(ctx, g.Student)
+		if err != nil {
 			return nil, err
 		}
-		if err == nil {
+		if class != (value.ID{}) {
 			if child.ClassName, err = f.in.Names.ClassName(ctx, class); err != nil {
 				return nil, err
 			}
