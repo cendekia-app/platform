@@ -10,6 +10,7 @@ import { env } from "~/lib/env";
 import { portalHome } from "~/lib/portal-paths";
 
 import { portalTitle } from "../model/wording";
+import { InstallOffer } from "./install-offer";
 
 /**
  * The frame of a guardian or a student: phone first, without the staff rail, scopes or search. Leaving goes through /signed-out, which
@@ -37,6 +38,7 @@ export function PortalFrame({ children }: { children: ReactNode }) {
       </header>
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-4 sm:py-6">
         {children}
+        <InstallOffer show={!!data?.length} />
       </main>
     </div>
   );

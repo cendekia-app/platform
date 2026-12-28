@@ -64,8 +64,10 @@ func (f *files) over(next http.Handler) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Content-Type", "application/zip")
-		w.Header().Set("Content-Disposition", `attachment; filename="`+r.URL.Query().Get("name")+`"`)
+		w.Header().Set("Content-Type", http.DetectContentType(data))
+		if name := r.URL.Query().Get("name"); name != "" {
+			w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+		}
 		_, _ = w.Write(data)
 	})
 }

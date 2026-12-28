@@ -53,7 +53,10 @@ export async function nobodyElse(page: Page, child: string) {
     if (other.name !== child) expect(shown).not.toContain(other.name);
 }
 
-/** Today's register of class 4B, everybody late, unless it exists. */
+/**
+ * Today's register of class 4B, everybody late, unless it exists. The attendance and report card journeys run first:
+ * they confirm the calendar and publish the cards the portal shows.
+ */
 export async function fillRegister(browser: Browser, unit: string) {
   const teacher = await asRole(browser, "homeroom_4b", { width: 1280 });
   const classGroupId = school().classes["4B"]!;
@@ -63,6 +66,7 @@ export async function fillRegister(browser: Browser, unit: string) {
     `/api/v1/attendance/class-groups/${classGroupId}/register-preview?day=${day}`,
     { headers },
   );
+  expect(answer.status(), await answer.text()).toBe(200);
   const { accepted, basis, pupils } = (await answer.json()) as {
     accepted?: object;
     basis: string;

@@ -1192,3 +1192,4 @@ assessment keeps push disabled for the affected unit.
 - 6 December 2026: declared contracts requested by later specs (0003, 0005, 0006, 0007, 0009, 0015).
 
 - 6 December 2026: declared contracts requested by later specs (0022).
+- 2026-12-24: the family portal of 0036 can be installed from the browser as the step before this app (D38). It keeps no data on the device; the offline copy of this spec stays with the app.
