@@ -108,6 +108,7 @@ const areas: Words = {
   communication: m.nav_communication,
   consolidation: m.nav_foundation,
   coop: m.nav_cooperative,
+  course: m.nav_course,
   diniyah: m.nav_academic,
   document: m.nav_documents,
   entitlement: m.nav_modules,
@@ -117,6 +118,7 @@ const areas: Words = {
   grading: m.nav_grades,
   hr: m.nav_human_resources,
   importer: m.nav_import,
+  inclusive: m.nav_inclusive,
   integration: m.nav_integrations,
   learning: m.nav_digital_classroom,
   library: m.nav_library,
@@ -135,6 +137,7 @@ const areas: Words = {
   setting: m.nav_configuration,
   tahfizh: m.nav_tahfizh,
   transport: m.audit_area_transport,
+  vocational: m.nav_vocational,
 };
 const verbs: Words = {
   accept: m.audit_verb_accept,
