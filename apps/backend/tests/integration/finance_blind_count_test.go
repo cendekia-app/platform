@@ -807,7 +807,8 @@ func newBlindCountFixture(t *testing.T) *blindCountFixture {
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, mods...)
 	w := &savingsWorld{
-		t: t, db: d, logs: new(bytes.Buffer), unit: value.NewID(),
+		last: new(lastCall),
+		t:    t, db: d, logs: new(bytes.Buffer), unit: value.NewID(),
 		staff: map[string]value.ID{}, classes: map[string]value.ID{},
 		subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{},
 	}
