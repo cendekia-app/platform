@@ -726,6 +726,31 @@ var classifiedFinanceReads = []blindReadCase{
 		}, allowedStatuses: []int{403},
 	},
 	{
+		opID: "listGatewayPayments", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/gateway-payments", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		// A counter does not see a match of a bill they are counting (TestFeeBlindStatement).
+		opID: "listFeeStatementLines", counterRole: "homeroom_a",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/fee-statement-lines", "", nil
+		}, allowedStatuses: []int{403},
+	},
+	{
+		opID: "getChildBills", counterRole: "treasurer",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/family/bills", "", []string{"X-Child-ID", "00112233-4455-4677-8899-aabbccddeeff"}
+		}, allowedStatuses: []int{404},
+	},
+	{
+		opID: "getCollectionInstruction", counterRole: "treasurer",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/collection-instructions/00112233-4455-4677-8899-aabbccddeeff", "", []string{"X-Child-ID", "00112233-4455-4677-8899-aabbccddeeff"}
+		}, allowedStatuses: []int{404},
+	},
+	{
 		// Only a guardian reads it, about their own child and without uncounted money (TestFamilySavings).
 		opID: "getChildSavings", counterRole: "treasurer",
 		request: func(*blindCountFixture) (string, string, string, []string) {
