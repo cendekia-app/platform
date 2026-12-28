@@ -1,6 +1,73 @@
+import type { Invoice } from "@cendekia/api-client/billing";
 import { formatIsoDate } from "@cendekia/i18n";
 
 import type { BillingRepository, Wallet } from "~/features/billing/model/billing-repository";
+
+const billed = { unitId: "demo", unitName: "SD Bina Bangsa", rate: 2500, multiplierBp: 10_000 };
+const invoices: Invoice[] = [
+  {
+    id: "demo-invoice-2",
+    number: "CDK-2026-0002",
+    fromMonth: "2026-10-01",
+    toMonth: "2026-11-01",
+    issuedOn: "2026-12-10",
+    dueOn: "2099-12-24",
+    state: "partial" as const,
+    total: 1_080_000,
+    paid: 500_000,
+    lines: [
+      { ...billed, month: "2026-10-01", days: 31, studentDays: 6696, amount: 540_000 },
+      { ...billed, month: "2026-11-01", days: 30, studentDays: 6480, amount: 540_000 },
+    ],
+    payments: [{ amount: 500_000, receivedOn: "2026-12-14", bankReference: "TRF-1214" }],
+  },
+  {
+    id: "demo-invoice-1",
+    number: "CDK-2026-0001",
+    fromMonth: "2026-09-01",
+    toMonth: "2026-09-01",
+    issuedOn: "2026-10-02",
+    dueOn: "2026-10-16",
+    state: "paid" as const,
+    total: 1_537_500,
+    paid: 1_537_500,
+    lines: [
+      { ...billed, month: "2026-09-01", days: 30, studentDays: 6450, amount: 537_500 },
+      { kind: "onboarding" as const, amount: 1_000_000 },
+    ],
+    payments: [{ amount: 1_537_500, receivedOn: "2026-10-09", bankReference: "TRF-1009" }],
+  },
+].map(({ lines, payments, ...invoice }) =>
+  Object.assign(invoice, {
+    foundationId: "demo",
+    foundationName: "Yayasan Bina Bangsa",
+    agreementId: "demo",
+    reference: "PKS/2026/001",
+    planName: "Sekolah Mandiri",
+    lines: lines.map((line) => Object.assign({ kind: "usage" as const }, line)),
+    payments: payments.map((payment) =>
+      Object.assign(payment, {
+        id: payment.bankReference,
+        recordedAt: `${payment.receivedOn}T03:00:00Z`,
+      }),
+    ),
+  }),
+);
+
+const tariffs = (effectiveFrom: string): Wallet["tariffs"] => [
+  {
+    feature: "whatsapp",
+    current: {
+      feature: "whatsapp",
+      unitLabel: "message",
+      unitPrice: 250,
+      id: "demo",
+      effectiveFrom,
+    },
+  },
+  { feature: "sms" },
+  { feature: "ai" },
+];
 
 export function demoBilling(): BillingRepository {
   const requests = new Map<string, Wallet["requests"]>();
@@ -46,6 +113,12 @@ export function demoBilling(): BillingRepository {
         ],
       };
     },
+    invoices: async () => invoices,
+    async invoice(_, id) {
+      const found = invoices.find((invoice) => invoice.id === id);
+      if (!found) throw new Error();
+      return found;
+    },
     async wallet(unit, month) {
       return {
         balance: {
@@ -60,20 +133,7 @@ export function demoBilling(): BillingRepository {
           month,
           services: [{ feature: "whatsapp", quantity: 100, amount: 25000, units: [] }],
         },
-        tariffs: [
-          {
-            feature: "whatsapp",
-            current: {
-              feature: "whatsapp",
-              unitLabel: "message",
-              unitPrice: 250,
-              id: "demo",
-              effectiveFrom: startsOn,
-            },
-          },
-          { feature: "sms" },
-          { feature: "ai" },
-        ],
+        tariffs: tariffs(startsOn),
         requests: requests.get(unit) ?? [],
       };
     },

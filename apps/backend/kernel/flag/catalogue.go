@@ -61,6 +61,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "exam.paper_exams", Module: "exam", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Question bank and exams on paper"},
 		{Key: "learning.class_work", Module: "learning", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Lesson plans, materials and assignments"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
+		{Key: "billing.subscription_invoices", Module: "billing", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Cendekia bills the foundation for the months its units used"},
 		{Key: "people.cards", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Identity cards for students and staff"},
 		{Key: "communication.announcements", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Announcements for staff, the school and classes"},
 		{Key: "finance.guardian_fee_web", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Verified guardian fee access"},

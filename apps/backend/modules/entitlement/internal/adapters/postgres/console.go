@@ -1083,3 +1083,28 @@ func (s *ConsoleStore) ListFlagChanges(ctx context.Context, f flag.ChangeFilter,
 	})
 	return out, next, err
 }
+
+// Coverage reads an agreement with the periods its units may use modules.
+func (s *ConsoleStore) Coverage(ctx context.Context, agreement value.ID) (domain.Coverage, error) {
+	if err := s.require(); err != nil {
+		return domain.Coverage{}, err
+	}
+	var out domain.Coverage
+	err := db.InConsoleTx(ctx, s.Console.Pool, func(tx pgx.Tx) error {
+		a, err := scanAgreement(tx.QueryRow(ctx, `SELECT `+agreementCols+` FROM entitlement.agreement WHERE id = $1`, agreement))
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT `+activationCols+` FROM entitlement.activation WHERE agreement_id = $1`, agreement)
+		if err != nil {
+			return fmt.Errorf("read activations: %w", err)
+		}
+		activations, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.Activation, error) { return scanActivation(row) })
+		if err != nil {
+			return fmt.Errorf("read activations: %w", err)
+		}
+		out = domain.CoverageOf(a, activations)
+		return nil
+	})
+	return out, err
+}
