@@ -40,7 +40,7 @@ func TestPeopleActiveStudentsInFoundation(t *testing.T) {
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = a.Stop(context.WithoutCancel(ctx)) })
+	t.Cleanup(func() { _, a = a.Stop(context.WithoutCancel(ctx)), nil })
 
 	scope := tenancy.With(ctx, tenancy.Scope{Unit: u1, Foundation: f, Write: false})
 	got, err := svc.ActiveStudentsInFoundation(scope, f)
@@ -83,7 +83,7 @@ func TestPeopleEmailBouncedRelayConsumer(t *testing.T) {
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = a.Stop(context.WithoutCancel(ctx)) })
+	t.Cleanup(func() { _, a = a.Stop(context.WithoutCancel(ctx)), nil })
 
 	now := time.Date(2027, 1, 10, 3, 0, 0, 0, time.UTC)
 	ev, err := event.New(notify.EmailBounced, u, now, notify.EmailBouncedV1{

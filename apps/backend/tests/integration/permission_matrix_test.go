@@ -202,11 +202,12 @@ func signedInHandlerWithLog(t *testing.T, appURL string, log *slog.Logger, modul
 	cfg := testConfig(appURL)
 	cfg.ClerkSecretKey = "not-a-real-key"
 	var h http.Handler
-	a := fx.New(app.Kernel(t.Context(), cfg, log), testAuth, fx.Options(modules...), app.Handler(&h))
+	a := fx.New(app.Kernel(t.Context(), cfg, log), app.OnFirstUse, testAuth, fx.Options(modules...), app.Handler(&h))
 	if err := a.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = a.Stop(context.WithoutCancel(t.Context())) })
+	// nil: the testing package holds finished cleanups, and so the whole application, until the last parallel test ends.
+	t.Cleanup(func() { _, a = a.Stop(context.WithoutCancel(t.Context())), nil })
 	return h
 }
 

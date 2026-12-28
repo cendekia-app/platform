@@ -70,7 +70,7 @@ func TestPrivacyNoticeAndDecision(t *testing.T) {
 	})
 	now := time.Date(2027, 3, 1, 5, 0, 0, 0, time.UTC)
 	clock := &value.FixedClock{T: now}
-	kernel := fx.New(app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, fx.Provide(func() people.Service { return authority }, func() document.UploadClaimer { return forms }), app.Handler(&h), fx.Populate(&svc), fx.Supply(fx.Annotated{Group: "api_middleware", Target: middleware}), fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
+	kernel := fx.New(app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, fx.Provide(func() people.Service { return authority }, func() document.UploadClaimer { return forms }), app.OnFirstUse, app.Handler(&h), fx.Populate(&svc), fx.Supply(fx.Annotated{Group: "api_middleware", Target: middleware}), fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
 	if err := kernel.Start(ctx); err != nil {
 		t.Fatal(err)
 	}

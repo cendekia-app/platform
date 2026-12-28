@@ -33,7 +33,7 @@ func TestUnitEntitlements(t *testing.T) {
 		if err := a.Start(ctx); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _ = a.Stop(context.WithoutCancel(ctx)) })
+		t.Cleanup(func() { _, a = a.Stop(context.WithoutCancel(ctx)), nil })
 	}
 	var seed entitlement.Seeder
 	var svc entitlement.Service
@@ -130,7 +130,7 @@ VALUES($1,$2,$3,'core','2026-12-15','2027-06-30','test'),($4,$2,$3,'finance','20
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = a.Stop(context.WithoutCancel(ctx)) })
+	t.Cleanup(func() { _, a = a.Stop(context.WithoutCancel(ctx)), nil })
 	call := func(path, key string, want int) string {
 		t.Helper()
 		method, body := "GET", ""

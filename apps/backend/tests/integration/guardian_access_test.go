@@ -133,11 +133,11 @@ func (w *familyWorld) openDoor() {
 	a := fx.New(append(mods, app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), modules.BindRelations,
 		fx.Replace(fx.Annotate(w.clock, fx.As(new(value.Clock)))),
 		fx.Provide(func() auth.IdentityProvider { return w.idp }, func() auth.SessionKeys { return w.idp.keys }),
-		app.Handler(&w.door), fx.Populate(&w.families))...)
+		app.OnFirstUse, app.Handler(&w.door), fx.Populate(&w.families))...)
 	if err := a.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = a.Stop(context.WithoutCancel(t.Context())) })
+	t.Cleanup(func() { _, a = a.Stop(context.WithoutCancel(t.Context())), nil })
 }
 
 // guardian registers a guardian of child through the operations, up to a set PIN, verified authority and consent.
