@@ -53,13 +53,15 @@ func (h *Savings) registerGatewayEvents(api huma.API) {
 	}
 	components.SecuritySchemes["collectionSignature"] = &huma.SecurityScheme{Type: "apiKey", In: "header", Name: "Webhook-Signature", Description: "Provider signature over the unchanged event bytes."}
 	const perm = "finance.gateway_event.receive"
+	event := &huma.RequestBody{Description: "The signed event, at most 8 KiB.", Required: true}
 	huma.Register(api, huma.Operation{
 		OperationID: "receiveCollectionWebhook", Method: "POST", Path: "/gateway-webhooks/{collectionBindingId}", Summary: "Terima laporan pembayaran", Tags: []string{"finance"},
 		Security: []map[string][]string{{"collectionSignature": {}}}, DefaultStatus: 204, MaxBodyBytes: 8192,
 		Description: "Verify a signed event before entering the merchant's unit. Respond only after commit. Problems: invalid-signature.",
 		Extensions:  map[string]any{"x-scope": "provider", "x-permission": perm}, Metadata: map[string]any{app.Public: true, "permission": perm},
-		SkipValidateBody: true, RequestBody: &huma.RequestBody{Description: "The signed event, at most 8 KiB.", Required: true, Content: map[string]*huma.MediaType{"application/json": {Schema: &huma.Schema{Type: "string", Format: "binary", MaxLength: new(8192)}}}}, Errors: []int{400, 401, 413, 422, 429, 501, 503},
+		SkipValidateBody: true, RequestBody: event, Errors: []int{400, 401, 413, 422, 429, 501, 503},
 	}, h.receiveCollectionWebhook)
+	event.Content["application/json"].Schema.MaxLength = new(8192) // Huma documents a raw body without a limit.
 }
 
 func (h *Savings) receiveCollectionWebhook(ctx context.Context, in *gatewayEventInput) (*struct{}, error) {
