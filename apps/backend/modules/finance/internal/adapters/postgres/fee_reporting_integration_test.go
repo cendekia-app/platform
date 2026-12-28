@@ -155,3 +155,39 @@ type reminderEntitlement struct {
 }
 
 func (r *reminderEntitlement) Check(context.Context, string, bool) error { return r.err }
+
+// Only an unpaid bill grows old: a paid one and a gift do not, and the guardian reads the same (0019 AC-016 and AC-017).
+func TestFeeOverdueForTheSchoolAndTheGuardian(t *testing.T) {
+	t.Parallel()
+	f := newFees(t)
+	f.repo.Desk = testCounter{}
+	basis := f.repo.Basis.(feeBasis)
+	basis.rule.AcceptVoluntary = true
+	f.repo.Basis = basis
+	december := f.bill(t).InvoiceIDs[0]
+	november := f.novemberBill(t, f.student)
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(november, 150_003), nil, nil)
+	f.call(t, f.maker, "recordFeeContribution", value.ID{}, 0, a.FeeContributionCreate{Channel: "cash", Amount: 20_000, ReceivedOn: "2026-12-10"}, nil, nil)
+	later := f.on(17)
+	c := later.maker
+	c.Read = true
+	var aging a.FeeAging
+	later.call(t, c, "getFeeAging", value.ID{}, 0, a.FeeAgingQuery{AsOf: "2026-12-17"}, &aging, nil)
+	for _, b := range aging.Buckets {
+		if b.Bucket == "days_1_30" && (b.InvoiceCount != 1 || b.Amount != 150_003) || b.Bucket != "days_1_30" && b.Amount != 0 {
+			t.Errorf("%s holds %d bills of %d", b.Bucket, b.InvoiceCount, b.Amount)
+		}
+	}
+	parent := value.NewID()
+	later.repo.Links = verifiedFamily{parent: {f.student: "Murid Uji"}}
+	raw, e := later.repo.ExecuteFee(later.ctx, a.FeeCommand{Operation: "listGuardianFeeInvoices", Permission: "finance.guardian_fee_invoice.read", Subject: parent, Read: true, Input: a.GuardianFeeQuery{Limit: 20}})
+	var list a.GuardianInvoicePage
+	if e != nil || json.Unmarshal(raw, &list) != nil || len(list.Items) != 2 {
+		t.Fatalf("the guardian reads %d bills: %v", len(list.Items), e)
+	}
+	for _, i := range list.Items {
+		if late := i.ID == december; i.ReminderDue != late || late && i.OverdueDays != 2 || !late && i.Status != "paid" {
+			t.Errorf("%s: %s, %d days late, reminder %v", i.Occurrence, i.Status, i.OverdueDays, i.ReminderDue)
+		}
+	}
+}

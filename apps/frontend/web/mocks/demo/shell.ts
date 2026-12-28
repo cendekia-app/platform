@@ -56,6 +56,7 @@ const ownView = (id: string) => id.startsWith("family-") || id.startsWith("stude
 /** What the superadmin may do inside one unit beyond the actions of its pages. */
 const unitActions = [
   "document.upload.create",
+  "setting.numbering.update",
   "setting.policy.propose",
   "setting.policy.approve",
   "people.staff.list",

@@ -42,6 +42,12 @@ type (
 	}
 )
 
+// SameAs reports whether a repeated request records the same visit.
+func (v Visit) SameAs(o Visit) bool {
+	return v.At.Equal(o.At) && v.Complaint == o.Complaint && v.Care == o.Care && v.Medicine == o.Medicine && v.Outcome == o.Outcome &&
+		same(v.RestUntil, o.RestUntil) && v.Facility == o.Facility
+}
+
 // Clean trims the texts and keeps only what belongs to the outcome.
 func (v Visit) Clean(now time.Time) (Visit, error) {
 	v.Complaint, v.Care, v.Medicine, v.Facility = strings.TrimSpace(v.Complaint), strings.TrimSpace(v.Care), strings.TrimSpace(v.Medicine), strings.TrimSpace(v.Facility)

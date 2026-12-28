@@ -91,9 +91,7 @@ function ReconciliationView({
                 ? m.reconciliation_balanced()
                 : m.reconciliation_mismatch({ amount: formatRupiah(Math.abs(totals.difference)) })}
             </div>
-            <div className="text-sm opacity-80">
-              {m.reconciliation_basis({ date: snapshot.asOf })}
-            </div>
+            <div className="text-sm">{m.reconciliation_basis({ date: snapshot.asOf })}</div>
           </div>
         </output>
       </Block>

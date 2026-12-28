@@ -186,7 +186,7 @@ func (s *Service) RecordVisit(ctx context.Context, v d.Visit, key string) (d.Vis
 		if err != nil {
 			return err
 		}
-		if before.Complaint != v.Complaint || before.Care != v.Care || before.Outcome != v.Outcome || !before.At.Equal(v.At) {
+		if !before.SameAs(v) {
 			return d.ErrKeyReused
 		}
 		v, replay = before, true

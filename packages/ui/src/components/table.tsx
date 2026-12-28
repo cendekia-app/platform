@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { scrollStop } from "../lib/scroll-stop";
 import { cn } from "../lib/utils";
 
 export type Column = { key?: string; label: ReactNode; align?: "right"; className?: string };
@@ -20,7 +21,10 @@ export function Table({
   caption?: string;
 }) {
   return (
-    <div className="overflow-x-auto px-1.5 pb-1.5">
+    <div
+      ref={scrollStop}
+      className="overflow-x-auto px-1.5 pb-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
       <table className={cn("w-full border-separate border-spacing-0 text-sm", minWidth)}>
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead>

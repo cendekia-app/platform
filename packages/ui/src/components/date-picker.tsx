@@ -61,7 +61,7 @@ export function DatePicker({
   const trigger = useRef<HTMLButtonElement>(null);
   const readBack = useId();
   const control = useFieldControl({
-    "aria-describedby": value ? readBack : undefined,
+    "aria-describedby": value && !label ? readBack : undefined,
     "aria-invalid": invalid || undefined,
   });
   return (
@@ -74,7 +74,7 @@ export function DatePicker({
             ref={trigger}
             type="button"
             {...control}
-            aria-label={label}
+            aria-label={label && [label, value ? longDate(value) : placeholder].join(": ")}
             aria-haspopup="dialog"
             disabled={disabled}
             className="flex h-full min-w-0 flex-1 items-center gap-2 px-3 text-left outline-none disabled:cursor-not-allowed"
