@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -30,7 +31,7 @@ func TestAccountScopes(t *testing.T) {
 	if err := a.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = a.Stop(t.Context()) })
+	t.Cleanup(func() { _, a = a.Stop(context.WithoutCancel(t.Context())), nil })
 	account, foundation := value.NewID(), value.NewID()
 	ctx := tenancy.WithSubject(t.Context(), account.String())
 	units := []value.ID{value.NewID(), value.NewID(), value.NewID()}

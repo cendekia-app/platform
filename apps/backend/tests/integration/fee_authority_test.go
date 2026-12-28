@@ -58,7 +58,7 @@ func TestFeeAuthority(t *testing.T) {
 			next.ServeHTTP(w, r.WithContext(tenancy.WithConsoleIdentity(tenancy.WithSubject(r.Context(), r.Header.Get("X-Test-As")))))
 		})
 	})
-	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, app.Handler(&h), fx.Populate(&rules),
+	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, app.OnFirstUse, app.Handler(&h), fx.Populate(&rules),
 		fx.Supply(fx.Annotated{Group: "api_middleware", Target: auth}),
 		fx.Replace(fx.Annotate(&clock, fx.As(new(value.Clock)))))
 	if err := a.Start(ctx); err != nil {

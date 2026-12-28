@@ -58,7 +58,7 @@ func TestAuthoritativeAccess(t *testing.T) {
 	var h http.Handler
 	var svc access.Service
 	var bus event.Bus
-	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, testAuth, app.Handler(&h), fx.Populate(&svc, &bus),
+	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, testAuth, app.OnFirstUse, app.Handler(&h), fx.Populate(&svc, &bus),
 		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
