@@ -92,7 +92,7 @@ func newEntitlementFixture(t *testing.T, today time.Time) *entitlementFixture {
 	a := fx.New(fx.NopLogger,
 		app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)),
 		modules.All,
-		app.Handler(&h),
+		app.OnFirstUse, app.Handler(&h),
 		fx.Populate(&svc),
 		fx.Supply(fx.Annotated{Group: "api_middleware", Target: authMW}),
 		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))),
@@ -100,7 +100,7 @@ func newEntitlementFixture(t *testing.T, today time.Time) *entitlementFixture {
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = a.Stop(context.WithoutCancel(ctx)) })
+	t.Cleanup(func() { _, a = a.Stop(context.WithoutCancel(ctx)), nil })
 	return &entitlementFixture{t: t, ctx: ctx, d: d, f: f, u1: u1, u2: u2, actor: actor, clock: clock, handler: h, entService: svc}
 }
 

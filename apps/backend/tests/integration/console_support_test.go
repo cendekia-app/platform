@@ -50,7 +50,7 @@ func TestConsoleSupport(t *testing.T) {
 			next.ServeHTTP(w, r.WithContext(c))
 		})
 	})
-	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, app.Handler(&h),
+	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, app.OnFirstUse, app.Handler(&h),
 		fx.Supply(fx.Annotated{Group: "api_middleware", Target: auth}),
 		fx.Replace(fx.Annotate(&value.FixedClock{T: time.Date(2027, 1, 4, 3, 0, 0, 0, time.UTC)}, fx.As(new(value.Clock)))))
 	if err := a.Start(ctx); err != nil {

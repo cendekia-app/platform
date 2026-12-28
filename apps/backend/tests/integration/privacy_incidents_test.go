@@ -68,7 +68,7 @@ func TestPrivacyIncidents(t *testing.T) {
 	})
 	now := time.Date(2027, 1, 4, 3, 0, 0, 0, time.UTC)
 	clock := &value.FixedClock{T: now}
-	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, privacy.Module, app.Handler(&h), fx.Populate(&svc),
+	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, privacy.Module, app.OnFirstUse, app.Handler(&h), fx.Populate(&svc),
 		fx.Supply(fx.Annotated{Group: "api_middleware", Target: auth}),
 		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
 	if err := a.Start(ctx); err != nil {

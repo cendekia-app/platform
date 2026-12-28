@@ -61,7 +61,7 @@ VALUES($1,$2,$3,'core','2026-12-15','2027-06-30','test')`, value.NewID(), ag, u)
 	cfg.ClerkSecretKey = "sk_test_synthetic"
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
 	var h http.Handler
-	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), modules.All, testAuth, app.Handler(&h), fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
+	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), modules.All, testAuth, app.OnFirstUse, app.Handler(&h), fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
