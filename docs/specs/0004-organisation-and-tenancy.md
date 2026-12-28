@@ -713,6 +713,10 @@ components:
 
 ### Module contracts
 
+The worker uses `RelayDirectory.FoundationPeers(context.Context) ([]value.ID, error)` to route last-operator refusal notices
+(0015). It returns only sibling unit IDs in the current unit’s stored foundation, in ID order. The relay login alone may
+execute the lookup. Ordinary staff continue to use `UnitsOfFoundation` under their readable unit scope.
+
 `org/contract.go` (shared names kept; the rest are additions):
 
 ```go

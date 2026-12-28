@@ -41,3 +41,4 @@ Never put secrets, real personal data, or customer names in a runbook; refer to 
 | [Restore from backup](restore-from-backup.md)                   | Check a missed backup and recover to an isolated database        | Not yet     |
 | [Run the monthly restore drill](restore-drill.md)               | Verify the recovery time and investigate failed steps            | Not yet     |
 | [Pay out savings](pay-out-savings.md)                           | Run a payout day and find a pupil who is missing from it         | Not yet     |
+| [Erase a notification address](erase-notification-address.md)   | Remove delivery and suppression records for an approved request  | Not yet     |
