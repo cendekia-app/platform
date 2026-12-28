@@ -619,6 +619,8 @@ components:
           description: Visitors read a version of it.
           type: boolean
         pageId:
+          format: uuid
+          maxLength: 36
           type: string
         place:
           description: Lower ones come first.
@@ -682,6 +684,8 @@ components:
       additionalProperties: false
       properties:
         pageId:
+          format: uuid
+          maxLength: 36
           type: string
         state:
           description: live shows the draft to visitors, draft takes it down, removed deletes it.

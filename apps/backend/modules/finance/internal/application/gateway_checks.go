@@ -13,7 +13,7 @@ type GatewayReconciliationQuery struct {
 
 type GatewayReconciliationPage struct {
 	Items      []GatewayReconciliation `json:"items" maxItems:"100" nullable:"false"`
-	NextCursor *string                 `json:"nextCursor,omitempty" maxLength:"36" nullable:"false"`
+	NextCursor *string                 `json:"nextCursor,omitempty" maxLength:"36" nullable:"false" format:"uuid"`
 }
 
 type GatewayIssue struct {
@@ -36,6 +36,6 @@ type GatewayReconciliation struct {
 	Cost       value.Rupiah   `json:"cost" format:"int64" minimum:"0" maximum:"9007199254740991"`
 	Withheld   value.Rupiah   `json:"withheld" format:"int64" minimum:"0" maximum:"9007199254740991"`
 	Bank       value.Rupiah   `json:"bank" format:"int64" minimum:"0" maximum:"9007199254740991"`
-	IssueCount int32          `json:"issueCount" minimum:"0"`
+	IssueCount int32          `json:"issueCount" minimum:"0" maximum:"2147483647"`
 	Issues     []GatewayIssue `json:"issues" maxItems:"100" nullable:"false"`
 }
