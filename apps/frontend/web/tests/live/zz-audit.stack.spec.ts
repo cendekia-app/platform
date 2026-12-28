@@ -65,6 +65,6 @@ for (const width of [360, 1280]) {
 }
 
 async function choose(page: Page, label: string, option: string) {
-  await page.getByRole("button", { name: label, exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^${label}: `) }).click();
   await page.getByRole("option", { name: option, exact: true }).click();
 }
