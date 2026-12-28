@@ -38,11 +38,13 @@ stall what it is owed. The money stays with the school: Cendekia only keeps the 
   [always visible](https://changelog.shopify.com/posts/shopify-pos-split-screen-home-layout-for-tablet) beside the search to
   save scrolling. On a phone the goods fill the screen and the order opens from a button that shows the sum. Microsoft
   switches to its [compact layout](https://learn.microsoft.com/en-us/dynamics365/commerce/pos-screen-layouts) below 1024 by 768.
-- Law: [PBI 23/6/PBI/2021](https://perpajakan.ddtc.co.id/id/sumber-hukum/peraturan-pusat/peraturan-bank-indonesia-236pbi2021)
-  article 158 calls electronic money closed loop when it only pays goods and services of the party that issued it. Article
-  162 frees a closed loop below Rp1.000.000.000 in total from a licence, counts every closed loop of the same party
-  together, and still asks for risk management and consumer protection. Whether a school's record of pocket money is
-  electronic money at all is a question for a lawyer (open question 1). The rules below stay inside the exemption either way.
+- Bank Indonesia's [PBI 10/2025](https://www.bi.go.id/id/publikasi/peraturan/pages/pbi_102025.aspx) took effect on
+  31 March 2026. For electronic money, [PADG 32/2025, article 19](https://www.bi.go.id/id/publikasi/peraturan/Documents/PADG-322025-Rev.pdf#page=9)
+  sets separate limits on the balance and on incoming transactions in a month. For unregistered users the amounts
+  are Rp2.000.000 and Rp20.000.000 respectively. For registered users they are Rp20.000.000 and Rp40.000.000.
+  Article 21 requires a PJP licence at Rp1.000.000.000 in float across all closed loops of one issuer. It also covers
+  risk management, consumer protection and Bank Indonesia's power to inspect and request information below that threshold.
+  BR-003 alone cannot establish an exemption. Counsel must assess the arrangement and identify the issuer before use.
 - Assumption: a school keeps pocket money apart from savings (0001), in other hands and with other rules. If wrong: the
   balance moves to `finance`, and the stalls stay.
 - Assumption: one bank account of the school receives pocket money. If wrong: each account gets a pot of its own.
@@ -115,7 +117,7 @@ stall what it is owed. The money stays with the school: Cendekia only keeps the 
   changed or removed.
 - BR-002: Money given out as pocket money and purchases count for the limit of the day in Asia/Jakarta. Items for learning,
   other needs and money returned do not.
-- BR-003: A balance is at most Rp10.000.000, the ceiling of PBI 23/2021 for a registered holder. All pocket money of a unit
+- BR-003: The product limits a pupil's balance to Rp10.000.000. All pocket money of a unit
   stays below Rp1.000.000.000. A deposit that would pass either is refused. A return or a correction is not, because it puts
   back money the pupil already had. A foundation with several units adds them up itself.
 - BR-004: Nobody approves a correction they asked for. A correction that the balance no longer covers is refused. A purchase
@@ -255,7 +257,7 @@ gets the child's balance, movements and limit through functions that answer for 
 
 ## Open Questions
 
-1. Is a school's record of pocket money electronic money under PBI 23/2021, and may a stall run by an outside seller or by a
+1. Is a school's record of pocket money electronic money under the current rules, and may a stall run by an outside seller or by a
    cooperative with its own legal entity take it? Until a lawyer answers, `canteen.outside_stalls` stays off.
 2. Does the school keep a share of what a stall sells? Today a stall is paid in full, and the school writes its rent or
    share in its own accounts.
