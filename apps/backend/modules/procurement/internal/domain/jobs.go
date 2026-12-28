@@ -53,5 +53,5 @@ type RepairJob struct {
 	PurchaseID *value.ID         `json:"purchaseId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
 	Reporter   ProcurementStaff  `json:"reporter"`
 	Assignment *RepairAssignment `json:"assignment,omitempty" nullable:"false"`
-	Worker     string            `json:"worker,omitempty" maxLength:"180"`
+	Worker     string            `json:"worker,omitempty" maxLength:"180" pattern:"^[^\\x00-\\x1f]*$"`
 }
