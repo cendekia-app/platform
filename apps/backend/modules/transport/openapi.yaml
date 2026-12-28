@@ -109,6 +109,7 @@ components:
           type: string
         label:
           maxLength: 80
+          pattern: ^[^\x00-\x1f]*$
           type: string
         pupils:
           items:

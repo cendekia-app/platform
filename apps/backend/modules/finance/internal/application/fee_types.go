@@ -562,44 +562,44 @@ type FeeMonthlySummary struct {
 
 type FeePlanPage struct {
 	Items      []FeePlan `json:"items" minItems:"0" maxItems:"200"`
-	NextCursor *string   `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
+	NextCursor *string   `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$" format:"uuid"`
 }
 
 type FeeReliefPage struct {
 	Items      []FeeRelief `json:"items" minItems:"0" maxItems:"200"`
-	NextCursor *string     `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
+	NextCursor *string     `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$" format:"uuid"`
 }
 
 type FeeOpeningBatchPage struct {
 	Items      []FeeOpeningBatch `json:"items" minItems:"0" maxItems:"200"`
-	NextCursor *string           `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
+	NextCursor *string           `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$" format:"uuid"`
 }
 
 type FeeInvoicePage struct {
 	CountPending bool         `json:"countPending,omitempty" doc:"Some records are hidden until another desk’s cash has been counted."`
 	Items        []FeeInvoice `json:"items" minItems:"0" maxItems:"200"`
-	NextCursor   *string      `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
+	NextCursor   *string      `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$" format:"uuid"`
 }
 
 type FeePaymentPage struct {
 	CountPending bool         `json:"countPending,omitempty" doc:"Some records are hidden until another desk’s cash has been counted."`
 	Items        []FeePayment `json:"items" minItems:"0" maxItems:"200"`
-	NextCursor   *string      `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
+	NextCursor   *string      `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$" format:"uuid"`
 }
 
 type FeeCorrectionPage struct {
 	CountPending bool            `json:"countPending,omitempty" doc:"Some records are hidden until another desk’s cash has been counted."`
 	Items        []FeeCorrection `json:"items" minItems:"0" maxItems:"200"`
-	NextCursor   *string         `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
+	NextCursor   *string         `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$" format:"uuid"`
 }
 
 type FeeReceiptPage struct {
 	CountPending bool         `json:"countPending,omitempty" doc:"Some records are hidden until another desk’s cash has been counted."`
 	Items        []FeeReceipt `json:"items" minItems:"0" maxItems:"200"`
-	NextCursor   *string      `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
+	NextCursor   *string      `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$" format:"uuid"`
 }
 
 type GuardianInvoicePage struct {
 	Items      []GuardianFeeInvoice `json:"items" minItems:"0" maxItems:"200"`
-	NextCursor *string              `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$"`
+	NextCursor *string              `json:"nextCursor,omitempty" nullable:"false" minLength:"16" maxLength:"512" pattern:"^[A-Za-z0-9_.-]+$" format:"uuid"`
 }

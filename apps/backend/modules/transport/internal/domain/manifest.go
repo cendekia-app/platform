@@ -81,7 +81,7 @@ type ShuttleList struct {
 
 type RiderGroup struct {
 	ShuttleSaved
-	Label  string          `json:"label" maxLength:"80"`
+	Label  string          `json:"label" maxLength:"80" pattern:"^[^\\x00-\\x1f]*$"`
 	Pupils []ShuttlePerson `json:"pupils" nullable:"false" maxItems:"100"`
 }
 
