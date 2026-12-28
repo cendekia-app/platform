@@ -21,10 +21,16 @@ func TestEveryOwnCellHasARelation(t *testing.T) {
 	t.Parallel()
 	for _, r := range domain.LoginRoles() {
 		for _, g := range domain.Permissions(r) {
-			if g.Release != "" || g.Cell(r) != domain.CellOwn {
+			if g.Cell(r) != domain.CellOwn {
 				continue
 			}
 			rel := domain.RelationOf(r, g.Permission)
+			if g.Note == "class" && rel != domain.RelationClass {
+				t.Errorf("%s as %s: noted as limited to the class, but relation %s", g.Permission, r, rel)
+			}
+			if g.Release != "" {
+				continue
+			}
 			if got, want := rel == domain.RelationNone, ownerChecked[g.Permission]; got != want {
 				t.Errorf("%s as %s: relation %s, owner checked %v", g.Permission, r, rel, want)
 			}

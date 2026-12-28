@@ -1,4 +1,4 @@
-import type { Halaqah } from "@cendekia/api-client/tahfizh";
+import type { Halaqah, Halaqahs } from "@cendekia/api-client/tahfizh";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -6,7 +6,7 @@ import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { DataList, type DataColumn } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
-import { PlusIcon, UsersThreeIcon } from "@phosphor-icons/react";
+import { BooksIcon, PlusIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { ListState } from "~/components/directory/directory-card";
 import { PickUnit } from "~/components/states/pick-unit";
 
 import { keys, tahfizhApi } from "../hooks/tahfizh-api";
+import { BooksDialog } from "./books-dialog";
 import { CircleSheet } from "./circle-sheet";
 
 /** Where the office makes circles: a name, a teacher, and pupils from any class (0061 FR-001). */
@@ -35,7 +36,7 @@ const columns: DataColumn[] = [
 
 function Circles({ unit, canWrite }: { unit: string; canWrite: boolean }) {
   const client = useQueryClient();
-  const [asked, ask] = useState<"new" | Halaqah>();
+  const [asked, ask] = useState<"new" | "books" | Halaqah>();
   const query = useQuery({
     queryKey: keys.halaqahs(unit),
     queryFn: () => tahfizhApi.halaqahs(unit),
@@ -47,9 +48,27 @@ function Circles({ unit, canWrite }: { unit: string; canWrite: boolean }) {
       {m.hlq_new()}
     </Button>
   );
+  const settle = (text: string) => {
+    void client.invalidateQueries({ queryKey: ["tahfizh", unit] });
+    toast.success(text);
+    ask(undefined);
+  };
   return (
     <Page className="wrap-anywhere">
-      <PageHeader title={m.nav_halaqah()} actions={circles.length > 0 && add} />
+      <PageHeader
+        title={m.nav_halaqah()}
+        actions={
+          canWrite && (
+            <>
+              <Button className="pointer-coarse:min-h-11" onClick={() => ask("books")}>
+                <BooksIcon aria-hidden />
+                {m.thf_books()}
+              </Button>
+              {circles.length > 0 && add}
+            </>
+          )
+        }
+      />
       <Block>
         <Card>
           <CardHeader icon={<UsersThreeIcon />} title={m.nav_halaqah()} />
@@ -89,19 +108,48 @@ function Circles({ unit, canWrite }: { unit: string; canWrite: boolean }) {
         </Card>
       </Block>
       {asked && query.data && (
-        <CircleSheet
-          unit={unit}
-          circle={asked === "new" ? undefined : asked}
-          others={circles.filter((circle) => circle !== asked)}
-          today={query.data.today}
-          onSaved={(text) => {
-            void client.invalidateQueries({ queryKey: ["tahfizh", unit] });
-            toast.success(text);
-            ask(undefined);
-          }}
+        <Asked
+          {...{ unit, asked, circles }}
+          data={query.data}
+          onSaved={settle}
           onClose={() => ask(undefined)}
         />
       )}
     </Page>
+  );
+}
+
+/** The form over the list: the reading books of the school, or a circle. */
+function Asked({
+  unit,
+  asked,
+  circles,
+  data,
+  onSaved,
+  onClose,
+}: {
+  unit: string;
+  asked: "new" | "books" | Halaqah;
+  circles: readonly Halaqah[];
+  data: Halaqahs;
+  onSaved: (text: string) => void;
+  onClose: () => void;
+}) {
+  return asked === "books" ? (
+    <BooksDialog
+      unit={unit}
+      books={data.books}
+      onSaved={() => onSaved(m.thf_books_saved())}
+      onClose={onClose}
+    />
+  ) : (
+    <CircleSheet
+      unit={unit}
+      circle={asked === "new" ? undefined : asked}
+      others={circles.filter((circle) => circle !== asked)}
+      today={data.today}
+      onSaved={onSaved}
+      onClose={onClose}
+    />
   );
 }

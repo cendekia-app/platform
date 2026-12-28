@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
@@ -119,18 +120,28 @@ type unitFacts struct {
 
 // Caller returns the signed-in staff member once the unit uses admission.
 func (s unitFacts) Caller(ctx context.Context) (domain.Person, error) {
-	var by domain.Person
 	scope, ok := tenancy.From(ctx)
 	if !ok || s.Flags == nil {
-		return by, domain.ErrOff
+		return domain.Person{}, domain.ErrOff
 	}
 	on, err := s.Flags.Enabled(ctx, officeFlag, scope.Unit, false)
 	if err != nil {
-		return by, fmt.Errorf("read admission flag: %w", err)
+		return domain.Person{}, fmt.Errorf("read admission flag: %w", err)
 	}
 	if !on {
-		return by, domain.ErrOff
+		return domain.Person{}, domain.ErrOff
 	}
+	return s.Staff(ctx)
+}
+
+// Staff returns the signed-in staff member, whether or not the unit runs an intake of its own.
+func (s unitFacts) Staff(ctx context.Context) (domain.Person, error) {
+	var by domain.Person
+	scope, ok := tenancy.From(ctx)
+	if !ok {
+		return by, domain.ErrNoStaff
+	}
+	var err error
 	if s.Access == nil || s.People == nil || s.Years == nil {
 		return by, domain.ErrUnavailable
 	}
@@ -177,6 +188,37 @@ func (s unitFacts) Central(ctx context.Context, unit value.ID) error {
 	return nil
 }
 
+// Biodata is the catalogue of people.
+func (unitFacts) Biodata() []form.Part { return people.BiodataParts() }
+
+// Sensitive asks for the permission that people wants for the same answers of a pupil.
+func (s unitFacts) Sensitive(ctx context.Context, write bool) error {
+	if s.Access == nil {
+		return domain.ErrUnavailable
+	}
+	permission := "people.sensitive_biodata.read"
+	if write {
+		permission = "people.sensitive_biodata.update"
+	}
+	err := s.Access.Can(ctx, permission, access.Target{})
+	if errors.Is(err, access.ErrForbidden) {
+		return domain.ErrSensitive
+	}
+	return err
+}
+
+func (s unitFacts) Level(ctx context.Context) (string, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || s.Org == nil {
+		return "", domain.ErrUnavailable
+	}
+	unit, err := s.Org.Unit(ctx, scope.Unit)
+	if err != nil {
+		return "", fmt.Errorf("read level: %w", err)
+	}
+	return unit.Level, nil
+}
+
 func (s unitFacts) UnitName(ctx context.Context) (string, error) {
 	scope, ok := tenancy.From(ctx)
 	if !ok || s.Org == nil {
@@ -197,7 +239,34 @@ func (s unitFacts) Year(ctx context.Context, year, grade value.ID) (domain.Year,
 	if err != nil {
 		return domain.Year{}, fmt.Errorf("read intake year: %w", err)
 	}
-	return domain.Year{ID: year, Name: y.Name, Ended: y.Ended, Grade: grade, GradeName: y.GradeName, FirstGrade: y.FirstGrade}, nil
+	level, err := s.Level(ctx)
+	if err != nil {
+		return domain.Year{}, err
+	}
+	return domain.Year{ID: year, Name: y.Name, Ended: y.Ended, Grade: grade, GradeName: y.GradeName, FirstGrade: y.FirstGrade, Untested: domain.Untested(level, y.FirstGrade)}, nil
+}
+
+// ReadsAll asks for the permission of the admission office. A teacher has only the sessions they hold.
+func (s unitFacts) ReadsAll(ctx context.Context) (bool, error) {
+	if s.Access == nil {
+		return false, domain.ErrUnavailable
+	}
+	err := s.Access.Can(ctx, "admission.application.read", access.Target{})
+	if errors.Is(err, access.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (s unitFacts) Examines(ctx context.Context, staff value.ID) error {
+	err := s.People.StaffAssignable(ctx, staff, value.Today(s.clock))
+	if errors.Is(err, people.ErrNotFound) {
+		return &domain.FieldError{Field: "body.examinerId", Message: "Pilih penguji dari daftar pegawai aktif"}
+	}
+	if err != nil {
+		return fmt.Errorf("check examiner: %w", err)
+	}
+	return nil
 }
 
 func (s unitFacts) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error) {

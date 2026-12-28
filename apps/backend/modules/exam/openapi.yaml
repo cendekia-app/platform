@@ -101,6 +101,98 @@ components:
       required:
         - items
       type: object
+    ExamArrangement:
+      additionalProperties: false
+      properties:
+        heldOn:
+          description: On screen it follows the opening time.
+          format: date
+          maxLength: 10
+          type: string
+        screen:
+          $ref: "#/components/schemas/ExamScreenForm"
+          description: Absent for an exam on paper.
+      required:
+        - heldOn
+      type: object
+    ExamBrowserFile:
+      additionalProperties: false
+      properties:
+        file:
+          contentEncoding: base64
+          description: A .seb file.
+          format: byte
+          maxLength: 20000
+          type: string
+      required:
+        - file
+      type: object
+    ExamExtraTime:
+      additionalProperties: false
+      properties:
+        minutes:
+          description: Counted from now, or from the end of the pupil when that is later.
+          format: int32
+          maximum: 180
+          minimum: 1
+          type: integer
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+        - minutes
+      type: object
+    ExamFile:
+      additionalProperties: false
+      properties:
+        data:
+          contentEncoding: base64
+          format: byte
+          maxLength: 5600000
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        mediaType:
+          maxLength: 20
+          pattern: ^[a-z0-9/]*$
+          type: string
+      required:
+        - data
+        - id
+        - mediaType
+      type: object
+    ExamFileLine:
+      additionalProperties: false
+      properties:
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        mediaType:
+          maxLength: 20
+          pattern: ^[a-z0-9/]*$
+          type: string
+      required:
+        - id
+        - mediaType
+      type: object
+    ExamFileUpload:
+      additionalProperties: false
+      properties:
+        data:
+          contentEncoding: base64
+          description: A PNG, JPEG or WebP picture up to 1 MB, or an MP3, M4A, OGG or WAV sound up to 4 MB.
+          format: byte
+          maxLength: 5600000
+          minLength: 1
+          type: string
+      required:
+        - data
+      type: object
     ExamItem:
       additionalProperties: false
       properties:
@@ -178,6 +270,23 @@ components:
         - options
         - blank
       type: object
+    ExamMedia:
+      additionalProperties: false
+      properties:
+        alt:
+          description: What it shows or says, for who cannot see or hear it. It should not give the answer away.
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        fileId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - fileId
+        - alt
+      type: object
     ExamOption:
       additionalProperties: false
       properties:
@@ -189,10 +298,12 @@ components:
           maxLength: 300
           pattern: ^[^\x00-\x1f]*$
           type: string
+        picture:
+          $ref: "#/components/schemas/ExamMedia"
+          description: With one, the text may be empty.
         text:
           description: An answer to choose, a statement to judge, or the left side of a pair.
           maxLength: 1000
-          minLength: 1
           pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
           type: string
       required:
@@ -503,6 +614,89 @@ components:
         - questionId
         - points
       type: object
+    ExamProgress:
+      additionalProperties: false
+      properties:
+        classGroupId:
+          format: uuid
+          maxLength: 36
+          type: string
+        classGroupName:
+          maxLength: 50
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        heldOn:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        items:
+          description: Every pupil of the class, by name.
+          items:
+            $ref: "#/components/schemas/ExamSeatProgress"
+          maxItems: 500
+          type: array
+        mine:
+          description: The caller teaches this class and may record answers.
+          type: boolean
+        minutes:
+          format: int32
+          maximum: 300
+          minimum: 5
+          type: integer
+        questions:
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+        screen:
+          $ref: "#/components/schemas/ExamScreen"
+          description: Absent when the class takes it on paper.
+        semesterId:
+          format: uuid
+          maxLength: 36
+          type: string
+        sentAt:
+          description: When the results last went to the grade book.
+          format: date-time
+          maxLength: 35
+          type: string
+        sentCurrent:
+          description: Nothing changed since the results were sent.
+          type: boolean
+        started:
+          description: Pupils who started on screen or with anything recorded.
+          format: int32
+          maximum: 500
+          minimum: 0
+          type: integer
+        title:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - title
+        - minutes
+        - questions
+        - items
+        - id
+        - classGroupId
+        - classGroupName
+        - semesterId
+        - heldOn
+        - started
+        - mine
+        - sentCurrent
+        - version
+      type: object
     ExamPupil:
       additionalProperties: false
       properties:
@@ -530,16 +724,26 @@ components:
           maxLength: 30
           pattern: ^[^\x00-\x1f]*$
           type: string
+        seat:
+          $ref: "#/components/schemas/ExamSeat"
+          description: Absent for a pupil who did not start on screen.
         studentId:
           format: uuid
           maxLength: 36
           type: string
+        texts:
+          description: What the pupil wrote on screen to short and essay questions, once finished.
+          items:
+            $ref: "#/components/schemas/ExamText"
+          maxItems: 100
+          type: array
       required:
         - studentId
         - name
         - nis
         - absent
         - answers
+        - texts
         - complete
       type: object
     ExamPupilChange:
@@ -568,6 +772,9 @@ components:
       properties:
         archived:
           type: boolean
+        audio:
+          $ref: "#/components/schemas/ExamMedia"
+          description: A sound to listen to.
         authorName:
           description: Absent when the staff record is gone.
           maxLength: 200
@@ -621,6 +828,10 @@ components:
           maxLength: 6000
           pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
           type: string
+        passagePicture:
+          $ref: "#/components/schemas/ExamMedia"
+        picture:
+          $ref: "#/components/schemas/ExamMedia"
         shared:
           description: Other teachers of the subject may read and use it.
           type: boolean
@@ -676,6 +887,9 @@ components:
     ExamQuestionForm:
       additionalProperties: false
       properties:
+        audio:
+          $ref: "#/components/schemas/ExamMedia"
+          description: A sound to listen to.
         grade:
           description: Grade level name.
           maxLength: 50
@@ -712,6 +926,10 @@ components:
           maxLength: 6000
           pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
           type: string
+        passagePicture:
+          $ref: "#/components/schemas/ExamMedia"
+        picture:
+          $ref: "#/components/schemas/ExamMedia"
         shared:
           description: Other teachers of the subject may read and use it.
           type: boolean
@@ -761,6 +979,9 @@ components:
       properties:
         archived:
           type: boolean
+        audio:
+          $ref: "#/components/schemas/ExamMedia"
+          description: A sound to listen to.
         grade:
           description: Grade level name.
           maxLength: 50
@@ -797,6 +1018,10 @@ components:
           maxLength: 6000
           pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
           type: string
+        passagePicture:
+          $ref: "#/components/schemas/ExamMedia"
+        picture:
+          $ref: "#/components/schemas/ExamMedia"
         shared:
           description: Other teachers of the subject may read and use it.
           type: boolean
@@ -874,6 +1099,215 @@ components:
         - taken
         - sitting
       type: object
+    ExamScreen:
+      additionalProperties: false
+      properties:
+        closesAt:
+          description: At least the minutes of the exam later, and at most 14 days.
+          format: date-time
+          maxLength: 35
+          type: string
+        code:
+          description: Announced in the room. Pupils type it to begin. In a guarded exam it changes every five minutes.
+          maxLength: 6
+          pattern: ^[A-HJKMNP-Z2-9]{6}$
+          type: string
+        guard:
+          default: none
+          description: "focus: full screen, a code that changes, and an exam that locks when a pupil keeps leaving it. locked: also only in Safe Exam Browser, where the school uses it."
+          enum:
+            - none
+            - focus
+            - locked
+          maxLength: 6
+          type: string
+        opensAt:
+          description: Its day is the day of the exam.
+          format: date-time
+          maxLength: 35
+          type: string
+        shuffled:
+          description: Each pupil gets the questions and options in another order.
+          type: boolean
+      required:
+        - code
+        - opensAt
+        - closesAt
+        - shuffled
+      type: object
+    ExamScreenForm:
+      additionalProperties: false
+      properties:
+        closesAt:
+          description: At least the minutes of the exam later, and at most 14 days.
+          format: date-time
+          maxLength: 35
+          type: string
+        guard:
+          default: none
+          description: "focus: full screen, a code that changes, and an exam that locks when a pupil keeps leaving it. locked: also only in Safe Exam Browser, where the school uses it."
+          enum:
+            - none
+            - focus
+            - locked
+          maxLength: 6
+          type: string
+        opensAt:
+          description: Its day is the day of the exam.
+          format: date-time
+          maxLength: 35
+          type: string
+        shuffled:
+          description: Each pupil gets the questions and options in another order.
+          type: boolean
+      required:
+        - opensAt
+        - closesAt
+        - shuffled
+      type: object
+    ExamSeat:
+      additionalProperties: false
+      properties:
+        away:
+          description: How often the pupil left the exam.
+          format: int32
+          maximum: 999
+          minimum: 0
+          type: integer
+        connected:
+          description: The device was heard from within the last minute.
+          type: boolean
+        endsAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        finishedAt:
+          description: Absent while working, and when the time ran out.
+          format: date-time
+          maxLength: 35
+          type: string
+        heldAt:
+          description: Locked since then, until a teacher lets the pupil go on.
+          format: date-time
+          maxLength: 35
+          type: string
+        over:
+          type: boolean
+        signals:
+          description: What else happened, such as pasted text or another device.
+          format: int32
+          maximum: 999
+          minimum: 0
+          type: integer
+        startedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        trace:
+          description: Makes the hidden mark on the screen of this pupil, to find whose screen a leaked picture shows.
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+      required:
+        - startedAt
+        - endsAt
+        - over
+        - away
+        - signals
+        - connected
+        - trace
+      type: object
+    ExamSeatEvent:
+      additionalProperties: false
+      properties:
+        happenedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          enum:
+            - left
+            - windowed
+            - copied
+            - pasted
+            - inserted
+            - screens
+            - moved
+            - held
+            - released
+          maxLength: 8
+          type: string
+        seconds:
+          description: How long it lasted, once that is known.
+          format: int32
+          maximum: 36000
+          minimum: 0
+          type: integer
+      required:
+        - id
+        - kind
+        - happenedAt
+      type: object
+    ExamSeatEvents:
+      additionalProperties: false
+      properties:
+        items:
+          description: The newest first. They prove nothing by themselves.
+          items:
+            $ref: "#/components/schemas/ExamSeatEvent"
+          maxItems: 600
+          type: array
+      required:
+        - items
+      type: object
+    ExamSeatProgress:
+      additionalProperties: false
+      properties:
+        absent:
+          type: boolean
+        answered:
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+        name:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        seat:
+          $ref: "#/components/schemas/ExamSeat"
+          description: Absent until the pupil starts.
+        secondsLeft:
+          format: int32
+          maximum: 10000000
+          minimum: 0
+          type: integer
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+        - name
+        - absent
+        - answered
+        - secondsLeft
+      type: object
+    ExamSeatRelease:
+      additionalProperties: false
+      properties:
+        studentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - studentId
+      type: object
     ExamSitting:
       additionalProperties: false
       properties:
@@ -904,6 +1338,9 @@ components:
           type: boolean
         paper:
           $ref: "#/components/schemas/ExamPaper"
+        screen:
+          $ref: "#/components/schemas/ExamScreen"
+          description: Absent when the class takes it on paper.
         semesterId:
           format: uuid
           maxLength: 36
@@ -917,7 +1354,7 @@ components:
           description: Nothing changed since the results were sent.
           type: boolean
         started:
-          description: Pupils with anything recorded.
+          description: Pupils who started on screen or with anything recorded.
           format: int32
           maximum: 500
           minimum: 0
@@ -944,9 +1381,13 @@ components:
       additionalProperties: false
       properties:
         heldOn:
+          description: On screen it follows the opening time.
           format: date
           maxLength: 10
           type: string
+        screen:
+          $ref: "#/components/schemas/ExamScreenForm"
+          description: Absent for an exam on paper.
         semesterId:
           format: uuid
           maxLength: 36
@@ -983,6 +1424,9 @@ components:
         mine:
           description: The caller teaches this class and may record answers.
           type: boolean
+        screen:
+          $ref: "#/components/schemas/ExamScreen"
+          description: Absent when the class takes it on paper.
         semesterId:
           format: uuid
           maxLength: 36
@@ -996,7 +1440,7 @@ components:
           description: Nothing changed since the results were sent.
           type: boolean
         started:
-          description: Pupils with anything recorded.
+          description: Pupils who started on screen or with anything recorded.
           format: int32
           maximum: 500
           minimum: 0
@@ -1016,6 +1460,22 @@ components:
         - mine
         - sentCurrent
         - version
+      type: object
+    ExamText:
+      additionalProperties: false
+      properties:
+        number:
+          format: int32
+          maximum: 100
+          minimum: 1
+          type: integer
+        text:
+          maxLength: 10000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - number
+        - text
       type: object
     ProblemDetail:
       additionalProperties: false
@@ -1077,6 +1537,468 @@ components:
         - title
         - status
       type: object
+    StudentExam:
+      additionalProperties: false
+      properties:
+        closesAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        endsAt:
+          description: Present after a start.
+          format: date-time
+          maxLength: 35
+          type: string
+        finishedAt:
+          description: When the pupil handed in.
+          format: date-time
+          maxLength: 35
+          type: string
+        guard:
+          description: "focus: the exam wants the full screen and locks when the pupil keeps leaving it. locked: it also starts only in Safe Exam Browser."
+          enum:
+            - none
+            - focus
+            - locked
+          maxLength: 6
+          type: string
+        held:
+          description: Locked until a teacher lets the pupil go on.
+          type: boolean
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        instructions:
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        mark:
+          description: Once the teacher sent the marks to the grade book.
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+        minutes:
+          format: int32
+          maximum: 300
+          minimum: 5
+          type: integer
+        opensAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        questions:
+          format: int32
+          maximum: 100
+          minimum: 0
+          type: integer
+        secondsLeft:
+          description: While running. The device counts down from it, whatever its own clock says.
+          format: int32
+          maximum: 10000000
+          minimum: 0
+          type: integer
+        state:
+          description: "closed: it closed and the pupil never started on screen."
+          enum:
+            - upcoming
+            - open
+            - running
+            - finished
+            - closed
+          maxLength: 8
+          type: string
+        subjectName:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        title:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - id
+        - title
+        - subjectName
+        - minutes
+        - instructions
+        - questions
+        - opensAt
+        - closesAt
+        - state
+        - secondsLeft
+        - guard
+        - held
+      type: object
+    StudentExamAnswer:
+      additionalProperties: false
+      properties:
+        answer:
+          description: Letters for a question with options (AC, BSB, or one letter for each pair), otherwise text. Empty leaves it open.
+          maxLength: 10000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        key:
+          contentEncoding: base64
+          description: "The ECDSA public key of the browser tab: an uncompressed P-256 point. The tab that started or went on last counts."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+        signature:
+          contentEncoding: base64
+          description: "ECDSA with SHA-256, r and s, over lines joined by a line feed: cendekia-exam-1, the operation (start, answer, presence, finish or file), the sitting ID, and then for a start the seal key, the code and the proof; for an answer the question ID and the answer; for a presence the ID, kind and seconds of each event; for a file its ID and the seal key."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+      required:
+        - answer
+        - key
+        - signature
+      type: object
+    StudentExamDevice:
+      additionalProperties: false
+      properties:
+        key:
+          contentEncoding: base64
+          description: "The ECDSA public key of the browser tab: an uncompressed P-256 point. The tab that started or went on last counts."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+        signature:
+          contentEncoding: base64
+          description: "ECDSA with SHA-256, r and s, over lines joined by a line feed: cendekia-exam-1, the operation (start, answer, presence, finish or file), the sitting ID, and then for a start the seal key, the code and the proof; for an answer the question ID and the answer; for a presence the ID, kind and seconds of each event; for a file its ID and the seal key."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+      required:
+        - key
+        - signature
+      type: object
+    StudentExamFile:
+      additionalProperties: false
+      properties:
+        mediaType:
+          maxLength: 20
+          pattern: ^[a-z0-9/]*$
+          type: string
+        sealed:
+          $ref: "#/components/schemas/StudentExamSealed"
+          description: The bytes of the file.
+      required:
+        - mediaType
+        - sealed
+      type: object
+    StudentExamHappened:
+      additionalProperties: false
+      properties:
+        ago:
+          description: Seconds between then and this request, by the device.
+          format: int32
+          maximum: 36000
+          minimum: 0
+          type: integer
+        id:
+          description: Sent again with the same ID, it only adds how long it lasted.
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          enum:
+            - left
+            - windowed
+            - copied
+            - pasted
+            - inserted
+            - screens
+          maxLength: 8
+          type: string
+        seconds:
+          format: int32
+          maximum: 36000
+          minimum: 0
+          type: integer
+      required:
+        - id
+        - kind
+        - ago
+      type: object
+    StudentExamOpening:
+      additionalProperties: false
+      properties:
+        key:
+          contentEncoding: base64
+          description: "The ECDSA public key of the browser tab: an uncompressed P-256 point. The tab that started or went on last counts."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+        seal:
+          contentEncoding: base64
+          description: "The ECDH public key for which the answer is sealed: an uncompressed P-256 point that lives as long as the page."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+        signature:
+          contentEncoding: base64
+          description: "ECDSA with SHA-256, r and s, over lines joined by a line feed: cendekia-exam-1, the operation (start, answer, presence, finish or file), the sitting ID, and then for a start the seal key, the code and the proof; for an answer the question ID and the answer; for a presence the ID, kind and seconds of each event; for a file its ID and the seal key."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+      required:
+        - seal
+        - key
+        - signature
+      type: object
+    StudentExamOption:
+      additionalProperties: false
+      properties:
+        letter:
+          description: What to send for this option, whatever its place.
+          maxLength: 1
+          pattern: ^[A-J]$
+          type: string
+        picture:
+          $ref: "#/components/schemas/ExamMedia"
+        text:
+          maxLength: 1000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - letter
+        - text
+      type: object
+    StudentExamPresence:
+      additionalProperties: false
+      properties:
+        leaves:
+          description: How often the pupil left since the last release. A guarded exam locks at the third.
+          format: int32
+          maximum: 500
+          minimum: 0
+          type: integer
+        secondsLeft:
+          format: int32
+          maximum: 10000000
+          minimum: 0
+          type: integer
+        standing:
+          enum:
+            - working
+            - held
+            - moved
+            - over
+          maxLength: 7
+          type: string
+      required:
+        - standing
+        - leaves
+        - secondsLeft
+      type: object
+    StudentExamQuestion:
+      additionalProperties: false
+      properties:
+        answer:
+          description: What the pupil sent last; empty or - when open.
+          maxLength: 10000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        audio:
+          $ref: "#/components/schemas/ExamMedia"
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          enum:
+            - choice
+            - multiple
+            - statement
+            - match
+            - short
+            - essay
+          maxLength: 9
+          type: string
+        matches:
+          description: The right sides of pairs, lettered from A in this order.
+          items:
+            maxLength: 1000
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+          maxItems: 10
+          type: array
+        options:
+          description: Choices, statements to judge, or the left sides of pairs.
+          items:
+            $ref: "#/components/schemas/StudentExamOption"
+          maxItems: 10
+          type: array
+        passage:
+          maxLength: 10000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        passagePicture:
+          $ref: "#/components/schemas/ExamMedia"
+        picture:
+          $ref: "#/components/schemas/ExamMedia"
+        points:
+          description: Per line for statements and pairs, otherwise per question.
+          format: int32
+          maximum: 100
+          minimum: 1
+          type: integer
+        text:
+          maxLength: 5000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - id
+        - points
+        - kind
+        - passage
+        - text
+        - options
+        - matches
+        - answer
+      type: object
+    StudentExamReport:
+      additionalProperties: false
+      properties:
+        events:
+          items:
+            $ref: "#/components/schemas/StudentExamHappened"
+          maxItems: 20
+          type: array
+        key:
+          contentEncoding: base64
+          description: "The ECDSA public key of the browser tab: an uncompressed P-256 point. The tab that started or went on last counts."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+        signature:
+          contentEncoding: base64
+          description: "ECDSA with SHA-256, r and s, over lines joined by a line feed: cendekia-exam-1, the operation (start, answer, presence, finish or file), the sitting ID, and then for a start the seal key, the code and the proof; for an answer the question ID and the answer; for a presence the ID, kind and seconds of each event; for a file its ID and the seal key."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+      required:
+        - events
+        - key
+        - signature
+      type: object
+    StudentExamRoom:
+      additionalProperties: false
+      properties:
+        exam:
+          $ref: "#/components/schemas/StudentExam"
+        sealed:
+          $ref: "#/components/schemas/StudentExamSealed"
+          description: The sheet in JSON.
+        sheet:
+          $ref: "#/components/schemas/StudentExamSheet"
+          description: Never present. It tells what sealed holds once it is open.
+      required:
+        - exam
+        - sealed
+      type: object
+    StudentExamSealed:
+      additionalProperties: false
+      properties:
+        data:
+          contentEncoding: base64
+          description: A nonce of 12 bytes and the text in AES-256-GCM. The key is HKDF-SHA-256 of the shared secret, with cendekia-exam-seal-1 as info and the sitting ID as additional data.
+          format: byte
+          maxLength: 6000000
+          type: string
+        key:
+          contentEncoding: base64
+          description: "The public key of the server for this answer: an uncompressed P-256 point."
+          format: byte
+          maxLength: 88
+          type: string
+      required:
+        - key
+        - data
+      type: object
+    StudentExamSheet:
+      additionalProperties: false
+      properties:
+        questions:
+          description: In the order of this pupil, without key.
+          items:
+            $ref: "#/components/schemas/StudentExamQuestion"
+          maxItems: 100
+          type: array
+        trace:
+          description: Makes the hidden mark on this screen.
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+      required:
+        - questions
+        - trace
+      type: object
+    StudentExamStart:
+      additionalProperties: false
+      properties:
+        code:
+          description: What the teacher announced. It may be empty when the pupil goes on.
+          maxLength: 20
+          pattern: ^[A-Za-z0-9 ]*$
+          type: string
+        key:
+          contentEncoding: base64
+          description: "The ECDSA public key of the browser tab: an uncompressed P-256 point. The tab that started or went on last counts."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+        proof:
+          description: "For a locked exam: the configKey that Safe Exam Browser gives the page of this exam."
+          maxLength: 64
+          pattern: ^[0-9A-Fa-f]*$
+          type: string
+        seal:
+          contentEncoding: base64
+          description: "The ECDH public key for which the answer is sealed: an uncompressed P-256 point that lives as long as the page."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+        signature:
+          contentEncoding: base64
+          description: "ECDSA with SHA-256, r and s, over lines joined by a line feed: cendekia-exam-1, the operation (start, answer, presence, finish or file), the sitting ID, and then for a start the seal key, the code and the proof; for an answer the question ID and the answer; for a presence the ID, kind and seconds of each event; for a file its ID and the seal key."
+          format: byte
+          maxLength: 88
+          minLength: 88
+          type: string
+      required:
+        - code
+        - seal
+        - key
+        - signature
+      type: object
+    StudentExams:
+      additionalProperties: false
+      properties:
+        items:
+          description: Those of the class of today and those the pupil took, by opening time.
+          items:
+            $ref: "#/components/schemas/StudentExam"
+          maxItems: 500
+          type: array
+      required:
+        - items
+      type: object
     VersionConflictProblem:
       additionalProperties: false
       description: An RFC 9457 version-conflict problem with the version now saved.
@@ -1117,11 +2039,977 @@ components:
       scheme: bearer
       type: http
 info:
-  description: Questions, exams on paper, answers and what they say about the questions.
+  description: Questions, exams on paper and on screen, answers and what they say about the questions.
   title: Cendekia Exam API
   version: 0.1.0
 openapi: 3.1.0
 paths:
+  /family/exams:
+    get:
+      description: "Without questions, until 30 days after closing. The read is audited. Only the pupil's own account. Problems: child-not-found, exam-off."
+      operationId: listStudentExams
+      parameters:
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentExams"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List one's own exams on screen
+      tags:
+        - exam
+      x-permission: exam.student_exam.read
+      x-scope: child
+  /family/exams/{sittingId}/answers/{itemId}:
+    put:
+      description: "The last one counts. Nothing is saved after the end. Only the pupil's own account. Problems: child-not-found, exam-off, exam-device, exam-held, exam-moved, exam-closed."
+      operationId: saveStudentAnswer
+      parameters:
+        - description: "Sitting ID: an exam given to a class."
+          in: path
+          name: sittingId
+          required: true
+          schema:
+            description: "Sitting ID: an exam given to a class."
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Question ID in this exam.
+          in: path
+          name: itemId
+          required: true
+          schema:
+            description: Question ID in this exam.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudentExamAnswer"
+        description: The whole answer.
+        required: true
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Save the answer to one question
+      tags:
+        - exam
+      x-permission: exam.student_exam.take
+      x-scope: child
+  /family/exams/{sittingId}/files/{fileId}/open:
+    post:
+      description: "Only while the pupil works on an exam that shows it. Only the pupil's own account. Problems: child-not-found, exam-off, exam-device."
+      operationId: openStudentExamFile
+      parameters:
+        - description: "Sitting ID: an exam given to a class."
+          in: path
+          name: sittingId
+          required: true
+          schema:
+            description: "Sitting ID: an exam given to a class."
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: File ID of a question.
+          in: path
+          name: fileId
+          required: true
+          schema:
+            description: File ID of a question.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudentExamOpening"
+        description: The device.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentExamFile"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get a picture or a sound of the exam
+      tags:
+        - exam
+      x-permission: exam.student_exam.take
+      x-scope: child
+  /family/exams/{sittingId}/finish:
+    post:
+      description: "Repeating it changes nothing. Only the pupil's own account. Problems: child-not-found, exam-off, exam-device, exam-moved."
+      operationId: finishStudentExam
+      parameters:
+        - description: "Sitting ID: an exam given to a class."
+          in: path
+          name: sittingId
+          required: true
+          schema:
+            description: "Sitting ID: an exam given to a class."
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudentExamDevice"
+        description: The device.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentExam"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Hand the exam in
+      tags:
+        - exam
+      x-permission: exam.student_exam.take
+      x-scope: child
+  /family/exams/{sittingId}/presence:
+    post:
+      description: "Sent every 20 seconds. It changes no mark; the teacher sees it. Only the pupil's own account. Problems: child-not-found, exam-off, exam-device, exam-closed."
+      operationId: reportStudentPresence
+      parameters:
+        - description: "Sitting ID: an exam given to a class."
+          in: path
+          name: sittingId
+          required: true
+          schema:
+            description: "Sitting ID: an exam given to a class."
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudentExamReport"
+        description: The device and what it noticed.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentExamPresence"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Say that the pupil is there, and what happened since
+      tags:
+        - exam
+      x-permission: exam.student_exam.take
+      x-scope: child
+  /family/exams/{sittingId}/start:
+    post:
+      description: "The time runs from the first start. Later ones, on any device, return the same questions, the answers and the time left. The questions are sealed for the page that asks. Only the pupil's own account. Problems: child-not-found, exam-off, exam-device, exam-code, exam-browser, exam-held, exam-closed."
+      operationId: startStudentExam
+      parameters:
+        - description: "Sitting ID: an exam given to a class."
+          in: path
+          name: sittingId
+          required: true
+          schema:
+            description: "Sitting ID: an exam given to a class."
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The child the request is about, from listMyChildren.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Child-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudentExamStart"
+        description: The code.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentExamRoom"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Begin an exam, or go on with it
+      tags:
+        - exam
+      x-permission: exam.student_exam.take
+      x-scope: child
+  /files:
+    post:
+      description: "Sending the same file again returns the first one. Problems: exam-off, exam-no-staff-record, exam-unavailable."
+      operationId: createExamFile
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExamFileUpload"
+        description: The file.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFileLine"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "413":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Request Entity Too Large
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Add a picture or a sound for questions
+      tags:
+        - exam
+      x-permission: exam.question.update
+      x-scope: unit
+  /files/{fileId}:
+    get:
+      description: "It never changes. Problems: exam-off, exam-no-staff-record, exam-unavailable."
+      operationId: getExamFile
+      parameters:
+        - description: File ID.
+          in: path
+          name: fileId
+          required: true
+          schema:
+            description: File ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamFile"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get a picture or a sound of a question
+      tags:
+        - exam
+      x-permission: exam.question.read
+      x-scope: unit
+  /locked-browser:
+    get:
+      description: "To open on the computers of the school. The same for every exam. Problems: exam-off, exam-no-staff-record, exam-unavailable."
+      operationId: getExamBrowserFile
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamBrowserFile"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Get the settings file of Safe Exam Browser
+      tags:
+        - exam
+      x-permission: exam.result.read
+      x-scope: unit
   /papers:
     get:
       description: "The caller's own and the final ones shared for a subject they teach, newest first. A principal reads all. Problems: exam-off, exam-no-staff-record, exam-unavailable."
@@ -2111,7 +3999,7 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/ExamSittingForm"
-        description: The class and the day.
+        description: The class, the day, and the hours when it is on screen.
         required: true
       responses:
         "201":
@@ -2730,6 +4618,138 @@ paths:
         - exam
       x-permission: exam.result.read
       x-scope: unit
+    put:
+      description: "Until the first pupil started or was recorded. The code stays. Problems: exam-off, exam-no-staff-record, exam-unavailable, version-conflict, exam-has-answers."
+      operationId: updateExamSitting
+      parameters:
+        - description: "Sitting ID: an exam given to a class."
+          in: path
+          name: sittingId
+          required: true
+          schema:
+            description: "Sitting ID: an exam given to a class."
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExamArrangement"
+        description: The whole arrangement.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamSitting"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Change the day, or whether and when it is on screen
+      tags:
+        - exam
+      x-permission: exam.result.update
+      x-scope: unit
   /sittings/{sittingId}/answers:
     patch:
       description: "What has a key is marked at once. Problems: exam-off, exam-no-staff-record, exam-unavailable, version-conflict, exam-state."
@@ -2976,6 +4996,470 @@ paths:
       tags:
         - exam
       x-permission: exam.result.update
+      x-scope: unit
+  /sittings/{sittingId}/extra-time:
+    post:
+      description: "Opens an exam that was handed in, and starts one for a pupil who missed the opening hours. Problems: exam-off, exam-no-staff-record, exam-unavailable, version-conflict, exam-state."
+      operationId: extendExamTime
+      parameters:
+        - description: "Sitting ID: an exam given to a class."
+          in: path
+          name: sittingId
+          required: true
+          schema:
+            description: "Sitting ID: an exam given to a class."
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExamExtraTime"
+        description: The pupil and the minutes.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamProgress"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Give one pupil more time
+      tags:
+        - exam
+      x-permission: exam.result.update
+      x-scope: unit
+  /sittings/{sittingId}/progress:
+    get:
+      description: "Counts and states, no answer. Problems: exam-off, exam-no-staff-record, exam-unavailable."
+      operationId: getExamProgress
+      parameters:
+        - description: "Sitting ID: an exam given to a class."
+          in: path
+          name: sittingId
+          required: true
+          schema:
+            description: "Sitting ID: an exam given to a class."
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamProgress"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Follow a class while it works on screen
+      tags:
+        - exam
+      x-permission: exam.result.read
+      x-scope: unit
+  /sittings/{sittingId}/release:
+    post:
+      description: "The time went on meanwhile; more of it is a separate step. Problems: exam-off, exam-no-staff-record, exam-unavailable, exam-state."
+      operationId: releaseExamSeat
+      parameters:
+        - description: "Sitting ID: an exam given to a class."
+          in: path
+          name: sittingId
+          required: true
+          schema:
+            description: "Sitting ID: an exam given to a class."
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExamSeatRelease"
+        description: The pupil.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamProgress"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Let a pupil go on whose exam was locked
+      tags:
+        - exam
+      x-permission: exam.result.update
+      x-scope: unit
+  /sittings/{sittingId}/seats/{studentId}/events:
+    get:
+      description: "No text and no picture, only what happened and when. The read is audited. Problems: exam-off, exam-no-staff-record, exam-unavailable."
+      operationId: listExamSeatEvents
+      parameters:
+        - description: "Sitting ID: an exam given to a class."
+          in: path
+          name: sittingId
+          required: true
+          schema:
+            description: "Sitting ID: an exam given to a class."
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The student whose events are read
+          in: path
+          name: studentId
+          required: true
+          schema:
+            description: The student whose events are read
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExamSeatEvents"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read what happened around the exam of one pupil
+      tags:
+        - exam
+      x-permission: exam.result.read
       x-scope: unit
   /sittings/{sittingId}/send:
     post:

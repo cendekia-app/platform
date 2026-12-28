@@ -7,14 +7,19 @@ import {
   declineApplication,
   enrolApplications,
   getApplication,
+  getApplicationAnswers,
+  getFormCatalogue,
   getIntake,
   getSelection,
   listApplications,
   listIntakes,
+  moveSeats,
   offerNextReserve,
   openIntake,
   proposeSelection,
+  recordReRegistration,
   rejectSelection,
+  saveApplicationAnswers,
   updateApplication,
   updateIntake,
   withdrawApplication,
@@ -24,12 +29,17 @@ import {
   type ApplicationForm,
   type ApplicationPage,
   type ApplicationRow,
+  type DeskReRegistration,
+  type FormAnswers,
+  type FormCatalogue,
   type Intake,
   type IntakePlan,
   type Intakes,
   type NewApplication,
   type OfferResult,
+  type PartAnswers,
   type Selection,
+  type SeatMoveRequest,
   type SelectionPlan,
 } from "@cendekia/api-client/admission";
 import {
@@ -76,11 +86,15 @@ export const admissionApi = {
         .toSorted((a, b) => a.position - b.position),
     };
   },
+  /** Every question a wave may ask, and the usual forms per kind of school. */
+  catalogue: (unit: string) => ok<FormCatalogue>(getFormCatalogue(json(unit))),
   prepare: (unit: string, key: string, plan: IntakePlan) =>
     ok<Intake>(createIntake(plan, once(unit, key))),
   change: (unit: string, wave: Intake, plan: IntakePlan) =>
     ok<Intake>(updateIntake(wave.id, plan, at(unit, wave))),
   open: (unit: string, wave: Intake) => ok<Intake>(openIntake(wave.id, at(unit, wave))),
+  moveSeats: (unit: string, wave: Intake, move: SeatMoveRequest) =>
+    ok<Intake>(moveSeats(wave.id, move, at(unit, wave))),
   close: (unit: string, wave: Intake) => ok<Intake>(closeIntake(wave.id, at(unit, wave))),
 
   applications: (
@@ -112,8 +126,19 @@ export const admissionApi = {
     ok<Application>(createApplication(wave, body, once(unit, key))),
   correct: (unit: string, row: Application, body: ApplicationForm) =>
     ok<Application>(updateApplication(row.id, body, at(unit, row))),
+  answers: (unit: string, id: string, sensitive = false) =>
+    ok<FormAnswers>(getApplicationAnswers(id, { sensitive }, json(unit))),
+  saveAnswers: (
+    unit: string,
+    row: { id: string; version: number },
+    part: string,
+    body: PartAnswers,
+  ) => ok<FormAnswers>(saveApplicationAnswers(row.id, part, body, at(unit, row))),
   accept: (unit: string, row: Application) =>
     ok<Application>(acceptApplication(row.id, at(unit, row))),
+  /** The papers and statements of a child who has the seat. */
+  reRegister: (unit: string, row: Application, body: DeskReRegistration) =>
+    ok<Application>(recordReRegistration(row.id, body, at(unit, row))),
   withdraw: (unit: string, row: Application, reason: string) =>
     ok<Application>(withdrawApplication(row.id, { reason }, at(unit, row))),
   decline: (unit: string, row: Application, reason: string) =>

@@ -4,22 +4,24 @@ import {
   type Deposit,
   type DepositForm,
   getStudentTahfizh,
-  type Goal,
+  type GoalText,
   type Halaqah,
   type HalaqahForm,
   type Halaqahs,
-  type JuzExam,
-  type JuzExamForm,
   listHalaqahs,
   listTahfizhProgress,
   recordDeposit,
-  recordJuzExam,
-  setTahfizhGoal,
+  type ReadingBooksForm,
+  recordTahfizhExam,
+  setReadingBooks,
+  setTahfizhGoals,
   type StudentTahfizh,
+  type TahfizhExam,
+  type TahfizhExamForm,
   type TahfizhProgress,
   updateHalaqah,
   voidDeposit,
-  voidJuzExam,
+  voidTahfizhExam,
 } from "@cendekia/api-client/tahfizh";
 
 import { json, ok } from "~/api/desk-requests";
@@ -74,11 +76,13 @@ export const tahfizhApi = {
     ok<Deposit>(recordDeposit(deposit, once(unit, key))),
   voidDeposit: (unit: string, id: string, reason: string) =>
     voidDeposit(id, { reason }, json(unit)),
-  examine: (unit: string, key: string, exam: JuzExamForm) =>
-    ok<JuzExam>(recordJuzExam(exam, once(unit, key))),
-  voidExam: (unit: string, id: string, reason: string) => voidJuzExam(id, { reason }, json(unit)),
-  aim: (unit: string, student: string, goal?: Goal) =>
-    setTahfizhGoal(student, goal ? { goal } : {}, json(unit)),
+  examine: (unit: string, key: string, exam: TahfizhExamForm) =>
+    ok<TahfizhExam>(recordTahfizhExam(exam, once(unit, key))),
+  voidExam: (unit: string, id: string, reason: string) =>
+    voidTahfizhExam(id, { reason }, json(unit)),
+  aim: (unit: string, studentIds: string[], goal?: GoalText) =>
+    setTahfizhGoals(goal ? { studentIds, goal } : { studentIds }, json(unit)),
+  setBooks: (unit: string, form: ReadingBooksForm) => setReadingBooks(form, json(unit)),
   staff: (unit: string) =>
     readAll<StaffSummary>((page) =>
       listStaff({ limit: 100, includeEnded: false, ...page }, json(unit)),

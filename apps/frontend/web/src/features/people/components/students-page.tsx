@@ -28,9 +28,13 @@ type Props = {
   more?: (student: string) => ReactNode;
   /** The student to show on arrival, from the search box. */
   opened?: string;
+  /** Where somebody who may not list the pupils came from, such as a homeroom teacher from the class list. */
+  onLeave: () => void;
 };
-export function StudentsPage({ unit, ...access }: Props & { unit: string | null }) {
+export function StudentsPage({ unit, onLeave, ...access }: Props & { unit: string | null }) {
   if (unit && access.can.list) return <Directory key={unit} unit={unit} {...access} />;
+  if (unit && access.can.read && access.opened)
+    return <StudentDetail {...access} unit={unit} id={access.opened} back={onLeave} />;
   return (
     <Page>
       <PageHeader title={m.nav_students()} />
@@ -49,7 +53,13 @@ const columns: DataColumn[] = [
 
 const statuses = Object.entries(statusLabel).map(([value, label]) => ({ value, label: label() }));
 
-function Directory({ unit, can, guardians, more, opened }: Props & { unit: string }) {
+function Directory({
+  unit,
+  can,
+  guardians,
+  more,
+  opened,
+}: Omit<Props, "onLeave"> & { unit: string }) {
   const list = usePrivateList();
   const [status, setStatus] = useState<StudentStatus>("active");
   const [viewing, view] = useState(can.read ? opened : undefined);

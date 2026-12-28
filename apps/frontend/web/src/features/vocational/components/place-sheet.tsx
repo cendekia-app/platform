@@ -11,9 +11,10 @@ import type { FormErrors } from "~/components/forms/form-sheet";
 import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
 import { shortPlainDay } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
-import { workModes } from "~/lib/vocational";
+import { periodText, workModes } from "~/lib/vocational";
 
 import { keys, vocationalApi } from "../hooks/vocational-api";
+import { lengthHint, lengthText } from "../model/length";
 import { namesOf, pickedFrom } from "../model/picked";
 import { openPartners } from "../model/standing";
 import { PupilsField, sendPupils } from "./pupils-field";
@@ -33,6 +34,7 @@ export function PlaceSheet({
 }) {
   const [picked, pick] = useState(() => pickedFrom());
   const [starts, setStarts] = useState("");
+  const [ends, setEnds] = useState("");
   const partners = useQuery({
     queryKey: keys.partners(unit),
     queryFn: () => vocationalApi.partners(unit),
@@ -59,13 +61,16 @@ export function PlaceSheet({
                 }}
               />
             </Field>
-            <Field label={m.voc_ends()} error={errors.ends}>
+            <Field label={m.voc_ends()} hint={lengthHint({ starts, ends })} error={errors.ends}>
               <DatePicker
                 name="ends"
                 required
                 today={today}
                 min={starts || undefined}
-                onChange={changed}
+                onChange={(day) => {
+                  setEnds(day);
+                  changed();
+                }}
               />
             </Field>
           </div>
@@ -106,7 +111,7 @@ export function PlaceSheet({
           },
           {
             label: m.voc_period(),
-            value: `${shortPlainDay(starts)} – ${shortPlainDay(formText(form, "ends"))}`,
+            value: `${periodText({ starts, ends })} (${lengthText({ starts, ends })})`,
           },
           {
             label: m.voc_supervisor(),
@@ -123,7 +128,7 @@ export function PlaceSheet({
             ...termsOf(form),
             partnerId: formText(form, "partnerId"),
             starts,
-            ends: formText(form, "ends"),
+            ends,
             studentIds,
           }),
         )

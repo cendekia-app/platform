@@ -8,6 +8,7 @@ import { ChildAttendance } from "./child-attendance";
 import { ChildBoarding } from "./child-boarding";
 import { ChildCourses } from "./child-courses";
 import { ChildDiary } from "./child-diary";
+import { ChildExams } from "./child-exams";
 import { ChildHealth } from "./child-health";
 import { ChildLearningPlans } from "./child-learning-plans";
 import { ChildLeave } from "./child-leave";
@@ -17,6 +18,7 @@ import { ChildOnward } from "./child-onward";
 import { ChildPickup } from "./child-pickup";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildSavings } from "./child-savings";
+import { ChildTasks } from "./child-tasks";
 import { ChildVocational } from "./child-vocational";
 
 /**
@@ -40,6 +42,8 @@ export function ChildPage({ child }: { child: MyChild }) {
           <ChildSavings child={child.id} />
         </>
       )}
+      {child.self && <ChildExams child={child.id} />}
+      <ChildTasks child={child.id} self={child.self} />
       <ChildAttendance child={child.id} />
       {!child.self && (
         <>

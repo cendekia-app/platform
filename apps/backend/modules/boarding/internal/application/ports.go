@@ -88,6 +88,7 @@ type Session interface {
 	Recorder
 	DormitorySession
 	LeaveSession
+	HolidaySession
 	Keepers(ctx context.Context) ([]value.ID, error)
 	SetKeepers(ctx context.Context, staff []value.ID, by value.ID, at time.Time) error
 }
@@ -127,6 +128,16 @@ type LeaveSession interface {
 	AddLeave(ctx context.Context, l d.Leave, by value.ID, key string) error
 	// MoveLeave answers ErrMovedOn when the leave is no longer as l says, and ErrLeaveOpen when the pupil is outside with another.
 	MoveLeave(ctx context.Context, l d.Leave, m Mark) error
+}
+
+type HolidaySession interface {
+	// Holidays lists those that end after a moment and were not called off, the next one first.
+	Holidays(ctx context.Context, after time.Time) ([]d.Holiday, error)
+	// Holiday keeps the holiday as it is until the transaction ends.
+	Holiday(ctx context.Context, id value.ID) (d.Holiday, error)
+	// SaveHoliday stores version h.Version over the one before it, and gives every leave that is not over the new days. It
+	// ends the pickups of a holiday that is called off, and answers ErrHolidayUsed when pupils are away on it.
+	SaveHoliday(ctx context.Context, h d.Holiday, by value.ID, at time.Time) error
 }
 
 // HealthSession exists only for a keeper of the health post.

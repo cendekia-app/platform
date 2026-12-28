@@ -15,7 +15,7 @@ func seedInternationalSchool(t *testing.T, d *testpg.Database, api http.Handler,
 	t.Helper()
 	out.international = seedPack(t, d, api, idp, out, packSchool{
 		foundation: "Yayasan Contoh Cakrawala", institution: "Sekolah Contoh Cakrawala", name: "SMP SPK Contoh Cakrawala", level: "smp",
-		flags: []string{"grading.report_cards"}, born: "2012-07-08", phone: "+62812800",
+		flags: []string{"grading.report_cards", "admission.office", "admission.online"}, born: "2012-07-08", phone: "+62812800",
 		staff: []packStaff{
 			{"spk_operator", "Tania Tata Usaha", "operator", "operator"},
 			{"spk_teacher", "Arif Guru Fisika", "teacher", "homeroom_teacher"},

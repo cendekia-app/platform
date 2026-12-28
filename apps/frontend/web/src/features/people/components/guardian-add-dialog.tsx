@@ -9,6 +9,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { problemCode } from "~/api/errors";
 import { phoneNumber } from "~/lib/phone";
 
 import { findGuardians, link, register } from "../hooks/guardian-api";
@@ -17,7 +18,6 @@ import {
   contact,
   identifierProblem,
   newGuardian,
-  problemCode,
   type Contact,
   type ContactProblems,
 } from "../model/guardian";

@@ -30,15 +30,22 @@ import { AddStudent } from "./add-student";
 import { CarryOver } from "./carry-over";
 import { EnrolmentSheet } from "./enrolment-sheet";
 
-type Access = { create: boolean; move: boolean };
+type Access = {
+  create: boolean;
+  move: boolean;
+  /** Opens the record of a pupil; absent for those who may not read it. */
+  openPupil?: ((pupil: { id: string; name: string }) => void) | undefined;
+};
 
 export function EnrolmentsPage({
   unit,
   read,
   create,
   move,
+  openPupil,
 }: Access & { unit: string | null; read: boolean }) {
-  if (unit && read) return <Terms key={unit} unit={unit} create={create} move={move} />;
+  if (unit && read)
+    return <Terms key={unit} unit={unit} create={create} move={move} openPupil={openPupil} />;
   return (
     <Frame>
       <PageMessage alert={!!unit}>{unit ? m.period_denied() : m.group_choose()}</PageMessage>
@@ -59,7 +66,7 @@ function Frame({ action, children }: { action?: ReactNode; children: ReactNode }
   );
 }
 
-function Terms({ unit, create, move }: Access & { unit: string }) {
+function Terms({ unit, create, move, openPupil }: Access & { unit: string }) {
   const [selection, select] = useState("");
   const [today] = useState(() => formatIsoDate(new Date()));
   const years = useQuery({ queryKey: ["enrolment-years", unit], queryFn: () => api.terms(unit) });
@@ -111,6 +118,7 @@ function Terms({ unit, create, move }: Access & { unit: string }) {
       groups={groups.data}
       create={create && open}
       move={move && open}
+      openPupil={openPupil}
       carry={create && carryOverOpen(current.year, current.term, today)}
       termFilter={(restart) => (
         <Select
@@ -170,22 +178,8 @@ function useRoster(unit: string, semesterId: string, list: PrivateList) {
   return { query, group, setGroup, status, setStatus };
 }
 
-function Carry({ unit, term, onClose }: { unit: string; term: Semester; onClose: () => void }) {
-  const cache = useQueryClient();
-  return (
-    <CarryOver
-      unit={unit}
-      term={term}
-      close={(placed) => {
-        onClose();
-        if (placed === undefined) return;
-        toast.success(
-          placed ? m.roll_next_semester_done({ n: placed }) : m.roll_next_semester_none(),
-        );
-        void cache.invalidateQueries({ queryKey: ["enrolments", unit] });
-      }}
-    />
-  );
+function filterValue(value: string) {
+  return value === any ? "" : value;
 }
 
 function Roster({
@@ -196,6 +190,7 @@ function Roster({
   move,
   carry,
   termFilter,
+  openPupil,
 }: Access & {
   unit: string;
   term: Semester;
@@ -236,8 +231,8 @@ function Roster({
               source="roster.enrolments"
               filters={{
                 semesterId: term.id,
-                classGroupId: group === any ? "" : group,
-                status: status === any ? "" : status,
+                classGroupId: filterValue(group),
+                status: filterValue(status),
                 q: list.term,
               }}
             />
@@ -278,14 +273,14 @@ function Roster({
           unit={unit}
           term={term}
           groups={openGroups}
-          initial={group === any ? "" : group}
+          initial={filterValue(group)}
           close={(saved) => {
             add(false);
             if (saved) toast.success(m.enrol_saved());
           }}
         />
       )}
-      {carrying && <Carry {...{ unit, term }} onClose={() => carryOn(false)} />}
+      {carrying && <CarryRoster unit={unit} term={term} onClose={() => carryOn(false)} />}
       {viewing && (
         <EnrolmentSheet
           unit={unit}
@@ -294,6 +289,9 @@ function Roster({
           group={names.get(viewing.classGroupId)}
           row={viewing}
           canMove={move && viewing.status === "active"}
+          openPupil={
+            openPupil && (() => openPupil({ id: viewing.studentId, name: viewing.studentName }))
+          }
           close={(saved) => {
             view(undefined);
             if (!saved) return;
@@ -303,6 +301,31 @@ function Roster({
         />
       )}
     </Frame>
+  );
+}
+function CarryRoster({
+  unit,
+  term,
+  onClose,
+}: {
+  unit: string;
+  term: Semester;
+  onClose: () => void;
+}) {
+  const cache = useQueryClient();
+  return (
+    <CarryOver
+      unit={unit}
+      term={term}
+      close={(placed) => {
+        onClose();
+        if (placed === undefined) return;
+        toast.success(
+          placed ? m.roll_next_semester_done({ n: placed }) : m.roll_next_semester_none(),
+        );
+        void cache.invalidateQueries({ queryKey: ["enrolments", unit] });
+      }}
+    />
   );
 }
 

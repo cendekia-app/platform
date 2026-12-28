@@ -33,6 +33,10 @@ const waves = (unit: string): OnwardWave[] => {
       ownPupils: true,
       endsOn: day(20),
       documents: ["birth_certificate", "family_card"],
+      laterDocuments: [],
+      steps: [],
+      ownPapers: [],
+      language: "id",
     },
     {
       ...wave,
@@ -41,6 +45,10 @@ const waves = (unit: string): OnwardWave[] => {
       ownPupils: false,
       endsOn: day(48),
       documents: ["birth_certificate", "family_card"],
+      laterDocuments: [],
+      steps: [],
+      ownPapers: [],
+      language: "id",
     },
   ];
 };
@@ -178,5 +186,6 @@ export const demoCentralHandlers = [
     ),
   ),
   http.get(`${path}/foundation/admissions`, () => HttpResponse.json({ schools: overview() })),
+  http.get(`${path}/shared-forms`, () => HttpResponse.json({ items: [] })),
   http.get(`${path}/central-pages/:address`, () => HttpResponse.json(page())),
 ];

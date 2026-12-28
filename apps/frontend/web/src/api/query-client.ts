@@ -19,16 +19,17 @@ function refreshAccess(error: unknown, key?: readonly unknown[]) {
 }
 
 /**
- * The app's one query client. A failed change (mutation) is always told to the person in a toast, and anything that
+ * The app's one query client. A failed change (mutation) is told to the person in a toast, unless its
+ * `meta.toldInPlace` says that the screen does, and anything that
  * is not their mistake or a dropped connection is reported. Refusals are never retried: retrying cannot fix them.
  */
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: (error, query) => refreshAccess(error, query.queryKey) }),
   mutationCache: new MutationCache({
-    onError: (error) => {
+    onError: (error, _input, _context, mutation) => {
       if (error instanceof FormError) return;
       refreshAccess(error);
-      toast.error(errorMessage(error));
+      if (!mutation.meta?.toldInPlace) toast.error(errorMessage(error));
       if (!isClientError(error) && !isNetworkError(error))
         reporter.capture(error, { source: "mutation" });
     },

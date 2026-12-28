@@ -104,7 +104,7 @@ func (s session) LastDay(ctx context.Context, first, last value.Date) (*value.Da
 // Between returns a class's latest register for each day of a period, keyed by day.
 func (s session) Between(ctx context.Context, class value.ID, first, last value.Date) (map[value.Date]*d.Revision, error) {
 	return latest[value.Date](ctx, s.tx, `SELECT DISTINCT ON (school_day) school_day,register_id,revision,basis,marks,created_at,correct_through
- FROM register_revision WHERE unit_id=tenancy.current_unit() AND class_group_id=$1 AND school_day BETWEEN $2 AND $3 ORDER BY school_day,revision DESC`, class, first, last)
+ FROM register_revision WHERE unit_id=`+db.ReadableUnit+` AND class_group_id=$1 AND school_day BETWEEN $2 AND $3 ORDER BY school_day,revision DESC`, class, first, last)
 }
 
 func latest[K comparable](ctx context.Context, tx pgx.Tx, query string, args ...any) (map[K]*d.Revision, error) {

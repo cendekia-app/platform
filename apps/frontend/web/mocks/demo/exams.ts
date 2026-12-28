@@ -53,24 +53,21 @@ const seeds: Seed[] = [
 const isRight = ({ kind, key }: Seed, i: number) =>
   kind === "statement" ? key.charAt(i) === "B" : key.includes("ABCD".charAt(i));
 
-const questions = seeds.map((seed, n): ExamQuestion => ({
-  kind: seed.kind,
-  text: seed.text,
-  topic: seed.topic,
-  key: seed.key,
-  guide: seed.guide,
-  id: `demo-question-${n + 1}`,
-  subjectId,
-  grade: "Kelas 4",
-  indicator: `Murid memahami ${seed.topic}`,
-  passage: "",
-  options: seed.options.map((text, i) => ({ text, correct: isRight(seed, i) })),
-  shared: true,
-  archived: false,
-  mine: false,
-  authorName: "Dedi Kurniawan",
-  version: 1,
-}));
+const questions = seeds.map((seed, n): ExamQuestion =>
+  Object.assign({}, seed, {
+    id: `demo-question-${n + 1}`,
+    subjectId,
+    grade: "Kelas 4",
+    indicator: `Murid memahami ${seed.topic}`,
+    passage: "",
+    options: seed.options.map((text, i) => ({ text, correct: isRight(seed, i) })),
+    shared: true,
+    archived: false,
+    mine: false,
+    authorName: "Dedi Kurniawan",
+    version: 1,
+  }),
+);
 const items = questions.map((question, n): ExamItem => {
   const lines = question.kind === "statement" ? question.options.length : 1;
   const points = question.kind === "essay" ? 4 : 1;
@@ -93,7 +90,7 @@ const pupils = demoClassPupils()
       { number: 4, answer: "", points: essay },
     ];
     const earned = given.reduce((sum, { points }) => sum + points, 0);
-    const pupil = { studentId, name, nis, absent: away, complete: true };
+    const pupil = { studentId, name, nis, absent: away, complete: true, texts: [] };
     if (away) return Object.assign(pupil, { answers: [] });
     return Object.assign(pupil, {
       answers: given,

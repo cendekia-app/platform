@@ -90,6 +90,10 @@ func (s session) SaveBook(ctx context.Context, b d.Book) error {
 }
 
 func (s session) AddAccount(ctx context.Context, x d.Account, key string) (value.ID, bool, error) {
+	// Two requests with one key must not race for the unique code: the second would be told it is taken.
+	if err := s.hold(ctx, "accounting.account:"+key); err != nil {
+		return x.ID, false, err
+	}
 	n, err := s.tx.Run(ctx, "add account", addAccount, x.ID, x.Code, x.Name, x.Line, filled(x), x.Locked, key)
 	if err != nil || n > 0 {
 		return x.ID, err == nil, err
@@ -117,6 +121,10 @@ func (s session) AccountUsed(ctx context.Context, id value.ID) (bool, error) {
 }
 
 func (s session) AddFund(ctx context.Context, f d.Fund, key string) (value.ID, bool, error) {
+	// Two requests with one key must not race for the unique name: the second would be told it is taken.
+	if err := s.hold(ctx, "accounting.fund:"+key); err != nil {
+		return f.ID, false, err
+	}
 	n, err := s.tx.Run(ctx, "add fund", addFund, f.ID, f.Name, f.Restricted, f.General, key)
 	if err != nil || n > 0 {
 		return f.ID, err == nil, err

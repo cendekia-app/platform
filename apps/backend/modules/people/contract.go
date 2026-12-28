@@ -7,9 +7,11 @@ import (
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/domain"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -106,6 +108,8 @@ type Service interface {
 	GuardianAuthority(ctx context.Context, student StudentID, guardian GuardianID, on value.Date) (authorityID value.ID, validFrom value.Date, validUntil *value.Date, err error)
 	// GuardianAuthorities answers GuardianAuthority for many pairs at once. A pair without authority on the day is left out.
 	GuardianAuthorities(ctx context.Context, pairs []ChildGuardian, on value.Date) (map[ChildGuardian]value.ID, error)
+	// GuardianAuthoritiesIn checks the links in the caller's transaction and holds them through a write.
+	GuardianAuthoritiesIn(ctx context.Context, tx pgx.Tx, pairs []ChildGuardian, on value.Date) (map[ChildGuardian]value.ID, error)
 	// ChildrenOf lists the students guardian is linked to in the scoped unit with authority in force on the day.
 	ChildrenOf(ctx context.Context, guardian GuardianID, on value.Date) ([]GuardedChild, error)
 	GuardiansOf(ctx context.Context, id StudentID) ([]GuardianInfo, error) // active links
@@ -176,6 +180,12 @@ type Identities interface {
 	Identities(ctx context.Context, ids []StudentID) ([]Identity, error)
 }
 
+// Workforce lists who works in the unit (0044).
+type Workforce interface {
+	// StaffOn lists the staff with a position in the scoped unit on the day, by name, without contact details.
+	StaffOn(ctx context.Context, on value.Date) ([]StaffInfo, error)
+}
+
 // Genders answers how students are recorded, for a dormitory that is for boys or for girls (0063).
 type Genders interface {
 	// Genders answers at most 500 students with male or female and leaves out one outside the scoped unit.
@@ -221,6 +231,9 @@ type Applicant = application.Applicant
 
 // AdmissionRefusal is why people made no student of an applicant.
 type AdmissionRefusal = application.AdmissionRefusal
+
+// BiodataParts is the catalogue of the long biodata, in the order of a form (0059/FR-001). The caller only reads it.
+func BiodataParts() []form.Part { return domain.BiodataParts() }
 
 // Admissions serves the admission module (0024).
 type Admissions interface {

@@ -30,6 +30,7 @@ import { Route as AdministrationBooksRouteImport } from "./routes/administration
 import { Route as AdministrationGraduationRouteImport } from "./routes/administration/graduation";
 import { Route as AdministrationLettersRouteImport } from "./routes/administration/letters";
 import { Route as AdmissionsFoundationPageRouteImport } from "./routes/admissions/foundation-page";
+import { Route as AdmissionsMySessionsRouteImport } from "./routes/admissions/my-sessions";
 import { Route as AdmissionsOnwardRouteImport } from "./routes/admissions/onward";
 import { Route as AdmissionsWavesRouteImport } from "./routes/admissions/waves";
 import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gradebook";
@@ -86,6 +87,8 @@ import { Route as FoundationOrgAuditRouteImport } from "./routes/foundation-org/
 import { Route as FoundationOrgInstitutionsRouteImport } from "./routes/foundation-org/institutions";
 import { Route as FoundationOrgPoliciesRouteImport } from "./routes/foundation-org/policies";
 import { Route as FoundationOrgProfileRouteImport } from "./routes/foundation-org/profile";
+import { Route as HrisEmployeesRouteImport } from "./routes/hris/employees";
+import { Route as HrisLeaveRouteImport } from "./routes/hris/leave";
 import { Route as InclusiveAccommodationsRouteImport } from "./routes/inclusive/accommodations";
 import { Route as InclusivePlansRouteImport } from "./routes/inclusive/plans";
 import { Route as InclusiveSupportTeachersRouteImport } from "./routes/inclusive/support-teachers";
@@ -97,7 +100,10 @@ import { Route as InstitutionStructureRouteImport } from "./routes/institution/s
 import { Route as InstitutionSubjectsRouteImport } from "./routes/institution/subjects";
 import { Route as InstitutionTeachingRouteImport } from "./routes/institution/teaching";
 import { Route as InstitutionUnitsRouteImport } from "./routes/institution/units";
+import { Route as IntegrationApiRouteImport } from "./routes/integration/api";
 import { Route as IntegrationPrivacyRouteImport } from "./routes/integration/privacy";
+import { Route as LibraryCatalogRouteImport } from "./routes/library/catalog";
+import { Route as LibraryCirculationRouteImport } from "./routes/library/circulation";
 import { Route as LmsAssignmentsRouteImport } from "./routes/lms/assignments";
 import { Route as LmsPlansRouteImport } from "./routes/lms/plans";
 import { Route as MessagingAnnouncementsRouteImport } from "./routes/messaging/announcements";
@@ -107,6 +113,10 @@ import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
 import { Route as MyChildrenChildIdRouteImport } from "./routes/my-children_.$childId";
+import { Route as PayrollComponentsRouteImport } from "./routes/payroll/components";
+import { Route as PayrollPayslipsRouteImport } from "./routes/payroll/payslips";
+import { Route as PayrollRunsRouteImport } from "./routes/payroll/runs";
+import { Route as PayrollTaxRouteImport } from "./routes/payroll/tax";
 import { Route as PeopleDataCardsRouteImport } from "./routes/people-data/cards";
 import { Route as PeopleDataEnrolmentsRouteImport } from "./routes/people-data/enrolments";
 import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/guardians";
@@ -149,6 +159,7 @@ import { Route as TellerDeskMineRouteImport } from "./routes/teller-desk/mine";
 import { Route as VocationalPartnersRouteImport } from "./routes/vocational/partners";
 import { Route as VocationalPlacementsRouteImport } from "./routes/vocational/placements";
 import { Route as VocationalTestsRouteImport } from "./routes/vocational/tests";
+import { Route as MyChildrenChildIdExamsExamIdRouteImport } from "./routes/my-children_.$childId_.exams.$examId";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -257,6 +268,11 @@ const AdmissionsFoundationPageRoute =
     path: "/admissions/foundation-page",
     getParentRoute: () => rootRouteImport,
   } as any);
+const AdmissionsMySessionsRoute = AdmissionsMySessionsRouteImport.update({
+  id: "/admissions/my-sessions",
+  path: "/admissions/my-sessions",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const AdmissionsOnwardRoute = AdmissionsOnwardRouteImport.update({
   id: "/admissions/onward",
   path: "/admissions/onward",
@@ -543,6 +559,16 @@ const FoundationOrgProfileRoute = FoundationOrgProfileRouteImport.update({
   path: "/foundation-org/profile",
   getParentRoute: () => rootRouteImport,
 } as any);
+const HrisEmployeesRoute = HrisEmployeesRouteImport.update({
+  id: "/hris/employees",
+  path: "/hris/employees",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const HrisLeaveRoute = HrisLeaveRouteImport.update({
+  id: "/hris/leave",
+  path: "/hris/leave",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const InclusiveAccommodationsRoute = InclusiveAccommodationsRouteImport.update({
   id: "/inclusive/accommodations",
   path: "/inclusive/accommodations",
@@ -600,9 +626,24 @@ const InstitutionUnitsRoute = InstitutionUnitsRouteImport.update({
   path: "/institution/units",
   getParentRoute: () => rootRouteImport,
 } as any);
+const IntegrationApiRoute = IntegrationApiRouteImport.update({
+  id: "/integration/api",
+  path: "/integration/api",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const IntegrationPrivacyRoute = IntegrationPrivacyRouteImport.update({
   id: "/integration/privacy",
   path: "/integration/privacy",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const LibraryCatalogRoute = LibraryCatalogRouteImport.update({
+  id: "/library/catalog",
+  path: "/library/catalog",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const LibraryCirculationRoute = LibraryCirculationRouteImport.update({
+  id: "/library/circulation",
+  path: "/library/circulation",
   getParentRoute: () => rootRouteImport,
 } as any);
 const LmsAssignmentsRoute = LmsAssignmentsRouteImport.update({
@@ -648,6 +689,26 @@ const MyAccountSecurityRoute = MyAccountSecurityRouteImport.update({
 const MyChildrenChildIdRoute = MyChildrenChildIdRouteImport.update({
   id: "/my-children_/$childId",
   path: "/my-children/$childId",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PayrollComponentsRoute = PayrollComponentsRouteImport.update({
+  id: "/payroll/components",
+  path: "/payroll/components",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PayrollPayslipsRoute = PayrollPayslipsRouteImport.update({
+  id: "/payroll/payslips",
+  path: "/payroll/payslips",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PayrollRunsRoute = PayrollRunsRouteImport.update({
+  id: "/payroll/runs",
+  path: "/payroll/runs",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PayrollTaxRoute = PayrollTaxRouteImport.update({
+  id: "/payroll/tax",
+  path: "/payroll/tax",
   getParentRoute: () => rootRouteImport,
 } as any);
 const PeopleDataCardsRoute = PeopleDataCardsRouteImport.update({
@@ -862,6 +923,12 @@ const VocationalTestsRoute = VocationalTestsRouteImport.update({
   path: "/vocational/tests",
   getParentRoute: () => rootRouteImport,
 } as any);
+const MyChildrenChildIdExamsExamIdRoute =
+  MyChildrenChildIdExamsExamIdRouteImport.update({
+    id: "/my-children_/$childId_/exams/$examId",
+    path: "/my-children/$childId/exams/$examId",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -885,6 +952,7 @@ export interface FileRoutesByFullPath {
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/foundation-page": typeof AdmissionsFoundationPageRoute;
+  "/admissions/my-sessions": typeof AdmissionsMySessionsRoute;
   "/admissions/onward": typeof AdmissionsOnwardRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
@@ -941,6 +1009,8 @@ export interface FileRoutesByFullPath {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/hris/employees": typeof HrisEmployeesRoute;
+  "/hris/leave": typeof HrisLeaveRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
   "/inclusive/plans": typeof InclusivePlansRoute;
   "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
@@ -952,7 +1022,10 @@ export interface FileRoutesByFullPath {
   "/institution/subjects": typeof InstitutionSubjectsRoute;
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/integration/api": typeof IntegrationApiRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/library/catalog": typeof LibraryCatalogRoute;
+  "/library/circulation": typeof LibraryCirculationRoute;
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
@@ -962,6 +1035,10 @@ export interface FileRoutesByFullPath {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children/$childId": typeof MyChildrenChildIdRoute;
+  "/payroll/components": typeof PayrollComponentsRoute;
+  "/payroll/payslips": typeof PayrollPayslipsRoute;
+  "/payroll/runs": typeof PayrollRunsRoute;
+  "/payroll/tax": typeof PayrollTaxRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -1004,6 +1081,7 @@ export interface FileRoutesByFullPath {
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
+  "/my-children/$childId/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -1027,6 +1105,7 @@ export interface FileRoutesByTo {
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/foundation-page": typeof AdmissionsFoundationPageRoute;
+  "/admissions/my-sessions": typeof AdmissionsMySessionsRoute;
   "/admissions/onward": typeof AdmissionsOnwardRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
@@ -1083,6 +1162,8 @@ export interface FileRoutesByTo {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/hris/employees": typeof HrisEmployeesRoute;
+  "/hris/leave": typeof HrisLeaveRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
   "/inclusive/plans": typeof InclusivePlansRoute;
   "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
@@ -1094,7 +1175,10 @@ export interface FileRoutesByTo {
   "/institution/subjects": typeof InstitutionSubjectsRoute;
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/integration/api": typeof IntegrationApiRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/library/catalog": typeof LibraryCatalogRoute;
+  "/library/circulation": typeof LibraryCirculationRoute;
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
@@ -1104,6 +1188,10 @@ export interface FileRoutesByTo {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children/$childId": typeof MyChildrenChildIdRoute;
+  "/payroll/components": typeof PayrollComponentsRoute;
+  "/payroll/payslips": typeof PayrollPayslipsRoute;
+  "/payroll/runs": typeof PayrollRunsRoute;
+  "/payroll/tax": typeof PayrollTaxRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -1146,6 +1234,7 @@ export interface FileRoutesByTo {
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
+  "/my-children/$childId/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -1170,6 +1259,7 @@ export interface FileRoutesById {
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/foundation-page": typeof AdmissionsFoundationPageRoute;
+  "/admissions/my-sessions": typeof AdmissionsMySessionsRoute;
   "/admissions/onward": typeof AdmissionsOnwardRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
@@ -1226,6 +1316,8 @@ export interface FileRoutesById {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/hris/employees": typeof HrisEmployeesRoute;
+  "/hris/leave": typeof HrisLeaveRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
   "/inclusive/plans": typeof InclusivePlansRoute;
   "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
@@ -1237,7 +1329,10 @@ export interface FileRoutesById {
   "/institution/subjects": typeof InstitutionSubjectsRoute;
   "/institution/teaching": typeof InstitutionTeachingRoute;
   "/institution/units": typeof InstitutionUnitsRoute;
+  "/integration/api": typeof IntegrationApiRoute;
   "/integration/privacy": typeof IntegrationPrivacyRoute;
+  "/library/catalog": typeof LibraryCatalogRoute;
+  "/library/circulation": typeof LibraryCirculationRoute;
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
@@ -1247,6 +1342,10 @@ export interface FileRoutesById {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children_/$childId": typeof MyChildrenChildIdRoute;
+  "/payroll/components": typeof PayrollComponentsRoute;
+  "/payroll/payslips": typeof PayrollPayslipsRoute;
+  "/payroll/runs": typeof PayrollRunsRoute;
+  "/payroll/tax": typeof PayrollTaxRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -1289,6 +1388,7 @@ export interface FileRoutesById {
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
+  "/my-children_/$childId_/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -1314,6 +1414,7 @@ export interface FileRouteTypes {
     | "/administration/graduation"
     | "/administration/letters"
     | "/admissions/foundation-page"
+    | "/admissions/my-sessions"
     | "/admissions/onward"
     | "/admissions/waves"
     | "/assessment/gradebook"
@@ -1370,6 +1471,8 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/hris/employees"
+    | "/hris/leave"
     | "/inclusive/accommodations"
     | "/inclusive/plans"
     | "/inclusive/support-teachers"
@@ -1381,7 +1484,10 @@ export interface FileRouteTypes {
     | "/institution/subjects"
     | "/institution/teaching"
     | "/institution/units"
+    | "/integration/api"
     | "/integration/privacy"
+    | "/library/catalog"
+    | "/library/circulation"
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
@@ -1391,6 +1497,10 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children/$childId"
+    | "/payroll/components"
+    | "/payroll/payslips"
+    | "/payroll/runs"
+    | "/payroll/tax"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1432,7 +1542,8 @@ export interface FileRouteTypes {
     | "/teller-desk/mine"
     | "/vocational/partners"
     | "/vocational/placements"
-    | "/vocational/tests";
+    | "/vocational/tests"
+    | "/my-children/$childId/exams/$examId";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -1456,6 +1567,7 @@ export interface FileRouteTypes {
     | "/administration/graduation"
     | "/administration/letters"
     | "/admissions/foundation-page"
+    | "/admissions/my-sessions"
     | "/admissions/onward"
     | "/admissions/waves"
     | "/assessment/gradebook"
@@ -1512,6 +1624,8 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/hris/employees"
+    | "/hris/leave"
     | "/inclusive/accommodations"
     | "/inclusive/plans"
     | "/inclusive/support-teachers"
@@ -1523,7 +1637,10 @@ export interface FileRouteTypes {
     | "/institution/subjects"
     | "/institution/teaching"
     | "/institution/units"
+    | "/integration/api"
     | "/integration/privacy"
+    | "/library/catalog"
+    | "/library/circulation"
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
@@ -1533,6 +1650,10 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children/$childId"
+    | "/payroll/components"
+    | "/payroll/payslips"
+    | "/payroll/runs"
+    | "/payroll/tax"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1574,7 +1695,8 @@ export interface FileRouteTypes {
     | "/teller-desk/mine"
     | "/vocational/partners"
     | "/vocational/placements"
-    | "/vocational/tests";
+    | "/vocational/tests"
+    | "/my-children/$childId/exams/$examId";
   id:
     | "__root__"
     | "/"
@@ -1598,6 +1720,7 @@ export interface FileRouteTypes {
     | "/administration/graduation"
     | "/administration/letters"
     | "/admissions/foundation-page"
+    | "/admissions/my-sessions"
     | "/admissions/onward"
     | "/admissions/waves"
     | "/assessment/gradebook"
@@ -1654,6 +1777,8 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/hris/employees"
+    | "/hris/leave"
     | "/inclusive/accommodations"
     | "/inclusive/plans"
     | "/inclusive/support-teachers"
@@ -1665,7 +1790,10 @@ export interface FileRouteTypes {
     | "/institution/subjects"
     | "/institution/teaching"
     | "/institution/units"
+    | "/integration/api"
     | "/integration/privacy"
+    | "/library/catalog"
+    | "/library/circulation"
     | "/lms/assignments"
     | "/lms/plans"
     | "/messaging/announcements"
@@ -1675,6 +1803,10 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children_/$childId"
+    | "/payroll/components"
+    | "/payroll/payslips"
+    | "/payroll/runs"
+    | "/payroll/tax"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1716,7 +1848,8 @@ export interface FileRouteTypes {
     | "/teller-desk/mine"
     | "/vocational/partners"
     | "/vocational/placements"
-    | "/vocational/tests";
+    | "/vocational/tests"
+    | "/my-children_/$childId_/exams/$examId";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -1741,6 +1874,7 @@ export interface RootRouteChildren {
   AdministrationGraduationRoute: typeof AdministrationGraduationRoute;
   AdministrationLettersRoute: typeof AdministrationLettersRoute;
   AdmissionsFoundationPageRoute: typeof AdmissionsFoundationPageRoute;
+  AdmissionsMySessionsRoute: typeof AdmissionsMySessionsRoute;
   AdmissionsOnwardRoute: typeof AdmissionsOnwardRoute;
   AdmissionsWavesRoute: typeof AdmissionsWavesRoute;
   AssessmentGradebookRoute: typeof AssessmentGradebookRoute;
@@ -1797,6 +1931,8 @@ export interface RootRouteChildren {
   FoundationOrgInstitutionsRoute: typeof FoundationOrgInstitutionsRoute;
   FoundationOrgPoliciesRoute: typeof FoundationOrgPoliciesRoute;
   FoundationOrgProfileRoute: typeof FoundationOrgProfileRoute;
+  HrisEmployeesRoute: typeof HrisEmployeesRoute;
+  HrisLeaveRoute: typeof HrisLeaveRoute;
   InclusiveAccommodationsRoute: typeof InclusiveAccommodationsRoute;
   InclusivePlansRoute: typeof InclusivePlansRoute;
   InclusiveSupportTeachersRoute: typeof InclusiveSupportTeachersRoute;
@@ -1808,7 +1944,10 @@ export interface RootRouteChildren {
   InstitutionSubjectsRoute: typeof InstitutionSubjectsRoute;
   InstitutionTeachingRoute: typeof InstitutionTeachingRoute;
   InstitutionUnitsRoute: typeof InstitutionUnitsRoute;
+  IntegrationApiRoute: typeof IntegrationApiRoute;
   IntegrationPrivacyRoute: typeof IntegrationPrivacyRoute;
+  LibraryCatalogRoute: typeof LibraryCatalogRoute;
+  LibraryCirculationRoute: typeof LibraryCirculationRoute;
   LmsAssignmentsRoute: typeof LmsAssignmentsRoute;
   LmsPlansRoute: typeof LmsPlansRoute;
   MessagingAnnouncementsRoute: typeof MessagingAnnouncementsRoute;
@@ -1818,6 +1957,10 @@ export interface RootRouteChildren {
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
   MyChildrenChildIdRoute: typeof MyChildrenChildIdRoute;
+  PayrollComponentsRoute: typeof PayrollComponentsRoute;
+  PayrollPayslipsRoute: typeof PayrollPayslipsRoute;
+  PayrollRunsRoute: typeof PayrollRunsRoute;
+  PayrollTaxRoute: typeof PayrollTaxRoute;
   PeopleDataCardsRoute: typeof PeopleDataCardsRoute;
   PeopleDataEnrolmentsRoute: typeof PeopleDataEnrolmentsRoute;
   PeopleDataGuardiansRoute: typeof PeopleDataGuardiansRoute;
@@ -1860,6 +2003,7 @@ export interface RootRouteChildren {
   VocationalPartnersRoute: typeof VocationalPartnersRoute;
   VocationalPlacementsRoute: typeof VocationalPlacementsRoute;
   VocationalTestsRoute: typeof VocationalTestsRoute;
+  MyChildrenChildIdExamsExamIdRoute: typeof MyChildrenChildIdExamsExamIdRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -2009,6 +2153,13 @@ declare module "@tanstack/react-router" {
       path: "/admissions/foundation-page";
       fullPath: "/admissions/foundation-page";
       preLoaderRoute: typeof AdmissionsFoundationPageRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/admissions/my-sessions": {
+      id: "/admissions/my-sessions";
+      path: "/admissions/my-sessions";
+      fullPath: "/admissions/my-sessions";
+      preLoaderRoute: typeof AdmissionsMySessionsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/admissions/onward": {
@@ -2403,6 +2554,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof FoundationOrgProfileRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/hris/employees": {
+      id: "/hris/employees";
+      path: "/hris/employees";
+      fullPath: "/hris/employees";
+      preLoaderRoute: typeof HrisEmployeesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/hris/leave": {
+      id: "/hris/leave";
+      path: "/hris/leave";
+      fullPath: "/hris/leave";
+      preLoaderRoute: typeof HrisLeaveRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/inclusive/accommodations": {
       id: "/inclusive/accommodations";
       path: "/inclusive/accommodations";
@@ -2480,11 +2645,32 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof InstitutionUnitsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/integration/api": {
+      id: "/integration/api";
+      path: "/integration/api";
+      fullPath: "/integration/api";
+      preLoaderRoute: typeof IntegrationApiRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/integration/privacy": {
       id: "/integration/privacy";
       path: "/integration/privacy";
       fullPath: "/integration/privacy";
       preLoaderRoute: typeof IntegrationPrivacyRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/library/catalog": {
+      id: "/library/catalog";
+      path: "/library/catalog";
+      fullPath: "/library/catalog";
+      preLoaderRoute: typeof LibraryCatalogRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/library/circulation": {
+      id: "/library/circulation";
+      path: "/library/circulation";
+      fullPath: "/library/circulation";
+      preLoaderRoute: typeof LibraryCirculationRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/lms/assignments": {
@@ -2548,6 +2734,34 @@ declare module "@tanstack/react-router" {
       path: "/my-children/$childId";
       fullPath: "/my-children/$childId";
       preLoaderRoute: typeof MyChildrenChildIdRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/payroll/components": {
+      id: "/payroll/components";
+      path: "/payroll/components";
+      fullPath: "/payroll/components";
+      preLoaderRoute: typeof PayrollComponentsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/payroll/payslips": {
+      id: "/payroll/payslips";
+      path: "/payroll/payslips";
+      fullPath: "/payroll/payslips";
+      preLoaderRoute: typeof PayrollPayslipsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/payroll/runs": {
+      id: "/payroll/runs";
+      path: "/payroll/runs";
+      fullPath: "/payroll/runs";
+      preLoaderRoute: typeof PayrollRunsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/payroll/tax": {
+      id: "/payroll/tax";
+      path: "/payroll/tax";
+      fullPath: "/payroll/tax";
+      preLoaderRoute: typeof PayrollTaxRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/people-data/cards": {
@@ -2844,6 +3058,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof VocationalTestsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/my-children_/$childId_/exams/$examId": {
+      id: "/my-children_/$childId_/exams/$examId";
+      path: "/my-children/$childId/exams/$examId";
+      fullPath: "/my-children/$childId/exams/$examId";
+      preLoaderRoute: typeof MyChildrenChildIdExamsExamIdRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
@@ -2869,6 +3090,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdministrationGraduationRoute: AdministrationGraduationRoute,
   AdministrationLettersRoute: AdministrationLettersRoute,
   AdmissionsFoundationPageRoute: AdmissionsFoundationPageRoute,
+  AdmissionsMySessionsRoute: AdmissionsMySessionsRoute,
   AdmissionsOnwardRoute: AdmissionsOnwardRoute,
   AdmissionsWavesRoute: AdmissionsWavesRoute,
   AssessmentGradebookRoute: AssessmentGradebookRoute,
@@ -2925,6 +3147,8 @@ const rootRouteChildren: RootRouteChildren = {
   FoundationOrgInstitutionsRoute: FoundationOrgInstitutionsRoute,
   FoundationOrgPoliciesRoute: FoundationOrgPoliciesRoute,
   FoundationOrgProfileRoute: FoundationOrgProfileRoute,
+  HrisEmployeesRoute: HrisEmployeesRoute,
+  HrisLeaveRoute: HrisLeaveRoute,
   InclusiveAccommodationsRoute: InclusiveAccommodationsRoute,
   InclusivePlansRoute: InclusivePlansRoute,
   InclusiveSupportTeachersRoute: InclusiveSupportTeachersRoute,
@@ -2936,7 +3160,10 @@ const rootRouteChildren: RootRouteChildren = {
   InstitutionSubjectsRoute: InstitutionSubjectsRoute,
   InstitutionTeachingRoute: InstitutionTeachingRoute,
   InstitutionUnitsRoute: InstitutionUnitsRoute,
+  IntegrationApiRoute: IntegrationApiRoute,
   IntegrationPrivacyRoute: IntegrationPrivacyRoute,
+  LibraryCatalogRoute: LibraryCatalogRoute,
+  LibraryCirculationRoute: LibraryCirculationRoute,
   LmsAssignmentsRoute: LmsAssignmentsRoute,
   LmsPlansRoute: LmsPlansRoute,
   MessagingAnnouncementsRoute: MessagingAnnouncementsRoute,
@@ -2946,6 +3173,10 @@ const rootRouteChildren: RootRouteChildren = {
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
   MyChildrenChildIdRoute: MyChildrenChildIdRoute,
+  PayrollComponentsRoute: PayrollComponentsRoute,
+  PayrollPayslipsRoute: PayrollPayslipsRoute,
+  PayrollRunsRoute: PayrollRunsRoute,
+  PayrollTaxRoute: PayrollTaxRoute,
   PeopleDataCardsRoute: PeopleDataCardsRoute,
   PeopleDataEnrolmentsRoute: PeopleDataEnrolmentsRoute,
   PeopleDataGuardiansRoute: PeopleDataGuardiansRoute,
@@ -2988,6 +3219,7 @@ const rootRouteChildren: RootRouteChildren = {
   VocationalPartnersRoute: VocationalPartnersRoute,
   VocationalPlacementsRoute: VocationalPlacementsRoute,
   VocationalTestsRoute: VocationalTestsRoute,
+  MyChildrenChildIdExamsExamIdRoute: MyChildrenChildIdExamsExamIdRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -7,13 +7,12 @@ const berandaGreeting = /^Selamat (datang|pagi|siang|sore|malam)/;
 test("AC-021: keyboard retry opens the same Beranda after the startup module fails", async ({
   page,
 }) => {
-  let unavailable = true;
   let startupRequests = 0;
   // Vite's preview serves the built entry, not the development module path.
-  await page.route(entryAsset, (route) => {
-    startupRequests += 1;
-    return unavailable ? route.abort() : route.continue();
+  page.on("request", (request) => {
+    if (entryAsset.test(request.url())) startupRequests += 1;
   });
+  await page.route(entryAsset, (route) => route.abort());
 
   await page.goto("/?recovery=1");
   const originalUrl = page.url();
@@ -24,7 +23,8 @@ test("AC-021: keyboard retry opens the same Beranda after the startup module fai
   const retry = page.getByRole("link", { name: "Muat ulang", exact: true });
   await page.keyboard.press("Tab");
   await expect(retry).toBeFocused();
-  unavailable = false;
+  // A route that stays also holds up every other file of the page.
+  await page.unroute(entryAsset);
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(originalUrl);
   await expect(page.getByRole("heading", { level: 1, name: berandaGreeting })).toBeVisible();

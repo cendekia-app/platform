@@ -29,7 +29,9 @@ export function PartnerSheet({
 }) {
   const [archived, archive] = useState(partner?.archived ?? false);
   const [agreement, agree] = useState(partner?.agreement ?? "");
-  const agreed = agreement.trim() !== "";
+  const [kind, setKind] = useState<string | undefined>(partner?.kind);
+  const own = kind === "school";
+  const agreed = !own && agreement.trim() !== "";
   return (
     <FormDialog
       title={partner ? m.voc_partner_change() : m.voc_partner_add()}
@@ -43,7 +45,7 @@ export function PartnerSheet({
             kind: formText(form, "kind") as VocationalPartner["kind"],
             address: formText(form, "address"),
             contact: formText(form, "contact"),
-            agreement: agreement.trim(),
+            agreement: own ? "" : agreement.trim(),
             ...(agreed && until && { agreementUntil: until }),
             archived,
           },
@@ -72,7 +74,10 @@ export function PartnerSheet({
               placeholder={m.voc_partner_kind_pick()}
               defaultValue={partner?.kind}
               options={kinds}
-              onValueChange={changed}
+              onValueChange={(next) => {
+                setKind(next);
+                changed();
+              }}
             />
           </Field>
           <Field label={m.voc_address()} error={errors.address}>
@@ -81,14 +86,16 @@ export function PartnerSheet({
           <Field label={m.voc_contact()} hint={m.voc_contact_hint()} error={errors.contact}>
             <Input name="contact" maxLength={160} defaultValue={partner?.contact} />
           </Field>
-          <Field label={m.voc_agreement()} hint={m.voc_agreement_hint()} error={errors.agreement}>
-            <Input
-              name="agreement"
-              maxLength={100}
-              value={agreement}
-              onChange={(event) => agree(event.target.value)}
-            />
-          </Field>
+          {!own && (
+            <Field label={m.voc_agreement()} hint={m.voc_agreement_hint()} error={errors.agreement}>
+              <Input
+                name="agreement"
+                maxLength={100}
+                value={agreement}
+                onChange={(event) => agree(event.target.value)}
+              />
+            </Field>
+          )}
           {agreed && (
             <Field label={m.voc_agreement_until()} error={errors.agreementUntil}>
               <DatePicker

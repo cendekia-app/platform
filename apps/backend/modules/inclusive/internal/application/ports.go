@@ -114,7 +114,7 @@ type PlanSession interface {
 	// AddDraft answers a VersionError when the pupil has a plan in the making.
 	AddDraft(ctx context.Context, p d.Plan, by value.ID, at time.Time) error
 	// SaveDraft answers a VersionError unless a draft of that version is still there.
-	SaveDraft(ctx context.Context, student value.ID, version int32, c d.Content, by value.ID, at time.Time) error
+	SaveDraft(ctx context.Context, student, plan value.ID, version int32, c d.Content, by value.ID, at time.Time) error
 	// Move writes the step at the next version.
 	Move(ctx context.Context, id value.ID, m Mark) error
 	// Replace ends the plan in use of a pupil, if there is one.

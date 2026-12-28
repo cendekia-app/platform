@@ -10,6 +10,8 @@ import (
 type SubmissionState string
 
 const (
+	// SubmissionDraft is being filled in by the family. The office does not see it (0059/FR-010).
+	SubmissionDraft     SubmissionState = "draft"
 	SubmissionWaiting   SubmissionState = "waiting"
 	SubmissionReturned  SubmissionState = "returned"
 	SubmissionTaken     SubmissionState = "taken"
@@ -24,7 +26,7 @@ type Submission struct {
 	Child       Child
 	Guardian    Guardian
 	ConsentAt   time.Time
-	SentAt      time.Time // the first time, which decides the place in the queue
+	SentAt      time.Time // the first time, which decides the place in the queue; of a draft, when it was started
 	Reason      string    // what the office wrote when it sent the form back or refused it
 	Application *value.ID
 	// From is the school of the foundation the child attends, set when that school or the guardian there sent the child (0057).
@@ -50,7 +52,7 @@ type Portal struct {
 
 // Open reports whether the office has not answered yet.
 func (s Submission) Open() bool {
-	return s.State == SubmissionWaiting || s.State == SubmissionReturned
+	return s.State == SubmissionDraft || s.State == SubmissionWaiting || s.State == SubmissionReturned
 }
 
 // Undecided reports whether the family and the office may still change the submission.
@@ -61,7 +63,7 @@ func (s Submission) Undecided() error {
 	return nil
 }
 
-// Correct replaces the details and puts a returned submission back in the queue (0039/FR-005, FR-008).
+// Correct replaces the details. A form that was sent back reaches the office again only when the family sends it (0059/FR-010).
 func (s *Submission) Correct(child Child, guardian Guardian, today value.Date) error {
 	if err := s.Undecided(); err != nil {
 		return err
@@ -69,14 +71,27 @@ func (s *Submission) Correct(child Child, guardian Guardian, today value.Date) e
 	if err := CheckDetails(&child, &guardian, today); err != nil {
 		return err
 	}
-	s.Child, s.Guardian, s.State, s.Reason = child, guardian, SubmissionWaiting, ""
+	s.Child, s.Guardian = child, guardian
 	return nil
 }
 
-// Withdraw ends a submission the family gave up.
+// Hand puts the form before the office. The place in the queue counts from the first time.
+func (s *Submission) Hand(now time.Time) error {
+	switch s.State {
+	case SubmissionDraft:
+		s.SentAt = now
+	case SubmissionReturned:
+	case SubmissionWaiting, SubmissionTaken, SubmissionRefused, SubmissionWithdrawn:
+		return ErrSubmission
+	}
+	s.State, s.Reason = SubmissionWaiting, ""
+	return nil
+}
+
+// Withdraw ends a submission the family gave up. A draft was never with the school, so it only lapses.
 func (s *Submission) Withdraw() error {
-	if err := s.Undecided(); err != nil {
-		return err
+	if err := s.Undecided(); err != nil || s.State == SubmissionDraft {
+		return ErrSubmission
 	}
 	s.State, s.Reason = SubmissionWithdrawn, ""
 	return nil
@@ -84,8 +99,8 @@ func (s *Submission) Withdraw() error {
 
 // Take links the submission to the application the office made of it.
 func (s *Submission) Take(application value.ID) error {
-	if err := s.Undecided(); err != nil {
-		return err
+	if err := s.Undecided(); err != nil || s.State == SubmissionDraft {
+		return ErrSubmission
 	}
 	s.State, s.Reason, s.Application = SubmissionTaken, "", &application
 	return nil

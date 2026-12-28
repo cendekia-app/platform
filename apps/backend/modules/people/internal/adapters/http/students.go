@@ -31,6 +31,7 @@ type Students struct {
 	Clock     value.Clock
 	Peers     org.TransferDirectory
 	Cards     *application.Cards
+	Biodata   *application.Biodata
 }
 
 func (p *PossibleDuplicateProblem) Error() string { return p.Title }
@@ -66,6 +67,7 @@ func studentError(err error) error {
 		status      int
 		slug, title string
 	}{
+		{domain.ErrBiodataOff, 403, "biodata-off", "Biodata lengkap belum dibuka untuk sekolah ini"},
 		{domain.ErrCardsOff, 409, "cards-off", "Kartu belum diaktifkan untuk sekolah ini"},
 		{domain.ErrCardBlocked, 409, "card-blocked", "Kartu ini sudah diblokir"},
 		{domain.ErrHolderLeft, 409, "card-holder-left", "Pemilik kartu sudah tidak aktif di sekolah ini"},

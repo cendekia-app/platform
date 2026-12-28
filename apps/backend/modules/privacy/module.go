@@ -56,7 +56,7 @@ func newConsent(d dependencies) *application.Consent {
 	if !d.Config.PrivacyEnabled || !d.Config.PrivacyConsentEnabled {
 		return &application.Consent{}
 	}
-	store := postgres.Consent{Pool: d.Pool, Audit: d.Audit, Documents: d.Documents}
+	store := postgres.Consent{Pool: d.Pool, People: d.People, Clock: d.Clock, Audit: d.Audit, Documents: d.Documents}
 	if d.Roles == nil {
 		d.Roles = store
 	}

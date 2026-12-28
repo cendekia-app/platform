@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { PupilCards } from "~/features/grading";
 import { StudentsPage } from "~/features/people";
@@ -6,6 +6,7 @@ import {
   useCanAct,
   useGuardianAccess,
   useIsOffered,
+  useIsReleased,
   useReadPermission,
   useScopeUnit,
   useStudentAccounts,
@@ -16,9 +17,18 @@ const path = "/people-data/students";
 function StudentsRoute() {
   const unit = useScopeUnit();
   const opened = useOpenedRecord();
+  const navigate = useNavigate();
   const account = useStudentAccounts(path);
+  const readsBiodata = useReadPermission("people.biodata.read");
+  const hasBiodata = useIsReleased("people.biodata");
+  const biodata = {
+    edit: useCanAct(path, "people.biodata.update"),
+    sensitive: useReadPermission("people.sensitive_biodata.read"),
+    editSensitive: useCanAct(path, "people.sensitive_biodata.update"),
+  };
   const can = {
     account,
+    biodata: readsBiodata && hasBiodata ? biodata : undefined,
     list: useReadPermission("people.student.list"),
     read: useReadPermission("people.student.read"),
     create: useCanAct(path, "people.student.create"),
@@ -38,6 +48,7 @@ function StudentsRoute() {
       key={JSON.stringify([unit, can, guardians, opened.key])}
       unit={unit}
       opened={opened.id}
+      onLeave={() => void navigate({ to: "/people-data/enrolments", search: unit ? { unit } : {} })}
       can={can}
       guardians={guardians}
       more={unit && cards ? (student) => <PupilCards unit={unit} student={student} /> : undefined}

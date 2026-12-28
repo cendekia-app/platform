@@ -7,7 +7,7 @@ Release: v0.6.0
 Epics: EP-42
 Modules: preschool, access, people, roster, audit, apps/frontend/web
 Depends on: 0005 (permissions), 0007 (people, guardians), 0009 (audit), 0033 (report cards), 0036 (guardian accounts), 0050 (school copy)
-Updated: 2026-12-25
+Updated: 2026-12-26
 
 ## Objective
 
@@ -30,6 +30,11 @@ The teacher collects short observations during the semester and writes the narra
 - No national rule for pickup was found. Published school procedures agree on four points: a list of collectors made in
   advance, nobody else without word from the parent, no handing over while in doubt, and a record of every handover to
   somebody other than a parent ([example](https://www.paud.id/sop-penjemputan-selain-orang-tua/)).
+- The ministry's guide on day care (TPA, 2016) asks for a contact book, and its example has the day, what the child did, a
+  suggestion to the parents and their response. A full day there also has a health check on arrival, meals, a nap and
+  toilet training ([annexes 1, 3 and 12](https://paudpedia.kemendikdasmen.go.id/uploads/anggun/images/Juknis_PAUD_2016/3._Juknis_TPA.pdf)).
+  The daily note covers the first three columns, and a parent responds in the portal's messages. Naps, toilet and health
+  checks belong to day care, which is not served (open question 3).
 - Assumption: the homeroom teacher or the office stands at the gate. If wrong: a school with a duty teacher for all
   classes needs a wider permission (open question 1).
 
@@ -191,3 +196,5 @@ copy of both, so that a later change does not rewrite what happened.
    principal. A wider permission would show a teacher the families of children they do not teach.
 2. How long are names of collectors kept after a permit ends? They are kept with the pickup records until a retention
    rule is set (0009).
+3. Does a school with a full-day kindergarten or day care want naps, toilet and a health check in the daily note? They fit
+   as one press per child. Medicine is another matter: it needs the parent's written word and is health data.

@@ -1,0 +1,3043 @@
+# Generated from the Go code by `api openapi`. Do not edit.
+components:
+  schemas:
+    NationalPayRate:
+      additionalProperties: false
+      properties:
+        from:
+          format: date
+          maxLength: 10
+          type: string
+        kind:
+          enum:
+            - income_tax
+            - health
+            - work
+          type: string
+        source:
+          maxLength: 300
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        url:
+          format: uri
+          maxLength: 500
+          type: string
+      required:
+        - kind
+        - from
+        - source
+        - url
+      type: object
+    NationalPayRules:
+      additionalProperties: false
+      properties:
+        accident:
+          description: JKK rates a school can have.
+          items:
+            format: int64
+            maximum: 1000
+            minimum: 1
+            type: integer
+          maxItems: 20
+          type: array
+        death:
+          format: int64
+          maximum: 1000
+          minimum: 0
+          type: integer
+        health:
+          $ref: "#/components/schemas/PayShare"
+        healthCeiling:
+          format: int64
+          maximum: 10000000000
+          minimum: 0
+          type: integer
+        oldAge:
+          $ref: "#/components/schemas/PayShare"
+        pension:
+          $ref: "#/components/schemas/PayShare"
+      required:
+        - accident
+        - death
+        - oldAge
+        - pension
+        - health
+        - healthCeiling
+      type: object
+    NewPayComponent:
+      additionalProperties: false
+      properties:
+        kind:
+          description: Fixed earnings are the wage that BPJS counts.
+          enum:
+            - fixed
+            - variable
+            - lesson
+            - deduction
+            - zakat
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - name
+        - kind
+      type: object
+    NewPayRun:
+      additionalProperties: false
+      properties:
+        month:
+          maxLength: 7
+          pattern: ^20[0-9]{2}-(0[1-9]|1[0-2])$
+          type: string
+      required:
+        - month
+      type: object
+    OwnPayslip:
+      additionalProperties: false
+      properties:
+        month:
+          maxLength: 7
+          pattern: ^20[0-9]{2}-(0[1-9]|1[0-2])$
+          type: string
+        paidOn:
+          format: date
+          maxLength: 10
+          type: string
+        runId:
+          format: uuid
+          maxLength: 36
+          type: string
+        slip:
+          $ref: "#/components/schemas/PaySlip"
+      required:
+        - runId
+        - month
+        - paidOn
+        - slip
+      type: object
+    OwnPayslips:
+      additionalProperties: false
+      properties:
+        items:
+          description: The latest first.
+          items:
+            $ref: "#/components/schemas/OwnPayslip"
+          maxItems: 120
+          type: array
+      required:
+        - items
+      type: object
+    PayAmount:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Each month, or for each lesson.
+          format: int64
+          maximum: 10000000000
+          minimum: 1
+          type: integer
+        componentId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - componentId
+        - amount
+      type: object
+    PayComponent:
+      additionalProperties: false
+      properties:
+        archived:
+          type: boolean
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          description: Fixed earnings are the wage that BPJS counts.
+          enum:
+            - fixed
+            - variable
+            - lesson
+            - deduction
+            - zakat
+          type: string
+        name:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - archived
+        - version
+        - name
+        - kind
+      type: object
+    PayComponentForm:
+      additionalProperties: false
+      properties:
+        archived:
+          description: No longer used on new slips.
+          type: boolean
+        name:
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - name
+        - archived
+      type: object
+    PayComponentList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/PayComponent"
+          maxItems: 500
+          type: array
+      required:
+        - items
+      type: object
+    PayContributions:
+      additionalProperties: false
+      properties:
+        accident:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        death:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        health:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        oldAge:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        pension:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+      required:
+        - health
+        - accident
+        - death
+        - oldAge
+        - pension
+      type: object
+    PayJournalEntry:
+      additionalProperties: false
+      properties:
+        account:
+          enum:
+            - pay
+            - employer_contributions
+            - net_pay
+            - income_tax
+            - health
+            - work
+            - deductions
+            - zakat
+          type: string
+        credit:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        debit:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+      required:
+        - account
+        - debit
+        - credit
+      type: object
+    PayOpening:
+      additionalProperties: false
+      properties:
+        gross:
+          format: int64
+          maximum: 100000000000
+          minimum: 0
+          type: integer
+        months:
+          description: Months this school paid in that year before it used Cendekia.
+          format: int32
+          maximum: 11
+          minimum: 1
+          type: integer
+        pension:
+          description: JHT and pension paid by the employee.
+          format: int64
+          maximum: 100000000000
+          minimum: 0
+          type: integer
+        tax:
+          description: PPh 21 withheld.
+          format: int64
+          maximum: 100000000000
+          minimum: 0
+          type: integer
+        year:
+          format: int32
+          maximum: 2200
+          minimum: 2024
+          type: integer
+        zakat:
+          format: int64
+          maximum: 100000000000
+          minimum: 0
+          type: integer
+      required:
+        - year
+        - months
+        - gross
+        - pension
+        - zakat
+        - tax
+      type: object
+    PayPerson:
+      additionalProperties: false
+      properties:
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        staffId:
+          format: uuid
+          maxLength: 36
+          type: string
+      required:
+        - staffId
+        - name
+      type: object
+    PayRates:
+      additionalProperties: false
+      properties:
+        national:
+          items:
+            $ref: "#/components/schemas/NationalPayRate"
+          maxItems: 100
+          type: array
+        rules:
+          $ref: "#/components/schemas/NationalPayRules"
+          description: The BPJS rules in force today.
+        school:
+          description: The latest month first.
+          items:
+            $ref: "#/components/schemas/SchoolPayRates"
+          maxItems: 100
+          type: array
+      required:
+        - national
+        - school
+      type: object
+    PayRun:
+      additionalProperties: false
+      properties:
+        contributions:
+          description: Both sides, to BPJS.
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        followed:
+          description: A later month was built on it, so it cannot be voided.
+          type: boolean
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        journal:
+          description: Debit equals credit.
+          items:
+            $ref: "#/components/schemas/PayJournalEntry"
+          maxItems: 8
+          type: array
+        missing:
+          description: Worked here in the month and have no slip. Empty once submitted.
+          items:
+            $ref: "#/components/schemas/PayPerson"
+          maxItems: 2000
+          type: array
+        month:
+          maxLength: 7
+          pattern: ^20[0-9]{2}-(0[1-9]|1[0-2])$
+          type: string
+        net:
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        note:
+          description: Why it was returned or voided.
+          maxLength: 300
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        ownRun:
+          description: The caller prepared it, so somebody else decides.
+          type: boolean
+        paidOn:
+          format: date
+          maxLength: 10
+          type: string
+        people:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        slips:
+          description: By name.
+          items:
+            $ref: "#/components/schemas/PaySlip"
+          maxItems: 2000
+          type: array
+        state:
+          enum:
+            - draft
+            - submitted
+            - approved
+            - paid
+            - void
+          type: string
+        tax:
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - slips
+        - missing
+        - journal
+        - ownRun
+        - followed
+        - id
+        - month
+        - state
+        - note
+        - people
+        - net
+        - tax
+        - contributions
+        - version
+      type: object
+    PayRunDecision:
+      additionalProperties: false
+      properties:
+        decision:
+          enum:
+            - approved
+            - returned
+            - void
+          type: string
+        note:
+          description: Needed unless the run is approved.
+          maxLength: 300
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - decision
+        - note
+      type: object
+    PayRunList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/PayRunSummary"
+          maxItems: 600
+          type: array
+      required:
+        - items
+      type: object
+    PayRunPayment:
+      additionalProperties: false
+      properties:
+        paidOn:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - paidOn
+      type: object
+    PayRunSummary:
+      additionalProperties: false
+      properties:
+        contributions:
+          description: Both sides, to BPJS.
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        month:
+          maxLength: 7
+          pattern: ^20[0-9]{2}-(0[1-9]|1[0-2])$
+          type: string
+        net:
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        note:
+          description: Why it was returned or voided.
+          maxLength: 300
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        paidOn:
+          format: date
+          maxLength: 10
+          type: string
+        people:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - draft
+            - submitted
+            - approved
+            - paid
+            - void
+          type: string
+        tax:
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - month
+        - state
+        - note
+        - people
+        - net
+        - tax
+        - contributions
+        - version
+      type: object
+    PaySetup:
+      additionalProperties: false
+      properties:
+        name:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        positions:
+          description: Position codes of today.
+          items:
+            maxLength: 100
+            pattern: ^[^\x00-\x1f]*$
+            type: string
+          maxItems: 50
+          type: array
+        setup:
+          $ref: "#/components/schemas/PaySetupForm"
+          description: Absent until somebody fills it in.
+        staffId:
+          format: uuid
+          maxLength: 36
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - staffId
+        - name
+        - positions
+        - version
+      type: object
+    PaySetupForm:
+      additionalProperties: false
+      properties:
+        amounts:
+          items:
+            $ref: "#/components/schemas/PayAmount"
+          maxItems: 50
+          type: array
+        opening:
+          $ref: "#/components/schemas/PayOpening"
+        terms:
+          $ref: "#/components/schemas/PayTerms"
+      required:
+        - terms
+        - amounts
+      type: object
+    PaySetupList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/PaySetup"
+          maxItems: 2000
+          type: array
+      required:
+        - items
+      type: object
+    PayShare:
+      additionalProperties: false
+      properties:
+        employer:
+          description: Hundredths of a percent.
+          format: int64
+          maximum: 10000
+          minimum: 0
+          type: integer
+        worker:
+          description: Hundredths of a percent.
+          format: int64
+          maximum: 10000
+          minimum: 0
+          type: integer
+      required:
+        - employer
+        - worker
+      type: object
+    PaySlip:
+      additionalProperties: false
+      properties:
+        deductions:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        earnings:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        employer:
+          $ref: "#/components/schemas/PayContributions"
+        final:
+          type: boolean
+        lines:
+          items:
+            $ref: "#/components/schemas/PaySlipLine"
+          maxItems: 50
+          type: array
+        name:
+          description: Empty on the caller's own payslips.
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        net:
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        netLastMonth:
+          description: Absent for somebody who was not on the last approved run, and on own payslips.
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        staffId:
+          format: uuid
+          maxLength: 36
+          type: string
+        tax:
+          description: Negative when tax is given back.
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        taxGross:
+          description: Earnings and the premiums that count as income.
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        taxRate:
+          description: Monthly rate in hundredths of a percent. Zero when year is present.
+          format: int64
+          maximum: 10000
+          minimum: 0
+          type: integer
+        terms:
+          $ref: "#/components/schemas/PayTerms"
+        wage:
+          description: What BPJS counts.
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        worker:
+          $ref: "#/components/schemas/PayContributions"
+        year:
+          $ref: "#/components/schemas/PayYearTax"
+          description: Present when the tax of the whole year was calculated.
+        zakat:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+      required:
+        - staffId
+        - name
+        - terms
+        - final
+        - lines
+        - earnings
+        - wage
+        - employer
+        - worker
+        - deductions
+        - zakat
+        - taxGross
+        - taxRate
+        - tax
+        - net
+      type: object
+    PaySlipForm:
+      additionalProperties: false
+      properties:
+        final:
+          description: The last month of work, so the tax of the year is calculated.
+          type: boolean
+        lines:
+          items:
+            $ref: "#/components/schemas/PaySlipLineForm"
+          maxItems: 50
+          type: array
+      required:
+        - final
+        - lines
+      type: object
+    PaySlipLine:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          maximum: 5000000000000
+          minimum: -10000000000
+          type: integer
+        componentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        kind:
+          enum:
+            - fixed
+            - variable
+            - lesson
+            - deduction
+            - zakat
+          type: string
+        lessons:
+          format: int32
+          maximum: 500
+          minimum: 0
+          type: integer
+        name:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        rate:
+          description: For each lesson.
+          format: int64
+          maximum: 10000000000
+          minimum: 0
+          type: integer
+      required:
+        - componentId
+        - name
+        - kind
+        - lessons
+        - rate
+        - amount
+      type: object
+    PaySlipLineForm:
+      additionalProperties: false
+      properties:
+        amount:
+          description: For each lesson when the component is paid per lesson. Only a changing earning may be negative.
+          format: int64
+          maximum: 10000000000
+          minimum: -10000000000
+          type: integer
+        componentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        lessons:
+          description: Zero unless the component is paid per lesson.
+          format: int32
+          maximum: 500
+          minimum: 0
+          type: integer
+      required:
+        - componentId
+        - lessons
+        - amount
+      type: object
+    PayTerms:
+      additionalProperties: false
+      properties:
+        accident:
+          description: JKK and JKM.
+          type: boolean
+        health:
+          description: JKN.
+          type: boolean
+        oldAge:
+          description: JHT.
+          type: boolean
+        pension:
+          description: JP.
+          type: boolean
+        permanent:
+          description: A permanent employee for PPh 21, whose tax is calculated over the year.
+          type: boolean
+        taxStatus:
+          description: PTKP status on 1 January.
+          enum:
+            - TK/0
+            - TK/1
+            - TK/2
+            - TK/3
+            - K/0
+            - K/1
+            - K/2
+            - K/3
+          type: string
+      required:
+        - taxStatus
+        - permanent
+        - health
+        - accident
+        - oldAge
+        - pension
+      type: object
+    PayYearTax:
+      additionalProperties: false
+      properties:
+        gross:
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        jobCost:
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        months:
+          format: int32
+          maximum: 24
+          minimum: 1
+          type: integer
+        pension:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        relief:
+          description: PTKP.
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        tax:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        taxable:
+          description: PKP.
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        withheld:
+          description: In the months before.
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        zakat:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+      required:
+        - months
+        - gross
+        - jobCost
+        - pension
+        - zakat
+        - relief
+        - taxable
+        - tax
+        - withheld
+      type: object
+    ProblemDetail:
+      additionalProperties: false
+      description: Why one request field was rejected, and where it is.
+      properties:
+        location:
+          examples:
+            - body.lines[0].amount
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        message:
+          examples:
+            - expected number >= 1
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - message
+      type: object
+    ProblemDetails:
+      additionalProperties: false
+      description: "An RFC 9457 problem: what went wrong, for the user (title) and for the developer (detail)."
+      properties:
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
+    SchoolPayRates:
+      additionalProperties: false
+      properties:
+        accidentRate:
+          description: "JKK in hundredths of a percent: 24 is 0,24%."
+          format: int64
+          maximum: 1000
+          minimum: 1
+          type: integer
+        minimumWage:
+          description: The lowest wage that counts for JKN.
+          format: int64
+          maximum: 10000000000
+          minimum: 1
+          type: integer
+        month:
+          maxLength: 7
+          pattern: ^20[0-9]{2}-(0[1-9]|1[0-2])$
+          type: string
+        pensionCeiling:
+          description: The highest wage that counts for JP.
+          format: int64
+          maximum: 10000000000
+          minimum: 1
+          type: integer
+        source:
+          description: The letters or decrees these numbers come from.
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - month
+        - version
+        - accidentRate
+        - pensionCeiling
+        - minimumWage
+        - source
+      type: object
+    SchoolPayRatesForm:
+      additionalProperties: false
+      properties:
+        accidentRate:
+          description: "JKK in hundredths of a percent: 24 is 0,24%."
+          format: int64
+          maximum: 1000
+          minimum: 1
+          type: integer
+        minimumWage:
+          description: The lowest wage that counts for JKN.
+          format: int64
+          maximum: 10000000000
+          minimum: 1
+          type: integer
+        pensionCeiling:
+          description: The highest wage that counts for JP.
+          format: int64
+          maximum: 10000000000
+          minimum: 1
+          type: integer
+        source:
+          description: The letters or decrees these numbers come from.
+          maxLength: 300
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - accidentRate
+        - pensionCeiling
+        - minimumWage
+        - source
+      type: object
+    VersionConflictProblem:
+      additionalProperties: false
+      description: An RFC 9457 version-conflict problem with the version now saved.
+      properties:
+        currentVersion:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        detail:
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        status:
+          format: int32
+          maximum: 412
+          minimum: 412
+          type: integer
+        title:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          enum:
+            - https://cendekia.app/problems/version-conflict
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - currentVersion
+      type: object
+  securitySchemes:
+    clerk:
+      bearerFormat: JWT
+      description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
+      scheme: bearer
+      type: http
+info:
+  description: How staff are paid, monthly runs and payslips.
+  title: Cendekia Payroll API
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /components:
+    get:
+      description: "Those in use first. Problems: payroll-off, payroll-unavailable."
+      operationId: listPayComponents
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayComponentList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List pay components
+      tags:
+        - payroll
+      x-permission: payroll.setup.read
+      x-scope: unit
+    post:
+      description: "Problems: payroll-off, payroll-unavailable, payroll-component-exists, idempotency-key-reused."
+      operationId: createPayComponent
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewPayComponent"
+        description: The component.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayComponent"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Add a pay component
+      tags:
+        - payroll
+      x-permission: payroll.setup.update
+      x-scope: unit
+  /components/{componentId}:
+    put:
+      description: "Slips that exist do not change. Problems: payroll-off, payroll-unavailable, version-conflict, payroll-component-exists."
+      operationId: updatePayComponent
+      parameters:
+        - description: Component ID.
+          in: path
+          name: componentId
+          required: true
+          schema:
+            description: Component ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayComponentForm"
+        description: The component. Its kind stays.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayComponent"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Rename a pay component or stop using it
+      tags:
+        - payroll
+      x-permission: payroll.setup.update
+      x-scope: unit
+  /my-payslips:
+    get:
+      description: "Of paid months, the latest first. Problems: payroll-off, payroll-unavailable, payroll-no-staff-record."
+      operationId: listMyPayslips
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OwnPayslips"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the caller's own payslips
+      tags:
+        - payroll
+      x-permission: payroll.payslip.read
+      x-scope: unit
+  /rates:
+    get:
+      description: "National rates with their legal source, and what the school entered. Problems: payroll-off, payroll-unavailable."
+      operationId: getPayRates
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayRates"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the rates of tax and BPJS
+      tags:
+        - payroll
+      x-permission: payroll.setup.read
+      x-scope: unit
+  /rates/{month}:
+    put:
+      description: "A month nobody filled in is at version 1. Slips that exist do not change. Problems: payroll-off, payroll-unavailable, version-conflict, payroll-month-range."
+      operationId: savePayRates
+      parameters:
+        - description: The first month these rates count, such as 2027-01.
+          in: path
+          name: month
+          required: true
+          schema:
+            description: The first month these rates count, such as 2027-01.
+            maxLength: 7
+            pattern: ^20[0-9]{2}-(0[1-9]|1[0-2])$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchoolPayRatesForm"
+        description: What BPJS and the region set.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayRates"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Save the rates of the school from a month on
+      tags:
+        - payroll
+      x-permission: payroll.setup.update
+      x-scope: unit
+  /runs:
+    get:
+      description: "The latest first, with totals. Problems: payroll-off, payroll-unavailable."
+      operationId: listPayRuns
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayRunList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the months
+      tags:
+        - payroll
+      x-permission: payroll.run.read
+      x-scope: unit
+    post:
+      description: "Makes a slip for everybody with a setup who worked here in that month. Problems: payroll-off, payroll-unavailable, payroll-month-exists, payroll-month-order, payroll-month-range, payroll-rate-missing, idempotency-key-reused."
+      operationId: createPayRun
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewPayRun"
+        description: The month.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayRun"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Open a month
+      tags:
+        - payroll
+      x-permission: payroll.run.update
+      x-scope: unit
+  /runs/{runId}:
+    get:
+      description: "The read is audited. Problems: payroll-off, payroll-unavailable."
+      operationId: getPayRun
+      parameters:
+        - description: Run ID.
+          in: path
+          name: runId
+          required: true
+          schema:
+            description: Run ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayRun"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read a month with every slip
+      tags:
+        - payroll
+      x-permission: payroll.run.read
+      x-scope: unit
+  /runs/{runId}/decision:
+    post:
+      description: "Never by who prepared or submitted it. Void takes back an approval before payment. Problems: payroll-off, payroll-unavailable, version-conflict, payroll-own-run, payroll-run-closed, payroll-month-order."
+      operationId: decidePayRun
+      parameters:
+        - description: Run ID.
+          in: path
+          name: runId
+          required: true
+          schema:
+            description: Run ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayRunDecision"
+        description: The decision.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayRun"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Approve, return or void a run
+      tags:
+        - payroll
+      x-permission: payroll.run.approve
+      x-scope: unit
+  /runs/{runId}/payment:
+    post:
+      description: "Everybody on the run can read their payslip from then on. Problems: payroll-off, payroll-unavailable, version-conflict, payroll-run-closed."
+      operationId: payPayRun
+      parameters:
+        - description: Run ID.
+          in: path
+          name: runId
+          required: true
+          schema:
+            description: Run ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayRunPayment"
+        description: The day.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayRun"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record that a run was paid
+      tags:
+        - payroll
+      x-permission: payroll.run.update
+      x-scope: unit
+  /runs/{runId}/rebuild:
+    post:
+      description: "Changes made on slips are lost. Problems: payroll-off, payroll-unavailable, version-conflict, payroll-run-closed, payroll-rate-missing."
+      operationId: rebuildPayRun
+      parameters:
+        - description: Run ID.
+          in: path
+          name: runId
+          required: true
+          schema:
+            description: Run ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayRun"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Calculate a draft again from the setups
+      tags:
+        - payroll
+      x-permission: payroll.run.update
+      x-scope: unit
+  /runs/{runId}/slips/{staffId}:
+    put:
+      description: "The version is that of the run. Problems: payroll-off, payroll-unavailable, version-conflict, payroll-run-closed, payroll-rate-missing."
+      operationId: savePaySlip
+      parameters:
+        - description: Run ID.
+          in: path
+          name: runId
+          required: true
+          schema:
+            description: Run ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Staff ID.
+          in: path
+          name: staffId
+          required: true
+          schema:
+            description: Staff ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaySlipForm"
+        description: All lines of the slip.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayRun"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Change one slip of a draft
+      tags:
+        - payroll
+      x-permission: payroll.run.update
+      x-scope: unit
+  /runs/{runId}/submission:
+    post:
+      description: "Problems: payroll-off, payroll-unavailable, version-conflict, payroll-run-closed, payroll-net-negative, payroll-nobody."
+      operationId: submitPayRun
+      parameters:
+        - description: Run ID.
+          in: path
+          name: runId
+          required: true
+          schema:
+            description: Run ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayRun"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Hand a draft to the approver
+      tags:
+        - payroll
+      x-permission: payroll.run.update
+      x-scope: unit
+  /staff:
+    get:
+      description: "Who works here today, by name, also without a setup. The read is audited. Problems: payroll-off, payroll-unavailable."
+      operationId: listPaySetups
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaySetupList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List staff with how they are paid
+      tags:
+        - payroll
+      x-permission: payroll.setup.read
+      x-scope: unit
+  /staff/{staffId}:
+    get:
+      description: "The read is audited. Problems: payroll-off, payroll-unavailable."
+      operationId: getPaySetup
+      parameters:
+        - description: Staff ID.
+          in: path
+          name: staffId
+          required: true
+          schema:
+            description: Staff ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaySetup"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read how one person is paid
+      tags:
+        - payroll
+      x-permission: payroll.setup.read
+      x-scope: unit
+    put:
+      description: "A setup that nobody filled in is at version 1. Slips that exist do not change. Problems: payroll-off, payroll-unavailable, version-conflict."
+      operationId: savePaySetup
+      parameters:
+        - description: Staff ID.
+          in: path
+          name: staffId
+          required: true
+          schema:
+            description: Staff ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaySetupForm"
+        description: The whole setup.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaySetup"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Save how one person is paid
+      tags:
+        - payroll
+      x-permission: payroll.setup.update
+      x-scope: unit
+servers:
+  - url: /api/v1/payroll
+tags:
+  - description: Pay setup, runs and payslips.
+    name: payroll

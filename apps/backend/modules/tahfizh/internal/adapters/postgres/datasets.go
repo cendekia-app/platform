@@ -12,20 +12,25 @@ FROM tahfizh.halaqah h LEFT JOIN tahfizh.membership m ON (m.unit_id, m.halaqah_i
 WHERE h.unit_id = tenancy.current_unit() ORDER BY h.name, h.id, m.joined_at, m.id`,
 		},
 		{
-			Name: "setoran-hafalan", Title: "Setoran hafalan", Tables: []string{"tahfizh.deposit"},
+			Name: "buku-membaca-alquran", Title: "Buku membaca Al-Qur'an", Tables: []string{"tahfizh.book"},
+			SQL: `SELECT id AS "ID", place AS "Urutan", name AS "Nama buku", pages AS "Jumlah halaman", archived AS "Diarsipkan"
+FROM tahfizh.book WHERE unit_id = tenancy.current_unit() ORDER BY place, id`,
+		},
+		{
+			Name: "setoran-hafalan", Title: "Setoran hafalan dan bacaan", Tables: []string{"tahfizh.deposit"},
 			SQL: `SELECT id AS "ID", student_id AS "ID siswa", halaqah_id AS "ID halaqah", staff_id AS "ID pengampu", heard_on AS "Tanggal", kind AS "Jenis", fluency AS "Kelancaran",
- first_verse AS "Ayat pertama (urutan 1-6236)", last_verse AS "Ayat terakhir (urutan 1-6236)", note AS "Catatan", recorded_at AS "Dicatat pada", voided_at AS "Dibatalkan pada", void_reason AS "Alasan batal"
+ first_verse AS "Ayat pertama (urutan 1-6236)", last_verse AS "Ayat terakhir (urutan 1-6236)", book_id AS "ID buku", first_page AS "Halaman pertama", last_page AS "Halaman terakhir", note AS "Catatan", recorded_at AS "Dicatat pada", voided_at AS "Dibatalkan pada", void_reason AS "Alasan batal"
 FROM tahfizh.deposit WHERE unit_id = tenancy.current_unit() ORDER BY heard_on, recorded_at, id`,
 		},
 		{
-			Name: "ujian-juz", Title: "Ujian juz", Tables: []string{"tahfizh.juz_exam"},
-			SQL: `SELECT id AS "ID", student_id AS "ID siswa", halaqah_id AS "ID halaqah", staff_id AS "ID penguji", held_on AS "Tanggal", first_juz AS "Juz pertama", last_juz AS "Juz terakhir", mark AS "Nilai",
+			Name: "ujian-tahfizh", Title: "Ujian juz dan jilid", Tables: []string{"tahfizh.exam"},
+			SQL: `SELECT id AS "ID", student_id AS "ID siswa", halaqah_id AS "ID halaqah", staff_id AS "ID pencatat", held_on AS "Tanggal", book_id AS "ID buku", first_juz AS "Juz pertama", last_juz AS "Juz terakhir", mark AS "Nilai",
  passed AS "Lulus", note AS "Catatan", recorded_at AS "Dicatat pada", voided_at AS "Dibatalkan pada", void_reason AS "Alasan batal"
-FROM tahfizh.juz_exam WHERE unit_id = tenancy.current_unit() ORDER BY held_on, recorded_at, id`,
+FROM tahfizh.exam WHERE unit_id = tenancy.current_unit() ORDER BY held_on, recorded_at, id`,
 		},
 		{
 			Name: "target-hafalan", Title: "Target hafalan", Tables: []string{"tahfizh.goal"},
-			SQL: `SELECT student_id AS "ID siswa", juz AS "Target juz", due_on AS "Sampai tanggal", set_at AS "Ditetapkan pada"
+			SQL: `SELECT student_id AS "ID siswa", first_verse AS "Ayat pertama (urutan 1-6236)", last_verse AS "Ayat terakhir (urutan 1-6236)", book_id AS "ID buku", page AS "Halaman", due_on AS "Sampai tanggal", set_at AS "Ditetapkan pada"
 FROM tahfizh.goal WHERE unit_id = tenancy.current_unit() ORDER BY student_id`,
 		},
 	}

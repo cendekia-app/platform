@@ -45,10 +45,10 @@ func (s session) AddDraft(ctx context.Context, p d.Plan, by value.ID, at time.Ti
 	return s.stale(ctx, p.Student)
 }
 
-func (s session) SaveDraft(ctx context.Context, student value.ID, version int32, c d.Content, by value.ID, at time.Time) error {
+func (s session) SaveDraft(ctx context.Context, student, plan value.ID, version int32, c d.Content, by value.ID, at time.Time) error {
 	n, err := s.tx.Run(ctx, "save plan", `UPDATE inclusive.plan SET version=version+1,assessed_on=$3,strengths=$4,barriers=$5,needs=$6,begins_on=$7,review_on=$8,goals=$9,accommodations=$10,written_by=$11,written_at=$12
- WHERE unit_id=tenancy.current_unit() AND student_id=$1 AND state='draft' AND version=$2`,
-		student, version, c.AssessedOn, c.Strengths, c.Barriers, c.Needs, c.Begins, c.Review, c.Goals, c.Accommodations, by, at)
+ WHERE unit_id=tenancy.current_unit() AND student_id=$1 AND state='draft' AND version=$2 AND id=$13`,
+		student, version, c.AssessedOn, c.Strengths, c.Barriers, c.Needs, c.Begins, c.Review, c.Goals, c.Accommodations, by, at, plan)
 	if err != nil || n > 0 {
 		return err
 	}

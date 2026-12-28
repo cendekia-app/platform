@@ -8,20 +8,80 @@ import (
 	d "github.com/cendekia-app/platform/apps/backend/modules/tahfizh/internal/domain"
 )
 
-// depositsShown limits the list below a pupil's progress; the sums always cover all of them.
-const depositsShown = 100
+// The lists below a pupil's progress are limited; the sums always cover everything.
+const (
+	depositsShown = 100
+	examsShown    = 200
+)
 
-// Standing is a pupil with what their deposits add up to.
+// Records are what the school wrote down about pupils, newest first, and the books they are about.
+type Records struct {
+	Deposits []d.Deposit
+	Exams    []d.Exam
+	Books    []d.Book
+}
+
+// Learned is what the records of one pupil add up to, for staff and family alike.
+type Learned struct {
+	d.Progress
+	Records
+	Read   *d.Deposit // the last time they read from a book or the Quran
+	ReadOn d.Place
+	Goal   *d.Goal
+	Today  value.Date
+}
+
+func (r Records) sum(goal *d.Goal, today value.Date) Learned {
+	out := Learned{Progress: d.Sum(r.Deposits), Records: r, Goal: goal, Today: today}
+	out.Read, out.ReadOn = d.ReadOn(r.Deposits, r.Exams, r.Books)
+	out.Deposits, out.Exams = r.Deposits[:min(len(r.Deposits), depositsShown)], r.Exams[:min(len(r.Exams), examsShown)]
+	return out
+}
+
+// records reads those of each pupil with their goals.
+func records(ctx context.Context, tx Session, students []value.ID, books []d.Book) (func(value.ID, value.Date) Learned, error) {
+	deposits, err := tx.Deposits(ctx, students)
+	if err != nil {
+		return nil, err
+	}
+	exams, err := tx.Exams(ctx, students)
+	if err != nil {
+		return nil, err
+	}
+	goals, err := tx.Goals(ctx, students)
+	per := map[value.ID]Records{}
+	for _, r := range deposits {
+		of := per[r.Student]
+		of.Deposits = append(of.Deposits, r)
+		per[r.Student] = of
+	}
+	for _, e := range exams {
+		of := per[e.Student]
+		of.Exams = append(of.Exams, e)
+		per[e.Student] = of
+	}
+	return func(student value.ID, today value.Date) Learned {
+		of := per[student]
+		of.Books = books
+		var goal *d.Goal
+		if g, ok := goals[student]; ok {
+			goal = &g
+		}
+		return of.sum(goal, today)
+	}, err
+}
+
+// Standing is a pupil with what they learned.
 type Standing struct {
 	Named
-	d.Progress
-	Goal *Goal
+	Learned
 }
 
 // Standings is one circle or class.
 type Standings struct {
 	Named
 	Pupils []Standing
+	Books  []d.Book
 	Mine   bool // the caller may record for them
 	Today  value.Date
 }
@@ -83,26 +143,20 @@ func (s *Service) standings(ctx context.Context, me Caller, out Standings, pupil
 	for i, p := range pupils {
 		ids[i] = p.ID
 	}
-	per := map[value.ID][]d.Deposit{}
-	var goals map[value.ID]Goal
-	if err := s.Store.Within(ctx, func(tx Session) error {
-		rows, err := tx.Deposits(ctx, ids)
+	if err := s.Store.Within(ctx, func(tx Session) (err error) {
+		if out.Books, err = tx.Books(ctx); err != nil {
+			return err
+		}
+		of, err := records(ctx, tx, ids, out.Books)
 		if err != nil {
 			return err
 		}
-		for _, r := range rows {
-			per[r.Student] = append(per[r.Student], r)
+		for i, p := range pupils {
+			out.Pupils[i] = Standing{Named: p, Learned: of(p.ID, me.Today)}
 		}
-		goals, err = tx.Goals(ctx, ids)
-		return err
+		return nil
 	}); err != nil {
 		return out, err
-	}
-	for i, p := range pupils {
-		out.Pupils[i] = Standing{Named: p, Progress: d.Sum(per[p.ID])}
-		if g, ok := goals[p.ID]; ok {
-			out.Pupils[i].Goal = &g
-		}
 	}
 	return out, s.School.Seen(ctx, "listTahfizhProgress", ids)
 }
@@ -110,13 +164,10 @@ func (s *Service) standings(ctx context.Context, me Caller, out Standings, pupil
 // PupilProgress is everything about one pupil.
 type PupilProgress struct {
 	Standing
-	Circle   *Named
-	Teacher  *value.ID // of the circle
-	Deposits []d.Deposit
-	Exams    []d.Exam
-	Staff    map[value.ID]string
-	Mine     bool
-	Today    value.Date
+	Circle  *Named
+	Teacher *value.ID // of the circle
+	Staff   map[value.ID]string
+	Mine    bool
 }
 
 // Pupil shows one pupil (FR-005).
@@ -132,27 +183,23 @@ func (s *Service) Pupil(ctx context.Context, student value.ID) (PupilProgress, e
 	if len(names) != 1 {
 		return PupilProgress{}, d.ErrNotFound
 	}
-	out := PupilProgress{Standing: Standing{Named: names[0]}, Today: me.Today}
+	out := PupilProgress{Standing: Standing{Named: names[0]}}
 	if h != nil {
 		out.Circle, out.Teacher, out.Mine = &Named{ID: h.ID, Name: h.Name}, &h.Staff, me.teaches(*h)
 	}
-	if err := s.Store.Within(ctx, func(tx Session) (err error) {
-		if out.Deposits, err = tx.Deposits(ctx, []value.ID{student}); err != nil {
+	if err := s.Store.Within(ctx, func(tx Session) error {
+		books, err := tx.Books(ctx)
+		if err != nil {
 			return err
 		}
-		if out.Exams, err = tx.Exams(ctx, student); err != nil {
-			return err
-		}
-		goals, err := tx.Goals(ctx, []value.ID{student})
-		if g, ok := goals[student]; ok {
-			out.Goal = &g
+		of, err := records(ctx, tx, []value.ID{student}, books)
+		if err == nil {
+			out.Learned = of(student, me.Today)
 		}
 		return err
 	}); err != nil {
 		return out, err
 	}
-	out.Progress = d.Sum(out.Deposits)
-	out.Deposits = out.Deposits[:min(len(out.Deposits), depositsShown)]
 	if out.Staff, err = s.School.StaffNames(ctx, heardBy(out)); err != nil {
 		return out, err
 	}

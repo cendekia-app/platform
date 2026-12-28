@@ -17,8 +17,9 @@ import {
 } from "@cendekia/api-client/people";
 
 import { allPages } from "~/api/all-pages";
+import { problemCode } from "~/api/errors";
 
-import { problemCode, type Identifier, type IdentityCheck, type Relation } from "../model/guardian";
+import type { Identifier, IdentityCheck, Relation } from "../model/guardian";
 
 const scope = (unit: string) => ({ cache: "no-store" as const, headers: { "X-Unit-ID": unit } });
 const keyed = (unit: string, key: string) => ({

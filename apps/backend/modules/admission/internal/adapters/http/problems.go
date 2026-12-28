@@ -32,15 +32,20 @@ var problems = []struct {
 	{domain.ErrIntakeState, 409, "intake-state", "Status gelombang sudah berubah"},
 	{domain.ErrIntakeDay, 409, "intake-closed-day", "Gelombang ini tidak menerima pendaftar hari ini"},
 	{domain.ErrYearEnded, 422, "intake-year-ended", "Tahun ajaran ini sudah berakhir"},
-	{domain.ErrScoreForbidden, 422, "intake-score-forbidden", "Kelas pertama tidak boleh diseleksi dengan nilai"},
+	{domain.ErrScoreForbidden, 422, "intake-score-forbidden", "TK, RA, dan kelas pertama SD atau MI tidak boleh diseleksi dengan nilai"},
+	{domain.ErrStepForbidden, 422, "step-forbidden", "TK, RA, dan kelas pertama SD atau MI tidak boleh dites atau dinilai dengan angka"},
+	{domain.ErrSessionFull, 409, "session-full", "Jadwal ini sudah penuh"},
+	{domain.ErrSessionUsed, 409, "session-used", "Pindahkan dulu semua anak dari jadwal ini"},
+	{domain.ErrHasResult, 409, "step-has-result", "Tahap ini sudah ada hasilnya"},
 	{domain.ErrDuplicate, 409, "application-duplicate", "Anak ini sudah terdaftar untuk tahun ajaran ini"},
 	{domain.ErrState, 409, "application-state", "Status pendaftar sudah berubah"},
-	{domain.ErrOfferExpired, 409, "offer-expired", "Batas daftar ulang sudah lewat"},
+	{domain.ErrOfferExpired, 409, "offer-expired", "Batas ambil kursi sudah lewat"},
 	{domain.ErrNothingReady, 422, "selection-empty", "Belum ada pendaftar yang siap diputuskan"},
 	{domain.ErrTooEarly, 409, "selection-early", "Tunggu sampai pendaftaran ditutup"},
 	{domain.ErrWaiting, 409, "selection-waiting", "Masih ada usulan yang menunggu keputusan"},
 	{domain.ErrStale, 409, "selection-stale", "Data pendaftar berubah. Susun ulang urutannya."},
 	{domain.ErrNoFreeSeat, 409, "no-free-seat", "Belum ada kursi kosong"},
+	{domain.ErrNoSeatToMove, 409, "no-seat-to-move", "Tidak ada kursi kosong yang bisa dipindahkan"},
 	{domain.ErrNoReserve, 409, "no-reserve", "Tidak ada cadangan yang menunggu"},
 	{domain.ErrNoPage, 404, "page-not-found", "Halaman pendaftaran tidak ditemukan"},
 	{domain.ErrNoOwn, 404, "own-application-not-found", "Kode pendaftaran tidak cocok"},
@@ -50,6 +55,7 @@ var problems = []struct {
 	{domain.ErrAddressTaken, 409, "address-taken", "Alamat ini sudah dipakai"},
 	{domain.ErrCentralOff, 409, "central-off", "Pendaftaran satu yayasan belum dinyalakan untuk sekolah ini"},
 	{domain.ErrNotOffice, 409, "not-the-office", "Halaman yayasan diatur dari kantor yayasan"},
+	{domain.ErrSensitive, 403, "sensitive-answers", "Akun Anda tidak bisa membuka data kesehatan, penghasilan, dan nomor dokumen"},
 	{domain.ErrUnavailable, 503, "admission-unavailable", "Data penerimaan belum bisa diperiksa"},
 }
 
@@ -67,7 +73,10 @@ func problem(err error) error {
 	var tie *domain.TieError
 	var field *domain.FieldError
 	var gap *domain.GapError
+	var answers *domain.AnswerError
 	switch {
+	case errors.As(err, &answers):
+		return answerProblem(answers)
 	case errors.As(err, &gap):
 		p := fault(409, "onward-refused", "Murid ini belum bisa didaftarkan")
 		p.Detail = gaps[gap.Gap]
@@ -96,6 +105,22 @@ func problem(err error) error {
 		}
 	}
 	return app.Failure(503, "Data penerimaan belum bisa diproses", err)
+}
+
+// answerProblem names the questions, never the answers.
+func answerProblem(e *domain.AnswerError) error {
+	title := "Periksa lagi isiannya"
+	if len(e.Problems) == 1 { // the form shows the title, so one mistake is named there
+		title = e.Problems[0].Message
+	}
+	p := fault(422, "validation-failed", title)
+	if e.Missing {
+		p = fault(422, "answers-missing", "Masih ada isian wajib yang kosong")
+	}
+	for _, x := range e.Problems[:min(len(e.Problems), 100)] { // the contract lists at most 100 fields
+		p.Errors = append(p.Errors, app.ProblemDetail{Location: "body.answers." + x.Field, Message: x.Message})
+	}
+	return p
 }
 
 func version(match string) int32 {

@@ -55,6 +55,8 @@ vi.mock("@cendekia/api-client/entitlement", () => ({
     data: { items: [{ key: "finance.test", enabled: false }] },
   }),
 }));
+const admissions = vi.hoisted(() => vi.fn<(...args: unknown[]) => Promise<unknown>>());
+vi.mock("@cendekia/api-client/admission", () => ({ getFoundationAdmissions: admissions }));
 vi.mock("@cendekia/api-client/access", () => ({
   getMyAccess: access,
 }));
@@ -196,10 +198,10 @@ it("uses the teller's actual grants to show deposits and omit day closing", asyn
   ).toBe(true);
 });
 
-const foundationPages = async () => {
+const pages = async () => {
   const context = await shellApi.getFoundationContext!("f", "a");
   expect(context.access.readOnly).toBe(true);
-  return navigationFor(context).flatMap((system) =>
+  return navigationFor({ ...context, office: true }).flatMap((system) =>
     system.groups.flatMap((group) => group.items.map((item) => item.route)),
   );
 };
@@ -214,26 +216,31 @@ it("opens the pages of Yayasan once a school is in the overview, and never for w
       permissions: [
         { key: "consolidation.overview.read", relation: "all" },
         { key: "consolidation.policies.read", relation: "all" },
+        { key: "admission.central.read", relation: "all" },
         { key: "billing.subscription_invoice.read", relation: "all" },
       ],
     },
   });
   invoices.mockRejectedValue(new ApiError(403, ""));
+  admissions.mockRejectedValue(new ApiError(403, ""));
   governance.mockRejectedValueOnce(new ApiError(503, ""));
   overview.mockResolvedValueOnce({ status: 200, data: { units: [{ unitId: "a" }] } });
-  expect(await foundationPages()).toContain("/foundation-org/institutions");
+  expect(await pages()).toContain("/foundation-org/institutions");
   governance.mockResolvedValue({ status: 200, data: { policies: [], audits: [] } });
   overview.mockResolvedValue({ status: 200, data: { units: [{ unitId: "a" }] } });
-  expect(await foundationPages()).not.toContain("/foundation-org/policies");
+  expect(await pages()).not.toContain("/foundation-org/policies");
   governance.mockResolvedValue({ status: 200, data: { policies: [{}], audits: [] } });
-  expect(await foundationPages()).toContain("/foundation-org/policies");
-  expect(await foundationPages()).not.toContain("/subscription/invoices");
+  expect(await pages()).toContain("/foundation-org/policies");
+  expect(await pages()).not.toContain("/subscription/invoices");
   invoices.mockResolvedValue({ status: 200, data: { items: [{}] } });
-  expect(await foundationPages()).toContain("/subscription/invoices");
+  expect(await pages()).toContain("/subscription/invoices");
+  expect(await pages()).not.toContain("/foundation-org/admissions");
+  admissions.mockResolvedValue({ status: 200, data: { schools: [{ unitId: "a" }] } });
+  expect(await pages()).toContain("/foundation-org/admissions");
   overview.mockResolvedValueOnce({ status: 200, data: { units: [] } });
-  expect(await foundationPages()).not.toContain("/foundation-org/institutions");
+  expect(await pages()).not.toContain("/foundation-org/institutions");
   overview.mockRejectedValueOnce(new ApiError(403, ""));
-  expect(await foundationPages()).not.toContain("/foundation-org/institutions");
+  expect(await pages()).not.toContain("/foundation-org/institutions");
   overview.mockRejectedValueOnce(new ApiError(503, ""));
-  await expect(foundationPages()).rejects.toMatchObject({ status: 503 });
+  await expect(pages()).rejects.toMatchObject({ status: 503 });
 });

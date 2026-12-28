@@ -58,6 +58,20 @@ func (s *StudentStore) GuardianAuthority(ctx context.Context, student, guardian 
 
 // GuardianAuthorities reads the authority in force for each pair, by the same rule as GuardianAuthority.
 func (s *StudentStore) GuardianAuthorities(ctx context.Context, pairs []application.ChildGuardian, on value.Date) (map[application.ChildGuardian]value.ID, error) {
+	var out map[application.ChildGuardian]value.ID
+	err := s.inTx(ctx, func(tx pgx.Tx, _ value.ID) error {
+		var err error
+		out, err = readAuthorities(ctx, tx, pairs, on, false)
+		return err
+	})
+	return out, err
+}
+
+func (s *StudentStore) GuardianAuthoritiesIn(ctx context.Context, tx pgx.Tx, pairs []application.ChildGuardian, on value.Date) (map[application.ChildGuardian]value.ID, error) {
+	return readAuthorities(ctx, tx, pairs, on, true)
+}
+
+func readAuthorities(ctx context.Context, tx pgx.Tx, pairs []application.ChildGuardian, on value.Date, hold bool) (map[application.ChildGuardian]value.ID, error) {
 	out := make(map[application.ChildGuardian]value.ID, len(pairs))
 	if len(pairs) == 0 {
 		return out, nil
@@ -66,25 +80,35 @@ func (s *StudentStore) GuardianAuthorities(ctx context.Context, pairs []applicat
 	for i, p := range pairs {
 		students[i], guardians[i] = p.Student, p.Guardian
 	}
-	err := s.inTx(ctx, func(tx pgx.Tx, _ value.ID) error {
-		rows, err := tx.Query(ctx, `SELECT student_id,guardian_id,id FROM
+
+	if hold {
+		var readOnly bool
+		if err := tx.QueryRow(ctx, "SELECT current_setting('transaction_read_only')::boolean").Scan(&readOnly); err != nil {
+			return nil, peopleError("check authority transaction", err)
+		}
+		// editLink locks the child before creating, replacing or ending a link. A new statement after a wait sees the committed authority.
+		if !readOnly {
+			if _, err := tx.Exec(ctx, `SELECT id FROM people.student WHERE id=ANY($1::uuid[]) ORDER BY id FOR SHARE`, students); err != nil {
+				return nil, peopleError("hold guardian links", err)
+			}
+		}
+	}
+	rows, err := tx.Query(ctx, `SELECT student_id,guardian_id,id FROM
  (SELECT DISTINCT ON (l.student_id,l.guardian_id) l.student_id,l.guardian_id,a.id,a.revokes_id,a.valid_from,a.valid_until
  FROM unnest($1::uuid[],$2::uuid[]) AS wanted(student,guardian)
  JOIN people.guardian_link l ON l.student_id=wanted.student AND l.guardian_id=wanted.guardian AND l.ended_at IS NULL
  JOIN people.guardian_authority a ON a.link_id=l.id ORDER BY l.student_id,l.guardian_id,a.revision DESC) latest
  WHERE revokes_id IS NULL AND valid_from<=$3 AND (valid_until IS NULL OR valid_until>$3)`, students, guardians, on)
-		if err != nil {
-			return peopleError("guardian authorities", err)
-		}
-		var pair application.ChildGuardian
-		var id value.ID
-		_, err = pgx.ForEachRow(rows, []any{&pair.Student, &pair.Guardian, &id}, func() error {
-			out[pair] = id
-			return nil
-		})
-		return peopleError("guardian authorities", err)
+	if err != nil {
+		return out, peopleError("guardian authorities", err)
+	}
+	var pair application.ChildGuardian
+	var id value.ID
+	_, err = pgx.ForEachRow(rows, []any{&pair.Student, &pair.Guardian, &id}, func() error {
+		out[pair] = id
+		return nil
 	})
-	return out, err
+	return out, peopleError("guardian authorities", err)
 }
 
 // ChildrenOf lists a guardian's children of the unit with authority in force, by the same rule as GuardianAuthority.

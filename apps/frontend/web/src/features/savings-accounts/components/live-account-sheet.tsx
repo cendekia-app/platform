@@ -34,6 +34,21 @@ import { AccountActions } from "./account-actions";
 import { AccountStatusBadge, formatSignedRupiah } from "./account-status-badge";
 import { PassbookDates } from "./passbook-dates";
 
+const movementName = {
+  deposit: m.savings_accounts_deposit,
+  deduction: m.savings_accounts_deduction,
+  withdrawal: m.savings_accounts_withdrawal,
+  payout: m.savings_accounts_payout,
+  correction_reversal: m.savings_accounts_correction_reversal,
+  correction_replacement: m.savings_accounts_correction_replacement,
+  migration: m.savings_accounts_migration,
+  other: m.savings_accounts_other,
+};
+const channelName = {
+  collective: m.savings_accounts_via_collective,
+  teller: m.savings_accounts_via_teller,
+};
+
 const day = (value: string) => formatDate(new Date(value), { month: "short" });
 
 /** One student's passbook: what the account holds, what moved it, and what this person may do with it. */
@@ -194,8 +209,8 @@ function Movements({
             cells: [
               <span key="kind" className="min-w-0">
                 <span className="block truncate">
-                  {m[`savings_accounts_${row.kind}`]()}
-                  {row.channel && ` ${m[`savings_accounts_via_${row.channel}`]()}`}
+                  {movementName[row.kind]()}
+                  {row.channel && ` ${channelName[row.channel]()}`}
                 </span>
                 <span className="block truncate text-xs font-normal text-muted-foreground">
                   {[day(row.postedOn), row.recordedByName].filter(Boolean).join(", ")}

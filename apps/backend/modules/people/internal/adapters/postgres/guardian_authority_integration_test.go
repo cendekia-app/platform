@@ -9,6 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
@@ -91,6 +95,41 @@ func TestGuardianAuthorityFromDocument(t *testing.T) {
 	}
 	waiting(false)
 	agree(true)
+	// Consent must keep the link in force until the school's decision commits.
+	pool, err := db.OpenPool(ctx, a.d.AppURL, "people", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		if err := db.ScopeTx(ctx, tx); err != nil {
+			return err
+		}
+		on, err := value.ParseDate("2026-06-01")
+		if err != nil {
+			return err
+		}
+		pair := people.ChildGuardian{Student: child, Guardian: g.ID}
+		active, err := a.people.GuardianAuthoritiesIn(ctx, tx, []people.ChildGuardian{pair}, on)
+		if err != nil {
+			return fmt.Errorf("read authority: %w", err)
+		}
+		if active[pair] == (value.ID{}) {
+			return errors.New("authority missing")
+		}
+		_, err = a.d.Owner.Exec(ctx, "SELECT id FROM people.student WHERE id=$1 FOR UPDATE NOWAIT", child)
+		if err == nil {
+			return errors.New("link can change before consent commits")
+		}
+		var blocked *pgconn.PgError
+		if !errors.As(err, &blocked) || blocked.Code != "55P03" {
+			return fmt.Errorf("lock attempt: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	var kept int
 	if err := a.d.Owner.QueryRow(t.Context(), `SELECT count(*) FROM people.guardian_evidence WHERE document='family_card' AND seen_on='2025-01-02'`).Scan(&kept); err != nil || kept != 1 {
 		t.Fatalf("evidence rows = %d (%v), want only the accepted one", kept, err)

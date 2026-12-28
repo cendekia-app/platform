@@ -246,7 +246,7 @@ components:
         permissions:
           items:
             $ref: "#/components/schemas/HeldPermission"
-          maxItems: 300
+          maxItems: 500
           type: array
         readOnly:
           description: True when the membership may only read.
@@ -458,7 +458,7 @@ components:
         permissions:
           items:
             $ref: "#/components/schemas/HeldPermission"
-          maxItems: 300
+          maxItems: 500
           type: array
         readOnly:
           description: True when the role holds no write permission.

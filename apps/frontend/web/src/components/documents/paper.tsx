@@ -107,8 +107,18 @@ export function PrintJob({
     const finish = () => done();
     classList.add("doc-printing");
     window.addEventListener("afterprint", finish);
-    const frame = requestAnimationFrame(() => window.print());
+    let gone = false;
+    const frame = requestAnimationFrame(() => {
+      const pictures = Array.from(document.querySelectorAll<HTMLImageElement>(".doc-print img"));
+      // A picture that is still being read would print as an empty place.
+      if (pictures.length)
+        void Promise.allSettled(pictures.map((one) => one.decode())).then(
+          () => gone || window.print(),
+        );
+      else window.print();
+    });
     return () => {
+      gone = true;
       cancelAnimationFrame(frame);
       window.removeEventListener("afterprint", finish);
       classList.remove("doc-printing");

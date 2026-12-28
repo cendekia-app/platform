@@ -1,7 +1,9 @@
 /**
  * Indonesian dates. They default to Western Indonesia Time (Asia/Jakarta); pass the unit's time zone for WITA
- * (Asia/Makassar) or WIT (Asia/Jayapura).
+ * (Asia/Makassar) or WIT (Asia/Jayapura). A page that speaks English says its dates in English too.
  */
+
+import { dateTag } from "../spoken";
 
 export type TimeZone = "Asia/Jakarta" | "Asia/Makassar" | "Asia/Jayapura";
 
@@ -10,7 +12,7 @@ export function formatDate(
   date: Date,
   opts: { weekday?: boolean; month?: "long" | "short"; timeZone?: TimeZone } = {},
 ): string {
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat(dateTag(), {
     day: "numeric",
     month: opts.month ?? "long",
     year: "numeric",
@@ -21,7 +23,7 @@ export function formatDate(
 
 /** "Desember 2026": long month and year; use UTC for calendar-month snapshots. */
 export function formatMonthYear(date: Date, opts: { timeZone?: TimeZone | "UTC" } = {}): string {
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat(dateTag(), {
     month: "long",
     year: "numeric",
     timeZone: opts.timeZone ?? "Asia/Jakarta",
@@ -30,7 +32,7 @@ export function formatMonthYear(date: Date, opts: { timeZone?: TimeZone | "UTC" 
 
 /** "4 Des 2026 14.05": short date and 24-hour time, the way Indonesian receipts print it. */
 export function formatDateTime(date: Date, opts: { timeZone?: TimeZone } = {}): string {
-  return new Intl.DateTimeFormat("id-ID", {
+  return new Intl.DateTimeFormat(dateTag(), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -51,7 +53,7 @@ export const zoneLabel: Record<TimeZone, string> = {
 /** "14.05 WIB": the 24-hour time of day with its zone, so nobody reads it as their own local time. */
 export function formatTime(date: Date, opts: { timeZone?: TimeZone } = {}): string {
   const timeZone = opts.timeZone ?? "Asia/Jakarta";
-  const clock = new Intl.DateTimeFormat("id-ID", {
+  const clock = new Intl.DateTimeFormat(dateTag(), {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",

@@ -18,24 +18,35 @@ import { FormDialog } from "~/components/forms/form-sheet";
 
 import { admissionApi } from "../hooks/admission-api";
 import { applicationForm } from "../model/form";
+import type { Access } from "../model/intake";
 import { ApplicationFields } from "./application-fields";
+import { FormAnswersList } from "./form-answers";
 
 type Props = {
   unit: string;
   wave: Intake;
+  can: Access;
   onSaved: (row: Application) => void;
   onClose: () => void;
 };
 
 /** Registers one family at the counter, then shows the number to write on their form and takes the next one. */
-export function RegisterSheet({ unit, wave, onSaved, onClose }: Props) {
+export function RegisterSheet({ unit, wave, can, onSaved, onClose }: Props) {
   const [saved, setSaved] = useState<Application>();
   if (saved)
-    return <Registered wave={wave} row={saved} next={() => setSaved(undefined)} close={onClose} />;
+    return (
+      <Registered
+        {...{ unit, wave, can }}
+        row={saved}
+        next={() => setSaved(undefined)}
+        close={onClose}
+      />
+    );
   return (
     <Form
       unit={unit}
       wave={wave}
+      can={can}
       onSaved={(row) => {
         setSaved(row);
         onSaved(row);
@@ -87,12 +98,16 @@ function Form({ unit, wave, onSaved, onClose }: Props) {
 }
 
 function Registered({
+  unit,
   wave,
+  can,
   row,
   next,
   close,
 }: {
+  unit: string;
   wave: Intake;
+  can: Access;
   row: Application;
   next: () => void;
   close: () => void;
@@ -118,6 +133,12 @@ function Registered({
                   : m.adm_registered_no_score()}
             </p>
           </output>
+          <FormAnswersList
+            {...{ unit, can }}
+            id={row.id}
+            read={(sensitive) => admissionApi.answers(unit, row.id, sensitive)}
+            writable
+          />
         </SheetBody>
         <SheetFooter>
           <Button variant="ghost" onClick={close}>

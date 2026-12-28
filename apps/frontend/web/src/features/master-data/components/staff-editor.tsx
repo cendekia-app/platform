@@ -20,13 +20,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { ListState } from "~/components/directory/directory-card";
+import { positions } from "~/lib/positions";
 import { useRepositories } from "~/providers/repositories";
 
 import {
   field,
   identifiers,
   position,
-  positions,
   registration,
   staffProblem,
   type StaffPermissions,

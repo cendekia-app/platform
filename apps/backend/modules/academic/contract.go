@@ -3,6 +3,7 @@ package academic
 import (
 	"context"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/academic/internal/domain"
 )
@@ -45,6 +46,24 @@ func (t teaching) Teaching(ctx context.Context, f TeachingFilter) ([]TeachingRow
 	var out []TeachingRow
 	err := t.service.Store.Within(ctx, false, func(tx application.Session) (e error) {
 		out, e = tx.Teaching(ctx, f)
+		return e
+	})
+	return out, err
+}
+
+// LessonsTaught gives payroll what the teaching journal says about pay per lesson (0046).
+type LessonsTaught interface {
+	// LessonsTaught adds up the lesson hours each teacher recorded as taught between two days, both included.
+	LessonsTaught(ctx context.Context, first, last value.Date) (map[value.ID]int32, error)
+}
+
+func (t teaching) LessonsTaught(ctx context.Context, first, last value.Date) (map[value.ID]int32, error) {
+	if t.service == nil {
+		return nil, domain.ErrUnavailable
+	}
+	var out map[value.ID]int32
+	err := t.service.Store.Within(ctx, false, func(tx application.Session) (e error) {
+		out, e = tx.LessonsTaught(ctx, first, last)
 		return e
 	})
 	return out, err

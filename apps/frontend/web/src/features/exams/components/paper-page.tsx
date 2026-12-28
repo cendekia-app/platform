@@ -14,6 +14,7 @@ import { AskDialog } from "~/components/forms/ask-dialog";
 import { BackTitle } from "~/components/page/back-title";
 import { LoadingPage } from "~/components/page/loading-page";
 import type { Lessons } from "~/hooks/use-lessons";
+import { useUnitZone } from "~/hooks/use-unit-zone";
 
 import { examApi, keys } from "../hooks/exam-api";
 import { headOf, usePaper, usePaperQuery } from "../hooks/use-paper";
@@ -104,18 +105,18 @@ function Exam({ unit, paper, lessons, can, onClass, onBack }: Props & { paper: E
         }
       />
       <Block className="flex flex-col gap-3">
-        {final && <Views value={view} onChange={setView} />}
-        <Shown
-          {...{ unit, paper, draft, view }}
+        <Views
+          {...{ unit, paper, draft, final, view, setView, onClass }}
           editable={owner && !final}
           onAdd={ask}
-          onOpen={onClass}
           onGive={gives ? () => ask("class") : undefined}
         />
       </Block>
       {main && <ActionDock>{main}</ActionDock>}
       <Asked
         {...{ unit, paper, lessons, asking, draft }}
+        screens={can.screens}
+        locks={can.locks}
         onClose={() => ask(undefined)}
         onGiven={(sitting) => {
           draft.reload();
@@ -127,45 +128,50 @@ function Exam({ unit, paper, lessons, can, onClass, onBack }: Props & { paper: E
   );
 }
 
-function Views({ value, onChange }: { value: View; onChange: (view: View) => void }) {
-  return (
-    <Segmented
-      className="self-start"
-      label={m.exm_views()}
-      value={value}
-      onChange={onChange}
-      options={[
-        { value: "questions", label: m.exm_view_questions() },
-        { value: "classes", label: m.exm_view_classes() },
-        { value: "analysis", label: m.exm_view_analysis() },
-      ]}
-    />
-  );
-}
-
-function Shown({
+/** The questions, the classes that take it, and how they did. */
+function Views({
   unit,
   paper,
   draft,
-  view,
+  final,
   editable,
+  view,
+  setView,
   onAdd,
-  onOpen,
   onGive,
+  onClass,
 }: {
   unit: string;
   paper: ExamPaper;
   draft: ReturnType<typeof usePaper>;
-  view: View;
+  final: boolean;
   editable: boolean;
-  onAdd: (adding: Adding) => void;
-  onOpen: (sitting: string) => void;
+  view: View;
+  setView: (view: View) => void;
+  onAdd: (asking: Adding) => void;
   onGive: (() => void) | undefined;
+  onClass: Props["onClass"];
 }) {
-  if (view === "questions")
-    return <PaperItems paper={paper} draft={draft} editable={editable} onAdd={onAdd} />;
-  if (view === "classes") return <ClassList paper={paper} onOpen={onOpen} onGive={onGive} />;
-  return <AnalysisView unit={unit} paper={paper} />;
+  return (
+    <>
+      {final && (
+        <Segmented
+          className="self-start"
+          label={m.exm_views()}
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "questions", label: m.exm_view_questions() },
+            { value: "classes", label: m.exm_view_classes() },
+            { value: "analysis", label: m.exm_view_analysis() },
+          ]}
+        />
+      )}
+      {view === "questions" && <PaperItems paper={paper} draft={draft} {...{ editable, onAdd }} />}
+      {view === "classes" && <ClassList paper={paper} onOpen={onClass} onGive={onGive} />}
+      {view === "analysis" && <AnalysisView unit={unit} paper={paper} />}
+    </>
+  );
 }
 
 /** The step in the title bar. Choosing questions waits in the list, answers wait behind each class. */
@@ -205,6 +211,8 @@ function Asked({
   unit,
   paper,
   lessons,
+  screens,
+  locks,
   asking,
   draft,
   onClose,
@@ -214,6 +222,8 @@ function Asked({
   unit: string;
   paper: ExamPaper;
   lessons: Lessons;
+  screens: boolean;
+  locks: boolean;
   asking: Asking | undefined;
   draft: ReturnType<typeof usePaper>;
   onClose: () => void;
@@ -221,6 +231,7 @@ function Asked({
   onGone: () => void;
 }) {
   const client = useQueryClient();
+  const zone = useUnitZone(unit);
   const saved = (text: string) => (next: ExamPaper) => {
     draft.replace(next);
     onClose();
@@ -246,8 +257,7 @@ function Asked({
     case "class":
       return (
         <SittingForm
-          unit={unit}
-          paper={paper}
+          {...{ unit, zone, screens, locks, paper }}
           lessons={lessons.mine}
           onSaved={({ id }) => onGiven(id)}
           onClose={onClose}

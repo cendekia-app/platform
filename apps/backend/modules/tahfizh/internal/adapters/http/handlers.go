@@ -77,7 +77,7 @@ func (h Handler) halaqahs(ctx context.Context, _ *struct{}) (*app.PrivateBody[Ha
 		return nil, errNoDatabase
 	}
 	c, err := h.service.Circles(ctx)
-	out := Halaqahs{Halaqahs: make([]Halaqah, len(c.Halaqahs)), Classes: named(c.Classes), Today: c.Today}
+	out := Halaqahs{Halaqahs: make([]Halaqah, len(c.Halaqahs)), Classes: named(c.Classes), Books: booksBody(c.Books), Today: c.Today}
 	for i, x := range c.Halaqahs {
 		out.Halaqahs[i] = halaqahBody(x)
 	}
@@ -109,15 +109,12 @@ func (h Handler) progress(ctx context.Context, in *progressInput) (*app.PrivateB
 		open, id = h.service.Halaqah, in.Halaqah
 	}
 	s, err := open(ctx, id)
-	out := TahfizhProgress{ID: s.ID, Name: s.Name, Pupils: make([]PupilTahfizh, len(s.Pupils)), Juz: make([]JuzSpan, domain.Juz), CanWrite: s.Mine, Today: s.Today}
+	out := TahfizhProgress{ID: s.ID, Name: s.Name, Pupils: make([]PupilTahfizh, len(s.Pupils)), Juz: make([]JuzSpan, domain.Juz), Books: booksBody(s.Books), CanWrite: s.Mine, Today: s.Today}
 	for i := range out.Juz {
 		out.Juz[i] = spanOf(int32(i) + 1) //nolint:gosec // 1 to 30
 	}
 	for i, p := range s.Pupils {
-		out.Pupils[i] = PupilTahfizh{StudentID: p.ID, StudentName: p.Name, Verses: p.Verses, CompleteJuz: p.Complete, Goal: goalBody(p.Goal)}
-		if p.Last != nil {
-			out.Pupils[i].Last = new(depositText(*p.Last))
-		}
+		out.Pupils[i] = PupilTahfizh{StudentID: p.ID, StudentName: p.Name, Verses: p.Verses, CompleteJuz: p.Complete, HeardOn: p.Visit, Last: textBody(p.Last), LastRead: textBody(p.Read), ReadOn: placeBody(p.ReadOn), Goal: goalBody(p.Learned)}
 		if p.Next != nil {
 			out.Pupils[i].Next = new(Verse(*p.Next))
 		}
@@ -130,11 +127,64 @@ func spanOf(juz int32) JuzSpan {
 	return JuzSpan{Juz: juz, First: Verse(domain.VerseAt(r.First)), Last: Verse(domain.VerseAt(r.Last))}
 }
 
-func goalBody(g *application.Goal) *Goal {
+func goalBody(p application.Learned) *Goal {
+	g := p.Goal
 	if g == nil {
 		return nil
 	}
-	return &Goal{Juz: g.Juz, By: g.By}
+	out := Goal{GoalText: GoalText{By: g.By}}
+	if g.Learn != nil {
+		out.Learn = rangeBody(*g.Learn)
+		out.Known, out.Size = p.Known(*g.Learn)
+	}
+	if g.Read != nil {
+		out.Read = &BookPage{BookID: g.Read.Book, Page: g.Read.Page}
+	}
+	return &out
+}
+
+func rangeBody(r domain.Range) *VerseRange {
+	return &VerseRange{First: Verse(domain.VerseAt(r.First)), Last: Verse(domain.VerseAt(r.Last))}
+}
+
+func passage(v *VerseRange) *domain.Passage {
+	if v == nil {
+		return nil
+	}
+	return &domain.Passage{First: domain.Verse(v.First), Last: domain.Verse(v.Last)}
+}
+
+func booksBody(books []domain.Book) []ReadingBook {
+	out := make([]ReadingBook, len(books))
+	for i, b := range books {
+		out[i] = ReadingBook(b)
+	}
+	return out
+}
+
+func placeBody(p domain.Place) ReadingPlace {
+	out := ReadingPlace{TestDue: p.TestDue}
+	if p.Book != nil {
+		out.Page = &BookPage{BookID: *p.Book, Page: p.Page}
+	}
+	if p.Verse != nil {
+		out.Verse = new(Verse(*p.Verse))
+	}
+	return out
+}
+
+func (h Handler) setBooks(ctx context.Context, in *booksInput) (*noContent, error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	books := make([]domain.Book, len(in.Body.Books))
+	for i, b := range in.Body.Books {
+		books[i] = domain.Book{Name: b.Name, Pages: b.Pages}
+		if b.ID != nil {
+			books[i].ID = *b.ID
+		}
+	}
+	return done(h.service.SetBooks(ctx, books))
 }
 
 func (h Handler) student(ctx context.Context, in *StudentPath) (*app.PrivateBody[StudentTahfizh], error) {
@@ -145,7 +195,7 @@ func (h Handler) student(ctx context.Context, in *StudentPath) (*app.PrivateBody
 	if err != nil {
 		return nil, problem(err)
 	}
-	out := StudentTahfizh{StudentID: p.ID, StudentName: p.Name, CanWrite: p.Mine, Memorisation: memorisation(p.Progress, p.Goal, p.Deposits, p.Exams, p.Staff, p.Today)}
+	out := StudentTahfizh{StudentID: p.ID, StudentName: p.Name, CanWrite: p.Mine, Memorisation: memorisation(p.Learned, p.Staff)}
 	if p.Circle != nil {
 		out.Halaqah, out.TeacherName = new(TahfizhNamed(*p.Circle)), nameOf(p.Teacher, p.Staff)
 	}
@@ -163,18 +213,19 @@ func (h Handler) childProgress(ctx context.Context, _ *struct{}) (*app.PrivateBo
 	if err != nil {
 		return nil, problem(err)
 	}
-	return app.Private(ChildTahfizh{memorisation(p.Progress, p.Goal, p.Deposits, p.Exams, nil, p.Today)}), nil
+	return app.Private(ChildTahfizh{memorisation(p, nil)}), nil
 }
 
-func memorisation(p domain.Progress, goal *application.Goal, deposits []domain.Deposit, exams []domain.Exam, staff map[value.ID]string, today value.Date) Memorisation {
-	out := Memorisation{Verses: p.Verses, CompleteJuz: p.Complete, Juz: make([]JuzState, len(p.Juz)), Goal: goalBody(goal), Deposits: make([]Deposit, len(deposits)), Exams: make([]JuzExam, len(exams)), Today: today}
+func memorisation(p application.Learned, staff map[value.ID]string) Memorisation {
+	out := Memorisation{Verses: p.Verses, CompleteJuz: p.Complete, Juz: make([]JuzState, len(p.Juz)), Goal: goalBody(p), Deposits: make([]Deposit, len(p.Deposits)), Exams: make([]TahfizhExam, len(p.Exams)),
+		Books: booksBody(p.Books), LastRead: textBody(p.Read), ReadOn: placeBody(p.ReadOn), Today: p.Today}
 	for i, j := range p.Juz {
 		out.Juz[i] = JuzState{JuzSpan: spanOf(j.Juz), Memorised: j.Memorised, Size: j.Size, RevisedOn: j.Revised}
 	}
-	for i, d := range deposits {
+	for i, d := range p.Deposits {
 		out.Deposits[i] = depositBody(d, staff)
 	}
-	for i, e := range exams {
+	for i, e := range p.Exams {
 		out.Exams[i] = examBody(e, staff)
 	}
 	return out
@@ -186,12 +237,29 @@ func depositBody(d domain.Deposit, staff map[value.ID]string) Deposit {
 }
 
 func depositText(d domain.Deposit) DepositText {
-	return DepositText{HeardOn: d.On, Kind: d.Kind, Fluency: d.Fluency, First: Verse(domain.VerseAt(d.First)), Last: Verse(domain.VerseAt(d.Last)), Note: d.Note}
+	out := DepositText{HeardOn: d.On, Kind: d.Kind, Fluency: d.Fluency, Note: d.Note}
+	if d.Pages != nil {
+		out.Pages = &BookPages{BookID: d.Pages.Book, First: d.Pages.First, Last: d.Pages.Last}
+	} else {
+		out.Verses = rangeBody(d.Range)
+	}
+	return out
 }
 
-func examBody(e domain.Exam, staff map[value.ID]string) JuzExam {
-	return JuzExam{ID: e.ID, StaffName: nameOf(e.Staff, staff), VoidReason: reasonOf(e.Voided, e.VoidReason),
-		JuzExamText: JuzExamText{HeldOn: e.On, FirstJuz: e.FirstJuz, LastJuz: e.LastJuz, Mark: e.Mark, Passed: e.Passed, Note: e.Note}}
+func textBody(d *domain.Deposit) *DepositText {
+	if d == nil {
+		return nil
+	}
+	return new(depositText(*d))
+}
+
+func examBody(e domain.Exam, staff map[value.ID]string) TahfizhExam {
+	out := TahfizhExam{ID: e.ID, StaffName: nameOf(e.Staff, staff), VoidReason: reasonOf(e.Voided, e.VoidReason),
+		TahfizhExamText: TahfizhExamText{HeldOn: e.On, BookID: e.Book, Mark: e.Mark, Passed: e.Passed, Note: e.Note}}
+	if e.Book == nil {
+		out.Juz = &JuzRange{First: e.FirstJuz, Last: e.LastJuz}
+	}
+	return out
 }
 
 func nameOf(id *value.ID, staff map[value.ID]string) *string {
@@ -211,15 +279,18 @@ func reasonOf(voided bool, reason string) *string {
 	return &reason
 }
 
-func (h Handler) goal(ctx context.Context, in *goalInput) (*noContent, error) {
+func (h Handler) goals(ctx context.Context, in *goalsInput) (*noContent, error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	var goal *application.Goal
+	var aim *application.Aim
 	if g := in.Body.Goal; g != nil {
-		goal = &application.Goal{Juz: g.Juz, By: g.By}
+		aim = &application.Aim{Learn: passage(g.Learn), By: g.By}
+		if g.Read != nil {
+			aim.Read = &domain.Bookmark{Book: g.Read.BookID, Page: g.Read.Page}
+		}
 	}
-	return done(h.service.SetGoal(ctx, in.ID, goal))
+	return done(h.service.SetGoals(ctx, in.Body.StudentIDs, aim))
 }
 
 func (h Handler) recordDeposit(ctx context.Context, in *depositInput) (*app.CreatedBody[Deposit], error) {
@@ -227,7 +298,11 @@ func (h Handler) recordDeposit(ctx context.Context, in *depositInput) (*app.Crea
 		return nil, errNoDatabase
 	}
 	b := in.Body
-	d, replay, err := h.service.Hear(ctx, domain.Deposit{Student: b.StudentID, On: b.HeardOn, Kind: b.Kind, Fluency: b.Fluency, Note: b.Note}, domain.Verse(b.First), domain.Verse(b.Last), in.Key)
+	heard := domain.Deposit{Student: b.StudentID, On: b.HeardOn, Kind: b.Kind, Fluency: b.Fluency, Note: b.Note}
+	if p := b.Pages; p != nil {
+		heard.Pages = &domain.Pages{Book: p.BookID, First: p.First, Last: p.Last}
+	}
+	d, replay, err := h.service.Hear(ctx, heard, passage(b.Verses), in.Key)
 	if err != nil {
 		return nil, problem(err)
 	}
@@ -241,12 +316,16 @@ func (h Handler) voidDeposit(ctx context.Context, in *voidDepositInput) (*noCont
 	return done(h.service.VoidDeposit(ctx, in.ID, in.Body.Reason))
 }
 
-func (h Handler) recordExam(ctx context.Context, in *examInput) (*app.CreatedBody[JuzExam], error) {
+func (h Handler) recordExam(ctx context.Context, in *examInput) (*app.CreatedBody[TahfizhExam], error) {
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
 	b := in.Body
-	e, replay, err := h.service.Examine(ctx, domain.Exam{Student: b.StudentID, On: b.HeldOn, FirstJuz: b.FirstJuz, LastJuz: b.LastJuz, Mark: b.Mark, Passed: b.Passed, Note: b.Note}, in.Key)
+	exam := domain.Exam{Student: b.StudentID, On: b.HeldOn, Book: b.BookID, Mark: b.Mark, Passed: b.Passed, Note: b.Note}
+	if b.Juz != nil {
+		exam.FirstJuz, exam.LastJuz = b.Juz.First, b.Juz.Last
+	}
+	e, replay, err := h.service.Examine(ctx, exam, in.Key)
 	if err != nil {
 		return nil, problem(err)
 	}

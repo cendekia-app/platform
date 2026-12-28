@@ -11,6 +11,7 @@ import type { Unsaved } from "~/components/forms/save-bar";
 import {
   allHandedIn,
   isScore,
+  setNote,
   setScore,
   setState,
   toChanges,
@@ -63,6 +64,7 @@ export function useWork(unit: string, assignment: Assignment) {
     state: (pupil: AssignmentPupil, state: State | undefined) =>
       change((now) => setState(now, pupil, state)),
     score: (pupil: AssignmentPupil, text: string) => change((now) => setScore(now, pupil, text)),
+    note: (pupil: AssignmentPupil, text: string) => change((now) => setNote(now, pupil, text)),
     everybody: () => change((now) => allHandedIn(now, assignment.items)),
     bring: (found: Drafts) => change((now) => ({ ...now, ...found })),
   };

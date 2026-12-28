@@ -24,6 +24,8 @@ export function useCommand<Input, Output>({
   const [key, setKey] = useState(() => crypto.randomUUID());
   const mutation = useMutation({
     gcTime: 0,
+    // Every caller shows `failure` where the person works, so no toast repeats it.
+    meta: { toldInPlace: true },
     mutationFn: (input: Input) => send(key, input),
     onSuccess: (output) => {
       setKey(crypto.randomUUID());

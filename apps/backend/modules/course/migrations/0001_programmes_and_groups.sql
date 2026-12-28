@@ -17,6 +17,7 @@ CREATE TABLE programme (
     materials jsonb NOT NULL CHECK (jsonb_typeof(materials) = 'array' AND jsonb_array_length(materials) BETWEEN 1 AND 30),
     pass      integer NOT NULL CHECK (pass BETWEEN 0 AND 100),
     share     integer NOT NULL CHECK (share BETWEEN 0 AND 100),
+    credits   integer CHECK (credits IS NULL OR credits BETWEEN 1 AND 999 AND kind IN ('paket_a', 'paket_b', 'paket_c')), -- the load in SKK
     archived  boolean NOT NULL DEFAULT false,
     version   integer NOT NULL CHECK (version > 0),
     UNIQUE (unit_id, id)
@@ -152,7 +153,7 @@ CREATE POLICY learner_family ON learner FOR SELECT TO CURRENT_USER
 GRANT USAGE ON SCHEMA course TO cendekia_app, cendekia_family;
 GRANT SELECT, INSERT ON accreditation, programme, cohort, learner, session, attendance, score, certificate TO cendekia_app;
 GRANT UPDATE (number, valid_until, version, set_by, set_at) ON accreditation TO cendekia_app;
-GRANT UPDATE (name, kind, materials, pass, share, archived, version) ON programme TO cendekia_app;
+GRANT UPDATE (name, kind, materials, pass, share, credits, archived, version) ON programme TO cendekia_app;
 GRANT UPDATE (name, starts_on, ends_on, places, version) ON cohort TO cendekia_app;
 GRANT UPDATE (left_on, reason, version, ended_by, ended_at) ON learner TO cendekia_app;
 GRANT UPDATE (version, recorded_by, recorded_at, cancelled_by, cancelled_at, reason) ON session TO cendekia_app;
@@ -163,10 +164,10 @@ GRANT UPDATE (cancelled_by, cancelled_at, reason) ON certificate TO cendekia_app
 -- A guardian or a learner gets answers about the child of the request, never the tables: nobody else in the group, no
 -- cancelled certificate and no reason somebody left.
 CREATE FUNCTION family_courses() RETURNS TABLE (id uuid, joined_on date, left_on date, cohort_id uuid, cohort text, starts_on date, ends_on date,
-    programme text, kind text, materials jsonb, pass integer, share integer)
+    programme text, kind text, materials jsonb, pass integer, share integer, credits integer)
     LANGUAGE sql STABLE SECURITY DEFINER SET search_path = course, pg_temp
     AS $$
-SELECT l.id, l.joined_on, l.left_on, c.id, c.name, c.starts_on, c.ends_on, p.name, p.kind, p.materials, p.pass, p.share
+SELECT l.id, l.joined_on, l.left_on, c.id, c.name, c.starts_on, c.ends_on, p.name, p.kind, p.materials, p.pass, p.share, p.credits
 FROM course.learner l JOIN course.cohort c ON (c.unit_id, c.id) = (l.unit_id, l.cohort_id) JOIN course.programme p ON (p.unit_id, p.id) = (c.unit_id, c.programme_id)
 WHERE l.unit_id = (SELECT tenancy.family_unit()) AND l.student_id = (SELECT tenancy.family_child())
 ORDER BY l.joined_on DESC, l.id

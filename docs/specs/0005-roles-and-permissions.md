@@ -566,6 +566,10 @@ These grants activate only with the requesting release and its feature and scope
 | `notify.console_support_ticket.reply`             | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
 | `notify.console_support_ticket.resolve`           | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
 
+| `people.biodata.read` | Release v0.4.0, for 0059 | Y | — | — | own | — | Y | — | — | class |
+| `people.biodata.update` | Release v0.4.0, for 0059 | Y | — | — | — | — | Y | — | — | |
+| `people.sensitive_biodata.read` | Release v0.4.0, for 0059 | Y | — | — | — | — | Y | — | — | health, income and document numbers; every read is audited |
+| `people.sensitive_biodata.update` | Release v0.4.0, for 0059 | Y | — | — | — | — | Y | — | — | |
 | `people.card.read` | Release v0.4.0, for 0026 | Y | Y | Y | — | — | Y | — | sR | print and desk only |
 | `people.card.create` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | — | treasurer through 0001's facade and directly |
 | `people.card.replace` | Release v0.4.0, for 0026 | Y | Y | — | — | — | — | — | — | same role grants as card issuance |
@@ -638,6 +642,27 @@ These grants activate only with the requesting release and its feature and scope
 | `affairs.club.update` | Release v0.7.0, for 0042 | Y | — | — | own | own | Y | — | — | Clubs they coach |
 | `affairs.counselling.read` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
 | `affairs.counselling.update` | Release v0.7.0, for 0042 | — | — | — | own | own | — | — | — | Staff with the position counselor only |
+| `library.book.read` | Release v0.7.0, for 0044 | Y | — | — | Y | Y | Y | — | — | Library catalogue and lending rules |
+| `library.book.update` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
+| `library.rules.update` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
+| `library.loan.read` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
+| `library.loan.update` | Release v0.7.0, for 0044 | Y | — | — | own | own | Y | — | — | Teachers with the position librarian only |
+| `hr.employee.read` | Release v0.8.0, for 0045 | Y | — | — | — | — | Y | — | — | Terms of employment and contracts of staff |
+| `hr.employee.update` | Release v0.8.0, for 0045 | Y | — | — | — | — | Y | — | — | Terms of employment and contracts of staff |
+| `hr.leave.read` | Release v0.8.0, for 0045 | Y | own | own | own | own | Y | — | — | Others see only their own leave |
+| `hr.leave.create` | Release v0.8.0, for 0045 | Y | own | own | own | own | own | — | — | Only the operator records leave for somebody else |
+| `hr.leave.approve` | Release v0.8.0, for 0045 | own | — | — | — | — | Y | — | — | Operator: leave of the principal only, as the foundation decided |
+| `hr.leave_rule.update` | Release v0.8.0, for 0045 | — | — | — | — | — | Y | — | — | Days of annual leave |
+| `payroll.setup.read` | Release v0.8.0, for 0046 | — | Y | — | — | — | Y | — | — | How staff are paid, and the rates |
+| `payroll.setup.update` | Release v0.8.0, for 0046 | — | Y | — | — | — | — | — | — | How staff are paid, and the rates |
+| `payroll.run.read` | Release v0.8.0, for 0046 | — | Y | — | — | — | Y | — | — | Pay of everybody, by month |
+| `payroll.run.update` | Release v0.8.0, for 0046 | — | Y | — | — | — | — | — | — | Prepare, submit and pay a month |
+| `payroll.run.approve` | Release v0.8.0, for 0046 | — | — | — | — | — | Y | — | — | Never by who prepared it |
+| `payroll.payslip.read` | Release v0.8.0, for 0046 | own | own | own | own | own | own | — | — | Only their own payslips |
+| `learning.child_work.read` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | A guardian and a student for their own record (0047) |
+| `learning.child_work.submit` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | Only the student (0047) |
+| `exam.student_exam.read` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | Only the student (0047) |
+| `exam.student_exam.take` | Release v0.7.0, for 0047 | — | — | — | — | — | — | — | — | Only the student (0047) |
 | `administration.letter.read` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Outgoing and incoming letters |
 | `administration.letter.update` | Release v0.7.0, for 0043 | Y | — | — | — | — | Y | — | — | Drafts and incoming letters |
 | `administration.letter.approve` | Release v0.7.0, for 0043 | — | — | — | — | — | Y | — | — | Returns, numbers or voids a letter |
@@ -679,6 +704,7 @@ These grants activate only with the requesting release and its feature and scope
 | `admission.onward.create` | Release v0.8.0, for 0057 | Y | — | — | — | — | — | — | — | Pupils of this school; a guardian for their own child (0057) |
 | `admission.onward.respond` | Release v0.8.0, for 0057 | — | — | — | — | — | — | — | — | Guardian role only: own child (0057) |
 | `admission.central.read` | Release v0.8.0, for 0057 | — | — | — | — | — | — | Y | — | Foundation scope: numbers of every school |
+| `admission.step_result.update` | Release v0.4.0, for 0059 | Y | — | — | own | own | Y | — | — | Teachers: applicants in a selection session they hold |
 | `accounting.book.read` | Release v0.8.0, for 0053 | — | Y | — | — | — | Y | Y | — | Journal, ledgers, statements and budget |
 | `accounting.book.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Opens the books; accounts and funds |
 | `accounting.entry.create` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Records and cancels entries |
@@ -722,6 +748,14 @@ These grants activate only with the requesting release and its feature and scope
 | `vocational.competency.update` | Release v1.0.0, for 0066 | Y | — | — | — | — | — | — | — | |
 | `vocational.progress.read` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Guardian and student roles only: own child or oneself (0066) |
 | `vocational.journal.update` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Student role only: oneself (0066) |
+| `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
+| `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
+| `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |
+| `integration.key.revoke` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | |
+| `integration.webhook.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Addresses and their last messages |
+| `integration.webhook.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | |
+| `integration.webhook.update` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | Start, stop and test |
+| `integration.open.read` | Release v0.8.0, for 0058 | — | — | — | — | — | — | — | — | Whoever holds a key of the school, without an account |
 
 ## Contract
 
@@ -809,7 +843,7 @@ components:
           enum: [read, write]
           description: Present when the caller is console staff acting under a support grant.
         permissions:
-          { type: array, maxItems: 300, items: { $ref: "#/components/schemas/HeldPermission" } }
+          { type: array, maxItems: 500, items: { $ref: "#/components/schemas/HeldPermission" } }
     Role:
       type: object
       additionalProperties: false
@@ -820,7 +854,7 @@ components:
         mfaRequired: { type: boolean }
         grantableBy: { type: array, maxItems: 8, items: { $ref: "#/components/schemas/RoleKey" } }
         permissions:
-          { type: array, maxItems: 300, items: { $ref: "#/components/schemas/HeldPermission" } }
+          { type: array, maxItems: 500, items: { $ref: "#/components/schemas/HeldPermission" } }
     RolePage:
       type: object
       additionalProperties: false
@@ -1454,3 +1488,4 @@ Shows: UX-001, UX-002, UX-003
 - 24 December 2026: rows for the question bank and exams on paper (0040). The office reads no questions or keys.
 - 24 December 2026: rows for lesson plans and assignments (0041). The office reads neither.
 - 24 December 2026: rows for student affairs (0042). Counselling notes need the position `counselor`; the office, the principal and the foundation read none.
+- 26 December 2026: rows for keys and webhooks (0058). The office asks for a key, the principal approves it.

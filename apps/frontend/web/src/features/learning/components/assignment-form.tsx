@@ -17,6 +17,8 @@ type Props<T> = {
   submit: string;
   /** What the form starts from; a new assignment has only its days. */
   text: AssignmentDays & Partial<AssignmentText>;
+  /** Whether the school lets pupils hand in on screen. */
+  screens: boolean;
   /** Fields before the text, such as the classes that get it. */
   children?: (changed: () => void) => ReactNode;
   send: (key: string, text: AssignmentText) => Promise<T>;
@@ -29,6 +31,7 @@ export function AssignmentForm<T>({
   title,
   submit,
   text,
+  screens,
   children,
   send,
   onSaved,
@@ -37,6 +40,7 @@ export function AssignmentForm<T>({
   const [givenOn, setGiven] = useState(text.givenOn);
   const [dueOn, setDue] = useState(text.dueOn);
   const [scored, score] = useState(text.scored ?? true);
+  const [onScreen, putOnScreen] = useState(text.onScreen ?? false);
   return (
     <FormDialog
       title={title}
@@ -49,6 +53,7 @@ export function AssignmentForm<T>({
           givenOn,
           dueOn,
           scored,
+          onScreen,
         })
       }
       onSaved={onSaved}
@@ -108,6 +113,16 @@ export function AssignmentForm<T>({
               score(on);
             }}
           />
+          {(screens || text.onScreen) && (
+            <Check
+              label={m.lrn_on_screen()}
+              checked={onScreen}
+              onChange={(on) => {
+                changed();
+                putOnScreen(on);
+              }}
+            />
+          )}
         </>
       )}
     </FormDialog>

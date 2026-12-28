@@ -3,6 +3,7 @@ package domain
 import (
 	"cmp"
 	"slices"
+	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
@@ -22,15 +23,25 @@ type Progress struct {
 	Verses   int32
 	Complete int32 // juz
 	Juz      [Juz]JuzState
-	Last     *Deposit // the newest that counts as a visit, of any kind but Earlier
-	Next     *Verse   // where new memorisation goes on; nil at the end of the Quran
+	Visit    *value.Date // the last day anybody heard the pupil
+	Last     *Deposit    // the newest from memory, Earlier left out
+	Next     *Verse      // where new memorisation goes on; nil without a start or when nothing is left
+	known    []Range
+}
+
+// Known counts the memorised verses of a range, and how many it has.
+func (p Progress) Known(of Range) (known, size int32) {
+	for _, r := range p.known {
+		known += r.overlap(of)
+	}
+	return known, of.size()
 }
 
 // Sum adds up deposits in any order. Voided ones count for nothing.
 func Sum(deposits []Deposit) Progress {
 	counted := slices.DeleteFunc(slices.Clone(deposits), func(d Deposit) bool { return d.Voided })
 	known, revised := memorised(counted), revisions(counted)
-	var p Progress
+	p := Progress{known: known}
 	for _, r := range known {
 		p.Verses += r.size()
 	}
@@ -46,8 +57,15 @@ func Sum(deposits []Deposit) Progress {
 		}
 		p.Juz[i] = state
 	}
-	p.Last = newest(counted, func(d Deposit) bool { return d.Kind != Earlier })
-	p.Next = next(newest(counted, func(d Deposit) bool { return d.Kind == New }))
+	if visit := newest(counted, func(d Deposit) bool { return d.Kind != Earlier }); visit != nil {
+		p.Visit = &visit.On
+	}
+	p.Last = newest(counted, func(d Deposit) bool { return d.Kind == New || d.Kind == Revision })
+	start := newest(counted, func(d Deposit) bool { return d.Kind == New })
+	if start == nil {
+		start = newest(counted, func(d Deposit) bool { return d.Kind == Earlier })
+	}
+	p.Next = next(start, known)
 	return p
 }
 
@@ -89,23 +107,46 @@ func newest(deposits []Deposit, fits func(Deposit) bool) *Deposit {
 	return out
 }
 
-// next repeats the verses that did not go well, and otherwise goes on after the last one.
-func next(d *Deposit) *Verse {
+// next repeats the verses that did not go well, and otherwise goes on after the last one. Many pupils learn juz 30 from
+// An-Nas back, so where the following verse is known already they go on in the nearest surah before it.
+func next(d *Deposit, known []Range) *Verse {
 	switch {
 	case d == nil:
 		return nil
 	case d.Fluency == Repeat:
-		v := VerseAt(d.First)
-		return &v
-	case d.Last == AllVerses:
-		return nil
+		return new(VerseAt(d.First))
+	case d.Last < AllVerses && missing(known, Range{First: d.Last + 1, Last: d.Last + 1}) != 0:
+		return new(VerseAt(d.Last + 1))
 	}
-	v := VerseAt(d.Last + 1)
-	return &v
+	for surah := VerseAt(d.Last).Surah; surah > 0; surah-- {
+		if p := missing(known, Range{First: before[surah-1] + 1, Last: before[surah]}); p != 0 {
+			return new(VerseAt(p))
+		}
+	}
+	return nil
+}
+
+// missing is the first verse of a range that is in none of the known ones, or 0. Known ranges are sorted and apart.
+func missing(known []Range, of Range) int32 {
+	p := of.First
+	for _, r := range known {
+		if r.First <= p && p <= r.Last {
+			p = r.Last + 1
+		}
+	}
+	if p > of.Last {
+		return 0
+	}
+	return p
 }
 
 func later(d, than *Deposit) bool {
-	return than == nil || than.On.Before(d.On) || than.On == d.On && than.RecordedAt.Before(d.RecordedAt)
+	return than == nil || newer(d.On, d.RecordedAt, than.On, than.RecordedAt)
+}
+
+// newer compares two records by their day, and those of one day by when they were written.
+func newer(on value.Date, at time.Time, than value.Date, thanAt time.Time) bool {
+	return than.Before(on) || than == on && thanAt.Before(at)
 }
 
 // union joins ranges that touch or overlap.

@@ -131,11 +131,10 @@ function Found({
     issue: ReturnType<typeof contentIssue>;
   }[];
 }) {
+  const title = m.exm_paste_found({ count: formatNumber(questions.length) });
   return (
-    <section aria-label={m.exm_paste_found({ count: formatNumber(questions.length) })}>
-      <h3 className="mb-1 text-sm font-semibold">
-        {m.exm_paste_found({ count: formatNumber(questions.length) })}
-      </h3>
+    <section aria-label={title}>
+      <h3 className="mb-1 text-sm font-semibold">{title}</h3>
       <ol className="flex flex-col divide-y">
         {questions.map(({ question, issue }) => (
           <li key={question.number} className="flex gap-3 py-4">

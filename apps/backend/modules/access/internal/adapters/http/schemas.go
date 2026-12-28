@@ -26,7 +26,7 @@ type MyAccess struct {
 	Roles        []string         `json:"roles" maxItems:"9" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal,foundation_board,guardian,console_staff"`
 	ReadOnly     bool             `json:"readOnly" doc:"True when the membership may only read."`
 	SupportGrant *string          `json:"supportGrant,omitempty" enum:"read,write" nullable:"false" doc:"Present when the caller is console staff acting under a support grant."`
-	Permissions  []HeldPermission `json:"permissions" maxItems:"300"`
+	Permissions  []HeldPermission `json:"permissions" maxItems:"500"`
 }
 
 // SchemaDescription describes MyAccess in the OpenAPI document.
@@ -40,7 +40,7 @@ type Role struct {
 	ReadOnly    bool             `json:"readOnly" doc:"True when the role holds no write permission."`
 	MFARequired bool             `json:"mfaRequired" doc:"True when the role requires a second factor (BR-009)."`
 	GrantableBy []string         `json:"grantableBy" maxItems:"9" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal,foundation_board,guardian,console_staff"`
-	Permissions []HeldPermission `json:"permissions" maxItems:"300"`
+	Permissions []HeldPermission `json:"permissions" maxItems:"500"`
 }
 
 // SchemaDescription describes Role in the OpenAPI document.

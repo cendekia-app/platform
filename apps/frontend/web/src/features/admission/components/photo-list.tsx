@@ -9,13 +9,19 @@ import { useCommand } from "~/components/forms/use-command";
 import { missingPhotos } from "~/lib/admission-standing";
 
 import { ownApplicationApi } from "../hooks/own-application-api";
-import { documents } from "../model/intake";
+import { paperName } from "../model/intake";
 
-type Props = { code: string; own: OwnApplication; onChanged: (next: OwnApplication) => void };
+type Props = {
+  code: string;
+  own: OwnApplication;
+  /** The papers asked now: those of the registration, or those that follow once the child has the seat. */
+  documents: readonly IntakeDocumentsItem[];
+  onChanged: (next: OwnApplication) => void;
+};
 
 /** One photo per document the school asks for. The family sees that a photo arrived, not the photo itself. */
-export function PhotoList({ code, own, onChanged }: Props) {
-  const missing = missingPhotos(own);
+export function PhotoList({ code, own, documents, onChanged }: Props) {
+  const missing = missingPhotos(documents, own.photos);
   return (
     <section className="flex min-w-0 flex-col gap-2">
       <h2 className="text-md font-semibold">{m.apply_photos()}</h2>
@@ -23,11 +29,12 @@ export function PhotoList({ code, own, onChanged }: Props) {
         {missing ? m.apply_photos_missing({ count: missing }) : m.apply_photos_complete()}
       </p>
       <ul className="divide-y">
-        {own.wave.documents.map((document) => (
+        {documents.map((document) => (
           <PhotoRow
             key={document}
             code={code}
             document={document}
+            name={paperName(document, own.wave.ownPapers)}
             there={own.photos.includes(document)}
             onChanged={onChanged}
           />
@@ -40,16 +47,17 @@ export function PhotoList({ code, own, onChanged }: Props) {
 function PhotoRow({
   code,
   document,
+  name,
   there,
   onChanged,
 }: {
   code: string;
   document: IntakeDocumentsItem;
+  name: string;
   there: boolean;
   onChanged: (next: OwnApplication) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const name = documents[document]();
   const put = useCommand<File, OwnApplication>({
     send: (_, file) => ownApplicationApi.putPhoto(code, document, file),
     done: onChanged,

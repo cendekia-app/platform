@@ -25,6 +25,13 @@ import {
 type Kind = CourseProgramme["kind"];
 const kinds = Object.entries(programmeKinds).map(([value, label]) => ({ value, label: label() }));
 
+/** What the national curriculum gives each phase, local content included (Permendikdasmen 13/2025, annex II). */
+const loads: Partial<Record<Kind, () => string>> = {
+  paket_a: m.crs_load_paket_a,
+  paket_b: m.crs_load_paket_b,
+  paket_c: m.crs_load_paket_c,
+};
+
 /** Makes a programme or changes one; its kind stays, because certificates and credits follow it. */
 export function ProgrammeSheet({
   unit,
@@ -38,6 +45,7 @@ export function ProgrammeSheet({
   onClose: () => void;
 }) {
   const [materials, setMaterials] = useState(() => materialRows(programme));
+  const [kind, setKind] = useState(programme?.kind);
   const [archived, archive] = useState(programme?.archived ?? false);
   const title = programme ? m.crs_programme_change() : m.crs_programme_new();
   return (
@@ -52,6 +60,7 @@ export function ProgrammeSheet({
             kind: programme?.kind ?? (formText(form, "kind") as Kind),
             pass: wholeNumber(form, "pass"),
             share: wholeNumber(form, "share"),
+            ...(formText(form, "credits") && { credits: wholeNumber(form, "credits") }),
             archived,
             materials: materialsOf(materials),
           },
@@ -80,7 +89,10 @@ export function ProgrammeSheet({
                 required
                 placeholder={m.crs_kind_pick()}
                 options={kinds}
-                onValueChange={changed}
+                onValueChange={(next) => {
+                  setKind(next as Kind);
+                  changed();
+                }}
               />
             </Field>
           )}
@@ -110,6 +122,7 @@ export function ProgrammeSheet({
               />
             </Field>
           </div>
+          {kind && <LoadField kind={kind} value={programme?.credits} error={errors.credits} />}
           <Materials
             rows={materials}
             onChange={(next) => {
@@ -130,6 +143,34 @@ export function ProgrammeSheet({
         </>
       )}
     </FormDialog>
+  );
+}
+
+/** Only Paket A, B and C count their load in credits. */
+function LoadField({
+  kind,
+  value,
+  error,
+}: {
+  kind: Kind;
+  value: number | undefined;
+  error: string | undefined;
+}) {
+  const hint = loads[kind];
+  if (!hint) return null;
+  return (
+    <Field label={m.crs_load()} hint={hint()} error={error}>
+      <Input
+        name="credits"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={999}
+        title={m.crs_load_invalid()}
+        className="w-28"
+        defaultValue={value}
+      />
+    </Field>
   );
 }
 

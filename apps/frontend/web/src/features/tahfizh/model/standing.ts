@@ -6,7 +6,7 @@ import { m } from "@cendekia/i18n/messages";
 export const waitedLongest = (pupils: readonly PupilTahfizh[]) =>
   pupils.toSorted(
     (a, b) =>
-      (a.last?.heardOn ?? "").localeCompare(b.last?.heardOn ?? "") ||
+      (a.heardOn ?? "").localeCompare(b.heardOn ?? "") ||
       a.studentName.localeCompare(b.studentName, "id"),
   );
 

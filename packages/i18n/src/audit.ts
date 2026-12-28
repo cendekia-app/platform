@@ -216,6 +216,11 @@ const sentences: Words = {
   "exam.sitting.answer": m.audit_action_exam_sitting_answer,
   "exam.sitting.send": m.audit_action_exam_sitting_send,
   "exam.sitting.discard": m.audit_action_exam_sitting_discard,
+  "exam.sitting.update": m.audit_action_exam_sitting_update,
+  "exam.sitting.extend": m.audit_action_exam_sitting_extend,
+  "exam.sitting.release": m.audit_action_exam_sitting_release,
+  "exam.seat.start": m.audit_action_exam_seat_start,
+  "exam.seat.finish": m.audit_action_exam_seat_finish,
   "affairs.policy.update": m.audit_action_affairs_policy_update,
   "affairs.incident.create": m.audit_action_affairs_incident_create,
   "affairs.incident.update": m.audit_action_affairs_incident_update,
@@ -229,6 +234,47 @@ const sentences: Words = {
   "affairs.club.meeting": m.audit_action_affairs_club_meeting,
   "affairs.counselling.create": m.audit_action_affairs_counselling_create,
   "affairs.counselling.update": m.audit_action_affairs_counselling_update,
+  "administration.letter.create": m.audit_action_administration_letter_create,
+  "administration.letter.update": m.audit_action_administration_letter_update,
+  "administration.letter.submit": m.audit_action_administration_letter_submit,
+  "administration.letter.return": m.audit_action_administration_letter_return,
+  "administration.letter.issue": m.audit_action_administration_letter_issue,
+  "administration.letter.void": m.audit_action_administration_letter_void,
+  "administration.letter.discard": m.audit_action_administration_letter_discard,
+  "administration.incoming_letter.create": m.audit_action_administration_incoming_letter_create,
+  "administration.incoming_letter.update": m.audit_action_administration_incoming_letter_update,
+  "administration.graduation.create": m.audit_action_administration_graduation_create,
+  "administration.graduation.update": m.audit_action_administration_graduation_update,
+  "administration.graduation.submit": m.audit_action_administration_graduation_submit,
+  "administration.graduation.return": m.audit_action_administration_graduation_return,
+  "administration.graduation.issue": m.audit_action_administration_graduation_issue,
+  "administration.graduation.diplomas": m.audit_action_administration_graduation_diplomas,
+  "hr.employment.update": m.audit_action_hr_employment_update,
+  "hr.contract.create": m.audit_action_hr_contract_create,
+  "hr.contract.update": m.audit_action_hr_contract_update,
+  "hr.contract.end": m.audit_action_hr_contract_end,
+  "hr.leave.create": m.audit_action_hr_leave_create,
+  "hr.leave.decide": m.audit_action_hr_leave_decide,
+  "hr.leave.withdraw": m.audit_action_hr_leave_withdraw,
+  "hr.leave_rule.update": m.audit_action_hr_leave_rule_update,
+  "payroll.component.create": m.audit_action_payroll_component_create,
+  "payroll.component.update": m.audit_action_payroll_component_update,
+  "payroll.setup.update": m.audit_action_payroll_setup_update,
+  "payroll.rate.update": m.audit_action_payroll_rate_update,
+  "payroll.run.create": m.audit_action_payroll_run_create,
+  "payroll.run.rebuild": m.audit_action_payroll_run_rebuild,
+  "payroll.run.adjust": m.audit_action_payroll_run_adjust,
+  "payroll.run.submit": m.audit_action_payroll_run_submit,
+  "payroll.run.decide": m.audit_action_payroll_run_decide,
+  "payroll.run.pay": m.audit_action_payroll_run_pay,
+  "library.book.create": m.audit_action_library_book_create,
+  "library.book.update": m.audit_action_library_book_update,
+  "library.book.import": m.audit_action_library_book_import,
+  "library.copy.update": m.audit_action_library_copy_update,
+  "library.rules.update": m.audit_action_library_rules_update,
+  "library.loan.create": m.audit_action_library_loan_create,
+  "library.loan.renew": m.audit_action_library_loan_renew,
+  "library.loan.end": m.audit_action_library_loan_end,
   "preschool.arrival.create": m.audit_action_preschool_arrival,
   "preschool.pickup.create": m.audit_action_preschool_pickup,
   "preschool.gate_record.void": m.audit_action_preschool_void,
@@ -302,6 +348,7 @@ const sentences: Words = {
   "learning.assignment.record": m.audit_action_learning_assignment_record,
   "learning.assignment.send": m.audit_action_learning_assignment_send,
   "learning.assignment.discard": m.audit_action_learning_assignment_discard,
+  "learning.assignment.hand_in": m.audit_action_learning_assignment_hand_in,
   "grading.gradebook.receive": m.audit_action_grading_receive,
   "people.biodata.update": m.audit_action_people_biodata,
   "people.sensitive_biodata.update": m.audit_action_people_sensitive_biodata,
@@ -318,6 +365,11 @@ const sentences: Words = {
   "grading.report_card.submit": m.audit_action_report_submit,
   "grading.report_card.publish": m.audit_action_report_publish,
   "grading.report_card.return": m.audit_action_report_return,
+  "integration.key.create": m.audit_action_integration_key_create,
+  "integration.key.approve": m.audit_action_integration_key_approve,
+  "integration.key.revoke": m.audit_action_integration_key_revoke,
+  "integration.webhook.create": m.audit_action_integration_webhook_create,
+  "integration.webhook.update": m.audit_action_integration_webhook_update,
   "admission.application.convert": m.audit_action_admission_convert,
   "admission.application.review": m.audit_action_admission_review,
   "admission.intake.publish": m.audit_action_admission_intake_publish,
@@ -435,6 +487,28 @@ const fields: Words = {
   descriptions: m.audit_field_descriptions,
   pupils: m.audit_field_pupils,
   issued: m.audit_field_issued,
+  copies: m.audit_field_copies,
+  lendable: m.audit_field_lendable,
+  books: m.audit_field_books,
+  skipped: m.audit_field_skipped,
+  pupilBooks: m.audit_field_pupil_books,
+  pupilDays: m.audit_field_pupil_days,
+  staffBooks: m.audit_field_staff_books,
+  staffDays: m.audit_field_staff_days,
+  dueOn: m.audit_field_due_on,
+  againstRules: m.audit_field_against_rules,
+  days: m.audit_field_days,
+  annualDays: m.audit_field_annual_days,
+  afterMonths: m.audit_field_after_months,
+  month: m.audit_field_month,
+  components: m.audit_field_components,
+  receiver: m.audit_field_recipient,
+  purpose: m.audit_field_purpose,
+  data: m.audit_field_data,
+  test: m.audit_field_test,
+  expiresOn: m.audit_field_expires_on,
+  events: m.audit_field_events,
+  on: m.audit_field_enabled,
 };
 const states: Words = {
   active: m.audit_state_active,
@@ -470,6 +544,22 @@ const states: Words = {
   accepted: m.audit_state_accepted,
   enrolled: m.audit_state_enrolled,
   declined: m.audit_state_declined,
+  issued: m.audit_state_issued,
+  paid: m.audit_state_paid,
+  void: m.audit_state_void,
+  lost: m.audit_state_lost,
+  damaged: m.audit_state_damaged,
+  available: m.audit_state_available,
+};
+
+/** Codes kept in lists: the data of an API key and the events of an address. */
+const listed: Words = {
+  classes: m.api_data_classes,
+  students: m.api_data_students,
+  attendance: m.api_data_attendance,
+  "student.created": m.api_event_created,
+  "student.status_changed": m.api_event_status,
+  "student.class_changed": m.api_event_class,
 };
 
 /** Parts of a pupil's biodata, named like the form. */
@@ -523,8 +613,10 @@ export function valueText(field: string, value: unknown): string {
   if (value === false || value === "false") return m.console_no();
   if (typeof value === "number")
     return /amount$/i.test(field) ? formatRupiah(value) : String(value);
+  if (Array.isArray(value)) return listText(value);
   return typeof value === "string" ? recordedText(field, value) : JSON.stringify(value);
 }
+
 function recordedText(field: string, value: string) {
   if (day.test(value)) return formatDate(new Date(`${value}T12:00:00+07:00`));
   if (moment.test(value)) return formatDateTime(new Date(value));
@@ -532,4 +624,9 @@ function recordedText(field: string, value: string) {
   if (id.test(value)) return m.audit_value_reference();
   if (field === "part") return biodataParts[value]?.() ?? value;
   return ((field === "status" || field === "from") && states[value]?.()) || value;
+}
+
+function listText(values: unknown[]) {
+  const names = values.map((value) => listed[String(value)]?.());
+  return names.every((name) => name !== undefined) ? names.join(", ") : JSON.stringify(values);
 }

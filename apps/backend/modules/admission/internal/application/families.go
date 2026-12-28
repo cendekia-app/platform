@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -18,13 +19,21 @@ type Own struct {
 	Submission d.Submission
 	// Application is where the office's decision stands, nil before the office took the form in.
 	Application *d.Application
+	Answers     []d.Answers
+	// Sittings are the sessions families pick from, and those the child sits in.
+	Sittings []d.Sitting
 }
+
+// Asked is the form as the family fills it in before the school decides.
+func (f *Families) Asked(o Own) []d.Section { return d.AtRegistration(f.Office.Sections(o.Intake)) }
 
 // OwnWork changes the submission of a code inside the transaction that holds it.
 type OwnWork interface {
 	Save(ctx context.Context, s d.Submission) error
+	SaveAnswers(ctx context.Context, s d.Submission, a d.Answers, now time.Time) error
 	PutPhoto(ctx context.Context, s d.Submission, document string, data []byte) error
 	RemovePhoto(ctx context.Context, s d.Submission, document string) error
+	Agree(ctx context.Context, application value.ID, rows []d.Agreement) error
 }
 
 // FamilyStore serves people without an account. The database shows it one page or one submission (0039/NFR-001).
@@ -53,15 +62,15 @@ func (f *Families) Page(ctx context.Context, address string) (d.Portal, []d.Inta
 	if err != nil {
 		return portal, nil, err
 	}
-	if err := f.open(ctx, portal.Unit, d.ErrNoPage); err != nil {
+	if err := f.online(ctx, portal.Unit, d.ErrNoPage); err != nil {
 		return portal, nil, err
 	}
 	today := f.Office.today()
 	return portal, slices.DeleteFunc(waves, func(i d.Intake) bool { return i.Accepts(today) != nil }), nil
 }
 
-// open answers a unit that does not take families online with the error of something that is not there.
-func (f *Families) open(ctx context.Context, unit value.ID, hidden error) error {
+// online answers a unit that does not take families online with the error of something that is not there.
+func (f *Families) online(ctx context.Context, unit value.ID, hidden error) error {
 	err := f.Office.School.Online(ctx, unit)
 	if errors.Is(err, d.ErrOff) {
 		return hidden
@@ -76,7 +85,7 @@ type OwnForm struct {
 	Consent  bool
 }
 
-// Send saves a family's form and returns the code to follow it (0039/FR-002). It never says that the child is known.
+// Send saves the first step as a draft and returns the code to go on with it (0039/FR-002, 0059/FR-010). It never says that the child is known.
 func (f *Families) Send(ctx context.Context, address string, intake value.ID, form OwnForm, key string) (string, d.Submission, error) {
 	var s d.Submission
 	portal, waves, err := f.Page(ctx, address)
@@ -91,7 +100,7 @@ func (f *Families) Send(ctx context.Context, address string, intake value.ID, fo
 		return "", s, &d.FieldError{Field: "body.consent", Message: "Setujui pemakaian data untuk pendaftaran"}
 	}
 	now := f.Office.Clock.Now()
-	s = d.Submission{ID: value.NewID(), Intake: intake, State: d.SubmissionWaiting, ConsentAt: now, SentAt: now, Version: 1}
+	s = d.Submission{ID: value.NewID(), Intake: intake, State: d.SubmissionDraft, ConsentAt: now, SentAt: now, Version: 1}
 	if err := s.Correct(form.Child, form.Guardian, f.Office.today()); err != nil {
 		return "", s, err
 	}
@@ -100,7 +109,7 @@ func (f *Families) Send(ctx context.Context, address string, intake value.ID, fo
 		return "", s, err
 	}
 	code, digest := d.NewCode()
-	_, err = f.Store.Send(ctx, portal.Unit, s, digest, sha256.Sum256([]byte(hash)), waves[wave].OnlineRoom())
+	s.ID, err = f.Store.Send(ctx, portal.Unit, s, digest, sha256.Sum256([]byte(hash)), waves[wave].OnlineRoom())
 	return code, s, err
 }
 
@@ -111,7 +120,7 @@ func (f *Families) own(ctx context.Context, code string, fn func(Own, OwnWork) e
 		return d.ErrNoOwn
 	}
 	return f.Store.Own(ctx, digest, func(o Own, w OwnWork) error {
-		if err := f.open(ctx, o.Portal.Unit, d.ErrNoOwn); err != nil {
+		if err := f.online(ctx, o.Portal.Unit, d.ErrNoOwn); err != nil {
 			return err
 		}
 		return fn(o, w)
@@ -128,10 +137,72 @@ func (f *Families) Read(ctx context.Context, code string) (Own, error) {
 	return out, err
 }
 
-// Correct replaces the form and sends it in again (0039/FR-005, FR-008).
+// Correct replaces the child and the guardian (0039/FR-005).
 func (f *Families) Correct(ctx context.Context, code string, form OwnForm) (Own, error) {
 	return f.change(ctx, code, func(o *Own, w OwnWork) error {
 		if err := o.Submission.Correct(form.Child, form.Guardian, f.Office.today()); err != nil {
+			return err
+		}
+		return w.Save(ctx, o.Submission)
+	})
+}
+
+// PartAnswers is one part of the form as the family wrote it.
+type PartAnswers struct {
+	Part   string
+	Values map[string]string
+	Agreed bool // the guardian agreed to the use of a part about health or income
+}
+
+// SaveAnswers keeps one step of the form, or of the later part once the family has the seat (0059/FR-010, FR-012). What the office already
+// has stays complete.
+func (f *Families) SaveAnswers(ctx context.Context, code string, in PartAnswers) (Own, error) {
+	return f.change(ctx, code, func(o *Own, w OwnWork) error {
+		asked, err := f.open(*o)
+		if err != nil {
+			return err
+		}
+		section, old, err := partOf(asked, o.Answers, in.Part)
+		if err != nil {
+			return err
+		}
+		next, err := section.Fill(old, in.Values, in.Agreed, f.Office.Clock.Now())
+		if err != nil {
+			return err
+		}
+		if o.Submission.State == d.SubmissionWaiting {
+			if err := d.Complete([]d.Section{section}, []d.Answers{next}); err != nil {
+				return err
+			}
+		}
+		return w.SaveAnswers(ctx, o.Submission, next, f.Office.Clock.Now())
+	})
+}
+
+// partOf finds a part of the form and what was written in it.
+func partOf(sections []d.Section, given []d.Answers, key string) (d.Section, d.Answers, error) {
+	at := slices.IndexFunc(sections, func(s d.Section) bool { return s.Key == key })
+	if at < 0 {
+		return d.Section{}, d.Answers{}, d.ErrNotFound
+	}
+	old := d.Answers{Part: key}
+	if i := slices.IndexFunc(given, func(a d.Answers) bool { return a.Part == key }); i >= 0 {
+		old = given[i]
+	}
+	return sections[at], old, nil
+}
+
+// Hand sends the form to the office, the first time or after it was sent back (0059/FR-010).
+func (f *Families) Hand(ctx context.Context, code string) (Own, error) {
+	return f.change(ctx, code, func(o *Own, w OwnWork) error {
+		// A form that was sent back came in time, so the wave may be over.
+		if o.Submission.State == d.SubmissionDraft && o.Intake.Accepts(f.Office.today()) != nil {
+			return d.ErrOnlineClosed
+		}
+		if err := o.Submission.Hand(f.Office.Clock.Now()); err != nil {
+			return err
+		}
+		if err := d.Complete(f.Asked(*o), o.Answers); err != nil {
 			return err
 		}
 		return w.Save(ctx, o.Submission)
@@ -149,11 +220,8 @@ func (f *Families) change(ctx context.Context, code string, fn func(*Own, OwnWor
 // PutPhoto adds or replaces the photo of a document (0039/FR-005).
 func (f *Families) PutPhoto(ctx context.Context, code, document string, data []byte) (Own, error) {
 	return f.change(ctx, code, func(o *Own, w OwnWork) error {
-		if err := o.Submission.Undecided(); err != nil {
+		if err := openPaper(*o, document); err != nil {
 			return err
-		}
-		if !o.Intake.Asks(document) {
-			return &d.FieldError{Field: "path.document", Message: "Gelombang ini tidak meminta dokumen itu"}
 		}
 		if err := d.CheckPhoto(data); err != nil {
 			return err
@@ -165,7 +233,7 @@ func (f *Families) PutPhoto(ctx context.Context, code, document string, data []b
 // RemovePhoto takes a photo back.
 func (f *Families) RemovePhoto(ctx context.Context, code, document string) (Own, error) {
 	return f.change(ctx, code, func(o *Own, w OwnWork) error {
-		if err := o.Submission.Undecided(); err != nil {
+		if err := openPaper(*o, document); err != nil {
 			return err
 		}
 		return w.RemovePhoto(ctx, o.Submission, document)
@@ -192,9 +260,7 @@ func (f *Families) Answer(ctx context.Context, code string, accept bool) (Own, e
 			return w.Save(ctx, o.Submission)
 		})
 	}
-	office := tenancy.With(ctx, tenancy.Scope{Unit: o.Portal.Unit, Write: true, Subject: applicant})
-	office = tenancy.WithActor(office, tenancy.Actor{Kind: tenancy.ActorSystem, Subject: applicant})
-	return f.Office.answerOffer(office, o, accept)
+	return f.Office.answerOffer(asApplicant(ctx, o.Portal.Unit), o, accept)
 }
 
 // A renewal changes the submission version even if the application is unchanged.
@@ -217,13 +283,16 @@ func (s *Service) answerOffer(ctx context.Context, o Own, accept bool) (Own, err
 			return err
 		}
 		return move(ctx, q, "admission.application.review", *a, e)
-
 	})
 	if err != nil {
 		return Own{}, err
 	}
 	o.Application.Status, o.Application.OfferUntil, o.Application.ReservePlace = current.Status, current.OfferUntil, current.ReservePlace
-	o.Application.Version = current.Version
+	o.Application.Version, o.Application.DecidedOn = current.Version, current.DecidedOn
+	// Giving the seat up also frees the sessions that are still to come.
+	o.Application.Sittings = slices.DeleteFunc(o.Application.Sittings, func(mine d.Sitting) bool {
+		return !slices.ContainsFunc(current.Sittings, func(x d.Sitting) bool { return x.ID == mine.ID })
+	})
 	return o, nil
 }
 
