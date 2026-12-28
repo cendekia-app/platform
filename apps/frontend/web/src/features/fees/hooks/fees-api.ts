@@ -1,5 +1,19 @@
 import {
   archiveFeePlan,
+  confirmFeeStatementLine,
+  importFeeStatement,
+  listFeeStatementLines,
+  listGatewayPayments,
+  listGatewayReconciliations,
+  listCollectionRefunds,
+  listGatewaySettlements,
+  createCollectionRefund,
+  decideCollectionRefund,
+  retryGatewayReconciliation,
+  type CollectionRefundCreate,
+  type FeeStatementImport,
+  type FeeStatementConfirmation,
+  type ListFeeStatementLinesStatus,
   countFeeHandover,
   createFeePlan,
   decideFeeCorrection,
@@ -67,9 +81,15 @@ import {
   type ListFeeInvoicesParams,
 } from "@cendekia/api-client/finance";
 import { getStudent, listStudents } from "@cendekia/api-client/people";
-import { listClassGroups, listGradeLevels, listSchoolYears } from "@cendekia/api-client/roster";
+import {
+  listClassGroups,
+  listEnrolments,
+  listGradeLevels,
+  listSchoolYears,
+} from "@cendekia/api-client/roster";
 
 import { allPages } from "~/api/all-pages";
+import { problemCode } from "~/api/errors";
 import type { Found } from "~/components/directory/person-picker";
 import { openPdf } from "~/lib/open-pdf";
 
@@ -158,10 +178,13 @@ export async function invoices(unit: string, params: ListFeeInvoicesParams) {
 }
 /** What a pupil still owes, the oldest due date first. */
 export async function owedBy(unit: string, studentId: string) {
-  const rows = await allPages((cursor) =>
-    invoices(unit, { studentId, owing: "any", cursor, limit: 100 }),
-  );
-  return rows.toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
+  let countPending = false;
+  const rows = await allPages(async (cursor) => {
+    const page = await invoices(unit, { studentId, owing: "any", cursor, limit: 100 });
+    countPending ||= !!page.countPending;
+    return page;
+  });
+  return { items: rows.toSorted((a, b) => a.dueOn.localeCompare(b.dueOn)), countPending };
 }
 export async function invoice(unit: string, id: string) {
   const [bill, payments] = await Promise.all([
@@ -203,6 +226,108 @@ export async function issueRun(
 }
 export const issueEarly = (unit: string, key: string, body: FeeEarlyIssueCreate) =>
   issueEarlyFeeInvoices(body, keyed(unit, key));
+
+export const activeClasses = (unit: string) =>
+  allPages(async (cursor) => {
+    const response = await listClassGroups({ cursor, limit: 100 }, scope(unit));
+    if (response.status !== 200) throw new Error("listClassGroups");
+    return response.data;
+  });
+
+export async function pupilsInClass(
+  unit: string,
+  classGroupId: string,
+  q: string,
+): Promise<Found[]> {
+  const response = await listEnrolments({ classGroupId, q, limit: 10 }, scope(unit));
+  if (response.status !== 200) throw new Error("listEnrolments");
+  return response.data.items.map(({ studentId, studentName, studentNis }) => ({
+    id: studentId,
+    name: studentName,
+    note: studentNis,
+  }));
+}
+
+export async function gatewayChecks(unit: string, history: boolean, cursor?: string) {
+  const response = await listGatewayReconciliations(
+    { cursor, limit: pageSize, history },
+    scope(unit),
+  );
+  if (response.status !== 200) throw new Error("listGatewayReconciliations");
+  return response.data;
+}
+
+export async function gatewayPayments(unit: string, held: boolean, cursor?: string) {
+  const response = await listGatewayPayments({ cursor, limit: pageSize, held }, scope(unit));
+  if (response.status !== 200) throw new Error("listGatewayPayments");
+  return response.data;
+}
+
+export async function refundRequests(unit: string, cursor?: string, pending = false) {
+  const response = await listCollectionRefunds({ cursor, limit: pageSize, pending }, scope(unit));
+  if (response.status !== 200) throw new Error("listCollectionRefunds");
+  return response.data;
+}
+
+export async function settlements(unit: string, cursor?: string) {
+  const response = await listGatewaySettlements({ cursor, limit: pageSize }, scope(unit));
+  if (response.status !== 200) throw new Error("listGatewaySettlements");
+  return response.data;
+}
+
+export async function requestRefund(body: CollectionRefundCreate, headers: Record<string, string>) {
+  const res = await createCollectionRefund(body, { headers });
+  if (res.status !== 201) throw new Error("createCollectionRefund");
+  return res.data;
+}
+
+export async function decideRefund(id: string, body: FeeDecision, headers: Record<string, string>) {
+  const res = await decideCollectionRefund(id, body, { headers });
+  if (res.status !== 200) throw new Error("decideCollectionRefund");
+  return res.data;
+}
+
+export async function checkReport(day: string, headers: Record<string, string>) {
+  const res = await retryGatewayReconciliation({ day }, { headers });
+  if (res.status !== 200) throw new Error("retryGatewayReconciliation");
+  return res.data;
+}
+
+export async function statementLines(
+  unit: string,
+  status: ListFeeStatementLinesStatus,
+  suffix: string,
+  cursor?: string,
+) {
+  const response = await listFeeStatementLines(
+    { cursor, limit: pageSize, status, suffix: suffix || undefined },
+    scope(unit),
+  );
+  if (response.status !== 200) throw new Error("listFeeStatementLines");
+  return response.data;
+}
+
+export async function uploadStatement(unit: string, key: string, body: FeeStatementImport) {
+  const response = await importFeeStatement(body, keyed(unit, key));
+  if (response.status !== 201) throw new Error("importFeeStatement");
+  return response.data;
+}
+
+export async function confirmStatement(
+  line: string,
+  body: FeeStatementConfirmation,
+  headers: Record<string, string>,
+) {
+  try {
+    const response = await confirmFeeStatementLine(line, body, { headers });
+    if (response.status !== 201) throw new Error("confirmFeeStatementLine");
+    return response.data;
+  } catch (error) {
+    // This refusal belongs on the reference field. An uncertain request must keep its retry key.
+    if (problemCode(error) === "bank-credit-unverified") return "wrong-reference" as const;
+    throw error;
+  }
+}
 
 export async function bankAccounts(unit: string) {
   const result = await listCustodyAccounts(

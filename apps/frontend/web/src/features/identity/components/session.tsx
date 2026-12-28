@@ -8,6 +8,7 @@ import { useSignUp } from "@clerk/react/legacy";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { orBefore } from "~/api/or-before";
 import type { Repositories } from "~/api/repositories";
 import { AppVersion } from "~/components/app-version";
 import { invitation } from "~/entry-invitation";
@@ -284,7 +285,11 @@ function standingOf(me: Identity | undefined) {
 
 function Workspace({ children }: { children: ReactNode }) {
   const { identity } = useRepositories();
-  const me = useQuery({ queryKey: ["identity"], queryFn: () => identity.me(), retry: false });
+  const me = useQuery({
+    queryKey: ["identity"],
+    queryFn: orBefore(() => identity.me()),
+    retry: false,
+  });
   const { active, family, challenge } = standingOf(me.data);
   const portal = isPortalPath(window.location.pathname);
   useEffect(() => {
@@ -339,7 +344,7 @@ function StaffWorkspace({ children }: { children: ReactNode }) {
   const { shell } = useRepositories();
   const units = useQuery({
     queryKey: ["shell", "workspace"],
-    queryFn: () => shell.getWorkspace(),
+    queryFn: orBefore(() => shell.getWorkspace()),
     refetchInterval: 45_000,
     retry: false,
   });

@@ -25,7 +25,13 @@ export function PupilBills({
   onRemove,
 }: {
   person: Found;
-  query: { data?: FeeInvoice[]; isPending: boolean; error: Error | null } | undefined;
+  query:
+    | {
+        data?: { items: FeeInvoice[]; countPending: boolean };
+        isPending: boolean;
+        error: Error | null;
+      }
+    | undefined;
   edits: Edits;
   /** The one pupil on the desk is swapped for another; one of several is taken off. */
   only: boolean;
@@ -33,7 +39,7 @@ export function PupilBills({
   onEdit: (id: string, amount: number | null) => void;
   onRemove: () => void;
 }) {
-  const rows = query?.data ?? [];
+  const { items: rows, countPending } = query?.data ?? { items: [], countPending: false };
   const paid = amounts(rows, edits);
   return (
     <Card>
@@ -49,6 +55,9 @@ export function PupilBills({
           {only ? m.fee_change_student() : m.fee_remove()}
         </Button>
       </header>
+      {countPending && (
+        <output className="p-4 text-sm text-muted-foreground">{m.fee_count_pending()}</output>
+      )}
       {query?.error ? (
         <p role="alert" className="p-4 text-sm text-destructive-ink">
           {errorMessage(query.error)}
@@ -58,7 +67,9 @@ export function PupilBills({
           <Skeleton className="h-16" />
         </div>
       ) : rows.length === 0 ? (
-        <output className="p-4 text-sm text-muted-foreground">{m.fee_no_bills()}</output>
+        countPending ? null : (
+          <output className="p-4 text-sm text-muted-foreground">{m.fee_no_bills()}</output>
+        )
       ) : (
         <ul className="divide-y">
           {rows.map((bill) => (

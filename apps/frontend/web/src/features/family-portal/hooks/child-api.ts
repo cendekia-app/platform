@@ -25,12 +25,23 @@ import {
   setChildPickup,
 } from "@cendekia/api-client/boarding";
 import {
+  getChildPocketMoney,
+  type PocketLimitForm,
+  setChildLimit,
+} from "@cendekia/api-client/canteen";
+import {
   listChildAnnouncements,
   listTeacherMessages,
   markTeacherMessagesSeen,
   openChildAnnouncement,
   sendTeacherMessage,
 } from "@cendekia/api-client/communication";
+import {
+  cancelChildOrder,
+  type ChildOrderItem,
+  getChildCoop,
+  orderForChild,
+} from "@cendekia/api-client/coop";
 import { listChildCourses } from "@cendekia/api-client/course";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
@@ -225,6 +236,36 @@ export const childBedQuery = (child: string) =>
         return bed ? { bed, holidays } : { absent: "" };
       }),
   });
+
+export const childPocketQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "pocket-money"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildPocketMoney(about(child));
+        if (result.status !== 200) throw new Error("getChildPocketMoney");
+        return result.data;
+      }),
+  });
+
+export const setPocketLimit = (child: string, limit: PocketLimitForm) =>
+  setChildLimit(limit, about(child));
+
+export const childCoopQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "coop"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildCoop(about(child));
+        if (result.status !== 200) throw new Error("getChildCoop");
+        return result.data;
+      }),
+  });
+
+export const placeCoopOrder = (child: string, items: ChildOrderItem[]) =>
+  orderForChild({ items }, about(child));
+export const cancelCoopOrder = (child: string, order: string) =>
+  cancelChildOrder(order, about(child));
 
 export const childStayLeavesQuery = (child: string) =>
   queryOptions({

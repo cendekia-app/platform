@@ -32,21 +32,14 @@ export function RecordAgain({
     queryFn: () => receipt(unit, receiptId),
     gcTime: 0,
   });
+  const startOver = <Button onClick={leaving.onLeave}>{m.fee_new_payment()}</Button>;
+  const done = query.data && !query.data.awaitsReplacement && (
+    <Card>
+      <EmptyState title={m.fee_again_done()} action={startOver} />
+    </Card>
+  );
   return (
-    <ListState
-      query={query}
-      explain={errorMessage}
-      empty={
-        query.data && !query.data.awaitsReplacement ? (
-          <Card>
-            <EmptyState
-              title={m.fee_again_done()}
-              action={<Button onClick={leaving.onLeave}>{m.fee_new_payment()}</Button>}
-            />
-          </Card>
-        ) : undefined
-      }
-    >
+    <ListState query={query} explain={errorMessage} empty={done}>
       {(held) => <Again unit={unit} held={held} {...leaving} />}
     </ListState>
   );
@@ -64,7 +57,7 @@ function Again({ unit, held, onLeave, onSaved }: { unit: string; held: FeeReceip
     enabled: !!person,
     gcTime: 0,
   });
-  const rows = bills.data ?? [];
+  const rows = bills.data?.items ?? [];
   const lines = person
     ? [{ studentId: person.id, bills: rows, edits: pickedOnly(rows, edits) }]
     : [];

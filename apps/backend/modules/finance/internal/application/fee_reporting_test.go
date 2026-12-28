@@ -19,8 +19,13 @@ func TestFeeAgingBoundaries(t *testing.T) {
 	var count int
 	var sum int64
 	e := r.Export(func(row []any) error {
+		wantOrigin := []string{"Tagihan berjalan", "Tunggakan awal", "Total"}[count/5]
+		wantBucket := []string{"Belum jatuh tempo", "1–30 hari", "31–60 hari", "61–90 hari", "Lebih dari 90 hari"}[count%5]
+		if row[1] != wantOrigin || row[2] != wantBucket {
+			t.Errorf("row %d: %s, %s", count, row[1], row[2])
+		}
 		count++
-		if row[1] == "total" {
+		if row[1] == "Total" {
 			sum += row[4].(int64)
 		}
 		return nil

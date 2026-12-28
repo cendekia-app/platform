@@ -105,6 +105,9 @@ type Service interface {
 	// NextNumber runs in tx, the caller's transaction that stores the document (FR-016–FR-018). on is the
 	// document's school day (BR-005).
 	NextNumber(ctx context.Context, tx pgx.Tx, series string, on value.Date) (string, error)
+	// NextNumbers issues 0 to 60 consecutive numbers in order, under the same lock as NextNumber.
+	// Rolling back tx gives back every number. A zero count leaves the series untouched.
+	NextNumbers(ctx context.Context, tx pgx.Tx, series string, on value.Date, count int) ([]string, error)
 	// CustomFields returns the unit's fields for entity ("student", "guardian", "staff"), active first.
 	CustomFields(ctx context.Context, entity string, includeArchived bool) ([]CustomField, error)
 	// ValidateCustomValues checks values (key → JSON value) and returns them normalized, or CustomErrors (FR-013).

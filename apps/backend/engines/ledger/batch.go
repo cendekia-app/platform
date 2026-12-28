@@ -70,7 +70,8 @@ func (b *Book) postAll(ctx context.Context, tx pgx.Tx, js []Journal, l *locks) (
 	if err := l.last(ctx, tx); err != nil {
 		return nil, err
 	}
-	batch, ids := &pgx.Batch{}, make([]JournalID, len(js))
+	ids := make([]JournalID, len(js))
+	var rows postingRows
 	for i, j := range js {
 		touched := touchedStates(states, j.Postings)
 		if !allowedAccounts(j.Source, touched) {
@@ -80,16 +81,74 @@ func (b *Book) postAll(ctx context.Context, tx pgx.Tx, js []Journal, l *locks) (
 		if err != nil {
 			return nil, err
 		}
-		id, postings := queueJournal(batch, j, states, after, nil)
-		ids[i] = id
-		// The next journal starts from what this one leaves.
-		for k, p := range j.Postings {
-			s := states[p.Account]
-			s.Balance, s.Last = after[k], pgtype.UUID{Bytes: postings[k], Valid: true}
-			states[p.Account] = s
-		}
+		ids[i] = value.NewID()
+		rows.add(ids[i], j, after, states)
 	}
+	batch := &pgx.Batch{}
+	queueHeaders(batch, ids, js)
+	rows.queue(batch)
+	queueTips(batch, states)
 	return ids, writeErr(tx.SendBatch(ctx, batch).Close(), nil)
+}
+
+// Each posting keeps its own predecessor and balance, even when several journals touch one account.
+type postingRows struct {
+	ids, journals, accounts []value.ID
+	lines                   []int32
+	amounts, balances       []int64
+	days                    []value.Date
+	previous                []pgtype.UUID
+}
+
+func (r *postingRows) add(id JournalID, j Journal, after []value.Rupiah, states map[AccountID]accountState) {
+	for i, p := range j.Postings {
+		s := states[p.Account]
+		posting := value.NewID()
+		r.ids = append(r.ids, posting)
+		r.journals = append(r.journals, id)
+		r.lines = append(r.lines, int32(i+1))
+		r.accounts = append(r.accounts, p.Account)
+		r.amounts = append(r.amounts, int64(p.Amount))
+		r.days = append(r.days, j.On)
+		r.balances = append(r.balances, int64(after[i]))
+		r.previous = append(r.previous, s.Last)
+		s.Balance, s.Last = after[i], pgtype.UUID{Bytes: posting, Valid: true}
+		states[p.Account] = s
+	}
+}
+
+func queueHeaders(b *pgx.Batch, ids []JournalID, js []Journal) {
+	sources, memos := make([]string, len(js)), make([]string, len(js))
+	refs, staff := make([]value.ID, len(js)), make([]value.ID, len(js))
+	days := make([]value.Date, len(js))
+	for i, j := range js {
+		sources[i], refs[i], days[i], memos[i], staff[i] = string(j.Source), j.SourceRef, j.On, j.Memo, j.RecordedBy
+	}
+	b.Queue(`INSERT INTO ledger_journal (id, source, source_ref, posted_on, memo, recorded_by)
+		SELECT id, source, ref, day, NULLIF(memo, ''), actor
+		FROM unnest($1::uuid[], $2::text[], $3::uuid[], $4::date[], $5::text[], $6::uuid[])
+			AS u(id, source, ref, day, memo, actor)`, ids, sources, refs, days, memos, staff)
+}
+
+func (r *postingRows) queue(b *pgx.Batch) {
+	b.Queue(`INSERT INTO ledger_posting (id, journal_id, line, account_id, amount, posted_on, balance_after, prev_posting_id)
+		SELECT * FROM unnest($1::uuid[], $2::uuid[], $3::smallint[], $4::uuid[], $5::bigint[], $6::date[], $7::bigint[], $8::uuid[])`,
+		r.ids, r.journals, r.lines, r.accounts, r.amounts, r.days, r.balances, r.previous)
+}
+
+// lockAllAccounts already holds every row in id order. Update each once to its last posting.
+func queueTips(b *pgx.Batch, states map[AccountID]accountState) {
+	ids := make([]AccountID, 0, len(states))
+	balances := make([]int64, 0, len(states))
+	tips := make([]pgtype.UUID, 0, len(states))
+	for id, s := range states {
+		ids = append(ids, id)
+		balances = append(balances, int64(s.Balance))
+		tips = append(tips, s.Last)
+	}
+	b.Queue(`UPDATE ledger_account a SET balance = u.balance, last_posting_id = u.posting_id
+		FROM unnest($1::uuid[], $2::bigint[], $3::uuid[]) AS u(id, balance, posting_id)
+		WHERE a.unit_id = tenancy.current_unit() AND a.id = u.id`, ids, balances, tips)
 }
 
 // touchedStates keeps the accounts of one journal, because the source rules look at the whole set they are given.

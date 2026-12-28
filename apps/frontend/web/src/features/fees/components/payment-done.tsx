@@ -16,10 +16,12 @@ export function PaymentDone({
   unit,
   saved,
   onNext,
+  nextLabel = m.fee_new_payment(),
 }: {
   unit: string;
   saved: Saved;
   onNext: () => void;
+  nextLabel?: string;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
@@ -39,7 +41,7 @@ export function PaymentDone({
         {payments.map((payment) => (
           <li key={payment.id} className="flex flex-wrap items-center gap-3 px-3 py-3 text-sm">
             <span className="flex min-w-0 flex-1 basis-40 flex-col">
-              <span className="truncate font-medium">{names.get(payment.studentId)}</span>
+              <span className="font-medium wrap-anywhere">{names.get(payment.studentId)}</span>
               <span className="text-muted-foreground tabular">{formatRupiah(payment.amount)}</span>
             </span>
             <PrintButton unit={unit} id={payment.receiptId} />
@@ -47,7 +49,7 @@ export function PaymentDone({
         ))}
       </ul>
       <Button variant="primary" onClick={onNext}>
-        {m.fee_new_payment()}
+        {nextLabel}
       </Button>
     </Card>
   );

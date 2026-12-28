@@ -80,6 +80,15 @@ func (f *feeTx) decideCorrection(ctx context.Context) error {
 		return a.FeeConflict
 	}
 	d := c.Input.(a.FeeDecision)
+	if slices.Contains(f.hidden.corrections, c.Target) {
+		// A payment taken after the offer can still be voided. This decision carries no amount.
+		if r.Kind != "payment_reversal" || r.Amount != nil || d.Decision != "approve" {
+			return a.FeeCountPending
+		}
+		if slices.Contains(f.hidden.offered, r.TargetID) {
+			return a.FeeCashMoved
+		}
+	}
 	switch d.Decision {
 	case "approve":
 		if e = f.adjust(ctx, r, true); e != nil {
@@ -97,12 +106,12 @@ func (f *feeTx) listCorrections(ctx context.Context, q a.FeeCorrectionQuery) (an
 	if e != nil {
 		return nil, e
 	}
-	rows, e := f.tx.Query(ctx, correctionSelect+" WHERE ($1::text='' OR status=$1 OR $1='awaiting_replacement' AND "+heldReceipt+" IS NOT NULL) AND ($2::uuid IS NULL OR id<$2) ORDER BY id DESC LIMIT $3", q.Status, optionalFeeID(cursor), q.Limit+1)
+	rows, e := f.tx.Query(ctx, correctionSelect+" WHERE ($1::text='' OR status=$1 OR $1='awaiting_replacement' AND "+heldReceipt+" IS NOT NULL) AND c.id<>ALL(coalesce($4::uuid[],'{}')) AND ($2::uuid IS NULL OR id<$2) ORDER BY id DESC LIMIT $3", q.Status, optionalFeeID(cursor), q.Limit+1, f.hidden.corrections)
 	if e != nil {
 		return nil, feeStorageError("list corrections", e)
 	}
 	defer rows.Close()
-	page := a.FeeCorrectionPage{Items: []a.FeeCorrection{}}
+	page := a.FeeCorrectionPage{CountPending: len(f.hidden.corrections) > 0, Items: []a.FeeCorrection{}}
 	var students []*value.ID
 	for rows.Next() {
 		r, err := scanCorrection(rows)

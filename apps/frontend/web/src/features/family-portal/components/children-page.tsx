@@ -10,6 +10,7 @@ import { Tags } from "@cendekia/ui/components/tag";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import type { ComponentType } from "react";
 
 import { myChildrenQuery } from "~/api/my-children";
 import { portalHome } from "~/lib/portal-paths";
@@ -18,7 +19,13 @@ import { childAttendanceQuery } from "../hooks/child-api";
 import { ChildPage } from "./child-page";
 
 /** The guardian's children across every school that let them in, or one of them. An only child needs no choosing. */
-export function ChildrenPage({ childId }: { childId?: string }) {
+export function ChildrenPage({
+  childId,
+  bills,
+}: {
+  childId?: string;
+  bills?: ComponentType<{ child: string }>;
+}) {
   const children = useQuery(myChildrenQuery);
   if (children.isError) return <ErrorState onRetry={() => void children.refetch()} />;
   if (children.isPending)
@@ -34,7 +41,7 @@ export function ChildrenPage({ childId }: { childId?: string }) {
     return (
       <>
         {!only && <BackToAll />}
-        <ChildPage key={child.id} child={child} />
+        <ChildPage bills={bills} key={child.id} child={child} />
       </>
     );
   if (children.data.length === 0 || childId)

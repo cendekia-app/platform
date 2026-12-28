@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -79,11 +80,11 @@ func feeStreamKinds(stream string) (cash, bank ledger.Kind) {
 func (f *feeTx) pockets(ctx context.Context, r feeReader) (any, error) {
 	rows, err := f.tx.Query(ctx, `SELECT l.id,CASE WHEN l.kind LIKE 'fee%' THEN 'fees' ELSE 'contributions' END,
  CASE l.holder_kind WHEN 'bank_account' THEN 'bank' ELSE l.holder_kind END,l.holder_id,coalesce(b.label,CASE l.holder_kind WHEN 'safe' THEN 'Brankas' ELSE 'Kas petugas' END),
- CASE WHEN l.holder_kind='staff' AND l.holder_id<>$1 AND EXISTS (SELECT 1 FROM fee_handover h WHERE h.custody_account_id=l.id AND (h.status='open' OR h.status='disputed' AND NOT $3)) THEN NULL ELSE l.balance END
+ CASE WHEN l.holder_kind='staff' AND l.holder_id<>$1 THEN NULL ELSE l.balance END
  FROM ledger_account l LEFT JOIN bank_account b ON (b.unit_id,b.id)=(l.unit_id,l.holder_id) AND l.holder_kind='bank_account'
  WHERE l.kind IN ('fee_cash','fee_bank','contribution_cash','contribution_bank') AND (NOT $2 OR l.holder_kind='staff' AND l.holder_id=$1)
  AND (l.holder_kind<>'staff' OR l.balance>0 OR l.holder_id=$1)
- ORDER BY 2 DESC,array_position(ARRAY['staff','safe','bank_account'],l.holder_kind),l.id LIMIT 500`, f.c.Staff, r.own, r.decides)
+ ORDER BY 2 DESC,array_position(ARRAY['staff','safe','bank_account'],l.holder_kind),l.id LIMIT 500`, f.c.Staff, r.own)
 	if err != nil {
 		return nil, feeStorageError("list cash", err)
 	}
@@ -121,18 +122,41 @@ func (f *feeTx) pockets(ctx context.Context, r feeReader) (any, error) {
 	return out, nil
 }
 
-const feeHandoverSelect = `SELECT h.id,h.stream,h.holder_staff_id,h.business_date::text,h.status,h.expected_amount,c.counted_amount,c.counted_by,h.note,h.created_at,h.closed_at,h.version,h.custody_account_id
- FROM fee_handover h LEFT JOIN LATERAL (SELECT counted_amount,counted_by FROM fee_handover_count n WHERE n.handover_id=h.id ORDER BY n.version DESC LIMIT 1) c ON true`
+const feeHandoverSelect = `SELECT h.id,h.stream,h.holder_staff_id,h.business_date::text,h.status,h.expected_amount,c.counted_amount,c.counted_by,h.note,h.created_at,h.closed_at,h.version,h.custody_account_id,h.reviewed_by,l.balance>0
+ FROM fee_handover h JOIN ledger_account l ON l.id=h.custody_account_id LEFT JOIN LATERAL (SELECT counted_amount,counted_by FROM fee_handover_count n WHERE n.handover_id=h.id ORDER BY n.version DESC LIMIT 1) c ON true`
 
 type feeHandoverRow struct {
 	a.FeeHandover
-	account value.ID
+	account     value.ID
+	reviewed    []value.ID
+	outstanding bool
 }
 
 func scanFeeHandover(row pgx.Row) (feeHandoverRow, error) {
 	var h feeHandoverRow
-	err := row.Scan(&h.ID, &h.Stream, &h.HolderStaffID, &h.BusinessDate, &h.Status, &h.ExpectedAmount, &h.CountedAmount, &h.CountedBy, &h.Note, &h.CreatedAt, &h.ClosedAt, &h.Version, &h.account)
+	err := row.Scan(&h.ID, &h.Stream, &h.HolderStaffID, &h.BusinessDate, &h.Status, &h.ExpectedAmount, &h.CountedAmount, &h.CountedBy, &h.Note, &h.CreatedAt, &h.ClosedAt, &h.Version, &h.account, &h.reviewed, &h.outstanding)
 	return h, feeStorageError("scan handover", err)
+}
+
+// prepareFor reports whether showing this row disqualifies a new reviewer from a recount.
+func (h *feeHandoverRow) prepareFor(staff value.ID, decides bool) bool {
+	if staff == h.HolderStaffID {
+		return false
+	}
+	if h.outstanding && (h.Status == "returned" || h.Status == "settled_short") {
+		h.ExpectedAmount = nil
+		h.Note = nil
+	}
+	h.CountExcluded = slices.Contains(h.reviewed, staff)
+	if h.CountExcluded || !decides || h.Status != "disputed" {
+		return false
+	}
+	h.CountExcluded = true
+	return true
+}
+
+func (h feeHandoverRow) revealsAmount(decides bool) bool {
+	return h.Status == "disputed" && decides || h.Status == "settled_short" || h.Status == "returned"
 }
 
 func (f *feeTx) handovers(ctx context.Context, r feeReader, q a.FeeHandoverQuery) (any, error) {
@@ -147,7 +171,7 @@ func (f *feeTx) handovers(ctx context.Context, r feeReader, q a.FeeHandoverQuery
 	}
 	defer rows.Close()
 	page := a.FeeHandoverPage{Items: []a.FeeHandover{}}
-	var staff []value.ID
+	var staff, seen []value.ID
 	for rows.Next() {
 		h, err := scanFeeHandover(rows)
 		if err != nil {
@@ -157,11 +181,21 @@ func (f *feeTx) handovers(ctx context.Context, r feeReader, q a.FeeHandoverQuery
 			break
 		}
 		staff = append(staff, h.HolderStaffID)
+		if h.prepareFor(f.c.Staff, r.decides) {
+			seen = append(seen, h.ID)
+		}
 		page.Items = append(page.Items, h.Blind(f.c.Staff, r.decides))
 	}
 	rows.Close()
 	if err = rows.Err(); err != nil {
 		return nil, feeStorageError("list handovers", err)
+	}
+	if len(seen) > 0 {
+		// Persist the exclusion before returning any amount, even if this person later changes roles.
+		if _, err := f.tx.Exec(ctx, `UPDATE fee_handover SET reviewed_by=array_append(reviewed_by,$1::uuid)
+ WHERE id=ANY($2::uuid[]) AND NOT $1=ANY(reviewed_by)`, f.c.Staff, seen); err != nil {
+			return nil, feeStorageError("record cash review", err)
+		}
 	}
 	names, err := r.names(ctx, staff)
 	for i, h := range page.Items {
@@ -196,7 +230,11 @@ func (f *feeTx) submitCash(ctx context.Context, r feeReader, in a.FeeHandoverCre
 	}
 	h := a.FeeHandover{ID: value.NewID(), Stream: in.Stream, HolderStaffID: f.c.Staff, BusinessDate: day.String(), Status: "open", ExpectedAmount: &held, CreatedAt: f.clock.Now(), Version: 1}
 	f.c.Target = h.ID
-	tag, err := f.tx.Exec(ctx, `INSERT INTO fee_handover(id,stream,custody_account_id,holder_staff_id,business_date,expected_amount,created_at) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+	tag, err := f.tx.Exec(ctx, `INSERT INTO fee_handover(id,stream,custody_account_id,holder_staff_id,business_date,expected_amount,created_at,through_posting_id,reviewed_by)
+ SELECT $1,$2,$3,$4,$5,$6,$7,l.last_posting_id,coalesce((
+ SELECT CASE WHEN h.status IN ('returned','settled_short') THEN h.reviewed_by END
+ FROM fee_handover h WHERE h.custody_account_id=l.id ORDER BY h.id DESC LIMIT 1),'{}')
+ FROM ledger_account l WHERE l.id=$3 ON CONFLICT DO NOTHING`,
 		h.ID, h.Stream, account, h.HolderStaffID, day, held, h.CreatedAt)
 	if err != nil {
 		return nil, feeStorageError("submit handover", err)
@@ -217,6 +255,7 @@ func (f *feeTx) changeHandover(ctx context.Context, r feeReader, change func(*a.
 	if err != nil {
 		return nil, err
 	}
+	h.CountExcluded = slices.Contains(h.reviewed, f.c.Staff)
 	counted := h.CountedAmount
 	if err = change(&h.FeeHandover); err != nil {
 		return nil, err
@@ -239,8 +278,12 @@ func (f *feeTx) changeHandover(ctx context.Context, r feeReader, change func(*a.
 		now := f.clock.Now().UTC().Truncate(time.Microsecond)
 		h.ClosedAt, closer = &now, &f.c.Staff
 	}
-	if _, err = f.tx.Exec(ctx, `UPDATE fee_handover SET status=$2,version=$3,note=$4,closed_by=$5,closed_at=$6,journal_id=$7 WHERE id=$1`,
-		h.ID, h.Status, h.Version, h.Note, closer, h.ClosedAt, journal); err != nil {
+	if h.revealsAmount(r.decides) && !h.CountExcluded {
+		h.reviewed = append(h.reviewed, f.c.Staff)
+		h.CountExcluded = true
+	}
+	if _, err = f.tx.Exec(ctx, `UPDATE fee_handover SET status=$2,version=$3,note=$4,closed_by=$5,closed_at=$6,journal_id=$7,reviewed_by=$8 WHERE id=$1`,
+		h.ID, h.Status, h.Version, h.Note, closer, h.ClosedAt, journal, h.reviewed); err != nil {
 		return nil, feeStorageError("advance handover", err)
 	}
 	return f.shown(ctx, r, h.FeeHandover)

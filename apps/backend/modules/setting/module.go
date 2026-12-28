@@ -136,6 +136,10 @@ func (s *service) NextNumber(ctx context.Context, tx pgx.Tx, series string, on v
 	return s.numbering.NextNumber(ctx, tx, series, on)
 }
 
+func (s *service) NextNumbers(ctx context.Context, tx pgx.Tx, series string, on value.Date, count int) ([]string, error) {
+	return s.numbering.NextNumbers(ctx, tx, series, on, count)
+}
+
 func (s *service) CustomFields(context.Context, string, bool) ([]CustomField, error) {
 	return nil, fmt.Errorf("custom fields: %w (ST-09.6)", ErrNotImplemented)
 }

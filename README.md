@@ -24,6 +24,7 @@ Cendekia covers savings (tabungan), attendance, grading, exams, finance, and oth
 | [`apps/backend`](apps/backend)                     | Every module; the api, worker and job commands in one image       | Go 1.27, fx, Huma, net/http, pgx, sqlc, goose          |
 | [`apps/frontend/web`](apps/frontend/web)           | Web app for every school role                                     | Vite, React 19, TanStack Router/Query/Form, Tailwind 4 |
 | [`apps/frontend/admin`](apps/frontend/admin)       | Internal console for module activation and activation history     | Vite, React 19, Tailwind 4                             |
+| [`apps/frontend/site`](apps/frontend/site)         | Public school websites, built to pages without scripts            | Vite, React 19 (at build time only)                    |
 | [`packages/api-client`](packages/api-client)       | TanStack Query hooks generated from each `openapi.yaml`           | orval, TanStack Query                                  |
 | [`packages/contracts`](packages/contracts)         | zod schemas generated from each `openapi.yaml`                    | orval, zod                                             |
 | [`packages/i18n`](packages/i18n)                   | Shared messages and Indonesian date, number and rupiah formatting | Paraglide                                              |

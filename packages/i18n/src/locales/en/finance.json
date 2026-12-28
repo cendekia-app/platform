@@ -818,5 +818,6 @@
   "withdrawal_new": "Record another withdrawal",
   "withdrawal_done_close": "Done",
   "withdrawal_limit_none": "No limit",
-  "fee_unconfirmed": "No answer yet. Please try again."
+  "fee_unconfirmed": "No answer yet. Please try again.",
+  "cps_stale": "The division changed. Reopen it and read the latest version."
 }

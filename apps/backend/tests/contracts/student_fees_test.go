@@ -6,7 +6,8 @@ func TestFeeContracts(t *testing.T) {
 	checkSavingsStubs(t, feeStubs())
 }
 func feeStubs() []savingsStub {
-	return []savingsStub{
+	return append([]savingsStub{
+		{"listGatewayPayments", "GET", "finance/gateway-payments", "unit", "finance.gateway_payment.read", ""},
 		{"listFeePlans", "GET", "finance/fee-plans", "unit", "finance.fee_plan.read", ``},
 		{"createFeePlan", "POST", "finance/fee-plans", "unit", "finance.fee_plan.create", `{"schoolYearId":"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69","feeCode":"spp","kind":"spp","title":"spp","amount":1,"schedule":{"opensOn":"2026-10-10","closesOn":"2026-10-10"}}`},
 		{"updateFeePlan", "PATCH", "finance/fee-plans/0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69", "unit", "finance.fee_plan.update", `{"amount":1000}`},
@@ -49,5 +50,15 @@ func feeStubs() []savingsStub {
 		{"listGuardianFeeInvoices", "GET", "finance/guardian-fee-invoices", "unit", "finance.guardian_fee_invoice.read", ``},
 		{"listGuardianFeeReceipts", "GET", "finance/guardian-fee-receipts", "unit", "finance.guardian_fee_receipt.read", ``},
 		{"getGuardianFeeReceipt", "GET", "finance/guardian-fee-receipts/0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69", "unit", "finance.guardian_fee_receipt.read", ``},
-	}
+	}, feeStatementStubs()...)
+}
+
+func TestGatewaySettlementContracts(t *testing.T) {
+	checkSavingsStubs(t, []savingsStub{
+		{"listCollectionRefunds", "GET", "finance/collection-refunds", "unit", "finance.collection_refund.read", ""},
+		{"createCollectionRefund", "POST", "finance/collection-refunds", "unit", "finance.collection_refund.create", `{"captureId":"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69","amount":20000,"reason":"excess"}`},
+		{"decideCollectionRefund", "POST", "finance/collection-refunds/0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69/decide", "unit", "finance.collection_refund.decide", `{"decision":"approve","decisionReason":"evidence_confirmed"}`},
+		{"listGatewaySettlements", "GET", "finance/gateway-settlements", "unit", "finance.gateway_settlement.read", ""},
+		{"retryGatewayReconciliation", "POST", "finance/gateway-reconciliations/retry", "unit", "finance.gateway_reconciliation.retry", `{"day":"2026-12-10"}`},
+	})
 }

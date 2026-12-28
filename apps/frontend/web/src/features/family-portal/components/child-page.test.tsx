@@ -19,6 +19,7 @@ import {
   listChildLeaves,
   setChildPickup,
 } from "@cendekia/api-client/boarding";
+import { getChildPocketMoney, setChildLimit } from "@cendekia/api-client/canteen";
 import {
   listChildAnnouncements,
   listTeacherMessages,
@@ -26,6 +27,7 @@ import {
   openChildAnnouncement,
   sendTeacherMessage,
 } from "@cendekia/api-client/communication";
+import { type cancelChildOrder, getChildCoop, orderForChild } from "@cendekia/api-client/coop";
 import { listChildCourses } from "@cendekia/api-client/course";
 import { listStudentExams } from "@cendekia/api-client/exam";
 import { getChildSavings } from "@cendekia/api-client/finance";
@@ -70,6 +72,17 @@ vi.mock("@cendekia/api-client/boarding", () => ({
   listChildHealthVisits: vi.fn<typeof listChildHealthVisits>(),
   listChildLeaves: vi.fn<typeof listChildLeaves>(),
   setChildPickup: vi.fn<typeof setChildPickup>(),
+}));
+vi.mock("@cendekia/api-client/canteen", async (original) => ({
+  ...(await original<object>()),
+  getChildPocketMoney: vi.fn<typeof getChildPocketMoney>(),
+  setChildLimit: vi.fn<typeof setChildLimit>(),
+}));
+vi.mock("@cendekia/api-client/coop", async (original) => ({
+  ...(await original<object>()),
+  cancelChildOrder: vi.fn<typeof cancelChildOrder>(),
+  getChildCoop: vi.fn<typeof getChildCoop>(),
+  orderForChild: vi.fn<typeof orderForChild>(),
 }));
 vi.mock("@cendekia/api-client/communication", () => ({
   listChildAnnouncements: vi.fn<typeof listChildAnnouncements>(),
@@ -178,6 +191,12 @@ beforeEach(() => {
   vi.mocked(listChildDiary).mockRejectedValue(noPreschool());
   vi.mocked(getChildTahfizh).mockRejectedValue(
     new ApiError(403, "Layanan tahfizh belum dibuka untuk sekolah ini"),
+  );
+  vi.mocked(getChildPocketMoney).mockRejectedValue(
+    new ApiError(403, "Uang saku belum dibuka untuk sekolah ini"),
+  );
+  vi.mocked(getChildCoop).mockRejectedValue(
+    new ApiError(403, "Koperasi belum dibuka untuk sekolah ini"),
   );
   const noBoarding = new ApiError(403, "Layanan asrama belum dibuka untuk sekolah ini");
   vi.mocked(listChildPlans).mockRejectedValue(
@@ -942,4 +961,88 @@ it("lets a guardian read a task but not hand it in, and shows them no exam", asy
   expect(sheet.getByText("Kerjakan nomor 1.")).toBeVisible();
   expect(sheet.queryByRole("textbox")).toBeNull();
   expect(listStudentExams).not.toHaveBeenCalled();
+});
+
+it("shows the pocket money of the child and sets a limit for a day", async () => {
+  const bought = {
+    id: "b1",
+    kind: "sale" as const,
+    amount: 15_000,
+    corrected: false,
+    day: "2027-01-11",
+    late: true,
+    lines: [{ name: "Roti isi", price: 5000, quantity: 3, learning: false }],
+    note: "",
+    recordedAt: "2027-01-11T03:00:00Z",
+    stallName: "Kantin Contoh",
+  };
+  vi.mocked(getChildPocketMoney).mockResolvedValue(
+    ok({ balance: 85_000, spentToday: 15_000, schoolLimit: 20_000, movements: [bought] }),
+  );
+  vi.mocked(setChildLimit).mockResolvedValue(done);
+  open();
+  await screen.findByRole("region", { name: "Uang saku" });
+  const card = part("Uang saku");
+  expect(await card.findByText("Rp 85.000")).toBeVisible();
+  expect(card.getByText("Terkirim belakangan")).toBeVisible();
+  fireEvent.click(card.getByRole("button", { name: "Atur batas jajan" }));
+  const form = within(screen.getByRole("dialog"));
+  fireEvent.click(form.getByRole("radio", { name: "Tidak boleh jajan" }));
+  fireEvent.click(form.getByRole("button", { name: "Simpan batas" }));
+  await waitFor(() =>
+    expect(setChildLimit).toHaveBeenCalledWith(
+      { dailyLimit: 0 },
+      { cache: "no-store", headers: { "X-Child-ID": "c1" } },
+    ),
+  );
+});
+
+const size = (id: string, label: string, inStock: boolean) => ({
+  id,
+  label,
+  price: 80_000,
+  inStock,
+});
+
+it("orders a uniform at the cooperative and says that it may be bought anywhere", async () => {
+  vi.mocked(getChildCoop).mockResolvedValue(
+    ok({
+      movements: [],
+      orders: [
+        {
+          id: "o1",
+          state: "ready",
+          reason: "",
+          orderedAt: "2027-01-10T02:00:00Z",
+          lines: [{ name: "Topi", price: 20_000, quantity: 2 }],
+        },
+      ],
+      products: [
+        {
+          id: "p1",
+          name: "Batik",
+          kind: "uniform",
+          about: "",
+          variants: [size("s", "S", true), size("m", "M", false)],
+        },
+      ],
+    }),
+  );
+  vi.mocked(orderForChild).mockResolvedValue(ok({ id: "o2" }));
+  open();
+  await screen.findByRole("region", { name: "Koperasi" });
+  const card = part("Koperasi");
+  expect(card.getByRole("button", { name: /Topi × 2/ })).toHaveTextContent("Siap diambil");
+  fireEvent.click(card.getByRole("button", { name: "Pesan barang" }));
+  const form = within(screen.getByRole("dialog"));
+  expect(form.getByText(/boleh dibeli di mana saja/)).toBeVisible();
+  const wide = form.getByRole("textbox", { name: "Batik M" });
+  fireEvent.change(wide, { target: { value: "2" } });
+  fireEvent.click(form.getByRole("button", { name: "Pesan Rp 160.000" }));
+  await waitFor(() =>
+    expect(orderForChild).toHaveBeenCalledWith(
+      { items: [{ variantId: "m", quantity: 2 }] },
+      { cache: "no-store", headers: { "X-Child-ID": "c1" } },
+    ),
+  );
 });

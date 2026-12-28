@@ -1,5 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
+import { capture } from "./fee-fixture";
 import { asRole, type Role, school } from "./stack";
 
 const shot = async (page: Page, width: number, name: string) => {
@@ -77,6 +78,8 @@ for (const { width, fee, kind, pupil } of runs) {
     await expect(main.getByRole("button", { name: new RegExp(child.name) }).first()).toBeVisible();
     if (!kind) await expect(main.getByText(/^SPP [A-Z][a-z]+ \d{4}$/).first()).toBeVisible();
     await expect(main.getByText(refused.name)).toHaveCount(0);
+    const childBills = main.getByRole("button", { name: new RegExp(child.name) });
+    const billCount = await childBills.count();
     await shot(treasurer, width, "4-tagihan");
 
     // The teller takes part of the money and gives a numbered receipt.
@@ -104,16 +107,63 @@ for (const { width, fee, kind, pupil } of runs) {
     await expect(desk.getByText("Sedang dihitung")).toBeVisible();
     await shot(teller, width, "7-setor");
 
+    await treasurer.goto(`/billing/invoices?unit=${unit}`);
+    const pending = main.getByText(/Sebagian catatan disembunyikan/);
+    const other = school().students["4A"]![2]!;
+    await expect(pending).toBeVisible();
+    await expect(main.getByRole("button", { name: new RegExp(other.name) }).first()).toBeVisible();
+    await expect(childBills).toHaveCount(billCount - 1);
+    await capture(treasurer, width, "menunggu");
+    await treasurer.goto(`/billing/payments?unit=${unit}`);
+    await main.getByRole("searchbox", { name: "Murid" }).fill(child.name);
+    await main.getByRole("button", { name: new RegExp(child.name) }).click();
+    await expect(pending).toBeVisible();
+    await capture(treasurer, width, "loket");
+    await treasurer.getByRole("tab", { name: "Kuitansi" }).click();
+    await expect(
+      pending.or(main.getByText("Tunggu sampai uang tunai selesai dihitung")),
+    ).toBeVisible();
+    await expect(main.getByText(shown)).toHaveCount(0);
+    await capture(treasurer, width, "kuitansi");
+    await treasurer.goto(`/billing/receivables?unit=${unit}`);
+    await expect(main.getByText(/Sebagian catatan baru bisa dilihat/)).toBeVisible();
+    await capture(treasurer, width, "piutang");
+
     await treasurer.goto(`/billing/cash?unit=${unit}`);
     await main.getByRole("button", { name: /Tono Teller/ }).click();
     await expect(sheet.getByRole("textbox", { name: "Uang yang dihitung" })).toBeVisible();
     await expect(treasurer.getByText(shown)).toHaveCount(0);
+    await sheet.getByRole("textbox", { name: "Uang yang dihitung" }).fill("100000");
+    await sheet.getByRole("button", { name: "Simpan hitungan" }).click();
+    const recount = { name: "Hitung ulang" };
+    await expect(sheet.getByRole("button", recount)).toBeVisible();
+    await expect(sheet.getByText(shown)).toHaveCount(0);
+
+    await principal.goto(`/billing/cash?unit=${unit}`);
+    await principal.getByRole("tab", { name: "Ada selisih" }).click();
+    await principal
+      .getByRole("main")
+      .getByRole("button", { name: /Tono Teller/ })
+      .click();
+    const decision = principal.getByRole("dialog");
+    await expect(decision.getByText(shown)).toBeVisible();
+    await expect(decision.getByText(/Minta petugas lain/)).toBeVisible();
+    await expect(decision.getByRole("button", recount)).toHaveCount(0);
+    await capture(principal, width, "selisih");
+    await principal.keyboard.press("Escape");
+
+    await sheet.getByRole("button", recount).click();
     await sheet.getByRole("textbox", { name: "Uang yang dihitung" }).fill(paid);
     await shot(treasurer, width, "8-hitung");
+    await capture(treasurer, width, "hitung");
     await sheet.getByRole("button", { name: "Simpan hitungan" }).click();
     await expect(sheet.getByText("Masuk brankas")).toBeVisible();
     await treasurer.keyboard.press("Escape");
 
+    await treasurer.goto(`/billing/invoices?unit=${unit}`);
+    await expect(childBills).toHaveCount(billCount);
+    await expect(pending).toHaveCount(0);
+    await treasurer.goto(`/billing/cash?unit=${unit}`);
     await addBank(principal, unit, width);
     await treasurer.getByRole("tab", { name: "Setoran ke bank" }).click();
     await main.getByRole("button", { name: "Setor ke bank" }).click();
@@ -134,9 +184,7 @@ for (const { width, fee, kind, pupil } of runs) {
     await principal.getByRole("tab", { name: "Ringkasan bulanan" }).click();
     await expect(report.getByText("Perubahan piutang")).toBeVisible();
     await shot(principal, width, "11-ringkasan");
-    for (const page of [treasurer, principal, teller])
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-    for (const page of [treasurer, principal, teller]) await page.context().close();
+    await checkAndClose(width, treasurer, principal, teller);
   });
 }
 
@@ -218,11 +266,17 @@ for (const width of [360, 1280]) {
     await expect(principal.getByRole("dialog")).toHaveCount(0);
     await principal.goto(`/billing/invoices?unit=${unit}`);
     await expect(report.getByText(label).first()).toBeVisible();
-    for (const page of [treasurer, principal]) {
+    await checkAndClose(width, treasurer, principal);
+  });
+}
+
+async function checkAndClose(width: number, ...pages: Page[]) {
+  await Promise.all(
+    pages.map(async (page) => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       await page.context().close();
-    }
-  });
+    }),
+  );
 }
 
 async function as(browser: Browser, role: Role, width: number) {

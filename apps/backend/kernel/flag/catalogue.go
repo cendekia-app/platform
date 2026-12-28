@@ -51,6 +51,8 @@ func ValidateDefinition(d Definition) error {
 // fx group.
 func DefaultDefinitions() []Definition {
 	return []Definition{
+		{Key: "finance.online_payments", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Invoice-specific VA and QRIS instructions"},
+		{Key: "finance.bank_statements", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Match statement credits to school bills"},
 		{Key: "finance.fees", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Student fee writes"},
 		{Key: "admission.office", Module: "admission", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Run an intake at the front office"},
 		{Key: "admission.online", Module: "admission", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Families apply online with a code"},
@@ -71,6 +73,10 @@ func DefaultDefinitions() []Definition {
 		{Key: "boarding.health_post", Module: "boarding", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Health records of residents, after the DPIA"},
 		{Key: "course.programmes", Module: "course", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Courses and equivalency programmes: groups, sessions and certificates"},
 		{Key: "vocational.internships", Module: "vocational", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Vocational schools: internships, competency tests and vacancies"},
+		{Key: "canteen.pocket_money", Module: "canteen", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Pocket money kept by the school, and purchases at its stalls"},
+		{Key: "canteen.outside_stalls", Module: "canteen", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Stalls of outside sellers take pocket money, after legal advice"},
+		{Key: "coop.cooperative", Module: "coop", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Members of the cooperative with their savings, its shop and its profit"},
+		{Key: "coop.school_goods", Module: "coop", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Uniforms and textbooks in the shop, after legal advice"},
 		{Key: "inclusive.learning_plans", Module: "inclusive", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Individual learning plans and accommodations, after the DPIA"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
 		{Key: "quality.leadership", Module: "quality", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Self-evaluation, and the plan and cash book of the operational grant"},
@@ -90,6 +96,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "people.biodata", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "The long biodata of students"},
 		{Key: "people.cards", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Identity cards for students and staff"},
 		{Key: "communication.family_messages", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Messages between guardians and homeroom teachers"},
+		{Key: "communication.school_site", Module: "communication", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "The public site of a school"},
 		{Key: "communication.announcements", Module: "communication", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Announcements for staff, the school and classes"},
 		{Key: "finance.guardian_fee_web", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Verified guardian fee access"},
 		{Key: "finance.gateway_applied_refunds", Module: "finance", Default: false, Client: true, RemoveBy: "v0.4.0", Description: "Confirmed full fee refunds"},

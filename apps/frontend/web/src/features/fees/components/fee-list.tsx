@@ -1,3 +1,4 @@
+import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { DataList, type DataColumn, type DataRow } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
@@ -9,7 +10,7 @@ import { useState, type ReactNode } from "react";
 import { errorMessage } from "~/api/errors";
 import { ListState, Pager } from "~/components/directory/directory-card";
 
-export type Page<T> = { items: T[]; nextCursor?: string };
+export type Page<T> = { items: T[]; countPending?: boolean; nextCursor?: string };
 
 /** Which part of a list is shown. A new view starts again from its first page. */
 export function useListView<V extends string>(first: V) {
@@ -65,6 +66,8 @@ export function FeeList<T, V extends string>({
     gcTime: 0,
   });
   const next = query.data?.nextCursor;
+  const waiting = query.data?.countPending;
+  const noRows = waiting ? <EmptyState title={m.fee_count_wait()} /> : <EmptyState {...empty} />;
   return (
     <Card>
       {(views.length > 1 || filters || actions) && (
@@ -79,10 +82,15 @@ export function FeeList<T, V extends string>({
           actions={actions}
         />
       )}
+      {waiting && !!query.data?.items.length && (
+        <output className="border-b px-4 py-3 text-sm text-muted-foreground">
+          {m.fee_count_pending()}
+        </output>
+      )}
       <ListState
         query={query}
         explain={errorMessage}
-        empty={query.data?.items.length === 0 ? <EmptyState {...empty} /> : undefined}
+        empty={query.data?.items.length === 0 ? noRows : undefined}
       >
         {(page) => <DataList columns={columns} rows={page.items.map(row)} />}
       </ListState>

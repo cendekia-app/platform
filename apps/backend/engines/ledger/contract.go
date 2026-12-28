@@ -44,11 +44,27 @@ const (
 	KindOpeningBalance     Kind = "opening_balance"
 	// KindFeeUnallocated is a liability: fee money taken off a wrong bill and not yet recorded on the right one.
 	KindFeeUnallocated  Kind = "fee_unallocated"
+	KindFeeClearing     Kind = "fee_clearing"
+	KindGatewaySuspense Kind = "fee_gateway_suspense"
+	KindGatewayExpense  Kind = "fee_gateway_expense"
+	KindRefundPayable   Kind = "fee_refund_payable"
 	KindDepositClearing Kind = "deposit_clearing"
 	// KindStaffReceivable is an asset: a shortage a staff member owes.
 	KindStaffReceivable Kind = "staff_receivable"
 	// KindPayableRecipient is a liability: owed to a recipient of a deduction (canteen, vendor).
 	KindPayableRecipient Kind = "payable_recipient"
+	// KindPocketMoney is a liability: pocket money the school keeps for one student (0070).
+	KindPocketMoney Kind = "pocket_money"
+	// The books of a cooperative (0071). Entry, regular and voluntary are liabilities: what one member saved.
+	KindCoopEntry     Kind = "coop_entry"
+	KindCoopRegular   Kind = "coop_regular"
+	KindCoopVoluntary Kind = "coop_voluntary"
+	// KindCoopFund is a liability: a part of the profit kept for a purpose.
+	KindCoopFund Kind = "coop_fund"
+	// KindCoopStock is an asset: goods on the shelf, at cost.
+	KindCoopStock Kind = "coop_stock"
+	// KindCoopResult is what was earned and not divided yet. A loss makes it negative.
+	KindCoopResult Kind = "coop_result"
 )
 
 // Side is an account's normal side.
@@ -64,7 +80,8 @@ const (
 // Valid reports whether k is one of the defined account kinds.
 func (k Kind) Valid() bool {
 	switch k {
-	case KindFeeReceivable, KindFeeIncome, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindContributionIncome, KindOpeningBalance, KindFeeUnallocated, KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient:
+	case KindGatewayExpense, KindRefundPayable, KindFeeClearing, KindGatewaySuspense, KindFeeReceivable, KindFeeIncome, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindContributionIncome, KindOpeningBalance, KindFeeUnallocated, KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient, KindPocketMoney,
+		KindCoopEntry, KindCoopRegular, KindCoopVoluntary, KindCoopFund, KindCoopStock, KindCoopResult:
 		return true
 	default:
 		return false
@@ -74,17 +91,18 @@ func (k Kind) Valid() bool {
 // NormalSide returns Debit for asset kinds, Credit for liability kinds, and "" for unknown kinds.
 func (k Kind) NormalSide() Side {
 	switch k {
-	case KindFeeReceivable, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindCustodyCash, KindBank, KindStaffReceivable:
+	case KindGatewayExpense, KindFeeClearing, KindFeeReceivable, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindCustodyCash, KindBank, KindStaffReceivable, KindCoopStock:
 		return Debit
-	case KindFeeIncome, KindOpeningBalance, KindFeeUnallocated, KindContributionIncome, KindStudentSavings, KindSuspense, KindDepositClearing, KindPayableRecipient:
+	case KindRefundPayable, KindGatewaySuspense, KindFeeIncome, KindOpeningBalance, KindFeeUnallocated, KindContributionIncome, KindStudentSavings, KindSuspense, KindDepositClearing, KindPayableRecipient, KindPocketMoney, KindCoopEntry, KindCoopRegular, KindCoopVoluntary,
+		KindCoopFund, KindCoopResult:
 		return Credit
 	default:
 		return ""
 	}
 }
 
-// AllowsNegative reports whether k may go below zero. Only the opening offset may do so.
-func (k Kind) AllowsNegative() bool { return k == KindOpeningBalance }
+// AllowsNegative reports whether k may go below zero. Only the opening offset and the result of a cooperative may do so.
+func (k Kind) AllowsNegative() bool { return k == KindOpeningBalance || k == KindCoopResult }
 
 // HolderKind says whose account it is; HolderID is that holder's ID in its owning module.
 type HolderKind string
@@ -102,6 +120,8 @@ const (
 	HolderUnit HolderKind = "unit"
 	// HolderRecipient identifies a finance recipient ID (0013).
 	HolderRecipient HolderKind = "recipient"
+	// HolderMember identifies a member of the cooperative (0071).
+	HolderMember HolderKind = "member"
 )
 
 // AccountSpec opens or finds an account. Allowed (Kind, Holder) pairs:
@@ -115,20 +135,25 @@ type AccountSpec struct {
 
 // Valid reports whether s names an allowed (Kind, Holder) pair and matching HolderID presence.
 func (s AccountSpec) Valid() bool {
-	hasID := s.HolderID != (value.ID{})
+	// Only the safe and the unit itself have no ID.
+	if (s.HolderID == (value.ID{})) != (s.Holder == HolderSafe || s.Holder == HolderUnit) {
+		return false
+	}
 	switch s.Kind {
-	case KindFeeReceivable, KindStudentSavings:
-		return s.Holder == HolderStudent && hasID
+	case KindFeeReceivable, KindStudentSavings, KindPocketMoney:
+		return s.Holder == HolderStudent
 	case KindFeeCash, KindContributionCash, KindCustodyCash:
-		return (s.Holder == HolderStaff && hasID) || (s.Holder == HolderSafe && !hasID)
+		return s.Holder == HolderStaff || s.Holder == HolderSafe
 	case KindFeeBank, KindContributionBank, KindBank:
-		return s.Holder == HolderBankAccount && hasID
-	case KindOpeningBalance, KindFeeIncome, KindFeeUnallocated, KindContributionIncome, KindSuspense, KindDepositClearing:
-		return s.Holder == HolderUnit && !hasID
+		return s.Holder == HolderBankAccount
+	case KindCoopEntry, KindCoopRegular, KindCoopVoluntary:
+		return s.Holder == HolderMember
+	case KindGatewayExpense, KindRefundPayable, KindFeeClearing, KindGatewaySuspense, KindOpeningBalance, KindFeeIncome, KindFeeUnallocated, KindContributionIncome, KindSuspense, KindDepositClearing, KindCoopStock, KindCoopResult:
+		return s.Holder == HolderUnit
 	case KindStaffReceivable:
-		return s.Holder == HolderStaff && hasID
-	case KindPayableRecipient:
-		return s.Holder == HolderRecipient && hasID
+		return s.Holder == HolderStaff
+	case KindPayableRecipient, KindCoopFund:
+		return s.Holder == HolderRecipient
 	default:
 		return false
 	}
@@ -175,6 +200,10 @@ const (
 	SourceInvoiceReduction   Source = "finance.fee_credit"
 	SourceFeeReallocation    Source = "finance.fee_reallocation" // 0019: money held between a wrong and a right bill
 	SourceFeeRefund          Source = "finance.fee_refund"
+	SourceGatewayCapture     Source = "finance.gateway_capture"
+	SourceGatewayApplication Source = "finance.gateway_application"
+	SourceGatewayRefund      Source = "finance.gateway_refund"
+	SourceGatewaySettlement  Source = "finance.gateway_settlement"
 	SourceFeeHandover        Source = "finance.fee_handover"       // 0019: desk to safe, one stream
 	SourceFeeDeposit         Source = "finance.fee_deposit"        // 0019: safe to bank, one stream
 	SourceCollectiveDeposit  Source = "finance.collective_deposit" // 0001
@@ -188,7 +217,28 @@ const (
 	SourceDayCloseDifference Source = "finance.day_close_difference"
 	SourceMigration          Source = "finance.migration" // backfill in 0011
 	SourceReversal           Source = "ledger.reversal"   // set by Reverse only
+	SourcePocketDeposit      Source = "canteen.deposit"   // 0070
+	SourcePocketPayout       Source = "canteen.payout"
+	SourcePocketSale         Source = "canteen.sale"
+	SourcePocketRefund       Source = "canteen.refund"
+	SourceStallPayment       Source = "canteen.stall_payment"
+	SourcePocketTransfer     Source = "canteen.transfer"
+	SourceCoopSaving         Source = "coop.saving" // 0071
+	SourceCoopWithdrawal     Source = "coop.withdrawal"
+	SourceCoopLeaving        Source = "coop.leaving"
+	SourceCoopGoods          Source = "coop.goods"
+	SourceCoopSale           Source = "coop.sale"
+	SourceCoopReturn         Source = "coop.return"
+	SourceCoopCount          Source = "coop.count"
+	SourceCoopExpense        Source = "coop.expense"
+	SourceCoopIncome         Source = "coop.income"
+	SourceCoopProfit         Source = "coop.profit"
+	SourceCoopFundUse        Source = "coop.fund_use"
+	SourceCoopTransfer       Source = "coop.transfer"
 )
+
+// PaysFee tells whether a source records what a family paid on a bill, at the desk or online.
+func (s Source) PaysFee() bool { return s == SourceFeePayment || s == SourceGatewayApplication }
 
 // Journal is one balanced business transaction. Journals are never updated or
 // deleted; a mistake is fixed only with a reversing journal.
