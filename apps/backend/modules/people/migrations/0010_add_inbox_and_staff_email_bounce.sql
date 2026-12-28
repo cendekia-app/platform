@@ -54,7 +54,10 @@ BEGIN
 END
 $$;
 -- +goose StatementEnd
+-- The new owner needs CREATE on the schema unless the migrating role is a superuser (it is not on Neon).
+GRANT CREATE ON SCHEMA people TO cendekia_people_owner;
 ALTER FUNCTION record_staff_email_bounce(uuid, text, timestamptz) OWNER TO cendekia_people_owner;
+REVOKE CREATE ON SCHEMA people FROM cendekia_people_owner;
 REVOKE ALL ON FUNCTION record_staff_email_bounce(uuid, text, timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION record_staff_email_bounce(uuid, text, timestamptz) TO cendekia_app;
 

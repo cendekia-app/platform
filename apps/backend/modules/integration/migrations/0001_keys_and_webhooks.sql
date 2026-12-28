@@ -168,8 +168,11 @@ CREATE FUNCTION prune() RETURNS void LANGUAGE sql SECURITY DEFINER SET search_pa
     DELETE FROM integration.api_call WHERE called_at < now() - interval '30 days';
 $$;
 -- +goose StatementEnd
+-- The new owner needs CREATE on the schema unless the migrating role is a superuser (it is not on Neon).
+GRANT CREATE ON SCHEMA integration TO cendekia_integration_worker;
 ALTER FUNCTION due_deliveries(timestamptz, uuid[], integer) OWNER TO cendekia_integration_worker;
 ALTER FUNCTION prune() OWNER TO cendekia_integration_worker;
+REVOKE CREATE ON SCHEMA integration FROM cendekia_integration_worker;
 REVOKE ALL ON FUNCTION due_deliveries(timestamptz, uuid[], integer), prune() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION due_deliveries(timestamptz, uuid[], integer), prune() TO cendekia_relay;
 
