@@ -7,12 +7,12 @@ import { Field } from "@cendekia/ui/components/field";
 import { useState } from "react";
 
 import { FormError } from "~/api/errors";
+import type { Lesson } from "~/api/lessons";
 import { dayWithin } from "~/api/semesters";
 import { FormSheet } from "~/components/forms/form-sheet";
 import { useSemester } from "~/hooks/use-semester";
 
 import { examApi } from "../hooks/exam-api";
-import type { Lesson } from "../model/place";
 
 /** Gives the exam to one class on a day; the semester follows from that day. */
 export function SittingForm({

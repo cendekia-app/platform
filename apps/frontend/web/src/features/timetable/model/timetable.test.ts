@@ -1,17 +1,10 @@
 import type { JournalLesson, JournalWeek, Timetable } from "@cendekia/api-client/academic";
 import { describe, expect, it } from "vitest";
 
+import { joinWeek, mondayOf, weekName, weekParts } from "~/lib/week";
+
 import { dayGroups, daysName, part, planFits, planOf, timed, withPlan } from "./hours";
-import {
-  byDay,
-  canWriteOn,
-  joinWeek,
-  missing,
-  mondayOf,
-  perTeacher,
-  weekName,
-  weekParts,
-} from "./journal";
+import { byDay, canWriteOn, missing, perTeacher } from "./journal";
 import { cellsOf, elsewhere, gridRows, lessonsOf, placed, sameCells } from "./schedule";
 
 const monday = {
@@ -174,8 +167,8 @@ describe("journals", () => {
     const old = { id: "old", startsOn: "2026-07-13", endsOn: "2027-02-09" };
     const next = { id: "next", startsOn: "2027-02-11", endsOn: "2027-12-18" };
     const parts = [
-      { year: "old", from: "2027-02-08", to: "2027-02-09" },
-      { year: "next", from: "2027-02-11", to: "2027-02-14" },
+      { schoolYearId: "old", from: "2027-02-08", to: "2027-02-09" },
+      { schoolYearId: "next", from: "2027-02-11", to: "2027-02-14" },
     ];
     expect(weekParts([next, old], "2027-02-08", "2027-02-14")).toEqual(parts);
     expect(weekParts([old, next], "2027-02-08", "2027-02-14")).toEqual(parts);

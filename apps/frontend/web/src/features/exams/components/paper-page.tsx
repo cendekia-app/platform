@@ -12,14 +12,14 @@ import { toast } from "sonner";
 
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { BackTitle } from "~/components/page/back-title";
+import { LoadingPage } from "~/components/page/loading-page";
+import type { Lessons } from "~/hooks/use-lessons";
 
 import { examApi, keys } from "../hooks/exam-api";
-import type { Lessons } from "../hooks/use-lessons";
 import { headOf, usePaper, usePaperQuery } from "../hooks/use-paper";
 import { nextStep, type ExamAccess } from "../model/paper";
 import { AnalysisView } from "./analysis-view";
 import { ClassList } from "./class-list";
-import { LoadingPage } from "./loading-page";
 import { PaperForm } from "./paper-form";
 import { PaperItems, type Adding } from "./paper-items";
 import { PaperPrint } from "./paper-print";

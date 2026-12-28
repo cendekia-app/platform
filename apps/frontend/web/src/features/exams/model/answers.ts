@@ -5,6 +5,8 @@ import type {
   ExamPupil,
 } from "@cendekia/api-client/exam";
 
+import { readPupilTable } from "~/lib/pasted-table";
+
 import { hasKey } from "./question";
 
 /** What was typed for one pupil and is still to save. An empty cell takes the saved answer away. */
@@ -130,11 +132,6 @@ export type Imported = {
   columns?: number;
 };
 
-const cellsOf = (line: string) => {
-  const by = line.includes("\t") ? "\t" : line.includes(";") ? ";" : ",";
-  return line.split(by).map((cell) => cell.trim().replace(/^"(.*)"$/, "$1"));
-};
-
 /** An answer for a pupil who was marked absent says they were there. */
 const present = (drafts: Drafts, pupil: ExamPupil) =>
   isAbsent(pupil, drafts[pupil.studentId]) ? markAbsent(drafts, pupil, false) : drafts;
@@ -144,27 +141,20 @@ export function readTable(
   items: readonly ExamItem[],
   pupils: readonly ExamPupil[],
 ): Imported {
-  const rows = text
-    .replaceAll("\r", "")
-    .replace(/^\uFEFF/, "")
-    .split("\n")
-    .filter((l) => l.trim());
-  const head = rows.findIndex((row) => cellsOf(row).some((cell) => /^nis$/i.test(cell)));
+  const table = readPupilTable(text);
   const out: Imported = { drafts: {}, pupils: 0, unknown: [], invalid: 0 };
-  const header = cellsOf(rows[head] ?? "");
   const columns = items.flatMap((item) => {
-    const at = header.indexOf(String(item.number));
+    const at = table?.header.indexOf(String(item.number)) ?? -1;
     return at < 0 ? [] : [{ item, at }];
   });
-  if (head < 0 || !columns.length) return out;
+  if (!table || !columns.length) return out;
   out.columns = columns.length;
-  const nis = header.findIndex((cell) => /^nis$/i.test(cell));
-  for (const cells of rows.slice(head + 1).map(cellsOf)) {
+  for (const { nis, cells } of table.rows) {
     // A pupil can be without NIS too, so an empty cell names nobody.
-    if (!cells[nis]) continue;
-    const pupil = pupils.find((one) => one.nis === cells[nis]);
+    if (!nis) continue;
+    const pupil = pupils.find((one) => one.nis === nis);
     if (!pupil) {
-      out.unknown.push(cells[nis] ?? "");
+      out.unknown.push(nis);
       continue;
     }
     out.pupils += 1;

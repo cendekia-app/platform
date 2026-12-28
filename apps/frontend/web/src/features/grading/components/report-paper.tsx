@@ -5,7 +5,7 @@ import { Fragment, type ReactNode } from "react";
 
 import { Letterhead, Paper } from "~/components/documents/paper";
 
-import { isNarrative } from "../model/report";
+import { isNarrative, subjectGroups } from "../model/report";
 
 const cell = "border doc-rule px-2 py-1 align-top";
 
@@ -127,6 +127,7 @@ const Pairs = ({ rows }: { rows: [string, string][] }) => (
 );
 
 function Scores({ content: c }: { content: CardContent }) {
+  const groups = subjectGroups(c.subjects);
   return (
     <table className="w-full border-collapse">
       <thead>
@@ -137,16 +138,25 @@ function Scores({ content: c }: { content: CardContent }) {
           <th className={cell}>{m.rcd_reached()}</th>
         </tr>
       </thead>
-      <tbody>
-        {c.subjects.map((subject, index) => (
-          <tr key={subject.name} className="break-inside-avoid">
-            <td className={`${cell} text-center`}>{index + 1}</td>
-            <td className={cell}>{subject.name}</td>
-            <td className={`${cell} text-center`}>{subject.score ?? "–"}</td>
-            <td className={`${cell} whitespace-pre-line`}>{subject.description || "–"}</td>
-          </tr>
-        ))}
-      </tbody>
+      {groups.map(({ name, subjects }) => (
+        <tbody key={name}>
+          {groups.length > 1 && (
+            <tr className="break-inside-avoid break-after-avoid">
+              <th colSpan={4} scope="rowgroup" className={`${cell} text-left`}>
+                {name}
+              </th>
+            </tr>
+          )}
+          {subjects.map((subject, index) => (
+            <tr key={subject.name} className="break-inside-avoid">
+              <td className={`${cell} text-center`}>{index + 1}</td>
+              <td className={cell}>{subject.name}</td>
+              <td className={`${cell} text-center`}>{subject.score ?? "–"}</td>
+              <td className={`${cell} whitespace-pre-line`}>{subject.description || "–"}</td>
+            </tr>
+          ))}
+        </tbody>
+      ))}
     </table>
   );
 }

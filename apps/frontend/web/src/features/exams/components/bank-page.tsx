@@ -10,13 +10,13 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
+import { firstPlace } from "~/api/lessons";
 import { DirectoryCard } from "~/components/directory/directory-card";
 import { PickUnit } from "~/components/states/pick-unit";
+import { useLessons } from "~/hooks/use-lessons";
 
 import { keys } from "../hooks/exam-api";
-import { useLessons } from "../hooks/use-lessons";
 import { useQuestionList } from "../hooks/use-question-list";
-import { firstPlace } from "../model/place";
 import { kindName } from "../model/question";
 import { BankFilters } from "./bank-filters";
 import { PasteSheet } from "./paste-sheet";
