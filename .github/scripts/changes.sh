@@ -14,13 +14,20 @@ esac
 full=false backend=false image=false image_src=false infra=false web=false web_all=false
 workflow=false dockerfile=false sqlc=false api=false openapi=false
 while IFS= read -r -d '' path; do
+  # Prose builds nothing. Two documents are the source a test compares the code with, and modcheck reads a module's files.
   case "$path" in
-    .github/workflows/* | .github/actions/* | .github/scripts/* | \
-    .tool-versions | .nvmrc | \
-    apps/backend/kernel/* | apps/backend/engines/*)
+    DESIGN.md) web=true ;;
+    docs/specs/0005-*.md) backend=true ;;
+    .github/*.md | apps/backend/modules/*.md) ;;
+    *.md) continue ;;
+  esac
+
+  case "$path" in
+    .github/workflows/ci.yml | .github/actions/* | .github/scripts/* | \
+    .tool-versions | .nvmrc)
       full=true ;;
     .github/*)
-      # Dependabot, labels, issue forms and the PR template build nothing; the workflow linters still read them.
+      # Other workflows, Dependabot, labels, issue forms and the PR template build nothing; the workflow linters read them.
       workflow=true ;;
     apps/backend/* | tools/modcheck/* | tools/openapi/* | .golangci.* | go.mod | go.sum | */go.mod | */go.sum)
       backend=true ;;
@@ -52,6 +59,11 @@ while IFS= read -r -d '' path; do
 
   case "$path" in
     infra/*) infra=true ;;
+  esac
+  # Files a test on the other side reads straight from disk, which the project graph cannot show.
+  case "$path" in
+    docs/onboarding/templates/*) backend=true ;; # the importer's kit test
+    apps/backend/modules/org/internal/domain/level.go) web=true web_all=true ;; # packages/core repeats these levels
   esac
   case "$path" in
     pnpm-lock.yaml | pnpm-workspace.yaml | .npmrc | nx.json | .nxignore | .gitignore | package.json | apps/frontend/web/tsr.config.json)

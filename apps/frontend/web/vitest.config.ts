@@ -16,7 +16,7 @@ export default defineConfig({
   plugins: [react(), messagesInOneModule()],
   resolve: { alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) } },
   test: {
-    // Set on story pull requests and before a push: run only the tests that import what changed since this commit.
+    // Set on story pull requests: run only the tests that import what changed since this commit.
     // Generated code is not in git, so its sources rerun everything.
     changed: process.env.VITEST_CHANGED_FROM || false,
     forceRerunTriggers: [
@@ -25,6 +25,8 @@ export default defineConfig({
       "**/openapi.yaml",
       "**/pnpm-lock.yaml",
       "**/mocks/**",
+      // Read from disk by portal-offline.test.ts.
+      "**/packages/ui/src/styles/globals.css",
     ],
     globals: true,
     // Above the 5 s async query timeout in vitest.setup.ts, so a slow query fails on its own message.
