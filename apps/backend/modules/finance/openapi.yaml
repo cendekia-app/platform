@@ -14674,6 +14674,7 @@ paths:
             schema:
               contentMediaType: application/octet-stream
               format: binary
+              maxLength: 8192
               type: string
         description: The signed event, at most 8 KiB.
         required: true
