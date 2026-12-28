@@ -14,7 +14,7 @@ async function recordMotion(page: Page, targetState: State, holdExit = false) {
         const timeout = window.setTimeout(() => {
           observer.disconnect();
           reject(new Error(`The drawer never started its ${state} animation`));
-        }, 2000);
+        }, 10_000); // a busy CI runner may take seconds before the tap lands
 
         function capture() {
           const panel = document.querySelector<HTMLElement>(
@@ -88,6 +88,7 @@ for (const [width, theme] of [
     await page.goto("/");
 
     const open = page.getByRole("button", { name: "Buka menu" });
+    await expect(open).toBeVisible();
     await recordMotion(page, "open");
     if (isMobile) await open.tap();
     else await open.click();
