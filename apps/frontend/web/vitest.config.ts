@@ -25,6 +25,8 @@ export default defineConfig({
       "**/openapi.yaml",
       "**/pnpm-lock.yaml",
       "**/mocks/**",
+      // Read from disk by portal-offline.test.ts.
+      "**/packages/ui/src/styles/globals.css",
     ],
     globals: true,
     // Above the 5 s async query timeout in vitest.setup.ts, so a slow query fails on its own message.

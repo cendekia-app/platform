@@ -60,6 +60,11 @@ while IFS= read -r -d '' path; do
   case "$path" in
     infra/*) infra=true ;;
   esac
+  # Files a test on the other side reads straight from disk, which the project graph cannot show.
+  case "$path" in
+    docs/onboarding/templates/*) backend=true ;; # the importer's kit test
+    apps/backend/modules/org/internal/domain/level.go) web=true web_all=true ;; # packages/core repeats these levels
+  esac
   case "$path" in
     pnpm-lock.yaml | pnpm-workspace.yaml | .npmrc | nx.json | .nxignore | .gitignore | package.json | apps/frontend/web/tsr.config.json)
       web=true web_all=true ;;

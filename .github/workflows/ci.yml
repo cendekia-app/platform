@@ -184,6 +184,9 @@ jobs:
       # Every Mermaid diagram in Markdown, with Mermaid's own parser (about 2 s).
       - name: Diagrams (Mermaid)
         run: pnpm lint:diagrams
+      # What pnpm new:* writes (about 1 s). Its templates are Markdown and Go, so no product job would notice a broken one.
+      - name: Generators
+        run: node --test tools/generators/scaffolding.test.cjs
       - name: Every npm advisory
         if: needs.changes.outputs.stage == '3'
         run: pnpm audit --audit-level low
@@ -291,7 +294,8 @@ jobs:
           if [ "$ALL" != true ]; then
             affected="$(pnpm -s nx show projects --affected -t test --json)"
             echo "affected projects with unit tests: $affected"
-            jq -e 'index("web")' <<< "$affected" > /dev/null || exit 0
+            # Only a clear no skips the tests; output that is not JSON runs them.
+            if [ "$(jq 'index("web") != null' <<< "$affected")" = false ]; then exit 0; fi
           fi
           args=(--shard="${PART#web }")
           # A small change can touch fewer test files than there are shards.
@@ -477,7 +481,9 @@ jobs:
         run: .github/scripts/go-test-shard_test.sh 5
       - name: Module rules (modcheck)
         if: needs.changes.outputs.backend == 'true'
-        run: go run ./tools/modcheck apps/backend
+        run: |
+          go test ./tools/modcheck/...
+          go run ./tools/modcheck apps/backend
       - name: OpenAPI rules (vacuum)
         if: needs.changes.outputs.openapi == 'true'
         working-directory: tools/openapi

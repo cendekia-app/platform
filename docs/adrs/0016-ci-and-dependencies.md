@@ -24,7 +24,7 @@ which the backend tests alone took 15.
   select the whole tree; other files under `.github/` (other workflows, Dependabot, labels, issue forms)
   run only the workflow linters. A change to the shared Go kernel or engines runs every backend check, and reaches
   the web only through a changed `openapi.yaml`. Markdown selects nothing, except the two documents tests read
-  (`DESIGN.md` and spec 0005). A pull request reruns on a new commit, a new title, or a new base of `staging`
+  (`DESIGN.md` and spec 0005); the quality job tests the generators and their templates on every run. A pull request reruns on a new commit, a new title, or a new base of `staging`
   or `main`; a body edit or a retarget between story bases (a stacked pull request moving to `develop`) does not. Nx uses the pull request base and proposed merge to identify affected web projects.
 - **When it runs:** ready pull requests into `develop` check changed inputs. Release pull requests into
   `staging` check the whole tree and run the scans and browser tests selected by the release diff. Pull

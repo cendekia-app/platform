@@ -56,6 +56,8 @@ story "module markdown" 'backend vuln' apps/backend/modules/finance/README.md
 story "readme of an app or package" '' apps/backend/README.md apps/frontend/web/README.md packages/ui/README.md infra/README.md
 story "design rules a UI test reads" 'web' DESIGN.md
 story "permission table an access test reads" 'backend vuln' docs/specs/0005-roles-and-permissions.md
+story "import template a Go test reads" 'backend vuln' docs/onboarding/templates/murid.csv
+story "school levels a TypeScript test reads" 'backend web web_all api vuln' apps/backend/modules/org/internal/domain/level.go
 story "Go kernel, whose contract changes reach the web as openapi.yaml" 'backend api vuln' apps/backend/kernel/value/clock.go
 story "Go engine" 'backend api vuln' apps/backend/engines/ledger/post.go
 story "backend project metadata" 'backend vuln' apps/backend/project.json
