@@ -59,6 +59,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	app.ProvideRoutes(http.Handler.Routes),
 	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),
+	app.ProvideOutbox(Name),
 )
 
 type storage struct {

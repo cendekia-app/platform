@@ -547,6 +547,15 @@ export const sections: readonly Section[] = [
         classScoped: false,
       },
       {
+        key: "timeline",
+        label: m.search_timeline_nav,
+        icon: CalendarDotsIcon,
+        route: "/people-data/timeline",
+        permission: "search.timeline",
+        flag: "search.timeline",
+        lenses: ["pantau"],
+      },
+      {
         key: "enrolments",
         label: m.nav_enrolments,
         icon: UsersThreeIcon,
@@ -757,6 +766,15 @@ export const sections: readonly Section[] = [
         actions: ["attendance.register.create", "attendance.correction.create"],
         flag: "attendance.daily_register",
         lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
+        key: "follow-ups",
+        label: m.search_tasks_nav,
+        icon: ListChecksIcon,
+        route: "/attendance/follow-ups",
+        permission: "search.follow_up",
+        flag: "search.automation",
+        lenses: ["kelola", "pantau"],
       },
       {
         key: "staff",
@@ -2859,7 +2877,8 @@ export const sections: readonly Section[] = [
         label: m.nav_automation,
         icon: TerminalWindowIcon,
         route: "/configuration/automation",
-        permission: "setting.automation",
+        permission: "search.automation",
+        flag: "search.automation",
         lenses: ["kelola", "pantau"],
       },
       {

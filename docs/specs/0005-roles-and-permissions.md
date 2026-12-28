@@ -839,6 +839,9 @@ These grants activate only with the requesting release and its feature and scope
 | `events.seat.cancel` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
 | `events.roll.update` | Release v1.0.0, for 0085 | Y | — | — | own | own | Y | — | — | Only the committee and office take attendance |
 | `events.report.create` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
+| `search.timeline.read` | Release v1.0.0, for 0074 | — | — | — | Y | Y | Y | — | — | Current class, active counsellor or principal |
+| `search.automation.manage` | Release v1.0.0, for 0074 | — | — | — | — | — | Y | — | — | Preview, set rules and review the log |
+| `search.follow_up.manage` | Release v1.0.0, for 0074 | — | — | — | Y | — | — | — | — | Current pupils in classes led today |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |

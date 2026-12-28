@@ -36,6 +36,7 @@ import { Route as AdmissionsWavesRouteImport } from "./routes/admissions/waves";
 import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gradebook";
 import { Route as AssessmentReportCardsRouteImport } from "./routes/assessment/report-cards";
 import { Route as AttendanceDevicesRouteImport } from "./routes/attendance/devices";
+import { Route as AttendanceFollowUpsRouteImport } from "./routes/attendance/follow-ups";
 import { Route as AttendanceLeaveRouteImport } from "./routes/attendance/leave";
 import { Route as AttendanceStudentsRouteImport } from "./routes/attendance/students";
 import { Route as BillingBankStatementsRouteImport } from "./routes/billing/bank-statements";
@@ -64,6 +65,7 @@ import { Route as CbtPackagesRouteImport } from "./routes/cbt/packages";
 import { Route as ClassSavingsBalancesRouteImport } from "./routes/class-savings/balances";
 import { Route as ClassSavingsHistoryRouteImport } from "./routes/class-savings/history";
 import { Route as ClassSavingsRecapRouteImport } from "./routes/class-savings/recap";
+import { Route as ConfigurationAutomationRouteImport } from "./routes/configuration/automation";
 import { Route as ConfigurationCreditsRouteImport } from "./routes/configuration/credits";
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
@@ -132,6 +134,7 @@ import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/gu
 import { Route as PeopleDataPromotionRouteImport } from "./routes/people-data/promotion";
 import { Route as PeopleDataStaffRouteImport } from "./routes/people-data/staff";
 import { Route as PeopleDataStudentsRouteImport } from "./routes/people-data/students";
+import { Route as PeopleDataTimelineRouteImport } from "./routes/people-data/timeline";
 import { Route as PreschoolDailyNotesRouteImport } from "./routes/preschool/daily-notes";
 import { Route as PreschoolDevelopmentRouteImport } from "./routes/preschool/development";
 import { Route as PreschoolPickupRouteImport } from "./routes/preschool/pickup";
@@ -314,6 +317,11 @@ const AttendanceDevicesRoute = AttendanceDevicesRouteImport.update({
   path: "/attendance/devices",
   getParentRoute: () => rootRouteImport,
 } as any);
+const AttendanceFollowUpsRoute = AttendanceFollowUpsRouteImport.update({
+  id: "/attendance/follow-ups",
+  path: "/attendance/follow-ups",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const AttendanceLeaveRoute = AttendanceLeaveRouteImport.update({
   id: "/attendance/leave",
   path: "/attendance/leave",
@@ -453,6 +461,11 @@ const ClassSavingsHistoryRoute = ClassSavingsHistoryRouteImport.update({
 const ClassSavingsRecapRoute = ClassSavingsRecapRouteImport.update({
   id: "/class-savings/recap",
   path: "/class-savings/recap",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ConfigurationAutomationRoute = ConfigurationAutomationRouteImport.update({
+  id: "/configuration/automation",
+  path: "/configuration/automation",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ConfigurationCreditsRoute = ConfigurationCreditsRouteImport.update({
@@ -802,6 +815,11 @@ const PeopleDataStudentsRoute = PeopleDataStudentsRouteImport.update({
   path: "/people-data/students",
   getParentRoute: () => rootRouteImport,
 } as any);
+const PeopleDataTimelineRoute = PeopleDataTimelineRouteImport.update({
+  id: "/people-data/timeline",
+  path: "/people-data/timeline",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const PreschoolDailyNotesRoute = PreschoolDailyNotesRouteImport.update({
   id: "/preschool/daily-notes",
   path: "/preschool/daily-notes",
@@ -1054,6 +1072,7 @@ export interface FileRoutesByFullPath {
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/devices": typeof AttendanceDevicesRoute;
+  "/attendance/follow-ups": typeof AttendanceFollowUpsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/bank-statements": typeof BillingBankStatementsRoute;
@@ -1082,6 +1101,7 @@ export interface FileRoutesByFullPath {
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
   "/class-savings/history": typeof ClassSavingsHistoryRoute;
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
+  "/configuration/automation": typeof ConfigurationAutomationRoute;
   "/configuration/credits": typeof ConfigurationCreditsRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
@@ -1150,6 +1170,7 @@ export interface FileRoutesByFullPath {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/people-data/timeline": typeof PeopleDataTimelineRoute;
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
@@ -1223,6 +1244,7 @@ export interface FileRoutesByTo {
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/devices": typeof AttendanceDevicesRoute;
+  "/attendance/follow-ups": typeof AttendanceFollowUpsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/bank-statements": typeof BillingBankStatementsRoute;
@@ -1251,6 +1273,7 @@ export interface FileRoutesByTo {
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
   "/class-savings/history": typeof ClassSavingsHistoryRoute;
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
+  "/configuration/automation": typeof ConfigurationAutomationRoute;
   "/configuration/credits": typeof ConfigurationCreditsRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
@@ -1319,6 +1342,7 @@ export interface FileRoutesByTo {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/people-data/timeline": typeof PeopleDataTimelineRoute;
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
@@ -1393,6 +1417,7 @@ export interface FileRoutesById {
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/devices": typeof AttendanceDevicesRoute;
+  "/attendance/follow-ups": typeof AttendanceFollowUpsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/bank-statements": typeof BillingBankStatementsRoute;
@@ -1421,6 +1446,7 @@ export interface FileRoutesById {
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
   "/class-savings/history": typeof ClassSavingsHistoryRoute;
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
+  "/configuration/automation": typeof ConfigurationAutomationRoute;
   "/configuration/credits": typeof ConfigurationCreditsRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
@@ -1489,6 +1515,7 @@ export interface FileRoutesById {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/people-data/timeline": typeof PeopleDataTimelineRoute;
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
@@ -1564,6 +1591,7 @@ export interface FileRouteTypes {
     | "/assessment/gradebook"
     | "/assessment/report-cards"
     | "/attendance/devices"
+    | "/attendance/follow-ups"
     | "/attendance/leave"
     | "/attendance/students"
     | "/billing/bank-statements"
@@ -1592,6 +1620,7 @@ export interface FileRouteTypes {
     | "/class-savings/balances"
     | "/class-savings/history"
     | "/class-savings/recap"
+    | "/configuration/automation"
     | "/configuration/credits"
     | "/configuration/numbering"
     | "/configuration/policies"
@@ -1660,6 +1689,7 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/people-data/timeline"
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
@@ -1733,6 +1763,7 @@ export interface FileRouteTypes {
     | "/assessment/gradebook"
     | "/assessment/report-cards"
     | "/attendance/devices"
+    | "/attendance/follow-ups"
     | "/attendance/leave"
     | "/attendance/students"
     | "/billing/bank-statements"
@@ -1761,6 +1792,7 @@ export interface FileRouteTypes {
     | "/class-savings/balances"
     | "/class-savings/history"
     | "/class-savings/recap"
+    | "/configuration/automation"
     | "/configuration/credits"
     | "/configuration/numbering"
     | "/configuration/policies"
@@ -1829,6 +1861,7 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/people-data/timeline"
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
@@ -1902,6 +1935,7 @@ export interface FileRouteTypes {
     | "/assessment/gradebook"
     | "/assessment/report-cards"
     | "/attendance/devices"
+    | "/attendance/follow-ups"
     | "/attendance/leave"
     | "/attendance/students"
     | "/billing/bank-statements"
@@ -1930,6 +1964,7 @@ export interface FileRouteTypes {
     | "/class-savings/balances"
     | "/class-savings/history"
     | "/class-savings/recap"
+    | "/configuration/automation"
     | "/configuration/credits"
     | "/configuration/numbering"
     | "/configuration/policies"
@@ -1998,6 +2033,7 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/people-data/timeline"
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
@@ -2072,6 +2108,7 @@ export interface RootRouteChildren {
   AssessmentGradebookRoute: typeof AssessmentGradebookRoute;
   AssessmentReportCardsRoute: typeof AssessmentReportCardsRoute;
   AttendanceDevicesRoute: typeof AttendanceDevicesRoute;
+  AttendanceFollowUpsRoute: typeof AttendanceFollowUpsRoute;
   AttendanceLeaveRoute: typeof AttendanceLeaveRoute;
   AttendanceStudentsRoute: typeof AttendanceStudentsRoute;
   BillingBankStatementsRoute: typeof BillingBankStatementsRoute;
@@ -2100,6 +2137,7 @@ export interface RootRouteChildren {
   ClassSavingsBalancesRoute: typeof ClassSavingsBalancesRoute;
   ClassSavingsHistoryRoute: typeof ClassSavingsHistoryRoute;
   ClassSavingsRecapRoute: typeof ClassSavingsRecapRoute;
+  ConfigurationAutomationRoute: typeof ConfigurationAutomationRoute;
   ConfigurationCreditsRoute: typeof ConfigurationCreditsRoute;
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
@@ -2168,6 +2206,7 @@ export interface RootRouteChildren {
   PeopleDataPromotionRoute: typeof PeopleDataPromotionRoute;
   PeopleDataStaffRoute: typeof PeopleDataStaffRoute;
   PeopleDataStudentsRoute: typeof PeopleDataStudentsRoute;
+  PeopleDataTimelineRoute: typeof PeopleDataTimelineRoute;
   PreschoolDailyNotesRoute: typeof PreschoolDailyNotesRoute;
   PreschoolDevelopmentRoute: typeof PreschoolDevelopmentRoute;
   PreschoolPickupRoute: typeof PreschoolPickupRoute;
@@ -2405,6 +2444,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AttendanceDevicesRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/attendance/follow-ups": {
+      id: "/attendance/follow-ups";
+      path: "/attendance/follow-ups";
+      fullPath: "/attendance/follow-ups";
+      preLoaderRoute: typeof AttendanceFollowUpsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/attendance/leave": {
       id: "/attendance/leave";
       path: "/attendance/leave";
@@ -2599,6 +2645,13 @@ declare module "@tanstack/react-router" {
       path: "/class-savings/recap";
       fullPath: "/class-savings/recap";
       preLoaderRoute: typeof ClassSavingsRecapRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/configuration/automation": {
+      id: "/configuration/automation";
+      path: "/configuration/automation";
+      fullPath: "/configuration/automation";
+      preLoaderRoute: typeof ConfigurationAutomationRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/configuration/credits": {
@@ -3077,6 +3130,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PeopleDataStudentsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/people-data/timeline": {
+      id: "/people-data/timeline";
+      path: "/people-data/timeline";
+      fullPath: "/people-data/timeline";
+      preLoaderRoute: typeof PeopleDataTimelineRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/preschool/daily-notes": {
       id: "/preschool/daily-notes";
       path: "/preschool/daily-notes";
@@ -3416,6 +3476,7 @@ const rootRouteChildren: RootRouteChildren = {
   AssessmentGradebookRoute: AssessmentGradebookRoute,
   AssessmentReportCardsRoute: AssessmentReportCardsRoute,
   AttendanceDevicesRoute: AttendanceDevicesRoute,
+  AttendanceFollowUpsRoute: AttendanceFollowUpsRoute,
   AttendanceLeaveRoute: AttendanceLeaveRoute,
   AttendanceStudentsRoute: AttendanceStudentsRoute,
   BillingBankStatementsRoute: BillingBankStatementsRoute,
@@ -3444,6 +3505,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClassSavingsBalancesRoute: ClassSavingsBalancesRoute,
   ClassSavingsHistoryRoute: ClassSavingsHistoryRoute,
   ClassSavingsRecapRoute: ClassSavingsRecapRoute,
+  ConfigurationAutomationRoute: ConfigurationAutomationRoute,
   ConfigurationCreditsRoute: ConfigurationCreditsRoute,
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
@@ -3512,6 +3574,7 @@ const rootRouteChildren: RootRouteChildren = {
   PeopleDataPromotionRoute: PeopleDataPromotionRoute,
   PeopleDataStaffRoute: PeopleDataStaffRoute,
   PeopleDataStudentsRoute: PeopleDataStudentsRoute,
+  PeopleDataTimelineRoute: PeopleDataTimelineRoute,
   PreschoolDailyNotesRoute: PreschoolDailyNotesRoute,
   PreschoolDevelopmentRoute: PreschoolDevelopmentRoute,
   PreschoolPickupRoute: PreschoolPickupRoute,

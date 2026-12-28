@@ -59,6 +59,7 @@ export function createDemoRepositories(
             (g) => g.unitId === id && g.gradeLevel.toLowerCase().split(" ").at(-1) === code,
           ),
     ),
+    search: apiRepositories.search,
     gate: apiRepositories.gate,
     tellerDeposits: apiRepositories.tellerDeposits,
     identity: { ...apiRepositories.identity, ...createDemoStaffAccounts(now, newId) },
