@@ -44,8 +44,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
  WHERE h.last_seq IS DISTINCT FROM t.seq OR h.last_hash IS DISTINCT FROM t.hash
 $$;
 -- +goose StatementEnd
+-- The new owner needs CREATE on the schema unless the migrating role is a superuser (it is not on Neon).
+GRANT CREATE ON SCHEMA audit TO cendekia_audit_owner;
 ALTER FUNCTION chain_days(date,date) OWNER TO cendekia_audit_owner;
 ALTER FUNCTION chain_errors() OWNER TO cendekia_audit_owner;
+REVOKE CREATE ON SCHEMA audit FROM cendekia_audit_owner;
 REVOKE ALL ON FUNCTION chain_days(date,date),chain_errors() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION chain_days(date,date),chain_errors() TO cendekia_reconcile;
 CREATE UNIQUE INDEX one_open_break ON chain_break(unit_id,day,kind,seq) NULLS NOT DISTINCT WHERE resolved_at IS NULL;
