@@ -1,50 +1,39 @@
 import { ApiError } from "@cendekia/api-client";
 
 import type { NumberSeries, Policy, PolicyChange, SettingsRepository } from "~/features/settings";
+import { sampleNumber } from "~/features/settings/model/number-format";
 
 // Synthetic school rules: the registry's launch defaults, one change in force and one waiting for the principal.
 
-const series: NumberSeries[] = [
-  {
-    key: "receipt",
-    label: "Kuitansi setoran",
-    format: "KW/{tahun}/{urut:6}",
-    example: "KW/2026/004812",
-    next: "004813",
-    resets: "Tiap tahun",
-  },
-  {
-    key: "withdrawal",
-    label: "Penarikan",
-    format: "PNR-{urut:4}",
-    example: "PNR-0416",
-    next: "0416",
-    resets: "Tidak pernah",
-  },
-  {
-    key: "deduction",
-    label: "Potongan",
-    format: "PT-{urut:4}",
-    example: "PT-0233",
-    next: "0233",
-    resets: "Tidak pernah",
-  },
-  {
-    key: "payment",
-    label: "Pembayaran keperluan",
-    format: "BK-{urut:4}",
-    example: "BK-0045",
-    next: "0045",
-    resets: "Tidak pernah",
-  },
-  {
-    key: "close",
-    label: "Berita acara tutup kas",
-    format: "BA/{tahun}{bulan}/{urut:3}",
-    example: "BA/202611/006",
-    next: "006",
-    resets: "Tiap bulan",
-  },
+const series = (
+  code: string,
+  title: string,
+  format: string,
+  nextNumber: string,
+  resetPeriod: NumberSeries["resetPeriod"],
+): NumberSeries => ({
+  id: code,
+  code,
+  title,
+  format,
+  nextNumber,
+  resetPeriod,
+  startAt: 1,
+  version: 1,
+});
+
+const numbered: readonly NumberSeries[] = [
+  series("administration.incoming_letter", "Surat masuk", "{SEQ:4}/{YYYY}", "0112/2026", "yearly"),
+  series("administration.letter", "Surat keluar", "{SEQ:3}/{ROM}/{YYYY}", "046/XI/2026", "yearly"),
+  series(
+    "finance.closing_report",
+    "Berita acara tutup kas",
+    "BA/{YYYY}{MM}/{SEQ:3}",
+    "BA/202611/006",
+    "monthly",
+  ),
+  series("finance.receipt", "Kuitansi", "KW/{YYYY}/{SEQ:6}", "KW/2026/004813", "yearly"),
+  series("people.nis", "NIS", "{YYYY}-{SEQ:4}", "2026-0129", "yearly"),
 ];
 
 const paper = (value: number) => ({ value, form: "note" as const });
@@ -282,10 +271,11 @@ export function demoSettings(
   actor: () => string = () => "demo-operator",
 ): SettingsRepository {
   const units = new Map<string, ReturnType<typeof unitRules>>();
+  let held = numbered;
   function rules(unit: string) {
-    const held = units.get(unit) ?? unitRules(now, newId);
-    units.set(unit, held);
-    return held;
+    const kept = units.get(unit) ?? unitRules(now, newId);
+    units.set(unit, kept);
+    return kept;
   }
   return {
     actor,
@@ -296,6 +286,13 @@ export function demoSettings(
     approve: async (unit, id) => rules(unit).decide(id, "approved", actor()),
     reject: async (unit, id, note) => rules(unit).decide(id, "rejected", actor(), note),
     withdraw: async (unit, id) => rules(unit).decide(id, "withdrawn", actor()),
-    numbering: async () => series,
+    numbering: async () => [...held],
+    renumber: async (_unit, one, change) => {
+      const next = { ...one, ...change, version: one.version + 1 };
+      const day = now().toISOString().slice(0, 10);
+      next.nextNumber = sampleNumber(next.format, next.startAt, day) ?? one.nextNumber;
+      held = held.map((item) => (item.id === one.id ? next : item));
+      return next;
+    },
   };
 }
