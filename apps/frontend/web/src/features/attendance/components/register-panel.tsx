@@ -154,7 +154,15 @@ function RollHeading({
     () => !settling && <Status data={data} />,
     [settling, data],
   );
-  return <CardHeader title={m.presence_class({ name })} icon={icon} actions={actions} />;
+  return (
+    <CardHeader
+      title={m.presence_class({ name })}
+      icon={icon}
+      actions={actions}
+      // A phone shows ten pupils above the send button, also with finger-sized fields above the class.
+      className="max-sm:-mt-4"
+    />
+  );
 }
 
 function Status({ data }: { data: RegisterPreview }): ReactNode {
