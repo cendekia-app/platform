@@ -28,6 +28,7 @@ import { demoPayrollHandlers } from "./demo/payroll";
 import { demoPrivacyHandlers } from "./demo/privacy";
 import { demoProfileHandlers } from "./demo/profile";
 import { demoQualityHandlers } from "./demo/quality";
+import { demoQuestionHandlers } from "./demo/questions";
 import { demoRolloverHandlers } from "./demo/rollover";
 import { demoStaffHandlers } from "./demo/staff";
 import { demoStudentHandlers } from "./demo/students";
@@ -50,6 +51,7 @@ export const handlers = [
   ...demoFoundationHandlers,
   ...demoGovernanceHandlers,
   ...demoQualityHandlers,
+  ...demoQuestionHandlers,
   ...demoAccountingHandlers,
   ...demoAdministrationHandlers,
   ...demoAffairsHandlers,

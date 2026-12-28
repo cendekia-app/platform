@@ -115,6 +115,8 @@ const unitActions = [
   "finance.fee_handover.resolve",
   "notify.delivery.retry",
   "notify.notification.update",
+  "billing.support_question.read",
+  "billing.support_question.create",
 ];
 
 /** What the superadmin (or demo guardian/student persona) may open in one unit, or at the foundation tier (null). */
@@ -137,6 +139,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
           key: `communication.announcement.${action}`,
           relation: "own" as const,
         })),
+        { key: "billing.support_question.read", relation: "own" },
+        { key: "billing.support_question.create", relation: "own" },
       ],
     };
   if (persona === "guardian" || persona === "student") {
@@ -354,6 +358,8 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "quality.leadership", enabled: true },
           { key: "consolidation.foundation", enabled: true },
           { key: "consolidation.governance", enabled: true },
+          { key: "billing.help_guides", enabled: true },
+          { key: "billing.support_questions", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };
