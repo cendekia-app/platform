@@ -1658,6 +1658,8 @@ components:
           type: string
         signupId:
           description: Required with a nonzero version to edit the request read.
+          format: uuid
+          maxLength: 36
           type: string
         units:
           items:
