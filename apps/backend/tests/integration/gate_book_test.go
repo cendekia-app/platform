@@ -185,7 +185,7 @@ func (w *gateSchool) startGateWorker() {
 	if err := worker.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = worker.Stop(context.WithoutCancel(t.Context())) })
+	t.Cleanup(func() { _, worker = worker.Stop(context.WithoutCancel(t.Context())), nil })
 }
 func (w *gateSchool) untilGateCleared(names string) {
 	t := w.t
