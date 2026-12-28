@@ -1,4 +1,4 @@
-import type { Correction } from "@cendekia/api-client/attendance";
+import type { Correction, Pupil } from "@cendekia/api-client/attendance";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Select } from "@cendekia/ui/components/select";
@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { errorMessage } from "~/api/errors";
 
 import type { useRegister } from "../hooks/use-register";
-import { choiceLabel, choices, type Choice } from "../model/marks";
+import { choiceLabel, choices, tally } from "../model/marks";
 
 const reasons: { value: Correction["reason"]; label: () => string }[] = [
   { value: "entry_error", label: m.presence_reason_entry_error },
@@ -15,77 +15,84 @@ const reasons: { value: Correction["reason"]; label: () => string }[] = [
   { value: "reviewed_evidence", label: m.presence_reason_reviewed_evidence },
 ];
 
-/** The totals to check before sending, and the one action; it stays in reach while the class scrolls. */
+/** The totals of the class in one line and the one action; always in reach. */
 export function RegisterBar({
   register,
-  counts,
+  pupils,
   open,
   correction,
   onSubmit,
 }: {
   register: ReturnType<typeof useRegister>;
-  counts: Record<Choice, number>;
+  pupils: readonly Pupil[];
   open: number;
   correction: boolean;
   onSubmit: () => void;
 }) {
-  const { sending, unanswered, problem } = register;
+  const { sending, unanswered, problem, shown } = register;
+  const counts = tally(pupils, shown);
+  const totals = choices.flatMap((choice) =>
+    counts[choice] ? [`${counts[choice]} ${choiceLabel[choice]().toLocaleLowerCase("id")}`] : [],
+  );
+  const absent = counts.sakit + counts.izin + counts.alpa;
   return (
-    <div className="sticky bottom-0 z-20 flex flex-col gap-3 rounded-xl bg-card px-4 pt-3 pb-safe shadow-overlay sm:px-5">
+    <div
+      data-register-bar
+      className="sticky bottom-0 z-20 flex flex-col gap-2 rounded-xl bg-card px-3 pt-3 pb-safe shadow-overlay sm:px-5"
+    >
       <Message register={register} open={open} />
-      <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-center">
-        <dl aria-live="polite" className="grid flex-1 grid-cols-6 gap-2 @3xl:flex @3xl:gap-6">
-          {choices.map((choice) => (
-            <Figure key={choice} label={choiceLabel[choice]()} value={counts[choice]} />
-          ))}
-          <Figure label={m.presence_open_short()} value={open} warn={open > 0} />
-        </dl>
-        {correction && (
-          <Select
-            aria-label={m.presence_reason()}
-            className="@3xl:w-52"
-            placeholder={m.presence_reason_pick()}
-            invalid={problem === "reason"}
-            value={register.reason ?? ""}
-            disabled={register.locked}
-            options={reasons.map(({ value, label }) => ({ value, label: label() }))}
-            onValueChange={(value) => register.pickReason(value as Correction["reason"])}
-          />
-        )}
-        <div className="flex gap-2 *:flex-1 @3xl:*:flex-none">
+      <div className="flex flex-col gap-x-6 gap-y-2 @4xl:flex-row @4xl:items-center">
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground tabular">
+          {counts.hadir < pupils.length && totals.join(", ")}
+        </p>
+        <div className="flex flex-col gap-2 @4xl:flex-row @4xl:justify-end">
           {correction && (
-            <Button onClick={register.cancel} disabled={register.locked}>
-              {m.presence_cancel()}
-            </Button>
+            <Select
+              aria-label={m.presence_reason()}
+              className="@4xl:w-52"
+              placeholder={m.presence_reason_pick()}
+              invalid={problem === "reason"}
+              value={register.reason ?? ""}
+              disabled={register.locked}
+              options={reasons.map(({ value, label }) => ({ value, label: label() }))}
+              onValueChange={(value) => register.pickReason(value as Correction["reason"])}
+            />
           )}
-          <Button
-            variant="primary"
-            aria-disabled={sending}
-            onClick={unanswered ? register.resend : onSubmit}
-          >
-            {actionLabel(sending, unanswered, correction)}
-          </Button>
+          <div className="flex items-center gap-2 *:min-h-11 *:flex-1 @4xl:*:flex-none">
+            {correction ? (
+              <Button onClick={register.cancel} disabled={register.locked}>
+                {m.presence_cancel()}
+              </Button>
+            ) : (
+              register.changed && (
+                <Button onClick={register.reset} disabled={register.locked}>
+                  {pupils.some(({ leave }) => leave) ? m.presence_rest_present() : m.presence_all()}
+                </Button>
+              )
+            )}
+            <Button
+              variant="primary"
+              loading={sending}
+              onClick={unanswered ? register.resend : onSubmit}
+            >
+              {actionLabel(register, correction, absent)}
+            </Button>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-function actionLabel(sending: boolean, unanswered: boolean, correction: boolean) {
+function actionLabel(
+  { sending, unanswered }: ReturnType<typeof useRegister>,
+  correction: boolean,
+  absent: number,
+) {
   if (sending) return m.presence_sending();
   if (unanswered) return m.presence_resend();
-  return correction ? m.presence_save() : m.presence_send();
-}
-
-function Figure({ label, value, warn }: { label: string; value: number; warn?: boolean }) {
-  return (
-    <div className="flex min-w-0 flex-col-reverse">
-      <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-      <dd className={warn ? "font-semibold text-warning-ink tabular" : "font-semibold tabular"}>
-        {value}
-      </dd>
-    </div>
-  );
+  if (correction) return m.presence_save();
+  return absent ? m.presence_send_absent({ count: absent }) : m.presence_send_all();
 }
 
 /** What stands between the person and a recorded class, in one line. */

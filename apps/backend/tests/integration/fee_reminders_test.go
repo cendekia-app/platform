@@ -22,6 +22,7 @@ import (
 
 // The real access service names the treasurers to the system, which knows only the unit it sweeps (0019 FR-017).
 func TestFeeRemindersFindTheTreasurers(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	pg.Migrate(t, d.OwnerURL, modules.All)
 	foundation, institution, unit := value.NewID(), value.NewID(), value.NewID()

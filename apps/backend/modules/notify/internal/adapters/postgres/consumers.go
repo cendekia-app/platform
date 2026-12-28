@@ -62,6 +62,7 @@ var routes = map[string]route{
 	"privacy.request_due_soon":             {a.WorkStatus, "privacy.request.read", "principal-operator", "Permintaan data mendekati batas waktu", "/tasks"},
 	"setting.policy_change_proposed":       {a.WorkStatus, "setting.policy.approve", "principal", "Perubahan kebijakan diajukan", "/approvals"},
 	"setting.policy_changed":               {a.WorkStatus, "setting.policy.read", "requester", "Kebijakan berubah", "/tasks"},
+	"billing.support_answered":             {a.WorkStatus, "billing.support_question.read", "requester", "Cendekia menjawab pertanyaan Anda", "/help/questions/"},
 	"auth.account_deactivated":             {}, "audit.chain_broken": {}, "notify.email_queued": {},
 }
 
@@ -75,6 +76,7 @@ type refs struct {
 	Class     value.ID `json:"classGroupId"`
 	Delivery  value.ID `json:"delivery_id"`
 	Bills     int32    `json:"invoice_count"`
+	Question  value.ID `json:"questionId"`
 }
 
 func (c Consumers) Subscribe(bus event.Bus) error {
@@ -195,7 +197,7 @@ func (c Consumers) route(ctx context.Context, tx pgx.Tx, e event.Event, r refs, 
 		if r.Bills > 0 {
 			p["statusLabel"] = strconv.Itoa(int(r.Bills)) + " " + rule.label
 		}
-		p["link"] = rule.path
+		p["link"] = rule.link(r)
 	}
 	for group := range slices.Chunk(recipients, 50) {
 		if err = c.Store.Enqueue(ctx, tx, a.Message{To: group, Template: rule.template, SourceKey: e.ID.String(), Params: p}); err != nil {
@@ -235,6 +237,14 @@ func (c Consumers) filter(ctx context.Context, rule route, r refs, staff value.I
 		}
 	}
 	return result, nil
+}
+
+// link is the page of the notice; a page of questions opens the one the event is about.
+func (r route) link(about refs) string {
+	if about.Question == (value.ID{}) {
+		return r.path
+	}
+	return r.path + about.Question.String()
 }
 
 func (r route) excludesMaker() bool {

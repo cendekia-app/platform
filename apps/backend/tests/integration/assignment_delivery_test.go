@@ -28,6 +28,7 @@ func scoredWork(t *testing.T) (w reportWorld, one string, patch func(version, it
 
 // A concurrent correction is still uncommitted when the sender opens the assignment.
 func TestAssignmentSendAtLockedVersion(t *testing.T) {
+	t.Parallel()
 	w, one, _ := scoredWork(t)
 	w.refused(sendWhileChanging(t, w, `UPDATE learning.assignment SET version=version+1`, one+"/send", sendWork), 412, "version-conflict")
 	if n := w.count(`SELECT count(*) FROM grading.assessment`); n != 0 {
@@ -37,6 +38,7 @@ func TestAssignmentSendAtLockedVersion(t *testing.T) {
 
 // A missing score is different from a zero.
 func TestAssignmentResendAfterExcuse(t *testing.T) {
+	t.Parallel()
 	w, one, patch := scoredWork(t)
 	w.must(w.call(w.maths, "POST", one+"/send", sendWork, "If-Match", `"2"`), 200)
 	if code := patch(`"3"`, fmt.Sprintf(`{"studentId":"%s","state":"excused"}`, w.students["a1"])); code != 200 {
@@ -51,6 +53,7 @@ func TestAssignmentResendAfterExcuse(t *testing.T) {
 
 // Clearing every record does not bring the discard action back.
 func TestAssignmentStaysAfterClearing(t *testing.T) {
+	t.Parallel()
 	w, one, patch := scoredWork(t)
 	if code := patch(`"2"`, fmt.Sprintf(`{"studentId":"%s"},{"studentId":"%s"},{"studentId":"%s"}`, w.students["a1"], w.students["a2"], w.students["desk"])); code != 200 {
 		t.Fatalf("clearing returned %d", code)

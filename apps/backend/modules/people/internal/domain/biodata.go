@@ -117,10 +117,19 @@ func FindBiodataPart(key string) (form.Part, bool) {
 
 // CleanBiodata checks answers against the part and returns them as they are kept. An error names the field and never the answer.
 func CleanBiodata(p form.Part, answers map[string]string) (map[string]string, error) {
+	return clean(p, answers, "body.answers")
+}
+
+// CleanCustom does the same for the fields a unit added to its records (0010/FR-013).
+func CleanCustom(p form.Part, answers map[string]string) (map[string]string, error) {
+	return clean(p, answers, "body.customFields")
+}
+
+func clean(p form.Part, answers map[string]string, at string) (map[string]string, error) {
 	out, wrong := p.Clean(answers)
 	var problems fields
 	for _, w := range wrong {
-		location := "body.answers"
+		location := at
 		if w.Field != "" {
 			location += "." + w.Field
 		}

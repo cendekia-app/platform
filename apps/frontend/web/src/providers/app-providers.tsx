@@ -43,6 +43,10 @@ const SignUpPage = lazy(async () => {
   return { default: page };
 });
 
+const KioskPage = lazy(async () => ({
+  default: (await import("~/features/attendance")).KioskPage,
+}));
+
 const entries = new Set([
   "/sign-in",
   "/mfa",
@@ -68,14 +72,19 @@ export function Providers({
   children: ReactNode;
 }) {
   const admission = familyAdmission(window.location.pathname);
-  const key = env.VITE_API_MOCK || admission ? undefined : env.VITE_CLERK_PUBLISHABLE_KEY;
+  const kiosk = window.location.pathname === "/kiosk";
+  const key = env.VITE_API_MOCK || admission || kiosk ? undefined : env.VITE_CLERK_PUBLISHABLE_KEY;
   const invited = invitedTo(window.location.pathname);
   const content = (
     <QueryClientProvider client={queryClient}>
       <LazyMotion features={loadMotion} strict>
         <MotionConfig reducedMotion="user">
           <RepositoriesProvider repositories={repositories}>
-            {key ? (
+            {kiosk ? (
+              <Suspense>
+                <KioskPage />
+              </Suspense>
+            ) : key ? (
               <Session
                 portalInvitation={(entry) =>
                   invited && <InvitationPage who={invited} token={invitation?.token} {...entry} />

@@ -12,6 +12,7 @@ function StaffRoute() {
     list: useReadPermission("people.staff.list"),
     read: useReadPermission("people.staff.read"),
     create: useCanAct(path, "people.staff.create"),
+    edit: useCanAct(path, "people.staff.update"),
     match: useCanAct(path, "people.staff.match"),
     assign: useCanAct(path, "people.staff_assignment.create"),
     change: useCanAct(path, "people.staff_assignment.update"),

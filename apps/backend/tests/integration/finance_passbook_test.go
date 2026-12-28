@@ -8,6 +8,7 @@ import (
 )
 
 func TestPassbookByRole(t *testing.T) {
+	t.Parallel()
 	w := newSavingsWorld(t)
 	path := "/finance/savings/accounts/" + w.accounts["a1"].String() + "/passbook?from=2027-01-01&to=2027-12-31"
 	for _, role := range []string{"treasurer", "homeroom_a"} {

@@ -35,6 +35,9 @@ type Field struct {
 	Label, LabelEN string
 	Choices        []Choice
 	Min, Max       int
+	// Hint explains the question below it. Required refuses a part without an answer. Only questions a school wrote itself use them.
+	Hint     string
+	Required bool
 }
 
 // Part is a group of questions answered and kept together. A sensitive part has permissions of its own.
@@ -96,11 +99,13 @@ func (p Part) Clean(answers map[string]string) (map[string]string, []Problem) {
 	known := 0
 	for _, f := range p.Fields {
 		raw, asked := answers[f.Key]
-		if !asked {
-			continue
+		if asked {
+			known++
 		}
-		known++
 		clean, message := f.clean(raw)
+		if clean == "" && message == "" && f.Required {
+			message = "Wajib diisi"
+		}
 		if message != "" {
 			problems = append(problems, Problem{f.Key, message})
 		} else if clean != "" {

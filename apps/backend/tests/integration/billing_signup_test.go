@@ -160,6 +160,7 @@ func wantSignup(t *testing.T, what string, code int, problem string, wantCode in
 
 // TestSignupPricesArePublic covers 0052 AC-001.
 func TestSignupPricesArePublic(t *testing.T) {
+	t.Parallel()
 	f := newSignupFixture(t)
 	code, problem, view := f.call(t.Context(), "", "GET", "/signup/plans", 0, "")
 	wantSignup(t, "prices", code, problem, 200, "")
@@ -177,6 +178,7 @@ func TestSignupPricesArePublic(t *testing.T) {
 }
 
 func TestSignupClosed(t *testing.T) {
+	t.Parallel()
 	f := newSignupFixture(t)
 	f.exec(t, `DELETE FROM flag.feature_flags WHERE key='billing.self_serve_signup'`)
 	code, problem, _ := f.call(t.Context(), "", "GET", "/signup/plans", 0, "")
@@ -187,6 +189,7 @@ func TestSignupClosed(t *testing.T) {
 
 // A madrasah diniyah, a learning centre and a course provider may ask as any school. An office teaches nobody (FR-003).
 func TestSignupTakesEveryKindOfSchool(t *testing.T) {
+	t.Parallel()
 	f := newSignupFixture(t)
 	levels := []string{"mdt_ula", "mdt_wustha", "mdt_ulya", "pkbm", "lkp"}
 	units := make([]string, 0, len(levels))
@@ -206,13 +209,14 @@ func TestSignupTakesEveryKindOfSchool(t *testing.T) {
 
 // TestSignupBelongsToItsSender covers 0052 AC-003 and AC-006.
 func TestSignupBelongsToItsSender(t *testing.T) {
+	t.Parallel()
 	f := newSignupFixture(t)
 	first := f.send(t, signupFirst, signupForm("Yayasan Uji", "terbit", 0))
-	again := f.send(t, signupFirst, signupForm("Yayasan Baru", "terbit", first.Version))
+	again := f.send(t, signupFirst, signupEdit(first, "Yayasan Baru"))
 	if again.ID != first.ID || again.FoundationName != "Yayasan Baru" || again.Version != 2 || len(again.Units) != 1 {
 		t.Fatalf("a changed request: %+v", again)
 	}
-	code, problem, _ := f.call(t.Context(), signupFirst, "PUT", "/signup", 0, signupForm("Yayasan Usang", "terbit", first.Version))
+	code, problem, _ := f.call(t.Context(), signupFirst, "PUT", "/signup", 0, signupEdit(first, "Yayasan Usang"))
 	wantSignup(t, "a stale tab", code, problem, 409, "signup-decided")
 	code, problem, _ = f.call(t.Context(), signupSecond, "GET", "/signup", 0, "")
 	wantSignup(t, "somebody else", code, problem, 404, "not-found")
@@ -259,6 +263,7 @@ func TestSignupBelongsToItsSender(t *testing.T) {
 
 // TestSignupDecisions covers the queue order (FR-005), 0052 AC-005 and the audit trail (FR-009).
 func TestSignupDecisions(t *testing.T) {
+	t.Parallel()
 	f := newSignupFixture(t)
 	foundation := value.NewID()
 	seedOrgUnits(t, f.owner, foundation, value.NewID())
@@ -309,6 +314,7 @@ func TestSignupDecisions(t *testing.T) {
 
 // TestSignupChangeMeetsDecision covers 0052 AC-004: a change and a decision never both count.
 func TestSignupChangeMeetsDecision(t *testing.T) {
+	t.Parallel()
 	f := newSignupFixture(t)
 	foundation := value.NewID()
 	seedOrgUnits(t, f.owner, foundation, value.NewID())
@@ -318,7 +324,7 @@ func TestSignupChangeMeetsDecision(t *testing.T) {
 		var changed, decided int
 		var wg sync.WaitGroup
 		wg.Go(func() {
-			changed, _, _ = f.call(t.Context(), who, "PUT", "/signup", 0, signupForm("Yayasan Akhir", "terbit", 1))
+			changed, _, _ = f.call(t.Context(), who, "PUT", "/signup", 0, signupEdit(sent, "Yayasan Akhir"))
 		})
 		wg.Go(func() {
 			decided, _, _ = f.call(t.Context(), "console", "POST", "/console/signups/"+sent.ID+"/accept", 1, `{"foundationId":"`+foundation.String()+`"}`)
@@ -332,5 +338,25 @@ func TestSignupChangeMeetsDecision(t *testing.T) {
 		if (changed == 200) == (decided == 200) || now.FoundationName != wantName || now.State != wantState || len(now.Units) != 1 {
 			t.Fatalf("change %d, decision %d, request %+v", changed, decided, now)
 		}
+	}
+}
+
+func signupEdit(view signupView, name string) string {
+	return `{"signupId":"` + view.ID + `",` + signupForm(name, "terbit", view.Version)[1:]
+}
+
+func TestSignupEditNamesTheRequestRead(t *testing.T) {
+	t.Parallel()
+	f := newSignupFixture(t)
+	first := f.send(t, signupFirst, signupForm("Yayasan Awal", "terbit", 0))
+	code, problem, _ := f.call(t.Context(), signupFirst, "POST", "/signup/cancel", 0, "")
+	wantSignup(t, "cancel", code, problem, 200, "")
+	second := f.send(t, signupFirst, signupForm("Yayasan Baru", "terbit", 0))
+	code, problem, _ = f.call(t.Context(), signupFirst, "PUT", "/signup", 0, signupEdit(first, "Yayasan Lama"))
+	wantSignup(t, "old draft", code, problem, 409, "signup-decided")
+	code, problem, got := f.call(t.Context(), signupFirst, "GET", "/signup", 0, "")
+	wantSignup(t, "replacement", code, problem, 200, "")
+	if got.ID != second.ID || got.Version != second.Version || got.FoundationName != second.FoundationName {
+		t.Fatal("stale edit changed the replacement request")
 	}
 }

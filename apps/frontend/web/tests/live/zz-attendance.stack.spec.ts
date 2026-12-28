@@ -1,5 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
+import { expectMark, mark } from "../attendance-mark";
+import { gallery } from "./family";
 import { asRole, school } from "./stack";
 
 const shot = async (page: Page, width: number, name: string) => {
@@ -56,11 +58,18 @@ test("the daily register runs from an unconfirmed calendar to the principal's mo
   await expect(main.getByRole("heading", { name: "Rombel 4A" })).toBeVisible();
   const row = (page: Page, i: number) =>
     page.getByRole("main").getByRole("listitem").filter({ hasText: pupils[i]!.name });
-  await row(teacher, 0).getByText("Sakit").click();
-  await row(teacher, 1).getByText("Telat").click();
-  await main.getByRole("button", { name: "Tandai sisanya hadir" }).click();
+  await shot(teacher, 360, "3c-daftar");
+  await mark(row(teacher, 0), "Sakit");
+  await mark(row(teacher, 1), "Telat");
+  await expectMark(row(teacher, 2), "Hadir");
+  const send = main.getByRole("button", { name: "Kirim, 1 tidak hadir" });
+  await expect(send).toBeInViewport();
+  await main.getByRole("button", { name: "Hadir semua" }).click();
+  await expectMark(row(teacher, 0), "Hadir");
+  await mark(row(teacher, 0), "Sakit");
+  await mark(row(teacher, 1), "Telat");
   await shot(teacher, 360, "4-terisi");
-  await main.getByRole("button", { name: "Kirim presensi" }).click();
+  await send.click();
   await expect(main.getByText(/^Terkirim /)).toBeVisible();
   await teacher.goto(`/tasks?unit=${unit}`);
   await expect(main.getByText("Tidak ada yang menunggu Anda")).toBeVisible();
@@ -77,10 +86,11 @@ test("the daily register runs from an unconfirmed calendar to the principal's mo
   desk.setDefaultTimeout(15_000);
   await desk.goto(`/attendance/students?unit=${unit}`);
   await desk.getByRole("button", { name: "Koreksi" }).click();
-  await row(desk, 0).getByText("Izin").click();
+  await mark(row(desk, 0), "Izin");
   await desk.getByRole("combobox", { name: "Alasan koreksi" }).click();
   await desk.getByRole("option", { name: "Kabar dari wali" }).click();
   await shot(desk, 1280, "5-koreksi");
+  await gallery(desk, 1280, "koreksi-presensi");
   await desk.getByRole("button", { name: "Simpan koreksi" }).click();
   await expect(desk.getByText(/^Dikoreksi /)).toBeVisible();
   // Another class stays closed to this teacher, whatever the address says.
@@ -91,7 +101,7 @@ test("the daily register runs from an unconfirmed calendar to the principal's mo
   expect(other.status()).toBe(404);
   await desk.context().close();
 
-  for (const width of [360, 1280]) {
+  async function checkPrincipal(width: number) {
     const page = await asRole(browser, "principal", { width });
     page.setDefaultTimeout(15_000);
     await page.goto(`/attendance/students?unit=${unit}`);
@@ -107,6 +117,8 @@ test("the daily register runs from an unconfirmed calendar to the principal's mo
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.context().close();
   }
+  await checkPrincipal(360);
+  await checkPrincipal(1280);
 });
 
 /** Today at the school, which is hours ahead of a server clock on UTC. */

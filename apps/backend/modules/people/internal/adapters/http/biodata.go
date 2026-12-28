@@ -27,8 +27,8 @@ type BiodataField struct {
 	Label   string          `json:"label" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Indonesian text."`
 	LabelEN string          `json:"labelEn" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"English text."`
 	Choices []BiodataChoice `json:"choices" maxItems:"40" nullable:"false" doc:"Answers to pick. Empty for other kinds."`
-	Min     int32           `json:"min" format:"int32" minimum:"0" maximum:"100000" doc:"Lowest number, or fewest digits."`
-	Max     int32           `json:"max" format:"int32" minimum:"0" maximum:"100000" doc:"Highest number, or the longest text or digits. 0 where it does not apply."`
+	Min     int32           `json:"min" format:"int32" minimum:"0" maximum:"999999999" doc:"Lowest number, or fewest digits."`
+	Max     int32           `json:"max" format:"int32" minimum:"0" maximum:"999999999" doc:"Highest number, or the longest text or digits. 0 where it does not apply."`
 }
 
 // BiodataAnswer is what was filled in for one field.

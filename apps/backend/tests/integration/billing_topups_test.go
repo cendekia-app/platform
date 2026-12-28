@@ -178,6 +178,7 @@ func (f *topUpFixture) outboxEvents(t *testing.T, name string) []outboxRow {
 // AC-001, AC-002, AC-004, AC-011: tenant top-up request lifecycle, pending limit,
 // RLS isolation across foundations & sibling units, console verification, outbox, and audit.
 func TestBillingTopUpLifecycleAndIsolation(t *testing.T) {
+	t.Parallel()
 	f := newTopUpFixture(t)
 	fA := value.NewID()
 	fB := value.NewID()
@@ -322,6 +323,7 @@ func TestBillingTopUpLifecycleAndIsolation(t *testing.T) {
 
 // AC-008: concurrent verification race + reused bank reference across paths & foundations.
 func TestBillingConcurrentVerifyAndReusedBankRef(t *testing.T) {
+	t.Parallel()
 	f := newTopUpFixture(t)
 	fA := value.NewID()
 	fB := value.NewID()
@@ -388,6 +390,7 @@ func TestBillingConcurrentVerifyAndReusedBankRef(t *testing.T) {
 
 // AC-010: billing.credit_low fires once per crossing and resets after top-up lifts available >= threshold.
 func TestBillingCreditLowOncePerCrossing(t *testing.T) {
+	t.Parallel()
 	f := newTopUpFixture(t)
 	foundationID := value.NewID()
 	unitID := f.registerUnit(foundationID)
@@ -496,6 +499,7 @@ func (staticResolver) ResolveFoundation(context.Context, string, value.ID) (tena
 }
 
 func TestBillingVerifyAgainstCancellation(t *testing.T) {
+	t.Parallel()
 	f := newTopUpFixture(t)
 	foundation := value.NewID()
 	unit := f.registerUnit(foundation)
@@ -530,6 +534,7 @@ func TestBillingVerifyAgainstCancellation(t *testing.T) {
 // TestBillingCreditWritesReplay covers a lost response: the same key returns the first result and never writes again,
 // even when both attempts arrive together.
 func TestBillingCreditWritesReplay(t *testing.T) {
+	t.Parallel()
 	f := newTopUpFixture(t)
 	foundation := value.NewID()
 	unit := f.registerUnit(foundation)

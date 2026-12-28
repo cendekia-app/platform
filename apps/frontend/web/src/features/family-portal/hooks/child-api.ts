@@ -59,6 +59,7 @@ import {
   withdrawChildCollector,
 } from "@cendekia/api-client/preschool";
 import { getChildTahfizh } from "@cendekia/api-client/tahfizh";
+import { childRides } from "@cendekia/api-client/transport";
 import {
   getChildVocational,
   type InternshipEntryForm,
@@ -250,6 +251,18 @@ export const childPocketQuery = (child: string) =>
 
 export const setPocketLimit = (child: string, limit: PocketLimitForm) =>
   setChildLimit(limit, about(child));
+
+export const ridesQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "rides"),
+    gcTime: 0,
+    queryFn: () =>
+      orAbsent(async () => {
+        const response = await childRides(about(child));
+        if (response.status !== 200) throw new Error("childRides");
+        return response.data;
+      }),
+  });
 
 export const childCoopQuery = (child: string) =>
   queryOptions({

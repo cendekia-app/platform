@@ -74,6 +74,14 @@ for (const { width, group, hour } of [
     await expect(teacher.main.getByText(`Pecahan di ${group}`)).toBeVisible();
     await shot(teacher.page, "4-jurnal");
 
+    // Her home page lists the lessons of today and no longer asks for this journal.
+    await teacher.page.goto(`/?unit=${unit}`);
+    const lesson = teacher.main.getByRole("listitem").filter({ hasText: `${group} · Matematika` });
+    await expect(teacher.main.getByText("Mengajar hari ini")).toBeVisible();
+    await expect(lesson.getByText("Terisi", { exact: true })).toBeVisible();
+    await expect(lesson.getByRole("button")).toHaveCount(0);
+    await shot(teacher.page, "4b-beranda");
+
     // The principal sees who has written and reads it, without writing.
     const head = await open("principal", "/curriculum/journal");
     await head.main.getByRole("button", { name: /Tari Guru Mapel/ }).click();

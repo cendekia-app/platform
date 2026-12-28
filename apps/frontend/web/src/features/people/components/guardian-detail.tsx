@@ -12,6 +12,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { CustomFieldsCard } from "~/components/forms/custom-fields-card";
 import { pinLockedText, unitZoneQuery } from "~/lib/pin-lock";
 
 import { editGuardian, guardian } from "../hooks/guardian-api";
@@ -112,6 +113,9 @@ export function GuardianDetail({ unit, id, can, back }: Props) {
                 }}
               />
             </Card>
+          </Block>
+          <Block className="empty:hidden">
+            <CustomFieldsCard unit={unit} entity="guardian" id={id} canEdit={can.edit} />
           </Block>
           {can.portal && (
             <Block>

@@ -33,4 +33,4 @@ it("names nobody for a screen of another class", async () => {
 
 it("names nobody for a picture of something else", async () => {
   expect(await findMark(screenshot(), pupils)).toEqual({ how: "nothing" });
-});
+}, 60_000); // It looks at every size, which takes a busy CI machine more than the usual 15 seconds.

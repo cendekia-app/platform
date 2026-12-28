@@ -9,6 +9,7 @@ import (
 
 // The desk shows the last deposits first, and paging neither repeats nor skips a receipt (spec 0001, listReceipts).
 func TestReceiptsNewestFirst(t *testing.T) {
+	t.Parallel()
 	w := newSavingsWorld(t)
 	for _, amount := range []int{1000, 2000, 3000} {
 		w.must(w.call(w.subjects["homeroom_a"], "POST", "/finance/savings/deposits/collective",

@@ -197,6 +197,7 @@ func (f *invoiceFixture) want(t *testing.T, what string, code int, problem strin
 
 // TestInvoiceCountsPricesAndIssues covers 0051 AC-002, AC-004 and the preview.
 func TestInvoiceCountsPricesAndIssues(t *testing.T) {
+	t.Parallel()
 	f := newInvoiceFixture(t)
 	preview := "/console/agreements/" + f.agreement.String() + "/invoice-preview?fromMonth=2026-11-01&toMonth="
 	code, problem, seen := f.call(t, nil, "GET", preview+"2026-11-01", "", "")
@@ -249,6 +250,7 @@ func TestInvoiceCountsPricesAndIssues(t *testing.T) {
 
 // TestInvoiceMonthIsBilledOnce covers 0051 AC-003.
 func TestInvoiceMonthIsBilledOnce(t *testing.T) {
+	t.Parallel()
 	f := newInvoiceFixture(t)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -269,6 +271,7 @@ func TestInvoiceMonthIsBilledOnce(t *testing.T) {
 
 // TestInvoicePaymentsAndCancelling covers 0051 AC-005 and AC-006.
 func TestInvoicePaymentsAndCancelling(t *testing.T) {
+	t.Parallel()
 	f := newInvoiceFixture(t)
 	_, _, invoice := f.issue(t, "one", "2026-11-01", "2026-12-01", "155000")
 	path := "/console/invoices/" + invoice.ID
@@ -325,6 +328,7 @@ func TestInvoicePaymentsAndCancelling(t *testing.T) {
 
 // TestInvoiceStaysWithTheWholeFoundation covers 0051 AC-007 and FR-010.
 func TestInvoiceStaysWithTheWholeFoundation(t *testing.T) {
+	t.Parallel()
 	f := newInvoiceFixture(t)
 	_, _, invoice := f.issue(t, "one", "2026-11-01", "2026-11-01", "95000")
 	code, problem, _ := f.call(t, &f.first, "GET", "/invoices/"+invoice.ID, "", "")
@@ -358,6 +362,7 @@ func TestInvoiceStaysWithTheWholeFoundation(t *testing.T) {
 
 // TestInvoiceOnboardingFeeIsBilledOnce covers 0051 BR-003: two people bill two months at the same moment.
 func TestInvoiceOnboardingFeeIsBilledOnce(t *testing.T) {
+	t.Parallel()
 	f := newInvoiceFixture(t)
 	tx, err := f.owner.Begin(t.Context())
 	if err != nil {
@@ -385,6 +390,7 @@ func TestInvoiceOnboardingFeeIsBilledOnce(t *testing.T) {
 // TestInvoiceCancelledWhileBilling covers 0051 BR-003: the onboarding fee comes back when its invoice is cancelled, so an
 // invoice priced without the fee is refused.
 func TestInvoiceCancelledWhileBilling(t *testing.T) {
+	t.Parallel()
 	f := newInvoiceFixture(t)
 	_, _, first := f.issue(t, "one", "2026-11-01", "2026-11-01", "95000")
 	tx, err := f.owner.Begin(t.Context())
@@ -414,6 +420,7 @@ func TestInvoiceCancelledWhileBilling(t *testing.T) {
 
 // TestInvoiceKeyOnTwoInvoices covers 0051 BR-004: one key never records two payments, not even at the same moment.
 func TestInvoiceKeyOnTwoInvoices(t *testing.T) {
+	t.Parallel()
 	f := newInvoiceFixture(t)
 	_, _, first := f.issue(t, "one", "2026-11-01", "2026-11-01", "95000")
 	_, _, second := f.issue(t, "two", "2026-12-01", "2026-12-01", "60000")
@@ -443,6 +450,7 @@ func TestInvoiceKeyOnTwoInvoices(t *testing.T) {
 
 // The second school has no active pupils in November or the first of two December coverage periods.
 func TestInvoiceEmptyCoveragePeriods(t *testing.T) {
+	t.Parallel()
 	f := newInvoiceFixture(t)
 	f.exec(t, `UPDATE billing.plan SET unit_floor_month=0`)
 	f.exec(t, `UPDATE entitlement.activation SET ends_on='2026-12-05' WHERE unit_id=$1 AND module='attendance'`, f.second)

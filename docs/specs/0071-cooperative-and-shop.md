@@ -101,7 +101,7 @@ goes to the members by the rules they voted for. The money stays with the cooper
   other income, expenses and the result, and what the cooperative has and owes at the end.
 - FR-018: When an officer prepares the division of last year, coop shall take the parts the meeting decided, in tenths of a
   percent that add up to 100, and work out what each member gets for savings and for purchases.
-- FR-019: When a supervisor or the principal approves it with the day of the meeting, coop shall add each member's part to
+- FR-019: When a supervisor or the principal approves the version read with the day of the meeting, coop shall add each member's part to
   their voluntary saving and the rest to the named funds.
 - FR-020: When an officer uses a fund, coop shall lower it and keep what for.
 
@@ -208,7 +208,7 @@ guardian's side also needs `access.family_portal`.
 | `nothing-to-divide`   | 409    | Tidak ada hasil usaha yang bisa dibagi                      | BR-004                         |
 | `nobody-to-share`     | 422    | Belum ada anggota yang berhak atas salah satu bagian        | A part without a base          |
 | `profit-divided`      | 409    | Hasil usaha tahun ini sudah dibagi                          | FR-019                         |
-| `profit-changed`      | 409    | Hitungannya berubah. Siapkan lagi pembagiannya              | FR-019                         |
+| `profit-changed`      | 409    | Pembagian berubah. Buka lagi dan baca versi terbaru.        | FR-019                         |
 
 The ledger engine gains the account kinds `coop_entry`, `coop_regular` and `coop_voluntary` (what a member saved), `coop_fund`,
 `coop_stock` (an asset) and `coop_result`, which alone may be negative, the holder kind `member`, and the sources `coop.saving`,

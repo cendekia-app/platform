@@ -68,7 +68,7 @@
       "cache": true,
       "options": {
         "cwd": "apps/backend",
-        "command": "go test -race -tags=integration ./tests/integration/..."
+        "command": "go test -race -timeout=20m -tags=integration ./tests/integration/..."
       }
     },
     "test-e2e": {

@@ -24,6 +24,7 @@ type Console struct {
 	Invoices    *application.Invoices
 	Signups     *application.Signups
 	Tickets     application.TicketStore
+	Questions   *application.Questions
 	activations *application.Activations
 	plans       *application.Plans
 	tariffs     *application.Tariffs
@@ -39,6 +40,7 @@ func NewConsole(plans *application.Plans, tariffs *application.Tariffs, topUps *
 func (h *Console) RegisterContracts(c app.Contracts) {
 	h.registerActivations(c)
 	h.registerSupport(c)
+	h.registerQuestions(c)
 	h.registerTenantReads(c)
 	h.registerTenantTopUps(c)
 	h.registerPlansAndTariffs(c)

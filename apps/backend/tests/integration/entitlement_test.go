@@ -25,6 +25,7 @@ import (
 )
 
 func TestUnitEntitlements(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, entitlement.Module)
@@ -106,6 +107,7 @@ SELECT $1,id,$2,'exam',starts_on,ends_on,'operator' FROM agreement`, value.NewID
 }
 
 func TestFinanceEntitlementHTTP(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, modules.All)

@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
@@ -88,8 +89,7 @@ func newNumbering(in numberingIn) (*postgres.Numbering, error) {
 	return store, nil
 }
 
-// Module is the setting module. Policies (ST-09.1, ST-09.3) and number series (ST-09.2) are served; its custom field
-// operations are contract stubs until ST-09.6 lands.
+// Module is the setting module: policies, number series and custom fields.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: []string{"access", "audit"}},
 	fx.Provide(
 		fx.Private,
@@ -101,9 +101,12 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		fx.Annotate(newPolicyStore, fx.As(new(application.PolicyStore))),
 		newPolicies,
 		http.NewPolicies,
+		fx.Annotate(newFieldStore, fx.As(new(application.FieldStore))),
+		func(s application.FieldStore) *application.CustomFields { return &application.CustomFields{Store: s} },
+		http.NewCustomFields,
 	),
 	fx.Provide(fx.Annotate(newService, fx.As(new(Service)))),
-	app.ProvideRoutes(func(h *http.Numbering, p *http.Policies) app.Routes {
+	app.ProvideRoutes(func(h *http.Numbering, p *http.Policies, f *http.CustomFields) app.Routes {
 		return app.Routes{
 			Module: Name, Title: "Cendekia Setting API",
 			Description: "Each unit's own rules as typed policies with effective dates, changed with a second person's " +
@@ -111,7 +114,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 				"number series that never repeat or skip.",
 			Tags: []*huma.Tag{{Name: "setting", Description: "Pengaturan unit"}},
 			Contracts: func(c app.Contracts) {
-				h.RegisterContracts(c)
+				f.Register(c)
+				h.Register(c)
 				p.Register(c)
 			},
 		}
@@ -121,15 +125,15 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 	app.ProvideOutbox(Name),
 )
 
-// service implements Service. Policies and number series are real; the other methods name the story that delivers
-// them.
+// service implements Service.
 type service struct {
 	numbering *postgres.Numbering
 	policies  *application.Policies
+	fields    application.FieldStore
 }
 
-func newService(n *postgres.Numbering, p *application.Policies) *service {
-	return &service{numbering: n, policies: p}
+func newService(n *postgres.Numbering, p *application.Policies, f application.FieldStore) *service {
+	return &service{numbering: n, policies: p, fields: f}
 }
 
 func (s *service) NextNumber(ctx context.Context, tx pgx.Tx, series string, on value.Date) (string, error) {
@@ -140,12 +144,51 @@ func (s *service) NextNumbers(ctx context.Context, tx pgx.Tx, series string, on 
 	return s.numbering.NextNumbers(ctx, tx, series, on, count)
 }
 
-func (s *service) CustomFields(context.Context, string, bool) ([]CustomField, error) {
-	return nil, fmt.Errorf("custom fields: %w (ST-09.6)", ErrNotImplemented)
+func (s *service) CustomForm(ctx context.Context, entity string, archived bool) ([]form.Field, error) {
+	f := application.FieldFilter{Entity: entity, AfterPosition: -1, Limit: maxFields}
+	if !archived {
+		f.Active = new(true)
+	}
+	rows, err := s.fields.List(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]form.Field, len(rows))
+	for i, r := range rows {
+		out[i] = r.Question()
+	}
+	return out, nil
 }
 
-func (s *service) ValidateCustomValues(context.Context, string, map[string]json.RawMessage) (map[string]json.RawMessage, error) {
-	return nil, fmt.Errorf("custom field values: %w (ST-09.6)", ErrNotImplemented)
+// maxFields is far above what a unit collects in years of archiving.
+const maxFields = 2000
+
+type fieldsIn struct {
+	fx.In
+	Pool  *pgxpool.Pool
+	Audit audit.Service `optional:"true"`
+}
+
+func newFieldStore(in fieldsIn) *postgres.CustomFields {
+	if in.Audit == nil {
+		return postgres.NewCustomFields(in.Pool, nil)
+	}
+	return postgres.NewCustomFields(in.Pool, func(ctx context.Context, tx pgx.Tx, permission string, before *domain.CustomField, after domain.CustomField) error {
+		next, err := json.Marshal(after)
+		if err != nil {
+			return fmt.Errorf("encode field: %w", err)
+		}
+		change := audit.Change{Field: "field", New: next}
+		if before != nil {
+			if change.Old, err = json.Marshal(*before); err != nil {
+				return fmt.Errorf("encode field: %w", err)
+			}
+		}
+		if err := in.Audit.Record(ctx, tx, audit.Entry{Action: permission, TargetType: "setting.custom_field", TargetID: after.ID, Note: after.Entity + "." + after.Key, Changes: []audit.Change{change}}); err != nil {
+			return fmt.Errorf("%w: %w", domain.ErrAuditUnavailable, err)
+		}
+		return nil
+	})
 }
 
 type policiesIn struct {

@@ -1,17 +1,17 @@
-import { formatDate } from "@cendekia/i18n";
+import { formatDateTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
-import { DataList, type DataColumn } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { ChatsCircleIcon, PlusIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { errorMessage } from "~/api/errors";
+import { FamilyInboxRow } from "~/components/conversation/family-inbox-row";
 import { ListState } from "~/components/directory/directory-card";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
@@ -19,14 +19,9 @@ import { conversationsApi, keys, type Talk } from "../hooks/conversations-api";
 import { ContactSheet } from "./contact-sheet";
 import { ConversationSheet } from "./conversation-sheet";
 
-const columns: DataColumn[] = [
-  { label: m.conv_guardian(), main: true },
-  { label: m.conv_child(), width: "w-48", hide: "@md" },
-  { label: m.conv_class(), width: "w-24", hide: "@xl" },
-  { label: m.conv_last(), width: "w-32" },
-];
-
 const talkKey = ({ studentId, guardianId }: Talk) => `${studentId} ${guardianId}`;
+
+const icon = <ChatsCircleIcon />;
 
 /** A homeroom teacher's conversations with guardians (0037). */
 export function ConversationsPage({ unit }: { unit: string }) {
@@ -37,55 +32,47 @@ export function ConversationsPage({ unit }: { unit: string }) {
   });
   const [open, setOpen] = useState<Talk | "new">();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const write = (
-    <Button variant="primary" onClick={() => setOpen("new")}>
-      <PlusIcon aria-hidden />
-      {m.conv_write()}
-    </Button>
+  const write = useMemo(
+    () => (
+      <Button variant="primary" onClick={() => setOpen("new")}>
+        <PlusIcon aria-hidden />
+        {m.conv_write()}
+      </Button>
+    ),
+    [],
   );
+  const empty = useMemo(
+    () =>
+      query.data?.items.length === 0 ? (
+        <EmptyState icon={icon} title={m.conv_empty()} description={m.conv_empty_hint()} />
+      ) : undefined,
+    [query.data?.items.length],
+  );
+  const actions = useMemo(() => <span className="contents max-sm:hidden">{write}</span>, [write]);
   return (
     <Page className="wrap-anywhere">
-      <PageHeader
-        title={m.nav_conversations()}
-        actions={<span className="contents max-sm:hidden">{write}</span>}
-      />
+      <PageHeader title={m.nav_conversations()} actions={actions} />
       <Block>
         <Card>
-          <ListState
-            query={query}
-            explain={errorMessage}
-            empty={
-              query.data?.items.length === 0 ? (
-                <EmptyState
-                  icon={<ChatsCircleIcon />}
-                  title={m.conv_empty()}
-                  description={m.conv_empty_hint()}
-                />
-              ) : undefined
-            }
-          >
+          <ListState query={query} explain={errorMessage} empty={empty}>
             {({ items }) => (
-              <DataList
-                columns={columns}
-                rows={items.map((thread) => ({
-                  key: talkKey(thread),
-                  cells: [
-                    <span key="guardian" className="flex min-w-0 flex-col items-start gap-0.5">
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="font-medium">{thread.guardianName}</span>
-                        {thread.new && <Badge tone="info">{m.portal_new()}</Badge>}
-                      </span>
-                      <span className="text-sm font-normal text-muted-foreground @md:hidden">
-                        {thread.studentName}
-                      </span>
-                    </span>,
-                    thread.studentName,
-                    thread.classGroupName,
-                    formatDate(new Date(thread.lastAt), { month: "short", timeZone: zone }),
-                  ],
-                  onClick: () => setOpen(thread),
-                }))}
-              />
+              <ul className="@container divide-y divide-border p-1">
+                {items.map((thread) => (
+                  <FamilyInboxRow
+                    key={talkKey(thread)}
+                    name={thread.guardianName}
+                    detail={m.inbox_pupil_class({
+                      name: thread.studentName,
+                      group: thread.classGroupName,
+                    })}
+                    when={formatDateTime(new Date(thread.lastAt), { timeZone: zone })}
+                    onOpen={() => setOpen(thread)}
+                  >
+                    {thread.new && <Badge tone="info">{m.portal_new()}</Badge>}
+                    {drafts[talkKey(thread)]?.trim() && <Badge>{m.conv_draft()}</Badge>}
+                  </FamilyInboxRow>
+                ))}
+              </ul>
             )}
           </ListState>
         </Card>

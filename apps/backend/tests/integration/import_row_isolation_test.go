@@ -17,6 +17,7 @@ import (
 )
 
 func TestImportRowIsolation(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, importer.Module)
 	ctx := t.Context()

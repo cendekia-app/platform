@@ -60,7 +60,7 @@ func newAPI(t *testing.T, store fakeStore, allow bool) humatest.TestAPI {
 		next(huma.WithContext(ctx, tenancy.WithSubject(ctx.Context(), "admin")))
 	})
 	h := settinghttp.NewNumbering(&application.Numbering{Store: store, Clock: value.FixedClock{T: time.Date(2027, 1, 5, 3, 0, 0, 0, time.UTC)}})
-	h.RegisterContracts(app.Contracts{Unit: api, Global: api, Allow: func(huma.Context, string) bool { return allow }})
+	h.Register(app.Contracts{Unit: api, Global: api, Allow: func(huma.Context, string) bool { return allow }})
 	return api
 }
 

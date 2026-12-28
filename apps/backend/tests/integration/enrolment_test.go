@@ -66,6 +66,7 @@ func (t *rosterTrail) Record(ctx context.Context, tx pgx.Tx, entry audit.Entry) 
 }
 
 func TestEnrolmentLifecycle(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, roster.Module, people.Module, audit.Module)
 	unit, foundation, student := value.NewID(), value.NewID(), value.NewID()

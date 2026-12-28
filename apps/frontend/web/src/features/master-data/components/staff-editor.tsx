@@ -20,6 +20,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { ListState } from "~/components/directory/directory-card";
+import { CustomFieldsCard } from "~/components/forms/custom-fields-card";
 import { positions } from "~/lib/positions";
 import { useRepositories } from "~/providers/repositories";
 
@@ -132,7 +133,7 @@ export function StaffEditor(props: Props) {
         <SheetHeader>
           <SheetTitle>{editorTitle(editor)}</SheetTitle>
         </SheetHeader>
-        <SheetBody>
+        <SheetBody className="flex flex-col gap-6">
           <form
             id="staff-editor"
             method="post"
@@ -165,6 +166,7 @@ export function StaffEditor(props: Props) {
               {save.isError && <Notice tone="danger" title={staffProblem(save.error)} />}
             </fieldset>
           </form>
+          <Added {...props} action={action} />
         </SheetBody>
         <Footer
           action={action}
@@ -176,6 +178,12 @@ export function StaffEditor(props: Props) {
     </Sheet>
   );
 }
+
+/** What the school asks about its staff beyond the standard form. */
+const Added = ({ editor, unit, can, action }: Props & { action: Action | undefined }) =>
+  !action &&
+  editor.kind === "detail" &&
+  can.read && <CustomFieldsCard unit={unit} entity="staff" id={editor.id} canEdit={can.edit} />;
 
 function Footer({
   action,

@@ -656,5 +656,9 @@
   "adm_sheet_signature": "Name and signature of the parent or guardian",
   "adm_sheet_private": "Health, income and document numbers are not printed.",
   "adm_sheet_print": "Print the form",
-  "adm_year": "School year"
+  "adm_year": "School year",
+  "conv_draft": "Draft",
+  "inbox_pupil_class": "{name}, class {group}",
+  "abs_check_hint": "The register still shows an unexplained absence on these dates.",
+  "signup_review_new": "Read the latest request"
 }

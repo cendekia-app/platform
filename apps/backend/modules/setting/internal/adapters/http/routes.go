@@ -1,5 +1,4 @@
-// Package http is setting's HTTP adapter. Custom field operations are contract stubs until ST-09.6; each returns 501
-// behind its permission.
+// Package http is setting's HTTP adapter.
 package http
 
 import (
@@ -83,7 +82,13 @@ type FieldPath struct {
 
 type createFieldInput struct {
 	CreationHeaders
-	Body CustomFieldCreate
+	Body     CustomFieldCreate
+	response huma.Context
+}
+
+func (in *createFieldInput) Resolve(ctx huma.Context) []error {
+	in.response = ctx
+	return nil
 }
 
 type updateFieldInput struct {
@@ -112,13 +117,6 @@ type listIssuedInput struct {
 	Limit  int32  `query:"limit" minimum:"1" maximum:"200" default:"200" doc:"Maximum records per page."`
 	Cursor string `query:"cursor" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" doc:"Opaque token returned by the previous page."`
 	Period string `query:"period" required:"true" maxLength:"7" pattern:"^([0-9]{4}(-[0-9]{2})?|all)$" doc:"The series period, e.g. 2027, 2027-03 or all."`
-}
-
-// RegisterContracts describes the custom field operations without enabling them (ST-09.6) and serves the number
-// series operations (ST-09.2).
-func (h *Numbering) RegisterContracts(c app.Contracts) {
-	registerCustomFields(c)
-	h.registerNumberSeries(c)
 }
 
 // Register serves the policy operations.
@@ -160,26 +158,4 @@ func (h *Policies) Register(c app.Contracts) {
 		OperationID: "withdrawPolicyChange", Method: "POST", Path: "/policy-changes/{changeId}/withdraw",
 		Summary: "Tarik usulan perubahan kebijakan", Description: "The proposer only. Problems: already-decided.", Errors: []int{409},
 	}, h.withdraw)
-}
-
-func registerCustomFields(c app.Contracts) {
-	app.Stub[listFieldsInput, result[CustomFieldList]](c, "unit", "setting.custom_field.read", huma.Operation{
-		OperationID: "listCustomFields", Method: "GET", Path: "/custom-fields",
-		Summary: "Daftar kolom tambahan", Description: "Ordered by position, then ID.",
-	})
-	app.Stub[createFieldInput, result[CustomField]](c, "unit", "setting.custom_field.create", huma.Operation{
-		OperationID: "createCustomField", Method: "POST", Path: "/custom-fields",
-		Summary: "Buat kolom tambahan", Description: "Problems: field-key-taken, field-limit-reached.",
-		DefaultStatus: 201, Errors: []int{409},
-		RequestBody: &huma.RequestBody{Description: "The new field."},
-	})
-	app.Stub[updateFieldInput, result[CustomField]](c, "unit", "setting.custom_field.update", huma.Operation{
-		OperationID: "updateCustomField", Method: "PATCH", Path: "/custom-fields/{fieldId}",
-		Summary: "Ubah kolom tambahan", Description: "Problems: field-change-not-allowed.", Errors: []int{412, 428},
-		RequestBody: &huma.RequestBody{Description: "The changed fields."},
-	})
-	app.Stub[FieldPath, result[CustomField]](c, "unit", "setting.custom_field.update", huma.Operation{
-		OperationID: "archiveCustomField", Method: "POST", Path: "/custom-fields/{fieldId}/archive",
-		Summary: "Arsipkan kolom tambahan", Description: "Stored values stay. Problems: already-archived.", Errors: []int{409},
-	})
 }

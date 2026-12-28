@@ -100,10 +100,11 @@ export const hasNsm = (level: SignupUnitLevel) => levelInfo(level).ministry === 
 export function requestOf(
   draft: Draft,
   contact: { name: string; role: string; phone: string },
-  version?: number,
+  request?: Pick<Signup, "id" | "version">,
 ): SignupRequest {
   return {
-    version,
+    signupId: request?.id,
+    version: request?.version,
     foundationName: draft.foundation.trim(),
     planCode: draft.plan,
     modules: draft.needs,

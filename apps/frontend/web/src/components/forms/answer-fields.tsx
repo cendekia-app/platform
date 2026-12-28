@@ -17,10 +17,13 @@ export function AnswerFields({
   part,
   errors,
   changed,
+  complete,
 }: {
-  part: AnswerPart;
+  part: Pick<AnswerPart, "key" | "fields" | "answers" | "needsAgreement" | "agreed">;
   errors: FormErrors;
   changed: () => void;
+  /** A required question needs its answer now. Without it a form may be saved half filled. */
+  complete?: boolean;
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
@@ -29,10 +32,16 @@ export function AnswerFields({
           key={field.key}
           label={labelOf(field)}
           optional={field.required === false}
+          hint={field.hint}
           error={errors[field.key]}
           className={field.kind === "text" ? "sm:col-span-2" : undefined}
         >
-          {control(field, part.answers.find(({ key }) => key === field.key)?.value, changed)}
+          {control(
+            field,
+            part.answers.find(({ key }) => key === field.key)?.value,
+            changed,
+            complete && field.required,
+          )}
         </Field>
       ))}
       {part.needsAgreement && (
@@ -50,29 +59,37 @@ export function AnswerFields({
   );
 }
 
-function control(field: BiodataField, value: string | undefined, changed: () => void): ReactNode {
+function control(
+  field: BiodataField,
+  value: string | undefined,
+  changed: () => void,
+  required = false,
+): ReactNode {
   const { key: name, kind, min, max } = field;
   switch (kind) {
     case "choice":
       return (
         <Select
           name={name}
-          defaultValue={value ?? noAnswer}
+          required={required}
+          defaultValue={value ?? (required ? undefined : noAnswer)}
+          placeholder={m.bio_no_answer()}
           onValueChange={changed}
           options={[
-            { value: noAnswer, label: m.bio_no_answer() },
+            ...(required ? [] : [{ value: noAnswer, label: m.bio_no_answer() }]),
             ...field.choices.map((choice) => ({ value: choice.key, label: labelOf(choice) })),
           ]}
         />
       );
     case "date":
-      return <DatePicker name={name} defaultValue={value} onChange={changed} />;
+      return <DatePicker name={name} required={required} defaultValue={value} onChange={changed} />;
     case "text":
-      return <Textarea name={name} defaultValue={value} maxLength={max} />;
+      return <Textarea name={name} required={required} defaultValue={value} maxLength={max} />;
     case "number":
       return (
         <Input
           name={name}
+          required={required}
           type="number"
           inputMode="numeric"
           min={min}
@@ -105,6 +122,6 @@ function control(field: BiodataField, value: string | undefined, changed: () => 
         />
       );
     default:
-      return <Input name={name} defaultValue={value} maxLength={max} />;
+      return <Input name={name} required={required} defaultValue={value} maxLength={max} />;
   }
 }

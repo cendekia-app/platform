@@ -6,6 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/academic"
@@ -153,4 +155,23 @@ func (c Classroom) Send(ctx context.Context, tx pgx.Tx, marks Incoming) (int, er
 		return 0, fmt.Errorf("send marks: %w", err)
 	}
 	return taken, nil
+}
+
+// ReportMark omits descriptions and class comparisons. A homeroom teacher
+// may read only cards from their class. The caller checks permission first.
+type ReportMark struct {
+	Day            value.Date
+	Subject, Score string
+}
+
+func ReportMarks(ctx context.Context, tx db.TenantTx, student value.ID, class *value.ID, first, last value.Date) ([]ReportMark, error) {
+	return db.List(ctx, tx, "read issued scores", `WITH cards AS (
+ SELECT DISTINCT ON (semester_id) issued_on,class_group_id,content->'subjects' AS subjects FROM grading.report_card
+ WHERE unit_id=tenancy.current_unit() AND student_id=$1 ORDER BY semester_id,revision DESC
+ )
+ SELECT issued_on,item->>'name',coalesce(nullif(item->>'grade',''),item->>'score')
+ FROM cards CROSS JOIN LATERAL jsonb_array_elements(subjects) item
+ WHERE ($2::uuid IS NULL OR class_group_id=$2) AND issued_on BETWEEN $3 AND $4
+ AND (item->>'score' IS NOT NULL OR coalesce(item->>'grade','')<>'')`,
+		[]any{student, class, first, last}, pgx.RowToStructByPos[ReportMark])
 }

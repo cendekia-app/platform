@@ -12,6 +12,7 @@ import { demoAuditHandlers } from "./demo/audit";
 import { demoCardHandlers } from "./demo/cards";
 import { demoCentralHandlers } from "./demo/central";
 import { demoRosterHandlers } from "./demo/class-groups";
+import { demoCustomFieldHandlers } from "./demo/custom-fields";
 import { demoEnrolments } from "./demo/enrolments";
 import { demoExamHandlers } from "./demo/exams";
 import { demoFeeHandlers } from "./demo/fees";
@@ -57,6 +58,7 @@ export const handlers = [
   ...demoHrHandlers,
   ...demoPayrollHandlers,
   ...demoGuardianHandlers,
+  ...demoCustomFieldHandlers,
   ...demoStudentHandlers,
   ...demoProfileHandlers,
   ...demoRolloverHandlers,

@@ -65,10 +65,6 @@ func TestSettingContracts(t *testing.T) {
 			if w := call(t, closed, "operator", tc.method, tc.path, tc.body, unit, ""); !isProblem(w, http.StatusForbidden) {
 				t.Fatalf("no authorizer: %d %s", w.Code, w.Body)
 			}
-			h := settingRouter(t, func(ctx huma.Context, p string) bool { return p == tc.permission && allow(ctx, p) })
-			if w := call(t, h, "operator", tc.method, tc.path, tc.body, unit, ""); !notImplemented(w) {
-				t.Fatalf("expected 501 problem, got %d %s", w.Code, w.Body)
-			}
 		})
 	}
 }

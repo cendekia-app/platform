@@ -78,6 +78,7 @@ func TestFeeStatementLineIsolation(t *testing.T) {
 }
 
 func TestStatementRolloutAndLapse(t *testing.T) {
+	t.Parallel()
 	const list = "/finance/fee-statement-lines"
 	// Flags cache on the system clock. Use separate schools for the two rollout states.
 	off := newSavingsWorld(t)

@@ -63,6 +63,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		newActivations,
 		newInvoices,
 		newSignups,
+		newQuestions,
 		fx.Annotate(func(pool db.ConsolePool, clock value.Clock, targets org.ConsoleTargets, service audit.Service) application.TicketStore {
 			return &postgres.Tickets{Console: pool, Clock: clock, Org: targets, Audit: service}
 		}, fx.ParamTags(`optional:"true"`, "", `optional:"true"`, `optional:"true"`)),
@@ -71,8 +72,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		fx.Annotate(application.NewCredits, fx.As(new(Credits))),
 		fx.Annotate(newPlansContract, fx.As(new(Plans))),
 	),
-	app.ProvideRoutes(func(h *http.Console, records *application.Activations, tickets application.TicketStore, invoices *application.Invoices, signups *application.Signups) app.Routes {
-		h.Invoices, h.Signups = invoices, signups
+	app.ProvideRoutes(func(h *http.Console, records *application.Activations, tickets application.TicketStore, invoices *application.Invoices, signups *application.Signups, questions *application.Questions) app.Routes {
+		h.Invoices, h.Signups, h.Questions = invoices, signups, questions
 		h.WithActivations(records)
 		h.Tickets = tickets
 		return app.Routes{
@@ -248,6 +249,26 @@ func (m meter) Open(ctx context.Context, unit value.ID) error {
 		return domain.ErrInvoicesOff
 	}
 	return nil
+}
+
+type questionInputs struct {
+	fx.In
+	Pool  *pgxpool.Pool `optional:"true"`
+	Clock value.Clock
+	Audit audit.Service `optional:"true"`
+	Flags *flag.Store   `optional:"true"`
+}
+
+func newQuestions(in questionInputs) *application.Questions {
+	if in.Pool == nil || in.Audit == nil || in.Flags == nil {
+		return nil
+	}
+	return &application.Questions{
+		Store: &postgres.Questions{Pool: in.Pool, Audit: in.Audit}, Clock: in.Clock, Open: func(ctx context.Context) (bool, error) {
+			scope, _ := tenancy.From(ctx)
+			return in.Flags.Enabled(ctx, QuestionsFlag, scope.Unit, false)
+		},
+	}
 }
 
 type signupInputs struct {

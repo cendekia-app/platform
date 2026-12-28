@@ -220,6 +220,7 @@ func TestAuditRecordReadScopes(t *testing.T) {
 
 // AC-039: custody writes retain the status transition, never the free text.
 func TestCustodyAuditFields(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, access.Module, org.Module, audit.Module)
 	svc, pool := auditService(t, d.AppURL)

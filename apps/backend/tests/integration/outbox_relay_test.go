@@ -504,6 +504,7 @@ func TestRelayRedeliveryIsProtectedByOnce(t *testing.T) {
 }
 
 func TestRelayIncomplete(t *testing.T) {
+	t.Parallel()
 	r := newRelayEnv(t, 3)
 	r.relay.Backoff = func(int) time.Duration { return time.Hour }
 	calls := 0

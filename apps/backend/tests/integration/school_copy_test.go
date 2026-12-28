@@ -96,6 +96,7 @@ func newCopyParts(t *testing.T, appURL string) copyParts {
 
 // TestSchoolCopyCarriesEveryTable covers 0050 AC-002.
 func TestSchoolCopyCarriesEveryTable(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, modules.All)
 	carried, names := map[string]bool{}, map[string]bool{}
@@ -142,6 +143,7 @@ func TestSchoolCopyCarriesEveryTable(t *testing.T) {
 // TestSchoolCopyKeepsToOneSchool covers 0050 AC-003 and AC-005: every dataset runs as the application's own
 // login, and the rows of a second school in the same foundation never appear.
 func TestSchoolCopyKeepsToOneSchool(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, modules.All)
 	ours, theirs, foundation := value.NewID(), value.NewID(), value.NewID()

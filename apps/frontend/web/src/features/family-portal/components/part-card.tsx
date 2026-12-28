@@ -41,7 +41,7 @@ export function PartCard<T extends object>({
   );
 }
 
-function PartContent<T extends object>({
+export function PartContent<T extends object>({
   query,
   children,
 }: {
