@@ -63,7 +63,7 @@ export function SearchSelect({
             type="button"
             aria-haspopup="dialog"
             disabled={disabled}
-            aria-label={label}
+            aria-label={label && [label, picked?.label ?? placeholder].join(": ")}
             {...control}
             className="flex h-9 w-full items-center gap-2 rounded-sm bg-card px-3 text-left text-sm shadow-control transition-shadow outline-none hover:shadow-control-hover focus-visible:shadow-focus disabled:cursor-not-allowed disabled:bg-subtle disabled:opacity-60 aria-expanded:shadow-focus aria-invalid:shadow-danger-ring pointer-coarse:h-11"
           >
