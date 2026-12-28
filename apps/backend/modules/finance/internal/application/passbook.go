@@ -58,6 +58,8 @@ func (d *Documents) Passbook(ctx context.Context, id value.ID, from, to value.Da
 
 func movementLabel(m ledger.Movement) string {
 	switch m.Source {
+	case ledger.SourcePocketDeposit, ledger.SourcePocketPayout, ledger.SourcePocketSale, ledger.SourcePocketRefund, ledger.SourceStallPayment, ledger.SourcePocketTransfer:
+		break
 	case ledger.SourceFeeInvoice, ledger.SourceFeePayment, ledger.SourceFeeContribution, ledger.SourceFeeOpeningArrear, ledger.SourceInvoiceReduction, ledger.SourceFeeReallocation, ledger.SourceFeeRefund, ledger.SourceFeeHandover, ledger.SourceFeeDeposit:
 		return "Transaksi biaya sekolah"
 	case ledger.SourceCashTransfer:

@@ -49,6 +49,8 @@ const (
 	KindStaffReceivable Kind = "staff_receivable"
 	// KindPayableRecipient is a liability: owed to a recipient of a deduction (canteen, vendor).
 	KindPayableRecipient Kind = "payable_recipient"
+	// KindPocketMoney is a liability: pocket money the school keeps for one student (0070).
+	KindPocketMoney Kind = "pocket_money"
 )
 
 // Side is an account's normal side.
@@ -64,7 +66,7 @@ const (
 // Valid reports whether k is one of the defined account kinds.
 func (k Kind) Valid() bool {
 	switch k {
-	case KindFeeReceivable, KindFeeIncome, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindContributionIncome, KindOpeningBalance, KindFeeUnallocated, KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient:
+	case KindFeeReceivable, KindFeeIncome, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindContributionIncome, KindOpeningBalance, KindFeeUnallocated, KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient, KindPocketMoney:
 		return true
 	default:
 		return false
@@ -76,7 +78,7 @@ func (k Kind) NormalSide() Side {
 	switch k {
 	case KindFeeReceivable, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindCustodyCash, KindBank, KindStaffReceivable:
 		return Debit
-	case KindFeeIncome, KindOpeningBalance, KindFeeUnallocated, KindContributionIncome, KindStudentSavings, KindSuspense, KindDepositClearing, KindPayableRecipient:
+	case KindFeeIncome, KindOpeningBalance, KindFeeUnallocated, KindContributionIncome, KindStudentSavings, KindSuspense, KindDepositClearing, KindPayableRecipient, KindPocketMoney:
 		return Credit
 	default:
 		return ""
@@ -117,7 +119,7 @@ type AccountSpec struct {
 func (s AccountSpec) Valid() bool {
 	hasID := s.HolderID != (value.ID{})
 	switch s.Kind {
-	case KindFeeReceivable, KindStudentSavings:
+	case KindFeeReceivable, KindStudentSavings, KindPocketMoney:
 		return s.Holder == HolderStudent && hasID
 	case KindFeeCash, KindContributionCash, KindCustodyCash:
 		return (s.Holder == HolderStaff && hasID) || (s.Holder == HolderSafe && !hasID)
@@ -188,6 +190,12 @@ const (
 	SourceDayCloseDifference Source = "finance.day_close_difference"
 	SourceMigration          Source = "finance.migration" // backfill in 0011
 	SourceReversal           Source = "ledger.reversal"   // set by Reverse only
+	SourcePocketDeposit      Source = "canteen.deposit"   // 0070
+	SourcePocketPayout       Source = "canteen.payout"
+	SourcePocketSale         Source = "canteen.sale"
+	SourcePocketRefund       Source = "canteen.refund"
+	SourceStallPayment       Source = "canteen.stall_payment"
+	SourcePocketTransfer     Source = "canteen.transfer"
 )
 
 // Journal is one balanced business transaction. Journals are never updated or

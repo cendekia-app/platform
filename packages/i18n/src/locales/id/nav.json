@@ -186,7 +186,6 @@
   "nav_organisation": "Organisasi",
   "nav_organisation_chart": "Struktur Organisasi",
   "nav_orientation": "MPLS",
-  "nav_outlets": "Gerai",
   "nav_partnership": "Kerja Sama",
   "nav_partnerships": "Kemitraan",
   "nav_passbook": "Buku Tabungan",
@@ -228,7 +227,6 @@
   "nav_rooms": "Ruang",
   "nav_rules": "Aturan",
   "nav_safe_school": "Sekolah Aman",
-  "nav_sales": "Penjualan",
   "nav_schedule": "Jadwal",
   "nav_school_budget_plan": "RKAS",
   "nav_school_business": "Usaha Sekolah",
@@ -246,7 +244,6 @@
   "nav_setup": "Atur",
   "nav_snbp_data": "Data SNBP",
   "nav_social_media": "Media Sosial",
-  "nav_spending_limits": "Batas Jajan",
   "nav_cards": "Kartu",
   "nav_staff": "Pegawai",
   "nav_staff_meetings": "Rapat Dinas",
@@ -306,5 +303,9 @@
   "nav_vocational_partners": "Mitra",
   "nav_vocational_tests": "Uji Kompetensi",
   "nav_unit_transfers": "Transfer Lembaga",
-  "nav_pay_setup": "Pengaturan Gaji"
+  "nav_pay_setup": "Pengaturan Gaji",
+  "nav_pocket": "Uang Saku",
+  "nav_till": "Kasir",
+  "nav_stalls": "Stan",
+  "nav_pocket_report": "Laporan Uang Saku"
 }

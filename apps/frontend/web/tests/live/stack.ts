@@ -24,6 +24,8 @@ export interface School {
   inclusive: string;
   /** A PKBM of its own foundation, with the classes Kelas 7 and Kelas 8 and no programme. */
   course: string;
+  /** An MTs of its own foundation, with the classes VII Khadijah and VIII Aisyah. It keeps pocket money and has no stall. */
+  canteen: string;
   /** An SMK of its own foundation, with the classes XI Otomotif and XII Otomotif and no partner. */
   vocational: string;
   /** An SMP with a foreign curriculum, of its own foundation, with the classes Year 8 Maple and Year 9 Cedar. */
@@ -91,6 +93,13 @@ export type Role =
   | "lkp_second_guardian"
   | "lkp_student"
   | "lkp_second_student"
+  | "ktn_operator"
+  | "ktn_keeper"
+  | "ktn_cashier"
+  | "ktn_treasurer"
+  | "ktn_principal"
+  | "ktn_guardian"
+  | "ktn_second_guardian"
   | "smk_operator"
   | "smk_teacher"
   | "smk_colleague"

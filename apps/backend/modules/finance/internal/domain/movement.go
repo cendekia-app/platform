@@ -23,6 +23,8 @@ func MovementKind(source ledger.Source) (kind, channel string, err error) {
 	case ledger.SourceDepositCredit:
 		// A counted handover credits the student; the passbook shows it as the deposit.
 		return "deposit", "", nil
+	case ledger.SourcePocketDeposit, ledger.SourcePocketPayout, ledger.SourcePocketSale, ledger.SourcePocketRefund, ledger.SourceStallPayment, ledger.SourcePocketTransfer:
+		return "", "", fmt.Errorf("unsupported savings movement %q", source)
 	case ledger.SourceFeeInvoice, ledger.SourceFeePayment, ledger.SourceFeeContribution, ledger.SourceFeeOpeningArrear, ledger.SourceInvoiceReduction, ledger.SourceFeeReallocation, ledger.SourceFeeRefund, ledger.SourceFeeHandover, ledger.SourceFeeDeposit, ledger.SourceHandover, ledger.SourceHandoverCorrection, ledger.SourceCashTransfer, ledger.SourceShortageSettlement, ledger.SourceDayCloseDifference:
 		// Cash custody moves never touch a student's savings.
 		return "", "", fmt.Errorf("unsupported savings movement %q", source)

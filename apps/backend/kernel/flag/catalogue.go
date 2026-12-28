@@ -71,6 +71,8 @@ func DefaultDefinitions() []Definition {
 		{Key: "boarding.health_post", Module: "boarding", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Health records of residents, after the DPIA"},
 		{Key: "course.programmes", Module: "course", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Courses and equivalency programmes: groups, sessions and certificates"},
 		{Key: "vocational.internships", Module: "vocational", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Vocational schools: internships, competency tests and vacancies"},
+		{Key: "canteen.pocket_money", Module: "canteen", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Pocket money kept by the school, and purchases at its stalls"},
+		{Key: "canteen.outside_stalls", Module: "canteen", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Stalls of outside sellers take pocket money, after legal advice"},
 		{Key: "inclusive.learning_plans", Module: "inclusive", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Individual learning plans and accommodations, after the DPIA"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
 		{Key: "quality.leadership", Module: "quality", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Self-evaluation, and the plan and cash book of the operational grant"},

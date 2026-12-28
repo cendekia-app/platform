@@ -52,6 +52,10 @@ import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledg
 import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
 import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
 import { Route as BookkeepingWeeklyRouteImport } from "./routes/bookkeeping/weekly";
+import { Route as CanteenPocketMoneyRouteImport } from "./routes/canteen/pocket-money";
+import { Route as CanteenReportRouteImport } from "./routes/canteen/report";
+import { Route as CanteenStallsRouteImport } from "./routes/canteen/stalls";
+import { Route as CanteenTillRouteImport } from "./routes/canteen/till";
 import { Route as CbtBankRouteImport } from "./routes/cbt/bank";
 import { Route as CbtPackagesRouteImport } from "./routes/cbt/packages";
 import { Route as ClassSavingsBalancesRouteImport } from "./routes/class-savings/balances";
@@ -377,6 +381,26 @@ const BookkeepingReportsRoute = BookkeepingReportsRouteImport.update({
 const BookkeepingWeeklyRoute = BookkeepingWeeklyRouteImport.update({
   id: "/bookkeeping/weekly",
   path: "/bookkeeping/weekly",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CanteenPocketMoneyRoute = CanteenPocketMoneyRouteImport.update({
+  id: "/canteen/pocket-money",
+  path: "/canteen/pocket-money",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CanteenReportRoute = CanteenReportRouteImport.update({
+  id: "/canteen/report",
+  path: "/canteen/report",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CanteenStallsRoute = CanteenStallsRouteImport.update({
+  id: "/canteen/stalls",
+  path: "/canteen/stalls",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CanteenTillRoute = CanteenTillRouteImport.update({
+  id: "/canteen/till",
+  path: "/canteen/till",
   getParentRoute: () => rootRouteImport,
 } as any);
 const CbtBankRoute = CbtBankRouteImport.update({
@@ -974,6 +998,10 @@ export interface FileRoutesByFullPath {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/canteen/pocket-money": typeof CanteenPocketMoneyRoute;
+  "/canteen/report": typeof CanteenReportRoute;
+  "/canteen/stalls": typeof CanteenStallsRoute;
+  "/canteen/till": typeof CanteenTillRoute;
   "/cbt/bank": typeof CbtBankRoute;
   "/cbt/packages": typeof CbtPackagesRoute;
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
@@ -1127,6 +1155,10 @@ export interface FileRoutesByTo {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/canteen/pocket-money": typeof CanteenPocketMoneyRoute;
+  "/canteen/report": typeof CanteenReportRoute;
+  "/canteen/stalls": typeof CanteenStallsRoute;
+  "/canteen/till": typeof CanteenTillRoute;
   "/cbt/bank": typeof CbtBankRoute;
   "/cbt/packages": typeof CbtPackagesRoute;
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
@@ -1281,6 +1313,10 @@ export interface FileRoutesById {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/canteen/pocket-money": typeof CanteenPocketMoneyRoute;
+  "/canteen/report": typeof CanteenReportRoute;
+  "/canteen/stalls": typeof CanteenStallsRoute;
+  "/canteen/till": typeof CanteenTillRoute;
   "/cbt/bank": typeof CbtBankRoute;
   "/cbt/packages": typeof CbtPackagesRoute;
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
@@ -1436,6 +1472,10 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/canteen/pocket-money"
+    | "/canteen/report"
+    | "/canteen/stalls"
+    | "/canteen/till"
     | "/cbt/bank"
     | "/cbt/packages"
     | "/class-savings/balances"
@@ -1589,6 +1629,10 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/canteen/pocket-money"
+    | "/canteen/report"
+    | "/canteen/stalls"
+    | "/canteen/till"
     | "/cbt/bank"
     | "/cbt/packages"
     | "/class-savings/balances"
@@ -1742,6 +1786,10 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/canteen/pocket-money"
+    | "/canteen/report"
+    | "/canteen/stalls"
+    | "/canteen/till"
     | "/cbt/bank"
     | "/cbt/packages"
     | "/class-savings/balances"
@@ -1896,6 +1944,10 @@ export interface RootRouteChildren {
   BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
   BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
   BookkeepingWeeklyRoute: typeof BookkeepingWeeklyRoute;
+  CanteenPocketMoneyRoute: typeof CanteenPocketMoneyRoute;
+  CanteenReportRoute: typeof CanteenReportRoute;
+  CanteenStallsRoute: typeof CanteenStallsRoute;
+  CanteenTillRoute: typeof CanteenTillRoute;
   CbtBankRoute: typeof CbtBankRoute;
   CbtPackagesRoute: typeof CbtPackagesRoute;
   ClassSavingsBalancesRoute: typeof ClassSavingsBalancesRoute;
@@ -2307,6 +2359,34 @@ declare module "@tanstack/react-router" {
       path: "/bookkeeping/weekly";
       fullPath: "/bookkeeping/weekly";
       preLoaderRoute: typeof BookkeepingWeeklyRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/canteen/pocket-money": {
+      id: "/canteen/pocket-money";
+      path: "/canteen/pocket-money";
+      fullPath: "/canteen/pocket-money";
+      preLoaderRoute: typeof CanteenPocketMoneyRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/canteen/report": {
+      id: "/canteen/report";
+      path: "/canteen/report";
+      fullPath: "/canteen/report";
+      preLoaderRoute: typeof CanteenReportRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/canteen/stalls": {
+      id: "/canteen/stalls";
+      path: "/canteen/stalls";
+      fullPath: "/canteen/stalls";
+      preLoaderRoute: typeof CanteenStallsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/canteen/till": {
+      id: "/canteen/till";
+      path: "/canteen/till";
+      fullPath: "/canteen/till";
+      preLoaderRoute: typeof CanteenTillRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/cbt/bank": {
@@ -3112,6 +3192,10 @@ const rootRouteChildren: RootRouteChildren = {
   BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
   BookkeepingReportsRoute: BookkeepingReportsRoute,
   BookkeepingWeeklyRoute: BookkeepingWeeklyRoute,
+  CanteenPocketMoneyRoute: CanteenPocketMoneyRoute,
+  CanteenReportRoute: CanteenReportRoute,
+  CanteenStallsRoute: CanteenStallsRoute,
+  CanteenTillRoute: CanteenTillRoute,
   CbtBankRoute: CbtBankRoute,
   CbtPackagesRoute: CbtPackagesRoute,
   ClassSavingsBalancesRoute: ClassSavingsBalancesRoute,

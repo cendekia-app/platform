@@ -16,6 +16,7 @@ import { ChildMemorisation } from "./child-memorisation";
 import { ChildMessages } from "./child-messages";
 import { ChildOnward } from "./child-onward";
 import { ChildPickup } from "./child-pickup";
+import { ChildPocketMoney } from "./child-pocket-money";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildSavings } from "./child-savings";
 import { ChildTasks } from "./child-tasks";
@@ -40,6 +41,7 @@ export function ChildPage({ child }: { child: MyChild }) {
         <>
           <AbsenceAlert child={child.id} name={child.fullName} />
           <ChildSavings child={child.id} />
+          <ChildPocketMoney child={child.id} />
         </>
       )}
       {child.self && <ChildExams child={child.id} />}

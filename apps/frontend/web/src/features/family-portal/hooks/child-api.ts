@@ -25,6 +25,11 @@ import {
   setChildPickup,
 } from "@cendekia/api-client/boarding";
 import {
+  getChildPocketMoney,
+  type PocketLimitForm,
+  setChildLimit,
+} from "@cendekia/api-client/canteen";
+import {
   listChildAnnouncements,
   listTeacherMessages,
   markTeacherMessagesSeen,
@@ -225,6 +230,20 @@ export const childBedQuery = (child: string) =>
         return bed ? { bed, holidays } : { absent: "" };
       }),
   });
+
+export const childPocketQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "pocket-money"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildPocketMoney(about(child));
+        if (result.status !== 200) throw new Error("getChildPocketMoney");
+        return result.data;
+      }),
+  });
+
+export const setPocketLimit = (child: string, limit: PocketLimitForm) =>
+  setChildLimit(limit, about(child));
 
 export const childStayLeavesQuery = (child: string) =>
   queryOptions({

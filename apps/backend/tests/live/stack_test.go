@@ -85,6 +85,7 @@ func TestLiveStack(t *testing.T) {
 	seedPesantren(t, d, api, idp, &school)
 	seedInclusiveSchool(t, d, api, idp, &school)
 	seedLearningCentre(t, d, api, idp, &school)
+	seedCanteenSchool(t, d, api, idp, &school)
 	seedVocationalSchool(t, d, api, idp, &school)
 	seedInternationalSchool(t, d, api, idp, &school)
 	seedOffice(t, d, api, idp, &school)
