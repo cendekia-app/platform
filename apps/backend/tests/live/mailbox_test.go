@@ -13,13 +13,13 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 )
 
-// guardianRoles sign in with an address of their own and no account yet: the school has to invite them.
-var guardianRoles = []string{"guardian", "second_guardian"}
+// invitedRoles sign in with an address of their own and no account yet: the school has to invite them.
+var invitedRoles = []string{"guardian", "second_guardian", "student", "second_student"}
 
 const mailboxPath = "/_live/invitation"
 
 // mailbox plays Clerk's part in an invitation: it keeps the link a person would receive and knows whose address each
-// signed-in guardian verified. Everything else stays with the wrapped provider.
+// signed-in guardian or student verified. Everything else stays with the wrapped provider.
 type mailbox struct {
 	auth.IdentityProvider
 	mu     sync.Mutex
@@ -65,9 +65,9 @@ func (m *mailbox) open(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]string{"link": link})
 }
 
-// guardianSignIns lets the guardians sign in with a verified address. They have no account until a school invites them.
-func (s seeder) guardianSignIns(out school) {
-	for _, role := range guardianRoles {
+// invitedSignIns lets guardians and students sign in with a verified address. They have no account until a school invites them.
+func (s seeder) invitedSignIns(out school) {
+	for _, role := range invitedRoles {
 		user := value.NewID()
 		out.accounts[role] = user
 		s.idp.mail.emails[user.String()] = role + "@example.test"

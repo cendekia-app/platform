@@ -2,7 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 
-import { addDays, weekName } from "~/lib/week";
+import { addDays, daySpan } from "~/lib/week";
 
 /** The week a page shows, named by its days, with the way to the one before and after. */
 export function WeekSwitch({
@@ -21,7 +21,7 @@ export function WeekSwitch({
         <CaretLeftIcon />
       </Button>
       <output className="min-w-36 flex-1 text-center text-sm font-medium tabular">
-        {weekName(monday, addDays(monday, 6))}
+        {daySpan(monday, addDays(monday, 6))}
       </output>
       <Button
         size="icon"

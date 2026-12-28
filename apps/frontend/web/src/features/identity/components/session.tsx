@@ -13,7 +13,7 @@ import { AppVersion } from "~/components/app-version";
 import { invitation } from "~/entry-invitation";
 import { clearDrafts } from "~/lib/deposit-draft";
 import { env } from "~/lib/env";
-import { invitationPath, isPortalPath, portalHome } from "~/lib/portal-paths";
+import { invitedTo, isPortalPath, portalHome } from "~/lib/portal-paths";
 import { forgetWorkspace } from "~/lib/workspace-choice";
 import { useRepositories } from "~/providers/repositories";
 
@@ -155,11 +155,11 @@ function SignInElsewhere() {
   );
 }
 
-/** What the session adds to the guardian's invitation page: the way in before signing in, the way out after. */
+/** What the session adds to the invitation page of a guardian or a student: the way in before signing in, the way out after. */
 type InvitationEntry = { signIn?: ReactNode; exit?: ReactNode };
 type InvitationPage = (entry: InvitationEntry) => ReactNode;
 
-function GuardianInvitation({ page }: { page: InvitationPage }) {
+function PortalInvitation({ page }: { page: InvitationPage }) {
   const { isSignedIn } = useAuth();
   const enter = useTicket();
   const [failed, setFailed] = useState(false);
@@ -244,9 +244,11 @@ type Identity = Awaited<ReturnType<Repositories["identity"]["me"]>>;
 /** Whose account signed in: not usable, or still owing the second step. */
 function standingOf(me: Identity | undefined) {
   const active = !!me?.linked && me.account?.status === "active";
+  const kind = active ? me.account?.kind : undefined;
   return {
     active,
-    guardian: active && me.account?.kind === "guardian",
+    /** Guardians and students only have the family portal. */
+    family: kind === "guardian" || kind === "student",
     challenge: !!me?.mfa.required && !me.mfa.verified,
   };
 }
@@ -254,11 +256,11 @@ function standingOf(me: Identity | undefined) {
 function Workspace({ children }: { children: ReactNode }) {
   const { identity } = useRepositories();
   const me = useQuery({ queryKey: ["identity"], queryFn: () => identity.me(), retry: false });
-  const { active, guardian, challenge } = standingOf(me.data);
+  const { active, family, challenge } = standingOf(me.data);
   const portal = isPortalPath(window.location.pathname);
   useEffect(() => {
-    if (guardian && !portal) window.location.replace(portalHome);
-  }, [guardian, portal]);
+    if (family && !portal) window.location.replace(portalHome);
+  }, [family, portal]);
   const clerk = useClerk();
   if (problem(me.error) === "account-deactivated") return <Closed title={m.entry_disabled()} />;
   if (me.isError) return <Unavailable retry={() => void me.refetch()} />;
@@ -273,7 +275,7 @@ function Workspace({ children }: { children: ReactNode }) {
       </Frame>
     );
   if (portal) return children;
-  if (guardian) return <Loading />;
+  if (family) return <Loading />;
   return <StaffWorkspace>{children}</StaffWorkspace>;
 }
 
@@ -369,10 +371,10 @@ function AllowedWorkspace({
 }
 
 export function Session({
-  guardianInvitation,
+  portalInvitation,
   children,
 }: {
-  guardianInvitation: InvitationPage;
+  portalInvitation: InvitationPage;
   children: ReactNode;
 }) {
   const { isLoaded, isSignedIn, getToken, sessionId } = useAuth();
@@ -408,7 +410,7 @@ export function Session({
     return <output>{m.entry_wait()}</output>;
   const path = window.location.pathname;
   if (path === "/invitations") return <Invitation />;
-  if (path === invitationPath) return <GuardianInvitation page={guardianInvitation} />;
+  if (invitedTo(path)) return <PortalInvitation page={portalInvitation} />;
   if (["/recover", "/signed-out", "/session-expired", "/deactivated", "/demo"].includes(path))
     return <Entry />;
   if (!isSignedIn) {

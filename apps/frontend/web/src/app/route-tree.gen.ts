@@ -25,6 +25,7 @@ import { Route as AccessUsersRouteImport } from "./routes/access/users";
 import { Route as AdmissionsWavesRouteImport } from "./routes/admissions/waves";
 import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gradebook";
 import { Route as AssessmentReportCardsRouteImport } from "./routes/assessment/report-cards";
+import { Route as AttendanceLeaveRouteImport } from "./routes/attendance/leave";
 import { Route as AttendanceStudentsRouteImport } from "./routes/attendance/students";
 import { Route as BillingCashRouteImport } from "./routes/billing/cash";
 import { Route as BillingContributionsRouteImport } from "./routes/billing/contributions";
@@ -182,6 +183,11 @@ const AssessmentGradebookRoute = AssessmentGradebookRouteImport.update({
 const AssessmentReportCardsRoute = AssessmentReportCardsRouteImport.update({
   id: "/assessment/report-cards",
   path: "/assessment/report-cards",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AttendanceLeaveRoute = AttendanceLeaveRouteImport.update({
+  id: "/attendance/leave",
+  path: "/attendance/leave",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AttendanceStudentsRoute = AttendanceStudentsRouteImport.update({
@@ -596,6 +602,7 @@ export interface FileRoutesByFullPath {
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
+  "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -692,6 +699,7 @@ export interface FileRoutesByTo {
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
+  "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -789,6 +797,7 @@ export interface FileRoutesById {
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
+  "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
@@ -887,6 +896,7 @@ export interface FileRouteTypes {
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
+    | "/attendance/leave"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -983,6 +993,7 @@ export interface FileRouteTypes {
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
+    | "/attendance/leave"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -1079,6 +1090,7 @@ export interface FileRouteTypes {
     | "/admissions/waves"
     | "/assessment/gradebook"
     | "/assessment/report-cards"
+    | "/attendance/leave"
     | "/attendance/students"
     | "/billing/cash"
     | "/billing/contributions"
@@ -1176,6 +1188,7 @@ export interface RootRouteChildren {
   AdmissionsWavesRoute: typeof AdmissionsWavesRoute;
   AssessmentGradebookRoute: typeof AssessmentGradebookRoute;
   AssessmentReportCardsRoute: typeof AssessmentReportCardsRoute;
+  AttendanceLeaveRoute: typeof AttendanceLeaveRoute;
   AttendanceStudentsRoute: typeof AttendanceStudentsRoute;
   BillingCashRoute: typeof BillingCashRoute;
   BillingContributionsRoute: typeof BillingContributionsRoute;
@@ -1368,6 +1381,13 @@ declare module "@tanstack/react-router" {
       path: "/assessment/report-cards";
       fullPath: "/assessment/report-cards";
       preLoaderRoute: typeof AssessmentReportCardsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/attendance/leave": {
+      id: "/attendance/leave";
+      path: "/attendance/leave";
+      fullPath: "/attendance/leave";
+      preLoaderRoute: typeof AttendanceLeaveRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/attendance/students": {
@@ -1936,6 +1956,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdmissionsWavesRoute: AdmissionsWavesRoute,
   AssessmentGradebookRoute: AssessmentGradebookRoute,
   AssessmentReportCardsRoute: AssessmentReportCardsRoute,
+  AttendanceLeaveRoute: AttendanceLeaveRoute,
   AttendanceStudentsRoute: AttendanceStudentsRoute,
   BillingCashRoute: BillingCashRoute,
   BillingContributionsRoute: BillingContributionsRoute,

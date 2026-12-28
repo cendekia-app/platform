@@ -4,6 +4,8 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { cn } from "@cendekia/ui/lib/utils";
 
+import { daySpan } from "~/lib/week";
+
 import { choiceLabel, choices, type Choice, type Draft } from "../model/marks";
 
 const picked: Record<Choice, string> = {
@@ -39,7 +41,7 @@ export function RegisterRows({
 }) {
   return (
     <ul className="flex flex-col divide-y divide-border px-3 pb-2 sm:px-5">
-      {pupils.map(({ id, name }, index) => {
+      {pupils.map(({ id, name, leave }, index) => {
         const choice = draft[id];
         const before = editing ? accepted[id] : undefined;
         return (
@@ -60,6 +62,14 @@ export function RegisterRows({
                 {before && before !== choice && (
                   <span className="block text-xs text-muted-foreground">
                     {m.presence_before({ mark: choiceLabel[before]() })}
+                  </span>
+                )}
+                {leave && (
+                  <span className="block text-xs text-muted-foreground">
+                    {m.presence_guardian_says({
+                      kind: choiceLabel[leave.kind](),
+                      days: daySpan(leave.firstDay, leave.lastDay),
+                    })}
                   </span>
                 )}
               </span>
