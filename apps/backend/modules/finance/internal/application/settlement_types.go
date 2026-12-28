@@ -26,19 +26,19 @@ type CollectionRefund struct {
 	ID value.ID `json:"id" format:"uuid" maxLength:"36"`
 	CollectionRefundCreate
 	PaymentID       value.ID     `json:"paymentId" format:"uuid" maxLength:"36"`
-	RequestedByName string       `json:"requestedByName,omitempty" maxLength:"200"`
+	RequestedByName string       `json:"requestedByName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	RequestedBy     value.ID     `json:"requestedBy" format:"uuid" maxLength:"36"`
 	RequestedAt     time.Time    `json:"requestedAt" format:"date-time" maxLength:"40"`
 	Channel         string       `json:"channel" enum:"va,qris" maxLength:"4"`
 	Status          string       `json:"status" enum:"pending,approved,rejected,completed,failed" maxLength:"9"`
-	Version         int32        `json:"version" minimum:"1"`
+	Version         int32        `json:"version" minimum:"1" maximum:"2147483647"`
 	Available       value.Rupiah `json:"available" format:"int64" minimum:"0" maximum:"100000000"`
 	CanDecide       bool         `json:"canDecide"`
 	Disputed        bool         `json:"disputed"`
 }
 type CollectionRefundPage struct {
 	Items      []CollectionRefund `json:"items" maxItems:"100" nullable:"false"`
-	NextCursor *string            `json:"nextCursor,omitempty" maxLength:"36" nullable:"false"`
+	NextCursor *string            `json:"nextCursor,omitempty" maxLength:"36" nullable:"false" format:"uuid"`
 }
 type GatewaySettlement struct {
 	ProviderID value.ID     `json:"providerId" format:"uuid" maxLength:"36"`
@@ -53,14 +53,14 @@ type GatewaySettlement struct {
 }
 type GatewaySettlementPage struct {
 	Items      []GatewaySettlement `json:"items" maxItems:"100" nullable:"false"`
-	NextCursor *string             `json:"nextCursor,omitempty" maxLength:"36" nullable:"false"`
+	NextCursor *string             `json:"nextCursor,omitempty" maxLength:"36" nullable:"false" format:"uuid"`
 }
 type GatewayReportRequest struct {
 	Day string `json:"day" format:"date" maxLength:"10"`
 }
 type GatewayReportResult struct {
 	Day         string `json:"day" format:"date" maxLength:"10"`
-	Settlements int32  `json:"settlements" minimum:"0"`
-	Refunds     int32  `json:"refunds" minimum:"0"`
-	Exceptions  int32  `json:"exceptions" minimum:"0"`
+	Settlements int32  `json:"settlements" minimum:"0" maximum:"2147483647"`
+	Refunds     int32  `json:"refunds" minimum:"0" maximum:"2147483647"`
+	Exceptions  int32  `json:"exceptions" minimum:"0" maximum:"2147483647"`
 }
