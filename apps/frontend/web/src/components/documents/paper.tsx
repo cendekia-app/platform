@@ -18,20 +18,23 @@ export function Paper({ children }: { children: ReactNode }) {
   return <article className="doc-sheet doc-a4 doc-font-times wrap-anywhere">{children}</article>;
 }
 
-/** The school's heading: name, number and address over a double rule. */
+/** The school's heading: name, number, address and how to reach it over a double rule. */
 export function Letterhead({
   name,
   number,
   address,
+  contact,
 }: {
   name: string;
   number: string;
   address: string;
+  contact?: string;
 }) {
   return (
     <header className="doc-kop-rule pb-2 text-center">
       <p className="doc-text-kop uppercase">{name}</p>
       {address && <p className="doc-text-small">{address}</p>}
+      {contact && <p className="doc-text-small">{contact}</p>}
       {number && <p className="doc-text-small">{m.doc_npsn({ number })}</p>}
     </header>
   );
