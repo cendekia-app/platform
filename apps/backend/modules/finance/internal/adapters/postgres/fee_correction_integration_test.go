@@ -6,6 +6,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 )
@@ -153,4 +154,93 @@ func TestFeeSessionAndReplacementKeepAnotherReceiptReserved(t *testing.T) {
 	if got := f.invoice(t, other).Balance; got != 150_003 {
 		t.Fatalf("sibling balance = %d, want 150003", got)
 	}
+}
+
+// A reversal of a closed day is posted on the open one, and no report of an earlier day changes (0019 AC-014 and AC-016).
+func TestFeeReversalAfterTheDayClosed(t *testing.T) {
+	t.Parallel()
+	f := newFees(t)
+	f.repo.Desk = testCounter{}
+	id := f.bill(t).InvoiceIDs[0]
+	var p a.FeePayment
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(id, 50_000), &p, nil)
+	scope, _ := tenancy.From(f.ctx)
+	if _, e := f.owner.Exec(t.Context(), `INSERT INTO finance.ledger_period(unit_id,locked_through) VALUES($1,'2026-12-10') ON CONFLICT(unit_id) DO UPDATE SET locked_through=EXCLUDED.locked_through`, scope.Unit); e != nil {
+		t.Fatal(e)
+	}
+	later := f.on(14)
+	later.approve(t, a.FeeCorrectionCreate{Kind: "payment_reversal", TargetID: p.ID, Reason: "wrong_allocation", EvidenceReference: "REF1"})
+	var posted string
+	var number string
+	if e := f.owner.QueryRow(t.Context(), `SELECT x.posted_on::text,(SELECT number FROM finance.fee_receipt WHERE id=$1) FROM finance.fee_adjustment x`, p.ReceiptID).Scan(&posted, &number); e != nil || posted != "2026-12-14" || number != "F-1" {
+		t.Errorf("reversed on %s, the old receipt is %s: %v", posted, number, e)
+	}
+	aging := func(on string) (out a.FeeAging) {
+		t.Helper()
+		c := later.maker
+		c.Read = true
+		later.call(t, c, "getFeeAging", value.ID{}, 0, a.FeeAgingQuery{AsOf: on}, &out, nil)
+		return out
+	}
+	if before, after := aging("2026-12-10"), aging("2026-12-14"); before.Total != 100_003 || after.Total != 150_003 {
+		t.Errorf("open on the day itself %d and after the reversal %d", before.Total, after.Total)
+	}
+}
+
+// Taking back a gift touches the books of gifts only (0019 AC-014).
+func TestFeeGiftReversalLeavesTheBillsAlone(t *testing.T) {
+	t.Parallel()
+	f := newFees(t)
+	f.repo.Desk = testCounter{}
+	basis := f.repo.Basis.(feeBasis)
+	basis.rule.AcceptVoluntary = true
+	f.repo.Basis = basis
+	id := f.bill(t).InvoiceIDs[0]
+	var gift a.FeeReceipt
+	f.call(t, f.maker, "recordFeeContribution", value.ID{}, 0, a.FeeContributionCreate{Channel: "cash", Amount: 20_000, ReceivedOn: "2026-12-10"}, &gift, nil)
+	f.approve(t, a.FeeCorrectionCreate{Kind: "contribution_reversal", TargetID: *gift.ContributionID, Reason: "duplicate_record", EvidenceReference: "REF1"})
+	if i := f.invoice(t, id); i.Balance != 150_003 || i.CreditAmount != 0 {
+		t.Errorf("the bill has %d open and %d credited", i.Balance, i.CreditAmount)
+	}
+	var gifts, others int64
+	if e := f.owner.QueryRow(t.Context(), `SELECT coalesce(sum(abs(balance)) FILTER (WHERE kind LIKE 'contribution%'),0),coalesce(sum(abs(balance)) FILTER (WHERE kind NOT LIKE 'contribution%' AND kind NOT IN ('student_fee_receivable','fee_income')),0) FROM finance.ledger_account`).Scan(&gifts, &others); e != nil || gifts != 0 || others != 0 {
+		t.Errorf("gifts hold %d and other accounts %d: %v", gifts, others, e)
+	}
+}
+
+func TestFeeCorrectionRefusals(t *testing.T) {
+	t.Parallel()
+	f := newFees(t)
+	f.repo.Desk = testCounter{}
+	id := f.bill(t).InvoiceIDs[0]
+	var p a.FeePayment
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(id, 50_000), &p, nil)
+	undo := a.FeeCorrectionCreate{Kind: "payment_reversal", TargetID: p.ID, Reason: "wrong_allocation", EvidenceReference: "REF1"}
+	bare := undo
+	bare.EvidenceReference = ""
+	f.call(t, f.maker, "proposeFeeCorrection", value.ID{}, 0, bare, nil, a.FeeConflict)
+	over := value.Rupiah(100_004)
+	f.call(t, f.maker, "proposeFeeCorrection", value.ID{}, 0, a.FeeCorrectionCreate{Kind: "invoice_credit", TargetID: id, Amount: &over, Reason: "billing_error", EvidenceReference: "REF2"}, nil, a.FeeAllocationInvalid)
+
+	approve, reject := a.FeeDecision{Decision: "approve", DecisionReason: "evidence_confirmed"}, a.FeeDecision{Decision: "reject", DecisionReason: "evidence_incomplete"}
+	var credit, wrong a.FeeCorrection
+	all := value.Rupiah(100_003)
+	f.call(t, f.maker, "proposeFeeCorrection", value.ID{}, 0, a.FeeCorrectionCreate{Kind: "invoice_credit", TargetID: id, Amount: &all, Reason: "billing_error", EvidenceReference: "REF3"}, &credit, nil)
+	// The bill was paid further before the principal decided.
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, cashPayment(id, 10_000), nil, nil)
+	before := f.books(t)
+	f.call(t, f.checker, "decideFeeCorrection", credit.ID, 1, approve, nil, a.FeeAllocationInvalid)
+	f.call(t, f.checker, "decideFeeCorrection", credit.ID, 9, approve, nil, a.FeeVersion)
+	if after := f.books(t); after != before {
+		t.Errorf("refused decisions left %+v, want %+v", after, before)
+	}
+	f.call(t, f.checker, "decideFeeCorrection", credit.ID, 1, reject, &credit, nil)
+	if after := f.books(t); credit.Status != "rejected" || after.Journals != before.Journals || after.Receipts != before.Receipts {
+		t.Errorf("a refusal is %s and left %+v after %+v", credit.Status, after, before)
+	}
+	f.call(t, f.checker, "decideFeeCorrection", credit.ID, credit.Version, approve, nil, a.FeeConflict)
+
+	f.call(t, f.maker, "proposeFeeCorrection", value.ID{}, 0, undo, &wrong, nil)
+	f.call(t, f.checker, "decideFeeCorrection", wrong.ID, 1, approve, nil, nil)
+	f.call(t, f.maker, "proposeFeeCorrection", value.ID{}, 0, undo, nil, a.FeeConflict)
 }

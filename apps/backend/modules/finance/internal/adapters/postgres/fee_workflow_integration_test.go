@@ -43,7 +43,7 @@ type feeFixture struct {
 	repo                    *pgfees.FeeRepository
 	maker, checker          a.FeeCommand
 	plan, student           value.ID
-	owner                   *pgxpool.Pool
+	owner, app              *pgxpool.Pool
 }
 
 func newFees(t *testing.T) *feeFixture {
@@ -60,7 +60,7 @@ func newFees(t *testing.T) *feeFixture {
 	r := pgfees.NewSavingsRepository(p, clock)
 	r.Audit = feeAudit{}
 	rule := org.FeeAuthority{AuthorityRecordID: value.NewID(), Revision: 1, Ownership: "private", EducationStream: "sekolah", ReliefApproved: true, CustodyApproved: true, AllowedFeeKinds: []string{"spp"}, ValidFrom: value.Today(clock).AddDays(-300), ValidThrough: value.Today(clock).AddDays(300)}
-	return &feeFixture{ctx: ctx, repo: &pgfees.FeeRepository{SavingsRepository: r, Basis: feeBasis{rule}}, maker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, checker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, student: value.NewID(), owner: d.Owner, reconcileURL: d.ReconcileURL, workerURL: d.WorkerURL}
+	return &feeFixture{ctx: ctx, repo: &pgfees.FeeRepository{SavingsRepository: r, Basis: feeBasis{rule}}, maker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, checker: a.FeeCommand{Subject: value.NewID(), Staff: value.NewID()}, student: value.NewID(), owner: d.Owner, app: p, reconcileURL: d.ReconcileURL, workerURL: d.WorkerURL}
 }
 func (f *feeFixture) call(t *testing.T, c a.FeeCommand, op string, id value.ID, v int32, in, out any, want error) {
 	t.Helper()
@@ -104,6 +104,30 @@ func (f *feeFixture) publish(t *testing.T) {
 		t.Fatal("publication")
 	}
 }
+
+// charge publishes a plan of this amount and bills the pupil for December. It returns the bill.
+func (f *feeFixture) charge(t *testing.T, amount value.Rupiah) value.ID {
+	t.Helper()
+	day := int32(1)
+	var p a.FeePlan
+	f.call(t, f.maker, "createFeePlan", value.ID{}, 0, a.FeePlanCreate{Kind: "spp", FeeCode: "spp", Title: "SPP", Amount: amount, SchoolYearID: value.NewID(), Schedule: a.FeeSchedule{OpensOn: "2026-07-01", ClosesOn: "2027-06-30", EligibilityDay: &day, DueDay: &day}}, &p, nil)
+	f.plan = p.ID
+	f.call(t, f.checker, "publishFeePlan", p.ID, p.Version, nil, nil, nil)
+	_, issue := f.previewRun(t, []value.ID{f.student})
+	var run a.FeeBillRun
+	f.call(t, f.maker, "issueFeeBillRun", value.ID{}, 0, issue, &run, nil)
+	return run.InvoiceIDs[0]
+}
+
+// on is the same unit on another day of December 2026.
+func (f *feeFixture) on(day int) *feeFixture {
+	later, repo := *f, *f.repo
+	repo.SavingsRepository = pgfees.NewSavingsRepository(f.app, value.FixedClock{T: time.Date(2026, 12, day, 2, 0, 0, 0, time.UTC)})
+	repo.Audit = f.repo.Audit
+	later.repo = &repo
+	return &later
+}
+
 func TestFeePlanReliefWorkflow(t *testing.T) {
 	f := newFees(t)
 	f.publish(t)
