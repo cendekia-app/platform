@@ -123,7 +123,7 @@ function MarkPicker({
               value={choice}
               checked={value === choice}
               onChange={() => onPick(choice)}
-              className="absolute inset-0 cursor-[inherit] opacity-0"
+              className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default"
             />
             {choiceLabel[choice]()}
           </label>

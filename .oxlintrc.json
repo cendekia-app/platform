@@ -12,6 +12,7 @@
     "promise",
     "vitest"
   ],
+  "jsPlugins": ["@shadcn/lint"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn",
@@ -28,6 +29,10 @@
   "settings": {
     "react": {
       "version": "19.3"
+    },
+    "shadcn": {
+      "ui": "@cendekia/ui/components",
+      "note": "DESIGN.md holds the design rules."
     }
   },
   "rules": {
@@ -95,6 +100,51 @@
     ]
   },
   "overrides": [
+    {
+      "files": ["apps/frontend/**/src/**/*.tsx", "packages/ui/src/**/*.tsx"],
+      "rules": {
+        "shadcn/no-raw-colors": "error",
+        "shadcn/no-unknown-classes": "error",
+        "shadcn/no-inline-styles": "error",
+        "shadcn/no-arbitrary-values": [
+          "error",
+          { "allow": ["grid-cols-*", "grid-rows-*", "auto-cols-*", "transition-*"] }
+        ],
+        "shadcn/no-restyle": [
+          "error",
+          {
+            "allow": ["layout", "gap-*", "tabular", "p-0"],
+            "contracts": [
+              { "pattern": "^Skeleton", "allow": ["layout", "spacing", "rounded-*"] },
+              {
+                "pattern": "^(Input|Textarea)$",
+                "allow": ["layout", "tabular", "font-mono", "pl-9", "uppercase", "placeholder:*"]
+              },
+              {
+                "pattern": "^(Page|CardBody|DialogBody)$",
+                "allow": ["layout", "gap-*", "p-0", "text-sm"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/ui/src/{components,charts}/**"],
+      "rules": { "shadcn/no-restyle": "off", "shadcn/no-arbitrary-values": "off" }
+    },
+    {
+      "files": ["**/*-paper{,s}.tsx", "**/document-parts.tsx", "**/card-face.tsx"],
+      "rules": {
+        "shadcn/no-arbitrary-values": "off",
+        "shadcn/no-inline-styles": "off",
+        "shadcn/no-raw-colors": "off"
+      }
+    },
+    {
+      "files": ["packages/ui/src/components/avatar.tsx"],
+      "rules": { "shadcn/no-inline-styles": "off", "shadcn/no-raw-colors": "off" }
+    },
     {
       "files": ["apps/frontend/web/src/features/**"],
       "rules": {

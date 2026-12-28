@@ -107,7 +107,7 @@ function Statement({ account, back, ...props }: Params & { account: Target; back
                   }))}
                 />
               ) : (
-                <EmptyState className="py-8" title={m.sr_empty()} />
+                <EmptyState title={m.sr_empty()} />
               )}
               <More query={lines} />
             </Card>
@@ -211,7 +211,7 @@ function Summary({
                   })}
                 />
               ) : (
-                <EmptyState className="py-8" title={m.sr_empty()} />
+                <EmptyState title={m.sr_empty()} />
               )}
               <More query={query} />
             </Card>
@@ -272,7 +272,7 @@ function Dormant({ unit, canExport, head, title }: Omit<Params, "period"> & { ti
                 }))}
               />
             ) : (
-              <EmptyState className="py-8" title={m.sr_dormant_none()} />
+              <EmptyState title={m.sr_dormant_none()} />
             )}
             <More query={query} />
           </Card>
@@ -385,8 +385,10 @@ export function LiveReports({
         <>
           {head({ title })}
           <Block>
-            <Card className="p-5 text-sm text-destructive-ink">
-              <p role="alert">{m.sr_invalid()}</p>
+            <Card pad>
+              <p role="alert" className="text-sm text-destructive-ink">
+                {m.sr_invalid()}
+              </p>
             </Card>
           </Block>
         </>
@@ -412,7 +414,7 @@ function PeriodReport({
         {head({ title })}
         <Block>
           <Card>
-            <EmptyState className="py-10" title={m.sr_class()} />
+            <EmptyState title={m.sr_class()} />
           </Card>
         </Block>
       </>

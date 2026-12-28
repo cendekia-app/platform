@@ -31,7 +31,7 @@ export function RegisterBar({
 }) {
   const { sending, unanswered, problem } = register;
   return (
-    <div className="sticky bottom-0 z-20 flex flex-col gap-3 rounded-xl bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay sm:px-5">
+    <div className="sticky bottom-0 z-20 flex flex-col gap-3 rounded-xl bg-card px-4 pt-3 pb-safe shadow-overlay sm:px-5">
       <Message register={register} open={open} />
       <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-center">
         <dl aria-live="polite" className="grid flex-1 grid-cols-6 gap-2 @3xl:flex @3xl:gap-6">

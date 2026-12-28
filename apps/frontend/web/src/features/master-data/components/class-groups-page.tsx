@@ -143,7 +143,6 @@ function Groups({ unit, can }: { unit: string; can: Permissions }) {
           {year && (
             <Toolbar
               inset
-              className="border-b"
               filters={
                 <Select
                   aria-label={m.group_year()}

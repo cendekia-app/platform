@@ -218,15 +218,13 @@ function Fields({ form }: { form: FormState }) {
     <fieldset ref={form.fields} disabled={form.write.busy} className="flex min-w-0 flex-col gap-5">
       <div data-field="purpose">
         <Field label={m.deduction_form_purpose()} error={errorOf("purpose")}>
-          <ChoiceGroup
-            value={purpose?.id ?? ""}
-            onValueChange={form.setPurposeId}
-            className="max-h-72 overflow-y-auto p-0.5"
-          >
-            {purposes.data.map((item) => (
-              <PurposeChoice key={item.id} purpose={item} />
-            ))}
-          </ChoiceGroup>
+          <div className="max-h-72 overflow-y-auto p-0.5">
+            <ChoiceGroup value={purpose?.id ?? ""} onValueChange={form.setPurposeId}>
+              {purposes.data.map((item) => (
+                <PurposeChoice key={item.id} purpose={item} />
+              ))}
+            </ChoiceGroup>
+          </div>
         </Field>
       </div>
       <div data-field="target">

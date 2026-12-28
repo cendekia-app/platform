@@ -22,7 +22,7 @@ export function LatestAnnouncements({ unit }: { unit: string }) {
   });
   if (isError)
     return (
-      <Card className="p-4">
+      <Card pad>
         <p role="alert" className="text-sm">
           {m.ann_latest_failed()}
         </p>

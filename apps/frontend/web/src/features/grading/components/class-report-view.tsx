@@ -5,7 +5,7 @@ import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
+import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { DataList, type DataColumn } from "@cendekia/ui/components/data-list";
 import { Notice } from "@cendekia/ui/components/notice";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
@@ -145,10 +145,10 @@ function Report({
       />
       <Standing report={report} publisher={can.publish} />
       <Block>
-        <Card>
-          <CardBody className="@container pt-5">
+        <Card pad>
+          <div className="@container">
             <Progress report={report} />
-          </CardBody>
+          </div>
         </Card>
       </Block>
       <Block className="grid items-start gap-3 @4xl:grid-cols-5">

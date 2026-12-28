@@ -29,7 +29,7 @@ export function ConsentPanel({ unit, canRecord }: { unit: string; canRecord: boo
   const [student, setStudent] = useState<Found>();
   return (
     <>
-      <Card className="p-4">
+      <Card pad>
         <div className="max-w-md">
           <SubjectPicker
             unit={unit}

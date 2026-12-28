@@ -38,7 +38,11 @@ const sheetContentVariants = cva(
         end: "md:right-2 md:left-auto md:data-[state=closed]:slide-out-to-right-10 md:data-[state=open]:slide-in-from-right-10",
         start:
           "md:right-auto md:left-2 md:data-[state=closed]:slide-out-to-left-10 md:data-[state=open]:slide-in-from-left-10",
+        /** The navigation on a phone: full height, against the left edge, on the colour of the shell. */
+        edge: "inset-y-0 right-auto left-0 max-h-none w-sidebar max-w-full rounded-none bg-canvas data-[state=closed]:slide-out-to-bottom-0! data-[state=closed]:slide-out-to-left-full data-[state=open]:slide-in-from-bottom-0! data-[state=open]:slide-in-from-left-full md:inset-y-0 md:left-0 md:w-sidebar",
       },
+      /** The colour of the shell, for a panel that belongs to it instead of to a record. */
+      shell: { true: "bg-canvas" },
     },
     defaultVariants: { width: "md", side: "end" },
   },
@@ -52,6 +56,7 @@ export function SheetContent({
   className,
   width,
   side,
+  shell,
   onOpenAutoFocus,
   onCloseAutoFocus,
   onInteractOutside,
@@ -64,7 +69,7 @@ export function SheetContent({
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="sheet-content"
-        className={cn(sheetContentVariants({ width, side }), className)}
+        className={cn(sheetContentVariants({ width, side, shell }), className)}
         onOpenAutoFocus={(event) => {
           focusReturn.onOpenAutoFocus();
           onOpenAutoFocus?.(event);

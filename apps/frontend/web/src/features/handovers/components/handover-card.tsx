@@ -30,7 +30,7 @@ export function HandoverCard({
   ) : row.status === "mismatch" ? (
     <Badge tone="warning">{m.handover_difference()}</Badge>
   ) : row.status === "matched" ? (
-    <Badge className="h-auto max-w-full py-1 whitespace-normal" tone="success">
+    <Badge wrap tone="success">
       {m.handover_match()}
     </Badge>
   ) : list ? (

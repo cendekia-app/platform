@@ -234,7 +234,7 @@ function Accounts({
       })}
       {people.length === 0 && (
         <li>
-          <EmptyState className="py-8" title={m.entry_no_accounts()} />
+          <EmptyState title={m.entry_no_accounts()} />
         </li>
       )}
     </Section>

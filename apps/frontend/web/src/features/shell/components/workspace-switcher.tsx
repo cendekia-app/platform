@@ -29,9 +29,6 @@ const overview = "";
 const trigger =
   "group flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-sm outline-none transition-colors hover:bg-canvas-hover focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-canvas-hover";
 
-/** Choice rows: a tile on the left and the check on the right, as in the prototype; the radio dot is not drawn. */
-const choiceRow = "h-auto gap-2 py-1.5 pl-2 pointer-fine:h-auto [&>span:first-child]:hidden";
-
 /**
  * The workspace as one line in the top bar (spec 0031 FR-008): yayasan / lembaga. Someone who acts across units
  * opens the foundation overview from the yayasan and picks a unit from the lembaga's menu; the switch happens in
@@ -141,7 +138,7 @@ function UnitMenu(props: {
         <MenuLabel>{short ? m.shell_units_of({ foundation: short }) : m.shell_units()}</MenuLabel>
         <MenuRadioGroup value={current} onValueChange={onPick}>
           {withOverview && (
-            <MenuRadioItem value={overview} className={choiceRow}>
+            <MenuRadioItem value={overview} mark={false}>
               <OrgTile icon={Squares2X2Micro} size="md" />
               <span className="min-w-0 flex-1">
                 <span className="block font-medium wrap-anywhere">{m.shell_all_units()}</span>
@@ -172,7 +169,7 @@ function UnitChoice({ unit, chosen }: { unit: WorkspaceUnit; chosen: boolean }) 
   return (
     <MenuRadioItem
       value={unit.id}
-      className={choiceRow}
+      mark={false}
       aria-labelledby={`${id}-name`}
       aria-describedby={`${id}-facts`}
     >

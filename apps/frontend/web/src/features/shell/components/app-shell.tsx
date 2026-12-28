@@ -61,12 +61,12 @@ function ShellFrame({ children }: { children: ReactNode }) {
         <SiteHeader />
         <div className="flex min-h-0 flex-1 gap-2 sm:pr-2 sm:pb-2">
           {/* The shadow sits on the wrapper because the rounded clip on the scroller would cut it off. */}
-          <div className="flex min-w-0 flex-1 bg-page shadow-panel sm:rounded-2xl">
+          <div className="flex min-w-0 flex-1 bg-page shadow-panel sm:overflow-hidden sm:rounded-2xl">
             <main
               id={mainId}
               ref={main}
               tabIndex={-1}
-              className="relative flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-page outline-none sm:rounded-2xl sm:[clip-path:inset(0_round_var(--radius-2xl))]"
+              className="relative flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-page outline-none"
             >
               <PhoneClassScope />
               <div className="flex flex-1 flex-col p-4 sm:p-6">
@@ -86,7 +86,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
       </div>
       {/* Below 1280 px the assistant floats over the page instead of taking a column. */}
       <Sheet open={assistantOpen && !wide} onOpenChange={setAssistantOpen}>
-        <SheetContent aria-describedby={undefined} className="bg-canvas md:w-assistant">
+        <SheetContent aria-describedby={undefined} shell className="md:w-assistant">
           <SheetTitle className="sr-only">{m.shell_assistant()}</SheetTitle>
           {panel}
         </SheetContent>

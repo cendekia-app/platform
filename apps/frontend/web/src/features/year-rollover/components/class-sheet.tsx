@@ -81,36 +81,38 @@ export function ClassSheet({
               : classResult(row)}
           </SheetDescription>
         </SheetHeader>
-        <SheetBody className="px-2 sm:px-3">
-          <ListState query={students} explain={errorMessage}>
-            {(items) => (
-              <DataList
-                columns={columns}
-                empty={m.roll_empty()}
-                {...(editable ? { selected: picked, onSelect: pick } : {})}
-                rows={items.map((student) => ({
-                  key: student.studentId,
-                  cells: [
-                    <NameCell key="name" size="sm" name={student.studentName} />,
-                    student.studentNis ?? "-",
-                    decisionText(student) ?? (
-                      <Badge key="none" tone="warning">
-                        {m.roll_undecided_short()}
-                      </Badge>
-                    ),
-                  ],
-                  ...(editable
-                    ? {
-                        onClick: () => {
-                          pick(new Set([student.studentId]));
-                          decide([student]);
-                        },
-                      }
-                    : {}),
-                }))}
-              />
-            )}
-          </ListState>
+        <SheetBody className="p-0">
+          <div className="px-2 py-6 sm:px-3">
+            <ListState query={students} explain={errorMessage}>
+              {(items) => (
+                <DataList
+                  columns={columns}
+                  empty={m.roll_empty()}
+                  {...(editable ? { selected: picked, onSelect: pick } : {})}
+                  rows={items.map((student) => ({
+                    key: student.studentId,
+                    cells: [
+                      <NameCell key="name" size="sm" name={student.studentName} />,
+                      student.studentNis ?? "-",
+                      decisionText(student) ?? (
+                        <Badge key="none" tone="warning">
+                          {m.roll_undecided_short()}
+                        </Badge>
+                      ),
+                    ],
+                    ...(editable
+                      ? {
+                          onClick: () => {
+                            pick(new Set([student.studentId]));
+                            decide([student]);
+                          },
+                        }
+                      : {}),
+                  }))}
+                />
+              )}
+            </ListState>
+          </div>
         </SheetBody>
         {editable && rows.length > 0 && (
           <SheetFooter>

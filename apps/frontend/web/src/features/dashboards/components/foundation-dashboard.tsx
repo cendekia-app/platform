@@ -329,8 +329,8 @@ export function FoundationDashboard({ overview }: { overview: FoundationOverview
   return (
     <>
       {overview.snapshotOn && (
-        <Block className="text-sm text-muted-foreground">
-          <time dateTime={overview.snapshotOn}>
+        <Block>
+          <time dateTime={overview.snapshotOn} className="text-sm text-muted-foreground">
             {m.dashboard_snapshot_as_of({
               date: formatDate(new Date(overview.snapshotOn), { month: "short" }),
             })}

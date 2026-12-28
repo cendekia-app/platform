@@ -234,7 +234,6 @@ function Entry({
       {sitting.items.length > 0 && (
         <Toolbar
           inset
-          className="border-b"
           search={term}
           onSearch={search}
           placeholder={m.grd_search()}

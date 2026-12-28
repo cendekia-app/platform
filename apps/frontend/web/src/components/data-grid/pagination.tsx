@@ -43,7 +43,6 @@ export function Pagination({
           aria-label={m.kit_page_previous()}
           aria-disabled={atStart}
           tabIndex={atStart ? -1 : undefined}
-          className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
           onClick={() => {
             if (!atStart) onPage(page - 1);
           }}
@@ -79,7 +78,6 @@ export function Pagination({
           aria-label={m.kit_page_next()}
           aria-disabled={atEnd}
           tabIndex={atEnd ? -1 : undefined}
-          className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
           onClick={() => {
             if (!atEnd) onPage(page + 1);
           }}

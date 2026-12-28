@@ -21,7 +21,7 @@ export type Unsaved = {
 export function SaveBar({ work, action }: { work: Unsaved; action: string }) {
   const { changes, invalid, failure, stale, saving, undo, save } = work;
   return (
-    <div className="sticky bottom-0 z-20 mt-auto flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay sm:px-5">
+    <div className="sticky bottom-0 z-20 mt-auto flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 pt-3 pb-safe shadow-overlay sm:px-5">
       <div className="min-w-48 flex-1 text-sm">
         <output className="block font-medium tabular">
           {m.grd_unsaved({ count: formatNumber(changes) })}

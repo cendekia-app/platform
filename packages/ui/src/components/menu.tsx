@@ -43,7 +43,7 @@ export function MenuContent({
 }
 
 const rowBase =
-  "relative flex h-11 cursor-default pointer-fine:h-9 items-center gap-2 rounded-sm text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted focus-visible:shadow-focus";
+  "relative flex min-h-11 cursor-default pointer-fine:min-h-9 py-1.5 items-center gap-2 rounded-sm text-sm outline-none select-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted focus-visible:shadow-focus";
 
 const menuItemVariants = cva(
   `${rowBase} px-2 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground`,
@@ -135,19 +135,25 @@ export function MenuCheckboxItem({
 export function MenuRadioItem({
   className,
   children,
+  mark = true,
   ...props
-}: ComponentProps<typeof MenuPrimitive.RadioItem>) {
+}: ComponentProps<typeof MenuPrimitive.RadioItem> & {
+  /** False when the row draws its own sign of the choice, such as a check after a tile. */
+  mark?: boolean;
+}) {
   return (
     <MenuPrimitive.RadioItem
       data-slot="menu-radio-item"
-      className={cn("group pr-2 pl-8", rowBase, className)}
+      className={cn("group pr-2", mark ? "pl-8" : "pl-2", rowBase, className)}
       {...props}
     >
-      <span className="absolute left-2 grid size-4 place-items-center rounded-full shadow-control group-data-[state=checked]:bg-primary group-data-[state=checked]:shadow-none">
-        <MenuPrimitive.ItemIndicator>
-          <span className="block size-1.5 rounded-full bg-primary-foreground" />
-        </MenuPrimitive.ItemIndicator>
-      </span>
+      {mark && (
+        <span className="absolute left-2 grid size-4 place-items-center rounded-full shadow-control group-data-[state=checked]:bg-primary group-data-[state=checked]:shadow-none">
+          <MenuPrimitive.ItemIndicator>
+            <span className="block size-1.5 rounded-full bg-primary-foreground" />
+          </MenuPrimitive.ItemIndicator>
+        </span>
+      )}
       {children}
     </MenuPrimitive.RadioItem>
   );

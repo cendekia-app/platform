@@ -172,7 +172,6 @@ function Pages({
           value={route}
           keywords={[system]}
           aria-label={group ? `${label} ${group}` : undefined}
-          className={group ? "h-auto min-h-9 py-1.5" : undefined}
           onSelect={() => onOpen(route)}
         >
           <Glyph aria-hidden />
@@ -203,12 +202,7 @@ function People({
   return (
     <CommandGroup heading={heading}>
       {items.map((person) => (
-        <CommandItem
-          key={person.id}
-          value={person.id}
-          className="h-auto min-h-9 py-1.5"
-          onSelect={() => onOpen(person)}
-        >
+        <CommandItem key={person.id} value={person.id} onSelect={() => onOpen(person)}>
           <span className="min-w-0 truncate">{person.name}</span>
           {person.note && (
             <span className="shrink-0 text-muted-foreground tabular">{person.note}</span>

@@ -110,11 +110,7 @@ export function CountSheet({
               ) : (
                 <>
                   <Button disabled>{m.handover_return()}</Button>
-                  <Button
-                    className="h-auto max-w-full py-2 whitespace-normal"
-                    variant="primary"
-                    disabled
-                  >
+                  <Button wrap variant="primary" disabled>
                     {m.handover_post({ count: row.savers })}
                   </Button>
                 </>

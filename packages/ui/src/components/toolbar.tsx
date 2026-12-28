@@ -34,7 +34,7 @@ export function Toolbar<T extends string = string>({
   status?: ToolbarStatus<T>;
   filters?: ReactNode;
   actions?: ReactNode;
-  /** Pads the toolbar for its place at the top of a card. */
+  /** Pads the toolbar for its place at the top of a card and rules it off from the list. */
   inset?: boolean;
   className?: string;
 }) {
@@ -43,7 +43,7 @@ export function Toolbar<T extends string = string>({
   // Every control is 36 px. Below @lg the
   // search box fills a row of its own; filters and actions wrap to keep the card within its available width.
   return (
-    <div className={cn("@container", inset && "px-4 pb-3 first:pt-4", className)}>
+    <div className={cn("@container", inset && "border-b px-4 pb-3 first:pt-4", className)}>
       <div className="flex flex-col gap-2 @3xl:flex-row @3xl:flex-wrap @3xl:items-center">
         {status && (
           <Segmented

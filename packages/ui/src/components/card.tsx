@@ -13,6 +13,8 @@ import { Facts } from "./tag";
 
 type CardProps = ComponentProps<"section"> & {
   sheetClassName?: string;
+  /** Pads the card itself, for content without a CardHeader or CardBody of its own. */
+  pad?: boolean;
 };
 
 /**
@@ -20,7 +22,7 @@ type CardProps = ComponentProps<"section"> & {
  * Children are sorted automatically: `<CardHeader>` on top, `<CardFooter>` below a hairline, everything else in
  * the body sheet. A `gap-*` on the card also spaces the body.
  */
-export function Card({ className, sheetClassName, children, ...props }: CardProps) {
+export function Card({ className, sheetClassName, pad, children, ...props }: CardProps) {
   const header: ReactNode[] = [];
   const footer: ReactNode[] = [];
   const body: ReactNode[] = [];
@@ -37,6 +39,7 @@ export function Card({ className, sheetClassName, children, ...props }: CardProp
       data-slot="card"
       className={cn(
         "group/card relative flex min-w-0 flex-col overflow-hidden rounded-xl bg-card text-card-foreground shadow-card",
+        pad && "p-4 sm:p-5",
         className,
       )}
       {...props}

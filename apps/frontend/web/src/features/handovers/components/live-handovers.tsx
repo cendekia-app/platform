@@ -78,7 +78,7 @@ function HandoverList({ unit, ...actions }: Actions & { unit: string }) {
           ) : null}
           {query.isError && <ErrorState onRetry={() => void query.refetch()} />}
           {query.isSuccess && !rows.length && (
-            <Card className="items-start gap-3 p-5">
+            <Card pad className="items-start gap-3">
               <p className="text-sm text-muted-foreground">{m.handover_empty()}</p>
               <Button variant="secondary" className="pointer-coarse:min-h-11" asChild>
                 <Link to="/savings/closing" search={true}>
@@ -230,7 +230,7 @@ function Envelope({
   const showCorrection =
     showDispute && current && !!actions.canCorrect && !!row.correctionLines?.length;
   return (
-    <Card className="min-w-0 gap-4 p-4 wrap-anywhere sm:p-5">
+    <Card pad className="min-w-0 gap-4 wrap-anywhere">
       <EnvelopeHeader row={row} disputed={disputed} recount={recount} />
       {showDispute && <Dispute row={row} />}
       <fieldset disabled={write.busy} className="grid min-w-0 gap-4">
