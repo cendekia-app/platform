@@ -67,6 +67,8 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 		newService,
 		fx.Annotate(func(s *service) *service { return s }, fx.As(new(Service))),
 		func(s *service) RelationBinder { return s },
+		func(s *service) FamilyBinder { return s },
+		func(s *service) (Families, tenancy.FamilyResolver) { return &s.families, &s.families },
 		func() authz.Catalogue { return application.Catalogue{} },
 	),
 	app.ProvideRoutes(func(admin *postgres.Administration, s *service) app.Routes {
@@ -77,8 +79,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 		return app.Routes{Module: Name, Title: "Cendekia Access API",
 			Description: "Roles, permissions and who holds them where. A member's access in a unit drives what the web app " +
 				"shows; operators and principals grant roles; principals let Cendekia support act in their unit for a limited time.",
-			Tags:      []*huma.Tag{{Name: "access", Description: "Peran, akses pengguna dan akses dukungan"}},
-			Contracts: func(c app.Contracts) { http.RegisterContracts(c, store, s.staffNames) }}
+			Tags: []*huma.Tag{{Name: "access", Description: "Peran, akses pengguna dan akses dukungan"}},
+			Contracts: func(c app.Contracts) {
+				http.RegisterContracts(c, store, s.staffNames)
+				http.RegisterFamily(c, &s.families)
+			}}
 	}),
 	app.ProvideMigrations(Name, migrations), app.ProvideOutbox(Name), fx.Invoke(subscribe),
 )
@@ -90,7 +95,11 @@ type service struct {
 	relations *application.Relations
 	source    RelationSource
 	bind      sync.Once
+	families  application.Families
 }
+
+// BindFamilies implements FamilyBinder.
+func (s *service) BindFamilies(source FamilySource) { s.families.Source = source }
 
 func newService(admin *postgres.Administration, m *application.Memberships, repo *postgres.MembershipRepository, a *application.Authorizer, clock value.Clock) *service {
 	return &service{Administration: admin, Memberships: m, repo: repo, relations: application.NewRelations(a, nil, nil, scopeTTL, clock)}
@@ -141,6 +150,15 @@ func validScope(ctx context.Context, permission string) bool {
 }
 
 func (s *service) Can(ctx context.Context, permission string, t Target) error {
+	if scope, ok := tenancy.From(ctx); ok && scope.Family() {
+		if t.StudentID == nil || *t.StudentID != scope.Child {
+			return ErrNotFound
+		}
+		if !domain.Family(permission) {
+			return ErrForbidden
+		}
+		return nil
+	}
 	if !validScope(ctx, permission) {
 		return ErrForbidden
 	}
@@ -148,6 +166,9 @@ func (s *service) Can(ctx context.Context, permission string, t Target) error {
 }
 
 func (s *service) Filter(ctx context.Context, permission string, on value.Date) (Filter, error) {
+	if scope, ok := tenancy.From(ctx); ok && scope.Family() {
+		return Filter{}, ErrForbidden // a guardian names the child; there is no list to limit
+	}
 	if !validScope(ctx, permission) {
 		return Filter{}, ErrForbidden
 	}

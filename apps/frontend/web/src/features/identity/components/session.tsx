@@ -13,6 +13,7 @@ import { AppVersion } from "~/components/app-version";
 import { invitation } from "~/entry-invitation";
 import { clearDrafts } from "~/lib/deposit-draft";
 import { env } from "~/lib/env";
+import { invitationPath, isPortalPath, portalHome } from "~/lib/portal-paths";
 import { forgetWorkspace } from "~/lib/workspace-choice";
 import { useRepositories } from "~/providers/repositories";
 
@@ -131,6 +132,50 @@ function useInvitation() {
     invalid: () => setError("invalid"),
   };
 }
+/** Signs the invited person in with the ticket from the email, when the link carries one. */
+function useTicket() {
+  const { signUp, setActive } = useSignUp();
+  return async () => {
+    if (!invitation?.ticket || !signUp) throw new Error("Session required");
+    const result = await signUp.create({ strategy: "ticket", ticket: invitation.ticket });
+    if (!result.createdSessionId) throw new Error("Verification incomplete");
+    await setActive({ session: result.createdSessionId });
+  };
+}
+
+/** The way back in for someone whose address already has an account: the link in this tab stays open. */
+function SignInElsewhere() {
+  return (
+    <>
+      <p>{m.entry_return_here()}</p>
+      <a className="text-primary underline" target="_blank" rel="noreferrer" href="/sign-in">
+        {m.entry_signin()}
+      </a>
+    </>
+  );
+}
+
+/** What the session adds to the guardian's invitation page: the way in before signing in, the way out after. */
+type InvitationEntry = { signIn?: ReactNode; exit?: ReactNode };
+type InvitationPage = (entry: InvitationEntry) => ReactNode;
+
+function GuardianInvitation({ page }: { page: InvitationPage }) {
+  const { isSignedIn } = useAuth();
+  const enter = useTicket();
+  const [failed, setFailed] = useState(false);
+  if (isSignedIn) return page({ exit: <Exit /> });
+  return page({
+    signIn:
+      invitation?.ticket && !failed ? (
+        <Button variant="primary" onClick={() => void enter().catch(() => setFailed(true))}>
+          {m.entry_verify()}
+        </Button>
+      ) : (
+        <SignInElsewhere />
+      ),
+  });
+}
+
 function Invitation() {
   const [attempt, setAttempt] = useState(0);
   return <InvitationAttempt key={attempt} retry={() => setAttempt((n) => n + 1)} />;
@@ -138,7 +183,7 @@ function Invitation() {
 function InvitationAttempt({ retry }: { retry: () => void }) {
   const { identity } = useRepositories();
   const { isSignedIn } = useAuth();
-  const { signUp, setActive } = useSignUp();
+  const enter = useTicket();
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const { preview, error, invalid } = useInvitation();
@@ -148,10 +193,7 @@ function InvitationAttempt({ retry }: { retry: () => void }) {
     setFailed(false);
     try {
       if (!isSignedIn) {
-        if (!invitation.ticket || !signUp) throw new Error("Session required");
-        const result = await signUp.create({ strategy: "ticket", ticket: invitation.ticket });
-        if (!result.createdSessionId) throw new Error("Verification incomplete");
-        await setActive({ session: result.createdSessionId });
+        await enter();
         return;
       }
       const unit = await identity.accept(invitation);
@@ -186,17 +228,7 @@ function InvitationAttempt({ retry }: { retry: () => void }) {
               {isSignedIn ? m.entry_accept() : m.entry_verify()}
             </Button>
           ) : (
-            <>
-              <p>{m.entry_return_here()}</p>
-              <a
-                className="text-primary underline"
-                target="_blank"
-                rel="noreferrer"
-                href="/sign-in"
-              >
-                {m.entry_signin()}
-              </a>
-            </>
+            <SignInElsewhere />
           )}
         </>
       ) : (
@@ -207,48 +239,31 @@ function InvitationAttempt({ retry }: { retry: () => void }) {
   );
 }
 
+type Identity = Awaited<ReturnType<Repositories["identity"]["me"]>>;
+
+/** Whose account signed in: not usable, or still owing the second step. */
+function standingOf(me: Identity | undefined) {
+  const active = !!me?.linked && me.account?.status === "active";
+  return {
+    active,
+    guardian: active && me.account?.kind === "guardian",
+    challenge: !!me?.mfa.required && !me.mfa.verified,
+  };
+}
+
 function Workspace({ children }: { children: ReactNode }) {
-  const { identity, shell } = useRepositories();
+  const { identity } = useRepositories();
   const me = useQuery({ queryKey: ["identity"], queryFn: () => identity.me(), retry: false });
-  const active = me.data?.linked && me.data.account?.status === "active";
-  const challenge = me.data?.mfa.required && !me.data.mfa.verified;
-  const units = useQuery({
-    queryKey: ["shell", "workspace"],
-    queryFn: () => shell.getWorkspace(),
-    refetchInterval: 45_000,
-    enabled: !!active && !challenge,
-    retry: false,
-  });
+  const { active, guardian, challenge } = standingOf(me.data);
+  const portal = isPortalPath(window.location.pathname);
+  useEffect(() => {
+    if (guardian && !portal) window.location.replace(portalHome);
+  }, [guardian, portal]);
   const clerk = useClerk();
-  if (problem(me.error) === "account-deactivated")
-    return (
-      <Frame title={m.entry_disabled()}>
-        <p>{m.entry_operator()}</p>
-        <Exit />
-      </Frame>
-    );
-  if (me.isError || units.isError)
-    return (
-      <Frame title={m.entry_unavailable()}>
-        <Button onClick={() => void (me.isError ? me.refetch() : units.refetch())}>
-          {m.list_retry()}
-        </Button>
-        <Exit />
-      </Frame>
-    );
-  if (me.isPending)
-    return (
-      <Frame title={m.entry_wait()}>
-        <output>{m.shell_nav_loading()}</output>
-      </Frame>
-    );
-  if (!active)
-    return (
-      <Frame title={me.data.linked ? m.entry_disabled() : m.entry_unlinked()}>
-        <p>{m.entry_operator()}</p>
-        <Exit />
-      </Frame>
-    );
+  if (problem(me.error) === "account-deactivated") return <Closed title={m.entry_disabled()} />;
+  if (me.isError) return <Unavailable retry={() => void me.refetch()} />;
+  if (me.isPending) return <Loading />;
+  if (!active) return <Closed title={me.data.linked ? m.entry_disabled() : m.entry_unlinked()} />;
   if (challenge)
     return (
       <Frame title={m.entry_verify()}>
@@ -257,14 +272,51 @@ function Workspace({ children }: { children: ReactNode }) {
         <Exit />
       </Frame>
     );
-  if (units.isPending)
-    return (
-      <Frame title={m.entry_wait()}>
-        <output>{m.shell_nav_loading()}</output>
-      </Frame>
-    );
+  if (portal) return children;
+  if (guardian) return <Loading />;
+  return <StaffWorkspace>{children}</StaffWorkspace>;
+}
+
+function Loading() {
+  return (
+    <Frame title={m.entry_wait()}>
+      <output>{m.shell_nav_loading()}</output>
+    </Frame>
+  );
+}
+
+/** Only the operator can open this account again. */
+function Closed({ title }: { title: string }) {
+  return (
+    <Frame title={title}>
+      <p>{m.entry_operator()}</p>
+      <Exit />
+    </Frame>
+  );
+}
+
+function Unavailable({ retry }: { retry: () => void }) {
+  return (
+    <Frame title={m.entry_unavailable()}>
+      <Button onClick={retry}>{m.list_retry()}</Button>
+      <Exit />
+    </Frame>
+  );
+}
+
+function StaffWorkspace({ children }: { children: ReactNode }) {
+  const { shell } = useRepositories();
+  const units = useQuery({
+    queryKey: ["shell", "workspace"],
+    queryFn: () => shell.getWorkspace(),
+    refetchInterval: 45_000,
+    retry: false,
+  });
+  if (units.isError) return <Unavailable retry={() => void units.refetch()} />;
+  if (units.isPending) return <Loading />;
   return <AllowedWorkspace workspace={units.data}>{children}</AllowedWorkspace>;
 }
+
 function AllowedWorkspace({
   workspace,
   children,
@@ -316,7 +368,13 @@ function AllowedWorkspace({
   return children;
 }
 
-export function Session({ children }: { children: ReactNode }) {
+export function Session({
+  guardianInvitation,
+  children,
+}: {
+  guardianInvitation: InvitationPage;
+  children: ReactNode;
+}) {
   const { isLoaded, isSignedIn, getToken, sessionId } = useAuth();
   const client = useQueryClient();
   const clerk = useClerk();
@@ -350,6 +408,7 @@ export function Session({ children }: { children: ReactNode }) {
     return <output>{m.entry_wait()}</output>;
   const path = window.location.pathname;
   if (path === "/invitations") return <Invitation />;
+  if (path === invitationPath) return <GuardianInvitation page={guardianInvitation} />;
   if (["/recover", "/signed-out", "/session-expired", "/deactivated", "/demo"].includes(path))
     return <Entry />;
   if (!isSignedIn) {

@@ -28,6 +28,7 @@ import {
 import { ContactFields, GuardianDialog, type Outcome } from "./guardian-form";
 import { GuardianLinks } from "./guardian-links";
 import { GuardianPinEntry } from "./guardian-pin-entry";
+import { PortalAccessCard } from "./portal-access-card";
 import { focus, RecordWaiting } from "./waiting";
 
 type Props = { unit: string; id: string; can: GuardianAccess; back: () => void };
@@ -112,6 +113,12 @@ export function GuardianDetail({ unit, id, can, back }: Props) {
               />
             </Card>
           </Block>
+          {can.portal && (
+            <Block>
+              {/* Every change to the person or a link may change who is visible, so the card starts again. */}
+              <PortalAccessCard key={detail.dataUpdatedAt} unit={unit} person={person} can={can} />
+            </Block>
+          )}
           {entering && (
             <GuardianPinEntry
               unit={unit}

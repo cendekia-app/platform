@@ -48,7 +48,7 @@ func (l *InvitationLimits) retryAfter(peer, forwarded, user string) string {
 func (l *InvitationLimits) invitationLimit(api huma.API) func(huma.Context, func(huma.Context)) {
 	return func(ctx huma.Context, next func(huma.Context)) {
 		switch ctx.Operation().OperationID {
-		case "inspectInvitation", "acceptInvitation":
+		case "inspectInvitation", "acceptInvitation", "inspectGuardianInvitation", "acceptGuardianInvitation":
 			if ctx.Context().Value(limitedKey{}) == nil {
 				user, _ := ctx.Context().Value(clerkUserKey{}).(string)
 				var forwarded string

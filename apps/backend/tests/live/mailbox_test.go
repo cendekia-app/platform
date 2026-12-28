@@ -1,0 +1,75 @@
+//go:build e2e
+
+package live
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"sync"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth"
+)
+
+// guardianRoles sign in with an address of their own and no account yet: the school has to invite them.
+var guardianRoles = []string{"guardian", "second_guardian"}
+
+const mailboxPath = "/_live/invitation"
+
+// mailbox plays Clerk's part in an invitation: it keeps the link a person would receive and knows whose address each
+// signed-in guardian verified. Everything else stays with the wrapped provider.
+type mailbox struct {
+	auth.IdentityProvider
+	mu     sync.Mutex
+	emails map[string]string // by signed-in user
+	links  map[string]string // the newest link by address, without its origin
+}
+
+func newMailbox(rest auth.IdentityProvider) *mailbox {
+	return &mailbox{IdentityProvider: rest, emails: map[string]string{}, links: map[string]string{}}
+}
+
+func (m *mailbox) CreateInvitation(_ context.Context, email, link string, _ int) (auth.ClerkInvitation, error) {
+	u, err := url.Parse(link)
+	if err != nil {
+		return auth.ClerkInvitation{}, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.links[email] = u.Path + "#" + u.EscapedFragment()
+	return auth.ClerkInvitation{ID: "live", URL: "https://clerk.live-stack.invalid/ticket"}, nil
+}
+
+func (m *mailbox) PrimaryVerifiedEmail(ctx context.Context, user string) (string, error) {
+	m.mu.Lock()
+	email, ok := m.emails[user]
+	m.mu.Unlock()
+	if !ok {
+		return m.IdentityProvider.PrimaryVerifiedEmail(ctx, user)
+	}
+	return email, nil
+}
+
+// open answers a browser with the newest link sent to ?email=.
+func (m *mailbox) open(w http.ResponseWriter, r *http.Request) {
+	m.mu.Lock()
+	link, ok := m.links[r.URL.Query().Get("email")]
+	m.mu.Unlock()
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]string{"link": link})
+}
+
+// guardianSignIns lets the guardians sign in with a verified address. They have no account until a school invites them.
+func (s seeder) guardianSignIns(out school) {
+	for _, role := range guardianRoles {
+		user := value.NewID()
+		out.accounts[role] = user
+		s.idp.mail.emails[user.String()] = role + "@example.test"
+	}
+}
