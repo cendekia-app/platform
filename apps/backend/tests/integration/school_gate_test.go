@@ -73,7 +73,7 @@ func TestSchoolGate(t *testing.T) {
 		go func() { outcomes <- w.call("", "POST", pair, pairing, "X-Gate-Credential", code).Code }()
 	}
 	a, b := <-outcomes, <-outcomes
-	if !(a == 200 && b == 401 || a == 401 && b == 200) {
+	if min(a, b) != 200 || max(a, b) != 401 {
 		t.Fatalf("concurrent pair statuses %d and %d", a, b)
 	}
 	gateResult(t, w.call("", "POST", pair, pairing), 422)

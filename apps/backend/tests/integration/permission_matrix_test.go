@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/adapters/fingerspot"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
@@ -265,7 +266,7 @@ func signedInHandlerWithLog(t *testing.T, appURL string, log *slog.Logger, modul
 	cfg := testConfig(appURL)
 	cfg.ClerkSecretKey = "not-a-real-key"
 	var h http.Handler
-	a := fx.New(app.Kernel(t.Context(), cfg, log), testAuth, fx.Options(modules...), app.Handler(&h))
+	a := fx.New(app.Kernel(t.Context(), cfg, log), testAuth, fx.Provide(func() attendance.CardReader { return fingerspot.Reader{} }), fx.Options(modules...), app.Handler(&h))
 	if err := a.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

@@ -67,8 +67,9 @@ func TestStudentTimeline(t *testing.T) {
 		if strings.Contains(response.Body.String(), "private") || response.Header().Get("Cache-Control") != "private, no-store" {
 			t.Fatal("private narrative or cached history")
 		}
-		var got []string
-		for _, item := range rows(w.must(response, 200), "items") {
+		items := rows(w.must(response, 200), "items")
+		got := make([]string, 0, len(items))
+		for _, item := range items {
 			kind := item["kind"].(string)
 			if kind == "visit" && item["day"] != "2027-02-09" {
 				t.Fatal("visit day outside unit time zone")

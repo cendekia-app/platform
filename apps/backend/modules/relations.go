@@ -9,12 +9,10 @@ import (
 
 	"go.uber.org/fx"
 
-	"github.com/cendekia-app/platform/apps/backend/adapters/fingerspot"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
-	"github.com/cendekia-app/platform/apps/backend/modules/attendance"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
@@ -24,7 +22,7 @@ import (
 
 // BindRelations runs after service construction. Each of the source modules
 // already depends on access, so the module graph cannot point back at them.
-var BindRelations = fx.Options(fx.Provide(func() attendance.CardReader { return fingerspot.Reader{} }), fx.Invoke(bindRelations, bindFamilies))
+var BindRelations = fx.Invoke(bindRelations, bindFamilies)
 
 type relationInputs struct {
 	fx.In

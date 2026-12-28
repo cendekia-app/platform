@@ -29,7 +29,7 @@ func followUpSchool(t *testing.T) attendanceWorld {
 func followUpBus(t *testing.T, w attendanceWorld) event.Bus {
 	t.Helper()
 	var bus event.Bus
-	opts := []fx.Option{modules.BindRelations, fx.Populate(&bus), fx.Replace(fx.Annotate(w.clock, fx.As(new(value.Clock))))}
+	opts := append(make([]fx.Option, 0, 3+len(servingModules)), modules.BindRelations, fx.Populate(&bus), fx.Replace(fx.Annotate(w.clock, fx.As(new(value.Clock)))))
 	for _, m := range servingModules {
 		opts = append(opts, m)
 	}
