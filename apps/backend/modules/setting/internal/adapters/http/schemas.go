@@ -215,7 +215,7 @@ type NumberSeriesList struct {
 func (NumberSeriesList) SchemaDescription() string { return "Number series by code." }
 
 type NumberSeriesUpdate struct {
-	Format      server.PatchValue[string] `json:"format,omitzero" minLength:"6" maxLength:"60" pattern:"^([A-Z0-9/.\\-]|\\{(YYYY|YY|MM|ROM|SEQ:[1-9])\\})+$"`
+	Format      server.PatchValue[string] `json:"format,omitzero" minLength:"6" maxLength:"60" doc:"Capitals, digits, / . - and the parts {YYYY}, {YY}, {MM}, {ROM} and one {SEQ:n}. A format outside this grammar is refused with the rule it breaks."`
 	ResetPeriod server.PatchValue[string] `json:"resetPeriod,omitzero" enum:"yearly,monthly,never"`
 	StartAt     server.PatchValue[int64]  `json:"startAt,omitzero" minimum:"1" maximum:"999999999" doc:"Applies to the current period if it has issued nothing."`
 }

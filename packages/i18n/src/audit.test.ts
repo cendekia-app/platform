@@ -3,13 +3,19 @@ import { describe, expect, it } from "vitest";
 import { actionName, fieldName, valueText } from "./audit";
 
 describe("audit words", () => {
-  it("names an audited action and keeps the code of one without words", () => {
+  it("names an audited action", () => {
     expect(actionName("org.unit.move")).toBe("Memindahkan sekolah");
     expect(actionName("finance.deposit.create")).toBe("Membuat setoran");
     expect(actionName("people.student.create")).toBe("Menambah murid");
     expect(actionName("finance.fee_bill_run.issue")).toBe("Menerbitkan tagihan");
     expect(actionName("org.fee_authority.decide")).toBe("Memutuskan izin memungut biaya");
-    expect(actionName("org.unknown.create")).toBe("org.unknown.create");
+    expect(actionName("people.biodata.update")).toBe("Mengubah biodata murid");
+  });
+
+  it("says what was done and where for an action without words, never its code", () => {
+    expect(actionName("canteen.correction.approve")).toBe("Menyetujui data di Kantin");
+    expect(actionName("transport.trip.start")).toBe("Mengubah data di Antar jemput");
+    expect(actionName("brand_new.thing.create")).toBe("Mengubah data");
   });
 
   it("names a field and keeps the code of one without words", () => {
@@ -28,6 +34,7 @@ describe("audit words", () => {
     expect(valueText("effectiveAt", "2027-01-12T02:14:00Z")).toBe("12 Jan 2027, 09.14");
     expect(valueText("enabled", false)).toBe("Tidak");
     expect(valueText("archived", "false")).toBe("Tidak");
+    expect(valueText("part", "arrival")).toBe("Murid dari luar negeri");
     expect(valueText("note", null)).toBe("–");
     expect(valueText("classGroupId", "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69")).toBe("Data terkait");
     expect(valueText("tags", ["a"])).toBe('["a"]');
