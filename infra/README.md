@@ -28,10 +28,12 @@ for files and backups. Status: **not applied yet**; no resources have been creat
 | --------------- | ------------------------------------------------------------------------------------ |
 | `versions.tf`   | OpenTofu and provider versions, GCS state backend, state encryption                  |
 | `main.tf`       | Project per environment, Artifact Registry, service account, Secret Manager          |
-| `run.tf`        | The `api` Cloud Run service (the three jobs come with Cloud Scheduler later)         |
+| `run.tf`        | The `api` Cloud Run service and the `migrate` job (scheduled jobs come later)        |
 | `database.tf`   | Neon project (Postgres 18)                                                           |
 | `storage.tf`    | R2 buckets for files and backups                                                     |
 | `environments/` | Per-environment backend config (committed) and variables (`*.tfvars`, not committed) |
+| `sql/`          | Login roles, created with SQL after the first migration (never in Neon or OpenTofu)  |
+| `scripts/`      | `deploy.sh`: build, migrate, revision without traffic, smoke test, switch            |
 
 ## Usage
 
@@ -45,6 +47,9 @@ tofu plan -var-file=environments/staging.tfvars
 
 The state buckets (`cendekia-dev-tofu-state`, `cendekia-prod-tofu-state`) are created once by hand, with versioning
 on, before the first `init`.
+
+The first production deploy, in order, is [docs/runbooks/first-production-deploy.md](../docs/runbooks/first-production-deploy.md).
+Secrets are created empty by OpenTofu and filled with `gcloud secrets versions add`, so no secret value is in the state.
 
 Not included yet (added when needed): Cloudflare DNS, Cloud Tasks and Cloud Scheduler, Workload Identity Federation
 for GitHub Actions, Grafana dashboards and alerts, and the static frontend deploy.

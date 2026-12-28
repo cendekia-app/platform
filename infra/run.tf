@@ -43,6 +43,31 @@ resource "google_cloud_run_v2_service" "api" {
         }
       }
 
+      env {
+        name  = "CORS_ORIGINS"
+        value = join(",", var.cors_origins)
+      }
+      env {
+        name  = "R2_ACCOUNT_ID"
+        value = var.cloudflare_account_id
+      }
+      env {
+        name  = "R2_FILES_BUCKET"
+        value = cloudflare_r2_bucket.files.name
+      }
+      dynamic "env" {
+        for_each = google_secret_manager_secret.api
+        content {
+          name = env.key
+          value_source {
+            secret_key_ref {
+              secret  = env.value.secret_id
+              version = "latest"
+            }
+          }
+        }
+      }
+
       startup_probe {
         http_get {
           path = "/health"
@@ -60,5 +85,82 @@ resource "google_cloud_run_v2_service" "api" {
     }
   }
 
-  depends_on = [google_secret_manager_secret_iam_member.backend_reads_database_url]
+  # infra/scripts/deploy.sh rolls out each image, sets APP_VERSION and moves traffic; OpenTofu creates the service and
+  # owns its configuration. Apply OpenTofu before a deploy, not after: an apply makes a revision without APP_VERSION.
+  lifecycle {
+    ignore_changes = [template[0].containers[0].image, template[0].revision, traffic, client, client_version]
+  }
+
+  depends_on = [
+    google_secret_manager_secret_iam_member.backend_reads_database_url,
+    google_secret_manager_secret_iam_member.backend_reads_api,
+  ]
+}
+
+# `/job migrate` from the same image, run before each new api revision takes traffic. It connects as the Neon owner,
+# which creates every schema and group role; the api connects as cendekia_api (infra/sql/login-roles.sql).
+resource "google_cloud_run_v2_job" "migrate" {
+  name                = "${local.name}-migrate"
+  location            = var.region
+  deletion_protection = var.environment == "production"
+  labels              = merge(local.labels, { unit = "migrate" })
+
+  template {
+    task_count = 1
+    template {
+      service_account = google_service_account.migrate.email
+      timeout         = "900s"
+      max_retries     = 0
+
+      containers {
+        image   = local.image
+        command = ["/job"]
+        args    = ["migrate"]
+
+        resources {
+          limits = { cpu = "1", memory = "512Mi" }
+        }
+
+        env {
+          name  = "APP_ENV"
+          value = var.environment
+        }
+        env {
+          name = "DATABASE_URL"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.owner_database_url.secret_id
+              version = "latest"
+            }
+          }
+        }
+        env {
+          name  = "CORS_ORIGINS"
+          value = join(",", var.cors_origins)
+        }
+        dynamic "env" {
+          for_each = google_secret_manager_secret.api
+          content {
+            name = env.key
+            value_source {
+              secret_key_ref {
+                secret  = env.value.secret_id
+                version = "latest"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  # infra/scripts/deploy.sh points the job at each new image before it runs.
+  lifecycle {
+    ignore_changes = [template[0].template[0].containers[0].image, client, client_version]
+  }
+
+  depends_on = [
+    google_secret_manager_secret_iam_member.migrate_reads_owner_database_url,
+    google_secret_manager_secret_iam_member.migrate_reads_api,
+  ]
 }

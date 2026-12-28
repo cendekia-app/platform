@@ -38,6 +38,7 @@ Never put secrets, real personal data, or customer names in a runbook; refer to 
 | [Send a breach notice](send-a-breach-notice.md)                 | Written notice within 24 hours, with Indonesian templates        | Not yet     |
 | [Release a version](release-a-version.md)                       | Move a tested version to staging, then production                | Not yet     |
 | [Roll back a release](roll-back-a-release.md)                   | Return traffic to the last version that worked                   | Not yet     |
+| [First production deploy](first-production-deploy.md)           | Bring up production once and rehearse it with made-up data       | Not yet     |
 | [Take in a support request](take-in-a-support-request.md)       | Record, answer and route a school's request                      | Not yet     |
 | [Restore from backup](restore-from-backup.md)                   | Check a missed backup and recover to an isolated database        | Not yet     |
 | [Run the monthly restore drill](restore-drill.md)               | Verify the recovery time and investigate failed steps            | Not yet     |
