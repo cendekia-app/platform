@@ -3,8 +3,8 @@ import { expect, it } from "vitest";
 import { findMark, markPixels, markSize } from "./screen-mark";
 
 const pupils = [11, 222, 3333, 44_444];
-const width = 900;
-const height = 600;
+const width = 640;
+const height = 520;
 
 /** A white page with black lines of text, cut out at an odd place, as a screenshot of a pupil shows it. */
 function screenshot(trace?: number) {
@@ -27,7 +27,10 @@ it("names the pupil whose screen it was", async () => {
   expect(await findMark(screenshot(3333), pupils)).toEqual({ how: "student", trace: 3333 });
 });
 
-it("names nobody for a screen of another class, or a picture of something else", async () => {
+it("names nobody for a screen of another class", async () => {
   expect(await findMark(screenshot(98_765), pupils)).toEqual({ how: "other" });
+});
+
+it("names nobody for a picture of something else", async () => {
   expect(await findMark(screenshot(), pupils)).toEqual({ how: "nothing" });
 });

@@ -5,6 +5,11 @@
   "description": "Cendekia web app for every school role (Vite + React + TanStack Router).",
   "license": "UNLICENSED",
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./src/main.tsx",
+    "./src/entry-invitation.ts"
+  ],
   "scripts": {
     "dev": "pnpm run gen && vite",
     "build": "vite build",
