@@ -1,3 +1,4 @@
+import { ApiError } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
 import {
   AlertDialog,
@@ -69,6 +70,12 @@ export function FormDialog({
       await client.invalidateQueries();
     },
   });
+  // Someone else changed the record: the page behind the form shows their version once the form closes.
+  const close = () => {
+    onClose();
+    if (save.error instanceof ApiError && save.error.status === 412)
+      void client.invalidateQueries();
+  };
   return (
     <FormFrame
       surface="dialog"
@@ -76,7 +83,7 @@ export function FormDialog({
       {...(description ? { description } : {})}
       busy={save.isPending}
       touched={touched}
-      onClose={onClose}
+      onClose={close}
     >
       <DialogBody>
         <form
@@ -99,7 +106,7 @@ export function FormDialog({
         </form>
       </DialogBody>
       <DialogFooter>
-        <Button variant="ghost" disabled={save.isPending} onClick={onClose}>
+        <Button variant="ghost" disabled={save.isPending} onClick={close}>
           {m.console_cancel()}
         </Button>
         <Button type="submit" form={id} variant="primary" loading={save.isPending}>
