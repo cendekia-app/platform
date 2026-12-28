@@ -62,7 +62,7 @@ func (h *Savings) registerGatewayEvents(api huma.API) {
 		Extensions:  map[string]any{"x-scope": "provider", "x-permission": perm}, Metadata: map[string]any{app.Public: true, "permission": perm},
 		SkipValidateBody: true, RequestBody: event, Errors: []int{400, 401, 413, 422, 429, 501, 503},
 	}, h.receiveCollectionWebhook)
-	event.Content["application/json"].Schema.MaxLength = new(8192) // Huma documents a raw body without a limit.
+	event.Content["application/json"].Schema = &huma.Schema{Type: "object", AdditionalProperties: false, Description: "The event of the provider, read only after its signature is checked."} // Huma documents a raw body as a file.
 }
 
 func (h *Savings) receiveCollectionWebhook(ctx context.Context, in *gatewayEventInput) (*struct{}, error) {
