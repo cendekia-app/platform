@@ -15,6 +15,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/export"
 	"github.com/cendekia-app/platform/apps/backend/kernel/job"
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/importer/internal/application"
 )
 
@@ -117,6 +118,8 @@ func TestStalledExport(t *testing.T) {
 	}
 }
 
+var errQueue = errors.New("queue unavailable")
+
 type lostQueue struct {
 	job.Queue
 	hangUp context.CancelFunc
@@ -124,15 +127,15 @@ type lostQueue struct {
 
 func (q lostQueue) Enqueue(context.Context, string, any) error {
 	q.hangUp()
-	return errors.New("queue unavailable")
+	return errQueue
 }
 
 func TestExportReleasesItsPlaceAfterHangUp(t *testing.T) {
 	ctx, s, _ := fixture(t)
 	gone, hangUp := context.WithCancel(ctx)
-	svc := a.Exports{ExportStore: s, Queue: lostQueue{hangUp: hangUp}, Sources: []export.Source{&testList{}}, Auth: authz.Func(func(context.Context, string) error { return nil })}
-	if _, e := svc.Start(gone, "lost", a.ExportRequest{Source: "people.guardians", Format: "csv"}); e == nil {
-		t.Fatal("the queue failure was hidden")
+	svc := a.Exports{Rollout: func(context.Context, value.ID) bool { return true }, ExportStore: s, Queue: lostQueue{hangUp: hangUp}, Sources: []export.Source{&testList{}}, Auth: authz.Func(func(context.Context, string) error { return nil })}
+	if _, e := svc.Start(gone, "lost", a.ExportRequest{Source: "people.guardians", Format: "csv"}); !errors.Is(e, errQueue) {
+		t.Fatal("the queue failure was hidden", e)
 	}
 	list, e := s.History(ctx, "failed", 10, 0)
 	if e != nil || len(list) != 1 {
