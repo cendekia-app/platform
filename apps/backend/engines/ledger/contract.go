@@ -237,6 +237,9 @@ const (
 	SourceCoopTransfer       Source = "coop.transfer"
 )
 
+// PaysFee tells whether a source records what a family paid on a bill, at the desk or online.
+func (s Source) PaysFee() bool { return s == SourceFeePayment || s == SourceGatewayApplication }
+
 // Journal is one balanced business transaction. Journals are never updated or
 // deleted; a mistake is fixed only with a reversing journal.
 type Journal struct {
