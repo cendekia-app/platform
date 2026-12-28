@@ -1,9 +1,11 @@
 import {
   approvePolicyChange,
   createPolicyChange,
+  listNumberSeries,
   listPolicies,
   listPolicyChanges,
   rejectPolicyChange,
+  updateNumberSeries,
   withdrawPolicyChange,
   type ListPolicyChangesParams,
 } from "@cendekia/api-client/setting";
@@ -62,5 +64,18 @@ export const settingsApi: SettingsRepository = {
   async withdraw(unit, id) {
     return change(await withdrawPolicyChange(id, options(unit)));
   },
-  numbering: () => Promise.resolve(null),
+  async numbering(unit) {
+    const response = await listNumberSeries({ limit: 200 }, options(unit));
+    if (response.status !== 200) throw new Error("Number series unavailable");
+    return response.data.items;
+  },
+  async renumber(unit, series, body) {
+    const { headers, ...rest } = options(unit);
+    const response = await updateNumberSeries(series.id, body, {
+      ...rest,
+      headers: { ...headers, "If-Match": `"${series.version}"` },
+    });
+    if (response.status !== 200) throw new Error("Number series not saved");
+    return response.data;
+  },
 };

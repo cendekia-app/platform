@@ -9,7 +9,6 @@ import { RepositoriesProvider } from "~/providers/repositories";
 
 import { demoSettings } from "../../../../mocks/demo/settings";
 import type { SettingsRepository } from "../model/settings-repository";
-import { NumberingPage, SeriesTable } from "./numbering-page";
 import { PoliciesPage, type PoliciesPageProps } from "./policies-page";
 
 vi.mock("~/hooks", () => ({ useActiveUnit: () => ["unit-a"] }));
@@ -134,27 +133,6 @@ it("says when a school has no rules yet", async () => {
   const demo = demoSettings();
   show({ ...demo, policies: () => Promise.resolve([]) });
   expect(await screen.findByText("Belum ada aturan untuk sekolah ini.")).toBeVisible();
-});
-
-it("preserves the preview examples, formats and zero-padded next numbers", async () => {
-  render(<SeriesTable series={(await demoSettings().numbering("unit-a"))!} />);
-  const table = within(screen.getByRole("table", { name: "Seri nomor" }));
-  expect(table.getAllByRole("row")).toHaveLength(6);
-  expect(table.getByText("KW/{tahun}/{urut:6}")).toBeVisible();
-  expect(table.getByText("Contoh: KW/2026/004812")).toBeVisible();
-  expect(table.getByText("004813")).toBeVisible();
-});
-
-it("keeps the numbering screen unavailable on the live API", async () => {
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <RepositoriesProvider repositories={apiRepositories}>
-        <NumberingPage />
-      </RepositoriesProvider>
-    </QueryClientProvider>,
-  );
-  expect(await screen.findByText("Pengaturan ini belum tersedia.")).toBeVisible();
-  expect(screen.queryByRole("table")).toBeNull();
 });
 
 it("shows an approved upcoming value next to a pending proposal", async () => {

@@ -9,9 +9,10 @@ export function useNumbering() {
   const [unit] = useActiveUnit();
   const query = useQuery({
     queryKey: ["settings", "numbering", unit],
-    queryFn: () => settings.numbering(unit ?? ""),
+    queryFn: () => settings.numbering(unit!),
+    enabled: Boolean(unit),
   });
-  return { unit, query };
+  return { unit, settings, query };
 }
 
 export function usePolicies(seesNames: boolean) {
