@@ -77,7 +77,10 @@ func (f *feeTx) settle(ctx context.Context, m bankMatch) error {
 	if err != nil {
 		return feeStorageError("record bank settlement", err)
 	}
-	return f.Audit.Record(ctx, f.tx, audit.Entry{Action: "finance.gateway_settlement.match", TargetType: "finance.gateway_settlement", TargetID: m.id})
+	if err = f.Audit.Record(ctx, f.tx, audit.Entry{Action: "finance.gateway_settlement.match", TargetType: "finance.gateway_settlement", TargetID: m.id}); err != nil {
+		return a.FeeError("audit-unavailable")
+	}
+	return nil
 }
 
 func (f *feeTx) settlements(ctx context.Context, q a.GatewayHistoryQuery) (any, error) {

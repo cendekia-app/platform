@@ -34,6 +34,21 @@ it("keeps the board read-only even with pending requests", async () => {
   expect(screen.queryByText("Batalkan")).toBeNull();
   expect(screen.getByText(/Saldo kredit hampir habis/)).toBeInTheDocument();
 });
+it("shows the plan, term, measured quota and each module state together", async () => {
+  show(demoBilling(), true);
+  expect(await screen.findByText("Sekolah Mandiri")).toBeVisible();
+  expect(screen.getByText(m.prepaid_starts())).toBeVisible();
+  expect(screen.getByText(m.prepaid_ends())).toBeVisible();
+  expect(screen.getByRole("progressbar", { name: m.prepaid_quota() })).toHaveAttribute(
+    "value",
+    "72",
+  );
+  expect(screen.getByText(m.prepaid_quota_of({ limit: "300" }))).toBeVisible();
+  for (const state of [m.prepaid_active(), m.prepaid_readonly(), m.prepaid_inactive()]) {
+    expect(screen.getByText(state)).toBeVisible();
+  }
+});
+
 it("renders no placeholder figures while waiting or without an agreement", async () => {
   show({ ...demoBilling(), subscription: async () => null }, true);
   expect(screen.getByLabelText("Memuat data")).toBeInTheDocument();

@@ -194,7 +194,8 @@ function FilterTrigger({ count, ref }: { count: number; ref: Ref<HTMLButtonEleme
   return (
     <PopoverTrigger asChild>
       <Button ref={ref} aria-pressed={count > 0 || undefined}>
-        <FunnelIcon />
+        {/* Beside an active filter the words come first: large text on a small phone has no room for the icon. */}
+        <FunnelIcon className={cn(count > 0 && "@max-xs:hidden")} />
         {m.kit_filter()}
         {count > 0 && <span className="tabular">· {count}</span>}
       </Button>

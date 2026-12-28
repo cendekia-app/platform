@@ -114,7 +114,8 @@ for (const width of [360, 1280]) {
     await paid.fill("2000");
     const source = treasurer.getByRole("combobox", { name: msg("purpose_payment_field_from") });
     await source.click();
-    await treasurer.getByRole("option").first().click();
+    // Online money waits in a bank account of its own; this purpose was collected in cash.
+    await treasurer.getByRole("option").filter({ hasNotText: "Pembayaran daring" }).first().click();
     await treasurer
       .getByRole("textbox", { name: msg("purpose_payment_field_recipient") })
       .fill(recipient);

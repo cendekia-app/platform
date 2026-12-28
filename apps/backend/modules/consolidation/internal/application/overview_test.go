@@ -13,8 +13,9 @@ func TestMoney(t *testing.T) {
 		{Kind: ledger.KindFeeReceivable, Source: ledger.SourceFeePayment, Amount: -400, Before: true},
 		{Kind: ledger.KindFeeReceivable, Source: ledger.SourceFeeInvoice, Amount: 500},
 		{Kind: ledger.KindFeeIncome, Source: ledger.SourceFeeInvoice, Amount: -500},
-		{Kind: ledger.KindFeeReceivable, Source: ledger.SourceFeePayment, Amount: -300},
-		{Kind: ledger.KindFeeCash, Source: ledger.SourceFeePayment, Amount: 300},
+		{Kind: ledger.KindFeeReceivable, Source: ledger.SourceFeePayment, Amount: -200},
+		{Kind: ledger.KindFeeReceivable, Source: ledger.SourceGatewayApplication, Amount: -100},
+		{Kind: ledger.KindFeeCash, Source: ledger.SourceFeePayment, Amount: 200},
 	})
 	if savings != nil {
 		t.Errorf("savings = %d for a school that keeps none", *savings)

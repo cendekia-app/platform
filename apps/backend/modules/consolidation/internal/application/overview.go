@@ -133,7 +133,7 @@ func Money(rows []Posted) (*value.Rupiah, *Fees) {
 		case r.Kind == ledger.KindFeeReceivable:
 			bills = true
 			fees.Unpaid += r.Amount
-			if r.Source == ledger.SourceFeePayment && !r.Before {
+			if r.Source.PaysFee() && !r.Before {
 				fees.Received -= r.Amount
 			}
 		case r.Kind == ledger.KindFeeIncome && !r.Before:

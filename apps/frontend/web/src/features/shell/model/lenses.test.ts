@@ -226,5 +226,9 @@ it("opens the weekly report for the principal, who only ever reads it", () => {
     readOnly: false,
     permissions: [{ key: "finance.weekly_report.read", relation: "all" }],
   };
-  expect(lensesFor(feature("/bookkeeping/weekly"), reader)).toEqual(["pantau"]);
+  const weekly = feature("/bookkeeping/weekly");
+  expect(lensesFor(weekly, reader)).toEqual(["pantau"]);
+  expect(
+    lensesFor(weekly, held(["treasurer"], "finance.report.read", "finance.reconciliation.read")),
+  ).toEqual([]);
 });
