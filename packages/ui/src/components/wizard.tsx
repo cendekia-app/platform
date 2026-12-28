@@ -40,8 +40,6 @@ export function StepTrail({
                 disabled={!reachable}
                 onClick={() => reachable && onStep(i)}
                 aria-current={now ? "step" : undefined}
-                // A narrow screen shows bars and the name of the step at hand below them.
-                aria-label={s.label}
                 className="flex min-h-6 min-w-0 flex-1 items-center gap-2 rounded-md text-left text-sm outline-none focus-visible:shadow-focus disabled:cursor-default @md:flex-initial"
               >
                 <span
@@ -52,6 +50,7 @@ export function StepTrail({
                   )}
                 />
                 <span
+                  aria-hidden
                   className={cn(
                     "hidden size-6 shrink-0 place-items-center rounded-md text-xs font-semibold tabular @md:grid",
                     done && "bg-primary text-primary-foreground",
@@ -61,6 +60,8 @@ export function StepTrail({
                 >
                   {done ? <CheckIcon className="size-3.5" aria-hidden /> : i + 1}
                 </span>
+                {/* A narrow screen shows bars and the name of the step at hand below them. */}
+                <span className="sr-only @md:hidden">{s.label}</span>
                 <span
                   className={cn(
                     "hidden truncate @md:inline",

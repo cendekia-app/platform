@@ -117,17 +117,12 @@ function Day({
       )}
       {...button}
     >
-      <span
-        className={cn(
-          "flex items-center justify-between gap-1 @max-lg:flex-col @max-lg:gap-0",
-          faded && "opacity-45",
-        )}
-      >
+      <span className="flex items-center justify-between gap-1 @max-lg:flex-col @max-lg:gap-0">
         <span
           className={cn(
             "grid size-7 place-items-center rounded-full text-sm tabular",
-            !schoolDay && "text-muted-foreground",
-            off && "font-medium text-destructive-ink",
+            (faded || !schoolDay) && "text-muted-foreground",
+            off && !faded && "font-medium text-destructive-ink",
             today && "bg-primary font-semibold text-primary-foreground",
           )}
         >
@@ -135,19 +130,25 @@ function Day({
         </span>
         {hijri && <HijriDay day={hijri.day} />}
       </span>
-      <span aria-hidden className={cn("flex gap-0.5 @lg:hidden", faded && "opacity-45")}>
+      <span aria-hidden className="flex gap-0.5 @lg:hidden">
         {entries.slice(0, LINES).map(({ key, kind }) => (
-          <span key={key} className={cn("size-1.5 rounded-full", kindLook[kind].dot)} />
+          <span
+            key={key}
+            className={cn(
+              "size-1.5 rounded-full",
+              faded ? "bg-muted-foreground/50" : kindLook[kind].dot,
+            )}
+          />
         ))}
       </span>
-      <span
-        aria-hidden
-        className={cn("hidden min-w-0 flex-col gap-0.5 @lg:flex", faded && "opacity-45")}
-      >
+      <span aria-hidden className="hidden min-w-0 flex-col gap-0.5 @lg:flex">
         {entries.slice(0, over > 0 ? LINES - 1 : LINES).map(({ key, kind, title }) => (
           <span
             key={key}
-            className={cn("truncate rounded-sm px-1.5 py-0.5 text-xs", kindLook[kind].line)}
+            className={cn(
+              "truncate rounded-sm px-1.5 py-0.5 text-xs",
+              faded ? "text-muted-foreground" : kindLook[kind].line,
+            )}
           >
             {title}
           </span>

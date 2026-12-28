@@ -62,7 +62,7 @@ export function HighlightBars({
               <button
                 key={d.label}
                 type="button"
-                aria-label={`${d.label}: ${format(d.value)}`}
+                aria-label={[`${d.label}: ${format(d.value)}`, d.hint].filter(Boolean).join(" ")}
                 className="relative flex h-full cursor-default items-end justify-center rounded-md outline-none focus-visible:shadow-focus"
                 onMouseEnter={() => setHover(i)}
                 onMouseLeave={() => setHover(null)}
@@ -87,6 +87,7 @@ export function HighlightBars({
                   {on && (
                     <motion.div
                       key={d.label}
+                      aria-hidden
                       className={cn("pointer-events-none absolute bottom-(--lift) z-10", posClass)}
                       style={{ "--lift": `calc(${String(pct)}% + 10px)` } as CSSProperties}
                       initial={{ opacity: 0, y: 4, scale: 0.96 }}

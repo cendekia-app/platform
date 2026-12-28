@@ -174,6 +174,9 @@ for (const { width, group, homeroom } of [
     await button("Berikan ke rombel").first().click();
     await sheet.getByRole("radio", { name: group }).click();
     await shot("10-rombel");
+    // The class, when, and a look at the answers.
+    for (let step = 0; step < 2; step++)
+      await sheet.getByRole("button", { name: "Lanjut" }).click();
     await sheet.getByRole("button", { name: "Berikan ke rombel" }).click();
     await expect(main.getByRole("heading", { name: `${title}, ${group}` })).toBeVisible();
     await button("Kirim ke buku nilai").click();
