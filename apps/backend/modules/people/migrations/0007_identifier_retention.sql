@@ -36,7 +36,10 @@ SET search_path = pg_catalog, pg_temp AS $$
     WHERE key_version IS NOT NULL AND created_at <= now() - interval '2160 hours'
 $$;
 -- +goose StatementEnd
+-- The new owner needs CREATE on the schema unless the migrating role is a superuser (it is not on Neon).
+GRANT CREATE ON SCHEMA people TO cendekia_identifier_purge;
 ALTER FUNCTION identifier_retention_units() OWNER TO cendekia_identifier_purge;
+REVOKE CREATE ON SCHEMA people FROM cendekia_identifier_purge;
 REVOKE ALL ON FUNCTION identifier_retention_units() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION identifier_retention_units() TO cendekia_reconcile;
 
@@ -59,7 +62,10 @@ SET search_path = pg_catalog, pg_temp AS $$
       )
 $$;
 -- +goose StatementEnd
+-- The new owner needs CREATE on the schema unless the migrating role is a superuser (it is not on Neon).
+GRANT CREATE ON SCHEMA people TO cendekia_identifier_purge;
 ALTER FUNCTION purge_identifiers() OWNER TO cendekia_identifier_purge;
+REVOKE CREATE ON SCHEMA people FROM cendekia_identifier_purge;
 REVOKE ALL ON FUNCTION purge_identifiers() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION purge_identifiers() TO cendekia_reconcile;
 

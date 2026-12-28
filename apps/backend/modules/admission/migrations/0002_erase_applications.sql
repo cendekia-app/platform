@@ -57,8 +57,11 @@ SET search_path = pg_catalog, pg_temp AS $$
     FROM gone WHERE (e.unit_id, e.application_id) = (gone.unit_id, gone.id)
 $$;
 -- +goose StatementEnd
+-- The new owner needs CREATE on the schema unless the migrating role is a superuser (it is not on Neon).
+GRANT CREATE ON SCHEMA admission TO cendekia_admission_erase;
 ALTER FUNCTION erasable_units() OWNER TO cendekia_admission_erase;
 ALTER FUNCTION erase_applications() OWNER TO cendekia_admission_erase;
+REVOKE CREATE ON SCHEMA admission FROM cendekia_admission_erase;
 REVOKE ALL ON FUNCTION erasable_units(), erase_applications() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION erasable_units(), erase_applications() TO cendekia_reconcile;
 

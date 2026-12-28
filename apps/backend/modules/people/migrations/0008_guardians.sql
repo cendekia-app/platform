@@ -145,7 +145,10 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = people, pg_temp AS $$
         AND (g.nik_digest=nik OR g.phone_digest=phone) ORDER BY g.id LIMIT 5
 $$;
 -- +goose StatementEnd
+-- The new owner needs CREATE on the schema unless the migrating role is a superuser (it is not on Neon).
+GRANT CREATE ON SCHEMA people TO cendekia_people_owner;
 ALTER FUNCTION match_guardian(bytea,bytea) OWNER TO cendekia_people_owner;
+REVOKE CREATE ON SCHEMA people FROM cendekia_people_owner;
 REVOKE ALL ON FUNCTION match_guardian(bytea,bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION match_guardian(bytea,bytea) TO cendekia_app;
 

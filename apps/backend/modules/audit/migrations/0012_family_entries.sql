@@ -27,7 +27,10 @@ BEGIN
 END
 $$;
 -- +goose StatementEnd
+-- The new owner needs CREATE on the schema unless the migrating role is a superuser (it is not on Neon).
+GRANT CREATE ON SCHEMA audit TO cendekia_audit_owner;
 ALTER FUNCTION append_family_entry(text, inet, text, text, text, uuid, jsonb) OWNER TO cendekia_audit_owner;
+REVOKE CREATE ON SCHEMA audit FROM cendekia_audit_owner;
 REVOKE ALL ON FUNCTION append_family_entry(text, inet, text, text, text, uuid, jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION append_family_entry(text, inet, text, text, text, uuid, jsonb) TO cendekia_family;
 

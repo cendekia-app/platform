@@ -208,7 +208,10 @@ END
 $$;
 -- +goose StatementEnd
 
+-- The new owner needs CREATE on the schema unless the migrating role is a superuser (it is not on Neon).
+GRANT CREATE ON SCHEMA audit TO cendekia_audit_owner;
 ALTER FUNCTION append_entry(uuid, text, text, text, inet, text, text, text, uuid, jsonb, text) OWNER TO cendekia_audit_owner;
+REVOKE CREATE ON SCHEMA audit FROM cendekia_audit_owner;
 REVOKE ALL ON FUNCTION append_entry(uuid, text, text, text, inet, text, text, text, uuid, jsonb, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION append_entry(uuid, text, text, text, inet, text, text, text, uuid, jsonb, text) TO cendekia_app;
 -- Console operations audit their writes too. The console role arrives with the console scope (tenancy 0004); grant

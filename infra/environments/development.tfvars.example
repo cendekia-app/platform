@@ -6,3 +6,4 @@ environment           = "development"
 cloudflare_account_id = "00000000000000000000000000000000"
 image_tag             = "latest"
 api                   = { cpu = "1", memory = "512Mi", concurrency = 40, max_instances = 1 }
+cors_origins          = ["https://dev.cendekia.app"]

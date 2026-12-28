@@ -6,3 +6,4 @@ environment           = "staging"
 cloudflare_account_id = "00000000000000000000000000000000"
 image_tag             = "latest"
 api                   = { cpu = "1", memory = "1Gi", concurrency = 40, max_instances = 2 }
+cors_origins          = ["https://staging.cendekia.app"]

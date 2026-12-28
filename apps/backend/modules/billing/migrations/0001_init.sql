@@ -8,6 +8,14 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END
 $$;
 -- +goose StatementEnd
+-- The migrating role hands apply_credit_entries() to this role below, which a non-superuser can do only with SET on it.
+-- +goose StatementBegin
+DO $$
+BEGIN
+    EXECUTE format('GRANT cendekia_wallet TO %I WITH SET TRUE', current_user);
+END
+$$;
+-- +goose StatementEnd
 GRANT USAGE ON SCHEMA billing TO cendekia_app, cendekia_console, cendekia_wallet;
 
 CREATE TABLE plan (

@@ -46,3 +46,8 @@ variable "api" {
   })
   default = { cpu = "1", memory = "1Gi", concurrency = 40, max_instances = 5 }
 }
+
+variable "cors_origins" {
+  description = "Web origins allowed to call the api (CORS_ORIGINS), for example [\"https://cendekia.app\"]. Production needs https."
+  type        = list(string)
+}
