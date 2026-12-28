@@ -103,6 +103,7 @@ const areas: Words = {
   audit: m.nav_activity_log,
   auth: m.nav_account,
   billing: m.nav_subscription,
+  boarding: m.nav_boarding,
   canteen: m.nav_canteen,
   communication: m.nav_communication,
   consolidation: m.nav_foundation,
@@ -132,6 +133,7 @@ const areas: Words = {
   search: m.nav_automation,
   security: m.nav_security,
   setting: m.nav_configuration,
+  tahfizh: m.nav_tahfizh,
   transport: m.audit_area_transport,
 };
 const verbs: Words = {
