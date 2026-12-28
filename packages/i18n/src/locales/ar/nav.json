@@ -109,7 +109,6 @@
   "nav_e_diploma": "الشهادة الإلكترونية",
   "nav_early_warnings": "الإنذار المبكر",
   "nav_education_report": "تقرير التعليم",
-  "nav_employment_contracts": "عقود العمل",
   "nav_exam_schedule": "جدول الامتحانات",
   "nav_exams": "الامتحانات",
   "nav_exits": "انتهاء الخدمة",
@@ -185,7 +184,6 @@
   "nav_partnership": "التعاون",
   "nav_partnerships": "الشراكات",
   "nav_passbook": "دفتر الادخار",
-  "nav_pay_components": "مكونات الراتب",
   "nav_payments": "المدفوعات",
   "nav_payroll": "الرواتب",
   "nav_payroll_runs": "إعداد الرواتب",
@@ -294,5 +292,6 @@
   "nav_vocational": "التعليم المهني",
   "nav_vocational_placements": "التدريب الميداني",
   "nav_vocational_partners": "الشركاء",
-  "nav_vocational_tests": "اختبارات الكفاءة"
+  "nav_vocational_tests": "اختبارات الكفاءة",
+  "nav_pay_setup": "إعداد الرواتب"
 }

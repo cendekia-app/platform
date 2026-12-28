@@ -36,7 +36,7 @@ const Name = "academic"
 // Module is the academic module. Everything it serves stays behind ReportsFlag.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "attendance", "org", "people", "roster", "audit", "entitlement"}},
 	fx.Provide(fx.Private, newService, http.NewHandler),
-	fx.Provide(fx.Annotate(func(s *application.Service) teaching { return teaching{s} }, fx.As(new(Teaching)))),
+	fx.Provide(fx.Annotate(func(s *application.Service) teaching { return teaching{s} }, fx.As(new(Teaching)), fx.As(new(LessonsTaught)))),
 	app.ProvideRoutes(http.Handler.Routes),
 	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),

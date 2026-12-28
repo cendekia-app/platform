@@ -23,6 +23,8 @@ type TimetableSession interface {
 	// Entry returns nil when nothing is written yet, and locks what is.
 	Entry(ctx context.Context, teaching value.ID, on value.Date, first int32) (*d.Entry, error)
 	SaveEntry(ctx context.Context, e d.Entry) error
+	// LessonsTaught adds up the hours each teacher recorded as taught.
+	LessonsTaught(ctx context.Context, first, last value.Date) (map[value.ID]int32, error)
 	// Taught names the teaching rows of a year, also those that no longer stand.
 	Taught(ctx context.Context, year value.ID) (map[value.ID]d.Teaching, error)
 }
