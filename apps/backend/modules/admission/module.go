@@ -38,6 +38,7 @@ const officeFlag = "admission.office"
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "people", "roster", "audit", "entitlement"}},
 	fx.Provide(fx.Private, newService, http.NewHandler),
 	app.ProvideRoutes(http.Handler.Routes),
+	fx.Provide(fx.Annotate(postgres.Datasets, fx.ParamTags(`optional:"true"`), fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),
 )
 

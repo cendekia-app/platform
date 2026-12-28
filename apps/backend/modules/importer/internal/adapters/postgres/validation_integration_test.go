@@ -246,12 +246,17 @@ func (r *reportStorage) Stage(_ context.Context, _ pgx.Tx, _ string, _ []byte) e
 	r.calls = append(r.calls, "stage")
 	return nil
 }
-func (r *reportStorage) DownloadUntil(_ context.Context, _ string, until time.Time) (string, error) {
-	r.calls, r.until = append(r.calls, "sign"), until
-	return "https://example.invalid/file", nil
-}
 func (r *reportStorage) DownloadURL(context.Context, string) (string, error) {
 	r.calls = append(r.calls, "sign")
+	return "https://example.invalid/file", nil
+}
+
+// DownloadFile refuses a link that would not save under the list's own name.
+func (r *reportStorage) DownloadFile(_ context.Context, _, name string, until time.Time) (string, error) {
+	r.calls, r.until = append(r.calls, "sign"), until
+	if !strings.HasPrefix(name, "daftar-wali-20") || !strings.HasSuffix(name, ".xlsx") {
+		return "", errors.New("wrong file name")
+	}
 	return "https://example.invalid/file", nil
 }
 func (r *reportStorage) Delete(context.Context, string) error {

@@ -86,7 +86,7 @@ func TestExportFlow(t *testing.T) {
 	}
 	late, signed := store, len(files.calls)
 	late.Clock = value.FixedClock{T: got.Expires.Add(-500 * time.Millisecond)}
-	if _, err = late.Link(ctx, got); !errors.Is(err, a.ErrMissing) || len(files.calls) != signed {
+	if _, err = late.Link(ctx, got, "daftar-wali.xlsx"); !errors.Is(err, a.ErrMissing) || len(files.calls) != signed {
 		t.Fatal("a link for less than a second", err)
 	}
 	verifyExport(t, ctx, store, svc, x, req)
@@ -139,7 +139,8 @@ func verifyExport(t *testing.T, ctx context.Context, store postgres.Store, svc a
 		}
 		var ok bool
 		e := tx.QueryRow(ctx, `SELECT (SELECT count(*)=1 FROM importer.outbox WHERE name='importer.export_completed' AND payload->>'exportId'=$1) AND EXISTS(
-  SELECT FROM audit.read_entry WHERE target_type='people.guardians' AND target_count=37 AND export_details='{"format":"xlsx","filters":["q"],"columns":["name"],"queryLength":4}'::jsonb)`, x.ID.String()).Scan(&ok)
+  SELECT FROM audit.read_entry WHERE target_type='people.guardians' AND target_count=37 AND export_details='{"format":"xlsx","filters":["q"],"columns":["name"],"queryLength":4}'::jsonb) AND EXISTS(
+  SELECT FROM audit.read_entry WHERE target_type='importer.export' AND target_ids=ARRAY[$1::uuid] AND target_count=37 AND export_details='{"format":"xlsx","filters":[],"columns":["name"]}'::jsonb)`, x.ID.String()).Scan(&ok)
 		if e != nil {
 			return e
 		}
