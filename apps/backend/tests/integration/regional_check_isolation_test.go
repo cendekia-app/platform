@@ -112,7 +112,7 @@ func TestRegionalActivation(t *testing.T) {
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = a.Stop(context.WithoutCancel(ctx)) })
+	t.Cleanup(func() { _, a = a.Stop(context.WithoutCancel(ctx)), nil })
 	if len(in.Guards) != 1 || in.Guards[0].Module() != finance.Name {
 		t.Fatal("missing finance activation guard")
 	}
