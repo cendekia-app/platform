@@ -314,6 +314,7 @@ export type GroupKey =
   | "reports"
   | "graduation"
   | "bos-fund"
+  | "assets"
   | "health-services"
   | "foundation-org";
 
@@ -325,6 +326,7 @@ export const groupLabel: Record<GroupKey, () => string> = {
   reports: m.nav_reports,
   graduation: m.nav_graduation,
   "bos-fund": m.nav_bos_fund,
+  assets: m.nav_facilities,
   "health-services": m.nav_health_services,
   "foundation-org": m.nav_organisation,
 };
@@ -1878,6 +1880,73 @@ export const sections: readonly Section[] = [
         flag: "coop.cooperative",
         classScoped: false,
         lenses: ["kelola", "pantau", "kelas"],
+      },
+    ],
+  },
+  {
+    id: "procurement",
+    label: m.prc_purchases,
+    system: "business",
+    module: "procurement",
+    features: [
+      {
+        key: "purchase-requests",
+        label: m.prc_purchases,
+        icon: ClipboardTextIcon,
+        route: "/procurement/requests",
+        permission: "procurement.request",
+        actions: [
+          "procurement.rules.update",
+          "procurement.request.create",
+          "procurement.request.approve",
+          "procurement.foundation.record",
+          "procurement.order.create",
+          "procurement.delivery.create",
+          "procurement.invoice.create",
+          "procurement.payment.create",
+          "procurement.payment.correct",
+          "procurement.payment.approve",
+        ],
+        flag: "procurement.purchasing",
+        classScoped: false,
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
+        key: "school-repairs",
+        label: m.fac_repair,
+        place: { system: "facilities", group: "assets" },
+        icon: WrenchIcon,
+        route: "/procurement/repairs",
+        permission: "procurement.repair",
+        actions: [
+          "procurement.repair.create",
+          "procurement.maintenance.create",
+          "procurement.repair.assign",
+          "procurement.repair.order",
+          "procurement.repair.close",
+        ],
+        flag: "procurement.repairs",
+        classScoped: false,
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
+        key: "school-goods",
+        label: m.prc_goods,
+        icon: CubeIcon,
+        route: "/procurement/goods",
+        permission: "procurement.goods",
+        actions: [
+          "procurement.goods.create",
+          "procurement.goods.update",
+          "procurement.loan.create",
+          "procurement.loan.return",
+          "procurement.count.create",
+          "procurement.supply.update",
+          "procurement.goods.retire",
+        ],
+        flag: "procurement.inventory",
+        classScoped: false,
+        lenses: ["kelola", "pantau"],
       },
     ],
   },

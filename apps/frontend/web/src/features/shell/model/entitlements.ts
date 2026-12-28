@@ -25,6 +25,7 @@ type ModuleKey =
   | "library"
   | "payroll"
   | "preschool"
+  | "procurement"
   | "quality"
   | "tahfizh"
   | "vocational";

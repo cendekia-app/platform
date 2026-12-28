@@ -65,6 +65,10 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 	ownerExec(t, d, b)
 	d.ClearSavings(t, unit)
 	entitle(t, d, foundation, []value.ID{unit})
+	// Seed all activations before roster calls populate the school calendar cache.
+	if p.module == "canteen" {
+		seedOperations(t, d, unit)
+	}
 	b = &pgx.Batch{}
 	if p.module != "" {
 		b.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
