@@ -78,6 +78,8 @@ func Main(m *testing.M, out **Server, opts ...testcontainers.ContainerCustomizer
 		postgres.WithDatabase("postgres"),
 		postgres.WithUsername("owner"),
 		postgres.WithPassword("owner"),
+		// Parallel tests each keep their own pools; the default of 100 connections runs out.
+		testcontainers.WithCmdArgs("-c", "max_connections=500"),
 		testcontainers.WithWaitStrategy(wait.ForLog("database system is ready to accept connections").
 			WithOccurrence(2).WithStartupTimeout(60 * time.Second)),
 	}, opts...)...)
