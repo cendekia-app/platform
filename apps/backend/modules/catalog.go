@@ -46,6 +46,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/quality"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/search"
+	"github.com/cendekia-app/platform/apps/backend/modules/security"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 	"github.com/cendekia-app/platform/apps/backend/modules/tahfizh"
 	"github.com/cendekia-app/platform/apps/backend/modules/transport"
@@ -98,6 +99,7 @@ var Catalog = []app.Unit{
 	coop.Module,
 	transport.Module,
 	consolidation.Module,
+	security.Module,
 }
 
 // All is the whole catalog as one fx option.

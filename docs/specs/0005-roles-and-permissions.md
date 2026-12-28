@@ -815,6 +815,16 @@ These grants activate only with the requesting release and its feature and scope
 | `transport.trip.start` | Release v1.0.0, for 0083 | own | — | — | own | own | — | — | — | Only the current attendant handles this route |
 | `transport.trip.mark` | Release v1.0.0, for 0083 | own | — | — | own | own | — | — | — | Only the current attendant handles this route |
 | `transport.trip.finish` | Release v1.0.0, for 0083 | own | — | — | own | own | — | — | — | Only the current attendant handles this route |
+| `security.book.read` | Release v1.0.0, for 0084 | Y | — | — | own | own | Y | — | — | Duty staff see only their shifts and the live gate while on duty |
+| `security.duty.create` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
+| `security.duty.cancel` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
+| `security.visit.create` | Release v1.0.0, for 0084 | own | — | — | own | own | — | — | — | Only on assigned duty |
+| `security.visit.finish` | Release v1.0.0, for 0084 | own | — | — | own | own | — | — | — | Only on assigned duty |
+| `security.incident.create` | Release v1.0.0, for 0084 | own | — | — | own | own | — | — | — | Only on assigned duty |
+| `security.incident.resolve` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
+| `security.leave.create` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
+| `security.leave.cancel` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
+| `security.leave.finish` | Release v1.0.0, for 0084 | own | — | — | own | own | — | — | — | Only on assigned duty |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |

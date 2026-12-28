@@ -80,3 +80,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0081   | [Room inventory and consumables](0081-school-goods.md)                                         | v1.0.0         | EP-70                      | Adopted  |
 | 0082   | [Repairs and planned maintenance](0082-school-repairs.md)                                      | v1.0.0         | EP-70                      | Adopted  |
 | 0083   | [School transport](0083-school-transport.md)                                                   | v1.0.0         | EP-70                      | Adopted  |
+| 0084   | [Security and guests](0084-security-and-guests.md)                                             | v1.0.0         | EP-70                      | Adopted  |

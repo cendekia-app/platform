@@ -27,6 +27,7 @@ type ModuleKey =
   | "preschool"
   | "procurement"
   | "quality"
+  | "security"
   | "tahfizh"
   | "transport"
   | "vocational";

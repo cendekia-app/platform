@@ -22,6 +22,18 @@ func seedOperations(t *testing.T, d *testpg.Database, unit value.ID) {
 	ownerExec(t, d, b)
 }
 
+func seedGate(t *testing.T, d *testpg.Database, unit, foundation value.ID) value.ID {
+	t.Helper()
+	purpose := value.NewID()
+	b := &pgx.Batch{}
+	b.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+ SELECT $1,agreement_id,unit_id,'security',starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit)
+	b.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('security.gate',$1,true)", unit)
+	b.Queue("INSERT INTO privacy.consent_purpose(id,foundation_id,code,title,description,submission_key) VALUES ($1,$2,'early_leave','Pulang awal','Izin pulang','gate')", purpose, foundation)
+	ownerExec(t, d, b)
+	return purpose
+}
+
 func seedTransport(t *testing.T, d *testpg.Database, unit, foundation value.ID) value.ID {
 	t.Helper()
 	purpose := value.NewID()
