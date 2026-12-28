@@ -12,6 +12,7 @@ export {
   useCanDecide,
   useCanWrite,
   useIsOffered,
+  useIsReleased,
   useLeadsClass,
   usePageAccess,
   useReadPermission,

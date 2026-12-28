@@ -22,6 +22,12 @@ var (
 	ErrWaiting        = errors.New("admission: a proposal is already waiting")
 	ErrStale          = errors.New("admission: an application changed since the proposal")
 	ErrNoFreeSeat     = errors.New("admission: no free seat")
+	ErrNoPage         = errors.New("admission: no such page")
+	ErrNoOwn          = errors.New("admission: no submission has this code")
+	ErrOnlineClosed   = errors.New("admission: the wave takes no online submission now")
+	ErrSubmission     = errors.New("admission: the submission does not allow this now")
+	ErrPhoto          = errors.New("admission: not a photo we keep")
+	ErrAddressTaken   = errors.New("admission: the address belongs to another unit")
 	ErrNoReserve      = errors.New("admission: no reserve waits")
 )
 

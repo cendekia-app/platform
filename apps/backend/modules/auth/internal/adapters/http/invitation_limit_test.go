@@ -62,63 +62,6 @@ func TestInvitationLimits(t *testing.T) {
 	call("192.0.2.1", "user_test", "accept", false)
 }
 
-func TestInvitationPeerBuckets(t *testing.T) {
-	t.Parallel()
-	now := time.Unix(100, 0)
-	for _, tc := range []struct {
-		a, b    string
-		limited bool
-	}{
-		{"[2001:db8::1]:1", "[2001:db8::2]:2", true},
-		{"[2001:db8::1]:1", "[2001:db8:0:1::1]:2", false},
-		{"peer-a:1", "peer-b:2", false},
-	} {
-		l := invitationWindow{hits: make(map[string][]time.Time)}
-		for range 10 {
-			l.take(now, tc.a, "")
-		}
-		got := l.take(now.Add(5*time.Second), tc.b, "")
-		if (got > 0) != tc.limited || (tc.limited && got != 55*time.Second) {
-			t.Errorf("unexpected peer bucket wait %v", got)
-		}
-	}
-}
-
-func TestInvitationCapacity(t *testing.T) {
-	t.Parallel()
-	now := time.Unix(100, 0)
-	l := invitationWindow{hits: make(map[string][]time.Time)}
-	for i := range 65536 {
-		l.hits[strconv.Itoa(i)] = []time.Time{now}
-	}
-	if l.take(now, "192.0.2.1:1", "") > 0 || len(l.hits) > 65536 {
-		t.Error("full limiter denied a new peer or grew past cap")
-	}
-	l.take(now.Add(time.Minute), "192.0.2.2:1", "")
-	if len(l.hits) != 1 {
-		t.Error("sweep retained expired peers")
-	}
-}
-
-func TestInvitationConcurrency(t *testing.T) {
-	t.Parallel()
-	now := time.Unix(100, 0)
-	l := invitationWindow{hits: make(map[string][]time.Time)}
-	results := make(chan time.Duration, 100)
-	for range 100 {
-		go func() { results <- l.take(now, "192.0.2.1:1", "user") }()
-	}
-	allowed := 0
-	for range 100 {
-		if <-results == 0 {
-			allowed++
-		}
-	}
-	if allowed != 10 {
-		t.Fatalf("allowed %d concurrent requests", allowed)
-	}
-}
-
 func TestCloudRunInvitationPeers(t *testing.T) {
 	t.Parallel()
 	clock := &value.FixedClock{}

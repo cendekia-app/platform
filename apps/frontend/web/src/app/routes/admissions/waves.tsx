@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 
 import { IntakesPage } from "~/features/admission";
-import { useCanDecide, useScopeUnit } from "~/features/shell";
+import { useCanDecide, useIsReleased, useScopeUnit } from "~/features/shell";
 
 const path = "/admissions/waves";
 function WavesRoute() {
@@ -13,6 +13,8 @@ function WavesRoute() {
     propose: useCanDecide(path, "admission.ranking.preview"),
     decide: useCanDecide(path, "admission.ranking.publish"),
     enrol: useCanDecide(path, "admission.application.convert"),
+    online: useIsReleased("admission.online"),
+    page: useCanDecide(path, "admission.portal.update"),
   };
   return <IntakesPage key={unit} unit={unit} can={can} />;
 }

@@ -9,10 +9,16 @@ import (
 )
 
 // Handler serves the intake. It has no service until the module has a database.
-type Handler struct{ service *application.Service }
+type Handler struct {
+	service  *application.Service
+	families *application.Families
+	limits   limits
+}
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service) Handler { return Handler{service: s} }
+func NewHandler(s *application.Service, f *application.Families) Handler {
+	return Handler{service: s, families: f, limits: newLimits()}
+}
 
 type Key struct {
 	Key string `header:"Idempotency-Key" required:"true" minLength:"1" maxLength:"64" pattern:"^[A-Za-z0-9_-]+$" doc:"One key per submission, reused for retries."`
@@ -108,7 +114,7 @@ func private[T any](body T) *result[T] { return &result[T]{Cache: "private, no-s
 
 // Routes describes the module's operations.
 func (h Handler) Routes() app.Routes {
-	return app.Routes{Module: "admission", Title: "Cendekia Admission API", Description: "Waves, applications and the decision about them, at the school's front office.", WriteConventions: true,
+	return app.Routes{Module: "admission", Title: "Cendekia Admission API", Description: "Waves, applications and the decision about them, at the school's front office and online.", WriteConventions: true,
 		Tags: []*huma.Tag{{Name: "admission", Description: "Waves, applications and decisions."}}, Contracts: h.contracts}
 }
 
@@ -123,6 +129,8 @@ func (h Handler) contracts(c app.Contracts) {
 	h.intakeContracts(c)
 	h.applicationContracts(c)
 	h.selectionContracts(c)
+	h.submissionContracts(c)
+	h.familyContracts(c)
 }
 
 func (h Handler) intakeContracts(c app.Contracts) {

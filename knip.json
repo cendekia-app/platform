@@ -8,7 +8,8 @@
         "src/app/routes/**/*.tsx",
         "src/features/*/index.ts",
         "tests/**/*.ts",
-        "playwright.*.config.ts"
+        "playwright.*.config.ts",
+        "public/portal-worker.js"
       ],
       "ignoreDependencies": ["tailwindcss"]
     },

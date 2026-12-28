@@ -41,6 +41,7 @@ import { DecisionSheet } from "./decision-sheet";
 import { EnrolSheet } from "./enrol-sheet";
 import { IntakeSheet } from "./intake-sheet";
 import { OfferSheet } from "./offer-sheet";
+import { OnlineCard } from "./online-card";
 import { ProposeSheet } from "./propose-sheet";
 import { RegisterSheet } from "./register-sheet";
 import { WaveDialog } from "./wave-dialog";
@@ -115,15 +116,7 @@ export function WavePage({
         ]}
         actions={
           <>
-            {can.prepare && draft && (
-              <Button onClick={() => ask("edit")}>
-                <PencilSimpleIcon aria-hidden />
-                {m.adm_wave_edit()}
-              </Button>
-            )}
-            {can.publish && data.status === "open" && (
-              <Button onClick={() => ask("close")}>{m.adm_close()}</Button>
-            )}
+            <WaveMoves wave={data} can={can} ask={ask} />
             {register && <span className="contents max-sm:hidden">{register}</span>}
           </>
         }
@@ -139,6 +132,17 @@ export function WavePage({
           </Block>
           <Tasks className="@4xl:col-span-2" wave={data} can={can} onMove={ask} />
         </div>
+      )}
+      {can.online && !draft && (
+        <Block>
+          <OnlineCard
+            unit={unit}
+            wave={data}
+            can={can}
+            onChanged={() => refresh()}
+            onTaken={(application) => ask({ application })}
+          />
+        </Block>
       )}
       <Block>
         {draft ? (
@@ -161,6 +165,22 @@ export function WavePage({
         />
       )}
     </Page>
+  );
+}
+
+function WaveMoves({ wave, can, ask }: { wave: Intake; can: Access; ask: (next: Asking) => void }) {
+  return (
+    <>
+      {can.prepare && wave.status === "draft" && (
+        <Button onClick={() => ask("edit")}>
+          <PencilSimpleIcon aria-hidden />
+          {m.adm_wave_edit()}
+        </Button>
+      )}
+      {can.publish && wave.status === "open" && (
+        <Button onClick={() => ask("close")}>{m.adm_close()}</Button>
+      )}
+    </>
   );
 }
 

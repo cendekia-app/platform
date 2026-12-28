@@ -45,6 +45,7 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0036   | [Guardian accounts and the family portal](0036-guardian-accounts-and-family-portal.md)         | v0.4.0         | EP-31                      | Adopted  |
 | 0037   | [Family messages, read status and leave notices](0037-family-messages-and-leave.md)            | v0.4.0         | EP-28, EP-29, EP-31        | Adopted  |
 | 0038   | [Student accounts](0038-student-accounts.md)                                                   | v0.4.0         | EP-31                      | Adopted  |
+| 0039   | [Online admissions for families](0039-online-admissions.md)                                    | v0.4.0         | EP-30                      | Adopted  |
 | 0040   | [Question bank and exams on paper](0040-question-bank-and-paper-exams.md)                      | v0.7.0         | EP-45, EP-40               | Adopted  |
 | 0041   | [Lesson plans, materials and assignments](0041-lesson-plans-and-assignments.md)                | v0.7.0         | EP-46                      | Adopted  |
 | 0042   | [Student affairs](0042-student-affairs.md)                                                     | v0.7.0         | EP-47                      | Adopted  |
