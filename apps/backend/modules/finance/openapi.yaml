@@ -304,9 +304,11 @@ components:
           type: string
         title:
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -327,6 +329,7 @@ components:
           maxItems: 50
           type: array
         nextCursor:
+          format: uuid
           maxLength: 36
           type: string
       required:
@@ -501,6 +504,7 @@ components:
           type: string
         merchant:
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
           type: string
         qrCode:
           format: byte
@@ -520,6 +524,7 @@ components:
           type: string
         virtualAccount:
           maxLength: 40
+          pattern: ^[^\x00-\x1f]*$
           type: string
       required:
         - id
@@ -545,6 +550,7 @@ components:
           type: string
         version:
           format: int32
+          maximum: 2147483647
           minimum: 1
           type: integer
       required:
@@ -2757,6 +2763,7 @@ components:
           minItems: 0
           type: array
         nextCursor:
+          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -3258,6 +3265,7 @@ components:
           minItems: 0
           type: array
         nextCursor:
+          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -3571,6 +3579,7 @@ components:
           minItems: 0
           type: array
         nextCursor:
+          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -3831,6 +3840,7 @@ components:
           minItems: 0
           type: array
         nextCursor:
+          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -4076,6 +4086,7 @@ components:
           minItems: 0
           type: array
         nextCursor:
+          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -4298,6 +4309,7 @@ components:
           minItems: 0
           type: array
         nextCursor:
+          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -4467,6 +4479,7 @@ components:
           minItems: 0
           type: array
         nextCursor:
+          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$
@@ -4641,6 +4654,7 @@ components:
         bankLabel:
           maxLength: 60
           minLength: 1
+          pattern: ^[^\x00-\x1f]*$
           type: string
         id:
           format: uuid
@@ -4774,6 +4788,7 @@ components:
           maxItems: 100
           type: array
         nextCursor:
+          format: uuid
           maxLength: 36
           type: string
       required:
@@ -4962,6 +4977,7 @@ components:
           minItems: 0
           type: array
         nextCursor:
+          format: uuid
           maxLength: 512
           minLength: 16
           pattern: ^[A-Za-z0-9_.-]+$

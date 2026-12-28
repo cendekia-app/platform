@@ -28,7 +28,7 @@ type FeeStatementQuery struct {
 
 type FeeStatementLine struct {
 	ID              value.ID     `json:"id" format:"uuid" maxLength:"36"`
-	BankLabel       string       `json:"bankLabel" minLength:"1" maxLength:"60"`
+	BankLabel       string       `json:"bankLabel" minLength:"1" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$"`
 	AccountLast4    string       `json:"accountLast4" minLength:"4" maxLength:"4" pattern:"^[0-9]{4}$"`
 	ReceivedOn      string       `json:"receivedOn" format:"date" maxLength:"10"`
 	ReferenceSuffix string       `json:"referenceSuffix" minLength:"4" maxLength:"4" pattern:"^[A-Za-z0-9_-]{4}$"`

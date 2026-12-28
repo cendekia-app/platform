@@ -8,34 +8,34 @@ import (
 
 type ChildBill struct {
 	ID            value.ID     `json:"id" format:"uuid" maxLength:"36"`
-	Title         string       `json:"title" maxLength:"200"`
+	Title         string       `json:"title" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	DueOn         string       `json:"dueOn" format:"date" maxLength:"10"`
 	Balance       value.Rupiah `json:"balance" format:"int64" minimum:"0" maximum:"100000000"`
-	Version       int32        `json:"version" minimum:"1"`
+	Version       int32        `json:"version" minimum:"1" maximum:"2147483647"`
 	InstructionID *value.ID    `json:"instructionId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
 }
 
 type ChildBills struct {
 	Items      []ChildBill `json:"items" maxItems:"50" nullable:"false"`
-	NextCursor *string     `json:"nextCursor,omitempty" maxLength:"36" nullable:"false"`
+	NextCursor *string     `json:"nextCursor,omitempty" maxLength:"36" nullable:"false" format:"uuid"`
 	CanPay     bool        `json:"canPay"`
 }
 
 type CollectionRequest struct {
 	InvoiceID value.ID `json:"invoiceId" format:"uuid" maxLength:"36"`
-	Version   int32    `json:"version" minimum:"1"`
+	Version   int32    `json:"version" minimum:"1" maximum:"2147483647"`
 	Channel   string   `json:"channel" enum:"va,qris" maxLength:"4"`
 }
 
 type CollectionInstruction struct {
 	ID             value.ID     `json:"id" format:"uuid" maxLength:"36"`
 	InvoiceID      value.ID     `json:"invoiceId" format:"uuid" maxLength:"36"`
-	Merchant       string       `json:"merchant" maxLength:"200"`
+	Merchant       string       `json:"merchant" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	Channel        string       `json:"channel" enum:"va,qris" maxLength:"4"`
 	Amount         value.Rupiah `json:"amount" format:"int64" minimum:"1" maximum:"100000000"`
 	ExpiresAt      time.Time    `json:"expiresAt" format:"date-time" maxLength:"40"`
 	Status         string       `json:"status" enum:"pending,expired,changed,paid,partial,review" maxLength:"8"`
-	VirtualAccount string       `json:"virtualAccount,omitempty" maxLength:"40"`
+	VirtualAccount string       `json:"virtualAccount,omitempty" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$"`
 	QRCode         string       `json:"qrCode,omitempty" maxLength:"32768" format:"byte"`
 	Receipt        *FeeReceipt  `json:"receipt,omitempty" nullable:"false"`
 }
@@ -54,7 +54,7 @@ type GatewayPayment struct {
 
 type GatewayPage struct {
 	Items      []GatewayPayment `json:"items" maxItems:"100" nullable:"false"`
-	NextCursor *string          `json:"nextCursor,omitempty" maxLength:"36" nullable:"false"`
+	NextCursor *string          `json:"nextCursor,omitempty" maxLength:"36" nullable:"false" format:"uuid"`
 }
 
 type GatewayQuery struct {
