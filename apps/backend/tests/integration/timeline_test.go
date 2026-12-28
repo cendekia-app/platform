@@ -42,6 +42,7 @@ func timelineRecords(w reportWorld) {
 }
 
 func TestStudentTimeline(t *testing.T) {
+	t.Parallel()
 	w := timelineSchool(t)
 	a := attendanceWorld{w.savingsWorld}
 	a.policy("calendar_confirmed", `{"boolean":true}`, "2027-01-04")
@@ -95,11 +96,13 @@ func TestStudentTimeline(t *testing.T) {
 }
 
 func TestStudentTimelineOff(t *testing.T) {
+	t.Parallel()
 	w := newReportWorld(t)
 	w.refused(w.call(w.home, "GET", "/search/timeline", ""), 403, "history-denied")
 }
 
 func TestTimelineOutstandingFee(t *testing.T) {
+	t.Parallel()
 	w := newYearWorld(t, "smp", 9)
 	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES('search.timeline',$1,true)`, w.unit)
 	student := w.students["b1"].String()

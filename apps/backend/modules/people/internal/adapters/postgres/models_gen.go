@@ -38,6 +38,16 @@ type CardChip struct {
 	LinkedAt      pgtype.Timestamptz
 }
 
+type CustomAnswer struct {
+	UnitID     uuid.UUID
+	Entity     string
+	RecordID   uuid.UUID
+	Ciphertext []byte
+	KeyVersion int16
+	Version    int32
+	SavedAt    pgtype.Timestamptz
+}
+
 type Guardian struct {
 	ID              uuid.UUID
 	UnitID          uuid.UUID

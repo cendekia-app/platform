@@ -179,11 +179,19 @@ func lockKey(ctx context.Context, tx pgx.Tx, name string) error {
 const supersedeSQL = `UPDATE setting.policy_change SET status = 'superseded', version = version + 1
 	WHERE unit_id = (SELECT tenancy.current_unit()) AND key = $1 AND effective_from = $2 AND status = 'approved'`
 
+// A key answers with its first result for seven days.
+const (
+	submissionSQL = `SELECT request_hash, response FROM setting.idempotency
+	WHERE unit_id = (SELECT tenancy.current_unit()) AND key = $1 AND created_at > now()-interval '7 days'`
+	storeSubmissionSQL = `INSERT INTO setting.idempotency (key, request_hash, response) VALUES ($1,$2,$3)
+	ON CONFLICT (unit_id,key) DO UPDATE SET request_hash=excluded.request_hash,
+	response=excluded.response,created_at=excluded.created_at`
+)
+
 // replay fills out with the change first stored for this submission, if there is one.
 func replay(ctx context.Context, tx pgx.Tx, s application.Submission, out *domain.Change) (bool, error) {
 	var hash, raw []byte
-	err := tx.QueryRow(ctx, `SELECT request_hash, response FROM setting.idempotency
-		WHERE unit_id = (SELECT tenancy.current_unit()) AND key = $1 AND created_at > now()-interval '7 days'`, s.Key).Scan(&hash, &raw)
+	err := tx.QueryRow(ctx, submissionSQL, s.Key).Scan(&hash, &raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
@@ -240,10 +248,7 @@ func (p *Policies) Create(ctx context.Context, c domain.Change, s application.Su
 		if err != nil {
 			return fmt.Errorf("encode response: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO setting.idempotency (key, request_hash, response) VALUES ($1,$2,$3)
-			ON CONFLICT (unit_id,key) DO UPDATE SET request_hash=excluded.request_hash,
-			response=excluded.response,created_at=excluded.created_at`,
-			s.Key, s.Digest[:], raw); err != nil {
+		if _, err := tx.Exec(ctx, storeSubmissionSQL, s.Key, s.Digest[:], raw); err != nil {
 			return fmt.Errorf("store submission: %w", err)
 		}
 		return p.record(ctx, tx, "propose", out)

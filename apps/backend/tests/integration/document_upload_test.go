@@ -46,6 +46,7 @@ func (p *uploadPermissions) Can(_ context.Context, perm string, _ access.Target)
 }
 
 func TestDocumentUploads(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, org.Module, audit.Module, document.Module)
 	ctx := t.Context()
@@ -176,6 +177,7 @@ func (d uploadDeletes) Delete(_ context.Context, key string) error {
 	return nil
 }
 func TestDocumentPurge(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, document.Module)
 	ctx := t.Context()

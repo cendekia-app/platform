@@ -30,6 +30,7 @@ import (
 )
 
 func TestPrivacyNoticeAndDecision(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	mods := fx.Options(access.Module, org.Module, audit.Module, privacy.Module)

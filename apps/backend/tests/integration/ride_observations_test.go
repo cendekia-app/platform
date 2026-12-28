@@ -9,6 +9,7 @@ import (
 )
 
 func TestReviewShuttleAbsenceTime(t *testing.T) {
+	t.Parallel()
 	w := newBusSchool(t)
 	const crew = "homeroom_a"
 	id := w.students["a1"]

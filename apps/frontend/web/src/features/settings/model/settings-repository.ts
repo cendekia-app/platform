@@ -1,4 +1,7 @@
 import type {
+  CustomField,
+  CustomFieldCreate,
+  CustomFieldUpdate,
   NumberSeries,
   NumberSeriesUpdate,
   Policy,
@@ -6,6 +9,7 @@ import type {
   PolicyChangeCreate,
 } from "@cendekia/api-client/setting";
 
+export type { CustomField, CustomFieldCreate, CustomFieldUpdate };
 export type { NumberSeries, NumberSeriesUpdate, Policy, PolicyChange, PolicyChangeCreate };
 export type PolicyValue = Policy["value"];
 
@@ -27,4 +31,10 @@ export interface SettingsRepository {
   numbering(unit: string): Promise<NumberSeries[]>;
   /** Refused when `series` changed since it was read. */
   renumber(unit: string, series: NumberSeries, change: NumberSeriesUpdate): Promise<NumberSeries>;
+  /** The fields the school added to one kind of record, archived ones too, in the order of the form. */
+  fields(unit: string, entity: CustomField["entity"]): Promise<CustomField[]>;
+  addField(unit: string, body: CustomFieldCreate, key: string): Promise<CustomField>;
+  /** Refused when `field` changed since it was read. */
+  editField(unit: string, field: CustomField, change: CustomFieldUpdate): Promise<CustomField>;
+  archiveField(unit: string, field: CustomField): Promise<CustomField>;
 }

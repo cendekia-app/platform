@@ -83,6 +83,35 @@ func TestFeeTwoDesks(t *testing.T) {
 		t.Fatal(success, refused, i.Balance, i.PaidAmount)
 	}
 }
+
+// One payment over two bills is one journal and one receipt with both lines (0019 AC-009).
+func TestFeeOnePaymentOverTwoBills(t *testing.T) {
+	t.Parallel()
+	f := newFees(t)
+	f.repo.Desk = testCounter{}
+	december := f.bill(t).InvoiceIDs[0]
+	november := f.novemberBill(t, f.student)
+	before := f.books(t)
+	in := cashPayment(december, 90_000)
+	in.Allocations = []a.FeeAllocation{{FeeInvoiceID: december, Amount: 40_000}, {FeeInvoiceID: november, Amount: 50_000}}
+	var p a.FeePayment
+	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, in, &p, nil)
+	if after := f.books(t); after.Journals != before.Journals+1 || after.Receipts != before.Receipts+1 {
+		t.Errorf("one payment left %+v after %+v", after, before)
+	}
+	raw, e := f.repo.ExecuteFee(f.ctx, a.FeeCommand{Operation: "getFeeReceipt", Permission: "finance.fee_receipt.read", Target: p.ReceiptID, Read: true, Staff: f.maker.Staff, Subject: f.maker.Subject})
+	var receipt a.FeeReceipt
+	if e != nil || json.Unmarshal(raw, &receipt) != nil {
+		t.Fatal("receipt", e)
+	}
+	if receipt.Amount != 90_000 || len(receipt.Lines) != 2 || receipt.Lines[0].Amount+receipt.Lines[1].Amount != 90_000 {
+		t.Errorf("the receipt of %d has lines %+v", receipt.Amount, receipt.Lines)
+	}
+	if d, n := f.invoice(t, december), f.invoice(t, november); d.Balance != 110_003 || n.Balance != 100_003 {
+		t.Errorf("left open %d and %d", d.Balance, n.Balance)
+	}
+}
+
 func TestFeeBankProof(t *testing.T) {
 	f := newFees(t)
 	f.repo.Desk = testCounter{}

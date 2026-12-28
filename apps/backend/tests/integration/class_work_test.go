@@ -23,6 +23,7 @@ func planned(subject, title, goals string, shared bool, more string) string {
 
 // A plan reaches its meetings, a colleague of the subject and the principal, and nobody else.
 func TestLessonPlan(t *testing.T) {
+	t.Parallel()
 	w := newClassWorkWorld(t)
 	maths, art := w.subject("MTK", "Matematika", "score", 1), w.subject("SBD", "Seni Budaya", "score", 2)
 	taught := w.teach(0, [2]string{maths, "maths"}, [2]string{art, "homeroom_a"})
@@ -84,6 +85,7 @@ func TestLessonPlan(t *testing.T) {
 
 // From an assignment for two classes to one assessment in the grade book.
 func TestAssignment(t *testing.T) {
+	t.Parallel()
 	w := newClassWorkWorld(t)
 	maths := w.subject("MTK", "Matematika", "score", 1)
 	taught := w.teach(0, [2]string{maths, "maths"})
@@ -167,6 +169,7 @@ func TestAssignment(t *testing.T) {
 }
 
 func TestClassWorkStaysOffAndApart(t *testing.T) {
+	t.Parallel()
 	w := newReportWorld(t, "learning")
 	w.refused(w.call(w.maths, "GET", "/learning/plans", ""), 403, "learning-off")
 

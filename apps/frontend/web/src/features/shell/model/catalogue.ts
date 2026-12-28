@@ -112,6 +112,7 @@ import {
   TableIcon,
   TagIcon,
   TerminalWindowIcon,
+  TextboxIcon,
   TicketIcon,
   TrayIcon,
   TrendUpIcon,
@@ -2897,6 +2898,14 @@ export const sections: readonly Section[] = [
         icon: HashIcon,
         route: "/configuration/numbering",
         permission: "setting.numbering",
+        lenses: ["kelola", "pantau"],
+      },
+      {
+        key: "custom-fields",
+        label: m.nav_custom_fields,
+        icon: TextboxIcon,
+        route: "/configuration/custom-fields",
+        permission: "setting.custom_field",
         lenses: ["kelola", "pantau"],
       },
       {

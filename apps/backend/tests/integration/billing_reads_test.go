@@ -16,6 +16,7 @@ import (
 // AC-004 & AC-016: cross-foundation RLS isolation and sibling-unit RLS isolation
 // on balance, entries (with filters & cursor pagination), usage, and requests.
 func TestBillingTenantReadsAndIsolationIntegration(t *testing.T) {
+	t.Parallel()
 	f := newTopUpFixture(t)
 	// Start at 2027-03-10 05:00 UTC (2027-03-10 12:00 Asia/Jakarta).
 	f.clock.T = time.Date(2027, 3, 10, 5, 0, 0, 0, time.UTC)

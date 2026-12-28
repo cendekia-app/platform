@@ -11,7 +11,7 @@ export type AnswerPart = {
   label: string;
   labelEn: string;
   sensitive: boolean;
-  fields: (BiodataField & { required?: boolean })[];
+  fields: (BiodataField & { required?: boolean; hint?: string })[];
   answers: BiodataAnswer[];
   /** The guardian agrees to the use of this part apart from the form. */
   needsAgreement?: boolean;

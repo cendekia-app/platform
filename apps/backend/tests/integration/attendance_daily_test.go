@@ -57,6 +57,7 @@ func (w attendanceWorld) refused(rec *httptest.ResponseRecorder, status int, kin
 
 // TestDailyAttendance walks one class day from an empty preview to the principal's month (AC-001, 002, 003, 005, 007).
 func TestDailyAttendance(t *testing.T) {
+	t.Parallel()
 	w := newAttendanceWorld(t)
 	const day = "2027-02-12"
 	teacher, other, principal := w.subjects["homeroom_a"], w.subjects["homeroom_b"], w.subjects["principal"]
@@ -138,6 +139,7 @@ func TestDailyAttendance(t *testing.T) {
 }
 
 func TestAttendanceMonthAfterCalendarWithdrawal(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, from                       string
 		expected, recorded, held, absent int
@@ -174,6 +176,7 @@ func TestAttendanceMonthAfterCalendarWithdrawal(t *testing.T) {
 }
 
 func TestAttendanceDeadlineFollowsEffectiveCalendar(t *testing.T) {
+	t.Parallel()
 	const day = "2027-02-10" // Wednesday. Today is Friday the 12th.
 	for _, tc := range []struct {
 		key, policy, correction string
@@ -213,6 +216,7 @@ func TestAttendanceDeadlineFollowsEffectiveCalendar(t *testing.T) {
 
 // TestAttendanceSchoolDays proves closed days, late entries and changed facts (AC-006, 014).
 func TestAttendanceSchoolDays(t *testing.T) {
+	t.Parallel()
 	w := newAttendanceWorld(t)
 	w.policy("calendar_confirmed", `{"boolean":true}`, "2027-01-04")
 	w.policy("holidays", `{"dates":["2027-02-10"]}`, "2027-01-04")

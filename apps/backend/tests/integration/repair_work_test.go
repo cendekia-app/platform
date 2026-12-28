@@ -26,6 +26,7 @@ func repairWorld(t *testing.T, buy bool) *supplyWorld {
 }
 
 func TestRepairWork(t *testing.T) {
+	t.Parallel()
 	w := repairWorld(t, false)
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, image.NewGray(image.Rect(0, 0, 12, 10)), nil); err != nil {
@@ -82,6 +83,7 @@ func TestRepairWork(t *testing.T) {
 }
 
 func TestRepairParts(t *testing.T) {
+	t.Parallel()
 	w := repairWorld(t, true)
 	id := w.id(w.must(w.post("operator", repairsPath, "job", 0, deskReport), 201))
 	path := repairsPath + "/" + id.String() + "/parts"
@@ -98,6 +100,7 @@ func TestRepairParts(t *testing.T) {
 }
 
 func TestRepairAccess(t *testing.T) {
+	t.Parallel()
 	w := newSupplyWorld(t, true, true)
 	wantProblem(t, w.teacher("operator", "GET", repairsPath, ""), 403, "operations-off")
 	if _, err := w.familyCount("a1", w.guardians["a1"], "SELECT count(*) FROM procurement.repair_revision"); err == nil || !strings.Contains(err.Error(), "42501") {

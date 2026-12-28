@@ -48,6 +48,7 @@ func (w *programmeSchool) desk(path, role string) map[string]any {
 	return w.must(w.teacher(role, "GET", path, ""), 200)
 }
 func TestEventDuplicateSchedule(t *testing.T) {
+	t.Parallel()
 	w := newProgrammeSchool(t)
 	draft := w.draft()
 	w.must(w.post("operator", eventPath, "first", 0, draft), 201)
@@ -55,6 +56,7 @@ func TestEventDuplicateSchedule(t *testing.T) {
 }
 
 func TestEventPlan(t *testing.T) {
+	t.Parallel()
 	w := newProgrammeSchool(t)
 	draft := w.draft()
 	path := eventPath + "/" + w.id(w.must(w.post("operator", eventPath, "create", 0, draft), 201)).String()
@@ -98,6 +100,7 @@ func TestEventPlan(t *testing.T) {
 	}
 }
 func TestEventPermission(t *testing.T) {
+	t.Parallel()
 	w := newProgrammeSchool(t)
 	path := w.openEvent()
 	seat := func(child string) string {
@@ -123,6 +126,7 @@ func TestEventPermission(t *testing.T) {
 	}
 }
 func TestEventAccess(t *testing.T) {
+	t.Parallel()
 	w := newProgrammeSchool(t)
 	for _, table := range []string{"programme", "submission"} {
 		if _, err := w.familyCount("a1", w.guardians["a1"], "SELECT count(*) FROM events."+table); err == nil || !strings.Contains(err.Error(), "42501") {

@@ -32,6 +32,7 @@ type Students struct {
 	Peers     org.TransferDirectory
 	Cards     *application.Cards
 	Biodata   *application.Biodata
+	Custom    *application.Custom
 }
 
 func (p *PossibleDuplicateProblem) Error() string { return p.Title }

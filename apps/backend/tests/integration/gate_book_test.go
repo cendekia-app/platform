@@ -54,6 +54,7 @@ func (w *gateSchool) add(role, path, body string) string {
 	return path + "/" + w.id(w.must(w.post(role, path, value.NewID().String(), 0, body), 201)).String()
 }
 func TestGateBook(t *testing.T) {
+	t.Parallel()
 	w := newGateSchool(t)
 	wantProblem(t, w.post(gateGuard, visits, "off", 0, w.visit()), 403, "gate-duty")
 	shift := w.add("operator", duties, w.duty(gateGuard))
@@ -85,6 +86,7 @@ func TestGateBook(t *testing.T) {
 	}
 }
 func TestGateAudit(t *testing.T) {
+	t.Parallel()
 	w := newGateSchool(t)
 	w.add("operator", duties, w.duty(gateGuard))
 	w.add(gateGuard, visits, w.visit())
@@ -95,6 +97,7 @@ func TestGateAudit(t *testing.T) {
 }
 
 func TestGatePickup(t *testing.T) {
+	t.Parallel()
 	w := newGateSchool(t)
 	w.add("operator", duties, w.duty(gateGuard))
 	w.add("operator", duties, w.duty("operator"))
@@ -129,6 +132,7 @@ func TestGatePickup(t *testing.T) {
 	}
 }
 func TestGateAccess(t *testing.T) {
+	t.Parallel()
 	w := newGateSchool(t)
 	if _, err := w.familyCount("a1", w.guardians["a1"], "SELECT count(*) FROM security.gate_record"); err == nil || !strings.Contains(err.Error(), "42501") {
 		t.Fatal("family table access")
@@ -146,6 +150,7 @@ func TestGateAccess(t *testing.T) {
 	wantProblem(t, w.post("operator", duties, "lapsed", 0, w.duty(gateGuard)), 403, "module-read-only")
 }
 func TestGateRetryRetention(t *testing.T) {
+	t.Parallel()
 	w := newGateSchool(t)
 	w.add("operator", duties, w.duty(gateGuard))
 	w.must(w.post(gateGuard, visits, "guest-key", 0, w.visit()), 201)
@@ -161,6 +166,7 @@ func TestGateRetryRetention(t *testing.T) {
 }
 
 func TestGateRetention(t *testing.T) {
+	t.Parallel()
 	w := newGateSchool(t)
 	w.add("operator", duties, w.duty(gateGuard))
 	w.add(gateGuard, visits, w.visit())
@@ -200,6 +206,7 @@ func (w *gateSchool) untilGateCleared(names string) {
 }
 
 func TestReviewGateIncidentOvernight(t *testing.T) {
+	t.Parallel()
 	w := newGateSchool(t)
 	w.clock.now = time.Date(2027, 2, 12, 16, 59, 0, 0, time.UTC) // 23:59 WIB
 	day := value.Today(w.clock)

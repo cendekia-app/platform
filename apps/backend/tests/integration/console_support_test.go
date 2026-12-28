@@ -158,6 +158,7 @@ func TestConsoleSupport(t *testing.T) {
 }
 
 func TestConsoleRetentionMissingURL(t *testing.T) {
+	t.Parallel()
 	if err := billing.Retain(t.Context(), "", value.SystemClock{}); err == nil || !strings.Contains(err.Error(), "CONSOLE_DATABASE_URL") {
 		t.Fatalf("missing console database: %v", err)
 	}

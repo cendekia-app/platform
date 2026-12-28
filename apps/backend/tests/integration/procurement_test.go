@@ -61,6 +61,7 @@ func (w *supplyWorld) race(role, path, body string, v int) {
 }
 
 func TestProcurementPurchase(t *testing.T) {
+	t.Parallel()
 	w := newSupplyWorld(t, true, true)
 	submit := func() *httptest.ResponseRecorder {
 		return w.post("homeroom_a", schoolRequests, "req", 0, equipmentRequest)
@@ -125,6 +126,7 @@ func TestProcurementPurchase(t *testing.T) {
 }
 
 func TestProcurementInventory(t *testing.T) {
+	t.Parallel()
 	w := newSupplyWorld(t, false, true)
 	wantProblem(t, w.teacher("operator", "GET", schoolRequests, ""), 403, "operations-off")
 	form := fmt.Sprintf(`{"code":"PRO-1","item":"Proyektor","room":"Lab","custodianId":"%s","source":"Hibah","year":2026,"condition":"good","consumable":false,"quantity":1,"minimum":0}`, w.staff["operator"])
@@ -163,6 +165,7 @@ func TestProcurementInventory(t *testing.T) {
 }
 
 func TestProcurementAccess(t *testing.T) {
+	t.Parallel()
 	w := newSupplyWorld(t, false, false)
 	for _, path := range []string{schoolRequests, goodsPath} {
 		wantProblem(t, w.teacher("operator", "GET", path, ""), 403, "operations-off")
@@ -190,6 +193,7 @@ func TestProcurementAccess(t *testing.T) {
 }
 
 func TestProcurementReviewActualDay(t *testing.T) {
+	t.Parallel()
 	w := newSupplyWorld(t, true, false)
 	w.must(w.post("principal", "/procurement/rules", "settings", 0, `{"reference":"SK"}`), 201)
 	invoice := func() string {

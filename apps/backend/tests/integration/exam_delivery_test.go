@@ -36,6 +36,7 @@ func markedSitting(t *testing.T) (reportWorld, string) {
 
 // A concurrent correction is still uncommitted when the sender opens the sheet.
 func TestExamSendAtLockedVersion(t *testing.T) {
+	t.Parallel()
 	w, sat := markedSitting(t)
 	w.refused(sendWhileChanging(t, w, `UPDATE exam.sitting SET version=version+1`, sat+"/send", sendExam), 412, "version-conflict")
 	if got := w.count(`SELECT count(*) FROM grading.assessment`); got != 0 {
@@ -78,6 +79,7 @@ func sendWhileChanging(t *testing.T, w reportWorld, change, endpoint, form strin
 
 // A missing mark is different from a zero.
 func TestExamResendAfterAbsence(t *testing.T) {
+	t.Parallel()
 	w, sat := markedSitting(t)
 	w.must(w.call(w.maths, "POST", sat+"/send", sendExam, "If-Match", `"2"`), 200)
 	absent := fmt.Sprintf(`{"items":[{"studentId":"%s","absent":true,"answers":[]}]}`, w.students["a1"])
@@ -90,6 +92,7 @@ func TestExamResendAfterAbsence(t *testing.T) {
 }
 
 func TestQuestionBatchRetry(t *testing.T) {
+	t.Parallel()
 	w := newExamWorld(t)
 	maths := w.subject("MTK", "Matematika", "score", 1)
 	w.teach(0, [2]string{maths, "maths"})

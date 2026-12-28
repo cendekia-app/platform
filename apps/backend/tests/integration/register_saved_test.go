@@ -11,6 +11,7 @@ import (
 )
 
 func TestRegisterSaved(t *testing.T) {
+	t.Parallel()
 	w := newAttendanceWorld(t)
 	const day = "2027-02-12"
 	w.policy("calendar_confirmed", `{"boolean":true}`, "2027-01-04")

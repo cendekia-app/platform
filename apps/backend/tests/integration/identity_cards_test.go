@@ -5,6 +5,7 @@ package integration
 import (
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -60,10 +61,14 @@ func TestIdentityCardFromIssueToReplacement(t *testing.T) {
 	if got := scan(code); got["studentId"] != child.String() || got["card"] != nil {
 		t.Errorf("scanned %v with card %v", got["studentId"], got["card"])
 	}
-	w.must(w.call(w.subjects["homeroom_b"], "POST", "/finance/savings/cards/lookup", `{"cardCode":"`+code+`"}`), 404)
+	lookup := `{"cardCode":"` + code + `"}`
+	w.must(w.call(homeroom, "POST", "/finance/savings/cards/lookup", lookup), 200)
+	w.must(w.call(w.subjects["homeroom_b"], "POST", "/finance/savings/cards/lookup", lookup), 404)
 
 	// Who may do what.
 	w.must(w.call(homeroom, "GET", list, ""), 403)
+	w.must(w.call(homeroom, "POST", cardsPath, issueBody("student", child)), 403)
+	w.must(w.call(homeroom, "POST", card+"/block", `{"reason":"lost"}`, "If-Match", `"1"`), 403)
 	w.must(w.call(teller, "POST", cardsPath, issueBody("student", child)), 403)
 	w.must(w.call(teller, "POST", card+"/replace", `{"reason":"lost"}`, "If-Match", `"1"`), 403)
 	w.must(w.call(teller, "POST", card+"/block", `{"reason":"lost"}`), 428)
@@ -112,4 +117,32 @@ func TestIdentityCardIsolation(t *testing.T) {
 	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('people.cards',$1,true)`, w.unit)
 	w.must(w.call(w.subjects["operator"], "POST", cardsPath, issueBody("student", w.students["a1"])), 200)
 	keptApart(t, w.db, w.unit, pgx.Identifier{"people", "card"})
+}
+
+// Two desks pressing at once leave the holder one working card, and a card row is never deleted (spec 0026, AC-019, AC-026).
+func TestIdentityCardTwoDesksAtOnce(t *testing.T) {
+	t.Parallel()
+	w := reportWorld{savingsWorld: savingsWorldOn(t, nil)}
+	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('people.cards',$1,true)`, w.unit)
+	child := w.students["a1"]
+	var codes [6]string
+	var desks sync.WaitGroup
+	for i := range codes {
+		desks.Go(func() {
+			got := rows(w.must(w.call(w.subjects["operator"], "POST", cardsPath, issueBody("student", child)), 200), "items")
+			codes[i] = fmt.Sprint(got[0]["code"])
+		})
+	}
+	desks.Wait()
+	for _, code := range codes {
+		if code != codes[0] {
+			t.Error("two desks handed out two codes")
+		}
+	}
+	if n := w.count(`SELECT count(*) FROM people.card WHERE unit_id=$1 AND holder_id=$2`, w.unit, child); n != 1 {
+		t.Errorf("%d cards, want 1", n)
+	}
+	if n := w.count(`SELECT count(*) FROM information_schema.role_table_grants WHERE grantee='cendekia_app' AND table_schema='people' AND table_name='card' AND privilege_type IN ('DELETE','TRUNCATE')`); n != 0 {
+		t.Error("the application may delete a card")
+	}
 }

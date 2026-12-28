@@ -47,6 +47,7 @@ func (w *busSchool) route(body string) string {
 }
 
 func TestShuttleEmpty(t *testing.T) {
+	t.Parallel()
 	w := newBusSchool(t)
 	treasury := w.must(w.teacher("treasurer", "GET", "/transport/riders", ""), 200)
 	crew := w.must(w.teacher("homeroom_a", "GET", shuttlePath, ""), 200)
@@ -62,6 +63,7 @@ func TestShuttleEmpty(t *testing.T) {
 }
 
 func TestShuttleJourney(t *testing.T) {
+	t.Parallel()
 	w := newBusSchool(t)
 	id := w.students["a1"]
 	body := w.plan(id, "homeroom_a")
@@ -125,6 +127,7 @@ func TestShuttleJourney(t *testing.T) {
 }
 
 func TestShuttleChecks(t *testing.T) {
+	t.Parallel()
 	w := newBusSchool(t)
 	one := w.plan(w.students["a1"], "homeroom_a")
 	denied := func(body, problem string) {
@@ -160,6 +163,7 @@ func TestShuttleChecks(t *testing.T) {
 }
 
 func TestReviewShuttleFrozenNames(t *testing.T) {
+	t.Parallel()
 	w := newBusSchool(t)
 	w.authoriseRide("b1", "given")
 	const crew = "homeroom_a"

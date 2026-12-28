@@ -16,6 +16,7 @@ import (
 // TestSavingsRoles uses the same handlers and synthetic sign-in as the role
 // matrix. Serve the browser build on the test origin, without changing API CORS.
 func TestSavingsRoles(t *testing.T) {
+	t.Parallel()
 	w := newSavingsWorld(t)
 	w.enableTeller()
 	w.exec("INSERT INTO flag.feature_flags (key,unit_id,enabled) VALUES ('finance.teller_deposit',$1,true),('finance.cash_custody',$1,true),('finance.day_close',$1,true)", w.unit)

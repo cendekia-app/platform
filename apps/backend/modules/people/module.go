@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
@@ -149,6 +150,13 @@ func (in inputs) enabled(key string) func(context.Context) (bool, error) {
 	}
 }
 
+func (in inputs) customForm(ctx context.Context, entity string, archived bool) ([]form.Field, error) {
+	if in.Settings == nil {
+		return nil, application.ErrUnavailable
+	}
+	return in.Settings.CustomForm(ctx, entity, archived)
+}
+
 func newCards(in inputs, s *postgres.StudentStore) *application.Cards {
 	return &application.Cards{Store: s, Clock: in.Clock, On: in.enabled(cardsFlag)}
 }
@@ -158,6 +166,7 @@ func newHTTP(in inputs, s *postgres.StudentStore, staff *postgres.StaffStore, st
 		Transfers: s, Guardians: s, Use: students, Directory: s, Access: in.Access, Audit: in.Audit, Core: in.Quota,
 		Staff: application.NewStaff(staff, in.Vault, in, in.Clock), Clock: in.Clock, Peers: in.Peers, Cards: cards,
 		Biodata: &application.Biodata{Store: s, Clock: in.Clock, On: in.enabled(biodataFlag)},
+		Custom:  &application.Custom{Store: s, Clock: in.Clock, Form: in.customForm},
 	}
 }
 

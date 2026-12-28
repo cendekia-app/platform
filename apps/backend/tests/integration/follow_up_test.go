@@ -50,6 +50,7 @@ func registerAbsence(t *testing.T, w attendanceWorld, day string) event.Event {
 }
 
 func TestWeeklyFollowUp(t *testing.T) {
+	t.Parallel()
 	w := followUpSchool(t)
 	principal, teacher, other := w.subjects["principal"], w.subjects["homeroom_a"], w.subjects["homeroom_b"]
 	const rule = "/search/rules/alpa"
@@ -111,6 +112,7 @@ func TestWeeklyFollowUp(t *testing.T) {
 }
 
 func TestWeeklyFollowUpOff(t *testing.T) {
+	t.Parallel()
 	w := newAttendanceWorld(t)
 	w.refused(w.call(w.subjects["principal"], "GET", "/search/rules", ""), 409, "history-staff")
 	w.refused(w.call(w.principal("Kepala"), "GET", "/search/rules", ""), 403, "history-denied")
@@ -118,6 +120,7 @@ func TestWeeklyFollowUpOff(t *testing.T) {
 }
 
 func TestHistoryFamilyGrants(t *testing.T) {
+	t.Parallel()
 	w := portalWorld(t)
 	for _, table := range []string{"attendance.outbox", "search.inbox", "search.automation_rule", "search.follow_up"} {
 		if _, err := w.familyCount("a1", w.guardians["a1"], "SELECT count(*) FROM "+table); err == nil || !strings.Contains(err.Error(), "42501") {
@@ -127,6 +130,7 @@ func TestHistoryFamilyGrants(t *testing.T) {
 }
 
 func TestWeeklyFollowUpDelivery(t *testing.T) {
+	t.Parallel()
 	w := followUpSchool(t)
 	head := w.subjects["principal"]
 	bus := followUpBus(t, w)

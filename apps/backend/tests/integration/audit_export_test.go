@@ -31,6 +31,7 @@ func (*trailFiles) DownloadURL(context.Context, string) (string, error) {
 	return "https://files.invalid/signed", nil
 }
 func TestAuditExport(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, access.Module, org.Module, audit.Module)

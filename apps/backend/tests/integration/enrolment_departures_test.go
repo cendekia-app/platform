@@ -183,6 +183,7 @@ func (f *rosterFixture) inClass(student value.ID, on string) value.ID {
 }
 
 func TestDepartureRefusesPermanentlyInvalidEvents(t *testing.T) {
+	t.Parallel()
 	f := newRosterFixture(t)
 	student := f.newStudent()
 	f.enrol(student, f.semester, f.a, "2027-01-04")
@@ -227,6 +228,7 @@ func TestDepartureRefusesPermanentlyInvalidEvents(t *testing.T) {
 }
 
 func TestReinstatementOnTheDayOfTheLatestPlacement(t *testing.T) {
+	t.Parallel()
 	f := newRosterFixture(t)
 	student := f.newStudent()
 	f.enrol(student, f.semester, f.a, "2027-01-04")
@@ -243,6 +245,7 @@ func TestReinstatementOnTheDayOfTheLatestPlacement(t *testing.T) {
 }
 
 func TestDepartureEndsAndReopensFutureSemesterEnrolments(t *testing.T) {
+	t.Parallel()
 	f := newRosterFixture(t)
 	student := f.newStudent()
 	f.enrol(student, f.semester, f.a, "2027-01-04")
@@ -269,6 +272,7 @@ func TestDepartureEndsAndReopensFutureSemesterEnrolments(t *testing.T) {
 }
 
 func TestDepartureBeforeTheFirstPlacementKeepsIt(t *testing.T) {
+	t.Parallel()
 	f := newRosterFixture(t)
 	student := f.newStudent()
 	f.enrol(student, f.semester, f.a, "2027-01-04")
@@ -285,6 +289,7 @@ func TestDepartureBeforeTheFirstPlacementKeepsIt(t *testing.T) {
 }
 
 func TestClassScopedCallerReadsOnlyOwnClass(t *testing.T) {
+	t.Parallel()
 	f := newRosterFixture(t)
 	mine, other := f.newStudent(), f.newStudent()
 	f.enrol(mine, f.semester, f.a, "2027-01-04")
@@ -306,6 +311,7 @@ func TestClassScopedCallerReadsOnlyOwnClass(t *testing.T) {
 }
 
 func TestConcurrentMovesOfOneStudentSerialize(t *testing.T) {
+	t.Parallel()
 	f := newRosterFixture(t)
 	student := f.newStudent()
 	id := f.enrol(student, f.semester, f.a, "2027-01-04")
@@ -329,6 +335,7 @@ func TestConcurrentMovesOfOneStudentSerialize(t *testing.T) {
 }
 
 func TestPlannedMoveResponses(t *testing.T) {
+	t.Parallel()
 	f := newRosterFixture(t)
 	student, key := f.newStudent(), value.NewID().String()
 	body := fmt.Sprintf(`{"studentId":"%s","semesterId":"%s","classGroupId":"%s","effectiveFrom":"2027-01-04"}`, student, f.semester, f.a)
@@ -372,6 +379,7 @@ func TestPlannedMoveResponses(t *testing.T) {
 }
 
 func TestFoundationPlacementReads(t *testing.T) {
+	t.Parallel()
 	f := newRosterFixture(t)
 	student := f.newStudent()
 	f.enrol(student, f.semester, f.a, "2027-01-04")
@@ -395,6 +403,7 @@ func TestFoundationPlacementReads(t *testing.T) {
 }
 
 func TestPlannedMoveExitReason(t *testing.T) {
+	t.Parallel()
 	f := newRosterFixture(t)
 	student, exit := f.newStudent(), value.NewID()
 	id := f.enrol(student, f.semester, f.a, "2027-01-04")
@@ -420,6 +429,7 @@ func TestPlannedMoveExitReason(t *testing.T) {
 }
 
 func TestFoundationSiblingPlacements(t *testing.T) {
+	t.Parallel()
 	f := newRosterFixture(t)
 	scope, _ := tenancy.From(f.ctx)
 	sibling, other := value.NewID(), value.NewID()

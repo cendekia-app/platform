@@ -37,6 +37,7 @@ func issueGateCard(w *savingsWorld, child string) (id, code string) {
 }
 
 func TestSchoolGateOff(t *testing.T) {
+	t.Parallel()
 	w := newAttendanceWorld(t)
 	r := w.call(w.subjects["operator"], "GET", "/attendance/gate", "")
 	if problem := gateResult(t, r, 403); problem["type"] != "https://cendekia.app/problems/gate-off" {
@@ -45,6 +46,7 @@ func TestSchoolGateOff(t *testing.T) {
 }
 
 func TestSchoolGate(t *testing.T) {
+	t.Parallel()
 	w := newAttendanceWorld(t)
 	op, teacher := w.subjects["operator"], w.subjects["homeroom_a"]
 	const desk = "/attendance/gate"
@@ -158,6 +160,7 @@ func TestSchoolGate(t *testing.T) {
 }
 
 func TestGateFamily(t *testing.T) {
+	t.Parallel()
 	w := portalWorld(t)
 	enableGate(w.savingsWorld)
 	op := w.subjects["operator"]

@@ -29,6 +29,12 @@ FROM people.student WHERE unit_id = tenancy.current_unit() ORDER BY name_key, id
 FROM people.student_biodata WHERE unit_id = tenancy.current_unit() ORDER BY student_id, part`,
 		},
 		{
+			Name: "isi-kolom-tambahan", Title: "Isi kolom tambahan", Tables: []string{"people.custom_answers"},
+			Open: v.openCustomRow,
+			SQL: `SELECT entity AS "Untuk", record_id AS "ID siswa, wali, atau pegawai", int2send(key_version) || ciphertext AS "Isi", saved_at AS "Disimpan pada", unit_id AS "ID sekolah"
+FROM people.custom_answers WHERE unit_id = tenancy.current_unit() ORDER BY entity, record_id`,
+		},
+		{
 			Name: "riwayat-status-siswa", Title: "Riwayat status siswa", Tables: []string{"people.student_status_entry"},
 			SQL: `SELECT id AS "ID", student_id AS "ID siswa", event AS "Kejadian", from_status AS "Status lama", to_status AS "Status baru", effective_on AS "Berlaku pada", withdrawal_reason AS "Alasan keluar",
  destination_school_name AS "Sekolah tujuan", destination_npsn AS "NPSN sekolah tujuan", note AS "Catatan", reverses_entry_id AS "Membatalkan ID", created_at AS "Dicatat pada"

@@ -22,6 +22,7 @@ func (w reportWorld) place(who, class string, version int, lessons ...string) (s
 
 // A week with hours, two classes and one teacher, from the first bell to a written journal.
 func TestTimetableAndJournal(t *testing.T) {
+	t.Parallel()
 	w := newReportWorld(t)
 	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('academic.timetable',$1,true)`, w.unit)
 	classB := w.classes["homeroom_b"].String()
@@ -113,6 +114,7 @@ func TestTimetableAndJournal(t *testing.T) {
 }
 
 func TestTimetableStaysOff(t *testing.T) {
+	t.Parallel()
 	w := newReportWorld(t)
 	w.refused(w.call(w.operator, "GET", "/academic/timetables/"+w.year, ""), 403, "timetable-off")
 }

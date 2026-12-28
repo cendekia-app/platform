@@ -189,6 +189,7 @@ func TestFoundationScopeSkipsRevokedMembership(t *testing.T) {
 }
 
 func TestRelayDirectory(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, access.Module, org.Module)
 	u, v, w := value.NewID(), value.NewID(), value.NewID()

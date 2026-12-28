@@ -45,6 +45,7 @@ func (w *portionSchool) serve(class string, regular, special int) string {
 }
 
 func TestMealWeek(t *testing.T) {
+	t.Parallel()
 	w := newPortionSchool(t)
 	p := w.plan()
 	draft := w.menu()
@@ -69,6 +70,7 @@ func TestMealWeek(t *testing.T) {
 }
 
 func TestMealDelivery(t *testing.T) {
+	t.Parallel()
 	w := newPortionSchool(t)
 	p := w.plan()
 	serve := p + "/distribute"
@@ -91,6 +93,7 @@ func TestMealDelivery(t *testing.T) {
 	}
 }
 func TestMealAllergies(t *testing.T) {
+	t.Parallel()
 	w := newPortionSchool(t)
 	student := w.students["a1"]
 	health := biodataPath(student, "/sensitive-biodata/health")
@@ -141,6 +144,7 @@ func TestMealAllergies(t *testing.T) {
 	wantProblem(t, w.teacher("operator", "GET", path, ""), 403, "meals-duty")
 }
 func TestMealAccess(t *testing.T) {
+	t.Parallel()
 	w := newPortionSchool(t)
 	for _, table := range []string{"serving", "meal_request"} {
 		if _, err := w.familyCount("a1", w.guardians["a1"], "SELECT count(*) FROM meals."+table); err == nil || !strings.Contains(err.Error(), "42501") {

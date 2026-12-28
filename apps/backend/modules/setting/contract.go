@@ -2,13 +2,12 @@ package setting
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/form"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting/internal/domain"
 )
@@ -19,9 +18,6 @@ var (
 	// ErrUnknownSeries means the number series code is not in the registry.
 	ErrUnknownSeries = domain.ErrUnknownSeries
 )
-
-// ErrNotImplemented wraps every Service method whose story has not landed; the message names the story.
-var ErrNotImplemented = errors.New("setting: not implemented")
 
 // ProvideSeries registers the number series a module issues from. Add it to the module's fx options; a series with
 // an invalid default format stops the application at start-up.
@@ -82,20 +78,6 @@ type SeriesDef struct {
 	DefaultReset               string // "yearly", "monthly", "never"
 }
 
-// CustomError is one invalid custom value. Message is in Indonesian and holds no personal data.
-type CustomError struct{ Key, Message string }
-
-// CustomErrors lists every invalid custom value (FR-013).
-type CustomErrors []CustomError
-
-func (e CustomErrors) Error() string {
-	keys := make([]string, len(e))
-	for i, c := range e {
-		keys[i] = c.Key
-	}
-	return "setting: invalid custom values: " + strings.Join(keys, ", ")
-}
-
 // Service is setting's contract for other modules.
 type Service interface {
 	// Policy fills out (*string, *[]string, *AmountLimit, *TimeOfDay, *[]value.Date, *[]Denomination, *[]int32,
@@ -108,23 +90,7 @@ type Service interface {
 	// NextNumbers issues 0 to 60 consecutive numbers in order, under the same lock as NextNumber.
 	// Rolling back tx gives back every number. A zero count leaves the series untouched.
 	NextNumbers(ctx context.Context, tx pgx.Tx, series string, on value.Date, count int) ([]string, error)
-	// CustomFields returns the unit's fields for entity ("student", "guardian", "staff"), active first.
-	CustomFields(ctx context.Context, entity string, includeArchived bool) ([]CustomField, error)
-	// ValidateCustomValues checks values (key → JSON value) and returns them normalized, or CustomErrors (FR-013).
-	ValidateCustomValues(ctx context.Context, entity string, values map[string]json.RawMessage) (map[string]json.RawMessage, error)
+	// CustomForm returns the questions the unit added to entity ("student", "guardian", "staff"), in the order of its form.
+	// The owner of the record checks answers with form.Part (FR-013) and keeps those of an archived field (FR-015).
+	CustomForm(ctx context.Context, entity string, archived bool) ([]form.Field, error)
 }
-
-// CustomField is one unit-defined field on a student, guardian or staff record.
-type CustomField struct {
-	ID       value.ID
-	Key      string
-	Label    string
-	Type     string
-	Required bool
-	Active   bool
-	Options  []CustomFieldOption
-	MaxLen   int
-}
-
-// CustomFieldOption is one choice of a choice field.
-type CustomFieldOption struct{ Value, Label string }

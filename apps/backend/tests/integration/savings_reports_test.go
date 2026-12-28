@@ -19,6 +19,7 @@ const (
 )
 
 func TestWeeklyReportAccess(t *testing.T) {
+	t.Parallel()
 	f := newBlindCountFixture(t)
 	const list = "/finance/savings/reports/weekly"
 	f.must(f.call(f.subjects["treasurer"], "GET", list, ""), 403)
@@ -31,6 +32,7 @@ func TestWeeklyReportAccess(t *testing.T) {
 }
 
 func TestSavingsReportExport(t *testing.T) {
+	t.Parallel()
 	f := newBlindCountFixture(t)
 	staff := f.subjects["treasurer"]
 	// Lapsed readers retain the same report and export access.
@@ -81,6 +83,7 @@ func TestSavingsReportExport(t *testing.T) {
 }
 
 func TestSavingsReportingOff(t *testing.T) {
+	t.Parallel()
 	w := newSavingsWorld(t)
 	w.exec(`UPDATE entitlement.activation SET starts_on='2027-03-01' WHERE unit_id=$1 AND module='finance'`, w.unit)
 	w.clock.now = w.clock.now.AddDate(0, 0, 1)

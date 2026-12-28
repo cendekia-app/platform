@@ -116,12 +116,9 @@ func TestBiodataByPart(t *testing.T) {
 	w.refused(w.save(w.operator, address, answers("city", "Depok"), "3"), 409, "student-read-only")
 }
 
-// Another unit sees nothing, whatever ID it knows, and cannot write under a forged unit.
-func TestBiodataStaysInItsUnit(t *testing.T) {
-	t.Parallel()
-	w := newBiodataWorld(t)
-	child := w.students["a1"]
-	w.must(w.save(w.operator, biodataPath(child, "/biodata/child"), answers("nickname", "Ana"), "1"), 200)
+// otherUnit is a second school in which the same operator works.
+func (w biodataWorld) otherUnit() value.ID {
+	w.t.Helper()
 	other := value.NewID()
 	w.exec(`INSERT INTO org.unit(id,name,institution_id,level) SELECT $1,'Sekolah Lain',institution_id,level FROM org.unit WHERE id=$2`, other, w.unit)
 	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('people.biodata',$1,true)`, other)
@@ -129,6 +126,16 @@ func TestBiodataStaysInItsUnit(t *testing.T) {
  SELECT gen_random_uuid(),agreement_id,$1,module,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2`, other, w.unit)
 	w.exec(`INSERT INTO access.membership(unit_id,account_id,foundation_id,read_only) SELECT $1,account_id,foundation_id,false FROM access.membership WHERE unit_id=$2 AND account_id=$3`, other, w.unit, w.operator)
 	w.exec(`INSERT INTO access.membership_role(unit_id,account_id,role) VALUES ($1,$2,'operator')`, other, w.operator)
+	return other
+}
+
+// Another unit sees nothing, whatever ID it knows, and cannot write under a forged unit.
+func TestBiodataStaysInItsUnit(t *testing.T) {
+	t.Parallel()
+	w := newBiodataWorld(t)
+	child := w.students["a1"]
+	w.must(w.save(w.operator, biodataPath(child, "/biodata/child"), answers("nickname", "Ana"), "1"), 200)
+	other := w.otherUnit()
 	for _, rec := range []*httptest.ResponseRecorder{
 		w.call(w.operator, "GET", biodataPath(child, "/biodata"), "", tenancy.Header, other.String()),
 		w.call(w.operator, "PUT", biodataPath(child, "/biodata/child"), answers("nickname", "Lain"), "If-Match", `"2"`, tenancy.Header, other.String()),

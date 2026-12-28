@@ -3,7 +3,7 @@ import { FirstAssignmentPosition, type CreateStaffRequest } from "@cendekia/api-
 import { m } from "@cendekia/i18n/messages";
 
 export type StaffPermissions = Record<
-  "create" | "match" | "list" | "read" | "assign" | "change" | "end",
+  "create" | "edit" | "match" | "list" | "read" | "assign" | "change" | "end",
   boolean
 >;
 export const identifiers = ["nik", "nip", "nuptk", "email"] as const;

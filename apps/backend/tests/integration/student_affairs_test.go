@@ -40,6 +40,7 @@ func (w reportWorld) conclude(who, id string, version int, outcome, guidance str
 
 // From a report to a pupil's record: AC-001 to AC-003.
 func TestConduct(t *testing.T) {
+	t.Parallel()
 	w := newAffairsWorld(t)
 	policy := `{"rules":[{"title":"Terlambat","points":5},{"title":"Merokok","points":30}],"steps":[{"points":25,"action":"Panggil wali"},{"points":10,"action":"Teguran"}]}`
 	w.refused(w.call(w.put(w.maths, "/affairs/conduct/policy", 1, policy)), 403, "forbidden")
@@ -130,6 +131,7 @@ func (w reportWorld) tellsNothing(texts string) {
 
 // A team's achievement is in the record of each pupil, and a colleague cannot change it: AC-004.
 func TestAchievements(t *testing.T) {
+	t.Parallel()
 	w := newAffairsWorld(t)
 	form := func(title string, pupils ...string) string {
 		ids := make([]string, len(pupils))
@@ -173,6 +175,7 @@ func TestAchievements(t *testing.T) {
 
 // A coach keeps their own club: AC-005.
 func TestClubs(t *testing.T) {
+	t.Parallel()
 	w := newAffairsWorld(t)
 	form := func(name, coach, more string) string {
 		return fmt.Sprintf(`{"name":"%s","coachId":"%s","weekday":5,"startsAt":"15:00","endsAt":"16:30","place":"Lapangan"%s}`, name, coach, more)
@@ -242,6 +245,7 @@ func TestClubs(t *testing.T) {
 
 // Counselling notes stay among counsellors, in the API and in the database: AC-006.
 func TestCounselling(t *testing.T) {
+	t.Parallel()
 	w := newAffairsWorld(t)
 	form := func(note, day string) string {
 		return fmt.Sprintf(`{"studentId":"%s","heldOn":"%s","field":"personal","note":"%s","followUp":""}`, w.students["a1"], day, note)
@@ -329,6 +333,7 @@ func countAs(t *testing.T, tx pgx.Tx, settings map[string]string, query string) 
 
 // Each flag opens its own part, and another unit's rows stay out of reach: AC-007.
 func TestAffairsStayOffAndApart(t *testing.T) {
+	t.Parallel()
 	w := newReportWorld(t, "affairs")
 	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('affairs.counselling',$1,true)`, w.unit)
 	w.must(w.call(w.maths, "GET", "/affairs/pupils", ""), 200)

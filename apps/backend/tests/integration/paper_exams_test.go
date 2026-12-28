@@ -25,6 +25,7 @@ const twoOptions = `{"text":"satu","correct":true},{"text":"dua","correct":false
 
 // From a question to a mark in the grade book, with everything that is refused on the way.
 func TestPaperExam(t *testing.T) {
+	t.Parallel()
 	w := newExamWorld(t)
 	maths, art := w.subject("MTK", "Matematika", "score", 1), w.subject("SBD", "Seni Budaya", "score", 2)
 	taught := w.teach(0, [2]string{maths, "maths"}, [2]string{art, "homeroom_a"})
@@ -169,6 +170,7 @@ func TestPaperExam(t *testing.T) {
 }
 
 func TestPaperExamsStayOffAndApart(t *testing.T) {
+	t.Parallel()
 	w := newReportWorld(t, "exam")
 	w.refused(w.call(w.maths, "GET", "/exam/papers", ""), 403, "exam-off")
 

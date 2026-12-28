@@ -67,6 +67,7 @@ import { Route as ClassSavingsHistoryRouteImport } from "./routes/class-savings/
 import { Route as ClassSavingsRecapRouteImport } from "./routes/class-savings/recap";
 import { Route as ConfigurationAutomationRouteImport } from "./routes/configuration/automation";
 import { Route as ConfigurationCreditsRouteImport } from "./routes/configuration/credits";
+import { Route as ConfigurationCustomFieldsRouteImport } from "./routes/configuration/custom-fields";
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as ConfigurationSubscriptionRouteImport } from "./routes/configuration/subscription";
@@ -474,6 +475,12 @@ const ConfigurationCreditsRoute = ConfigurationCreditsRouteImport.update({
   path: "/configuration/credits",
   getParentRoute: () => rootRouteImport,
 } as any);
+const ConfigurationCustomFieldsRoute =
+  ConfigurationCustomFieldsRouteImport.update({
+    id: "/configuration/custom-fields",
+    path: "/configuration/custom-fields",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 const ConfigurationNumberingRoute = ConfigurationNumberingRouteImport.update({
   id: "/configuration/numbering",
   path: "/configuration/numbering",
@@ -1109,6 +1116,7 @@ export interface FileRoutesByFullPath {
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/configuration/automation": typeof ConfigurationAutomationRoute;
   "/configuration/credits": typeof ConfigurationCreditsRoute;
+  "/configuration/custom-fields": typeof ConfigurationCustomFieldsRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
@@ -1282,6 +1290,7 @@ export interface FileRoutesByTo {
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/configuration/automation": typeof ConfigurationAutomationRoute;
   "/configuration/credits": typeof ConfigurationCreditsRoute;
+  "/configuration/custom-fields": typeof ConfigurationCustomFieldsRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
@@ -1456,6 +1465,7 @@ export interface FileRoutesById {
   "/class-savings/recap": typeof ClassSavingsRecapRoute;
   "/configuration/automation": typeof ConfigurationAutomationRoute;
   "/configuration/credits": typeof ConfigurationCreditsRoute;
+  "/configuration/custom-fields": typeof ConfigurationCustomFieldsRoute;
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
@@ -1631,6 +1641,7 @@ export interface FileRouteTypes {
     | "/class-savings/recap"
     | "/configuration/automation"
     | "/configuration/credits"
+    | "/configuration/custom-fields"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
@@ -1804,6 +1815,7 @@ export interface FileRouteTypes {
     | "/class-savings/recap"
     | "/configuration/automation"
     | "/configuration/credits"
+    | "/configuration/custom-fields"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
@@ -1977,6 +1989,7 @@ export interface FileRouteTypes {
     | "/class-savings/recap"
     | "/configuration/automation"
     | "/configuration/credits"
+    | "/configuration/custom-fields"
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
@@ -2151,6 +2164,7 @@ export interface RootRouteChildren {
   ClassSavingsRecapRoute: typeof ClassSavingsRecapRoute;
   ConfigurationAutomationRoute: typeof ConfigurationAutomationRoute;
   ConfigurationCreditsRoute: typeof ConfigurationCreditsRoute;
+  ConfigurationCustomFieldsRoute: typeof ConfigurationCustomFieldsRoute;
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   ConfigurationSubscriptionRoute: typeof ConfigurationSubscriptionRoute;
@@ -2672,6 +2686,13 @@ declare module "@tanstack/react-router" {
       path: "/configuration/credits";
       fullPath: "/configuration/credits";
       preLoaderRoute: typeof ConfigurationCreditsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/configuration/custom-fields": {
+      id: "/configuration/custom-fields";
+      path: "/configuration/custom-fields";
+      fullPath: "/configuration/custom-fields";
+      preLoaderRoute: typeof ConfigurationCustomFieldsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/configuration/numbering": {
@@ -3527,6 +3548,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClassSavingsRecapRoute: ClassSavingsRecapRoute,
   ConfigurationAutomationRoute: ConfigurationAutomationRoute,
   ConfigurationCreditsRoute: ConfigurationCreditsRoute,
+  ConfigurationCustomFieldsRoute: ConfigurationCustomFieldsRoute,
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   ConfigurationSubscriptionRoute: ConfigurationSubscriptionRoute,

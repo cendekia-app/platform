@@ -83,6 +83,8 @@ export const schoolActions = [
   "setting.policy.propose",
   "setting.policy.approve",
   "setting.numbering.update",
+  "setting.custom_field.create",
+  "setting.custom_field.update",
   "auth.invitation.create",
   "auth.invitation.resend",
   "auth.invitation.revoke",

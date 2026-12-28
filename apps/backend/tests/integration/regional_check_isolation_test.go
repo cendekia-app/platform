@@ -98,6 +98,7 @@ type activationInputs struct {
 }
 
 func TestRegionalActivation(t *testing.T) {
+	t.Parallel()
 	ctx := tenancy.WithActor(tenancy.WithConsole(t.Context()), tenancy.Actor{Kind: tenancy.ActorSystem, Subject: "seeder"})
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, org.Module, audit.Module, finance.Module, entitlement.Module)

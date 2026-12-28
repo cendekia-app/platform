@@ -35,6 +35,7 @@ func (p privacyPeople) Student(_ context.Context, id value.ID) (people.StudentIn
 	return people.StudentInfo{}, nil
 }
 func TestPrivacyRequests(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, access.Module, org.Module, audit.Module, privacy.Module)
