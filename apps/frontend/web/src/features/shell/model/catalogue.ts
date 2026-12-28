@@ -1053,6 +1053,33 @@ export const sections: readonly Section[] = [
     ],
   },
   {
+    id: "meals",
+    label: m.mls_nav,
+    system: "students",
+    module: "meals",
+    features: [
+      {
+        key: "meal-services",
+        label: m.mls_nav,
+        icon: ForkKnifeIcon,
+        place: { system: "students", group: "student-affairs" },
+        route: "/meals/servings",
+        permission: "meals.service",
+        actions: [
+          "meals.service.create",
+          "meals.service.update",
+          "meals.service.cancel",
+          "meals.receipt.create",
+          "meals.handoff.update",
+          "meals.service.close",
+        ],
+        flag: "meals.kitchen",
+        classScoped: false,
+        lenses: ["kelola", "pantau"],
+      },
+    ],
+  },
+  {
     id: "events",
     label: m.evs_title,
     system: "students",

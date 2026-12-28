@@ -75,3 +75,15 @@ func (p packed) publishFare(out *school, today, end value.Date) {
 	plan := p.post(out.accounts["ktn_treasurer"], p.unit, "/finance/fee-plans", fmt.Sprintf(`{"schoolYearId":%q,"feeCode":"shuttle","kind":"activity","title":"Antar jemput semester ini","amount":150000,"schedule":{"opensOn":%q,"closesOn":%q,"eligibilityOn":%q,"dueOn":%q}}`, p.year, today, end, today, today.AddDays(7)))
 	p.post(out.accounts["ktn_principal"], p.unit, fmt.Sprintf("/finance/fee-plans/%v/publish", plan["id"]), "", "If-Match", fmt.Sprintf(`"%v"`, plan["version"]))
 }
+
+func seedMeals(t *testing.T, d *testpg.Database, unit, foundation value.ID) value.ID {
+	t.Helper()
+	purpose := value.NewID()
+	b := &pgx.Batch{}
+	b.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+ SELECT $1,agreement_id,unit_id,'meals',starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit)
+	b.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('meals.kitchen',$1,true),('people.biodata',$1,true)", unit)
+	b.Queue("INSERT INTO privacy.consent_purpose(id,foundation_id,code,title,description,submission_key) VALUES ($1,$2,'school_meals','Makanan','Izin makan','meal')", purpose, foundation)
+	ownerExec(t, d, b)
+	return purpose
+}

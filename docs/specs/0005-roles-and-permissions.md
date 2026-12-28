@@ -842,6 +842,14 @@ These grants activate only with the requesting release and its feature and scope
 | `search.timeline.read` | Release v1.0.0, for 0074 | — | — | — | Y | Y | Y | — | — | Current class, active counsellor or principal |
 | `search.automation.manage` | Release v1.0.0, for 0074 | — | — | — | — | — | Y | — | — | Preview, set rules and review the log |
 | `search.follow_up.manage` | Release v1.0.0, for 0074 | — | — | — | Y | — | — | — | — | Current pupils in classes led today |
+| `meals.service.read` | Release v1.0.0, for 0086 | Y | — | — | — | — | Y | — | — | The operator and principal review class totals |
+| `meals.allergy.read` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | Duty operator, sensitive biodata permission and child consent |
+| `meals.service.create` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | The planner handles the service |
+| `meals.service.update` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | |
+| `meals.service.cancel` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | |
+| `meals.receipt.create` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | |
+| `meals.handoff.update` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | |
+| `meals.service.close` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |

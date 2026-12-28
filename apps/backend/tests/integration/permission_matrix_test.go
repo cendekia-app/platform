@@ -51,6 +51,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/integration"
 	"github.com/cendekia-app/platform/apps/backend/modules/learning"
 	"github.com/cendekia-app/platform/apps/backend/modules/library"
+	"github.com/cendekia-app/platform/apps/backend/modules/meals"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/payroll"
@@ -113,6 +114,7 @@ var servingModules = map[string]fx.Option{
 	transport.Name:      transport.Module,
 	security.Name:       security.Module,
 	events.Name:         events.Module,
+	meals.Name:          meals.Module,
 	vocational.Name:     vocational.Module,
 }
 
@@ -163,11 +165,11 @@ func TestPermissionMatrix(t *testing.T) {
 	// features also return 403, independently of the caller's permissions.
 	seed.Queue(`INSERT INTO flag.feature_flags(key,unit_id,enabled)
  VALUES ('finance.cash_custody',$1,true),('finance.bank_statements',$1,true),('finance.online_payments',$1,true),('finance.guardian_fee_web',$1,true),('finance.day_close',$1,true),
- ('finance.deduction',$1,true),('finance.withdrawal',$1,true),('finance.payout',$1,true),('admission.office',$1,true),('people.biodata',$1,true),('admission.online',$1,true),('admission.central',$1,true),('attendance.devices',$1,true),('search.automation',$1,true),('search.timeline',$1,true),('attendance.daily_register',$1,true),('attendance.leave_notices',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('communication.family_messages',$1,true),('exam.paper_exams',$1,true),('exam.screen_exams',$1,true),('exam.locked_browser',$1,true),('learning.class_work',$1,true),('learning.online_work',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('preschool.daily_care',$1,true),('tahfizh.progress',$1,true),('boarding.residence',$1,true),('boarding.health_post',$1,true),('inclusive.learning_plans',$1,true),('course.programmes',$1,true),('vocational.internships',$1,true),('payroll.pay_runs',$1,true),('accounting.books',$1,true),('consolidation.foundation',$1,true),('consolidation.governance',$1,true),('importer.reports',$1,true),('quality.leadership',$1,true),('library.circulation',$1,true),('integration.api',$1,true),('hr.staff_office',$1,true),('canteen.pocket_money',$1,true),('procurement.purchasing',$1,true),('procurement.inventory',$1,true),('procurement.repairs',$1,true),('transport.shuttle',$1,true),('events.programme',$1,true),('security.gate',$1,true),('coop.cooperative',$1,true),('communication.school_site',$1,true)`, unit)
+ ('finance.deduction',$1,true),('finance.withdrawal',$1,true),('finance.payout',$1,true),('admission.office',$1,true),('people.biodata',$1,true),('admission.online',$1,true),('admission.central',$1,true),('attendance.devices',$1,true),('search.automation',$1,true),('search.timeline',$1,true),('attendance.daily_register',$1,true),('attendance.leave_notices',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('communication.family_messages',$1,true),('exam.paper_exams',$1,true),('exam.screen_exams',$1,true),('exam.locked_browser',$1,true),('learning.class_work',$1,true),('learning.online_work',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('preschool.daily_care',$1,true),('tahfizh.progress',$1,true),('boarding.residence',$1,true),('boarding.health_post',$1,true),('inclusive.learning_plans',$1,true),('course.programmes',$1,true),('vocational.internships',$1,true),('payroll.pay_runs',$1,true),('accounting.books',$1,true),('consolidation.foundation',$1,true),('consolidation.governance',$1,true),('importer.reports',$1,true),('quality.leadership',$1,true),('library.circulation',$1,true),('integration.api',$1,true),('hr.staff_office',$1,true),('canteen.pocket_money',$1,true),('procurement.purchasing',$1,true),('procurement.inventory',$1,true),('procurement.repairs',$1,true),('transport.shuttle',$1,true),('events.programme',$1,true),('security.gate',$1,true),('coop.cooperative',$1,true),('communication.school_site',$1,true),('meals.kitchen',$1,true)`, unit)
 	agreementID := value.NewID()
 	seed.Queue(`INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
 VALUES($1,$2,'test','test',1000,'2000-01-01','2100-01-01','test')`, agreementID, f)
-	for _, key := range []string{"core", "finance", "attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration", "preschool", "tahfizh", "boarding", "inclusive", "course", "vocational", "accounting", "quality", "consolidation", "library", "hr", "payroll", "canteen", "coop", "procurement", "transport", "security", "events"} {
+	for _, key := range []string{"core", "finance", "attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration", "preschool", "tahfizh", "boarding", "inclusive", "course", "vocational", "accounting", "quality", "consolidation", "library", "hr", "payroll", "canteen", "coop", "procurement", "transport", "security", "events", "meals"} {
 		seed.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
 VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementID, unit, key)
 	}

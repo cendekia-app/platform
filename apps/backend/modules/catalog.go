@@ -36,6 +36,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/integration"
 	"github.com/cendekia-app/platform/apps/backend/modules/learning"
 	"github.com/cendekia-app/platform/apps/backend/modules/library"
+	"github.com/cendekia-app/platform/apps/backend/modules/meals"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/payroll"
@@ -102,6 +103,7 @@ var Catalog = []app.Unit{
 	consolidation.Module,
 	security.Module,
 	events.Module,
+	meals.Module,
 }
 
 // All is the whole catalog as one fx option.

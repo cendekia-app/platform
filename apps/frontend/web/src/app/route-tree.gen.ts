@@ -117,6 +117,7 @@ import { Route as LibraryCatalogRouteImport } from "./routes/library/catalog";
 import { Route as LibraryCirculationRouteImport } from "./routes/library/circulation";
 import { Route as LmsAssignmentsRouteImport } from "./routes/lms/assignments";
 import { Route as LmsPlansRouteImport } from "./routes/lms/plans";
+import { Route as MealsServingsRouteImport } from "./routes/meals/servings";
 import { Route as MessagingAnnouncementsRouteImport } from "./routes/messaging/announcements";
 import { Route as MessagingInboxRouteImport } from "./routes/messaging/inbox";
 import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
@@ -730,6 +731,11 @@ const LmsPlansRoute = LmsPlansRouteImport.update({
   path: "/lms/plans",
   getParentRoute: () => rootRouteImport,
 } as any);
+const MealsServingsRoute = MealsServingsRouteImport.update({
+  id: "/meals/servings",
+  path: "/meals/servings",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const MessagingAnnouncementsRoute = MessagingAnnouncementsRouteImport.update({
   id: "/messaging/announcements",
   path: "/messaging/announcements",
@@ -1153,6 +1159,7 @@ export interface FileRoutesByFullPath {
   "/library/circulation": typeof LibraryCirculationRoute;
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
+  "/meals/servings": typeof MealsServingsRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
@@ -1325,6 +1332,7 @@ export interface FileRoutesByTo {
   "/library/circulation": typeof LibraryCirculationRoute;
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
+  "/meals/servings": typeof MealsServingsRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
@@ -1498,6 +1506,7 @@ export interface FileRoutesById {
   "/library/circulation": typeof LibraryCirculationRoute;
   "/lms/assignments": typeof LmsAssignmentsRoute;
   "/lms/plans": typeof LmsPlansRoute;
+  "/meals/servings": typeof MealsServingsRoute;
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
@@ -1672,6 +1681,7 @@ export interface FileRouteTypes {
     | "/library/circulation"
     | "/lms/assignments"
     | "/lms/plans"
+    | "/meals/servings"
     | "/messaging/announcements"
     | "/messaging/inbox"
     | "/my-account/appearance"
@@ -1844,6 +1854,7 @@ export interface FileRouteTypes {
     | "/library/circulation"
     | "/lms/assignments"
     | "/lms/plans"
+    | "/meals/servings"
     | "/messaging/announcements"
     | "/messaging/inbox"
     | "/my-account/appearance"
@@ -2016,6 +2027,7 @@ export interface FileRouteTypes {
     | "/library/circulation"
     | "/lms/assignments"
     | "/lms/plans"
+    | "/meals/servings"
     | "/messaging/announcements"
     | "/messaging/inbox"
     | "/my-account/appearance"
@@ -2189,6 +2201,7 @@ export interface RootRouteChildren {
   LibraryCirculationRoute: typeof LibraryCirculationRoute;
   LmsAssignmentsRoute: typeof LmsAssignmentsRoute;
   LmsPlansRoute: typeof LmsPlansRoute;
+  MealsServingsRoute: typeof MealsServingsRoute;
   MessagingAnnouncementsRoute: typeof MessagingAnnouncementsRoute;
   MessagingInboxRoute: typeof MessagingInboxRoute;
   MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
@@ -3011,6 +3024,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof LmsPlansRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/meals/servings": {
+      id: "/meals/servings";
+      path: "/meals/servings";
+      fullPath: "/meals/servings";
+      preLoaderRoute: typeof MealsServingsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/messaging/announcements": {
       id: "/messaging/announcements";
       path: "/messaging/announcements";
@@ -3557,6 +3577,7 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryCirculationRoute: LibraryCirculationRoute,
   LmsAssignmentsRoute: LmsAssignmentsRoute,
   LmsPlansRoute: LmsPlansRoute,
+  MealsServingsRoute: MealsServingsRoute,
   MessagingAnnouncementsRoute: MessagingAnnouncementsRoute,
   MessagingInboxRoute: MessagingInboxRoute,
   MyAccountAppearanceRoute: MyAccountAppearanceRoute,

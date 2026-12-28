@@ -67,6 +67,7 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 	entitle(t, d, foundation, []value.ID{unit})
 	gate := consent
 	programme := consent
+	meal := consent
 	ride := consent
 	fees := consent
 	// Seed all activations before roster calls populate the school calendar cache.
@@ -74,6 +75,7 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 		seedOperations(t, d, unit)
 		gate.purpose = seedGate(t, d, unit, foundation)
 		programme.purpose = seedEventPlans(t, d, unit, foundation)
+		meal.purpose = seedMeals(t, d, unit, foundation)
 		ride.purpose = seedTransport(t, d, unit, foundation)
 		fees.purpose = seedShuttleFees(t, d, unit, foundation, start, end)
 	}
@@ -118,6 +120,7 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 			if p.module == "canteen" && n == 1 {
 				gate.give(t, d, unit, child, guardian, authority)
 				programme.give(t, d, unit, child, guardian, authority)
+				meal.give(t, d, unit, child, guardian, authority)
 				fees.give(t, d, unit, child, guardian, authority)
 				consent.give(t, d, unit, child, guardian, authority)
 				ride.give(t, d, unit, child, guardian, authority)

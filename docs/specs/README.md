@@ -84,3 +84,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0084   | [Security and guests](0084-security-and-guests.md)                                             | v1.0.0         | EP-70                      | Adopted  |
 | 0085   | [School events](0085-school-events.md)                                                         | v1.0.0         | EP-70                      | Adopted  |
 | 0074   | [Student timeline and follow-up](0074-student-timeline-and-follow-up.md)                       | v1.0.0         | EP-52                      | Adopted  |
+| 0086   | [School meals](0086-school-meals.md)                                                           | v1.0.0         | EP-70                      | Adopted  |

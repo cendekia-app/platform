@@ -83,6 +83,7 @@ func DefaultDefinitions() []Definition {
 		{Key: "transport.shuttle", Module: "transport", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "School shuttles and passenger checks"},
 		{Key: "security.gate", Module: "security", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "School visitors and security"},
 		{Key: "events.programme", Module: "events", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "School events"},
+		{Key: "meals.kitchen", Module: "meals", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "School meals"},
 		{Key: "inclusive.learning_plans", Module: "inclusive", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Individual learning plans and accommodations, after the DPIA"},
 		{Key: "access.family_portal", Module: "access", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Guardians sign in and see their own children"},
 		{Key: "quality.leadership", Module: "quality", Default: false, Client: true, RemoveBy: "v0.8.0", Description: "Self-evaluation, and the plan and cash book of the operational grant"},

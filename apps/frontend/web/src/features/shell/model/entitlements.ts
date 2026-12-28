@@ -24,6 +24,7 @@ type ModuleKey =
   | "inclusive"
   | "learning"
   | "library"
+  | "meals"
   | "payroll"
   | "preschool"
   | "procurement"

@@ -2,6 +2,7 @@ package people
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/form"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
@@ -255,3 +257,39 @@ var (
 	ErrChipTaken  = errors.New("people: chip or card is already bound")
 	ErrChipReused = errors.New("people: submission already used for a different binding")
 )
+
+// ReadMealAllergies returns only the separate allergy answer. Meals holds the
+// processing permission for these pupils in tx and audits access before disclosure.
+func ReadMealAllergies(ctx context.Context, tx pgx.Tx, vault Admissions, ids []value.ID) (map[value.ID]string, error) {
+	out := make(map[value.ID]string, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT b.student_id,b.ciphertext,b.key_version FROM people.student_biodata b
+ JOIN people.student s ON s.unit_id=b.unit_id AND s.id=b.student_id
+ WHERE b.unit_id=`+db.ReadableUnit+` AND s.status='active' AND b.part='health' AND b.student_id=ANY($1)`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("find allergy records: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id value.ID
+		var encrypted []byte
+		var key int16
+		if err = rows.Scan(&id, &encrypted, &key); err != nil {
+			return nil, fmt.Errorf("read allergy record: %w", err)
+		}
+		plain, e := vault.OpenText(ctx, "student.biodata.health", id, encrypted, key)
+		var part struct {
+			Allergy string `json:"allergy"`
+		}
+		if e != nil || json.Unmarshal([]byte(plain), &part) != nil {
+			return nil, errors.New("people: unreadable allergy record")
+		}
+		out[id] = part.Allergy
+	}
+	if err = rows.Err(); err != nil {
+		return nil, fmt.Errorf("read allergy records: %w", err)
+	}
+	return out, nil
+}
