@@ -3,6 +3,7 @@ import { getCendekiaOrganisationAPIMock } from "@cendekia/api-client/org/msw";
 import { getCendekiaRosterAPIMock } from "@cendekia/api-client/roster/msw";
 
 import { demoAdmissionHandlers } from "./demo/admission";
+import { demoAffairsHandlers } from "./demo/affairs";
 import { demoAnnouncementHandlers } from "./demo/announcements";
 import { demoAttendanceHandlers } from "./demo/attendance";
 import { demoAuditHandlers } from "./demo/audit";
@@ -35,6 +36,7 @@ export const handlers = [
   ...demoGradingHandlers,
   ...demoTimetableHandlers,
   ...demoExamHandlers,
+  ...demoAffairsHandlers,
   ...demoLearningHandlers,
   ...demoGuardianHandlers,
   ...demoStudentHandlers,

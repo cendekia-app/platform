@@ -3,8 +3,9 @@ import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
 import { PrintJob } from "~/components/documents/paper";
+import { dayName } from "~/lib/week";
 
-import { dayName, shown } from "../model/hours";
+import { shown } from "../model/hours";
 import { gridRows, lessonsIn, ownTime, slot, type WeekSheet } from "../model/schedule";
 
 /** Timetables for the wall, one landscape sheet each. Subjects are named in words, so a black and white printer will do. */

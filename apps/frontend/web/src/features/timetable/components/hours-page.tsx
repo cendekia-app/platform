@@ -16,9 +16,10 @@ import { ListState } from "~/components/directory/directory-card";
 import { PickUnit } from "~/components/states/pick-unit";
 import { YearState } from "~/components/states/year-state";
 import { useSchoolYear } from "~/hooks/use-school-year";
+import { dayName, weekdays } from "~/lib/week";
 
 import { keys, useTimetable } from "../hooks/timetable-api";
-import { dayGroups, dayName, daysName, planOf, shown, usualDay, weekdays } from "../model/hours";
+import { dayGroups, daysName, planOf, shown, usualDay } from "../model/hours";
 import { lessonsIn } from "../model/schedule";
 import { HoursSheet, type HoursDraft } from "./hours-sheet";
 import { YearSelect } from "./year-frame";

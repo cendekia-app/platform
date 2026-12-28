@@ -27,6 +27,7 @@ export function PasteTableSheet<T>({
   title,
   example,
   hint,
+  fileHint = m.exm_import_file_plain(),
   noHeader,
   read,
   onBring,
@@ -35,6 +36,8 @@ export function PasteTableSheet<T>({
   title: string;
   example: string;
   hint: string;
+  /** Which files it takes, when they come from more than a spreadsheet. */
+  fileHint?: string;
   noHeader: string;
   /** Undefined when the header is missing. */
   read: (text: string) => TableFound<T> | undefined;
@@ -63,7 +66,7 @@ export function PasteTableSheet<T>({
               files={files}
               multiple={false}
               accept=".csv,.txt,text/csv,text/plain"
-              hint={m.exm_import_file_hint()}
+              hint={fileHint}
               maxBytes={largest}
               onFiles={(next) => {
                 changed();

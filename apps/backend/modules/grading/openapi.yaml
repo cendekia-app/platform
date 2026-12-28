@@ -90,6 +90,11 @@ components:
           maxLength: 200
           pattern: ^[^\x00-\x1f]*$
           type: string
+        homeroomId:
+          description: Staff number with its kind, as it prints under the name.
+          maxLength: 60
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         name:
           maxLength: 150
           pattern: ^[^\x00-\x1f]*$
@@ -111,9 +116,19 @@ components:
           maxLength: 10
           pattern: ^[A-Za-z]*$
           type: string
+        place:
+          description: Regency or city, printed before the date.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         principal:
           description: Empty when no principal is recorded.
           maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        principalId:
+          description: Staff number with its kind, as it prints under the name.
+          maxLength: 60
           pattern: ^[^\x00-\x1f]*$
           type: string
         schoolName:
