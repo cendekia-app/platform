@@ -545,7 +545,7 @@ components:
             type: string,
             minLength: 6,
             maxLength: 60,
-            pattern: "^([A-Z0-9/.\\-]|\\{(YYYY|YY|MM|ROM|SEQ:[1-9])\\})+$",
+            description: The grammar in Behaviour; anything else is invalid-number-format naming the rule.,
           }
         resetPeriod: { type: string, enum: [yearly, monthly, never] }
         startAt:

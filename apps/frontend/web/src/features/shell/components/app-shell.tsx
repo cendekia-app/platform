@@ -1,5 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { Sheet, SheetContent, SheetTitle } from "@cendekia/ui/components/sheet";
+import { scrollStop } from "@cendekia/ui/lib/scroll-stop";
 import { type ReactNode, useEffect, useRef } from "react";
 
 import { useMediaQuery } from "~/hooks/use-media-query";
@@ -30,14 +31,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Moves the focus to the heading of the page, or to the page itself while it has none. */
+function focusStart(page: HTMLElement) {
+  const heading = page.querySelector("h1");
+  if (heading) heading.tabIndex = -1;
+  (heading ?? page).focus({ preventScroll: true });
+}
+
 function ShellFrame({ children }: { children: ReactNode }) {
   const { sidebar, assistantOpen, setAssistantOpen, focusBeranda, finishBeranda } = useShell();
   const main = useRef<HTMLElement>(null);
+  useEffect(() => scrollStop(main.current), []);
   useEffect(() => {
     if (!focusBeranda || !main.current) return;
-    const target = main.current.querySelector("h1") ?? main.current;
-    target.tabIndex = -1;
-    target.focus({ preventScroll: true });
+    focusStart(main.current);
     finishBeranda();
   }, [focusBeranda, finishBeranda]);
   const wide = useMediaQuery("(min-width: 1280px)");
@@ -66,7 +73,7 @@ function ShellFrame({ children }: { children: ReactNode }) {
               id={mainId}
               ref={main}
               tabIndex={-1}
-              className="relative flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-page outline-none"
+              className="relative flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-page outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
             >
               <PhoneClassScope />
               <div className="flex flex-1 flex-col p-4 sm:p-6">

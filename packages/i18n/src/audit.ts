@@ -91,6 +91,49 @@ const things: Words = {
   "setting.numbering": m.audit_thing_setting_numbering,
   "setting.policy": m.audit_thing_setting_policy,
 };
+/** Where a change happened, for one whose thing has no name of its own above. */
+const areas: Words = {
+  academic: m.nav_academic,
+  access: m.nav_access,
+  accounting: m.nav_accounting,
+  administration: m.nav_correspondence,
+  admission: m.nav_admissions,
+  affairs: m.nav_student_affairs,
+  attendance: m.nav_attendance,
+  audit: m.nav_activity_log,
+  auth: m.nav_account,
+  billing: m.nav_subscription,
+  canteen: m.nav_canteen,
+  communication: m.nav_communication,
+  consolidation: m.nav_foundation,
+  coop: m.nav_cooperative,
+  diniyah: m.nav_academic,
+  document: m.nav_documents,
+  entitlement: m.nav_modules,
+  events: m.nav_activities,
+  exam: m.nav_exams,
+  finance: m.nav_finance,
+  grading: m.nav_grades,
+  hr: m.nav_human_resources,
+  importer: m.nav_import,
+  integration: m.nav_integrations,
+  learning: m.nav_digital_classroom,
+  library: m.nav_library,
+  meals: m.nav_free_meals,
+  notify: m.nav_notifications,
+  org: m.nav_institutions,
+  payroll: m.nav_payroll,
+  people: m.nav_people,
+  preschool: m.nav_preschool,
+  privacy: m.nav_privacy,
+  procurement: m.nav_acquisitions,
+  quality: m.nav_quality,
+  roster: m.nav_master_data,
+  search: m.nav_automation,
+  security: m.nav_security,
+  setting: m.nav_configuration,
+  transport: m.audit_area_transport,
+};
 const verbs: Words = {
   accept: m.audit_verb_accept,
   activate: m.audit_verb_activate,
@@ -206,6 +249,8 @@ const sentences: Words = {
   "learning.assignment.send": m.audit_action_learning_assignment_send,
   "learning.assignment.discard": m.audit_action_learning_assignment_discard,
   "grading.gradebook.receive": m.audit_action_grading_receive,
+  "people.biodata.update": m.audit_action_people_biodata,
+  "people.sensitive_biodata.update": m.audit_action_people_sensitive_biodata,
   "people.card.create": m.audit_action_card_create,
   "people.card.block": m.audit_action_card_block,
   "people.card.replace": m.audit_action_card_replace,
@@ -226,6 +271,7 @@ const sentences: Words = {
   "admission.ranking.publish": m.audit_action_admission_publish,
 };
 const fields: Words = {
+  part: m.audit_field_part,
   name: m.audit_field_name,
   npsn: m.audit_field_npsn,
   nsm: m.audit_field_nsm,
@@ -372,10 +418,24 @@ const states: Words = {
   declined: m.audit_state_declined,
 };
 
+/** Parts of a pupil's biodata, named like the form. */
+const biodataParts: Words = {
+  child: m.audit_part_child,
+  address: m.audit_field_address,
+  father: m.audit_part_father,
+  mother: m.audit_part_mother,
+  guardian: m.audit_part_guardian,
+  previous_school: m.audit_part_previous_school,
+  identity: m.audit_part_identity,
+  health: m.nav_health,
+  support: m.audit_part_support,
+  arrival: m.audit_part_arrival,
+};
+
 // People, classes and schools are added, not made.
 const added = /^(access|org|people|roster)\./;
 
-/** An audited action such as "org.unit.move" in words; one without words yet keeps its code. */
+/** An audited action such as "org.unit.move" in words. One without words of its own says what was done and where. */
 export function actionName(action: string) {
   const sentence = sentences[action];
   if (sentence) return sentence();
@@ -383,7 +443,11 @@ export function actionName(action: string) {
   const thing = things[action.slice(0, dot)];
   const name = action.slice(dot + 1);
   const verb = name === "create" && added.test(action) ? m.audit_verb_add : verbs[name];
-  return verb && thing ? m.audit_action({ verb: verb(), thing: thing() }) : action;
+  if (verb && thing) return m.audit_action({ verb: verb(), thing: thing() });
+  const area = areas[action.slice(0, action.indexOf("."))];
+  return area
+    ? m.audit_action_area({ verb: (verb ?? m.audit_verb_update)(), area: area() })
+    : m.audit_action_other();
 }
 
 /** A recorded field in words. A nested one ("counts.students.create") is named by the parts that have words. */
@@ -412,5 +476,6 @@ function recordedText(field: string, value: string) {
   if (moment.test(value)) return formatDateTime(new Date(value));
   // An internal ID says nothing to a reader, only that the record points at another one now.
   if (id.test(value)) return m.audit_value_reference();
+  if (field === "part") return biodataParts[value]?.() ?? value;
   return ((field === "status" || field === "from") && states[value]?.()) || value;
 }

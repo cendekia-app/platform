@@ -3,6 +3,7 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Facts } from "@cendekia/ui/components/tag";
 import { motionReady } from "@cendekia/ui/lib/motion-features";
+import { scrollStop } from "@cendekia/ui/lib/scroll-stop";
 import { cn } from "@cendekia/ui/lib/utils";
 import {
   ArrowUturnLeftIcon,
@@ -67,7 +68,10 @@ export function TxTable({
 }) {
   const reduced = useReducedMotion() || !motionReady();
   return (
-    <div className="overflow-x-auto p-2">
+    <div
+      ref={scrollStop}
+      className="overflow-x-auto p-2 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
       <table className="w-full min-w-2xl border-separate border-spacing-0 text-sm">
         <thead>
           <tr className="text-left text-xs text-muted-foreground [&>th]:bg-subtle [&>th]:px-3 [&>th]:py-2 [&>th]:font-medium [&>th:first-child]:rounded-l-md [&>th:last-child]:rounded-r-md">

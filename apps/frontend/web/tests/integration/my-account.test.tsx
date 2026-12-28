@@ -21,7 +21,7 @@ it("saves a profile and records the action without copying contact details into 
   fireEvent.change(email, { target: { value: "updated@example.test" } });
   fireEvent.click(screen.getByRole("button", { name: m.account_save() }));
   expect(account.read().profile.email).toBe("updated@example.test");
-  fireEvent.click(screen.getByRole("button", { name: m.account_history() }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(m.account_history()) }));
   const history = within(await screen.findByRole("dialog"));
   expect(history.getByText(m.account_saved())).toBeVisible();
   expect(history.queryByText("updated@example.test")).toBeNull();
