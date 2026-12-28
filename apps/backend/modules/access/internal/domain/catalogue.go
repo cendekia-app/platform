@@ -115,6 +115,7 @@ var implicit = []string{
 	"billing.signup_catalogue.read", "billing.signup_application.read", "billing.signup_application.submit",
 	"billing.signup_application.cancel",
 	// A program proves itself with a key of the school it reads (0058).
+	"attendance.device.connect",
 	"integration.open.read",
 	// Anybody reads what a school put on its public site (0072).
 	"communication.public_site.read",
@@ -174,7 +175,7 @@ var unbuilt = []string{
 }
 
 // builtSpecs are the later specs whose operations exist.
-var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0044", "0045", "0046", "0047", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0063", "0064", "0065", "0066", "0070", "0071", "0072", "0080", "0081", "0082", "0083", "0084", "0085"}
+var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0044", "0045", "0046", "0047", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0063", "0064", "0065", "0066", "0070", "0071", "0072", "0073", "0080", "0081", "0082", "0083", "0084", "0085"}
 
 // builtRows are the rows whose operations exist while the rest of their spec does not: a school links a guardian to a
 // sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) before the

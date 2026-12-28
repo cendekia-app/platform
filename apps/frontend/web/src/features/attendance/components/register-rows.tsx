@@ -41,7 +41,7 @@ export function RegisterRows({
 }) {
   return (
     <ul className="flex flex-col divide-y divide-border px-3 pb-2 sm:px-5">
-      {pupils.map(({ id, name, leave }, index) => {
+      {pupils.map(({ id, name, leave, arrival }, index) => {
         const choice = draft[id];
         const before = editing ? accepted[id] : undefined;
         return (
@@ -62,6 +62,11 @@ export function RegisterRows({
                 {before && before !== choice && (
                   <span className="block text-xs text-muted-foreground">
                     {m.presence_before({ mark: choiceLabel[before]() })}
+                  </span>
+                )}
+                {arrival && (
+                  <span className="block text-sm text-muted-foreground tabular-nums">
+                    {m.gate_time({ time: arrival.localTime })}
                   </span>
                 )}
                 {leave && (

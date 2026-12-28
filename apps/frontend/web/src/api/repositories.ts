@@ -5,6 +5,7 @@ import {
   type SupportAccessRepository,
 } from "~/features/access";
 import { approvalApi, type ApprovalRepository } from "~/features/approvals";
+import { gateApi } from "~/features/attendance/hooks/gate-api";
 import { billingApi, type BillingRepository } from "~/features/billing";
 import {
   depositHistoryApi,
@@ -44,6 +45,7 @@ import { env } from "~/lib/env";
 
 /** Every feature's repository port. Only the composition root (main.tsx) chooses the adapters behind them. */
 export type Repositories = {
+  gate: typeof gateApi;
   importer: typeof reportApi;
   billing: BillingRepository;
   settings: SettingsRepository;
@@ -72,6 +74,7 @@ export type Repositories = {
 
 /** The adapters on the real API: the default everywhere but mock mode. */
 export const apiRepositories: Repositories = {
+  gate: gateApi,
   importer: reportApi,
   billing: billingApi,
   access: accessApi,

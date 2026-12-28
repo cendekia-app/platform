@@ -58,6 +58,8 @@ export type Role =
   | "homeroom_4b"
   | "guardian"
   | "second_guardian"
+  | "gate_guardian"
+  | "gate_second_guardian"
   | "pay_guardian"
   | "pay_second_guardian"
   | "student"

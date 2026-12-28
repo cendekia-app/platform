@@ -805,6 +805,8 @@ export const sections: readonly Section[] = [
         icon: DeviceMobileIcon,
         route: "/attendance/devices",
         permission: "attendance.device",
+        flag: "attendance.devices",
+        actions: ["attendance.device.manage"],
         lenses: ["kelola", "pantau"],
       },
       {

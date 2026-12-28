@@ -32,6 +32,22 @@ describe("class marks", () => {
     ]);
     expect(choiceOf({ status: "hadir", late: true })).toBe("telat");
   });
+  it("prefers a gate time over a leave suggestion and leaves a missing tap undecided", () => {
+    const arrival = { day: "2027-01-11", localTime: "06.55 WIB", late: false };
+    const leave = { kind: "izin" as const, firstDay: arrival.day, lastDay: arrival.day };
+    const draft = proposedBy([
+      { id: "a", name: "A", arrival, leave },
+      { id: "b", name: "B", arrival: { ...arrival, late: true } },
+      { id: "c", name: "C" },
+    ]);
+    expect(draft).toEqual({ a: "hadir", b: "telat" });
+    expect(marksOf(pupils, draft)).toBeNull();
+    expect(marksOf(pupils, { ...draft, b: "izin", c: "sakit" })?.[1]).toEqual({
+      studentId: "b",
+      status: "izin",
+      late: false,
+    });
+  });
   it("fills the rest without touching a mark already set", () => {
     const draft = fillPresent(pupils, { b: "sakit" });
     expect(draft).toEqual({ a: "hadir", b: "sakit", c: "hadir" });

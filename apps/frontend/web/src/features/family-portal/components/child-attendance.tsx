@@ -12,21 +12,32 @@ import { dayMark } from "../model/wording";
 import { PartCard, PartNote } from "./part-card";
 
 const recentDays = 5;
+const calendar = <CalendarCheckIcon />;
 
 export function ChildAttendance({ child }: { child: string }) {
   const query = useQuery(childAttendanceQuery(child));
   return (
-    <PartCard title={m.nav_attendance()} icon={<CalendarCheckIcon />} query={query}>
-      {(attendance) =>
-        attendance.days.length === 0 ? (
-          <PartNote>{m.child_attendance_none()}</PartNote>
-        ) : (
-          <>
-            <Totals attendance={attendance} />
-            <Days days={attendance.days} />
-          </>
-        )
-      }
+    <PartCard title={m.nav_attendance()} icon={calendar} query={query}>
+      {(attendance) => (
+        <>
+          {attendance.arrival && (
+            <p className="mb-3 rounded-md bg-subtle p-3 text-base tabular-nums">
+              {m.gate_family_time({
+                day: formatDate(new Date(attendance.arrival.day)),
+                time: attendance.arrival.localTime,
+              })}
+            </p>
+          )}
+          {attendance.days.length === 0 ? (
+            <PartNote>{m.child_attendance_none()}</PartNote>
+          ) : (
+            <>
+              <Totals attendance={attendance} />
+              <Days days={attendance.days} />
+            </>
+          )}
+        </>
+      )}
     </PartCard>
   );
 }

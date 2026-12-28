@@ -7,12 +7,14 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/domain"
 )
 
 type Class struct {
+	Arrived  *int32       `json:"arrived,omitempty" minimum:"0" maximum:"200" doc:"Pupils already at the gate."`
 	ID       value.ID     `json:"id" format:"uuid" maxLength:"36"`
 	Name     string       `json:"name" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
 	Register *ClassTotals `json:"register,omitempty" doc:"Totals of the accepted register; absent until the class is submitted."`
@@ -32,9 +34,10 @@ type Classes struct {
 	Calendar string     `json:"calendar" enum:"open,closed,unconfirmed" maxLength:"11" doc:"Whether the day is a school day, or the principal has yet to confirm the calendar."`
 }
 type Pupil struct {
-	ID    value.ID    `json:"id" format:"uuid" maxLength:"36"`
-	Name  string      `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
-	Leave *PupilLeave `json:"leave,omitempty" doc:"What a guardian said about this day. A suggestion; the mark the teacher sends counts."`
+	Arrival *GateArrival `json:"arrival,omitempty"`
+	ID      value.ID     `json:"id" format:"uuid" maxLength:"36"`
+	Name    string       `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	Leave   *PupilLeave  `json:"leave,omitempty" doc:"What a guardian said about this day. A suggestion; the mark the teacher sends counts."`
 }
 type Register struct {
 	ID        value.ID      `json:"id" format:"uuid" maxLength:"36"`
@@ -121,14 +124,17 @@ type receipt struct {
 
 // Handler serves daily registers. It has no service until the module has a database.
 type Handler struct {
+	gate    *application.Gate
+	pairing *server.RollingLimit
+	scans   *server.RollingLimit
 	service *application.Service
 	family  *application.Family
 	leave   *application.FamilyLeave
 }
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service, f *application.Family, l *application.FamilyLeave) Handler {
-	return Handler{service: s, family: f, leave: l}
+func NewHandler(s *application.Service, f *application.Family, l *application.FamilyLeave, gate *application.Gate) Handler {
+	return Handler{gate: gate, pairing: server.NewRollingLimit(15, time.Minute), scans: server.NewRollingLimit(240, time.Minute), service: s, family: f, leave: l}
 }
 
 // Routes describes the module's operations.
@@ -137,6 +143,7 @@ func (h Handler) Routes() app.Routes {
 }
 
 func (h Handler) contracts(c app.Contracts) {
+	h.gateContracts(c)
 	h.familyContracts(c)
 	h.leaveContracts(c)
 	app.Handle[DayQuery, Result[Classes]](c, "unit", "attendance.register.read", huma.Operation{

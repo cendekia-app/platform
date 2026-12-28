@@ -7,6 +7,9 @@ import (
 // Datasets are the module's tables in the school's own copy (spec 0050).
 func Datasets() []export.Dataset {
 	return []export.Dataset{
+		{Name: "perangkat-gerbang", Title: "Perangkat gerbang", Tables: []string{"attendance.gate_device"}, SQL: `SELECT id AS "ID",label AS "Perangkat",kind AS "Jenis",created_at AS "Ditambahkan",last_contact AS "Terhubung terakhir",revoked_at AS "Diputus" FROM attendance.gate_device WHERE unit_id=tenancy.current_unit() ORDER BY created_at,id`},
+		{Name: "aturan-gerbang", Title: "Pengaturan gerbang", Tables: []string{"attendance.gate_policy"}, SQL: `SELECT late_after AS "Batas jam masuk",share_with_family AS "Wali dapat melihat kedatangan" FROM attendance.gate_policy WHERE unit_id=tenancy.current_unit()`},
+		{Name: "kedatangan", Title: "Kedatangan siswa", Tables: []string{"attendance.gate_tap"}, SQL: `SELECT id AS "ID",device_id AS "ID perangkat",card_id AS "ID kartu",student_id AS "ID siswa",class_id AS "ID kelas",school_day AS "Tanggal",local_time AS "Jam masuk",late AS "Terlambat",arrived_at AS "Waktu kedatangan" FROM attendance.gate_tap WHERE unit_id=tenancy.current_unit() ORDER BY arrived_at,id`},
 		{
 			Name: "presensi", Title: "Presensi harian", Tables: []string{"attendance.register_revision"},
 			SQL: `SELECT r.class_group_id AS "ID kelas", r.school_day AS "Tanggal", r.semester_id AS "ID semester", mark->>'studentId' AS "ID siswa", mark->>'status' AS "Status",

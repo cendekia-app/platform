@@ -11,6 +11,9 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/domain"
 )
 
+// CardReader decodes a machine callback at the application boundary.
+type CardReader = application.CardReader
+
 // AbsenceRecap counts one pupil's days away in a period. Complete means every school day so far has a mark for them.
 type AbsenceRecap = domain.AbsenceRecap
 
