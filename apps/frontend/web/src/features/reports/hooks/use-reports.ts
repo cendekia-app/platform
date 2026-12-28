@@ -6,7 +6,7 @@ import type { ReportsRepository } from "../model/reports-repository";
 import { demoReportsRepository } from "./demo-reports";
 
 const liveReportsRepository: ReportsRepository = {
-  // Live report, reconciliation (501 stub), and weekly report endpoints are not connected yet.
+  // Live savings reports (0014) are not connected yet.
   readReports: () => Promise.resolve(null),
   readReconciliation: () => Promise.resolve(null),
   readWeeklyReport: () => Promise.resolve(null),

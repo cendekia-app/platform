@@ -245,7 +245,16 @@ components:
       type: string
       description: A built-in role key from spec 0005.
       enum:
-        [operator, treasurer, teller, homeroom_teacher, principal, foundation_board, console_staff]
+        [
+          operator,
+          treasurer,
+          teller,
+          homeroom_teacher,
+          teacher,
+          principal,
+          foundation_board,
+          console_staff,
+        ]
     InvitationToken:
       type: string
       description: The token from the email link, base64url without padding (32 bytes).
@@ -413,7 +422,7 @@ components:
           uniqueItems: true
           items:
             type: string
-            enum: [operator, treasurer, teller, homeroom_teacher, principal]
+            enum: [operator, treasurer, teller, homeroom_teacher, teacher, principal]
     InvitationPreview:
       type: object
       additionalProperties: false

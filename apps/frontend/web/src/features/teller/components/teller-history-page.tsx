@@ -1,21 +1,22 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
+import { Block } from "@cendekia/ui/components/page";
 import { ClockIcon, QrCodeIcon, ShoppingBagIcon, WalletIcon } from "@heroicons/react/24/outline";
 
 import { KpiStrip } from "~/components/common/kpi-strip";
 import { Money } from "~/components/dashboard/money";
-import { Block } from "~/components/page/page";
 
 import { useDesk } from "../hooks/use-desk";
 import { totals } from "../model/teller-repository";
 import { CashLink, DeskLayout, Transactions } from "./desk-layout";
+import { LiveHistory } from "./live-receipts";
 
 const clockIcon = <ClockIcon />;
 
 export function TellerHistoryPage({ canHand }: { canHand?: boolean }) {
   const session = useDesk();
-  if (!session) return <DeskLayout title={m.teller_mine()} />;
+  if (!session) return <LiveHistory canHand={canHand} />;
   const { rows, sent } = session.desk;
   const sum = totals(rows);
   const qrPercent = rows.length > 0 ? (sum.qr / rows.length) * 100 : 0;

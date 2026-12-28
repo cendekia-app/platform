@@ -26,11 +26,16 @@ type Middleware func(http.Handler) http.Handler
 type Options struct {
 	Unit        string
 	Version     string
+	Commit      string
 	Timeout     time.Duration
 	CORSOrigins []string
 	Log         *slog.Logger
 	// APIMiddleware wraps every route under /api/, for example authentication.
 	APIMiddleware []Middleware
+	// TrustedProxy accepts forwarding headers, which only Cloud Run guarantees.
+	// BalancerIP is the load balancer in front of it, if there is one.
+	TrustedProxy bool
+	BalancerIP   string
 }
 
 // Router is the root handler of a deploy unit. /health and /version are served
@@ -41,16 +46,28 @@ type Router struct {
 	handler http.Handler
 }
 
+// Health and Version are public root responses outside module OpenAPI documents.
+type Health struct {
+	Status string `json:"status"`
+	Unit   string `json:"unit"`
+}
+
+type Version struct {
+	Commit  string `json:"commit"`
+	Unit    string `json:"unit"`
+	Version string `json:"version"`
+}
+
 // NewRouter returns a Router with the standard middleware stack. Modules
 // register routes such as "GET /api/v1/<module>/..." on API().
 func NewRouter(o Options) *Router {
 	root := http.NewServeMux()
 	api := http.NewServeMux()
 	root.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		WriteJSON(w, http.StatusOK, map[string]string{"status": "ok", "unit": o.Unit})
+		WriteJSON(w, http.StatusOK, Health{Status: "ok", Unit: o.Unit})
 	})
 	root.HandleFunc("GET /version", func(w http.ResponseWriter, _ *http.Request) {
-		WriteJSON(w, http.StatusOK, map[string]string{"version": o.Version, "unit": o.Unit})
+		WriteJSON(w, http.StatusOK, Version{Version: o.Version, Commit: o.Commit, Unit: o.Unit})
 	})
 	root.Handle("/api/", chain(api, o.APIMiddleware...))
 
@@ -58,7 +75,7 @@ func NewRouter(o Options) *Router {
 		AllowedOrigins: o.CORSOrigins,
 		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders: []string{
-			"Authorization", "Content-Type", tenancy.Header, "Idempotency-Key", "If-Match", tenancy.FoundationHeader,
+			"Authorization", "Content-Type", tenancy.Header, "Idempotency-Key", "If-Match", tenancy.FoundationHeader, tenancy.ChildHeader,
 			"X-Invitation-Token",
 		},
 		// Idempotent-Replayed tells the web app a create was answered from an
@@ -67,7 +84,7 @@ func NewRouter(o Options) *Router {
 		AllowCredentials: true,
 		MaxAge:           300,
 	})
-	h := chain(root, requestID, requestLogger(o.Log), recoverer(o.Log), c.Handler, timeout(o.Timeout))
+	h := chain(root, requestID, clientIP(o.TrustedProxy, o.BalancerIP), requestLogger(o.Log), recoverer(o.Log), c.Handler, timeout(o.Timeout))
 	return &Router{api: api, handler: h}
 }
 

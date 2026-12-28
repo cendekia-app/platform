@@ -21,8 +21,10 @@ var (
 	ErrFoundationNotFound         = errors.New("billing: foundation not found")
 	ErrInvalidTopUp               = errors.New("billing: invalid top-up")
 	ErrInvalidAdjustment          = errors.New("billing: invalid adjustment")
-	ErrInvalidAlert               = errors.New("billing: invalid low-balance alert")
-	ErrInvalidFilter              = errors.New("billing: invalid filter")
+	// ErrKeyReused refuses an idempotency key that already carried a different request.
+	ErrKeyReused     = errors.New("idempotency key reused")
+	ErrInvalidAlert  = errors.New("billing: invalid low-balance alert")
+	ErrInvalidFilter = errors.New("billing: invalid filter")
 )
 
 const (
@@ -133,6 +135,7 @@ func (t TransferInput) Validate(today value.Date) (string, error) {
 
 // AdjustmentInput holds a console credit balance correction (FR-019).
 type AdjustmentInput struct {
+	Key    string // the caller's idempotency key
 	Amount value.Rupiah
 	Reason string
 }
@@ -165,6 +168,7 @@ type TopUpRequest struct {
 	Amount         value.Rupiah
 	Status         string
 	RequestedBy    string
+	RequestKey     string // set only on create
 	RequestedAt    time.Time
 	DecidedBy      string
 	DecidedAt      *time.Time

@@ -26,10 +26,6 @@ import { captureIdentity } from "../model/deposit-receipt";
 import type { SavingsAccountOption } from "../model/savings-repository";
 import { DepositReceipt } from "./deposit-receipt";
 
-// At larger text sizes the form can be narrower than either action's single-line label.
-const actionClass =
-  "h-auto min-h-9 max-w-full self-start py-1.5 whitespace-normal [&>span]:min-w-0";
-
 type DepositSend = { form: DepositForm; key: string; unit: string | null };
 
 /**
@@ -108,13 +104,7 @@ function useClearOnSettled(
  * retry under the same key. When a deposit of the unit is confirmed, whichever form of the unit is on screen clears
  * its lines, also a form restored after the deposit was sent, so confirmed lines are never sent again under a new key.
  */
-export function DepositForm({
-  unit,
-  pending,
-  classGroupId = null,
-  className = null,
-  accounts,
-}: {
+type DepositProps = {
   unit: string | null;
   pending: PendingDeposits;
   /** The class chosen in the header; sent with a first attempt, and a resend keeps the class it was made for. */
@@ -123,7 +113,15 @@ export function DepositForm({
   className?: string | null;
   /** The students to pick from: the class chosen in the header, or the unit's accounts. */
   accounts: readonly SavingsAccountOption[];
-}) {
+};
+
+function useDepositForm({
+  unit,
+  pending,
+  classGroupId = null,
+  className = null,
+  accounts,
+}: DepositProps) {
   const deposit = useCollectiveDeposit();
   // Any collective deposit in flight, also one sent from the previous unit's form, blocks a second submission.
   const depositing = useIsMutating({ mutationKey: collectiveDepositKey }) > 0;
@@ -135,6 +133,7 @@ export function DepositForm({
   const locked = held !== undefined;
   const [problem, setProblem] = useState<DepositProblem | null>(null);
 
+  const [invalid, setInvalid] = useState<Record<number, string>>({});
   const defaultValues = useDepositDefaults(pending, unit, settled);
   const form = useForm({
     defaultValues,
@@ -153,6 +152,17 @@ export function DepositForm({
 
   useClearOnSettled(form, settled);
 
+  return { form, problem, invalid, setInvalid, choices, accountList, locked, depositing, settled };
+}
+
+export function DepositForm(props: DepositProps) {
+  const { pending, unit, classGroupId = null } = props;
+  const { form, problem, invalid, setInvalid, choices, accountList, locked, depositing, settled } =
+    useDepositForm(props);
+  const focusRow = useRef<number | null>(null);
+  useEffect(() => {
+    if (locked || settled) focusRow.current = null;
+  }, [locked, settled]);
   return (
     <form
       className="flex flex-col gap-4"
@@ -168,12 +178,16 @@ export function DepositForm({
             {lines.state.value.map((_, i) => (
               // Form rows have no stable ID until they are saved.
               // oxlint-disable-next-line react/no-array-index-key
-              <div key={i} className="grid gap-3 sm:grid-cols-[1fr_180px]">
+              <div key={i} className="grid gap-3 sm:grid-cols-[1fr_11rem]">
                 <form.Field name={`lines[${i}].accountId`}>
                   {(field) => (
                     <Field
                       htmlFor={field.name}
-                      label={m.deposit_account()}
+                      label={
+                        lines.state.value.length === 1
+                          ? m.deposit_account()
+                          : m.deposit_row({ field: m.deposit_account(), row: i + 1 })
+                      }
                       error={
                         field.state.meta.errors.length > 0
                           ? m.deposit_account_invalid()
@@ -181,6 +195,12 @@ export function DepositForm({
                       }
                     >
                       <StudentInput
+                        inputRef={(node) => {
+                          if (node && !locked && !node.readOnly && focusRow.current === i) {
+                            focusRow.current = null;
+                            node.focus();
+                          }
+                        }}
                         value={field.state.value}
                         choices={choices}
                         readOnly={locked}
@@ -195,18 +215,31 @@ export function DepositForm({
                   {(field) => (
                     <Field
                       htmlFor={field.name}
-                      label={m.deposit_amount()}
-                      error={field.state.meta.errors.length ? amountError() : null}
+                      label={
+                        lines.state.value.length === 1
+                          ? m.deposit_amount()
+                          : m.deposit_row({ field: m.deposit_amount(), row: i + 1 })
+                      }
+                      error={invalid[i] || field.state.meta.errors.length ? amountError() : null}
                     >
                       <Input
                         inputMode="numeric"
                         data-numeric
-                        value={field.state.value || ""}
+                        value={invalid[i] ?? (field.state.value || "")}
                         readOnly={locked}
                         onBlur={field.handleBlur}
                         onChange={(e) => {
-                          if (!locked)
-                            field.handleChange(Number(e.target.value.replace(/\D/g, "")));
+                          if (locked) return;
+                          const raw = e.target.value;
+                          const value = parseAmount(raw);
+                          const accepted = value > 0;
+                          setInvalid((current) => {
+                            const next = { ...current };
+                            if (accepted || !raw) delete next[i];
+                            else next[i] = raw;
+                            return next;
+                          });
+                          field.handleChange(accepted ? value : 0);
                         }}
                       />
                     </Field>
@@ -215,7 +248,12 @@ export function DepositForm({
               </div>
             ))}
             {!locked && lines.state.value.length < createCollectiveDepositBodyLinesMax && (
-              <AddLineButton onAdd={() => lines.pushValue(emptyLine)} />
+              <AddLineButton
+                onAdd={() => {
+                  focusRow.current = lines.state.value.length;
+                  lines.pushValue(emptyLine);
+                }}
+              />
             )}
           </div>
         )}
@@ -261,14 +299,24 @@ function RecordedReceipt(props: {
 
 function AddLineButton({ onAdd }: { onAdd: () => void }) {
   return (
-    <Button type="button" variant="ghost" className={`${actionClass} flex-wrap`} onClick={onAdd}>
+    <Button type="button" variant="ghost" wrap className="flex-wrap self-start" onClick={onAdd}>
       <PlusIcon aria-hidden />
       <span className="min-w-0 wrap-anywhere">{m.deposit_add_line()}</span>
     </Button>
   );
 }
 
-function amountError() {
+export function parseAmount(raw: string) {
+  if (!/^(?:Rp *)?(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)$/u.test(raw)) return 0;
+  const value = Number(raw.replace(/^Rp */u, "").replaceAll(".", ""));
+  return Number.isSafeInteger(value) &&
+    value >= createCollectiveDepositBodyLinesItemAmountMin &&
+    value <= createCollectiveDepositBodyLinesItemAmountMax
+    ? value
+    : 0;
+}
+
+export function amountError() {
   return m.deposit_amount_invalid({
     minimum: formatRupiah(createCollectiveDepositBodyLinesItemAmountMin),
     maximum: formatRupiah(createCollectiveDepositBodyLinesItemAmountMax),
@@ -277,6 +325,7 @@ function amountError() {
 
 /** The student field: shows a picked student by name while the form keeps the account behind it. */
 function StudentInput(props: {
+  inputRef?: (node: HTMLInputElement | null) => void;
   value: string;
   choices: readonly AccountChoice[];
   readOnly: boolean;
@@ -284,9 +333,10 @@ function StudentInput(props: {
   onBlur: () => void;
   onChange: (accountId: string) => void;
 }) {
-  const { value, choices, readOnly, list, onBlur, onChange } = props;
+  const { inputRef, value, choices, readOnly, list, onBlur, onChange } = props;
   return (
     <Input
+      ref={inputRef}
       value={choices.find((c) => c.id === value)?.label ?? value}
       readOnly={readOnly}
       autoComplete="off"
@@ -325,7 +375,8 @@ function SubmitRow(props: { unknown: boolean; submitting: boolean; disabled: boo
         variant="primary"
         loading={submitting}
         disabled={disabled}
-        className={actionClass}
+        wrap
+        className="self-start"
       >
         <span className="min-w-0 wrap-anywhere">
           {unknown ? m.deposit_resend() : m.deposit_submit()}

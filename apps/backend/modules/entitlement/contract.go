@@ -9,6 +9,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
@@ -19,7 +20,24 @@ var (
 	ErrModuleReadOnly = app.ErrModuleReadOnly
 	// ErrQuotaExceeded maps to 422 student-quota-exceeded.
 	ErrQuotaExceeded = errors.New("entitlement: student quota exceeded")
+	// ErrPlanNotFound indicates a planCode unknown to billing.
+	ErrPlanNotFound = errors.New("entitlement: unknown plan")
+	// ErrAgreementNotFound means that no agreement has the ID.
+	ErrAgreementNotFound = domain.ErrNotFound
+	// ErrConsoleUnconfigured is returned by RunNotices when CONSOLE_DATABASE_URL is empty.
+	ErrConsoleUnconfigured = errors.New("entitlement: notices require CONSOLE_DATABASE_URL")
 )
+
+// PlanLookup verifies agreement plan codes through billing without creating a
+// module import cycle.
+type PlanLookup interface {
+	PlanExists(ctx context.Context, code string) (bool, error)
+}
+
+// PlanBinder attaches billing's PlanLookup after module construction.
+type PlanBinder interface {
+	BindPlans(PlanLookup)
+}
 
 // State is a module's entitlement state for one unit on one day.
 type State string
@@ -52,6 +70,17 @@ type Service interface {
 	// the foundation-wide active count before the change. It records the check (FR-013) and returns a *QuotaError
 	// (errors.Is ErrQuotaExceeded), ErrModuleNotActive, ErrModuleReadOnly or nil.
 	CheckStudentQuota(ctx context.Context, active, adding int32, on value.Date) error
+}
+
+// Coverage is what an agreement lets its units use: for every unit the days with at least one module besides core.
+type Coverage = domain.Coverage
+
+// Period is a run of days, both ends included.
+type Period = domain.DateRange
+
+// Agreements reads agreements for the console's billing work.
+type Agreements interface {
+	Coverage(ctx context.Context, agreement value.ID) (Coverage, error) // ErrAgreementNotFound when it does not exist
 }
 
 // ActivationGuard lets a module refuse its own activation (FR-005). Modules register guards with the

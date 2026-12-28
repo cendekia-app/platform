@@ -519,7 +519,7 @@ function SummaryCell<T>({ column, rows }: { column: GridColumn<T>; rows: T[] }) 
   const n = summarize(rows.map(column.value), s.kind);
   return (
     <span className="font-semibold">
-      <span className="text-2xs mr-1.5 font-normal tracking-wide text-faint-foreground uppercase">
+      <span className="mr-1.5 text-xs font-normal tracking-wide text-faint-foreground uppercase">
         {SUMMARY_LABEL[s.kind]()}
       </span>
       {s.format ? s.format(n) : n.toLocaleString("id-ID", { maximumFractionDigits: 1 })}
@@ -644,13 +644,13 @@ export function DataGrid<T>({
           )}
         </table>
       </div>
-      <GridPager grid={grid} note={footerNote} />
+      <GridPager grid={grid} label={caption} note={footerNote} />
     </div>
   );
 }
 
 /** Page buttons when the rows span pages, else the page's own footnote. */
-function GridPager<T>({ grid, note }: { grid: Grid<T>; note?: ReactNode }) {
+function GridPager<T>({ grid, label, note }: { grid: Grid<T>; label: string; note?: ReactNode }) {
   if (grid.pages > 1)
     return (
       <Pagination
@@ -659,6 +659,7 @@ function GridPager<T>({ grid, note }: { grid: Grid<T>; note?: ReactNode }) {
         onPage={grid.setPage}
         shown={grid.pageRows.length}
         total={grid.view.length}
+        label={label}
       />
     );
   if (!note) return null;

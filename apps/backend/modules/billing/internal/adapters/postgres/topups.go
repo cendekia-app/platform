@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -43,14 +44,15 @@ type creditLowPayload struct {
 
 // TopUps is the PostgreSQL implementation of application.TopUpRepository.
 type TopUps struct {
-	pool  *pgxpool.Pool
-	audit audit.Service
+	pool    *pgxpool.Pool
+	console db.ConsolePool
+	audit   audit.Service
 }
 
 var _ application.TopUpRepository = (*TopUps)(nil)
 
-func NewTopUps(pool *pgxpool.Pool, auditSvc audit.Service) *TopUps {
-	return &TopUps{pool: pool, audit: auditSvc}
+func NewTopUps(pool *pgxpool.Pool, console db.ConsolePool, auditSvc audit.Service) *TopUps {
+	return &TopUps{pool: pool, console: console, audit: auditSvc}
 }
 
 type timeIDCursor struct {
@@ -132,8 +134,8 @@ func (r *TopUps) ListTenantTopUpRequests(ctx context.Context, status, cursor str
 SELECT r.id, r.foundation_id, r.unit_id, r.reference, r.amount, r.status,
        r.requested_by, r.requested_at, r.decided_by, r.decided_at, r.funding_id,
        e.amount AS received_amount, NULL::date AS received_on, r.reject_reason, r.version
-FROM topup_request r
-LEFT JOIN credit_entry e
+FROM billing.topup_request r
+LEFT JOIN billing.credit_entry e
   ON r.funding_id IS NOT NULL AND e.kind = 'topup' AND e.source = 'console.topup' AND e.source_ref = r.funding_id::text
 WHERE 1 = 1`)
 		var args []any
@@ -187,25 +189,40 @@ func (r *TopUps) CreateTopUpRequest(ctx context.Context, req domain.TopUpRequest
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('billing.topup_request:' || tenancy.current_foundation()::text))`); err != nil {
 			return fmt.Errorf("lock foundation top-up queue: %w", err)
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO credit_wallet (id) VALUES ($1) ON CONFLICT (foundation_id) DO NOTHING`, value.NewID()); err != nil {
+		// The queue lock above serializes retries, so a stored key is always visible here.
+		first, err := scanTopUpRequest(tx.QueryRow(ctx, `
+SELECT id, foundation_id, unit_id, reference, amount, status,
+       requested_by, requested_at, decided_by, decided_at, funding_id,
+       NULL::bigint, NULL::date, reject_reason, version
+FROM billing.topup_request WHERE unit_id = tenancy.current_unit() AND requested_by = $1 AND request_key = $2`, req.RequestedBy, req.RequestKey))
+		if err == nil {
+			if first.Amount != req.Amount {
+				return domain.ErrKeyReused
+			}
+			created = first
+			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("read top-up request key: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO billing.credit_wallet (id) VALUES ($1) ON CONFLICT (foundation_id) DO NOTHING`, value.NewID()); err != nil {
 			return fmt.Errorf("ensure credit wallet: %w", err)
 		}
 		var pending int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM topup_request WHERE status = 'pending'`).Scan(&pending); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM billing.topup_request WHERE status = 'pending'`).Scan(&pending); err != nil {
 			return fmt.Errorf("count pending top-up requests: %w", err)
 		}
 		if pending >= domain.MaxPendingTopUpRequests {
 			return domain.ErrTooManyPendingTopUps
 		}
 		row := tx.QueryRow(ctx, `
-INSERT INTO topup_request (id, reference, amount, requested_by, requested_at)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO billing.topup_request (id, reference, amount, requested_by, requested_at, request_key)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, foundation_id, unit_id, reference, amount, status,
           requested_by, requested_at, decided_by, decided_at, funding_id,
           NULL::bigint, NULL::date, reject_reason, version`,
-			req.ID, req.Reference, int64(req.Amount), req.RequestedBy, req.RequestedAt,
+			req.ID, req.Reference, int64(req.Amount), req.RequestedBy, req.RequestedAt, req.RequestKey,
 		)
-		var err error
 		created, err = scanTopUpRequest(row)
 		if err != nil {
 			return fmt.Errorf("insert topup_request: %w", err)
@@ -230,7 +247,7 @@ func (r *TopUps) CancelTopUpRequest(ctx context.Context, id value.ID, decidedBy 
 	var updated domain.TopUpRequest
 	err := inTenantTx(ctx, r.pool, func(tx pgx.Tx) error {
 		row := tx.QueryRow(ctx, `
-UPDATE topup_request
+UPDATE billing.topup_request
 SET status = 'cancelled', decided_by = $1, decided_at = $2, version = version + 1
 WHERE id = $3 AND status = 'pending'
 RETURNING id, foundation_id, unit_id, reference, amount, status,
@@ -243,7 +260,7 @@ RETURNING id, foundation_id, unit_id, reference, amount, status,
 		if errors.Is(err, pgx.ErrNoRows) {
 			var status string
 			var unitID value.ID
-			checkErr := tx.QueryRow(ctx, `SELECT status, unit_id FROM topup_request WHERE id = $1`, id).Scan(&status, &unitID)
+			checkErr := tx.QueryRow(ctx, `SELECT status, unit_id FROM billing.topup_request WHERE id = $1`, id).Scan(&status, &unitID)
 			if errors.Is(checkErr, pgx.ErrNoRows) || (checkErr == nil && unitID != scope.Unit) {
 				return domain.ErrTopUpRequestNotFound
 			}
@@ -274,14 +291,14 @@ func (r *TopUps) ListConsoleTopUpRequests(ctx context.Context, status string, fo
 		cur = &parsed
 	}
 	items := make([]domain.TopUpRequest, 0, limit)
-	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+	err := inConsoleBatch(ctx, r.console, func(b *pgx.Batch) {
 		var sb strings.Builder
 		sb.WriteString(`
 SELECT r.id, r.foundation_id, r.unit_id, r.reference, r.amount, r.status,
        r.requested_by, r.requested_at, r.decided_by, r.decided_at, r.funding_id,
        f.received_amount, f.received_on, r.reject_reason, r.version
-FROM topup_request r
-LEFT JOIN credit_funding f ON f.id = r.funding_id
+FROM billing.topup_request r
+LEFT JOIN billing.credit_funding f ON f.id = r.funding_id
 WHERE r.status = $1`)
 		args := []any{status}
 		if foundationID != nil {
@@ -332,10 +349,10 @@ func (r *TopUps) VerifyTopUpRequest(
 	rec domain.AuditRecord,
 ) (domain.TopUpRequest, error) {
 	var updated domain.TopUpRequest
-	err := inConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+	err := inConsoleTx(ctx, r.console, func(tx pgx.Tx) error {
 		var foundationID value.ID
 		var status string
-		if err := tx.QueryRow(ctx, `SELECT foundation_id, status FROM topup_request WHERE id = $1 FOR UPDATE`, id).Scan(&foundationID, &status); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT foundation_id, status FROM billing.topup_request WHERE id = $1 FOR UPDATE`, id).Scan(&foundationID, &status); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return domain.ErrTopUpRequestNotFound
 			}
@@ -349,7 +366,7 @@ func (r *TopUps) VerifyTopUpRequest(
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-INSERT INTO credit_funding (id, foundation_id, bank_reference, received_amount, received_on, topup_request_id, recorded_by, recorded_at)
+INSERT INTO billing.credit_funding (id, foundation_id, bank_reference, received_amount, received_on, topup_request_id, recorded_by, recorded_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 			fundingID, foundationID, bankRef, int64(amount), receivedOn, id, actor, now,
 		); err != nil {
@@ -359,7 +376,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
 			return fmt.Errorf("insert credit_funding: %w", err)
 		}
 		row := tx.QueryRow(ctx, `
-UPDATE topup_request
+UPDATE billing.topup_request
 SET status = 'verified', decided_by = $1, decided_at = $2, funding_id = $3, version = version + 1
 WHERE id = $4 AND status = 'pending'
 RETURNING id, foundation_id, unit_id, reference, amount, status,
@@ -375,7 +392,7 @@ RETURNING id, foundation_id, unit_id, reference, amount, status,
 			return fmt.Errorf("verify topup_request: %w", err)
 		}
 		if _, err := tx.Exec(ctx, `
-INSERT INTO credit_entry (id, foundation_id, wallet_id, unit_id, kind, amount, source, source_ref, created_by, created_at)
+INSERT INTO billing.credit_entry (id, foundation_id, wallet_id, unit_id, kind, amount, source, source_ref, created_by, created_at)
 VALUES ($1, $2, $3, NULL, 'topup', $4, 'console.topup', $5, $6, $7)`,
 			entryID, foundationID, walletID, int64(amount), fundingID.String(), actor, now,
 		); err != nil {
@@ -400,9 +417,9 @@ VALUES ($1, $2, $3, NULL, 'topup', $4, 'console.topup', $5, $6, $7)`,
 // changing any balance, and records the platform audit entry in one tx.
 func (r *TopUps) RejectTopUpRequest(ctx context.Context, id value.ID, reason, actor string, now time.Time, rec domain.AuditRecord) (domain.TopUpRequest, error) {
 	var updated domain.TopUpRequest
-	err := inConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+	err := inConsoleTx(ctx, r.console, func(tx pgx.Tx) error {
 		var status string
-		if err := tx.QueryRow(ctx, `SELECT status FROM topup_request WHERE id = $1 FOR UPDATE`, id).Scan(&status); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT status FROM billing.topup_request WHERE id = $1 FOR UPDATE`, id).Scan(&status); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return domain.ErrTopUpRequestNotFound
 			}
@@ -412,7 +429,7 @@ func (r *TopUps) RejectTopUpRequest(ctx context.Context, id value.ID, reason, ac
 			return domain.ErrTopUpAlreadyDecided
 		}
 		row := tx.QueryRow(ctx, `
-UPDATE topup_request
+UPDATE billing.topup_request
 SET status = 'rejected', decided_by = $1, decided_at = $2, reject_reason = $3, version = version + 1
 WHERE id = $4 AND status = 'pending'
 RETURNING id, foundation_id, unit_id, reference, amount, status,
@@ -448,13 +465,13 @@ func (r *TopUps) CreateDirectTopUp(
 	rec domain.AuditRecord,
 ) (domain.CreditEntry, error) {
 	var entry domain.CreditEntry
-	err := inConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+	err := inConsoleTx(ctx, r.console, func(tx pgx.Tx) error {
 		walletID, err := ensureConsoleWallet(ctx, tx, foundationID)
 		if err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-INSERT INTO credit_funding (id, foundation_id, bank_reference, received_amount, received_on, topup_request_id, recorded_by, recorded_at)
+INSERT INTO billing.credit_funding (id, foundation_id, bank_reference, received_amount, received_on, topup_request_id, recorded_by, recorded_at)
 VALUES ($1, $2, $3, $4, $5, NULL, $6, $7)`,
 			fundingID, foundationID, bankRef, int64(amount), receivedOn, actor, now,
 		); err != nil {
@@ -464,7 +481,7 @@ VALUES ($1, $2, $3, $4, $5, NULL, $6, $7)`,
 			return fmt.Errorf("insert direct credit_funding: %w", err)
 		}
 		row := tx.QueryRow(ctx, `
-INSERT INTO credit_entry (id, foundation_id, wallet_id, unit_id, kind, amount, source, source_ref, created_by, created_at)
+INSERT INTO billing.credit_entry (id, foundation_id, wallet_id, unit_id, kind, amount, source, source_ref, created_by, created_at)
 VALUES ($1, $2, $3, NULL, 'topup', $4, 'console.topup', $5, $6, $7)
 RETURNING id, foundation_id, wallet_id, unit_id, kind, feature, quantity, amount, reservation_id, source, source_ref, reason, created_at`,
 			entryID, foundationID, walletID, int64(amount), fundingID.String(), actor, now,
@@ -488,28 +505,55 @@ RETURNING id, foundation_id, wallet_id, unit_id, kind, feature, quantity, amount
 	return entry, nil
 }
 
+// replayAdjustment returns the entry an earlier attempt with the same key wrote, if there is one.
+func replayAdjustment(ctx context.Context, tx pgx.Tx, ref string, foundationID value.ID, adj domain.AdjustmentInput) (domain.CreditEntry, bool, error) {
+	e, err := scanCreditEntry(tx.QueryRow(ctx, `
+SELECT id, foundation_id, wallet_id, unit_id, kind, feature, quantity, amount, reservation_id, source, source_ref, reason, created_at
+FROM billing.credit_entry WHERE kind = 'adjustment' AND source = 'console.adjustment' AND source_ref = $1`, ref))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return e, false, nil
+	}
+	if err != nil {
+		return e, false, fmt.Errorf("read adjustment key: %w", err)
+	}
+	if e.FoundationID != foundationID || e.Amount != adj.Amount || e.Reason != adj.Reason {
+		return e, false, domain.ErrKeyReused
+	}
+	return e, true, nil
+}
+
 // CreateAdjustment appends a positive or negative adjustment entry (FR-019),
 // refusing any negative correction that would drive available below zero (FR-008),
 // evaluating the low-balance crossing (FR-020), and recording the platform audit.
 func (r *TopUps) CreateAdjustment(
 	ctx context.Context,
 	foundationID, entryID value.ID,
-	amount value.Rupiah,
-	reason, actor string,
+	adj domain.AdjustmentInput,
+	actor string,
 	now time.Time,
 	rec domain.AuditRecord,
 ) (domain.CreditEntry, error) {
+	// One actor's key names one adjustment. credit_entry's unique source reference backs this up.
+	ref := fmt.Sprintf("%x", sha256.Sum256([]byte(actor+"\n"+adj.Key)))
 	var entry domain.CreditEntry
-	err := inConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+	err := inConsoleTx(ctx, r.console, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('billing.adjustment:' || $1))`, ref); err != nil {
+			return fmt.Errorf("lock adjustment key: %w", err)
+		}
+		var replayed bool
+		var err error
+		if entry, replayed, err = replayAdjustment(ctx, tx, ref, foundationID, adj); err != nil || replayed {
+			return err
+		}
 		walletID, err := ensureConsoleWallet(ctx, tx, foundationID)
 		if err != nil {
 			return err
 		}
 		row := tx.QueryRow(ctx, `
-INSERT INTO credit_entry (id, foundation_id, wallet_id, unit_id, kind, amount, source, source_ref, reason, created_by, created_at)
+INSERT INTO billing.credit_entry (id, foundation_id, wallet_id, unit_id, kind, amount, source, source_ref, reason, created_by, created_at)
 VALUES ($1, $2, $3, NULL, 'adjustment', $4, 'console.adjustment', $5, $6, $7, $8)
 RETURNING id, foundation_id, wallet_id, unit_id, kind, feature, quantity, amount, reservation_id, source, source_ref, reason, created_at`,
-			entryID, foundationID, walletID, int64(amount), entryID.String(), reason, actor, now,
+			entryID, foundationID, walletID, int64(adj.Amount), ref, adj.Reason, actor, now,
 		)
 		entry, err = scanCreditEntry(row)
 		if err != nil {
@@ -519,7 +563,7 @@ RETURNING id, foundation_id, wallet_id, unit_id, kind, feature, quantity, amount
 			}
 			return fmt.Errorf("insert adjustment credit_entry: %w", err)
 		}
-		if amount < 0 {
+		if adj.Amount < 0 {
 			if err := checkAndPublishLowCredit(ctx, tx, walletID, foundationID, now); err != nil {
 				return err
 			}
@@ -539,8 +583,8 @@ RETURNING id, foundation_id, wallet_id, unit_id, kind, feature, quantity, amount
 // GetConsoleBalance reads a foundation's wallet, returning zero balance when none exists yet (FR-021).
 func (r *TopUps) GetConsoleBalance(ctx context.Context, foundationID value.ID) (domain.CreditBalance, error) {
 	var bal domain.CreditBalance
-	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
-		b.Queue(`SELECT balance, reserved, low_balance_alert, version FROM credit_wallet WHERE foundation_id = $1`, foundationID).
+	err := inConsoleBatch(ctx, r.console, func(b *pgx.Batch) {
+		b.Queue(`SELECT balance, reserved, low_balance_alert, version FROM billing.credit_wallet WHERE foundation_id = $1`, foundationID).
 			QueryRow(func(row pgx.Row) error {
 				return row.Scan(&bal.Balance, &bal.Reserved, &bal.LowBalanceAlert, &bal.Version)
 			})
@@ -567,11 +611,11 @@ func (r *TopUps) ListConsoleEntries(ctx context.Context, foundationID value.ID, 
 		cur = &parsed
 	}
 	items := make([]domain.CreditEntry, 0, limit)
-	err := db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
+	err := inConsoleBatch(ctx, r.console, func(b *pgx.Batch) {
 		var sb strings.Builder
 		sb.WriteString(`
 SELECT id, foundation_id, wallet_id, unit_id, kind, feature, quantity, amount, reservation_id, source, source_ref, reason, created_at
-FROM credit_entry
+FROM billing.credit_entry
 WHERE foundation_id = $1`)
 		args := []any{foundationID}
 		if filter.Feature != "" {
@@ -624,7 +668,7 @@ WHERE foundation_id = $1`)
 // and records an atomic platform-chain audit entry (FR-020, FR-026).
 func (r *TopUps) UpdateCreditAlert(ctx context.Context, foundationID value.ID, expectedVersion int32, alert value.Rupiah, auditAction string) (domain.CreditBalance, error) {
 	var bal domain.CreditBalance
-	err := inConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+	err := inConsoleTx(ctx, r.console, func(tx pgx.Tx) error {
 		var walletID value.ID
 		var balance, reserved, oldAlert value.Rupiah
 		var lowAlerted bool
@@ -632,7 +676,7 @@ func (r *TopUps) UpdateCreditAlert(ctx context.Context, foundationID value.ID, e
 
 		err := tx.QueryRow(ctx, `
 SELECT id, balance, reserved, low_balance_alert, low_alerted, version
-FROM credit_wallet WHERE foundation_id = $1 FOR UPDATE`, foundationID,
+FROM billing.credit_wallet WHERE foundation_id = $1 FOR UPDATE`, foundationID,
 		).Scan(&walletID, &balance, &reserved, &oldAlert, &lowAlerted, &curVersion)
 
 		switch {
@@ -641,11 +685,11 @@ FROM credit_wallet WHERE foundation_id = $1 FOR UPDATE`, foundationID,
 				return domain.VersionConflictError{CurrentVersion: 1}
 			}
 			walletID = value.NewID()
-			if _, err := tx.Exec(ctx, `INSERT INTO credit_wallet (id, foundation_id, low_balance_alert) VALUES ($1, $2, $3)`,
+			if _, err := tx.Exec(ctx, `INSERT INTO billing.credit_wallet (id, foundation_id, low_balance_alert) VALUES ($1, $2, $3)`,
 				walletID, foundationID, int64(alert)); err != nil {
 				return fmt.Errorf("insert credit_wallet for alert: %w", err)
 			}
-			if _, err := tx.Exec(ctx, `UPDATE credit_wallet SET version = 2 WHERE id = $1`, walletID); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE billing.credit_wallet SET version = 2 WHERE id = $1`, walletID); err != nil {
 				return fmt.Errorf("bump credit_wallet version: %w", err)
 			}
 			bal = domain.CreditBalance{
@@ -669,7 +713,7 @@ FROM credit_wallet WHERE foundation_id = $1 FOR UPDATE`, foundationID,
 			}
 			nextVersion := curVersion + 1
 			if _, err := tx.Exec(ctx, `
-UPDATE credit_wallet SET low_balance_alert = $1, low_alerted = $2, version = $3 WHERE id = $4 AND version = $5`,
+UPDATE billing.credit_wallet SET low_balance_alert = $1, low_alerted = $2, version = $3 WHERE id = $4 AND version = $5`,
 				int64(alert), nextLowAlerted, nextVersion, walletID, curVersion); err != nil {
 				return fmt.Errorf("update credit_wallet alert: %w", err)
 			}
@@ -719,12 +763,12 @@ func inTenantTx(ctx context.Context, pool *pgxpool.Pool, fn func(tx pgx.Tx) erro
 }
 
 func ensureConsoleWallet(ctx context.Context, tx pgx.Tx, foundationID value.ID) (value.ID, error) {
-	if _, err := tx.Exec(ctx, `INSERT INTO credit_wallet (id, foundation_id) VALUES ($1, $2) ON CONFLICT (foundation_id) DO NOTHING`,
+	if _, err := tx.Exec(ctx, `INSERT INTO billing.credit_wallet (id, foundation_id) VALUES ($1, $2) ON CONFLICT (foundation_id) DO NOTHING`,
 		value.NewID(), foundationID); err != nil {
 		return value.ID{}, fmt.Errorf("ensure console credit_wallet: %w", err)
 	}
 	var walletID value.ID
-	if err := tx.QueryRow(ctx, `SELECT id FROM credit_wallet WHERE foundation_id = $1`, foundationID).Scan(&walletID); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT id FROM billing.credit_wallet WHERE foundation_id = $1`, foundationID).Scan(&walletID); err != nil {
 		return value.ID{}, fmt.Errorf("lookup credit_wallet: %w", err)
 	}
 	return walletID, nil
@@ -744,12 +788,12 @@ func mapFundingConflict(err error) error {
 func syncWalletAlertAfterFunding(ctx context.Context, tx pgx.Tx, walletID value.ID) (value.Rupiah, error) {
 	var balance, reserved, threshold value.Rupiah
 	var lowAlerted bool
-	if err := tx.QueryRow(ctx, `SELECT balance, reserved, low_balance_alert, low_alerted FROM credit_wallet WHERE id = $1`, walletID).
+	if err := tx.QueryRow(ctx, `SELECT balance, reserved, low_balance_alert, low_alerted FROM billing.credit_wallet WHERE id = $1`, walletID).
 		Scan(&balance, &reserved, &threshold, &lowAlerted); err != nil {
 		return 0, fmt.Errorf("read wallet after funding: %w", err)
 	}
 	if lowAlerted && (balance-reserved) >= threshold {
-		if _, err := tx.Exec(ctx, `UPDATE credit_wallet SET low_alerted = false WHERE id = $1`, walletID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE billing.credit_wallet SET low_alerted = false WHERE id = $1`, walletID); err != nil {
 			return 0, fmt.Errorf("reset low_alerted: %w", err)
 		}
 	}
@@ -759,7 +803,7 @@ func syncWalletAlertAfterFunding(ctx context.Context, tx pgx.Tx, walletID value.
 func checkAndPublishLowCredit(ctx context.Context, tx pgx.Tx, walletID, foundationID value.ID, now time.Time) error {
 	var available, threshold value.Rupiah
 	err := tx.QueryRow(ctx, `
-UPDATE credit_wallet
+UPDATE billing.credit_wallet
 SET low_alerted = true
 WHERE id = $1 AND low_balance_alert > 0 AND (balance - reserved) < low_balance_alert AND NOT low_alerted
 RETURNING (balance - reserved), low_balance_alert`, walletID).Scan(&available, &threshold)

@@ -197,11 +197,12 @@ Email receipts also need the guardian's consent (`privacy.HasConsent`, spec 0009
 | ----------------------------------- | -------- | ---------------------------------------------- |
 | `attendance.calendar_confirmed`     | boolean  | false, confirmed by the principal              |
 | `attendance.school_week`            | weekdays | 1–7 distinct ISO days, confirmed for this unit |
-| `attendance.holidays`               | dates    | sorted, unique, at most 366                    |
+| `attendance.holidays`               | dates    | sorted, unique, at most 50 per change          |
 | `attendance.correction_school_days` | integer  | 3, range 1–10                                  |
 | `attendance.lesson_enabled`         | boolean  | false                                          |
 
-Register the keys through `KeyDef` and use audited effective dates. Holidays override weekdays.
+Register the keys through `KeyDef` and use audited effective dates. Holidays override weekdays. Each change needs a second
+person: the operator proposes, the principal approves.
 Use the unit's effective `finance.school_week` to start only after the unit confirms it is the same week.
 
 ### Communication policies (Release v0.4.0, for 0023)
@@ -215,12 +216,19 @@ Use the unit's effective `finance.school_week` to start only after the unit conf
 | `communication.quiet_start`          | time_of_day | 18:00   | Inclusive                                                                         |
 | `communication.quiet_end`            | time_of_day | 07:00   | Exclusive, different from start                                                   |
 
+### Student number policy (for 0007)
+
+| Key                      | Type    | Default | Constraints   | Money | Owner spec    |
+| ------------------------ | ------- | ------- | ------------- | ----- | ------------- |
+| `people.nis_auto_number` | boolean | false   | true or false | no    | 0007 (FR-026) |
+
 ### Number series registry (Pilot)
 
 | Code                     | Document                                                                    | Default format            | Reset  | Owner spec |
 | ------------------------ | --------------------------------------------------------------------------- | ------------------------- | ------ | ---------- |
 | `finance.receipt`        | Every guardian receipt (deposit, deduction, withdrawal, correction, payout) | `KW/{YYYY}/{SEQ:6}`       | yearly | 0001       |
 | `finance.closing_report` | Daily closing report (berita acara)                                         | `BA/{ROM}/{YYYY}/{SEQ:4}` | yearly | 0012       |
+| `people.nis`             | Student number (NIS), used while `people.nis_auto_number` is on             | `{YYYY}-{SEQ:4}`          | yearly | 0007       |
 
 A unit's series row is created with these defaults the first time it is read or used.
 
@@ -280,7 +288,7 @@ components:
             description: Asia/Jakarta.,
           }
         dates:
-          { type: array, maxItems: 12, uniqueItems: true, items: { type: string, format: date } }
+          { type: array, maxItems: 50, uniqueItems: true, items: { type: string, format: date } }
         denominations:
           type: array
           minItems: 1

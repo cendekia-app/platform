@@ -27,14 +27,29 @@ type InvitePermissions interface {
 	CanGrant(context.Context, []string) error
 }
 
+// StaffNames looks up a signed-in staff member's display name for getMyAccount.
+type StaffNames interface {
+	PersonName(ctx context.Context, account, staff, foundation value.ID, on value.Date) string
+}
+
 // StaffInvitations coordinates provider calls with the invitation store.
 type StaffInvitations struct {
+	Lifecycle   Lifecycle
 	Store       InvitationStore
 	Permissions InvitePermissions
 	Identity    IdentityProvider
 	Units       UnitNames
+	Names       StaffNames
 	Clock       value.Clock
 	WebOrigin   string
+}
+
+// PersonName returns the caller's staff display name, or empty when unavailable.
+func (s *StaffInvitations) PersonName(ctx context.Context, account, staff, foundation value.ID) string {
+	if s == nil || s.Names == nil || s.Clock == nil {
+		return ""
+	}
+	return s.Names.PersonName(ctx, account, staff, foundation, value.Today(s.Clock))
 }
 
 // Create issues a private redirect only after checking local permission.
@@ -51,7 +66,7 @@ func (s StaffInvitations) Create(ctx context.Context, key string, staff value.ID
 		return domain.Invitation{}, false, fmt.Errorf("check invited staff: %w", err)
 	}
 	inv, token := domain.NewInvitation(s.Clock.Now(), scope.Unit, staff, actor, strings.TrimSpace(email), roles)
-	link := strings.TrimRight(s.WebOrigin, "/") + "/undangan?token=" + url.QueryEscape(token)
+	link := InvitationLink(s.WebOrigin, token)
 	var issued string
 	result, replay, err := s.Store.Create(ctx, key, inv, func() (ClerkInvitation, error) {
 		ticket, err := s.Identity.CreateInvitation(ctx, inv.Email, link, 7)
@@ -144,4 +159,9 @@ func (s StaffInvitations) Accept(ctx context.Context, key, token, user string) (
 		return Account{}, value.ID{}, false, domain.ErrInvitationNotFound
 	}
 	return s.Store.Accept(ctx, key, inv.TokenHash, user, email)
+}
+
+// InvitationLink keeps the invitation token out of HTTP requests and referrer URLs.
+func InvitationLink(origin, token string) string {
+	return strings.TrimRight(origin, "/") + "/undangan#token=" + url.QueryEscape(token)
 }

@@ -2,14 +2,14 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
+import { DataList } from "@cendekia/ui/components/data-list";
+import { Notice } from "@cendekia/ui/components/notice";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { CalendarDaysIcon } from "@heroicons/react/24/outline";
 import { useMemo } from "react";
 
-import { DataList } from "~/components/common/data-list";
 import { ChartCard } from "~/components/dashboard/chart-card";
-import { Notice } from "~/components/feedback/notice";
 import { Bento } from "~/components/page/bento";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { demoFamilyData } from "../hooks/demo-family";
 import type { ChildCharge } from "../model/family-repository";

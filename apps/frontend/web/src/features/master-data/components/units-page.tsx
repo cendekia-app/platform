@@ -2,6 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { ArrowUpTrayIcon } from "@heroicons/react/20/solid";
 import { BuildingLibraryIcon } from "@heroicons/react/24/outline";
 import { useMemo, useState } from "react";
@@ -14,7 +15,6 @@ import {
   type FilterRule,
 } from "~/components/data-grid/data-grid-model";
 import { FilterBuilder } from "~/components/data-grid/filter-builder";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { demoUnits } from "../hooks/demo-units";
 import type { Profile, UnitRepository } from "../model/unit-repository";
@@ -27,7 +27,7 @@ export function UnitsPage(props: Props) {
     <Page>
       <PageHeader title={m.institution_units_title()} />
       <Block>
-        <Card className="p-5">{m.institution_units_live()}</Card>
+        <Card pad>{m.institution_units_live()}</Card>
       </Block>
     </Page>
   );

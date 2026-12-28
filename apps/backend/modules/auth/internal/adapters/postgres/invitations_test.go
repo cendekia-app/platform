@@ -5,7 +5,6 @@ package postgres_test
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"os"
 
 	"sync"
@@ -14,13 +13,11 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"go.uber.org/fx"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/app"
-	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
@@ -59,9 +56,7 @@ func TestAcceptRace(t *testing.T) {
 	t.Parallel()
 	d := pg.NewDatabase(t)
 	ctx := t.Context()
-	if err := fx.New(app.Kernel(ctx, config.Config{DatabaseURL: d.OwnerURL}, slog.New(slog.DiscardHandler)), auth.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, auth.Module, audit.Module)
 	pool, err := db.OpenPool(ctx, d.AppURL, auth.Name, 4)
 	if err != nil {
 		t.Fatal(err)
@@ -69,9 +64,9 @@ func TestAcceptRace(t *testing.T) {
 	t.Cleanup(pool.Close)
 	now := time.Unix(123456789, 0)
 	f := &effects{foundation: value.NewID(), fail: true}
-	store := postgres.Invitations{Pool: pool, Effects: f, Clock: value.FixedClock{T: now}}
+	store := postgres.Invitations{Pool: pool, Audit: audit.NewService(pool), Effects: f, Clock: value.FixedClock{T: now}}
 	i, _ := domain.NewInvitation(now, value.NewID(), value.NewID(), value.NewID(), "staff@example.test", []string{"treasurer"})
-	scope := tenancy.With(ctx, tenancy.Scope{Unit: i.UnitID, Subject: i.InvitedBy.String(), Write: true})
+	scope := tenancy.With(tenancy.WithSubject(ctx, i.InvitedBy.String()), tenancy.Scope{Unit: i.UnitID, Subject: i.InvitedBy.String(), Write: true})
 	for _, want := range []bool{false, true} {
 		_, replay, err := store.Create(scope, "create", i, func() (application.ClerkInvitation, error) {
 			return application.ClerkInvitation{URL: "https://example.test/ticket"}, nil

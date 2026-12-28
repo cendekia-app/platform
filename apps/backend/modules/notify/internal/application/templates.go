@@ -5,7 +5,6 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -54,7 +53,7 @@ func validateFields(m Message, d definition) bool {
 			return false
 		}
 	}
-	if kind := m.Params["requestKind"]; kind != "" && !slices.Contains([]string{"Penarikan", "Potongan", "Koreksi setoran", "Keperluan"}, kind) {
+	if kind := m.Params["requestKind"]; kind != "" && requestPaths[kind] == "" {
 		return false
 	}
 	if link := m.Params["link"]; link != "" && (!pathPattern.MatchString(link) || strings.HasPrefix(link, "//")) {
@@ -62,6 +61,13 @@ func validateFields(m Message, d definition) bool {
 	}
 	return validateSecrets(m)
 }
+
+// requestPaths lists every kind of request that asks for approval and the page that decides it.
+var requestPaths = map[string]string{
+	"Potongan": "/savings/deductions", "Penarikan": "/savings/withdrawals", "Keperluan": "/savings/purposes",
+	"Koreksi setoran": "/approvals", "Pembagian tabungan": "/savings/payouts",
+}
+
 func validateSecrets(m Message) bool {
 	if m.Template != Invitation && m.Template != SignInReset {
 		return len(m.SecretParams) == 0
@@ -120,7 +126,7 @@ func Compose(t Template, p map[string]string) Content {
 		c.Body = p["noticeText"] + "\n" + p["contact"]
 	case ApprovalRequested:
 		c.Body = p["unitName"] + " · " + p["requestKind"]
-		c.Path = map[string]string{"Potongan": "/savings/deductions", "Penarikan": "/savings/withdrawals", "Keperluan": "/savings/purposes", "Koreksi setoran": "/approvals"}[p["requestKind"]]
+		c.Path = requestPaths[p["requestKind"]]
 		if c.Path == "" {
 			c.Path = d.path
 		}

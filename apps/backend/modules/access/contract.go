@@ -6,6 +6,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/access/internal/domain"
 
 	"github.com/jackc/pgx/v5"
 
@@ -85,9 +86,6 @@ type Service interface {
 	// CanGrant returns ErrRoleNotGrantable when the caller may not grant one of
 	// roles in the scoped unit (FR-013).
 	CanGrant(ctx context.Context, roles []string) error
-	// IsLastOperator reports whether account is the scoped unit's only active
-	// operator (FR-015).
-	IsLastOperator(ctx context.Context, account value.ID) (bool, error)
 	// GrantFromInvitation creates the membership of an accepted invitation in
 	// the acceptance transaction (FR-016).
 	GrantFromInvitation(ctx context.Context, tx pgx.Tx, unit, account, inviter value.ID, roles []string) error
@@ -104,10 +102,38 @@ type MFARequirements interface {
 // RelationSource joins the account, staff and roster contracts at startup.
 type RelationSource interface {
 	StaffForAccounts(context.Context, []value.ID) (map[value.ID]value.ID, error)
+	// StaffNames maps staff to their full names; one the scoped unit may not see is left out.
+	StaffNames(context.Context, []value.ID) (map[value.ID]string, error)
 	StaffOf(context.Context, string) (value.ID, bool, error)
 	ClassGroupsLedBy(context.Context, value.ID, value.Date) ([]value.ID, error)
 	ClassGroupOf(context.Context, value.ID, value.Date) (value.ID, bool, error)
 }
+
+// Family types of spec 0036. FamilySource is joined at startup, like RelationSource.
+type (
+	FamilyLink    = application.FamilyLink
+	FamilyChild   = application.FamilyChild
+	FamilySource  = application.FamilySource
+	ChildGuardian = application.ChildGuardian
+	StudentFacts  = application.StudentFacts
+	// StudentStanding says whether a student may have an account: "ready", or what is in the way.
+	StudentStanding = domain.StudentStanding
+)
+
+// ErrNoStudent is a student who is not in the scoped unit.
+var ErrNoStudent = application.ErrNoStudent
+
+// Families answers what guardians of the scoped unit see: auth asks before it invites or links one, and communication
+// before a teacher writes to one.
+type Families interface {
+	Visible(ctx context.Context, guardian value.ID) ([]FamilyChild, error)
+	Reachable(ctx context.Context, pairs []ChildGuardian) ([]ChildGuardian, error)
+	// StudentStanding answers ErrNoStudent for a student who is not in the unit.
+	StudentStanding(ctx context.Context, student value.ID) (StudentStanding, error)
+}
+
+// FamilyBinder receives the source after the modules it joins are built.
+type FamilyBinder interface{ BindFamilies(FamilySource) }
 
 // RelationBinder connects consumers that themselves require access.Service.
 type RelationBinder interface {
@@ -120,3 +146,14 @@ type Accounts = postgres.Accounts
 type Account = application.Account
 type Auditor = postgres.Auditor
 type BoardDirectory = application.BoardDirectory
+
+// LockOperators serializes account deactivation with unit membership changes.
+// The caller checks account status in this same transaction.
+func LockOperators(ctx context.Context, tx pgx.Tx, on value.Date) ([]value.ID, error) {
+	return postgres.LockOperators(ctx, tx, on)
+}
+
+// ScopeBoardInvitations applies the same foundation lock and scope as board grants.
+func ScopeBoardInvitations(ctx context.Context, tx pgx.Tx, f value.ID) error {
+	return postgres.ScopeBoardInvitations(ctx, tx, f)
+}

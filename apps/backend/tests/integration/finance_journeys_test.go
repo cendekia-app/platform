@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,7 +22,9 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
+	"github.com/cendekia-app/platform/apps/backend/modules/admission"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
 
 // savingsWorld is a unit booted with every serving module and the real access, people, roster, finance and setting
@@ -38,12 +42,21 @@ type savingsWorld struct {
 	students map[string]value.ID
 	accounts map[string]value.ID
 	exec     func(string, ...any)
-	last     string
+	last     *lastCall
+	db       *testpg.Database
+	logs     *bytes.Buffer
+	clock    *movingClock
+	files    *keptFiles
 }
+
+// lastCall names the latest call in a failure message. Some tests call from several goroutines at once.
+type lastCall struct{ atomic.Value }
+
+func (c *lastCall) String() string { return fmt.Sprint(c.Load()) }
 
 func (w *savingsWorld) call(subject, method, path, body string, headers ...string) *httptest.ResponseRecorder {
 	w.t.Helper()
-	w.last = method + " " + path
+	w.last.Store(method + " " + path)
 	req := httptest.NewRequestWithContext(w.t.Context(), method, "/api/v1"+path, strings.NewReader(body))
 	req.Header.Set(testSubject, subject)
 	req.Header.Set(tenancy.Header, w.unit.String())
@@ -80,13 +93,21 @@ func (w *savingsWorld) id(out map[string]any) value.ID {
 
 func newSavingsWorld(t *testing.T) *savingsWorld {
 	t.Helper()
-	d := pg.NewDatabase(t)
+	return savingsWorldOn(t, nil)
+}
+
+// savingsWorldOn also activates the named modules, before the first request caches the entitlements.
+func savingsWorldOn(t *testing.T, d *testpg.Database, also ...string) *savingsWorld {
+	t.Helper()
 	mods := make([]fx.Option, 0, len(servingModules)+3)
 	for _, m := range servingModules {
 		mods = append(mods, m)
 	}
-	migrate(t, d.OwnerURL, mods...)
-	w := &savingsWorld{t: t, staff: map[string]value.ID{}, unit: value.NewID(), classes: map[string]value.ID{}, subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{}}
+	if d == nil {
+		d = pg.NewDatabase(t)
+		migrate(t, d.OwnerURL, mods...)
+	}
+	w := &savingsWorld{t: t, last: new(lastCall), db: d, logs: new(bytes.Buffer), staff: map[string]value.ID{}, unit: value.NewID(), classes: map[string]value.ID{}, subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{}, files: &keptFiles{kept: map[string][]byte{}}}
 	foundation := value.NewID()
 	seedOrgUnits(t, d.Owner, foundation, w.unit)
 	d.ClearSavings(t, w.unit)
@@ -106,6 +127,10 @@ func newSavingsWorld(t *testing.T) *savingsWorld {
 	if err := seeder.Seed(tenancy.WithConsole(t.Context()), foundation, w.unit); err != nil {
 		t.Fatal(err)
 	}
+	for _, key := range also {
+		w.exec(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+ SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='finance'`, value.NewID(), w.unit, key)
+	}
 	w.exec(`INSERT INTO access.membership (unit_id, subject, read_only) VALUES ($1, 'operator', false)`, w.unit)
 	w.exec(`INSERT INTO access.membership_role (unit_id, subject, role) VALUES ($1, 'operator', 'operator')`, w.unit)
 	year, semester, grade := value.NewID(), value.NewID(), value.NewID()
@@ -113,9 +138,9 @@ func newSavingsWorld(t *testing.T) *savingsWorld {
 	w.exec(`INSERT INTO roster.semester(id,unit_id,school_year_id,number,starts_on,ends_on) VALUES ($1,$2,$3,1,'2026-07-13','2026-12-19'),($4,$2,$3,2,'2027-01-04','2027-06-30')`, value.NewID(), w.unit, year, semester)
 	w.exec(`INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,'seven','Seven',7)`, grade, w.unit)
 
-	clock := value.FixedClock{T: time.Date(2027, 2, 12, 3, 0, 0, 0, time.UTC)}
-	w.router = signedInHandler(t, d.AppURL, append(mods, modules.BindRelations,
-		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))),
+	w.clock = &movingClock{time.Date(2027, 2, 12, 3, 0, 0, 0, time.UTC)}
+	w.router = signedInHandlerWithLog(t, d.AppURL, slog.New(slog.NewJSONHandler(w.logs, nil)), append(mods, modules.BindRelations,
+		fx.Replace(fx.Annotate(w.clock, fx.As(new(value.Clock)))), fx.Provide(func() admission.Files { return w.files }),
 	)...)
 
 	w.subjects["operator"] = "operator" // the console grants the first operator; they then act as their own account
@@ -208,8 +233,14 @@ func TestSavingsDepositsByRole(t *testing.T) {
 	}
 
 	w.exec(`INSERT INTO flag.feature_flags (key, unit_id, enabled) VALUES ('finance.teller_deposit', $1, true)`, w.unit)
+	atDesk := fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["desk"])
+	refused := w.must(w.call(teller, "POST", "/finance/savings/deposits/teller", atDesk), 422)
+	if !strings.HasSuffix(fmt.Sprint(refused["type"]), "channel-not-enabled") {
+		t.Fatalf("default teller policy: %v", refused)
+	}
+	w.enableTeller()
 	// The teller takes any student's deposit, but not through a blocked card, and not into a closed account.
-	w.must(w.call(teller, "POST", "/finance/savings/deposits/teller", fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["desk"])), 201)
+	w.must(w.call(teller, "POST", "/finance/savings/deposits/teller", atDesk), 201)
 	card := value.NewID()
 	w.exec(`INSERT INTO finance.savings_card(id,unit_id,account_id,code,issue_key,status,issued_at,blocked_at,blocked_reason) VALUES ($1,$2,$3,'AAAAAAAAAAAAAAAAAAAAAAAAAA','card-1','blocked',now(),now(),'lost')`, card, w.unit, w.accounts["desk"])
 	blocked := w.call(teller, "POST", "/finance/savings/deposits/teller", fmt.Sprintf(`{"accountId":"%s","amount":7000,"cardId":"%s"}`, w.accounts["desk"], card))
@@ -218,6 +249,21 @@ func TestSavingsDepositsByRole(t *testing.T) {
 	}
 	if got := w.must(w.call(treasurer, "GET", "/finance/savings/accounts/"+w.accounts["desk"].String(), ""), 200)["pendingAmount"]; got != float64(7000) {
 		t.Errorf("a refused deposit changed the pending amount: %v", got)
+	}
+	// A disputed handover keeps the pending amount from whoever still has to recount that cash.
+	w.exec(`INSERT INTO flag.feature_flags (key, unit_id, enabled) VALUES ('finance.cash_custody', $1, true)`, w.unit)
+	var cash value.ID
+	if err := w.db.Owner.QueryRow(t.Context(), `SELECT id FROM finance.ledger_account WHERE unit_id=$1 AND kind='custody_cash' AND holder_id=$2`, w.unit, w.staff["teller"]).Scan(&cash); err != nil {
+		t.Fatal(err)
+	}
+	handover := w.must(w.call(teller, "POST", "/finance/savings/handovers", fmt.Sprintf(`{"custodyAccountId":"%s"}`, cash), "Idempotency-Key", "handover"), 201)
+	w.must(w.call(treasurer, "POST", "/finance/savings/handovers/"+w.id(handover).String()+"/count", `{"countedAmount":5000}`,
+		"Idempotency-Key", "short", "If-Match", fmt.Sprintf(`"%v"`, handover["version"])), 200)
+	if got := w.must(w.call(treasurer, "GET", "/finance/savings/accounts/"+w.accounts["desk"].String(), ""), 200)["pendingAmount"]; got != nil {
+		t.Errorf("pending amount under a disputed handover for treasurer: %v, want omitted", got)
+	}
+	if got := w.must(w.call(teller, "GET", "/finance/savings/accounts/"+w.accounts["desk"].String(), ""), 200)["pendingAmount"]; got != float64(7000) {
+		t.Errorf("pending amount under a disputed handover for teller: %v, want 7000", got)
 	}
 	w.must(w.call(treasurer, "POST", "/finance/savings/accounts/"+w.accounts["b1"].String()+"/close", "", "If-Match", `"1"`), 200)
 	closed := w.call(teller, "POST", "/finance/savings/deposits/teller", fmt.Sprintf(`{"accountId":"%s","amount":7000}`, w.accounts["b1"]))

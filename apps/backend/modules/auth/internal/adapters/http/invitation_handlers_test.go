@@ -145,3 +145,11 @@ func TestInvitationCeilingProblem(t *testing.T) {
 		t.Fatal("unexpected stale invitation problem")
 	}
 }
+
+func TestResetEmailProblem(t *testing.T) {
+	t.Parallel()
+	var p *app.ProblemDetails
+	if !errors.As(lifecycleProblem(application.ErrResetEmail), &p) || p.Status != 422 {
+		t.Fatal("expected 422 for invalid reset email")
+	}
+}

@@ -2,11 +2,12 @@ package org
 
 import (
 	"context"
-	"errors"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/domain"
 )
 
 type (
@@ -42,11 +43,52 @@ type Letterhead struct {
 	Officials                      []Official // in effect on the requested date, ordered by position
 }
 
+// SchoolNumber is the NPSN, or the NSM of a school without one.
+func (l Letterhead) SchoolNumber() string {
+	if l.Unit.NPSN == "" {
+		return l.Unit.NSM
+	}
+	return l.Unit.NPSN
+}
+
+// Principal names who signs, with the staff number that prints under the name. Both are empty when none is recorded.
+func (l Letterhead) Principal() (name, number string) {
+	for _, o := range l.Officials {
+		if o.Position == "principal" {
+			return o.Name, StaffNumber(o.IdentifierKind, o.IdentifierValue)
+		}
+	}
+	return "", ""
+}
+
+// Place is the regency or city of the address, without the word that says which it is. Documents print it before the date.
+func (l Letterhead) Place() string {
+	if len(l.AddressLines) == 0 {
+		return ""
+	}
+	// The last line reads "regency, province postal code".
+	name, _, _ := strings.Cut(l.AddressLines[len(l.AddressLines)-1], ",")
+	for _, kind := range [...]string{"Kabupaten ", "Kab. ", "Kota "} {
+		if rest, ok := strings.CutPrefix(name, kind); ok {
+			return rest
+		}
+	}
+	return name
+}
+
+// StaffNumber is a staff number as it prints, "NIP. 197001011995121001". It is empty without one.
+func StaffNumber(kind, number string) string {
+	if kind == "" || number == "" {
+		return ""
+	}
+	return strings.ToUpper(kind) + ". " + number
+}
+
 type FoundationContacts struct {
 	ContactEmail string
 }
 
-var ErrNotFound = errors.New("org: not found") // unknown, or not readable in the caller's scope
+var ErrNotFound = domain.ErrNotFound // unknown, or not readable in the caller's scope
 
 type Service interface {
 	Unit(ctx context.Context, id UnitID) (UnitInfo, error)
@@ -102,6 +144,14 @@ type ConsoleOwnership interface {
 	FoundationOf(ctx context.Context, unit UnitID) (FoundationID, error)
 }
 
+// FoundationNames are the names of a foundation and of every unit in it.
+type FoundationNames = domain.FoundationNames
+
+// ConsoleNames names a foundation and its units for console work.
+type ConsoleNames interface {
+	Names(ctx context.Context, foundation FoundationID) (FoundationNames, error) // ErrNotFound when it does not exist
+}
+
 // Jurisdiction reads the current kabupaten or kota. An empty region means unknown.
 type Jurisdiction interface {
 	Regency(context.Context, UnitID) (string, error)
@@ -110,4 +160,71 @@ type Jurisdiction interface {
 // ConsoleTargets checks a foundation and optional unit in the caller's console transaction.
 type ConsoleTargets interface {
 	CheckTarget(context.Context, pgx.Tx, FoundationID, *UnitID) (bool, error)
+}
+
+// RelayDirectory lists only IDs in the current unit's foundation for worker fan-out.
+type RelayDirectory interface {
+	FoundationPeers(context.Context) ([]value.ID, error)
+}
+
+// TransferUnit names a unit a student can move to or come from.
+type TransferUnit = domain.TransferUnit
+
+// TransferDirectory names the other units of the current unit's foundation, even
+// those the caller has no membership in, and nothing else about them.
+type TransferDirectory interface {
+	TransferUnits(context.Context) ([]TransferUnit, error)
+}
+
+// OfficialAuditor appends public appointment changes in the caller's transaction.
+type OfficialAuditor interface {
+	RecordOfficial(context.Context, pgx.Tx, string, value.ID, map[string]string, map[string]string) error
+}
+
+// OfficialVerifier validates staff membership and issuer evidence within the writing unit.
+type OfficialVerifier interface {
+	VerifyOfficial(context.Context, pgx.Tx, *value.ID, string, string, *value.ID) (bool, error)
+}
+
+// LogoStore claims pending uploads in the profile transaction and signs reads for 15 minutes.
+type LogoStore interface {
+	ClaimLogo(context.Context, pgx.Tx, value.ID) (key, contentType, reason string, err error)
+	DownloadURL(context.Context, string) (string, error)
+}
+
+type ProfileAuditor interface {
+	RecordProfile(context.Context, pgx.Tx, value.ID, map[string]string, map[string]string) error
+}
+
+// ConsoleUnits checks a target inside the caller's scoped console transaction.
+type ConsoleUnits interface {
+	UnitExists(context.Context, pgx.Tx, UnitID) (bool, error)
+}
+
+// StructureAuditor joins the caller's transaction for console tree writes.
+type StructureAuditor interface {
+	RecordStructure(context.Context, pgx.Tx, string, value.ID, map[string]string, map[string]string) error
+}
+
+// LetterheadRenderer renders the scoped profile and its dated officials.
+type LetterheadRenderer interface {
+	RenderLetterhead(context.Context, Letterhead) ([]byte, error)
+}
+
+// FeeAuthority is the signed unit rule, read under a shared lock through posting.
+type FeeAuthority struct {
+	Ownership, EducationStream                                        string
+	AllowedFeeKinds                                                   []string
+	AcceptVoluntary, ReliefApproved, CustodyApproved, OpeningApproved bool
+	ValidFrom, ValidThrough                                           value.Date
+	AuthorityRecordID                                                 value.ID
+	Revision                                                          int32
+}
+
+// ErrNoFeeAuthority means no approved rule covers the day. The unit may not collect.
+var ErrNoFeeAuthority = domain.ErrNoFeeAuthority
+
+// FeeAuthorityReader reads the rule in force inside the caller's transaction and holds it until commit.
+type FeeAuthorityReader interface {
+	FeeAuthority(context.Context, pgx.Tx, value.Date) (FeeAuthority, error)
 }

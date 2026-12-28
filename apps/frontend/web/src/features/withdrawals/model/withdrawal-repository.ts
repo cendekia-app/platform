@@ -1,95 +1,48 @@
-export type WithdrawalStatus = "pending" | "approved" | "declined" | "expired" | "cancelled";
-
-/** Withdrawals pay out of the treasurer's safe or a teller's drawer (spec 0013 FR-017). */
-export type CashSource = "safe" | "drawer";
+import type { DeskPort, DeskRequest, WriteHeaders } from "~/components/desk/desk-request";
 
 export type StudentAccount = {
-  nis: string;
+  accountId: string;
+  studentId: string;
   name: string;
-  classCode: string;
-  guardian: string;
+  /** Class name; null when the roster does not say. */
+  className: string | null;
   /** Whole rupiah integer. */
   balance: number;
 };
 
-export type WithdrawalRequest = {
-  id: string;
-  student: string;
-  classCode: string;
-  guardian: string;
-  /** Whole rupiah integer. */
-  amount: number;
-  /** Whole rupiah integer before this withdrawal. */
-  balance: number;
-  from: CashSource;
-  requester: string;
-  at: string;
-  expires: string;
-  status: WithdrawalStatus;
-  evidenceCount?: number;
+export type CashSource = { id: string; label: string; kind: "safe" | "staff" };
+
+export type WithdrawalTerms = {
+  enabled: boolean;
+  /** Whole rupiah per withdrawal; null when the school sets no limit. */
+  maxPerTransaction: number | null;
 };
 
 export type CreateWithdrawalInput = {
-  nis: string;
+  accountId: string;
   /** Whole rupiah integer. */
   amount: number;
-  from: CashSource;
-  requester: string;
-  evidenceCount?: number;
+  paidFromAccountId: string;
+  note?: string;
 };
 
-export type PinVerificationResult =
-  | { ok: true; rows: WithdrawalRequest[] }
-  | { ok: false; attemptsLeft: number; locked: boolean };
+export interface WithdrawalRepository extends DeskPort {
+  terms(unit: string): Promise<WithdrawalTerms>;
+  students(unit: string): Promise<StudentAccount[]>;
+  cashSources(unit: string): Promise<CashSource[]>;
+  create(input: CreateWithdrawalInput, headers: WriteHeaders): Promise<DeskRequest>;
+}
 
 export type WithdrawalAmountError = "empty" | "non_integer" | "exceeds_max" | "exceeds_balance";
-
-export interface WithdrawalRepository {
-  /** Whole rupiah integer limit per transaction (policy `finance.withdrawal_max_amount`). */
-  maxPerTransaction: number;
-  maxPinAttempts: number;
-  /** Only populated by the synthetic demo adapter. */
-  demoPinHint?: string;
-  list(): WithdrawalRequest[];
-  students(): StudentAccount[];
-  create(input: CreateWithdrawalInput): WithdrawalRequest;
-  cancel(id: string): WithdrawalRequest[];
-  restore(id: string): WithdrawalRequest[];
-  verifyPin(id: string, pin: string): PinVerificationResult;
-  decline(id: string): WithdrawalRequest[];
-}
 
 export function validateWithdrawalAmount(
   amount: number,
   balance: number,
-  maxPerTransaction: number,
+  maxPerTransaction: number | null | undefined,
 ): WithdrawalAmountError | null {
   if (!Number.isSafeInteger(amount)) return "non_integer";
   if (amount <= 0) return "empty";
-  if (amount > maxPerTransaction) return "exceeds_max";
+  if (maxPerTransaction != null && amount > maxPerTransaction) return "exceeds_max";
   if (amount > balance) return "exceeds_balance";
   return null;
-}
-
-export function remainingTransactionLimit(amount: number, maxPerTransaction: number): number {
-  if (!Number.isSafeInteger(amount) || amount <= 0) return maxPerTransaction;
-  return Math.max(0, maxPerTransaction - amount);
-}
-
-export function balanceAfterWithdrawal(
-  request: Pick<WithdrawalRequest, "balance" | "amount">,
-): number {
-  return request.balance - request.amount;
-}
-
-/**
- * Maker-checker rule (spec 0013 BR-001): the person who recorded a withdrawal cannot run the desk
- * PIN step for it.
- */
-export function canVerifyAtDesk(
-  request: Pick<WithdrawalRequest, "status" | "requester">,
-  viewerName: string | null,
-  canApprove: boolean,
-): boolean {
-  return request.status === "pending" && canApprove && viewerName !== request.requester;
 }

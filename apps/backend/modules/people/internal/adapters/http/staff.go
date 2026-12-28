@@ -14,8 +14,8 @@ import (
 )
 
 // allowStaff checks the permission and the Core entitlement before any staff data is touched.
-func (h *Students) allowStaff(ctx context.Context, permission string, write bool) error {
-	if h.Staff == nil || h.Access == nil || h.Core == nil {
+func (h *Students) allowUnit(ctx context.Context, permission string, write bool) error {
+	if h.Access == nil || h.Core == nil {
 		return studentError(application.ErrUnavailable)
 	}
 	if err := h.Access.Can(ctx, permission, access.Target{}); err != nil {
@@ -82,7 +82,7 @@ func noChecks(checks []StaffIdentifierCheck) error {
 }
 
 func (h *Students) listStaff(ctx context.Context, in *listStaffInput) (*result[StaffSummaryPage], error) {
-	if err := h.allowStaff(ctx, "people.staff.list", false); err != nil {
+	if err := h.allowUnit(ctx, "people.staff.list", false); err != nil {
 		return nil, err
 	}
 	rows, next, err := h.Staff.List(ctx, application.StaffQuery{Q: in.Q, Position: in.Position, IncludeEnded: in.IncludeEnded, After: in.Cursor, Limit: in.Limit})
@@ -97,16 +97,28 @@ func (h *Students) listStaff(ctx context.Context, in *listStaffInput) (*result[S
 	return &result[StaffSummaryPage]{page}, nil
 }
 
+func (b CreateStaffRequest) input() domain.StaffInput {
+	return domain.StaffInput{FullName: b.FullName, Gender: string(b.Gender), NIK: get(b.NIK), NIP: get(b.NIP),
+		NUPTK: get(b.NUPTK), Email: get(b.Email), Phone: get(b.Phone), Position: string(b.Assignment.Position), StartsOn: b.Assignment.StartsOn}
+}
+
+// Resolve names field errors even when schema checks reject the request before the handler.
+func (b *CreateStaffRequest) Resolve(_ huma.Context) []error {
+	if _, _, err := domain.NewStaff(b.input()); err != nil {
+		return []error{studentError(err)}
+	}
+	return nil
+}
+
 func (h *Students) createStaff(ctx context.Context, in *createStaffInput) (*result[Staff], error) {
-	if err := h.allowStaff(ctx, "people.staff.create", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff.create", true); err != nil {
 		return nil, err
 	}
 	b := in.Body
 	if err := noChecks(get(b.IdentifierChecks)); err != nil {
 		return nil, err
 	}
-	s, err := h.Staff.Create(ctx, in.Key, domain.StaffInput{FullName: b.FullName, Gender: string(b.Gender), NIK: get(b.NIK), NIP: get(b.NIP),
-		NUPTK: get(b.NUPTK), Email: get(b.Email), Phone: get(b.Phone), Position: string(b.Assignment.Position), StartsOn: b.Assignment.StartsOn})
+	s, err := h.Staff.Create(ctx, in.Key, b.input())
 	if err != nil {
 		return nil, studentError(err)
 	}
@@ -114,7 +126,7 @@ func (h *Students) createStaff(ctx context.Context, in *createStaffInput) (*resu
 }
 
 func (h *Students) getStaff(ctx context.Context, in *StaffPath) (*result[Staff], error) {
-	if err := h.allowStaff(ctx, "people.staff.read", false); err != nil {
+	if err := h.allowUnit(ctx, "people.staff.read", false); err != nil {
 		return nil, err
 	}
 	s, err := h.Staff.Get(ctx, in.StaffID)
@@ -128,7 +140,7 @@ func (h *Students) getStaff(ctx context.Context, in *StaffPath) (*result[Staff],
 }
 
 func (h *Students) updateStaff(ctx context.Context, in *updateStaffInput) (*result[Staff], error) {
-	if err := h.allowStaff(ctx, "people.staff.update", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff.update", true); err != nil {
 		return nil, err
 	}
 	b := in.Body
@@ -147,7 +159,7 @@ func (h *Students) updateStaff(ctx context.Context, in *updateStaffInput) (*resu
 func (in *matchStaffInput) Resolve(ctx huma.Context) []error { in.response = ctx; return nil }
 
 func (h *Students) matchStaff(ctx context.Context, in *matchStaffInput) (*result[StaffMatch], error) {
-	if err := h.allowStaff(ctx, "people.staff.match", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff.match", true); err != nil {
 		return nil, err
 	}
 	subject, ok := tenancy.SubjectFrom(ctx)
@@ -172,7 +184,7 @@ func (h *Students) matchStaff(ctx context.Context, in *matchStaffInput) (*result
 }
 
 func (h *Students) createStaffAssignment(ctx context.Context, in *createStaffAssignmentInput) (*result[StaffAssignment], error) {
-	if err := h.allowStaff(ctx, "people.staff_assignment.create", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff_assignment.create", true); err != nil {
 		return nil, err
 	}
 	b := in.Body
@@ -192,7 +204,7 @@ func (h *Students) createStaffAssignment(ctx context.Context, in *createStaffAss
 }
 
 func (h *Students) updateStaffAssignment(ctx context.Context, in *updateStaffAssignmentInput) (*result[StaffAssignment], error) {
-	if err := h.allowStaff(ctx, "people.staff_assignment.update", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff_assignment.update", true); err != nil {
 		return nil, err
 	}
 	a, staff, err := h.Staff.ChangePosition(ctx, in.AssignmentID, version(in.IfMatch), string(get(in.Body.Position)))
@@ -203,7 +215,7 @@ func (h *Students) updateStaffAssignment(ctx context.Context, in *updateStaffAss
 }
 
 func (h *Students) endStaffAssignment(ctx context.Context, in *endStaffAssignmentInput) (*result[StaffAssignment], error) {
-	if err := h.allowStaff(ctx, "people.staff_assignment.end", true); err != nil {
+	if err := h.allowUnit(ctx, "people.staff_assignment.end", true); err != nil {
 		return nil, err
 	}
 	a, staff, err := h.Staff.End(ctx, in.AssignmentID, version(in.IfMatch), in.Body.EndsOn)

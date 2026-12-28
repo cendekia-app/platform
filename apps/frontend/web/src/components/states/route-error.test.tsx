@@ -33,26 +33,20 @@ function renderFailing(error: unknown) {
 }
 
 describe("RouteError", () => {
-  it("shows the problem's own title for a module that is off", async () => {
-    renderFailing(
-      new ApiError(403, "Modul Tabungan belum aktif", undefined, problem("module-not-active")),
-    );
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Modul Tabungan belum aktif" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("403")).toBeInTheDocument();
-  });
-
   it.each([
     [
-      "a missing permission",
-      new ApiError(403, "x", undefined, problem("forbidden")),
-      m.status_forbidden_title(),
+      "a module that is off",
+      new ApiError(403, "Judul server", undefined, problem("module-not-active")),
     ],
-    ["another unit's record", new ApiError(404, "x"), m.not_found()],
-  ])("shows its status screen for %s", async (_, error, title) => {
+    ["a missing permission", new ApiError(403, "Judul server", undefined, problem("forbidden"))],
+    ["another unit's record", new ApiError(404, "Judul server")],
+  ])("shows the same 404 screen for %s", async (_, error) => {
     renderFailing(error);
-    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: m.not_found() }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("404")).toBeInTheDocument();
+    expect(screen.queryByText("Judul server")).not.toBeInTheDocument();
   });
 
   it("reports a crash once and shows the 500 screen with a retry", async () => {

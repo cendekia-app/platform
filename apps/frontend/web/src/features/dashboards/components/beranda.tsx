@@ -1,32 +1,47 @@
 import { m } from "@cendekia/i18n/messages";
 import { buttonVariants } from "@cendekia/ui/components/button";
+import { Page } from "@cendekia/ui/components/page";
 import { CheckBadgeIcon } from "@heroicons/react/20/solid";
 import { BuildingOffice2Icon } from "@heroicons/react/24/outline";
+import type { ReactNode } from "react";
 
 import { RouteLink } from "~/components/dashboard/route-link";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
-import { Page } from "~/components/page/page";
 
 import { useFoundationOverview, useSchoolOverview } from "../hooks/use-overview";
 import type { FoundationOverview } from "../model/dashboard-repository";
 import { foundationTable } from "../model/overview-figures";
-import type { IsOn } from "../model/school-blocks";
+import { SCHOOL_BLOCKS, type IsOn } from "../model/school-blocks";
 import { DashboardHeader } from "./dashboard-header";
 import { FoundationDashboard, INSTITUTIONS_ROUTE } from "./foundation-dashboard";
 import { OverviewState } from "./overview-state";
 import { PrincipalDashboard } from "./principal-dashboard";
 
-/** The principal's Ringkasan for the unit in view. */
-export function SchoolHome({ person, isOn }: { person: string | null; isOn: IsOn }) {
+/** The Ringkasan for the unit in view; show the approvals shortcut only if its page is listed. */
+export function SchoolHome({
+  person,
+  isOn,
+  approvalsRoute,
+  children,
+}: {
+  person: string | null;
+  isOn: IsOn;
+  approvalsRoute: string | null;
+  /** What needs attention today, between the greeting and the figures. */
+  children?: ReactNode;
+}) {
   const overview = useSchoolOverview();
   return (
     <Page>
-      <DashboardHeader person={person}>
-        <RouteLink route="/approvals" className={buttonVariants({ variant: "primary" })}>
-          <CheckBadgeIcon />
-          {m.nav_approvals()}
-        </RouteLink>
+      <DashboardHeader person={person} showAttendancePeriod={isOn(SCHOOL_BLOCKS.attendance)}>
+        {approvalsRoute && (
+          <RouteLink route={approvalsRoute} className={buttonVariants({ variant: "primary" })}>
+            <CheckBadgeIcon />
+            {m.nav_approvals()}
+          </RouteLink>
+        )}
       </DashboardHeader>
+      {children}
       <OverviewState query={overview}>
         {(data) => <PrincipalDashboard overview={data} isOn={isOn} />}
       </OverviewState>

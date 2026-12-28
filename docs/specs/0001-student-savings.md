@@ -239,6 +239,9 @@ Crediting after the count (EP-13, F5)
   marked "saran"; the total updates as the teacher types; "Simpan setoran" shows the count and total before submitting.
 - UX-002: A draft is kept on the device with its idempotency key from the first keystroke; with no connection the
   screen shows "Belum terkirim, tersimpan di perangkat" and retries with the same key when the connection returns.
+  Scope each draft to the signed-in user, unit and class. Keep only account IDs, amounts, the submission key and
+  retry state, with a 12-hour expiry ([D10](../plans/decisions.md#d10)). Erase it on confirmation or sign-out.
+  After an uncertain response, replay the unchanged body and key before allowing edits.
 - UX-003: The teller screen opens the phone camera to scan; a blocked card shows "Kartu diblokir. Saldo tetap aman."
   and offers a search by name instead.
 - UX-004: After saving, the screen offers "Cetak struk" (one slip per line, 8 slips per A4 page for a class).
@@ -254,6 +257,7 @@ Written to [the conventions](conventions.md#how-a-spec-writes-its-contract). All
 | Operation                          | Method and path                                        | Permission                                              | Idempotency    | Success  | Errors (codes)                                                                                                                                                        | Covers                                 |
 | ---------------------------------- | ------------------------------------------------------ | ------------------------------------------------------- | -------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | `listSavingsAccounts`              | `GET /savings/accounts`                                | `finance.account.read` (homeroom: own class)            | —              | 200      | `invalid-cursor`                                                                                                                                                      | FR-004, FR-007                         |
+| `lookupSavingsCard`                | `POST /savings/cards/lookup`                           | `finance.account.read` (homeroom: own class)            | —              | 200      | `not-found`                                                                                                                                                           | FR-004, FR-007                         |
 | `getSavingsAccount` (exists)       | `GET /savings/accounts/{accountId}`                    | `finance.account.read` (homeroom: own class)            | —              | 200      | —                                                                                                                                                                     | FR-004                                 |
 | `createSavingsAccount`             | `POST /savings/accounts`                               | `finance.account.create`                                | key            | 201      | `student-not-registered`, `account-exists`, `savings-not-cleared`                                                                                                     | FR-002, BR-003                         |
 | `freezeSavingsAccount`             | `POST /savings/accounts/{accountId}/freeze`            | `finance.account.update_status`                         | If-Match       | 200      | `invalid-status`                                                                                                                                                      | FR-003                                 |
@@ -289,10 +293,11 @@ Role grants (seeded by 0005): `treasurer` all tenant permissions except `correct
 `savings_card.block`, `correction.create`, `correction.read`; `foundation_board` every `read`; `console_staff`
 `regional_check.create`, `regional_check.read`. `operator` has none.
 
+Send the scanned `cardCode` (`^[A-Z2-7]{26}$`) only in the JSON body of `lookupSavingsCard`. Unknown cards and cards outside the caller’s unit or class return 404. Each API instance allows 60 scans per subject per minute, then returns 429 (`rate-limited`). The audit log records misses without the code.
+
 Query parameters:
 
-- `listSavingsAccounts`: `classGroupId`, `studentId`, `status` (`active`, `frozen`, `closed`), `cardCode` (26 chars,
-  `^[A-Z2-7]{26}$`), `limit` (1–200, default 50), `cursor`. Order: student name as people returns it, then `id`. A
+- `listSavingsAccounts`: `classGroupId`, `studentId`, `status` (`active`, `frozen`, `closed`), `limit` (1–200, default 50), `cursor`. Order: student name as people returns it, then `id`. A
   homeroom teacher without `classGroupId` gets their own class.
 - `listSavingsMovements`: `from`, `to` (dates), `limit`, `cursor`; order of 0011/FR-011.
 - `getSavingsPassbook`: `from`, `to` (dates, required, `to - from` at most 366 days), `Accept: application/pdf`.
@@ -301,7 +306,7 @@ Query parameters:
   order: roster order of the class, then `accountId`.
 - `listDeposits`: `classGroupId`, `channel`, `from`, `to`, `recordedBy`, `limit`, `cursor`; order `postedOn` desc, `id`
   desc.
-- `listReceipts`: `accountId`, `depositId`, `from`, `to`, `limit`, `cursor`; order `issuedOn` desc, `id` desc.
+- `listReceipts`: `mine` (true restricts results to deposits taken by the current staff member), `accountId`, `depositId`, `from`, `to`, `limit`, `cursor`; order `issuedOn` desc, `id` desc.
 - `listDepositCorrections`: `status`, `limit`, `cursor`; order `requestedAt` desc, `id` desc. The principal's inbox is
   `status=pending`.
 - `listRegionalChecks`: `limit`, `cursor`; order `checkedOn` desc, `id` desc.
@@ -334,6 +339,12 @@ components:
         id: { type: string, format: uuid, maxLength: 36 }
         status: { $ref: "#/components/schemas/SavingsCardStatus" }
         version: { type: integer, format: int32, minimum: 1 }
+    LookupSavingsCardRequest:
+      type: object
+      additionalProperties: false
+      required: [cardCode]
+      properties:
+        cardCode: { type: string, pattern: "^[A-Z2-7]{26}$" }
     SavingsAccount:
       type: object
       additionalProperties: false
@@ -561,6 +572,7 @@ components:
       required:
         [
           id,
+          depositId,
           number,
           kind,
           accountId,
@@ -575,6 +587,7 @@ components:
       then: { required: [lineStatus, pendingAmount] }
       properties:
         id: { type: string, format: uuid, maxLength: 36 }
+        depositId: { type: string, format: uuid, maxLength: 36 }
         number: { type: string, maxLength: 40 }
         kind: { $ref: "#/components/schemas/ReceiptKind" }
         accountId: { type: string, format: uuid, maxLength: 36 }
@@ -595,6 +608,10 @@ components:
         lineStatus:
           $ref: "#/components/schemas/DepositLineStatus"
           description: Deposit receipts only; the line's status at issuance (FR-016).
+        currentStatus:
+          $ref: "#/components/schemas/DepositLineStatus"
+          description: >-
+            Deposit receipts only; the line's status now, so a history shows whether the treasurer counted the cash.
         pendingAmount:
           type: integer
           format: int64
@@ -665,6 +682,17 @@ components:
         reversalJournalId: { type: string, format: uuid, maxLength: 36 }
         replacementLineId: { type: string, format: uuid, maxLength: 36 }
         receiptId: { type: string, format: uuid, maxLength: 36 }
+        studentName:
+          { type: string, maxLength: 100, description: As printed on the original receipt. }
+        className:
+          { type: string, maxLength: 100, description: As printed on the original receipt. }
+        originalReceiptNumber: { type: string, maxLength: 40 }
+        requestedByName: { type: string, maxLength: 200 }
+        requestedByYou:
+          {
+            type: boolean,
+            description: "The caller asked for it, so they cannot decide it. Absent when unchecked.",
+          }
         version: { type: integer, format: int32, minimum: 1 }
     DepositCorrectionList:
       type: object
@@ -1525,3 +1553,7 @@ Given a recorded no-ban decision, when its review date passes or the unit change
 - 15 December 2026: deposits stay allowed on a `frozen` account under the close lock (FR-003, BR-005); credit
   journals carry source `finance.deposit_credit` and the lowest line ID of each batch (FR-025); one ledger lock order
   for deposits, handover credits and corrections (Ledger lock order).
+
+- 23 December 2026 (revised under Fariz's delegation, awaiting his review): a deposit correction names the student, the
+  class, the original receipt and who asked, so the principal can decide without opening other screens. Reads that name
+  a student are recorded (0009 FR-010). No rule about who may do what changed.

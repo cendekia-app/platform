@@ -37,7 +37,7 @@ type TopUpRepository interface {
 	VerifyTopUpRequest(ctx context.Context, id, fundingID, entryID value.ID, amount value.Rupiah, bankRef string, receivedOn value.Date, actor string, now time.Time, rec domain.AuditRecord) (domain.TopUpRequest, error)
 	RejectTopUpRequest(ctx context.Context, id value.ID, reason, actor string, now time.Time, rec domain.AuditRecord) (domain.TopUpRequest, error)
 	CreateDirectTopUp(ctx context.Context, foundationID, fundingID, entryID value.ID, amount value.Rupiah, bankRef string, receivedOn value.Date, actor string, now time.Time, rec domain.AuditRecord) (domain.CreditEntry, error)
-	CreateAdjustment(ctx context.Context, foundationID, entryID value.ID, amount value.Rupiah, reason, actor string, now time.Time, rec domain.AuditRecord) (domain.CreditEntry, error)
+	CreateAdjustment(ctx context.Context, foundationID, entryID value.ID, adj domain.AdjustmentInput, actor string, now time.Time, rec domain.AuditRecord) (domain.CreditEntry, error)
 	GetConsoleBalance(ctx context.Context, foundationID value.ID) (domain.CreditBalance, error)
 	ListConsoleEntries(ctx context.Context, foundationID value.ID, filter domain.CreditEntryFilter, cursor string, limit int) (domain.CreditEntryPage, error)
 	UpdateCreditAlert(ctx context.Context, foundationID value.ID, expectedVersion int32, alert value.Rupiah, auditAction string) (domain.CreditBalance, error)
@@ -64,7 +64,7 @@ func (s *TopUps) ListTenantRequests(ctx context.Context, status, cursor string, 
 	return s.repo.ListTenantTopUpRequests(ctx, status, cursor, clampLimit(limit))
 }
 
-func (s *TopUps) CreateRequest(ctx context.Context, amount value.Rupiah) (domain.TopUpRequest, error) {
+func (s *TopUps) CreateRequest(ctx context.Context, amount value.Rupiah, key string) (domain.TopUpRequest, error) {
 	if err := domain.ValidateTopUpRequestAmount(amount); err != nil {
 		return domain.TopUpRequest{}, err
 	}
@@ -78,6 +78,7 @@ func (s *TopUps) CreateRequest(ctx context.Context, amount value.Rupiah) (domain
 		Amount:      amount,
 		Status:      domain.TopUpStatusPending,
 		RequestedBy: actorSubject(ctx),
+		RequestKey:  key,
 		RequestedAt: s.clock.Now(),
 		Version:     1,
 	}
@@ -205,7 +206,7 @@ func (s *TopUps) CreateAdjustment(ctx context.Context, foundationID value.ID, ad
 			{Field: "reason", New: adj.Reason},
 		},
 	}
-	return s.repo.CreateAdjustment(ctx, foundationID, entryID, adj.Amount, adj.Reason, actorSubject(ctx), s.clock.Now(), rec)
+	return s.repo.CreateAdjustment(ctx, foundationID, entryID, adj, actorSubject(ctx), s.clock.Now(), rec)
 }
 
 func (s *TopUps) GetConsoleBalance(ctx context.Context, foundationID value.ID) (domain.CreditBalance, error) {

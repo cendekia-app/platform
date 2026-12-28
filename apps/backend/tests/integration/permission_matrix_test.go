@@ -23,13 +23,23 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules"
+	"github.com/cendekia-app/platform/apps/backend/modules/academic"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
+	"github.com/cendekia-app/platform/apps/backend/modules/administration"
+	"github.com/cendekia-app/platform/apps/backend/modules/admission"
+	"github.com/cendekia-app/platform/apps/backend/modules/affairs"
+	"github.com/cendekia-app/platform/apps/backend/modules/attendance"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing"
+	"github.com/cendekia-app/platform/apps/backend/modules/communication"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/modules/exam"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/grading"
+	"github.com/cendekia-app/platform/apps/backend/modules/importer"
+	"github.com/cendekia-app/platform/apps/backend/modules/learning"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
@@ -41,21 +51,25 @@ import (
 // servingModules are the modules that register operations today. The test
 // fails when another module starts to, so it is added here.
 var servingModules = map[string]fx.Option{
-	access.Name: access.Module, audit.Name: audit.Module, auth.Name: auth.Module,
-	billing.Name: billing.Module, document.Name: document.Module, entitlement.Name: entitlement.Module,
-	finance.Name: finance.Module, notify.Name: notify.Module, org.Name: org.Module,
+	academic.Name: academic.Module, access.Name: access.Module, administration.Name: administration.Module, affairs.Name: affairs.Module, admission.Name: admission.Module, attendance.Name: attendance.Module, audit.Name: audit.Module, auth.Name: auth.Module,
+	billing.Name: billing.Module, communication.Name: communication.Module, document.Name: document.Module, entitlement.Name: entitlement.Module,
+	exam.Name: exam.Module, finance.Name: finance.Module, grading.Name: grading.Module, importer.Name: importer.Module, learning.Name: learning.Module, notify.Name: notify.Module, org.Name: org.Module,
 	people.Name: people.Module, privacy.Name: privacy.Module, roster.Name: roster.Module,
 	setting.Name: setting.Module,
 }
 
 // loginRoles are spec 0005's seven login roles (NFR-003); the board's
 // membership is read-only.
-var loginRoles = []string{"operator", "treasurer", "teller", "homeroom_teacher", "principal", "foundation_board", "console_staff"}
+var loginRoles = []string{"operator", "treasurer", "teller", "homeroom_teacher", "teacher", "principal", "foundation_board", "console_staff"}
 
 // implicitPermissions belong to every signed-in account (spec 0005).
 var implicitPermissions = []string{
 	"auth.me.read", "auth.invitation.inspect", "auth.invitation.accept",
 	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive",
+	"access.mobile_child.read", // the caller's own children, empty for everybody else (spec 0036)
+	// A family without an account proves itself with a code (spec 0039).
+	"admission.portal.read", "admission.own_application.read", "admission.own_application.create",
+	"admission.own_application.update", "admission.own_application.respond", "admission.evidence.create",
 }
 
 type matrixOperation struct {
@@ -84,11 +98,12 @@ func TestPermissionMatrix(t *testing.T) {
 	// Test role permissions with the features available. Disabled custody
 	// features also return 403, independently of the caller's permissions.
 	seed.Queue(`INSERT INTO flag.feature_flags(key,unit_id,enabled)
- VALUES ('finance.cash_custody',$1,true),('finance.day_close',$1,true)`, unit)
+ VALUES ('finance.cash_custody',$1,true),('finance.day_close',$1,true),
+ ('administration.office',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('finance.deduction',$1,true),('finance.withdrawal',$1,true),('finance.payout',$1,true),('admission.office',$1,true),('admission.online',$1,true),('attendance.daily_register',$1,true),('attendance.leave_notices',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('communication.family_messages',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true)`, unit)
 	agreementID := value.NewID()
 	seed.Queue(`INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
 VALUES($1,$2,'test','test',1000,'2000-01-01','2100-01-01','test')`, agreementID, f)
-	for _, key := range []string{"core", "finance"} {
+	for _, key := range []string{"core", "finance", "attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration"} {
 		seed.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
 VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementID, unit, key)
 	}
@@ -135,6 +150,10 @@ VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementI
 		}
 		for _, role := range loginRoles {
 			_, holds := held[role][op.permission]
+			// Spec 0008: whoever may export follows their own export job here; the handler refuses import jobs.
+			if op.id == "getImporterJob" && !holds {
+				_, holds = held[role]["importer.export.read"]
+			}
 			want := slices.Contains(implicitPermissions, op.permission) ||
 				(holds && role != "console_staff" && !strings.Contains(op.path, "/console/"))
 			req := httptest.NewRequestWithContext(ctx, op.method, op.path, strings.NewReader("{}"))
@@ -148,7 +167,12 @@ VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementI
 			}
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, req)
-			if got := rec.Code != http.StatusForbidden; got != want {
+			got := rec.Code != http.StatusForbidden
+			// Spec 0042: past the permission, counselling also asks for the counsellor's position, which nobody here has.
+			if op.permission == "affairs.counselling.read" && strings.Contains(rec.Body.String(), "/problems/affairs-counsellors-only") {
+				got = true
+			}
+			if got != want {
 				t.Errorf("%s %s (%s) as %s: status %d, allowed = %v, want %v", op.module, op.id, op.permission, role, rec.Code, got, want)
 			}
 		}
@@ -163,10 +187,15 @@ VALUES($1,$2,$3,$4,'2000-01-01','2100-01-01','test')`, value.NewID(), agreementI
 // local developer. No request carries a token, so Clerk is never called.
 func signedInHandler(t *testing.T, appURL string, modules ...fx.Option) http.Handler {
 	t.Helper()
+	return signedInHandlerWithLog(t, appURL, slog.New(slog.DiscardHandler), modules...)
+}
+
+func signedInHandlerWithLog(t *testing.T, appURL string, log *slog.Logger, modules ...fx.Option) http.Handler {
+	t.Helper()
 	cfg := testConfig(appURL)
 	cfg.ClerkSecretKey = "not-a-real-key"
 	var h http.Handler
-	a := fx.New(app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), testAuth, fx.Options(modules...), app.Handler(&h))
+	a := fx.New(app.Kernel(t.Context(), cfg, log), testAuth, fx.Options(modules...), app.Handler(&h))
 	if err := a.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

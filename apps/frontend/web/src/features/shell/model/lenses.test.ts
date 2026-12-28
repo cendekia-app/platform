@@ -10,6 +10,7 @@ const feature = (route: string) => {
 };
 const accounts = feature("/savings/accounts"); // finance.account, Kelola and Pantau
 const classDeposits = feature("/finance/savings"); // finance.deposit, Kelola and Kelas
+const privacy = feature("/integration/privacy"); // privacy.notice, read by every role
 const passbook = feature("/family-savings/passbook"); // finance.passbook, Pribadi
 
 const treasurer: Access = {
@@ -43,6 +44,7 @@ const homeroom: Access = {
   permissions: [
     { key: "finance.account.read", relation: "own" },
     { key: "finance.deposit.create", relation: "own" },
+    { key: "privacy.notice.read", relation: "all" },
   ],
 };
 const guardian: Access = {
@@ -70,6 +72,12 @@ describe("lensesFor", () => {
     ["a teller deposits for any student", classDeposits, teller, ["kelola"]],
     ["a guardian reads their own child's passbook", passbook, guardian, ["pribadi"]],
     ["a lens the feature does not offer is dropped", accounts, guardian, []],
+    [
+      "a teacher reads the privacy notice, whose writes are other permissions",
+      privacy,
+      homeroom,
+      ["pantau"],
+    ],
     ["a person without the resource gets no lens", passbook, treasurer, []],
   ])("%s", (_, f, access, lenses) => {
     expect(lensesFor(f, access)).toEqual(lenses);
@@ -184,4 +192,39 @@ it("offers custody management for related grants and keeps oversight read-only",
   expect(lensesFor(custody, access)).toEqual(["kelola", "pantau"]);
   expect(lensesFor(custody, { ...access, readOnly: true })).toEqual(["pantau"]);
   expect(lensesFor(custody, { ...access, permissions: access.permissions.slice(1) })).toEqual([]);
+});
+
+const held = (roles: Access["roles"], ...keys: string[]): Access => ({
+  roles,
+  readOnly: false,
+  permissions: keys.map((key) => ({
+    key,
+    relation: roles.includes("homeroom_teacher") ? "own" : "all",
+  })),
+});
+
+describe("the class ledger, where deposits are put right (spec 0001 FR-018, FR-019)", () => {
+  const ledger = feature("/class-savings/history");
+  it.each([
+    ["treasurer", "create", ["kelola"]],
+    ["homeroom_teacher", "create", ["kelas"]],
+    ["principal", "approve", ["kelola", "pantau"]],
+  ] as const)("opens for the %s, who may %s a correction", (role, action, lenses) => {
+    const access = held([role], "finance.correction.read", `finance.correction.${action}`);
+    expect(lensesFor(ledger, access)).toEqual(lenses);
+  });
+  it("opens read-only for the board", () => {
+    expect(lensesFor(ledger, held(["foundation_board"], "finance.correction.read"))).toEqual([
+      "pantau",
+    ]);
+  });
+});
+
+it("opens the weekly report for the principal, who only ever reads it", () => {
+  const reader: Access = {
+    roles: ["principal"],
+    readOnly: false,
+    permissions: [{ key: "finance.weekly_report.read", relation: "all" }],
+  };
+  expect(lensesFor(feature("/bookkeeping/weekly"), reader)).toEqual(["pantau"]);
 });

@@ -1,9 +1,15 @@
 import { m } from "@cendekia/i18n/messages";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@cendekia/ui/components/menu";
 import { cn } from "@cendekia/ui/lib/utils";
-import { GearSixIcon, UserCircleIcon } from "@phosphor-icons/react";
+import { GearSixIcon, UserCircleIcon, UsersIcon } from "@phosphor-icons/react";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+
+import { hasChildren } from "~/api/my-children";
+import { env } from "~/lib/env";
+import { portalHome } from "~/lib/portal-paths";
+import { forgetWorkspace } from "~/lib/workspace-choice";
 
 import { useShell } from "../hooks/use-shell";
 import { roleLabel } from "../model/role-label";
@@ -58,7 +64,6 @@ export function UserMenu(props: {
   const navigate = useNavigate();
   const name = workspace?.person ?? m.shell_account();
   const role = roleLabel(context?.access.roles ?? []);
-  const dark = theme.theme === "dark";
   const { open, setOpen, restoreBreakpointFocus } = useBreakpointDismissal(desktop);
 
   return (
@@ -98,10 +103,9 @@ export function UserMenu(props: {
           <GearSixIcon aria-hidden />
           {m.shell_account_settings()}
         </MenuItem>
-        <MenuItem onSelect={theme.toggle}>
-          {dark ? <SunMini /> : <MoonMini />}
-          {dark ? m.shell_theme_light() : m.shell_theme_dark()}
-        </MenuItem>
+        {open && <ChildrenItem />}
+        <ThemeItem dark={theme.theme === "dark"} toggle={theme.toggle} />
+        <ExitItem accountId={workspace?.accountId} />
       </MenuContent>
     </Menu>
   );
@@ -136,5 +140,41 @@ function ProfileRow(props: {
         </>
       )}
     </>
+  );
+}
+
+/** The way to their own children for staff who are also guardians: a full load, so no staff data goes along. */
+function ChildrenItem() {
+  const { data } = useQuery({ ...hasChildren, retry: false });
+  return (
+    data && (
+      <MenuItem onSelect={() => window.location.assign(portalHome)}>
+        <UsersIcon aria-hidden />
+        {m.my_children()}
+      </MenuItem>
+    )
+  );
+}
+
+function ThemeItem({ dark, toggle }: { dark: boolean; toggle: () => void }) {
+  return (
+    <MenuItem onSelect={toggle}>
+      {dark ? <SunMini /> : <MoonMini />}
+      {dark ? m.shell_theme_light() : m.shell_theme_dark()}
+    </MenuItem>
+  );
+}
+
+function ExitItem({ accountId }: { accountId: string | undefined }) {
+  if (!env.VITE_CLERK_PUBLISHABLE_KEY || env.VITE_API_MOCK) return null;
+  return (
+    <MenuItem
+      onSelect={() => {
+        forgetWorkspace(accountId);
+        window.location.assign("/signed-out");
+      }}
+    >
+      {m.entry_exit()}
+    </MenuItem>
   );
 }

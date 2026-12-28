@@ -8,13 +8,17 @@ package testpg
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -49,23 +53,36 @@ const (
 	reconcilePassword = "reconcile_rw"
 )
 
+// Loopback publishes the container's port on 127.0.0.1 only, for a server that
+// stays up while someone browses it.
+func Loopback() testcontainers.ContainerCustomizer {
+	return testcontainers.WithHostConfigModifier(func(h *container.HostConfig) {
+		h.PortBindings = network.PortMap{network.MustParsePort("5432/tcp"): {{HostIP: netip.AddrFrom4([4]byte{127, 0, 0, 1})}}}
+	})
+}
+
 // Server is one running PostgreSQL container.
 type Server struct {
 	host, port string
 	admin      *pgxpool.Pool
+	// databases holds each test's Database by OwnerURL, and templates one
+	// builder per set of migrations; see Migrate.
+	databases, templates sync.Map
 }
 
 // Main starts the container, runs the package's tests, and stops it. Call it
 // from TestMain: os.Exit(testpg.Main(m, &srv)).
-func Main(m *testing.M, out **Server) int {
+func Main(m *testing.M, out **Server, opts ...testcontainers.ContainerCustomizer) int {
 	ctx := context.Background()
-	pg, err := postgres.Run(ctx, Image,
+	pg, err := postgres.Run(ctx, Image, append([]testcontainers.ContainerCustomizer{
 		postgres.WithDatabase("postgres"),
 		postgres.WithUsername("owner"),
 		postgres.WithPassword("owner"),
+		// Parallel tests each keep their own pools; the default of 100 connections runs out.
+		testcontainers.WithCmdArgs("-c", "max_connections=500"),
 		testcontainers.WithWaitStrategy(wait.ForLog("database system is ready to accept connections").
-			WithOccurrence(2).WithStartupTimeout(60*time.Second)),
-	)
+			WithOccurrence(2).WithStartupTimeout(60 * time.Second)),
+	}, opts...)...)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "testpg: start postgres:", err)
 		return 1
@@ -92,7 +109,7 @@ func Main(m *testing.M, out **Server) int {
 	// As in production: the migrations grant to the cendekia_app group role, and
 	// the api logs in as a member of it that owns nothing.
 	if _, err := s.admin.Exec(ctx, "CREATE ROLE "+GroupRole+" NOLOGIN; CREATE ROLE "+RelayRole+" NOLOGIN; CREATE ROLE "+ConsoleGroupRole+" NOLOGIN; "+
-		"CREATE ROLE cendekia_wallet NOLOGIN; "+
+		"CREATE ROLE cendekia_wallet NOLOGIN; CREATE ROLE cendekia_family NOLOGIN; GRANT cendekia_family TO "+GroupRole+" WITH INHERIT FALSE, SET TRUE; "+
 		"CREATE ROLE "+ReconcileRole+" NOLOGIN; "+
 		"CREATE ROLE "+ReconcileLogin+" LOGIN PASSWORD '"+reconcilePassword+"' IN ROLE "+ReconcileRole+"; "+
 		"CREATE ROLE "+AppRole+" LOGIN PASSWORD '"+appPassword+"' IN ROLE "+GroupRole+"; "+
@@ -127,7 +144,8 @@ type Database struct {
 	Owner *pgxpool.Pool
 }
 
-// NewDatabase creates an empty database for t and drops it when t ends.
+// NewDatabase creates an empty database for t and drops it when t ends. Call
+// Migrate before anything else uses it to get the modules' schema.
 func (s *Server) NewDatabase(t testing.TB) *Database {
 	t.Helper()
 	ctx := context.Background()
@@ -148,7 +166,9 @@ func (s *Server) NewDatabase(t testing.TB) *Database {
 		t.Fatal(err)
 	}
 	d.Owner = owner
+	s.databases.Store(d.OwnerURL, d)
 	t.Cleanup(func() {
+		s.databases.Delete(d.OwnerURL)
 		owner.Close()
 		_, _ = s.admin.Exec(context.Background(), "DROP DATABASE IF EXISTS "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
 	})

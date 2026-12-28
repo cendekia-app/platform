@@ -17,15 +17,18 @@ const (
 	Treasurer       Role = "treasurer"
 	Teller          Role = "teller"
 	HomeroomTeacher Role = "homeroom_teacher"
+	Teacher         Role = "teacher"
 	Principal       Role = "principal"
 	FoundationBoard Role = "foundation_board"
 	Guardian        Role = "guardian"
 	ConsoleStaff    Role = "console_staff"
+	// Student is no unit role: it names a student who signed in as themself (0038).
+	Student Role = "student"
 )
 
 // matrixRoles are the roles with a column in the matrix, in column order.
 // The guardian holds no Pilot permission, so it has no column.
-var matrixRoles = [...]Role{Operator, Treasurer, Teller, HomeroomTeacher, Principal, FoundationBoard, ConsoleStaff}
+var matrixRoles = [...]Role{Operator, Treasurer, Teller, HomeroomTeacher, Teacher, Principal, FoundationBoard, ConsoleStaff}
 
 // LoginRoles are the roles someone signs in with during the Pilot: one per
 // matrix column (NFR-003).
@@ -33,7 +36,7 @@ func LoginRoles() []Role { return slices.Clone(matrixRoles[:]) }
 
 // Roles are every built-in role in display order (spec 0005, listRoles).
 func Roles() []Role {
-	return []Role{Operator, Principal, Treasurer, Teller, HomeroomTeacher, FoundationBoard, Guardian, ConsoleStaff}
+	return []Role{Operator, Principal, Treasurer, Teller, HomeroomTeacher, Teacher, FoundationBoard, Guardian, ConsoleStaff}
 }
 
 // ParseRole returns the built-in role named key.
@@ -53,14 +56,14 @@ func (r Role) RequiresMFA() bool {
 func (r Role) ReadOnly() bool { return r == FoundationBoard || r == Guardian }
 
 // GrantableBy lists the roles that may grant r through memberships (FR-013).
-// The board, guardian and console roles are never granted that way.
+// The board, guardian, student and console roles are never granted that way.
 func (r Role) GrantableBy() []Role {
 	switch r {
-	case Operator, Treasurer, Teller, HomeroomTeacher:
+	case Operator, Treasurer, Teller, HomeroomTeacher, Teacher:
 		return []Role{Operator, Principal}
 	case Principal:
 		return []Role{Principal}
-	case FoundationBoard, Guardian, ConsoleStaff:
+	case FoundationBoard, Guardian, ConsoleStaff, Student:
 		return nil
 	}
 	return nil
@@ -105,16 +108,77 @@ func (g Grant) Cell(r Role) Cell {
 var implicit = []string{
 	"auth.me.read", "auth.invitation.inspect", "auth.invitation.accept",
 	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive",
+	// Somebody without an account proves an address or a code of their own (0039).
+	"admission.portal.read", "admission.own_application.read", "admission.own_application.create",
+	"admission.own_application.update", "admission.own_application.respond", "admission.evidence.create",
 }
 
+// family are the permissions of a guardian for one child (spec 0036). They hold in a child scope only, and there nothing
+// else holds, whatever roles the account has as staff.
+var family = []string{
+	"finance.account.read", "finance.passbook.read", "attendance.guardian_day.read", "grading.report_card.read",
+	"communication.announcement.read", "communication.message.read", "communication.message.create",
+	"attendance.leave_notice.read", "attendance.leave_notice.create", "attendance.leave_notice.cancel",
+}
+
+// self are the permissions of a student for themself (0038 FR-007): part of the guardian's, and nothing about money,
+// messages or absence.
+var self = []string{"attendance.guardian_day.read", "grading.report_card.read", "communication.announcement.read"}
+
+// Family returns the role that holds permission in a family request: the student's when own, else the guardian's.
+func Family(permission string, own bool) (Role, bool) {
+	if own {
+		return Student, slices.Contains(self, permission)
+	}
+	return Guardian, slices.Contains(family, permission)
+}
+
+// OwnChildren lets an account list its own children. An account that is no guardian gets an empty list.
+const OwnChildren = "access.mobile_child.read"
+
 // Implicit reports whether permission belongs to every signed-in account.
-func Implicit(permission string) bool { return slices.Contains(implicit, permission) }
+func Implicit(permission string) bool {
+	return permission == OwnChildren || slices.Contains(implicit, permission)
+}
+
+// unbuilt are the rows of a granted later spec whose operations do not exist yet.
+var unbuilt = []string{
+	"people.card_print.read", "people.card_print_job.create", "people.card_print_job.read",
+	"people.card_template.read", "people.card_template.create", "people.card_template.update", "people.card_template.activate",
+	"people.photo.update", "people.photo.delete",
+	"roster.rollover.reconcile", "roster.rollover_export.read",
+	"finance.payout_line.cancel", "finance.payout_confirmation_code.create",
+	"admission.portal.create", "admission.challenge.create",
+	"admission.session.create", "admission.own_application.submit", "admission.evidence.read", "admission.slot.create", "admission.slot.read",
+	"admission.offer.create", "admission.new_student_export.read",
+}
+
+// builtSpecs are the later specs whose operations exist.
+var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043"}
+
+// builtRows are the rows whose operations exist while the rest of their spec does not: a school links a guardian to a
+// sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) before the
+// rest of attendance (0022).
+var builtRows = []string{
+	"auth.guardian_pairing.confirm", "auth.guardian_account_link.read", "auth.guardian_account_link.revoke",
+	"communication.thread.read", "communication.thread.create", "communication.message.read", "communication.message.create",
+	"attendance.leave_notice.read", "attendance.leave_notice.create", "attendance.leave_notice.cancel",
+}
+
+// granted reports whether the row is in force: every Pilot row, and those of a later spec once its operations are
+// built. Fees (0019), the front office intake (0024), identity cards (0026), the year rollover (0028), savings payouts (0029),
+// report cards (0033), announcements (0034), timetables (0035), student accounts (0038), exams on paper (0040),
+// class work (0041), student affairs (0042) and the school office (0043) stay off behind their feature flags.
+func (g Grant) granted() bool {
+	return g.Release == "" || slices.Contains(builtRows, g.Permission) ||
+		slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)
+}
 
 // pilot is the Pilot row of each permission, by key.
 var pilot = func() map[string]Grant {
 	m := make(map[string]Grant, len(matrix))
 	for _, g := range matrix {
-		if g.Release == "" {
+		if g.granted() {
 			m[g.Permission] = g
 		}
 	}
@@ -162,6 +226,13 @@ func ConsoleOnly(permission string) bool {
 	return held
 }
 
+// ConsoleGrant reports whether the permission's Pilot row grants CellConsole
+// to console staff (whether or not unit roles also hold it).
+func ConsoleGrant(permission string) bool {
+	g, ok := pilot[permission]
+	return ok && g.Cell(ConsoleStaff) == CellConsole
+}
+
 // IsRead reports whether permission only reads: its action is read or list
 // (BR-001). A read-only membership holds nothing else (BR-003).
 func IsRead(permission string) bool {
@@ -185,7 +256,7 @@ func Holds(r Role, permission string) Cell {
 func Permissions(r Role) []Grant {
 	var out []Grant
 	for _, g := range matrix {
-		if g.Release == "" && Holds(r, g.Permission) != CellNone {
+		if g.granted() && Holds(r, g.Permission) != CellNone {
 			out = append(out, g)
 		}
 	}

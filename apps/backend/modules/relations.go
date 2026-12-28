@@ -14,17 +14,21 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
+	"github.com/cendekia-app/platform/apps/backend/modules/billing"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 )
 
 // BindRelations runs after service construction. Each of the source modules
 // already depends on access, so the module graph cannot point back at them.
-var BindRelations = fx.Invoke(bindRelations)
+var BindRelations = fx.Invoke(bindRelations, bindFamilies)
 
 type relationInputs struct {
 	fx.In
 	Binder   access.RelationBinder
+	Plans    entitlement.PlanBinder `optional:"true"`
+	Billing  billing.Plans          `optional:"true"`
 	Accounts auth.Service
 	People   people.Service `optional:"true"`
 	Roster   roster.Service
@@ -32,8 +36,24 @@ type relationInputs struct {
 	Bus      event.Bus `optional:"true"`
 }
 
+type billingPlanLookup struct{ plans billing.Plans }
+
+func (l billingPlanLookup) PlanExists(ctx context.Context, code string) (bool, error) {
+	_, err := l.plans.Plan(ctx, code)
+	if errors.Is(err, billing.ErrPlanNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
 func bindRelations(in relationInputs) error {
 	in.Binder.Bind(in)
+	if in.Plans != nil && in.Billing != nil {
+		in.Plans.BindPlans(billingPlanLookup{plans: in.Billing})
+	}
 	// Contract-only applications have no relay or event bus.
 	if in.Bus == nil {
 		return nil
@@ -83,6 +103,14 @@ func (in relationInputs) StaffForAccounts(ctx context.Context, ids []value.ID) (
 		}
 	}
 	return result, nil
+}
+
+// StaffNames is empty when people is not in the application, as when the API is only described.
+func (in relationInputs) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error) {
+	if in.People == nil {
+		return nil, nil
+	}
+	return in.People.StaffNames(ctx, staff)
 }
 
 func (in relationInputs) eligible(ctx context.Context, scope tenancy.Scope, a auth.AccountInfo) (value.ID, bool, error) {

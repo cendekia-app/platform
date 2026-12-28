@@ -26,6 +26,18 @@ Never put secrets, real personal data, or customer names in a runbook; refer to 
 | Runbook                                                         | Purpose                                                          | Last tested |
 | --------------------------------------------------------------- | ---------------------------------------------------------------- | ----------- |
 | [Mark environment database](mark-environment-database.md)       | Set `cendekia.environment` on development/staging Neon databases | —           |
+| [Configure staff sign-in](configure-sign-in.md)                 | Verify invitations, MFA and session limits                       | Not yet     |
 | [Seed console membership](seed-console-membership.md)           | Grant or remove approved console access                          | Not yet     |
 | [Replay a dead-lettered event](replay-a-dead-lettered-event.md) | —                                                                | Not yet     |
+| [Investigate a ledger difference](ledger-difference.md)         | Triage a failed check or ledger mismatch                         | Not yet     |
+| [Purge superseded identifiers](purge-identifiers.md)            | Retry retention after failure or restore                         | Not yet     |
+| [Purge expired uploads](purge-uploads.md)                       | Configure the files bucket and retry failed deletions            | Not yet     |
+| [Resolve blocked custody](resolve-blocked-custody.md)           | Handle credits blocked by closed accounts                        | Not yet     |
+| [Respond to an incident](respond-to-an-incident.md)             | Contain an incident, keep evidence, notify on time               | Not yet     |
+| [Send a breach notice](send-a-breach-notice.md)                 | Written notice within 24 hours, with Indonesian templates        | Not yet     |
+| [Release a version](release-a-version.md)                       | Move a tested version to staging, then production                | Not yet     |
+| [Roll back a release](roll-back-a-release.md)                   | Return traffic to the last version that worked                   | Not yet     |
+| [Take in a support request](take-in-a-support-request.md)       | Record, answer and route a school's request                      | Not yet     |
+| [Restore from backup](restore-from-backup.md)                   | Check a missed backup and recover to an isolated database        | Not yet     |
+| [Run the monthly restore drill](restore-drill.md)               | Verify the recovery time and investigate failed steps            | Not yet     |
 | [Erase a notification address](erase-notification-address.md)   | Remove delivery and suppression records for an approved request  | Not yet     |

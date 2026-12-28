@@ -18,6 +18,9 @@ var excludesMaker = map[string]bool{
 	"finance.correction.approve":      true,
 	"finance.deduction.approve":       true,
 	"finance.purpose_payment.approve": true,
+	"finance.payout_batch.approve":    true,
+	"admission.intake.publish":        true,
+	"admission.ranking.publish":       true,
 }
 
 // ExcludesMaker reports whether permission is never held on a record whose

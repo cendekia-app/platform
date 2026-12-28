@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -17,10 +18,15 @@ import (
 )
 
 type Groups struct {
+	Years      *application.SchoolYears
+	Events     *application.SchoolEvents
+	Grades     *application.GradeLevels
 	Enrolments application.Enrolments
 	Core       entitlement.Service
 	Use        *application.ClassGroups
 	Access     access.Service
+	Rollovers  *application.Rollovers
+	Flags      *flag.Store
 }
 
 func groupProblem(err error) error {
@@ -45,12 +51,31 @@ func groupProblem(err error) error {
 		{access.ErrForbidden, 403, "forbidden", "Anda tidak punya akses"},
 		{domain.ErrClassGroupNameTaken, 409, "class-group-name-taken", "Nama rombel sudah dipakai di tahun ajaran ini"},
 		{domain.ErrClassGroupArchived, 409, "class-group-archived", "Rombel sudah diarsipkan"},
+		{domain.ErrSchoolYearOverlap, 422, "school-year-overlap", "Tanggal tahun ajaran bertumpang tindih"},
+		{domain.ErrSemesterDatesInvalid, 422, "semester-dates-invalid", "Periksa tanggal kedua semester"},
+		{domain.ErrActiveYearExists, 409, "active-year-exists", "Sudah ada tahun ajaran aktif"},
+		{domain.ErrOutsideDates, 409, "enrolments-outside-dates", "Ada penempatan siswa di luar tanggal baru"},
+		{domain.ErrGradeLevelsExist, 409, "grade-levels-exist", "Tingkat kelas sudah tersedia"},
+		{domain.ErrGradeLevelNameTaken, 409, "grade-level-name-taken", "Nama tingkat kelas sudah dipakai"},
+		{domain.ErrGradeLevelInUse, 409, "grade-level-in-use", "Tingkat kelas masih dipakai rombel"},
+		{domain.ErrGradeLevelNotFound, 404, "not-found", "Tingkat kelas tidak ditemukan"},
+		{domain.ErrSchoolEventNotFound, 404, "not-found", "Kegiatan tidak ditemukan"},
 		{domain.ErrSchoolYearClosed, 409, "school-year-closed", "Tahun ajaran sudah ditutup"},
 		{domain.ErrGradeLevelArchived, 409, "grade-level-archived", "Tingkat kelas sudah diarsipkan"},
 		{domain.ErrClassGroupNotEmpty, 409, "class-group-not-empty", "Rombel masih berisi siswa"},
 		{domain.ErrStaffNotAssignable, 422, "staff-not-assignable", "Pegawai tidak bertugas di unit ini"},
 		{domain.ErrHomeroomDateInvalid, 422, "homeroom-date-invalid", "Tanggal mulai wali kelas tidak valid"},
 		{domain.ErrVersionMismatch, 412, "version-mismatch", "Data sudah diubah orang lain, muat ulang lalu coba lagi"},
+		{domain.ErrRolloverExists, 409, "rollover-exists", "Kenaikan kelas tahun ini sudah disiapkan"},
+		{domain.ErrRolloverYear, 409, "rollover-year-conflict", "Tahun ajaran berikutnya belum cocok"},
+		{domain.ErrRolloverLocked, 409, "rollover-locked", "Tahun ajaran sudah dibuka"},
+		{domain.ErrRolloverDecision, 422, "rollover-decision-invalid", "Periksa keputusan dan rombel tujuan"},
+		{domain.ErrRolloverBlocked, 409, "rollover-blocked", "Masih ada yang perlu diselesaikan"},
+		{domain.ErrRolloverNotSubmitted, 409, "rollover-not-submitted", "Rencana belum diajukan"},
+		{domain.ErrRolloverStale, 409, "rollover-stale", "Data berubah. Ajukan ulang rencana ini"},
+		{domain.ErrRolloverEarly, 409, "rollover-too-early", "Tahun ajaran baru belum bisa dibuka"},
+		{domain.ErrRolloverSamePerson, 422, "same-person-refused", "Persetujuan harus dilakukan petugas lain"},
+		{domain.ErrNotContinuable, 409, "semester-not-continuable", "Semester ini belum bisa dilanjutkan"},
 		{domain.ErrIdempotencyKeyReused, 409, "idempotency-key-reused", "Kunci idempotensi sudah dipakai untuk permintaan lain"},
 	} {
 		if errors.Is(err, p.err) {
@@ -59,9 +84,9 @@ func groupProblem(err error) error {
 	}
 	var field *domain.FieldError
 	if errors.As(err, &field) {
-		return app.Problem(422, field.Message, nil)
+		return &app.ProblemDetails{Status: 422, Type: "https://cendekia.app/problems/validation-failed", Title: field.Message, Errors: []app.ProblemDetail{{Location: field.Location, Message: field.Message}}}
 	}
-	return app.Problem(503, "Layanan belum tersedia", nil)
+	return app.Failure(503, "Layanan belum tersedia", err)
 }
 
 func view(g domain.ClassGroup, on value.Date) ClassGroup {

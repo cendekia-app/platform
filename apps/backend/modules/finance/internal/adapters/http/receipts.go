@@ -18,6 +18,9 @@ import (
 )
 
 func receiptProblem(err error) error {
+	if unsafeAmount(err) {
+		return depositProblem(err)
+	}
 	for _, p := range []struct {
 		err    error
 		status int
@@ -39,13 +42,23 @@ func receiptProblem(err error) error {
 }
 
 func receiptBody(r domain.ReceiptSlip) Receipt {
-	status, pending := r.Status, r.Pending
+	status, current, pending := r.Status, r.CurrentStatus, r.Pending
 	var class *string
 	if r.ClassName != "" {
 		class = &r.ClassName
 	}
-	return Receipt{ClassName: class, ID: r.ID, Number: r.Number, Kind: "deposit", AccountID: r.Account, StudentName: r.StudentName, Amount: r.Amount,
-		BalanceAfter: r.BalanceAfter, LineStatus: &status, PendingAmount: &pending, IssuedOn: r.On, Channel: r.Channel, RecordedByName: r.StaffName}
+	body := Receipt{DepositID: r.Deposit, ClassName: class, ID: r.ID, Number: r.Number, Kind: "deposit", AccountID: r.Account, StudentName: r.StudentName, Amount: r.Amount,
+		BalanceAfter: r.BalanceAfter, LineStatus: &status, CurrentStatus: &current, PendingAmount: &pending, IssuedOn: r.On, Channel: r.Channel, RecordedByName: r.StaffName}
+	if r.PendingHidden {
+		body.PendingAmount = nil
+	}
+	if r.Corrects != "" {
+		body.Kind = "correction"
+		body.LineStatus, body.CurrentStatus = nil, nil
+		body.PendingAmount = nil
+		body.CorrectsReceiptNumber = &r.Corrects
+	}
+	return body
 }
 
 func optionalUUID(s string) (*value.ID, error) {
@@ -61,6 +74,19 @@ func optionalUUID(s string) (*value.ID, error) {
 
 func (h *Savings) listReceipts(ctx context.Context, in *listReceiptsInput) (*result[ReceiptList], error) {
 	f := application.ReceiptFilter{From: in.From, To: in.To}
+	if in.Mine {
+		if h.Handovers.Roles == nil {
+			return nil, unavailable()
+		}
+		staff, err := h.Handovers.Roles.CurrentStaff(ctx)
+		if err != nil {
+			return nil, receiptProblem(err)
+		}
+		if staff == (value.ID{}) {
+			return nil, receiptProblem(access.ErrForbidden)
+		}
+		f.Teller = &staff
+	}
 	var err error
 	if f.Account, err = optionalUUID(in.AccountID); err != nil {
 		return nil, app.Problem(422, "ID murid atau setoran tidak valid", nil)
@@ -101,7 +127,11 @@ func (h *Savings) getDepositReceipts(ctx context.Context, in *getDepositReceipts
 		if status == "pending" {
 			status = "Menunggu dihitung bendahara"
 		}
-		pages[i] = application.SlipText{Class: s.ClassName, Status: status, Pending: s.Pending.String(), Number: s.Number, Student: s.StudentName, Amount: s.Amount.String(), Day: indonesianDay(s.On),
+		pending := s.Pending.String()
+		if s.PendingHidden {
+			pending = "Menunggu dihitung"
+		}
+		pages[i] = application.SlipText{Class: s.ClassName, Status: status, Pending: pending, Number: s.Number, Student: s.StudentName, Amount: s.Amount.String(), Day: indonesianDay(s.On),
 			Channel: channelLabel(s.Channel), Staff: s.StaffName, Balance: s.BalanceAfter.String(), Copy: s.Copy}
 	}
 	doc := application.SlipsPDF(pages)
@@ -113,11 +143,9 @@ func (h *Savings) getDepositReceipts(ctx context.Context, in *getDepositReceipts
 	}}, nil
 }
 
-var months = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
-
 func indonesianDay(d value.Date) string {
 	t := d.MidnightUTC()
-	return fmt.Sprintf("%d %s %d", t.Day(), months[t.Month()-1], t.Year())
+	return fmt.Sprintf("%d %s %d", t.Day(), application.MonthName(t.Month()), t.Year())
 }
 
 func channelLabel(channel string) string {

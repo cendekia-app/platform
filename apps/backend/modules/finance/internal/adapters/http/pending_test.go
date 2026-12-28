@@ -46,6 +46,8 @@ func TestDepositResponses(t *testing.T) {
 		status int
 		kind   string
 	}{
+		{domain.ErrChannelDisabled, 422, "channel-not-enabled"},
+		{domain.ErrCardBlocked, 409, "card-blocked"},
 		{domain.ErrClosed, 409, "account-closed"},
 		{domain.ErrForbidden, 403, "forbidden"},
 		{domain.ErrIdempotencyKeyReused, 422, "idempotency-key-reused"},

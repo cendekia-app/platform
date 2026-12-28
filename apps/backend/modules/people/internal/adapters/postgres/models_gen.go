@@ -15,13 +15,115 @@ type ActiveStudentTotal struct {
 	Active       int32
 }
 
-type Idempotency struct {
+type Card struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	HolderKind    string
+	HolderID      uuid.UUID
+	Code          string
+	Status        string
+	BlockedReason pgtype.Text
+	BlockedAt     pgtype.Timestamptz
+	ReplacesID    pgtype.UUID
+	IssuedAt      pgtype.Timestamptz
+	Version       int32
+}
+
+type Guardian struct {
+	ID              uuid.UUID
+	UnitID          uuid.UUID
+	FoundationID    uuid.UUID
+	FullName        string
+	NameKey         string
+	NikCiphertext   []byte
+	NikDigest       []byte
+	NikLastFour     pgtype.Text
+	PhoneCiphertext []byte
+	PhoneDigest     []byte
+	EmailCiphertext []byte
+	Version         int32
+}
+
+type GuardianAuthority struct {
+	ID          uuid.UUID
 	UnitID      uuid.UUID
-	Key         string
-	RequestHash []byte
-	StatusCode  int16
-	Response    []byte
-	CreatedAt   pgtype.Timestamptz
+	LinkID      uuid.UUID
+	Revision    int32
+	Basis       pgtype.Text
+	EvidenceRef pgtype.UUID
+	ValidFrom   pgtype.Date
+	ValidUntil  pgtype.Date
+	CheckedBy   uuid.UUID
+	CheckedAt   pgtype.Timestamptz
+	RevokesID   pgtype.UUID
+}
+
+type GuardianEvidence struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	RegisteredAt pgtype.Timestamptz
+	Document     pgtype.Text
+	SeenOn       pgtype.Date
+}
+
+type GuardianLink struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	FoundationID uuid.UUID
+	StudentID    uuid.UUID
+	GuardianID   uuid.UUID
+	Relationship string
+	IsPrimary    bool
+	StartedAt    pgtype.Timestamptz
+	EndedAt      pgtype.Timestamptz
+	EndReason    pgtype.Text
+	Version      int32
+}
+
+type GuardianMatch struct {
+	TokenDigest []byte
+	UnitID      uuid.UUID
+	Subject     string
+	GuardianID  uuid.UUID
+	ExpiresAt   pgtype.Timestamptz
+}
+
+type GuardianMatchAttempt struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	SubjectDigest []byte
+	CreatedAt     pgtype.Timestamptz
+}
+
+type GuardianPin struct {
+	GuardianID     uuid.UUID
+	UnitID         uuid.UUID
+	PinHash        string
+	PepperVersion  int16
+	FailedAttempts int16
+	LockedUntil    pgtype.Timestamptz
+	SetAt          pgtype.Timestamptz
+	Version        int64
+}
+
+type GuardianPinAttempt struct {
+	ID          uuid.UUID
+	UnitID      uuid.UUID
+	GuardianID  uuid.UUID
+	Actor       string
+	Purpose     string
+	Outcome     string
+	AttemptedAt pgtype.Timestamptz
+}
+
+type Idempotency struct {
+	UnitID           uuid.UUID
+	Key              string
+	RequestHash      []byte
+	StatusCode       int16
+	Response         []byte
+	CreatedAt        pgtype.Timestamptz
+	GuardianResponse []byte
 }
 
 type IdentifierCandidate struct {
@@ -47,6 +149,13 @@ type IdentifierCheck struct {
 	CheckedOn    pgtype.Date
 	VerifiedBy   uuid.UUID
 	RecordedAt   pgtype.Timestamptz
+}
+
+type Inbox struct {
+	EventID     uuid.UUID
+	Handler     string
+	UnitID      uuid.UUID
+	ProcessedAt pgtype.Timestamptz
 }
 
 type Outbox struct {
@@ -91,6 +200,8 @@ type Staff struct {
 	Version         int32
 	CreatedAt       pgtype.Timestamptz
 	UpdatedAt       pgtype.Timestamptz
+	EmailBouncedAt  pgtype.Timestamptz
+	EmailBounceKind pgtype.Text
 }
 
 type StaffAssignment struct {
@@ -167,4 +278,22 @@ type StudentStatusEntry struct {
 	ReversesEntryID       pgtype.UUID
 	RecordedBy            string
 	CreatedAt             pgtype.Timestamptz
+}
+
+type TransferOffer struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	FoundationID      uuid.UUID
+	DestinationUnitID uuid.UUID
+	SourceStudentID   uuid.UUID
+	DepartureID       uuid.UUID
+	Status            string
+	EffectiveOn       pgtype.Date
+	Snapshot          []byte
+	AcceptedStudentID pgtype.UUID
+	DeclineReason     pgtype.Text
+	CreatedAt         pgtype.Timestamptz
+	ExpiresAt         pgtype.Timestamptz
+	DecidedAt         pgtype.Timestamptz
+	Version           int32
 }

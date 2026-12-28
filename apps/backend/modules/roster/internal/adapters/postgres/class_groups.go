@@ -15,6 +15,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
@@ -23,10 +24,11 @@ import (
 type GroupStore struct {
 	pool  *pgxpool.Pool
 	clock value.Clock
+	trail audit.Service
 }
 
-func NewGroupStore(pool *pgxpool.Pool, clock value.Clock) *GroupStore {
-	return &GroupStore{pool, clock}
+func NewGroupStore(pool *pgxpool.Pool, clock value.Clock, trail audit.Service) *GroupStore {
+	return &GroupStore{pool, clock, trail}
 }
 
 func (s *GroupStore) Read(ctx context.Context) (application.GroupState, error) {
@@ -120,7 +122,8 @@ func (s *GroupStore) WriteGroup(ctx context.Context, c application.GroupChange, 
 			return err
 		}
 		scope, _ := tenancy.From(ctx)
-		if err := s.save(ctx, q, g, scope.Subject, c.ID == (value.ID{}) || !c.From.IsZero()); err != nil {
+		previous, _ := state.Get(c.ID)
+		if err := s.saveAndAudit(ctx, q, previous, g, scope.Subject, c.ID == (value.ID{}) || !c.From.IsZero()); err != nil {
 			return err
 		}
 		return rememberGroup(ctx, q, c, g, hash[:])
@@ -129,6 +132,13 @@ func (s *GroupStore) WriteGroup(ctx context.Context, c application.GroupChange, 
 		return domain.ClassGroup{}, fmt.Errorf("write group: %w", err)
 	}
 	return g, nil
+}
+
+func (s *GroupStore) saveAndAudit(ctx context.Context, q *Queries, previous, g domain.ClassGroup, subject string, appendHistory bool) error {
+	if err := s.save(ctx, q, g, subject, appendHistory); err != nil {
+		return err
+	}
+	return s.auditGroup(ctx, q, previous, g)
 }
 
 func (s *GroupStore) save(ctx context.Context, q *Queries, g domain.ClassGroup, subject string, appendHistory bool) error {
@@ -214,6 +224,7 @@ func (s *GroupStore) StaffEnded(ctx context.Context, e event.Event) error {
 	if ended.ActiveAssignmentsLeft != 0 {
 		return nil
 	}
+	ctx = tenancy.WithActor(ctx, tenancy.Actor{Kind: tenancy.ActorSystem, Subject: event.RelaySubject})
 	return event.Once(ctx, s.pool, "roster.staff_ended", e, func(ctx context.Context, tx pgx.Tx) error {
 		q := New(tx)
 		if err := lockGroups(ctx, q, scope.Unit); err != nil {
@@ -223,18 +234,27 @@ func (s *GroupStore) StaffEnded(ctx context.Context, e event.Event) error {
 		if err != nil {
 			return err
 		}
-		for _, g := range state.Groups {
-			cleared, _ := g.ClearHomeroom(ended.StaffID, ended.EndsOn)
-			for _, h := range cleared.History[len(g.History):] {
-				g.History = append(g.History, h)
-				g.Version++
-				if err := s.save(ctx, q, g, "roster.staff_ended", true); err != nil {
-					return err
-				}
+		return s.clearHomeroom(ctx, q, state, ended)
+	})
+}
+
+// clearHomeroom takes a departed teacher off every class of a year that is still open.
+func (s *GroupStore) clearHomeroom(ctx context.Context, q *Queries, state application.GroupState, ended people.StaffAssignmentEndedV1) error {
+	for _, g := range state.Groups {
+		if state.Closed(g) {
+			continue
+		}
+		cleared, _ := g.ClearHomeroom(ended.StaffID, ended.EndsOn)
+		for _, h := range cleared.History[len(g.History):] {
+			previous := g
+			g.History = append(g.History, h)
+			g.Version++
+			if err := s.saveAndAudit(ctx, q, previous, g, "roster.staff_ended", true); err != nil {
+				return err
 			}
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 func rememberGroup(ctx context.Context, q *Queries, c application.GroupChange, g domain.ClassGroup, hash []byte) error {
@@ -277,4 +297,13 @@ func replayGroup(ctx context.Context, q *Queries, key string, hash []byte, g *do
 		return false, fmt.Errorf("decode group: %w", err)
 	}
 	return true, nil
+}
+
+// LockDailyRoster shares the mutation guard with group, placement and semester writers.
+func LockDailyRoster(ctx context.Context, tx pgx.Tx) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || !scope.Write {
+		return tenancy.ErrForbidden
+	}
+	return lockGroups(ctx, New(tx), scope.Unit)
 }

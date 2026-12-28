@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -28,7 +29,10 @@ func (DayCloseOrderError) Unwrap() error   { return domain.ErrDayOrder }
 const dayCloseSelect = `SELECT c.id,c.business_date,c.status,c.opening_amount,c.expected_amount,c.counted_amount,c.lines,
  c.journal_mark,c.count_attempts,coalesce(c.note,''),coalesce(c.report_number,''),c.staff_custody,c.created_by,c.created_at,
  c.locked_by,c.locked_at,c.version,
- (SELECT n.denominations FROM day_close_count n WHERE n.day_close_id=c.id ORDER BY n.attempt DESC LIMIT 1)
+ (SELECT coalesce(jsonb_agg(DISTINCT n.counted_by),'[]'::jsonb) FROM day_close_count n WHERE n.day_close_id=c.id AND n.attempt>1),
+ (SELECT n.denominations FROM day_close_count n WHERE n.day_close_id=c.id ORDER BY n.attempt DESC LIMIT 1),
+ (SELECT jsonb_agg(jsonb_build_object('Stream',s.stream,'Opening',s.opening_amount,'Expected',s.expected_amount,'Counted',s.counted_amount) ORDER BY s.stream DESC)
+  FROM day_close_stream s WHERE s.day_close_id=c.id AND s.attempt=c.count_attempts)
  FROM day_close c WHERE `
 
 type storedLine struct {
@@ -50,15 +54,21 @@ type storedCustody struct {
 
 func scanDayClose(row pgx.Row) (domain.DayClose, error) {
 	var d domain.DayClose
-	var lines, custody, counts []byte
+	var lines, custody, counts, streams []byte
 	var lockedBy *value.ID
 	err := row.Scan(&d.ID, &d.Date, &d.Status, &d.Opening, &d.Expected, &d.Counted, &lines, &d.Mark, &d.Attempts, &d.Note, &d.Report,
-		&custody, &d.CreatedBy, &d.Created, &lockedBy, &d.Locked, &d.Version, &counts)
+		&custody, &d.CreatedBy, &d.Created, &lockedBy, &d.Locked, &d.Version, &d.Recounters, &counts, &streams)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, domain.ErrCashMissing
 	}
 	if err != nil {
 		return d, fmt.Errorf("read day close: %w", err)
+	}
+	if _, err := ledger.ExactSum(0, d.Opening); err != nil {
+		return d, err
+	}
+	if _, err := ledger.ExactSum(d.Counted, -d.Expected); err != nil {
+		return d, err
 	}
 	if lockedBy != nil {
 		d.LockedBy = *lockedBy
@@ -69,7 +79,7 @@ func scanDayClose(row pgx.Row) (domain.DayClose, error) {
 	for _, part := range []struct {
 		raw []byte
 		to  any
-	}{{lines, &sl}, {counts, &sc}, {custody, &cu}} {
+	}{{lines, &sl}, {counts, &sc}, {custody, &cu}, {streams, &d.Streams}} {
 		if len(part.raw) == 0 {
 			continue
 		}
@@ -77,16 +87,53 @@ func scanDayClose(row pgx.Row) (domain.DayClose, error) {
 			return d, fmt.Errorf("decode day close: %w", err)
 		}
 	}
+	if err = exactStreams(d.Streams); err != nil {
+		return d, err
+	}
 	for _, l := range sl {
+		if _, err := ledger.ExactSum(0, l.Amount); err != nil {
+			return d, err
+		}
 		d.Lines = append(d.Lines, domain.CloseLine(l))
 	}
 	for _, c := range sc {
 		d.Denominations = append(d.Denominations, domain.DenominationCount{Denomination: domain.Denomination{Value: c.Value, Form: c.Form}, Quantity: c.Quantity})
 	}
 	for _, c := range cu {
+		if _, err := ledger.ExactSum(0, c.Amount); err != nil {
+			return d, err
+		}
 		d.Custody = append(d.Custody, domain.CustodyHeld(c))
 	}
 	return d, nil
+}
+
+// withholdCustody blanks the amounts of staff whose handover the reader still has to count.
+func (s CashStore) withholdCustody(ctx context.Context, a domain.CashActor, closes []domain.DayClose) error {
+	if !a.Treasurer && !a.Principal || !slices.ContainsFunc(closes, func(d domain.DayClose) bool { return len(d.Custody) > 0 }) {
+		return nil
+	}
+	var pending []value.ID
+	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
+		b.Queue(`SELECT h.holder_staff_id FROM handover h WHERE `+handoverMustCount("$1", "$2"), a.Staff, value.Today(s.Repo.clock)).Query(func(rows pgx.Rows) error {
+			var err error
+			if pending, err = pgx.CollectRows(rows, pgx.RowTo[value.ID]); err != nil {
+				return fmt.Errorf("collect uncounted handovers: %w", err)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("find uncounted handovers: %w", err)
+	}
+	for _, d := range closes {
+		for i := range d.Custody {
+			if slices.Contains(pending, d.Custody[i].Staff) {
+				d.Custody[i].Amount = 0
+			}
+		}
+	}
+	return nil
 }
 
 // DayCloses lists closes newest date first.
@@ -113,7 +160,10 @@ func (s CashStore) DayCloses(ctx context.Context, q application.DayCloseFilter) 
 			return rows.Err()
 		})
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, s.withholdCustody(ctx, q.Actor, out)
 }
 
 // BusinessDay reports the posting date and whether today is locked (FR-018).
@@ -142,7 +192,16 @@ func (s CashStore) BusinessDay(ctx context.Context) (domain.BusinessDay, error) 
 			return fmt.Errorf("find oldest unlocked date: %w", err)
 		}
 		out.OldestUnlocked = oldest
-		return nil
+		// After today is locked, money already posts to a later day.
+		through := out.Today
+		if out.Posting.After(through) {
+			through = out.Posting
+		}
+		streams, err := safeStreams(ctx, tx, through)
+		for _, s := range streams {
+			out.Streams = append(out.Streams, s.Stream)
+		}
+		return err
 	})
 	return out, err
 }
@@ -159,7 +218,7 @@ func (s CashStore) ChangeDayClose(ctx context.Context, a domain.CashActor, c app
 	if err := s.dayCloseEnabled(ctx); err != nil {
 		return domain.DayClose{}, false, err
 	}
-	return cashWrite(ctx, s, a, c.Key, c, c.Action != "lock", func(x *cashTx) (domain.DayClose, error) {
+	d, replay, err := cashWrite(ctx, s, a, c.Key, c, c.Action != "lock", func(x *cashTx) (domain.DayClose, error) {
 		switch c.Action {
 		case "create":
 			return x.openClose(ctx, c)
@@ -169,6 +228,12 @@ func (s CashStore) ChangeDayClose(ctx context.Context, a domain.CashActor, c app
 			return x.lockClose(ctx, c)
 		}
 	})
+	if err != nil {
+		return d, replay, err
+	}
+	out := []domain.DayClose{d}
+	err = s.withholdCustody(ctx, a, out)
+	return out[0], replay, err
 }
 
 // safeMovements totals the safe's postings: the balance before date, through date, the BR-011 lines of date and
@@ -202,6 +267,9 @@ func (x *cashTx) safeMovements(ctx context.Context, on value.Date) (opening, exp
 	if err != nil {
 		return 0, 0, nil, 0, fmt.Errorf("scan safe movements: %w", err)
 	}
+	if _, err = ledger.ExactSum(expected, -opening); err != nil {
+		return 0, 0, nil, 0, err
+	}
 	var net value.Rupiah
 	index := map[string]int{}
 	for _, m := range moved {
@@ -210,12 +278,18 @@ func (x *cashTx) safeMovements(ctx context.Context, on value.Date) (opening, exp
 			return 0, 0, nil, 0, err
 		}
 		if m.inflow {
-			net += m.amount
+			net, err = ledger.ExactSum(net, m.amount)
 		} else {
-			net -= m.amount
+			net, err = ledger.ExactSum(net, -m.amount)
+		}
+		if err != nil {
+			return 0, 0, nil, 0, err
 		}
 		if i, ok := index[kind]; ok {
-			lines[i].Amount += m.amount
+			lines[i].Amount, err = ledger.ExactSum(lines[i].Amount, m.amount)
+			if err != nil {
+				return 0, 0, nil, 0, err
+			}
 			lines[i].Count += m.journal
 			continue
 		}
@@ -234,7 +308,7 @@ func (x *cashTx) safeMovements(ctx context.Context, on value.Date) (opening, exp
 
 func (x *cashTx) refuseOpenHandovers(ctx context.Context, on value.Date) error {
 	var pending bool
-	if err := x.QueryRow(ctx, `SELECT EXISTS (SELECT FROM handover WHERE business_date=$1 AND status IN ('open','disputed'))`, on).Scan(&pending); err != nil {
+	if err := x.QueryRow(ctx, `SELECT EXISTS (SELECT FROM handover WHERE business_date=$1 AND status IN ('open','disputed')) OR EXISTS (SELECT FROM fee_handover WHERE business_date=$1 AND status IN ('open','disputed'))`, on).Scan(&pending); err != nil {
 		return fmt.Errorf("find pending handovers: %w", err)
 	}
 	if pending {
@@ -268,6 +342,9 @@ func (x *cashTx) openClose(ctx context.Context, c application.DayCloseCommand) (
 	if d.Opening, d.Expected, d.Lines, d.Mark, err = x.safeMovements(ctx, c.Date); err != nil {
 		return d, err
 	}
+	if err = x.countStreams(ctx, &d, c.Streams); err != nil {
+		return d, err
+	}
 	lines, err := json.Marshal(d.Lines)
 	if err != nil {
 		return d, fmt.Errorf("encode lines: %w", err)
@@ -299,7 +376,7 @@ func (x *cashTx) appendCount(ctx context.Context, d domain.DayClose, counts []do
 		value.NewID(), d.ID, d.Attempts, raw, d.Counted, x.actor.Staff, x.store.Repo.clock.Now()); err != nil {
 		return fmt.Errorf("record count: %w", err)
 	}
-	return nil
+	return x.appendStreams(ctx, d)
 }
 
 func (x *cashTx) recount(ctx context.Context, c application.DayCloseCommand) (domain.DayClose, error) {
@@ -317,6 +394,9 @@ func (x *cashTx) recount(ctx context.Context, c application.DayCloseCommand) (do
 		return d, err
 	}
 	if d.Opening, d.Expected, d.Lines, d.Mark, err = x.safeMovements(ctx, d.Date); err != nil {
+		return d, err
+	}
+	if err = x.countStreams(ctx, &d, c.Streams); err != nil {
 		return d, err
 	}
 	d.Attempts++
@@ -342,6 +422,13 @@ func (x *cashTx) freezePeriod(ctx context.Context) error {
 	if _, err := x.Exec(ctx, `SELECT set_config('lock_timeout','5000ms',true)`); err != nil {
 		return fmt.Errorf("set lock timeout: %w", err)
 	}
+	if err := ledger.LockPublication(ctx, x.Tx); err != nil {
+		var lockErr *pgconn.PgError
+		if errors.As(err, &lockErr) && lockErr.Code == "55P03" {
+			return ledger.ErrBusy
+		}
+		return fmt.Errorf("freeze publication: %w", err)
+	}
 	if _, err := x.Exec(ctx, `INSERT INTO ledger_period DEFAULT VALUES ON CONFLICT (unit_id) DO NOTHING`); err != nil {
 		return fmt.Errorf("ensure period: %w", err)
 	}
@@ -364,6 +451,7 @@ func (x *cashTx) lockClose(ctx context.Context, c application.DayCloseCommand) (
 	if d.Version != c.Version {
 		return d, domain.ErrStaleVersion
 	}
+	d.Blind = d.Status == "counted" && !slices.Contains(d.Recounters, x.actor.Staff)
 	if err = d.CheckLock(c.Note); err != nil {
 		return d, err
 	}
@@ -372,6 +460,14 @@ func (x *cashTx) lockClose(ctx context.Context, c application.DayCloseCommand) (
 	}
 	if err = x.freezePeriod(ctx); err != nil {
 		return d, err
+	}
+	// A failed replay cannot clear a previously observed difference.
+	var blocked bool
+	if err = x.QueryRow(ctx, `SELECT coalesce((SELECT status = 'difference' FROM ledger_reconciliation WHERE status <> 'failed' ORDER BY started_at DESC,id DESC LIMIT 1),false)`).Scan(&blocked); err != nil {
+		return d, fmt.Errorf("read reconciliation: %w", err)
+	}
+	if blocked {
+		return d, domain.ErrLedgerDifference
 	}
 	if err = x.verifyUnchanged(ctx, d); err != nil {
 		return d, err
@@ -409,6 +505,13 @@ func (x *cashTx) sealClose(ctx context.Context, d domain.DayClose, note string, 
 	}
 	if err = x.book.LockThrough(ctx, x.Tx, d.Date); err != nil {
 		return d, err
+	}
+	var reserved bool
+	if err = x.QueryRow(ctx, "SELECT EXISTS(SELECT 1"+reservedFunds+")").Scan(&reserved); err != nil {
+		return d, fmt.Errorf("check pending fee replacements: %w", err)
+	}
+	if reserved {
+		return d, domain.ErrHandoversPending
 	}
 	if err = x.record(ctx, "day_close", "lock", d.ID, "counted", "locked", d.Version); err != nil {
 		return d, err

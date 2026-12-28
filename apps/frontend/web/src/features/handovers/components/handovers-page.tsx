@@ -1,16 +1,20 @@
 import { formatDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { AvatarStack } from "@cendekia/ui/components/avatar";
+import { Count } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
-import { Tag } from "@cendekia/ui/components/tag";
-import { ListBulletIcon, Squares2X2Icon } from "@heroicons/react/16/solid";
-import { ArrowRightIcon, FunnelIcon, PlusIcon } from "@heroicons/react/20/solid";
+import {
+  ArrowRightIcon,
+  FunnelIcon,
+  ListBulletsIcon,
+  PlusIcon,
+  SquaresFourIcon,
+} from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { demoHandovers } from "../hooks/demo-handovers";
 import { stages, type Handover, type HandoverRepository } from "../model/handover-repository";
@@ -30,7 +34,7 @@ export function HandoversPage({ canAct, unit, ...actions }: Actions & { unit?: s
     <Page>
       <PageHeader title={m.nav_handovers()} />
       <Block>
-        <Card className="p-5">{m.handover_live()}</Card>
+        <Card pad>{m.handover_live()}</Card>
       </Block>
     </Page>
   );
@@ -53,7 +57,7 @@ export function Board({ repository, canAct }: { repository: HandoverRepository; 
         value: "board" as const,
         label: (
           <>
-            <Squares2X2Icon className="size-4" aria-hidden />
+            <SquaresFourIcon className="size-4" aria-hidden />
             {m.handover_board()}
           </>
         ),
@@ -62,7 +66,7 @@ export function Board({ repository, canAct }: { repository: HandoverRepository; 
         value: "list" as const,
         label: (
           <>
-            <ListBulletIcon className="size-4" aria-hidden />
+            <ListBulletsIcon className="size-4" aria-hidden />
             {m.handover_list()}
           </>
         ),
@@ -169,7 +173,7 @@ function Columns({ shown, setOpen }: { shown: Handover[]; setOpen: (id: string) 
             <header className="mx-1.5 mb-1.5 flex h-10 items-center gap-2 text-sm">
               <span aria-hidden className={"size-2 shrink-0 rounded-full " + dot} />
               <h2 className="truncate font-medium text-foreground">{label()}</h2>
-              <Tag className="bg-card">{items.length}</Tag>
+              <Count>{items.length}</Count>
               <span className="ms-auto text-xs text-muted-foreground tabular">
                 {stage === "to-count" ? m.handover_blind() : formatRupiah(total)}
               </span>

@@ -8,6 +8,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/domain"
 )
 
 // StudentStatus is where a student stands in the unit.
@@ -274,6 +275,22 @@ func (ReinstateRequest) SchemaDescription() string {
 	return "Why the principal reverses the last status change."
 }
 
+// TransferUnit is a unit of the same foundation a student can move to or come from.
+type TransferUnit struct {
+	ID   value.ID `json:"id" format:"uuid" maxLength:"36"`
+	Name string   `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f\\x7f]*$"`
+}
+
+func (TransferUnit) SchemaDescription() string {
+	return "Another unit of the same foundation, by name only."
+}
+
+type TransferUnitPage struct {
+	Items []TransferUnit `json:"items" maxItems:"200"`
+}
+
+func (TransferUnitPage) SchemaDescription() string { return "Units ordered by name and ID." }
+
 // IncomingTransferSummary is a transfer offer as the list shows it, without
 // the student's birth date.
 type IncomingTransferSummary struct {
@@ -325,3 +342,25 @@ type ReasonRequest struct {
 }
 
 func (ReasonRequest) SchemaDescription() string { return "Why the record is declined or ended." }
+
+// Resolve names identifier failures even when schema validation runs before the handler.
+// Huma supplies the individual field locations for pattern violations.
+func (b *CreateStudentRequest) Resolve(_ huma.Context) []error {
+	for _, field := range []struct {
+		input    *string
+		location string
+		check    func(string, string) (string, *domain.FieldError)
+	}{
+		{b.NIS.Value, "body.nis", domain.NIS},
+		{b.NISN.Value, "body.nisn", domain.NISN},
+		{b.NIK.Value, "body.nik", domain.NIK},
+		{b.Admission.OriginNPSN.Value, "body.admission.originNpsn", domain.NPSN},
+	} {
+		if field.input != nil {
+			if _, err := field.check(*field.input, field.location); err != nil {
+				return []error{studentError(err)}
+			}
+		}
+	}
+	return nil
+}

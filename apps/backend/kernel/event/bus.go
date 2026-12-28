@@ -66,14 +66,20 @@ func New(name string, unit value.ID, at time.Time, payload any) (Event, error) {
 // transaction, so the event exists if and only if the business change commits.
 // The worker's Relay reads the outbox and calls Bus.Dispatch.
 func Publish(ctx context.Context, tx pgx.Tx, schema string, e Event) error {
-	sql := fmt.Sprintf(
-		`INSERT INTO %s.outbox (id, name, unit_id, occurred_at, payload) VALUES ($1, $2, $3, $4, $5)`,
-		pgx.Identifier{schema}.Sanitize(),
-	)
-	if _, err := tx.Exec(ctx, sql, e.ID, e.Name, e.UnitID, e.OccurredAt, e.Payload); err != nil {
+	if _, err := tx.Exec(ctx, outboxInsert(schema), e.ID, e.Name, e.UnitID, e.OccurredAt, e.Payload); err != nil {
 		return fmt.Errorf("outbox insert %s: %w", e.Name, err)
 	}
 	return nil
+}
+
+// Queue is Publish for a caller that writes many rows in one trip. The caller sends the batch in its own transaction.
+func Queue(b *pgx.Batch, schema string, e Event) {
+	b.Queue(outboxInsert(schema), e.ID, e.Name, e.UnitID, e.OccurredAt, e.Payload)
+}
+
+func outboxInsert(schema string) string {
+	return fmt.Sprintf(`INSERT INTO %s.outbox (id, name, unit_id, occurred_at, payload) VALUES ($1, $2, $3, $4, $5)`,
+		pgx.Identifier{schema}.Sanitize())
 }
 
 // LocalBus dispatches events to handlers in the same process.

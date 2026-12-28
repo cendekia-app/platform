@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -33,6 +34,11 @@ const (
 // Config holds every setting the backend reads at startup. Secrets come from
 // Secret Manager in the cloud and from .env (via compose) locally.
 type Config struct {
+	PrivacyResponseHours   map[string]int `env:"PRIVACY_RESPONSE_HOURS"`
+	PrivacyEnabled         bool           `env:"PRIVACY_ENABLED" envDefault:"false"`
+	PrivacyConsentEnabled  bool           `env:"PRIVACY_CONSENT_ENABLED" envDefault:"false"`
+	PrivacyRequestsEnabled bool           `env:"PRIVACY_REQUESTS_ENABLED" envDefault:"false"`
+
 	Env                string        `env:"APP_ENV" envDefault:"local"`
 	Version            string        `env:"APP_VERSION" envDefault:"dev"`
 	Port               int           `env:"PORT" envDefault:"8080"`
@@ -43,10 +49,23 @@ type Config struct {
 	CORSOrigins        []string      `env:"CORS_ORIGINS" envSeparator:","`
 
 	// CloudRunService is set by the runtime on services behind Google ingress.
-	CloudRunService       string `env:"K_SERVICE"`
-	ClerkSecretKey        string `env:"CLERK_SECRET_KEY"`
-	PeopleDigestKey       string `env:"PEOPLE_DIGEST_KEY"`
-	PeopleEncryptionKeyV1 string `env:"PEOPLE_ENCRYPTION_KEY_V1"`
+	CloudRunService              string `env:"K_SERVICE"`
+	CloudRunBalancerIP           string `env:"CLOUD_RUN_BALANCER_IP"`
+	RelayURL                     string `env:"RELAY_URL"`
+	RelayInvoker                 string `env:"RELAY_INVOKER"`
+	RelayQueue                   string `env:"RELAY_QUEUE"`
+	RelayDatabaseURL             string `env:"RELAY_DATABASE_URL"`
+	ClerkSecretKey               string `env:"CLERK_SECRET_KEY"`
+	R2AccountID                  string `env:"R2_ACCOUNT_ID"`
+	R2FilesBucket                string `env:"R2_FILES_BUCKET"`
+	R2AccessKeyID                string `env:"R2_ACCESS_KEY_ID"`
+	R2SecretAccessKey            string `env:"R2_SECRET_ACCESS_KEY"`
+	PeopleIdentifierPurgeEnabled bool   `env:"PEOPLE_IDENTIFIER_PURGE_ENABLED" envDefault:"false"`
+	PeoplePINPepperV1            string `env:"PEOPLE_PIN_PEPPER_V1"`
+	PeoplePINPepperV2            string `env:"PEOPLE_PIN_PEPPER_V2"`
+	PeopleDigestKey              string `env:"PEOPLE_DIGEST_KEY"`
+	ImporterDigestKey            string `env:"IMPORTER_DIGEST_KEY"`
+	PeopleEncryptionKeyV1        string `env:"PEOPLE_ENCRYPTION_KEY_V1"`
 
 	OTLPEndpoint string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
 	LogLevel     string `env:"LOG_LEVEL" envDefault:"info"`
@@ -59,6 +78,9 @@ func Load() (Config, error) {
 	var c Config
 	if err := env.Parse(&c); err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
+	}
+	if c.CloudRunBalancerIP != "" && net.ParseIP(c.CloudRunBalancerIP) == nil {
+		return Config{}, errors.New("CLOUD_RUN_BALANCER_IP must be an IP address")
 	}
 	if c.IsLocal() {
 		if c.DatabaseURL == "" {

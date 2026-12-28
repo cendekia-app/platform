@@ -43,9 +43,9 @@ func apply(accounts map[AccountID]accountState, postings []Posting) ([]value.Rup
 			return nil, ErrAccountClosed
 		}
 		c := change(a.Kind, p.Amount)
-		next := a.Balance + c
-		if (c > 0 && next < a.Balance) || (c < 0 && next > a.Balance) {
-			return nil, ErrAmountOutOfRange // the balance would overflow int64
+		next, err := ExactSum(a.Balance, c)
+		if err != nil {
+			return nil, err
 		}
 		if next < 0 && !a.Kind.AllowsNegative() {
 			return nil, &InsufficientBalanceError{Account: a.ID, Balance: a.Balance, Shortfall: -next}
@@ -133,4 +133,16 @@ func checkDay(on, lockedThrough value.Date, locked bool, open value.Date) error 
 		return ErrDateOutOfRange
 	}
 	return nil
+}
+
+// Reversals use Reverse, which copies the original postings with opposite signs.
+func allowsSavingsSource(source Source) bool {
+	switch source {
+	case SourceFeeInvoice, SourceFeePayment, SourceFeeContribution, SourceFeeOpeningArrear, SourceInvoiceReduction, SourceFeeRefund, SourceFeeHandover, SourceFeeDeposit, SourceHandover, SourceHandoverCorrection, SourceCashTransfer, SourceShortageSettlement, SourceDayCloseDifference, SourceReversal:
+		return false
+	case SourceTellerDeposit, SourceCollectiveDeposit, SourceDepositCredit, SourceDepositCorrection, SourceMigration,
+		"finance.withdrawal", "finance.deduction", "finance.payout", "finance.savings_payout":
+		return true
+	}
+	return false
 }

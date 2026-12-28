@@ -1,6 +1,7 @@
 import { ApiError } from "@cendekia/api-client";
 import { getMyAccess } from "@cendekia/api-client/access";
-import { listUnitEntitlements } from "@cendekia/api-client/entitlement";
+import { getMyAccount } from "@cendekia/api-client/auth";
+import { listUnitEntitlements, listUnitFlags } from "@cendekia/api-client/entitlement";
 import {
   countUnreadNotifications,
   listNotifications,
@@ -9,49 +10,57 @@ import {
   listEmailDeliveries,
   retryEmailDelivery,
 } from "@cendekia/api-client/notify";
+import { listMyUnits } from "@cendekia/api-client/org";
 import { getStaff } from "@cendekia/api-client/people";
+
+import { allPages } from "~/api/all-pages";
 
 import type { NavigationContext } from "../model/navigation";
 import type { ShellRepository } from "../model/shell-repository";
 
-/**
- * What the API adapter vouches for until the shell's operations are served: only Setoran Kelas, the one module page
- * the app offered before the shell. Before the shell that page always rendered and the backend decided every request
- * (tenant by RLS, entitlement and permission by the API), and it still does. Nothing else opens until the real
- * context arrives, so the shell never shows more than the app showed before.
- */
-const pagesBeforeTheShell: NavigationContext = {
-  entitlements: [{ module: "finance", state: "active", parts: ["savings"] }],
+const emptyContext: NavigationContext = {
+  entitlements: [],
   flags: [],
-  access: {
-    roles: [],
-    readOnly: false,
-    permissions: [{ key: "finance.deposit.create", relation: "all" }],
-  },
+  access: { roles: [], readOnly: true, permissions: [] },
 };
 
 const scoped = (unit: string) => ({ headers: { "X-Unit-ID": unit } });
 
+const emptyWorkspace = {
+  foundation: null,
+  units: [],
+  acrossUnits: false,
+  person: null,
+  trial: null,
+};
+
 export const shellApi: ShellRepository = {
-  getWorkspace: () =>
-    Promise.resolve({ foundation: null, units: [], acrossUnits: false, person: null, trial: null }),
+  getWorkspace: () => authenticatedShell.getWorkspace().catch(() => emptyWorkspace),
   async getContext(unit) {
-    if (!unit) return pagesBeforeTheShell;
-    try {
-      const response = await getMyAccess({ headers: { "X-Unit-ID": unit } });
-      if (response.status !== 200 || response.data.unitId !== unit)
-        throw new Error("Unexpected access response");
-      const result = await listUnitEntitlements(
-        { limit: 100 },
-        { headers: { "X-Unit-ID": unit } },
-      ).catch(() => null);
-      if (result?.status !== 200) return pagesBeforeTheShell;
-      return { flags: [], entitlements: result.data.items, access: response.data };
-    } catch (error) {
-      // The local deposit page predates the access endpoint. Never infer custody grants.
-      if (error instanceof ApiError && error.status === 501) return pagesBeforeTheShell;
+    if (!unit) return emptyContext;
+    const options = scoped(unit);
+    const access = await getMyAccess(options);
+    if (access.status !== 200 || access.data.unitId !== unit) throw new Error("Access unavailable");
+    const entitlements = await allPages(async (cursor) => {
+      const result = await listUnitEntitlements({ limit: 100, cursor }, options);
+      if (result.status !== 200) throw new Error("Entitlements unavailable");
+      return result.data;
+    });
+    const flags = await allPages(async (cursor) => {
+      const result = await listUnitFlags({ limit: 100, cursor }, options);
+      if (result.status !== 200) throw new Error("Flags unavailable");
+      return result.data;
+    }).catch((error: unknown) => {
+      // Until the flags endpoint ships, every gated flow stays closed.
+      if (error instanceof ApiError && error.status === 501) return [];
       throw error;
-    }
+    });
+    const core = entitlements.find((e) => e.module === "core");
+    return {
+      entitlements,
+      flags,
+      access: { ...access.data, readOnly: access.data.readOnly || core?.state !== "active" },
+    };
   },
   async getNotices(unit, cursor) {
     if (!unit) return [];
@@ -108,4 +117,42 @@ export const shellApi: ShellRepository = {
   getCounts: () => Promise.resolve({}),
   // No operation delivers a proposal or an access request yet, so locked systems offer none.
   requestSystem: null,
+};
+
+/** The shell of a signed-in session: a failed account read is an error here, not an empty workspace. */
+export const authenticatedShell: ShellRepository = {
+  ...shellApi,
+  async getWorkspace() {
+    const me = await getMyAccount();
+    if (
+      me.status !== 200 ||
+      !me.data.linked ||
+      !me.data.account ||
+      me.data.account.status !== "active" ||
+      (me.data.mfa.required && !me.data.mfa.verified)
+    )
+      throw new Error("Account unavailable");
+    const account = me.data.account;
+    const memberships = await allPages(async (cursor) => {
+      const result = await listMyUnits({ limit: 100, cursor });
+      if (result.status !== 200) throw new Error("Workspace unavailable");
+      return result.data;
+    });
+    return {
+      accountId: account.id,
+      foundation: memberships[0]?.foundationName ?? null,
+      foundationId: memberships.find((row) => row.roles.includes("foundation_board"))?.unit
+        .foundationId,
+      acrossUnits:
+        account.kind === "board" &&
+        memberships.some((row) => row.roles.includes("foundation_board")),
+      units: memberships.map(({ unit }) => ({
+        id: unit.id,
+        name: unit.name,
+        level: unit.level.toUpperCase(),
+      })),
+      person: me.data.displayName ?? null,
+      trial: null,
+    };
+  },
 };

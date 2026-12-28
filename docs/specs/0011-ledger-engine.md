@@ -172,6 +172,9 @@ code path outside the engine writes a ledger row.
 
 ## Contract
 
+API balances and totals must fit ±9,007,199,254,740,991 rupiah. Refuse unsafe sums with 422 `amount-out-of-range`.
+A difference blocks locking that unit’s day close until a clean run. Other units and ordinary postings remain available.
+
 Written to [the conventions](conventions.md#how-a-spec-writes-its-contract). The engine is a Go package with no HTTP
 surface; finance exposes the two read operations reconciliation status needs.
 
@@ -188,7 +191,8 @@ surface; finance exposes the two read operations reconciliation status needs.
 - `listReconciliationRuns` is a console operation for `console_staff`, not tenant-scoped; query parameters `unitId`
   (uuid, optional), `status` (`ok`, `difference`, `failed`, optional), `limit` (1–200, default 50) and `cursor`. Order:
   `startedAt` descending, then `id` descending. Each call writes a console audit entry with the staff member as actor
-  (0009).
+  and unit, status and cursor filters (0009). If either amount or the signed difference exceeds the exact range,
+  return both amounts as null with `amountOutOfRange: true`, audit the affected run and keep the page readable.
 
 ### Schemas
 
@@ -229,24 +233,25 @@ components:
     ReconciliationDifference:
       type: object
       additionalProperties: false
-      required: [check]
+      required: [check, expected, actual, amountOutOfRange]
       properties:
+        amountOutOfRange: { type: boolean }
         check: { $ref: "#/components/schemas/ReconciliationCheck" }
         journalId: { type: string, format: uuid, maxLength: 36 }
         accountId: { type: string, format: uuid, maxLength: 36 }
         postingId: { type: string, format: uuid, maxLength: 36 }
         expected:
-          type: integer
+          type: [integer, "null"]
           format: int64
           description: Signed rupiah the check expected (a sum, a balance or zero).
-          minimum: -9000000000000000000
-          maximum: 9000000000000000000
+          minimum: -9007199254740991
+          maximum: 9007199254740991
         actual:
-          type: integer
+          type: [integer, "null"]
           format: int64
           description: Signed rupiah the check found.
-          minimum: -9000000000000000000
-          maximum: 9000000000000000000
+          minimum: -9007199254740991
+          maximum: 9007199254740991
     ReconciliationRun:
       type: object
       additionalProperties: false

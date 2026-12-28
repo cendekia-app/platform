@@ -87,3 +87,10 @@ func NewPossibleDuplicate(candidates []value.ID) error {
 	}
 	return &PossibleDuplicateError{CandidateIDs: candidates[:min(len(candidates), MaxDuplicateCandidates)]}
 }
+
+// StudentQuotaError is ErrStudentQuotaExceeded with the foundation's cap.
+type StudentQuotaError struct{ Limit int32 }
+
+func (e *StudentQuotaError) Error() string { return ErrStudentQuotaExceeded.Error() }
+
+func (e *StudentQuotaError) Unwrap() error { return ErrStudentQuotaExceeded }

@@ -123,6 +123,25 @@ func (s *StaffStore) Get(ctx context.Context, id value.ID) (domain.Staff, error)
 	return out, err
 }
 
+// Names maps staff who have or had an assignment in the unit to their full names.
+func (s *StaffStore) Names(ctx context.Context, ids []value.ID) (map[value.ID]string, error) {
+	names := make(map[value.ID]string, len(ids))
+	err := s.inTx(ctx, func(tx pgx.Tx, unit value.ID) error {
+		rows, err := tx.Query(ctx, `SELECT s.id, s.full_name FROM staff s WHERE s.id = ANY($1)
+ AND EXISTS (SELECT 1 FROM staff_assignment a WHERE a.staff_id = s.id AND a.unit_id = $2)`, ids, unit)
+		if err != nil {
+			return fmt.Errorf("read staff names: %w", err)
+		}
+		var id value.ID
+		var name string
+		if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error { names[id] = name; return nil }); err != nil {
+			return fmt.Errorf("read staff names: %w", err)
+		}
+		return nil
+	})
+	return names, err
+}
+
 // List implements application.StaffStore (FR-056): name by substring of the normalized name, NIP and NUPTK by prefix,
 // among staff with an assignment in the unit.
 func (s *StaffStore) List(ctx context.Context, q application.StaffQuery) ([]domain.Staff, string, error) {
@@ -288,7 +307,9 @@ func (w *staffWriter) Update(ctx context.Context, s domain.Staff, previous int32
 		}
 	}
 	tag, err := w.tx.Exec(ctx, `UPDATE staff SET version = $3, full_name = $4, name_key = $5, gender = $6, nip = $7, nuptk = $8,
- email = $9, phone_ciphertext = $10, phone_key_version = $11, phone_digest = $12, updated_at = now(),
+ email = $9, email_bounced_at = CASE WHEN email IS DISTINCT FROM $9 THEN NULL ELSE email_bounced_at END,
+ email_bounce_kind = CASE WHEN email IS DISTINCT FROM $9 THEN NULL ELSE email_bounce_kind END,
+ phone_ciphertext = $10, phone_key_version = $11, phone_digest = $12, updated_at = now(),
  nik_ciphertext = CASE WHEN $13 THEN $14 ELSE nik_ciphertext END, nik_key_version = CASE WHEN $13 THEN $15 ELSE nik_key_version END,
  nik_digest = CASE WHEN $13 THEN $16 ELSE nik_digest END, nik_last_four = CASE WHEN $13 THEN $17 ELSE nik_last_four END
  WHERE id = $1 AND version = $2`, s.ID, previous, s.Version, s.FullName, s.NameKey, string(s.Gender), nilIfEmpty(s.NIP),
@@ -423,4 +444,39 @@ func mapStaffError(err error) error {
 		return domain.ErrAssignmentExists
 	}
 	return domain.ErrStaffExists
+}
+
+// VerifyOfficial binds national identifiers to the last confirmed candidate of the linked staff member.
+func (s *StaffStore) VerifyOfficial(ctx context.Context, tx pgx.Tx, staff *value.ID, kind, number string, evidence *value.ID) (bool, error) {
+	var assigned bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM people.staff s
+ JOIN people.staff_assignment a ON a.staff_id=s.id
+ WHERE s.id=$1 AND a.unit_id=tenancy.current_unit() AND `+activeAssignment+`
+ AND CASE $2::text WHEN 'nip' THEN s.nip=$3 WHEN 'nuptk' THEN s.nuptk=$3 ELSE true END)`, staff, kind, number).Scan(&assigned)
+	if err != nil {
+		return false, fmt.Errorf("check staff assignment: %w", err)
+	}
+	if !assigned || kind != "nip" && kind != "nuptk" {
+		return assigned, nil
+	}
+	var candidate value.ID
+	var version int16
+	var ciphertext []byte
+	err = tx.QueryRow(ctx, `WITH latest AS (
+ SELECT id,key_version,ciphertext FROM people.identifier_candidate
+ WHERE unit_id=tenancy.current_unit() AND entity_kind='staff' AND entity_id=$1 AND namespace=$2
+ ORDER BY version DESC LIMIT 1)
+ SELECT c.id,c.key_version,c.ciphertext FROM latest c JOIN LATERAL (
+ SELECT id,outcome,issuer_source FROM people.identifier_check
+ WHERE unit_id=tenancy.current_unit() AND candidate_id=c.id ORDER BY recorded_at DESC,id DESC LIMIT 1
+ ) k ON true WHERE c.ciphertext IS NOT NULL AND k.id=$3 AND k.outcome='confirmed'
+ AND k.issuer_source=CASE WHEN $2='nip' THEN 'bkn' ELSE 'education_authority' END`, staff, kind, evidence).Scan(&candidate, &version, &ciphertext)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("verify official evidence: %w", err)
+	}
+	raw, err := s.Vault.open(version, ciphertext, candidate.String())
+	return raw == number, err
 }

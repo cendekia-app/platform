@@ -45,9 +45,6 @@ export function periodLabel(p: Period): string {
   return a.y === b.y ? `${a.text} – ${b.text} ${b.y}` : `${a.text} ${a.y} – ${b.text} ${b.y}`;
 }
 
-/** A custom range is usable when both ends are set and the start is not after the end. */
-export const validRange = (from?: string, to?: string) => !!from && !!to && from <= to;
-
 /** The next pick in a range: a first click (or a click after a full range) starts over; a second closes it. */
 export function pickRangeDay(from: string, to: string, d: string): { from: string; to: string } {
   if (!from || to) return { from: d, to: "" };

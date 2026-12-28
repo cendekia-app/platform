@@ -17,16 +17,17 @@ import type { DemoStore } from "./store";
  * rules, 10 Dec 2026). Family and pupil views stay the families' own.
  */
 const person = "Hana Prameswari";
-type DemoPersona = "superadmin" | "guardian" | "student";
+type DemoPersona = "homeroom_teacher" | "superadmin" | "guardian" | "student";
 
-function activeDemoPersona(): DemoPersona {
+export function activeDemoPersona(): DemoPersona {
   if (typeof window === "undefined") return "superadmin";
   const raw = new URLSearchParams(window.location.search).get("persona");
-  if (raw === "guardian" || raw === "student") return raw;
+  if (raw === "homeroom_teacher" || raw === "guardian" || raw === "student") return raw;
   return "superadmin";
 }
 
 function personForPersona(persona: DemoPersona): string {
+  if (persona === "homeroom_teacher") return "Rina";
   if (persona === "guardian") return "Rina Putri";
   if (persona === "student") return "Aisyah Putri";
   return person;
@@ -54,6 +55,26 @@ const ownView = (id: string) => id.startsWith("family-") || id.startsWith("stude
 
 /** What the superadmin (or demo guardian/student persona) may open in one unit, or at the foundation tier (null). */
 export function accessOf(unitId: string | null, persona: DemoPersona = "superadmin"): Access {
+  if (persona === "homeroom_teacher")
+    return {
+      roles: [persona],
+      readOnly: false,
+      permissions: [
+        { key: "org.unit.read", relation: "all" },
+        { key: "org.official.read", relation: "all" },
+        { key: "attendance.register.read", relation: "all" },
+        { key: "attendance.register.create", relation: "all" },
+        { key: "attendance.correction.create", relation: "all" },
+        ...["gradebook.read", "gradebook.update", "gradebook.submit", "gradebook.return"]
+          .concat(["report_card.read", "report_card.update", "report_card.submit"])
+          .map((key) => ({ key: `grading.${key}`, relation: "own" as const })),
+        { key: "communication.announcement.read", relation: "all" },
+        ...["create", "update", "publish", "withdraw"].map((action) => ({
+          key: `communication.announcement.${action}`,
+          relation: "own" as const,
+        })),
+      ],
+    };
   if (persona === "guardian") {
     const resources = sections
       .filter((s) => s.id.startsWith("family-"))
@@ -97,7 +118,54 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
         ),
       ),
       ...(unitId
-        ? ["finance.account.update_status", "notify.delivery.retry", "notify.notification.update"]
+        ? [
+            "document.upload.create",
+            "setting.policy.propose",
+            "setting.policy.approve",
+            "people.staff.list",
+            "roster.enrolment.read",
+            "academic.subject.update",
+            "academic.teaching.update",
+            "academic.timetable.update",
+            "academic.journal.update",
+            "roster.rollover.create",
+            "roster.rollover.rollback",
+            "audit.sensitive_read.read",
+            "audit.entry.export",
+            "attendance.monthly_report.read",
+            "privacy.consent.read",
+            "privacy.consent.record",
+            "privacy.request.read",
+            "privacy.request.create",
+            "privacy.request.update",
+            "privacy.request.refuse",
+            "people.student.list",
+            "people.student.reveal",
+            "people.student.transfer",
+            "people.student.graduate",
+            "people.student.withdraw",
+            "people.guardian.list",
+            "people.guardian.update",
+            "people.guardian.match",
+            "people.guardian.set_pin",
+            "people.guardian.reset_pin",
+            "people.guardian_link.create",
+            "people.guardian_link.update",
+            "people.guardian_link.end",
+            "people.transfer.accept",
+            "people.transfer.decline",
+            "finance.account.update_status",
+            "finance.withdrawal.approve",
+            "finance.withdrawal.cancel",
+            "finance.fee_receipt.read",
+            "finance.fee_correction.read",
+            "finance.fee_correction.propose",
+            "finance.fee_deposit.read",
+            "finance.fee_contribution.record",
+            "finance.fee_handover.resolve",
+            "notify.delivery.retry",
+            "notify.notification.update",
+          ]
         : []),
     ].map((key) => ({
       key,
@@ -118,7 +186,7 @@ const waiting = {
   "/savings/handovers": { count: 3 },
   "/savings/withdrawals": { count: 2, urgent: true },
   "/savings/deductions": { count: 2 },
-  "/billing/receivables": { count: 14 },
+  "/billing/receivables": { count: 6 },
   "/attendance/leave": { count: 3 },
   "/counseling/cases": { count: 2 },
   "/hris/leave": { count: 4 },
@@ -239,6 +307,12 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           level: u.level.toUpperCase(),
           students: data.students.filter((s) => s.unitId === u.id).length,
         })),
+        // The anonymous demo has no account whose workspace we can remember.
+        accountId:
+          typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("persona") === persona
+            ? "demo-" + persona
+            : undefined,
         acrossUnits: persona === "superadmin",
         person: personForPersona(persona),
         trial,
@@ -253,7 +327,23 @@ export function createDemoShell(store: DemoStore): ShellRepository {
         unitId === null && data.foundation ? [{ module: "consolidation", state: "active" }] : [];
       return {
         entitlements: [...entitlementsOf(units), ...own],
-        flags: [{ key: "finance.teller_deposit", enabled: true }],
+        flags: [
+          { key: "finance.teller_deposit", enabled: true },
+          { key: "attendance.daily_register", enabled: true },
+          { key: "finance.fees", enabled: true },
+          { key: "roster.rollover", enabled: true },
+          { key: "finance.payout", enabled: true },
+          { key: "admission.office", enabled: true },
+          { key: "grading.report_cards", enabled: true },
+          { key: "communication.announcements", enabled: true },
+          { key: "people.cards", enabled: true },
+          { key: "academic.timetable", enabled: true },
+          { key: "exam.paper_exams", enabled: true },
+          { key: "learning.class_work", enabled: true },
+          { key: "affairs.student_life", enabled: true },
+          { key: "affairs.counselling", enabled: true },
+          { key: "administration.office", enabled: true },
+        ],
         access: accessOf(unitId, persona),
       };
     },

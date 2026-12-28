@@ -82,8 +82,8 @@ func TestInviteProviderFailure(t *testing.T) {
 	if err := create(); err != nil {
 		t.Fatal(err)
 	}
-	_, token, ok := strings.Cut(f.link, "/undangan?token=")
-	if !ok || len(token) != 43 {
+	_, token, ok := strings.Cut(f.link, "/undangan#token=")
+	if !ok || len(token) != 43 || strings.Contains(f.link, "?token=") {
 		t.Fatal("missing token")
 	}
 	accept := func() error {

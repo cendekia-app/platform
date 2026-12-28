@@ -33,6 +33,7 @@ var (
 
 // CashActor contains only roles established for the current unit.
 type CashActor struct {
+	Teller                                 bool
 	Staff                                  value.ID
 	Treasurer, Principal, Board, Collector bool
 }
@@ -51,7 +52,9 @@ type CorrectionLine struct {
 
 type Handover struct {
 	HolderName                string
+	RecountWindowClosed       bool
 	CorrectionLines           []CorrectionLine
+	ClassNames                []string
 	ID, Cash, Holder, Creator value.ID
 	DifferenceID              *value.ID
 	On                        value.Date
@@ -71,9 +74,32 @@ type HandoverCommand struct {
 	Amount            value.Rupiah
 }
 
+// MustCount reports whether a may still count or recount h, so h's expected
+// amount must not be disclosed to a (spec 0012 FR-007, BR-002).
+func (h Handover) MustCount(a CashActor) bool {
+	if !a.Treasurer && !a.Principal {
+		return false
+	}
+	if a.Staff == h.Holder || a.Staff == h.Creator {
+		return false
+	}
+	if h.State == "open" {
+		return true
+	}
+	if h.State != "disputed" || h.RecountWindowClosed {
+		return false
+	}
+	for i, c := range h.Counts {
+		if i > 0 && c.Staff == a.Staff {
+			return false
+		}
+	}
+	return true
+}
+
 // VisibleAmounts enforces the blind count for every caller, including the holder.
 func (h Handover) VisibleAmounts(a CashActor) (expected, difference *value.Rupiah) {
-	if h.State == "open" || !a.Principal && !a.Treasurer && h.Holder != a.Staff {
+	if h.State == "open" || (!a.Principal && !a.Treasurer && h.Holder != a.Staff) || h.MustCount(a) {
 		return nil, nil
 	}
 	if len(h.Counts) > 0 {
@@ -88,7 +114,7 @@ func (h Handover) Check(a CashActor, c HandoverCommand, on value.Date) error {
 	}
 	switch c.Action {
 	case "resolve":
-		if a.Staff == h.Holder {
+		if a.Staff == h.Holder || a.Staff == h.Creator {
 			return ErrSelfCount
 		}
 		if !a.Treasurer && !a.Principal {
@@ -157,7 +183,7 @@ func (h *Handover) Apply(a CashActor, c HandoverCommand, old value.Rupiah, at ti
 }
 
 func (h Handover) checkCount(a CashActor, c HandoverCommand, on value.Date) error {
-	if a.Staff == h.Holder {
+	if a.Staff == h.Holder || a.Staff == h.Creator {
 		return ErrSelfCount
 	}
 	if !a.Treasurer && !a.Principal {
@@ -194,8 +220,19 @@ func (h Handover) checkCorrect(a CashActor, c HandoverCommand, on value.Date) er
 		return ErrWindow
 	}
 	n := utf8.RuneCountInString(strings.TrimSpace(c.Note))
-	if c.Amount < 0 || c.Amount > 100_000_000 || n < 10 || n > 200 {
+	if c.Amount < 0 || c.Amount > MaxLineAmount || n < 10 || n > 200 {
 		return ErrCashInvalid
 	}
 	return nil
+}
+
+// CorrectionDelta limits the net change across repeated edits to the original slip.
+func CorrectionDelta(original, old, next value.Rupiah) (value.Rupiah, error) {
+	if next < 0 || next > original {
+		return 0, ErrCashInvalid
+	}
+	if old == next {
+		return 0, ErrUnchanged
+	}
+	return next - old, nil
 }

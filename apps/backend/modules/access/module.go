@@ -67,9 +67,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 		newService,
 		fx.Annotate(func(s *service) *service { return s }, fx.As(new(Service))),
 		func(s *service) RelationBinder { return s },
+		func(s *service) FamilyBinder { return s },
+		func(s *service) (Families, tenancy.FamilyResolver) { return &s.families, &s.families },
 		func() authz.Catalogue { return application.Catalogue{} },
 	),
-	app.ProvideRoutes(func(admin *postgres.Administration) app.Routes {
+	app.ProvideRoutes(func(admin *postgres.Administration, s *service) app.Routes {
 		var store application.Administration
 		if admin.Audit != nil {
 			store = admin
@@ -77,8 +79,11 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform},
 		return app.Routes{Module: Name, Title: "Cendekia Access API",
 			Description: "Roles, permissions and who holds them where. A member's access in a unit drives what the web app " +
 				"shows; operators and principals grant roles; principals let Cendekia support act in their unit for a limited time.",
-			Tags:      []*huma.Tag{{Name: "access", Description: "Peran, akses pengguna dan akses dukungan"}},
-			Contracts: func(c app.Contracts) { http.RegisterContracts(c, store) }}
+			Tags: []*huma.Tag{{Name: "access", Description: "Peran, akses pengguna dan akses dukungan"}},
+			Contracts: func(c app.Contracts) {
+				http.RegisterContracts(c, store, s.staffNames)
+				http.RegisterFamily(c, &s.families)
+			}}
 	}),
 	app.ProvideMigrations(Name, migrations), app.ProvideOutbox(Name), fx.Invoke(subscribe),
 )
@@ -90,7 +95,11 @@ type service struct {
 	relations *application.Relations
 	source    RelationSource
 	bind      sync.Once
+	families  application.Families
 }
+
+// BindFamilies implements FamilyBinder.
+func (s *service) BindFamilies(source FamilySource) { s.families.Source = source }
 
 func newService(admin *postgres.Administration, m *application.Memberships, repo *postgres.MembershipRepository, a *application.Authorizer, clock value.Clock) *service {
 	return &service{Administration: admin, Memberships: m, repo: repo, relations: application.NewRelations(a, nil, nil, scopeTTL, clock)}
@@ -98,6 +107,14 @@ func newService(admin *postgres.Administration, m *application.Memberships, repo
 
 func (s *service) Bind(source RelationSource) {
 	s.bind.Do(func() { s.source = source; s.relations.Bind(source) })
+}
+
+// staffNames knows no one until Bind, as when the API is only described.
+func (s *service) staffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error) {
+	if s.source == nil {
+		return nil, nil
+	}
+	return s.source.StaffNames(ctx, staff)
 }
 
 func (s *service) Invalidate(ctx context.Context, e event.Event, staff []value.ID, student *value.ID) error {
@@ -133,6 +150,15 @@ func validScope(ctx context.Context, permission string) bool {
 }
 
 func (s *service) Can(ctx context.Context, permission string, t Target) error {
+	if scope, ok := tenancy.From(ctx); ok && scope.Family() {
+		if t.StudentID == nil || *t.StudentID != scope.Child {
+			return ErrNotFound
+		}
+		if _, held := domain.Family(permission, scope.Self); !held {
+			return ErrForbidden
+		}
+		return nil
+	}
 	if !validScope(ctx, permission) {
 		return ErrForbidden
 	}
@@ -140,6 +166,9 @@ func (s *service) Can(ctx context.Context, permission string, t Target) error {
 }
 
 func (s *service) Filter(ctx context.Context, permission string, on value.Date) (Filter, error) {
+	if scope, ok := tenancy.From(ctx); ok && scope.Family() {
+		return Filter{}, ErrForbidden // a guardian names the child; there is no list to limit
+	}
 	if !validScope(ctx, permission) {
 		return Filter{}, ErrForbidden
 	}
@@ -313,26 +342,6 @@ func (s *service) CanGrant(ctx context.Context, roles []string) error {
 		}
 	}
 	return nil
-}
-
-func (s *service) IsLastOperator(ctx context.Context, account value.ID) (bool, error) {
-	if _, err := s.relations.Active(ctx, false); err != nil {
-		return false, ErrForbidden
-	}
-	rows, err := s.directory(ctx)
-	if err != nil {
-		return false, err
-	}
-	found := false
-	for _, m := range rows {
-		if !m.ReadOnly && slices.Contains(m.Roles, string(domain.Operator)) {
-			if m.Account != account {
-				return false, nil
-			}
-			found = true
-		}
-	}
-	return found, nil
 }
 
 type inputs struct {

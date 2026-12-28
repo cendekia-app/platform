@@ -47,7 +47,9 @@ func (s *Store) sealLink(ctx context.Context, id value.ID, m a.Message) (map[str
 		return nil, err
 	}
 	nonce := make([]byte, box.NonceSize())
-	rand.Read(nonce)
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, fmt.Errorf("generate link nonce: %w", err)
+	}
 	encrypted := box.Seal(nonce, nonce, []byte(m.SecretParams["link"]), aad)
 	return map[string]string{"v1": base64.StdEncoding.EncodeToString(encrypted)}, nil
 }

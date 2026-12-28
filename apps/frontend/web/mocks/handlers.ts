@@ -2,11 +2,51 @@ import { getCendekiaFinanceAPIMock } from "@cendekia/api-client/finance/msw";
 import { getCendekiaOrganisationAPIMock } from "@cendekia/api-client/org/msw";
 import { getCendekiaRosterAPIMock } from "@cendekia/api-client/roster/msw";
 
+import { demoAdministrationHandlers } from "./demo/administration";
+import { demoAdmissionHandlers } from "./demo/admission";
+import { demoAffairsHandlers } from "./demo/affairs";
+import { demoAnnouncementHandlers } from "./demo/announcements";
+import { demoAttendanceHandlers } from "./demo/attendance";
+import { demoAuditHandlers } from "./demo/audit";
+import { demoCardHandlers } from "./demo/cards";
 import { demoRosterHandlers } from "./demo/class-groups";
+import { demoEnrolments } from "./demo/enrolments";
+import { demoExamHandlers } from "./demo/exams";
+import { demoFeeHandlers } from "./demo/fees";
+import { demoGradingHandlers } from "./demo/grading";
+import { demoGuardianHandlers } from "./demo/guardians";
+import { demoLearningHandlers } from "./demo/learning";
+import { demoPayoutHandlers } from "./demo/payouts";
+import { demoPrivacyHandlers } from "./demo/privacy";
+import { demoProfileHandlers } from "./demo/profile";
+import { demoRolloverHandlers } from "./demo/rollover";
+import { demoStaffHandlers } from "./demo/staff";
+import { demoStudentHandlers } from "./demo/students";
+import { demoTimetableHandlers } from "./demo/timetable";
 
 /** Every module's generated request handlers, answering with the examples in its openapi.yaml; demo data goes first. */
 export const handlers = [
+  ...demoAdmissionHandlers,
+  ...demoFeeHandlers,
+  ...demoPayoutHandlers,
+  ...demoAuditHandlers,
+  ...demoAnnouncementHandlers,
+  ...demoCardHandlers,
+  ...demoAttendanceHandlers,
+  ...demoPrivacyHandlers,
+  ...demoGradingHandlers,
+  ...demoTimetableHandlers,
+  ...demoExamHandlers,
+  ...demoAdministrationHandlers,
+  ...demoAffairsHandlers,
+  ...demoLearningHandlers,
+  ...demoGuardianHandlers,
+  ...demoStudentHandlers,
+  ...demoProfileHandlers,
+  ...demoRolloverHandlers,
   ...demoRosterHandlers,
+  ...demoEnrolments,
+  ...demoStaffHandlers,
   ...getCendekiaFinanceAPIMock(),
   ...getCendekiaOrganisationAPIMock(),
   ...getCendekiaRosterAPIMock(),

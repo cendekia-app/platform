@@ -5,11 +5,18 @@ import { Button } from "@cendekia/ui/components/button";
 import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
+import { Block } from "@cendekia/ui/components/page";
 import { Progress } from "@cendekia/ui/components/progress";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
 import { Facts, Tag, Tags } from "@cendekia/ui/components/tag";
 import { cn } from "@cendekia/ui/lib/utils";
-import { CheckIcon, MagnifyingGlassIcon, QrCodeIcon, XMarkIcon } from "@heroicons/react/20/solid";
+import {
+  ArrowsRightLeftIcon,
+  CheckIcon,
+  MagnifyingGlassIcon,
+  QrCodeIcon,
+  XMarkIcon,
+} from "@heroicons/react/20/solid";
 import {
   ArrowDownLeftIcon,
   ClockIcon,
@@ -22,12 +29,12 @@ import { useCallback, useMemo, useState } from "react";
 
 import { Money } from "~/components/dashboard/money";
 import { RouteLink } from "~/components/dashboard/route-link";
-import { Block } from "~/components/page/page";
 
 import { useDesk, type Session } from "../hooks/use-desk";
 import { totals, validAmount, type Student, type Transaction } from "../model/teller-repository";
 import { CashLink, day, DeskLayout, Transactions } from "./desk-layout";
 import { LiveDepositCard } from "./live-deposit-card";
+import { RecentReceipts } from "./live-receipts";
 
 const userIcon = <UserIcon />;
 const drawerIcon = <ArrowDownLeftIcon />;
@@ -60,6 +67,15 @@ function focusScan(node: HTMLButtonElement | null) {
   node?.focus();
 }
 
+const handoverAction = (
+  <Button asChild>
+    <Link to="/teller-desk/handover" search={true}>
+      <ArrowsRightLeftIcon />
+      {m.teller_count()}
+    </Link>
+  </Button>
+);
+
 const actions = (
   <Button variant="secondary" asChild>
     <Link to="/teller-desk/mine" search={true}>
@@ -81,11 +97,20 @@ export function TellerPage({
   canWithdraw?: boolean;
 }) {
   const session = useDesk();
-  // Without the demo desk (a real build) the deposit runs on the API; the day's list and handover are not live yet.
+  // Without the demo desk (a real build) the desk runs on the API.
   if (!session) {
     return (
-      <DeskLayout title={m.teller_deposit()}>
-        {canWrite ? <LiveDepositCard canHand={!!canHand} /> : null}
+      <DeskLayout title={m.teller_deposit()} actions={canHand && handoverAction}>
+        {canWrite ? (
+          <Block className="grid items-start gap-3 @4xl:grid-cols-12">
+            <div className="@container min-w-0 @4xl:col-span-7">
+              <LiveDepositCard />
+            </div>
+            <div className="min-w-0 @4xl:col-span-5">
+              <RecentReceipts canMine={!!canMine} />
+            </div>
+          </Block>
+        ) : null}
       </DeskLayout>
     );
   }

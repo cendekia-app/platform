@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
 
 type page struct{ bytes.Buffer }
@@ -87,4 +89,39 @@ func cardSheet(unit, class string, cards []PrintedCard) []byte {
 		_, _ = p.WriteString("f\n")
 	}
 	return savingsPDF(pages)
+}
+
+// DebitReceipt prints only the committed desk decision.
+func DebitReceipt(d Deduction, student, staff string) []byte {
+	if d.Status != "approved" || d.PostingDate == nil || d.Approval == nil || d.ReceiptNumber == "" {
+		return nil
+	}
+	purpose := "Penarikan"
+	if d.PurposeName != nil {
+		purpose = *d.PurposeName
+	}
+	var p page
+	p.text(40, 790, 16, "Bukti transaksi tabungan")
+	for i, line := range []string{d.ReceiptNumber, student, purpose, d.Amount.String(), d.PostingDate.String(), "PIN wali di loket", "Petugas: " + staff} {
+		p.text(40, 750-i*26, 12, line)
+	}
+	return savingsPDF([]page{p})
+}
+
+// PayoutReceipt proves that a guardian received the whole balance.
+func PayoutReceipt(p domain.Payout, student, class, staff string) []byte {
+	lines := []string{p.ReceiptNumber, student}
+	if class != "" {
+		lines = append(lines, "Rombel: "+class)
+	}
+	lines = append(lines, "Pembagian tabungan, seluruh saldo", p.Amount.String(), p.PostingDate.String(), "Diterima wali dengan PIN di loket", "Petugas: "+staff)
+	if p.ClosedAccount {
+		lines = append(lines, "Rekening tabungan ditutup karena murid sudah keluar")
+	}
+	var out page
+	out.text(40, 790, 16, "Bukti pembayaran tabungan")
+	for i, line := range lines {
+		out.text(40, 750-i*26, 12, line)
+	}
+	return savingsPDF([]page{out})
 }

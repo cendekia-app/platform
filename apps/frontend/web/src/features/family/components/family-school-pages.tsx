@@ -6,6 +6,8 @@ import { Card, CardBody, CardFooter, CardHeader } from "@cendekia/ui/components/
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { FileDrop } from "@cendekia/ui/components/file-drop";
+import { Notice } from "@cendekia/ui/components/notice";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
 import {
   Sheet,
@@ -28,8 +30,6 @@ import { toast } from "sonner";
 
 import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { StatusWord } from "~/components/display/status-word";
-import { Notice } from "~/components/feedback/notice";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { CHILD_GRADES, CHILD_SCHEDULE, demoFamilyData, useFamilyState } from "../hooks/demo-family";
 import { FamilyLiveGate } from "./family-live-gate";
@@ -229,7 +229,12 @@ function LeaveRequestSheet({
               <Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} />
             </Field>
             <Field label={m.portal_photo_of_the_note()} hint={m.portal_optional()}>
-              <FileDrop files={files} onFiles={setFiles} hint={m.portal_photo_or_pdf_up_to()} />
+              <FileDrop
+                files={files}
+                onFiles={setFiles}
+                maxBytes={5 * 1024 * 1024}
+                hint={m.portal_photo_or_pdf_up_to()}
+              />
             </Field>
           </div>
         </SheetBody>
@@ -264,7 +269,7 @@ export function FamilyScheduleView() {
   return (
     <Page>
       <PageHeader title={m.nav_schedule()} />
-      <Block>
+      <Block className="flex flex-col gap-3">
         <Card>
           <CardHeader
             icon={CALENDAR_ICON}
@@ -292,8 +297,6 @@ export function FamilyScheduleView() {
             />
           </div>
         </Card>
-      </Block>
-      <Block>
         <Notice title={m.portal_bring_your_pe_kit_tomorrow()} />
       </Block>
     </Page>

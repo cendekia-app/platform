@@ -8,6 +8,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/notify/internal/application"
 )
@@ -38,7 +39,7 @@ func (l *providerLimit) allow(remote string, now time.Time) bool {
 	return true
 }
 
-func limitProvider(api huma.API, clock value.Clock, trusted bool) huma.Middlewares {
+func limitProvider(api huma.API, clock value.Clock, trusted bool, balancer string) huma.Middlewares {
 	l := new(providerLimit)
 	return huma.Middlewares{func(ctx huma.Context, next func(huma.Context)) {
 		var chain string
@@ -49,21 +50,10 @@ func limitProvider(api huma.API, clock value.Clock, trusted bool) huma.Middlewar
 				}
 			})
 		}
-		if clock != nil && !l.allow(providerPeer(ctx.RemoteAddr(), chain, trusted), clock.Now()) {
+		if clock != nil && !l.allow(server.ClientPeer(ctx.RemoteAddr(), chain, trusted, balancer), clock.Now()) {
 			_ = huma.WriteErr(api, ctx, 429, "Coba lagi nanti", problem(a.ErrLimit))
 			return
 		}
 		next(ctx)
 	}}
-}
-
-// Only the final IP appended by the configured ingress is trustworthy.
-func providerPeer(peer, chain string, trusted bool) string {
-	if trusted {
-		ip := net.ParseIP(strings.TrimSpace(chain[strings.LastIndexByte(chain, ',')+1:]))
-		if ip != nil {
-			return ip.String()
-		}
-	}
-	return peer
 }

@@ -14,7 +14,7 @@ func (in *createBankAccountInput) Resolve(c huma.Context) []error  { in.response
 func (in *createCashTransferInput) Resolve(c huma.Context) []error { in.response = c; return nil }
 
 func custodyBody(a domain.CustodyAccount) CustodyAccount {
-	return CustodyAccount{ID: a.ID, Kind: a.Kind, HolderStaffID: a.Holder, Label: a.Label, BankName: a.Bank, AccountNumberLast4: a.Last4, Balance: a.Balance, Status: a.Status, Version: 1, CreatedAt: a.Created}
+	return CustodyAccount{ID: a.ID, Kind: a.Kind, HolderStaffID: a.Holder, HolderName: a.HolderName, Label: a.Label, BankName: a.Bank, AccountNumberLast4: a.Last4, Balance: a.Balance, Status: a.Status, Version: 1, CreatedAt: a.Created, CanPayWithdrawal: a.CanPayWithdrawal}
 }
 
 func (h *Savings) listCustodyAccounts(ctx context.Context, in *listCustodyAccountsInput) (*result[CustodyAccountPage], error) {

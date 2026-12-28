@@ -497,6 +497,9 @@
 @layer base {
   * {
     border-color: var(--border);
+    /* Plus Jakarta Sans draws a 0.17em space, so words run together. Set on every element: an inherited em is fixed
+       at the parent's size. */
+    word-spacing: 0.08em;
   }
   html {
     -webkit-text-size-adjust: 100%;
@@ -710,6 +713,10 @@
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
+/* Bottom padding of a bar fixed to the screen: 12 px, or the phone's home indicator when that is taller. */
+@utility pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {
@@ -816,4 +823,20 @@
     inset 0 1px 0 rgb(255 255 255 / 0.45),
     inset 0 0 0 1px rgb(255 255 255 / 0.12),
     0 6px 18px -6px color-mix(in oklab, var(--primary) 70%, transparent);
+}
+
+/*
+ * A card is as tall as what it holds. A card or panel with nothing to list yet keeps room around its one message, so
+ * the message reads as the page's answer and not as a thin strip.
+ */
+@layer base {
+  [data-slot="page"]
+    :is(
+      [data-slot="card"]:has(
+        > [data-slot="card-sheet"] > :is([data-slot="empty-state"], [data-fill])
+      ),
+      [data-slot="block"] > [data-fill]
+    ) {
+    min-height: min(22rem, 50dvh);
+  }
 }

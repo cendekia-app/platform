@@ -1,11 +1,11 @@
 import { m } from "@cendekia/i18n/messages";
+import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ListError } from "@cendekia/ui/components/list-state";
+import { Block } from "@cendekia/ui/components/page";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-
-import { Block } from "~/components/page/page";
 
 const CARDS = ["a", "b", "c", "d"];
 
@@ -28,17 +28,21 @@ export function OverviewState<T>({
     );
   if (query.isError)
     return (
-      <Block className="rounded-xl bg-card shadow-card">
-        <ListError onRetry={() => void query.refetch()} />
+      <Block>
+        <Card>
+          <ListError onRetry={() => void query.refetch()} />
+        </Card>
       </Block>
     );
   if (query.data === null)
     return (
-      <Block className="rounded-xl bg-card shadow-card">
-        <EmptyState
-          title={m.dashboard_unavailable()}
-          description={m.dashboard_unavailable_hint()}
-        />
+      <Block>
+        <Card>
+          <EmptyState
+            title={m.dashboard_unavailable()}
+            description={m.dashboard_unavailable_hint()}
+          />
+        </Card>
       </Block>
     );
   return children(query.data);

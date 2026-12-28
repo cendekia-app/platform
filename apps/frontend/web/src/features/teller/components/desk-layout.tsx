@@ -4,13 +4,12 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card } from "@cendekia/ui/components/card";
+import { DataList } from "@cendekia/ui/components/data-list";
+import { Page, PageHeader } from "@cendekia/ui/components/page";
 import { Facts } from "@cendekia/ui/components/tag";
 import { ArrowsRightLeftIcon } from "@heroicons/react/20/solid";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
-
-import { DataList } from "~/components/common/data-list";
-import { Page, PageHeader } from "~/components/page/page";
 
 import type { Transaction } from "../model/teller-repository";
 
@@ -48,7 +47,7 @@ export function DeskLayout({
             : []
         }
       />
-      {children ?? <Card className="p-5">{m.teller_offline()}</Card>}
+      {children ?? <Card pad>{m.teller_offline()}</Card>}
     </Page>
   );
 }

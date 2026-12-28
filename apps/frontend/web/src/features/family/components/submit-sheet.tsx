@@ -28,20 +28,12 @@ export function SubmitSheet({
 }) {
   const [text, setText] = useState("");
   const [files, setFiles] = useState<File[]>([]);
-
-  const [error, setError] = useState<string>();
   const close = (next: boolean) => {
     if (!next) {
       setText("");
       setFiles([]);
-      setError(undefined);
     }
     onOpenChange(next);
-  };
-  const handleFiles = (next: File[]) => {
-    const valid = next.filter((file) => file.size <= 5 * 1024 * 1024);
-    setError(valid.length === next.length ? undefined : m.portal_oversize());
-    setFiles(valid);
   };
   const handleSubmit = () => {
     if (!text.trim() && files.length === 0) return;
@@ -62,8 +54,14 @@ export function SubmitSheet({
             <Field label={m.portal_answer()}>
               <Textarea value={text} onChange={(event) => setText(event.target.value)} rows={6} />
             </Field>
-            <Field label={m.portal_files()} error={error} hint={m.portal_optional()}>
-              <FileDrop files={files} onFiles={handleFiles} hint={m.portal_attachment_hint()} />
+            <Field label={m.portal_files()} hint={m.portal_optional()}>
+              <FileDrop
+                files={files}
+                onFiles={setFiles}
+                maxBytes={5 * 1024 * 1024}
+                accept="image/*,.pdf,.doc,.docx"
+                hint={m.portal_attachment_hint()}
+              />
             </Field>
           </div>
         </SheetBody>

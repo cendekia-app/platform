@@ -3,31 +3,35 @@
 package postgres
 
 import (
-	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
 )
 
 // SchoolYearStore is the PostgreSQL application.SchoolYearStore.
-type SchoolYearStore struct{ pool *pgxpool.Pool }
+type SchoolYearStore struct {
+	pool  *pgxpool.Pool
+	trail audit.Service
+}
 
 var _ application.SchoolYearStore = (*SchoolYearStore)(nil)
 
 // NewSchoolYearStore returns a SchoolYearStore backed by roster's pool.
-func NewSchoolYearStore(pool *pgxpool.Pool) *SchoolYearStore { return &SchoolYearStore{pool: pool} }
+// Writes fail without a trail.
+func NewSchoolYearStore(pool *pgxpool.Pool, trail audit.Service) *SchoolYearStore {
+	return &SchoolYearStore{pool: pool, trail: trail}
+}
 
 // Years implements application.SchoolYearStore.
 func (s *SchoolYearStore) Years(ctx context.Context) ([]domain.SchoolYear, error) {
@@ -47,7 +51,7 @@ func (s *SchoolYearStore) Write(ctx context.Context, fn func(application.SchoolY
 		if err := q.LockSchoolYears(ctx, "roster.school_year:"+unit.String()); err != nil {
 			return fmt.Errorf("lock school years: %w", err)
 		}
-		return fn(&writer{q: q, unit: unit})
+		return fn(&writer{q: q, unit: unit, trail: s.trail})
 	})
 }
 
@@ -81,8 +85,9 @@ func inTx(ctx context.Context, pool *pgxpool.Pool, fn func(*Queries, value.ID) e
 
 // writer is application.SchoolYearWriter inside one locked transaction.
 type writer struct {
-	q    *Queries
-	unit value.ID
+	q     *Queries
+	unit  value.ID
+	trail audit.Service
 }
 
 func (w *writer) Years(ctx context.Context) ([]domain.SchoolYear, error) {
@@ -106,10 +111,14 @@ func (w *writer) Insert(ctx context.Context, y domain.SchoolYear) error {
 			return fmt.Errorf("insert semester: %w", mapError(err))
 		}
 	}
-	return nil
+	return recordSetup(ctx, w.trail, w.q, "roster.school_year", "create", y.ID, nil, yearFields(y))
 }
 
 func (w *writer) UpdateYear(ctx context.Context, y domain.SchoolYear, previous int32) error {
+	years, err := w.Years(ctx)
+	if err != nil {
+		return err
+	}
 	n, err := w.q.UpdateSchoolYear(ctx, UpdateSchoolYearParams{
 		ID: y.ID, StartsOn: db.RequiredDate(y.Period.Start), EndsOn: db.RequiredDate(y.Period.End),
 		Status: string(y.Status), Version: y.Version, Previous: previous,
@@ -117,16 +126,25 @@ func (w *writer) UpdateYear(ctx context.Context, y domain.SchoolYear, previous i
 	if err != nil {
 		return fmt.Errorf("update school year: %w", mapError(err))
 	}
-	if n == 0 {
+	i := slices.IndexFunc(years, func(old domain.SchoolYear) bool { return old.ID == y.ID })
+	if n == 0 || i < 0 {
 		return domain.ErrVersionMismatch
 	}
-	return nil
+	op := "update"
+	if years[i].Status != y.Status {
+		op = "activate"
+	}
+	return recordSetup(ctx, w.trail, w.q, "roster.school_year", op, y.ID, yearFields(years[i]), yearFields(y))
 }
 
 func (w *writer) UpdateSemester(ctx context.Context, sem domain.Semester, previous int32) error {
+	years, err := w.Years(ctx)
+	if err != nil {
+		return err
+	}
 	// The school-year lock also serializes moves and new enrolments.
 	var outside bool
-	err := w.q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM placement p JOIN enrolment e
+	err = w.q.db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM placement p JOIN enrolment e
  ON (e.unit_id,e.id)=(p.unit_id,p.enrolment_id)
  WHERE e.unit_id=tenancy.current_unit() AND e.semester_id=$1 AND p.effective_from NOT BETWEEN $2 AND $3)`, sem.ID, sem.Period.Start, sem.Period.End).Scan(&outside)
 	if err != nil {
@@ -145,7 +163,14 @@ func (w *writer) UpdateSemester(ctx context.Context, sem domain.Semester, previo
 	if n == 0 {
 		return domain.ErrVersionMismatch
 	}
-	return nil
+	for _, y := range years {
+		for _, old := range y.Semesters {
+			if old.ID == sem.ID {
+				return recordSetup(ctx, w.trail, w.q, "roster.semester", "update", sem.ID, semesterFields(old), semesterFields(sem))
+			}
+		}
+	}
+	return domain.ErrNotFound
 }
 
 // created is the stored response of a create request: the year as that
@@ -203,20 +228,10 @@ func (c created) year() (domain.SchoolYear, error) {
 }
 
 func (w *writer) Replay(ctx context.Context, key string, request []byte) (domain.SchoolYear, bool, error) {
-	row, err := w.q.FindKey(ctx, key)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.SchoolYear{}, false, nil
-	}
-	if err != nil {
-		return domain.SchoolYear{}, false, fmt.Errorf("find idempotency key: %w", err)
-	}
-	hash := sha256.Sum256(request)
-	if !bytes.Equal(row.RequestHash, hash[:]) {
-		return domain.SchoolYear{}, false, domain.ErrIdempotencyKeyReused
-	}
 	var c created
-	if err := json.Unmarshal(row.Response, &c); err != nil {
-		return domain.SchoolYear{}, false, fmt.Errorf("read idempotency response: %w", err)
+	found, err := savedResponse(ctx, w.q, key, request, &c)
+	if err != nil || !found {
+		return domain.SchoolYear{}, false, err
 	}
 	y, err := c.year()
 	if err != nil {
@@ -226,21 +241,7 @@ func (w *writer) Replay(ctx context.Context, key string, request []byte) (domain
 }
 
 func (w *writer) Remember(ctx context.Context, key string, request []byte, y domain.SchoolYear) error {
-	hash := sha256.Sum256(request)
-	response, err := json.Marshal(snapshot(y))
-	if err != nil {
-		return fmt.Errorf("idempotency response: %w", err)
-	}
-	n, err := w.q.SaveKey(ctx, SaveKeyParams{Key: key, RequestHash: hash[:], StatusCode: 201, Response: response})
-	if err != nil {
-		return fmt.Errorf("save idempotency key: %w", err)
-	}
-	if n == 0 {
-		// Replay found no live row under the same lock, so a live one here
-		// means another writer got past the lock.
-		return errors.New("save idempotency key: key is still live")
-	}
-	return nil
+	return saveResponse(ctx, w.q, key, request, snapshot(y))
 }
 
 // readYears reads the unit's years, one row per semester, newest year first.

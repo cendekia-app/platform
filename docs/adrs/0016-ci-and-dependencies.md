@@ -14,7 +14,8 @@ request costs a CI run.
 
 ## Decision
 
-- **One job, `ci`, is the only check a merge waits for.** `.github/scripts/changes.sh` selects the gate and
+- **One check, `ci`, is the only one a merge waits for.** Behind it, quality, web, browser tests, backend, image and
+  infra run as parallel jobs, each only when its inputs changed. `.github/scripts/changes.sh` selects the gate and
   maps changed paths to checks. Changes to workflows, the setup action, CI scripts, tool versions, the shared
   Go kernel or Go engines select the whole tree; other files under `.github/` (Dependabot, labels, issue forms)
   run only the workflow linters. A pull request reruns on a new commit, a new title, or a new base of `staging`
@@ -31,11 +32,25 @@ request costs a CI run.
   be up to date" and no force-pushes.
 - **Local first:** `lefthook` runs format, lint and secret checks before a commit, and the frozen lockfile check,
   knip and `nx affected` lint, typecheck and test before a push, so most failures never reach a billed run.
+- **Tests cost what they need** (measured 2026-12-23, when a web and backend change took 14 minutes):
+  - Browser tests run in their own job on three runners, next to the unit tests instead of after them, with one
+    browser per core. Every test still runs at desktop and phone size.
+  - Web unit tests are split by what they need: `*.test.ts` runs in Node, `*.test.tsx` and `*.dom.test.ts` get jsdom
+    and the API mocks. The 3,000 generated messages and the icon packages load as single modules.
+  - A story pull request and a push run only the web unit tests that import a changed file
+    (`VITEST_CHANGED_FROM`). Changes to messages, contracts, API mocks, the lockfile or test settings run them all.
+    A merge into `develop` runs every test of each affected project, and the release gates run every project.
+  - Go database tests migrate once per package into a template database and copy it for each test
+    (`testpg.Server.Migrate`). A test of an upgrade still runs the real migrations over its own rows. Tests that
+    measure latency do not run in parallel.
+  - Go keeps passed results per package and reruns only packages whose inputs changed, locally too. The `main` gate
+    ignores those results.
 - **Prebuilt tools:** sqlc and vacuum run as checksum-verified release binaries installed by mise, at the versions
   `go.mod` pins for `go tool`; compiling them on a runner took over twelve minutes.
-- **Caches:** pull requests restore caches populated by the weekly or manual runs on `develop`. These runs
+- **Caches:** pull requests restore caches populated by runs on `develop` (merges, weekly, manual). These runs
   save the pnpm store, Go module and build caches, Go unit and property test results, Nx outputs,
-  browser binaries, and Docker layers. Nx uses a local cache.
+  browser binaries, and Docker layers. Nx uses a local cache. Go build results a run did not use are dropped before
+  saving, so the cache does not grow with every merge.
 - Every third-party action is pinned to a commit SHA with its version in a comment; permissions default to read.
 - `pr-labels` runs when a pull request opens or leaves draft, not on every push.
 - **Dependabot**, not Renovate: every ecosystem monthly against `develop`; per ecosystem one grouped pull request for
@@ -53,7 +68,7 @@ request costs a CI run.
 | Actionlint, zizmor, shellcheck, path selection tests             | CI and shared inputs                              | Whole tree               | Whole tree                               |
 | Hadolint                                                         | Dockerfile and shared inputs                      | Yes                      | Yes                                      |
 | TypeScript generation, oxlint, knip                              | TypeScript workspace and API contract inputs      | Whole tree               | Whole tree                               |
-| Web typecheck, unit tests, build                                 | Affected projects                                 | Whole tree               | Whole tree                               |
+| Web typecheck, unit tests, build                                 | Affected projects, unit tests by changed file     | Whole tree               | Whole tree                               |
 | Playwright                                                       | Web app or its inputs                             | Selected by release diff | Always                                   |
 | Every npm advisory                                               |                                                   |                          | Always                                   |
 | Go lint (including gosec), modcheck, build                       | Backend inputs                                    | Whole tree               | Whole tree                               |

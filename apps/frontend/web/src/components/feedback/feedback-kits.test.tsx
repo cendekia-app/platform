@@ -1,9 +1,9 @@
 import { m } from "@cendekia/i18n/messages";
+import { Notice } from "@cendekia/ui/components/notice";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { AiSuggestion } from "./ai-suggestion";
-import { Notice } from "./notice";
 
 describe("Notice", () => {
   it("shows a warning's sentence and announces it", () => {

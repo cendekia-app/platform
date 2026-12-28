@@ -1,6 +1,8 @@
 import { ApiError } from "@cendekia/api-client";
+import { getMyAccount } from "@cendekia/api-client/auth";
 import {
   createCollectiveDeposit,
+  listDepositSuggestions,
   listSavingsAccounts,
   type SavingsAccount,
 } from "@cendekia/api-client/finance";
@@ -26,6 +28,16 @@ function toOption(account: SavingsAccount, classNames: Map<string, string>): Sav
 
 /** The savings repository on the finance API. */
 export const savingsApi: SavingsRepository = {
+  async collection(unit, group) {
+    const headers = unitHeaders(unit);
+    const [me, records] = await Promise.all([
+      getMyAccount({ headers }),
+      listDepositSuggestions({ classGroupId: group, limit: PAGE }, { headers }),
+    ]);
+    if (me.status !== 200 || !me.data.account || records.status !== 200 || records.data.nextCursor)
+      throw new Error("Class roster unavailable");
+    return { user: me.data.account.id, roster: records.data };
+  },
   async listAccounts(unitId, classGroupId) {
     try {
       return await listAllAccounts(unitId, classGroupId ?? null);
@@ -61,7 +73,9 @@ async function listAllAccounts(unitId: string | null, classGroupId: string | nul
       { headers },
     );
     if (res.status !== 200) throw new Error(`Unexpected status: ${res.status}`);
-    const items = res.data.items.map((a) => toOption(a, classNames));
+    const items = res.data.items
+      .filter((a) => !classGroupId || a.classGroupId === classGroupId)
+      .map((a) => toOption(a, classNames));
     const next = res.data.nextCursor;
     return next && page + 1 < MAX_PAGES ? [...items, ...(await readPage(next, page + 1))] : items;
   };

@@ -1,10 +1,16 @@
 package app
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/obs"
 )
 
 // ProblemDetails is the RFC 9457 body of every error response. Its title is
@@ -16,6 +22,8 @@ type ProblemDetails struct {
 	Status int             `json:"status" minimum:"400" maximum:"599" example:"404"`
 	Detail string          `json:"detail,omitempty" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0e-\\x1f]*$" example:"finance: account not found"`
 	Errors []ProblemDetail `json:"errors,omitempty" maxItems:"100" doc:"One entry per invalid field."`
+
+	cause error // why an operation failed; only the log sees its kind
 }
 
 // ProblemDetail is one invalid field of a request.
@@ -57,6 +65,20 @@ func Problem(status int, title string, err error) huma.StatusError {
 	return p
 }
 
+// Failure is a problem for an error the operation did not expect. The caller gets the title only; the log gets the
+// error's type and SQLSTATE when the response is written (logFailure).
+func Failure(status int, title string, err error) huma.StatusError {
+	return &ProblemDetails{Type: "about:blank", Status: status, Title: title, cause: err}
+}
+
+// logFailure is the Huma transformer that logs the cause of a Failure on its way out.
+func logFailure(ctx huma.Context, _ string, v any) (any, error) {
+	if p, ok := v.(*ProblemDetails); ok && p.cause != nil {
+		logUnexpected(ctx, []error{p.cause})
+	}
+	return v, nil
+}
+
 // titles are the user-facing titles of the errors Huma raises itself
 // (validation, malformed requests); Huma's English message goes in detail.
 var titles = map[int]string{
@@ -92,10 +114,13 @@ func init() {
 		}
 		p := &ProblemDetails{Type: "about:blank", Status: status, Title: title, Detail: msg}
 		named := namedProblem(status, errs)
-		if named != nil {
+		switch {
+		case named != nil:
 			p.Type, p.Title, p.Detail = named.Type, named.Title, named.Detail
-		} else if status == http.StatusPreconditionRequired {
+		case status == http.StatusPreconditionRequired:
 			p.Type = "https://cendekia.app/problems/precondition-required"
+		case status == http.StatusUnprocessableEntity:
+			p.Type = "https://cendekia.app/problems/validation-failed"
 		}
 		for _, err := range errs {
 			var d huma.ErrorDetailer
@@ -110,6 +135,40 @@ func init() {
 		}
 		return p
 	}
+	// An error no operation expected: the caller gets the title only, and the log gets the cause.
+	plain := huma.NewErrorWithContext
+	huma.NewErrorWithContext = func(ctx huma.Context, status int, msg string, errs ...error) huma.StatusError {
+		if status != http.StatusInternalServerError {
+			return plain(ctx, status, msg, errs...)
+		}
+		logUnexpected(ctx, errs)
+		return Problem(status, titles[status], nil)
+	}
+}
+
+// logUnexpected records what kind of failure an operation hit. The error's text
+// may quote a row, so only its type and SQLSTATE are kept. A request the caller
+// left before it finished did not fail.
+func logUnexpected(ctx huma.Context, errs []error) {
+	if errors.Is(ctx.Context().Err(), context.Canceled) && errors.Is(errors.Join(errs...), context.Canceled) {
+		return
+	}
+	attrs := []any{}
+	if op := ctx.Operation(); op != nil {
+		attrs = append(attrs, "operation", op.OperationID)
+	}
+	for _, err := range errs {
+		cause := err
+		for next := errors.Unwrap(cause); next != nil; next = errors.Unwrap(cause) {
+			cause = next
+		}
+		attrs = append(attrs, "error_type", fmt.Sprintf("%T", cause))
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) {
+			attrs = append(attrs, "sqlstate", pg.Code)
+		}
+	}
+	obs.ContextLogger(ctx.Context(), slog.Default()).ErrorContext(ctx.Context(), "request failed", attrs...)
 }
 
 // namedProblem returns the problem among errs that names the response: one

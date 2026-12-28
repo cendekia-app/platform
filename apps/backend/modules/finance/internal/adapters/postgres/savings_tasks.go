@@ -17,9 +17,9 @@ import (
 
 // Open handovers appear immediately. A dispute starts with its first count.
 // Only treasurers can settle shortages or close days.
-const savingsTasksSQL = `WITH tasks(kind,target,holder,on_date,amount,since) AS (
+var savingsTasksSQL = `WITH tasks(kind,target,holder,on_date,amount,since) AS (
  SELECT CASE WHEN status='open' THEN 'handover_awaiting_count' ELSE 'handover_disputed' END,
- h.id,h.holder_staff_id,h.business_date,CASE WHEN status='disputed' THEN expected_amount END,
+ h.id,h.holder_staff_id,h.business_date,CASE WHEN status='disputed' AND NOT ` + handoverMustCount("$2", "$12") + ` THEN expected_amount END,
  CASE WHEN status='open' THEN h.created_at ELSE coalesce((SELECT min(counted_at) FROM handover_count WHERE handover_id=h.id),h.created_at) END
  FROM handover h WHERE $1 AND status IN ('open','disputed') AND holder_staff_id<>$2 AND ($3 OR holder_staff_id=ANY($4::uuid[]))
  UNION ALL
@@ -30,6 +30,22 @@ const savingsTasksSQL = `WITH tasks(kind,target,holder,on_date,amount,since) AS 
  FROM unnest($5::timestamptz[]) AS dates(due)
  LEFT JOIN day_close c ON c.business_date=(due AT TIME ZONE 'Asia/Jakarta')::date
  WHERE c.locked_at IS NULL
+ UNION ALL
+ SELECT 'purpose_change_awaiting_approval',id,NULL,(proposed_at AT TIME ZONE 'Asia/Jakarta')::date,NULL,proposed_at
+ FROM deduction_purpose WHERE $9 AND $10 AND pending_action IS NOT NULL AND proposed_by<>$2
+ UNION ALL
+ SELECT 'purpose_payment_awaiting_approval',id,NULL,(requested_at AT TIME ZONE 'Asia/Jakarta')::date,amount,requested_at
+ FROM purpose_payment WHERE $9 AND $10 AND status='pending_approval' AND requested_by<>$2
+ UNION ALL
+ SELECT 'deduction_awaiting_guardian',id,NULL,(requested_at AT TIME ZONE 'Asia/Jakarta')::date,amount,requested_at
+ FROM debit_request WHERE $9 AND $3 AND kind='deduction' AND status='pending_approval' AND requested_by<>$2 AND expires_at>$11
+ UNION ALL
+ SELECT 'payout_awaiting_approval',id,NULL,pay_on,NULL,requested_at
+ FROM payout_batch WHERE $13 AND $10 AND status='waiting' AND requested_by<>$2
+ UNION ALL
+ SELECT 'leaver_savings',NULL,NULL,min(a.left_on),sum(l.balance)::bigint,min(a.left_at)
+ FROM savings_account a JOIN ledger_account l ON (l.unit_id,l.id)=(a.unit_id,a.ledger_account_id)
+ WHERE $13 AND $3 AND a.left_on<=$12 AND a.status<>'closed' AND l.balance>0 HAVING count(*)>0
 )
 SELECT * FROM tasks WHERE (since,coalesce(target,'00000000-0000-0000-0000-000000000000'::uuid))>($6,$7)
 ORDER BY since,target NULLS FIRST LIMIT $8`
@@ -62,7 +78,7 @@ func (s CashStore) closeDeadlines(ctx context.Context, q application.TaskFilter)
 		cutoff := setting.TimeOfDay{Hour: 15}
 		if s.Settings != nil {
 			err := s.Settings.Policy(ctx, "finance.day_close_time", on, &cutoff)
-			if err != nil && !errors.Is(err, setting.ErrNotImplemented) {
+			if err != nil {
 				return nil, fmt.Errorf("read close time: %w", err)
 			}
 		}
@@ -104,9 +120,17 @@ func (s CashStore) Tasks(ctx context.Context, a domain.CashActor, q application.
 }
 
 func (s CashStore) taskPage(ctx context.Context, a domain.CashActor, q application.TaskFilter, custody bool, deadlines []time.Time) ([]application.SavingsTask, error) {
+	flag := s.enabled(ctx, "finance.deduction")
+	if flag != nil && !errors.Is(flag, domain.ErrCustodyDisabled) {
+		return nil, flag
+	}
+	payout := s.enabled(ctx, payoutFlag)
+	if payout != nil && !errors.Is(payout, domain.ErrCustodyDisabled) {
+		return nil, payout
+	}
 	var out []application.SavingsTask
 	err := db.InTenantBatch(ctx, s.Repo.pool, func(b *pgx.Batch) {
-		b.Queue(savingsTasksSQL, custody, a.Staff, a.Treasurer, q.Treasurers, deadlines, q.After, q.ID, q.Limit+1).Query(func(rows pgx.Rows) error {
+		b.Queue(savingsTasksSQL, custody, a.Staff, a.Treasurer, q.Treasurers, deadlines, q.After, q.ID, q.Limit+1, flag == nil, a.Principal, s.Repo.clock.Now(), value.Today(s.Repo.clock), payout == nil).Query(func(rows pgx.Rows) error {
 			for rows.Next() {
 				var task application.SavingsTask
 				if err := rows.Scan(&task.Kind, &task.Target, &task.Holder, &task.On, &task.Amount, &task.Since); err != nil {

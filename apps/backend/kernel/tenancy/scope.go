@@ -19,6 +19,9 @@ const Header = "X-Unit-ID"
 // FoundationHeader selects a read-only foundation scope.
 const FoundationHeader = "X-Foundation-ID"
 
+// ChildHeader names the child a guardian's request is about.
+const ChildHeader = "X-Child-ID"
+
 // LocalSubject is the subject of every request when sign-in is turned off,
 // which config allows only with APP_ENV=local.
 const LocalSubject = "00000000-0000-7000-8000-000000000001"
@@ -37,6 +40,44 @@ type Scope struct {
 	Foundation     value.ID
 	Write          bool
 	Units          []value.ID // Readable units for a foundation request. Unit is unset.
+	// Child and Guardian are set on a family request only (ADR 0021): the caller is Guardian and sees this one child
+	// of Unit. The database then runs as cendekia_family, which reads only what a migration grants it.
+	Child, Guardian value.ID
+	// Self is set instead of Guardian when the caller is Child: a student signed in as themself (0038).
+	Self bool
+	// ChildClass is the class Child is in today, zero while there is none.
+	ChildClass value.ID
+}
+
+// Family reports whether the scope covers one child, for a guardian or for the child themself.
+func (s Scope) Family() bool { return s.Child != (value.ID{}) }
+
+// Pupil is the student who is signed in.
+type Pupil struct {
+	ID    value.ID
+	Class value.ID // the class of today, zero while there is none
+}
+
+// PupilFrom returns the signed-in student of a family request. It answers false for everybody else, a guardian of that
+// student included, so work handed in under it is the student's own (0038 FR-012). In a policy, use
+// tenancy.family_pupil().
+func PupilFrom(ctx context.Context) (Pupil, bool) {
+	s, ok := From(ctx)
+	if !ok || !s.Family() || !s.Self {
+		return Pupil{}, false
+	}
+	return Pupil{ID: s.Child, Class: s.ChildClass}, true
+}
+
+// UnitOnly returns ctx with a family scope widened to a read of its unit, for facts about the school that concern no
+// child: whether the unit has a module, its service hours, who leads a class. Nothing about a child or a family is read
+// through it.
+func UnitOnly(ctx context.Context) context.Context {
+	s, ok := From(ctx)
+	if !ok || !s.Family() {
+		return ctx
+	}
+	return With(ctx, Scope{Subject: s.Subject, Unit: s.Unit, Foundation: s.Foundation})
 }
 
 // ErrForbidden is returned by a Resolver when the subject may not act on the
@@ -52,6 +93,12 @@ type Directory interface {
 type Resolver interface {
 	ResolveFoundation(ctx context.Context, subject string, foundation value.ID) (Scope, error)
 	Resolve(ctx context.Context, subject string, unit value.ID) (Scope, error)
+}
+
+// FamilyResolver decides whether an account may see a child now. It asks its sources on every request and answers
+// ErrForbidden for a child that is unknown, someone else's or no longer allowed, without saying which.
+type FamilyResolver interface {
+	ResolveChild(ctx context.Context, subject string, child value.ID) (Scope, error)
 }
 
 type (

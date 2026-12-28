@@ -207,6 +207,16 @@ type differenceJSON struct {
 	Actual   int64     `json:"actual"`
 }
 
+// LockPublication serializes day close with publication even before the first
+// journal creates a period row. Always take this before the period row lock.
+func LockPublication(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('ledger.close:' || tenancy.current_unit()::text, 0))`)
+	if err != nil {
+		return fmt.Errorf("lock ledger publication: %w", err)
+	}
+	return nil
+}
+
 // record appends the unit's row in a short transaction with the unit's write
 // scope. It uses a context the unit's timeout cannot end, so a timed-out unit
 // still gets its failed row.
@@ -223,6 +233,12 @@ func (n Nightly) record(ctx context.Context, r reconciliation) error {
 	err = pgx.BeginFunc(ctx, n.Pool, func(tx pgx.Tx) error {
 		if err := db.ScopeTx(ctx, tx); err != nil {
 			return err
+		}
+		if err := LockPublication(ctx, tx); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "SELECT ledger_reconcile_lock_period()"); err != nil {
+			return fmt.Errorf("lock reconciliation period: %w", err)
 		}
 		_, err := tx.Exec(ctx, `
 			INSERT INTO ledger_reconciliation (id, unit_id, run_id, started_at, finished_at, status,

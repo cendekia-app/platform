@@ -1,12 +1,12 @@
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Card, CardFooter } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader, updatedAt } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { TableCellsIcon, UsersIcon } from "@heroicons/react/24/outline";
 import { useState, useMemo } from "react";
 
 import { ExportMenu } from "~/components/data-transfer/export-menu";
-import { Block, Page, PageHeader, updatedAt } from "~/components/page/page";
 
 import { monthLabel, recapTable, type Period } from "../model/class-reports";
 import type { ClassPageProps } from "../model/class-savings-repository";
@@ -57,7 +57,7 @@ export function ClassRecapPage({ data, canExport }: ClassPageProps) {
             {reports.length}
           </span>
         </h2>
-        <div className="grid gap-3 @3xl:grid-cols-2 @5xl:grid-cols-4">
+        <div className="grid gap-3 @3xl:grid-cols-2">
           {reports.map(({ icon: Icon, title, desc, frequency, individual }) => (
             <Card key={title} className="flex min-w-0 flex-col overflow-hidden">
               <div className="flex flex-1 flex-col gap-3 p-4">

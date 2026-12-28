@@ -21,6 +21,7 @@ import (
 )
 
 func TestEnrolmentLifecycle(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, owner, _ := setup(t, 0)
 	scope, _ := tenancy.From(ctx)
 	student := value.NewID()
@@ -89,6 +90,7 @@ func TestEnrolmentLifecycle(t *testing.T) {
 }
 
 func TestAccountUnitIsolation(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, owner, _ := setup(t, 0)
 	scope, _ := tenancy.From(ctx)
 	student := value.NewID()
@@ -109,7 +111,7 @@ func TestAccountUnitIsolation(t *testing.T) {
 	}
 	var allowed bool
 	err = owner.QueryRow(ctx, `SELECT bool_and(has_column_privilege('cendekia_app', attrelid, attname, 'UPDATE')
-		= (attname IN ('status','frozen_reason','closed_on','version')))
+		= (attname IN ('status','frozen_reason','closed_on','version','left_on','left_entry_id','left_reason','left_class_id','left_at')))
 		FROM pg_attribute WHERE attrelid='finance.savings_account'::regclass AND attnum>0 AND NOT attisdropped`).Scan(&allowed)
 	if err != nil || !allowed {
 		t.Errorf("unexpected savings account update grants: %v", err)
@@ -117,6 +119,7 @@ func TestAccountUnitIsolation(t *testing.T) {
 }
 
 func TestLifecycleReturnsLinkedAccounts(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, _, _ := setup(t, 0)
 	student := value.NewID()
 	day := value.Today(value.SystemClock{})
@@ -138,6 +141,7 @@ func TestLifecycleReturnsLinkedAccounts(t *testing.T) {
 }
 
 func TestEnrolmentPreservesLegacyAccount(t *testing.T) {
+	t.Parallel()
 	ctx, r, _, owner, ids := setup(t, 1)
 	scope, _ := tenancy.From(ctx)
 	legacy, err := r.Account(ctx, ids[0])
@@ -164,6 +168,7 @@ func TestEnrolmentPreservesLegacyAccount(t *testing.T) {
 }
 
 func TestLifecycleMigrationPreservesBalances(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	if err := db.Migrate(ctx, d.OwnerURL, tenancy.Schema, tenancy.Migrations()); err != nil {

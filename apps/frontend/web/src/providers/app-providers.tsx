@@ -1,26 +1,48 @@
 import { configureApi } from "@cendekia/api-client";
+import { signInText } from "@cendekia/i18n/sign-in";
 import { Toaster } from "@cendekia/ui/components/toaster";
-import { ClerkProvider, useAuth } from "@clerk/react";
+import { loadMotion } from "@cendekia/ui/lib/motion-features";
+import { signInLook } from "@cendekia/ui/lib/sign-in-look";
+import { ClerkProvider } from "@clerk/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { LazyMotion, MotionConfig } from "motion/react";
-import { type ReactNode, useEffect } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 
 import { queryClient } from "~/api/query-client";
 import { apiRepositories, type Repositories } from "~/api/repositories";
+import { invitation } from "~/entry-invitation";
+import { InvitationPage } from "~/features/family-portal";
+import { Entry, Session } from "~/features/identity";
+import { familyAdmission } from "~/lib/admission-paths";
 import { env } from "~/lib/env";
-import { loadMotion } from "~/lib/motion-features";
+import { invitedTo } from "~/lib/portal-paths";
 
 import { RepositoriesProvider } from "./repositories";
 
 configureApi({ baseUrl: env.VITE_API_URL });
 
-/** Connects the Clerk session token to the API client. */
-function ClerkApiBridge() {
-  const { getToken } = useAuth();
-  useEffect(() => configureApi({ getToken: () => getToken() }), [getToken]);
-  return null;
-}
+/** Pages a family opens without an account, loaded only for them. */
+const ApplyPage = lazy(async () => {
+  const { ApplyPage: page } = await import("~/features/admission");
+  return { default: page };
+});
+const FollowPage = lazy(async () => {
+  const { FollowPage: page } = await import("~/features/admission");
+  return { default: page };
+});
 
+const entries = new Set([
+  "/sign-in",
+  "/mfa",
+  "/verify",
+  "/choose-unit",
+  "/recover",
+  "/demo",
+  "/signed-out",
+  "/session-expired",
+  "/deactivated",
+  "/invitations",
+]);
 /**
  * Global providers. Clerk is only active when VITE_CLERK_PUBLISHABLE_KEY is set,
  * so local development works without a Clerk account. Features get the API adapters unless the composition root
@@ -33,20 +55,46 @@ export function Providers({
   repositories?: Repositories;
   children: ReactNode;
 }) {
+  const admission = familyAdmission(window.location.pathname);
+  const key = env.VITE_API_MOCK || admission ? undefined : env.VITE_CLERK_PUBLISHABLE_KEY;
+  const invited = invitedTo(window.location.pathname);
   const content = (
     <QueryClientProvider client={queryClient}>
       <LazyMotion features={loadMotion} strict>
         <MotionConfig reducedMotion="user">
-          <RepositoriesProvider repositories={repositories}>{children}</RepositoriesProvider>
+          <RepositoriesProvider repositories={repositories}>
+            {key ? (
+              <Session
+                portalInvitation={(entry) =>
+                  invited && <InvitationPage who={invited} token={invitation?.token} {...entry} />
+                }
+              >
+                {children}
+              </Session>
+            ) : admission ? (
+              <Suspense>
+                {admission.page === "apply" ? (
+                  <ApplyPage address={admission.address} />
+                ) : (
+                  <FollowPage />
+                )}
+              </Suspense>
+            ) : invited ? (
+              <InvitationPage who={invited} token={invitation?.token} />
+            ) : entries.has(window.location.pathname) ? (
+              <Entry />
+            ) : (
+              children
+            )}
+          </RepositoriesProvider>
         </MotionConfig>
       </LazyMotion>
       <Toaster position="top-center" />
     </QueryClientProvider>
   );
-  if (!env.VITE_CLERK_PUBLISHABLE_KEY) return content;
+  if (!key) return content;
   return (
-    <ClerkProvider publishableKey={env.VITE_CLERK_PUBLISHABLE_KEY}>
-      <ClerkApiBridge />
+    <ClerkProvider appearance={signInLook} localization={signInText} publishableKey={key}>
       {content}
     </ClerkProvider>
   );

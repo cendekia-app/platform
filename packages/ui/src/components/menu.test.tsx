@@ -61,7 +61,10 @@ describe("Menu", () => {
   it("gives each row a 44 px touch target and the compact height for a fine pointer", () => {
     render(<ExportMenu onExport={vi.fn<(format: string) => void>()} />);
     fireEvent.keyDown(trigger(), { key: "ArrowDown" });
-    expect(screen.getByRole("menuitem", { name: "CSV" })).toHaveClass("h-11", "pointer-fine:h-9");
+    expect(screen.getByRole("menuitem", { name: "CSV" })).toHaveClass(
+      "min-h-11",
+      "pointer-fine:min-h-9",
+    );
   });
 
   it("opens on pointer press", () => {

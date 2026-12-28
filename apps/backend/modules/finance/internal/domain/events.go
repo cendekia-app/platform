@@ -148,15 +148,14 @@ type HandoverClosedV1 struct {
 	CountedAmount  value.Rupiah `json:"counted_amount"`
 }
 
-// HandoverDisputedV1 describes handover disputed.
+// HandoverDisputedV1 describes handover disputed. Amounts are omitted so
+// downstream consumers, logs, and inboxes cannot leak blind-recount targets.
 type HandoverDisputedV1 struct {
-	SchemaVersion  int32        `json:"schema_version"`
-	UnitID         value.ID     `json:"unit_id"`
-	HandoverID     value.ID     `json:"handover_id"`
-	HolderStaffID  value.ID     `json:"holder_staff_id"`
-	CountedBy      value.ID     `json:"counted_by"`
-	ExpectedAmount value.Rupiah `json:"expected_amount"`
-	CountedAmount  value.Rupiah `json:"counted_amount"`
+	SchemaVersion int32    `json:"schema_version"`
+	UnitID        value.ID `json:"unit_id"`
+	HandoverID    value.ID `json:"handover_id"`
+	HolderStaffID value.ID `json:"holder_staff_id"`
+	CountedBy     value.ID `json:"counted_by"`
 }
 
 // DepositCorrectedV1 describes deposit corrected.
@@ -213,6 +212,10 @@ const (
 	WithdrawalRequested = "finance.withdrawal_requested"
 	// WithdrawalPaid signals withdrawal paid.
 	WithdrawalPaid = "finance.withdrawal_paid"
+	// PayoutRequested signals a planned payout day that waits for the principal.
+	PayoutRequested = "finance.payout_requested"
+	// SavingsPaidOut signals a whole balance handed back to a guardian.
+	SavingsPaidOut = "finance.savings_paid_out"
 	// PurposePaymentPaid signals purpose payment paid.
 	PurposePaymentPaid = "finance.purpose_payment_paid"
 )
@@ -224,6 +227,27 @@ type PurposeProposedV1 struct {
 	PurposeID     value.ID `json:"purpose_id"`
 	RequestedBy   value.ID `json:"requested_by"`
 	PendingAction string   `json:"pending_action"`
+}
+
+// PayoutRequestedV1 is version 1 of PayoutRequested's payload.
+type PayoutRequestedV1 struct {
+	SchemaVersion int32      `json:"schema_version"`
+	UnitID        value.ID   `json:"unit_id"`
+	BatchID       value.ID   `json:"batch_id"`
+	RequestedBy   value.ID   `json:"requested_by"`
+	PayOn         value.Date `json:"pay_on"`
+}
+
+// SavingsPaidOutV1 is version 1 of SavingsPaidOut's payload.
+type SavingsPaidOutV1 struct {
+	SchemaVersion int32        `json:"schema_version"`
+	UnitID        value.ID     `json:"unit_id"`
+	PayoutID      value.ID     `json:"payout_id"`
+	AccountID     value.ID     `json:"account_id"`
+	StudentID     value.ID     `json:"student_id"`
+	Amount        value.Rupiah `json:"amount"`
+	PostingDate   value.Date   `json:"posting_date"`
+	Closed        bool         `json:"closed"`
 }
 
 // WithdrawalRequestedV1 describes withdrawal requested.
@@ -291,4 +315,15 @@ type WeeklyReportReadyV1 struct {
 	WeeklyReportID   value.ID   `json:"weekly_report_id"`
 	WeekStart        value.Date `json:"week_start"`
 	StaffWithSignals int32      `json:"staff_with_signals"`
+}
+
+// FeesOverdue tells one treasurer that bills passed their due date (spec 0019).
+const FeesOverdue = "finance.fees_overdue"
+
+// FeesOverdueV1 carries a count, never a pupil or an amount.
+type FeesOverdueV1 struct {
+	UnitID        value.ID   `json:"unit_id"`
+	HolderStaffID value.ID   `json:"holder_staff_id"`
+	SchoolDay     value.Date `json:"school_day"`
+	InvoiceCount  int32      `json:"invoice_count"`
 }

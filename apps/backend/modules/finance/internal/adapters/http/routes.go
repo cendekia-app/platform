@@ -12,6 +12,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 type result[T any] struct{ Body T }
@@ -54,21 +55,31 @@ func ifMatchErrors() []int {
 
 // Savings serves the savings operations.
 type Savings struct {
-	Checks      CheckStore
-	Documents   *application.Documents
-	Custody     application.Custody
-	Tasks       application.SavingsTasks
-	Org         org.Service
-	Handovers   application.Handovers
-	Differences application.Differences
-	DayCloses   application.DayCloses
-	Cards       application.CardReader
-	savings     *application.Savings
-	accounts    *application.Accounts
-	reads       *application.AccountReads
-	Deposits    application.Deposits
-	Receipts    application.Receipts
-	LocalDemo   bool
+	Family          application.FamilySavings
+	Fees            *application.FeeAccess
+	Reports         application.Reports
+	Requests        application.Requests
+	Payouts         application.Payouts
+	Names           NameDirectory
+	cardLimits      cardWindow
+	StudentCards    people.Cards
+	Reconciliations ReconciliationStore
+	Checks          CheckStore
+	Documents       *application.Documents
+	Custody         application.Custody
+	Tasks           application.SavingsTasks
+	Org             org.Service
+	Handovers       application.Handovers
+	Differences     application.Differences
+	DayCloses       application.DayCloses
+	Cards           application.CardReader
+	savings         *application.Savings
+	accounts        *application.Accounts
+	reads           *application.AccountReads
+	Deposits        application.Deposits
+	History         application.DepositHistory
+	Receipts        application.Receipts
+	LocalDemo       bool
 }
 
 // NewSavings returns the savings operations backed by the use cases.
@@ -85,11 +96,14 @@ func RegisterContracts(c app.Contracts) { (&Savings{}).RegisterContracts(c) }
 
 // RegisterContracts registers finance's contract operations, backed by the available services.
 func (h *Savings) RegisterContracts(c app.Contracts) {
-	registerReconciliationContracts(c)
+	h.registerFeeContracts(c)
+	h.registerReconciliationContracts(c)
 	h.registerAccountContracts(c)
 	h.registerCardContracts(c)
-	registerReportContracts(c)
-	registerDebitContracts(c)
+	h.registerReportContracts(c)
+	h.registerDebitContracts(c)
+	h.registerPayoutContracts(c)
 	h.registerCustodyContracts(c)
 	h.registerDepositContracts(c)
+	h.registerFamily(c)
 }

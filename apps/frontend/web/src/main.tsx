@@ -1,3 +1,4 @@
+import "./entry-invitation";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -20,7 +21,7 @@ if (import.meta.env.VITE_API_MOCK === "true") {
     import("../mocks/browser"),
     import("../mocks/demo/repositories"),
   ]);
-  await worker.start({ onUnhandledFrame: "bypass" });
+  await worker.start({ quiet: true, onUnhandledFrame: "bypass" });
   repositories = startDemo(() => void queryClient.invalidateQueries());
 }
 

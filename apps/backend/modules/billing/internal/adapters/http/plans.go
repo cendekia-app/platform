@@ -21,6 +21,7 @@ const problemPrefix = "https://cendekia.app/problems/"
 
 // Console serves billing's tenant and console HTTP operations.
 type Console struct {
+	Invoices    *application.Invoices
 	Tickets     application.TicketStore
 	activations *application.Activations
 	plans       *application.Plans
@@ -41,6 +42,8 @@ func (h *Console) RegisterContracts(c app.Contracts) {
 	h.registerTenantTopUps(c)
 	h.registerPlansAndTariffs(c)
 	h.registerConsoleTopUps(c)
+	h.registerInvoices(c)
+	h.registerInvoiceWork(c)
 }
 
 func (h *Console) registerPlansAndTariffs(c app.Contracts) {

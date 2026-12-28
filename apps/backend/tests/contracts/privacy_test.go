@@ -1,6 +1,7 @@
 package contracts
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -19,7 +20,8 @@ import (
 func privacyRouter(t *testing.T, grant func(huma.Context, string) bool) http.Handler {
 	t.Helper()
 	var routes app.RoutesIn
-	a := fx.New(fx.NopLogger, privacy.Module, fx.Populate(&routes))
+	a := fx.New(app.Kernel(t.Context(), config.Config{Env: config.Local, DatabaseURL: "postgres://127.0.0.1:1/unused", DBMaxConns: 1}, slog.New(slog.DiscardHandler)), privacy.Module, fx.Populate(&routes))
+	t.Cleanup(func() { _ = a.Stop(context.Background()) })
 	if err := a.Err(); err != nil {
 		t.Fatal(err)
 	}
@@ -67,6 +69,7 @@ func TestPrivacyContracts(t *testing.T) {
 		{"operator", "POST", "privacy/data-subject-requests/" + unit + "/refuse", "privacy.request.refuse", note},
 		{"console", "GET", f + "/notices", "privacy.notice.manage", ""},
 		{"console", "POST", f + "/notices", "privacy.notice.manage", noticeIn},
+		{"console", "GET", f + "/consent-purposes", "privacy.purpose.manage", ""},
 		{"console", "POST", f + "/consent-purposes", "privacy.purpose.manage", purpose},
 		{"console", "POST", "privacy/console/consent-purposes/" + unit + "/deactivate", "privacy.purpose.manage", ""},
 		{"console", "GET", "privacy/console/incidents?status=open", "privacy.incident.manage", ""},

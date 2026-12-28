@@ -9,10 +9,45 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type ConsoleIdempotency struct {
+	Actor       uuid.UUID
+	Key         string
+	RequestHash []byte
+	Response    []byte
+	CreatedAt   pgtype.Timestamptz
+}
+
+type FeeAuthority struct {
+	ID              uuid.UUID
+	UnitID          uuid.UUID
+	Revision        int32
+	Ownership       string
+	EducationStream string
+	AllowedFeeKinds []string
+	AcceptVoluntary bool
+	ReliefApproved  bool
+	CustodyApproved bool
+	OpeningApproved bool
+	ValidFrom       pgtype.Date
+	ValidThrough    pgtype.Date
+	Issuer          string
+	DecreeNumber    string
+	DecreedOn       pgtype.Date
+	Jurisdiction    string
+	Status          string
+	ProposedBy      uuid.UUID
+	ProposedAt      pgtype.Timestamptz
+	DecidedBy       pgtype.UUID
+	DecidedAt       pgtype.Timestamptz
+	DecisionNote    pgtype.Text
+	Version         int32
+}
+
 type Foundation struct {
 	ID        uuid.UUID
 	Name      string
 	CreatedAt pgtype.Timestamptz
+	Version   int32
 }
 
 type Institution struct {
@@ -20,31 +55,77 @@ type Institution struct {
 	FoundationID uuid.UUID
 	Name         string
 	CreatedAt    pgtype.Timestamptz
+	Version      int32
 }
 
 type OfficialAppointment struct {
-	ID             uuid.UUID
-	UnitID         uuid.UUID
-	Position       string
-	Name           string
-	StaffID        pgtype.UUID
-	IdentifierKind pgtype.Text
-	Identifier     pgtype.Text
-	EffectiveFrom  pgtype.Date
-	Status         string
-	Version        int32
-	CreatedAt      pgtype.Timestamptz
+	ID                    uuid.UUID
+	UnitID                uuid.UUID
+	Position              string
+	Name                  string
+	StaffID               pgtype.UUID
+	IdentifierKind        pgtype.Text
+	Identifier            pgtype.Text
+	EffectiveFrom         pgtype.Date
+	Status                string
+	Version               int32
+	CreatedAt             pgtype.Timestamptz
+	IdentifierEvidenceRef pgtype.UUID
+	RequestDigest         []byte
+	SubmissionDigest      []byte
+}
+
+type Outbox struct {
+	ID          uuid.UUID
+	Name        string
+	UnitID      uuid.UUID
+	OccurredAt  pgtype.Timestamptz
+	Payload     []byte
+	PublishedAt pgtype.Timestamptz
+}
+
+type OutboxFailure struct {
+	EventID       uuid.UUID
+	Handler       string
+	EventName     string
+	UnitID        uuid.UUID
+	Attempts      int32
+	ErrorClass    string
+	FirstFailedAt pgtype.Timestamptz
+	LastFailedAt  pgtype.Timestamptz
+	NextAttemptAt pgtype.Timestamptz
+	DeadAt        pgtype.Timestamptz
 }
 
 type Unit struct {
-	ID            uuid.UUID
-	InstitutionID uuid.UUID
-	Name          string
-	Level         string
-	Npsn          pgtype.Text
-	CreatedAt     pgtype.Timestamptz
-	Nsm           pgtype.Text
-	TimeZone      string
-	Version       int32
-	Regency       pgtype.Text
+	ID                uuid.UUID
+	InstitutionID     uuid.UUID
+	Name              string
+	Level             string
+	Npsn              pgtype.Text
+	CreatedAt         pgtype.Timestamptz
+	Nsm               pgtype.Text
+	TimeZone          string
+	Version           int32
+	Regency           pgtype.Text
+	Address           []byte
+	Phone             pgtype.Text
+	Email             pgtype.Text
+	Website           pgtype.Text
+	LetterheadTagline pgtype.Text
+	LogoKey           pgtype.Text
+	LogoType          pgtype.Text
+}
+
+type UnitIdentifierHistory struct {
+	ID               uuid.UUID
+	UnitID           uuid.UUID
+	Namespace        string
+	PreviousValue    pgtype.Text
+	CurrentValue     pgtype.Text
+	ReviewedUnitType string
+	CheckedOn        pgtype.Date
+	Actor            uuid.UUID
+	EvidenceRef      uuid.UUID
+	RecordedAt       pgtype.Timestamptz
 }

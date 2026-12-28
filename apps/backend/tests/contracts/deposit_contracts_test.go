@@ -3,6 +3,7 @@ package contracts
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -11,6 +12,11 @@ import (
 type savingsStub struct{ name, method, path, scope, permission, body string }
 
 func checkSavingsStubs(t *testing.T, cases []savingsStub) {
+	t.Helper()
+	checkSavingsHandlers(t, cases, assert501Problem)
+}
+
+func checkSavingsHandlers(t *testing.T, cases []savingsStub, check func(*testing.T, *httptest.ResponseRecorder)) {
 	t.Helper()
 	closed := financeRouter(t, nil)
 	var current savingsStub
@@ -32,7 +38,7 @@ func checkSavingsStubs(t *testing.T, cases []savingsStub) {
 			if w := callFinanceReq(t, closed, subject, tc.method, tc.path, unit, headers, tc.body); w.Code != http.StatusForbidden {
 				t.Fatalf("without a permission grant got %d, want 403", w.Code)
 			}
-			assert501Problem(t, callFinanceReq(t, router, subject, tc.method, tc.path, unit, headers, tc.body))
+			check(t, callFinanceReq(t, router, subject, tc.method, tc.path, unit, headers, tc.body))
 		})
 	}
 }

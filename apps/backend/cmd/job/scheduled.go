@@ -9,33 +9,35 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/modules/billing"
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 
+	"github.com/cendekia-app/platform/apps/backend/adapters/clerk"
+	"github.com/cendekia-app/platform/apps/backend/adapters/r2"
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/auth"
+	"github.com/cendekia-app/platform/apps/backend/modules/document"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 )
 
 // jobFunc is one scheduled Cloud Run Job. It runs to completion and exits.
 type jobFunc func(ctx context.Context, cfg config.Config, log *slog.Logger) error
 
-// errNotBuilt marks a job whose implementation arrives with the ledger and
-// jobs phase of the implementation order.
-var errNotBuilt = errors.New("not built yet")
-
 // jobs lists the jobs Cloud Scheduler triggers; its free tier covers exactly
 // three.
 var jobs = map[string]jobFunc{
 	// backup: pg_dump -Fc, encrypt with age, upload to the backup bucket in R2.
-	"backup": func(context.Context, config.Config, *slog.Logger) error { return errNotBuilt },
+	"backup": backup,
 	// reconcile: check that every journal balances and every balance matches
 	// its entries, per unit.
 	"reconcile": reconcile,
 	// restore-drill: restore the latest backup into a scratch database inside
 	// the production project (spec 0002; production data never leaves it), check ledger
 	// invariants and record how long the restore took (RTO evidence).
-	"restore-drill": func(context.Context, config.Config, *slog.Logger) error { return errNotBuilt },
+	"restore-drill": restoreDrill,
 }
 
 // scheduled returns the named job, or an error listing the valid names.
@@ -68,5 +70,33 @@ func reconcile(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if _, err := n.Run(ctx); err != nil {
 		return fmt.Errorf("reconcile: %w", err)
 	}
-	return errors.Join(notify.Retain(ctx, cfg.DatabaseURL, value.SystemClock{}), billing.Retain(ctx, cfg.ConsoleDatabaseURL, value.SystemClock{}))
+	feesErr := finance.ReconcileFees(ctx, pool, value.SystemClock{}, log)
+	notifyErr := notify.Retain(ctx, cfg.DatabaseURL, value.SystemClock{})
+	consoleErr := billing.Retain(ctx, cfg.ConsoleDatabaseURL, value.SystemClock{})
+	if errors.Is(consoleErr, billing.ErrConsoleUnconfigured) {
+		log.WarnContext(ctx, billing.ErrConsoleUnconfigured.Error())
+		consoleErr = nil
+	}
+	noticesErr := entitlement.RunNotices(ctx, cfg.ConsoleDatabaseURL, value.SystemClock{})
+	if errors.Is(noticesErr, entitlement.ErrConsoleUnconfigured) {
+		log.WarnContext(ctx, entitlement.ErrConsoleUnconfigured.Error())
+		noticesErr = nil
+	}
+	authErr := auth.Maintain(ctx, cfg.DatabaseURL, clerk.New(cfg.ClerkSecretKey), value.SystemClock{})
+	// document.purge_uploads shares the nightly scheduler and reconcile role.
+	files, uploadErr := r2.New(cfg, value.SystemClock{})
+	if files != nil {
+		uploadErr = document.PurgeUploads(ctx, pool, files)
+	} else if uploadErr == nil {
+		log.WarnContext(ctx, "upload purge disabled without R2")
+	}
+	return errors.Join(sweep(ctx, cfg, log), feesErr, uploadErr, authErr, purgeIdentifiers(ctx, cfg, log, people.PurgeIdentifiers), notifyErr, consoleErr, noticesErr)
+}
+
+func purgeIdentifiers(ctx context.Context, cfg config.Config, log *slog.Logger, purge func(context.Context, string) error) error {
+	if !cfg.PeopleIdentifierPurgeEnabled {
+		log.InfoContext(ctx, "identifier purge disabled")
+		return nil
+	}
+	return purge(ctx, cfg.DatabaseURL)
 }

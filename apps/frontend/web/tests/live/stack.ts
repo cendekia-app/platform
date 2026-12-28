@@ -1,0 +1,58 @@
+import { type Browser, devices } from "@playwright/test";
+
+/** The school TestLiveStack seeded (apps/backend/tests/live/seed_test.go). */
+export interface School {
+  foundation: string;
+  units: [string, string];
+  accounts: Record<Role, string>;
+  classes: Record<string, string>;
+  students: Record<
+    string,
+    { name: string; guardian: string; studentId: string; accountId: string }[]
+  >;
+  /** Two units of another foundation whose school year ended yesterday, one per screen width. */
+  closing: [string, string];
+  guardianPin: string;
+}
+
+export type Role =
+  | "operator"
+  | "treasurer"
+  | "teller"
+  | "homeroom_teacher"
+  | "principal"
+  | "foundation_board"
+  | "console"
+  | "closing_operator"
+  | "closing_principal"
+  | "teacher"
+  | "counselor"
+  | "homeroom_4b"
+  | "guardian"
+  | "second_guardian"
+  | "student"
+  | "second_student"
+  | "visitor";
+
+function fromStack(name: string): unknown {
+  const value = process.env[name];
+  if (!value) throw new Error("Run TestLiveStack to start the live stack");
+  return JSON.parse(value);
+}
+
+export const school = () => fromStack("LIVE_SCHOOL") as School;
+
+/**
+ * A page signed in as role, at the role's own origin: the origin adds the session, so relative
+ * page.goto and page.request calls act as that person. Close page.context() when done.
+ */
+export async function asRole(browser: Browser, role: Role, { width }: { width: number }) {
+  const context = await browser.newContext({
+    ...devices["Desktop Chrome"],
+    baseURL: (fromStack("LIVE_ROLES") as Record<Role, string>)[role],
+    viewport: { width, height: width < 600 ? 780 : 800 },
+    serviceWorkers: "block",
+    locale: "id-ID",
+  });
+  return context.newPage();
+}

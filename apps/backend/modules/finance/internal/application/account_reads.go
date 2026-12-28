@@ -23,6 +23,7 @@ import (
 type AccountView struct {
 	domain.Account
 	Pending          value.Rupiah
+	PendingHidden    bool
 	Name, CardStatus string
 	Class, CardID    value.ID
 	CardVersion      int32
@@ -33,6 +34,8 @@ type AccountFilter struct {
 	ID, Student, Class value.ID
 	Status, CardCode   string
 	Students           []value.ID
+	// Counter is the reader when they may have to recount a disputed handover; Visible fills it.
+	Counter value.ID
 }
 
 // ReadStore supplies only ledger-backed accounts and postings.
@@ -50,6 +53,7 @@ type AccountReads struct {
 	People  people.Service
 	Clock   value.Clock
 	Details MovementDetails
+	Roles   AccountRoles
 }
 
 // MovementDetails resolves the receipt and recorder in the owning deposit store.
@@ -105,6 +109,9 @@ func (s AccountReads) Visible(ctx context.Context, q AccountFilter, permission s
 		for id := range members {
 			q.Students = append(q.Students, id)
 		}
+	}
+	if q.Counter, err = CounterStaff(ctx, s.Access, s.Roles); err != nil {
+		return nil, err
 	}
 	rows, err := s.Store.FindAccounts(ctx, q)
 	if err != nil {

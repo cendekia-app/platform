@@ -345,7 +345,7 @@ func (r *Administration) expireAssignment(ctx context.Context, tx pgx.Tx, m doma
 		if today := value.Today(r.Clock); on.Before(today) {
 			on = today
 		}
-		if err := checkOtherOperator(ctx, tx, m.AccountID, on); errors.Is(err, application.LastOperator) {
+		if err := r.checkOtherOperator(ctx, tx, m.AccountID, on); errors.Is(err, application.LastOperator) {
 			return r.refuseExpiry(ctx, tx, domain.OperatorExpiryRefusedV1{UnitID: unit, AccountID: m.AccountID, EndsOn: ends})
 		} else if err != nil {
 			return err
@@ -355,4 +355,12 @@ func (r *Administration) expireAssignment(ctx context.Context, tx pgx.Tx, m doma
 		return fmt.Errorf("end assignment: %w", err)
 	}
 	return r.record(ctx, tx, "access.membership.expire", m.AccountID, m.Roles, nil)
+}
+
+func ScopeBoardInvitations(ctx context.Context, tx pgx.Tx, f value.ID) error {
+	scope, ok := tenancy.From(ctx)
+	if !ok || !tenancy.IsConsoleIdentity(ctx) || scope.Foundation != f || !scope.Write {
+		return application.Denied
+	}
+	return boardScope(ctx, tx, f)
 }

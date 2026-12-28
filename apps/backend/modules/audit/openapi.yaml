@@ -39,6 +39,8 @@ components:
             - console
             - system
             - guardian_pin
+            - guardian
+            - student
           type: string
         actorName:
           description: Resolved at read time, not stored.
@@ -70,8 +72,9 @@ components:
           format: date-time
           type: string
         role:
-          maxLength: 50
-          pattern: ^[a-z_]+$
+          description: The role that allowed it. Several own roles that allow it together are separated by commas.
+          maxLength: 80
+          pattern: ^[a-z_,]+$
           type: string
         seq:
           format: int64
@@ -339,6 +342,8 @@ components:
             - console
             - system
             - guardian_pin
+            - guardian
+            - student
           type: string
         actorName:
           maxLength: 200
@@ -369,8 +374,9 @@ components:
             - support
           type: string
         role:
-          maxLength: 50
-          pattern: ^[a-z_]+$
+          description: The role that allowed it. Several own roles that allow it together are separated by commas.
+          maxLength: 80
+          pattern: ^[a-z_,]+$
           type: string
         sourceIp:
           maxLength: 45
@@ -622,7 +628,7 @@ paths:
       x-scope: console
   /console/entries:
     get:
-      description: "Newest sequence first. Problems: invalid-date-range."
+      description: "Newest sequence first. Problems: invalid-date-range, audit-unavailable."
       operationId: listPlatformAuditEntries
       parameters:
         - description: Maximum records per page.
@@ -760,7 +766,7 @@ paths:
       x-scope: console
   /entries:
     get:
-      description: "Newest sequence first. Problems: invalid-date-range."
+      description: "Newest sequence first. Problems: invalid-date-range, audit-unavailable."
       operationId: listAuditEntries
       parameters:
         - description: Maximum records per page.
@@ -1197,7 +1203,7 @@ paths:
       x-scope: unit
   /reads:
     get:
-      description: "Newest first, then ID. Problems: invalid-date-range."
+      description: "Newest first, then ID. Problems: invalid-date-range, audit-unavailable."
       operationId: listSensitiveReads
       parameters:
         - description: Maximum records per page.

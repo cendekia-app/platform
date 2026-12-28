@@ -251,7 +251,7 @@ func (h *Savings) registerDayCloseContracts(c app.Contracts) {
 	app.Handle[createDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.create", huma.Operation{
 		OperationID: "createDayClose", Method: nethttp.MethodPost, Path: "/savings/day-closes",
 		Tags: []string{"savings"}, Summary: "Catat hitungan tutup kas",
-		Description:   "Create day close. Problems: day-close-in-future, day-already-closed, day-close-out-of-order, handovers-pending, denomination-unknown.",
+		Description:   "Create day close. Problems: day-close-in-future, day-already-closed, day-close-out-of-order, handovers-pending, denomination-unknown, stream-count-required.",
 		DefaultStatus: nethttp.StatusCreated,
 		RequestBody:   &huma.RequestBody{Description: "Create day close request."},
 		Errors:        []int{nethttp.StatusConflict},
@@ -259,7 +259,7 @@ func (h *Savings) registerDayCloseContracts(c app.Contracts) {
 	app.Handle[recountDayCloseInput, result[DayClose]](c, "unit", "finance.day_close.create", huma.Operation{
 		OperationID: "recountDayClose", Method: nethttp.MethodPost, Path: "/savings/day-closes/{dayCloseId}/recount",
 		Tags: []string{"savings"}, Summary: "Hitung ulang kas",
-		Description: "Recount day close. Problems: day-already-closed, denomination-unknown.",
+		Description: "Recount day close. Problems: day-already-closed, denomination-unknown, stream-count-required.",
 		RequestBody: &huma.RequestBody{Description: "Recount day close request."},
 		Errors:      ifMatchErrors(),
 	}, h.recountDayClose)

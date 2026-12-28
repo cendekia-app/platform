@@ -31,8 +31,8 @@ of arguments, environment variables, shell history and logs.
    job erase-address <unit-id> <receipt-ref>
    ```
 
-2. Check for exit code zero and a log entry saying `notification address erased` with only the receipt reference. Record each unit and receipt in
-   the case. A repeat after successful erasure also succeeds. A receipt confirms the transaction committed, including
+2. Check for exit code zero and a log entry saying `notification address erased` with only the receipt reference.
+   Record each unit and receipt in the case. A repeat after successful erasure also succeeds. A receipt confirms the transaction committed, including
    when there were no matching rows.
 3. On failure, check the target environment, role and approval again before retrying. Repeat only for other units
    explicitly covered by the approval. Continue the remaining privacy actions separately.

@@ -222,13 +222,8 @@ func (r *SavingsRepository) ChangeStatus(ctx context.Context, c domain.ChangeSta
 			if exists {
 				return domain.ErrPendingDeposit
 			}
-			if err = ledger.NewBook(r.pool, r.clock).CloseAccount(ctx, tx, a.LedgerAccountID); errors.Is(err, ledger.ErrBalanceNotZero) {
-				return domain.ErrAccountNotEmpty
-			} else if err != nil {
+			if err = r.closeLedger(ctx, tx, a); err != nil {
 				return err
-			}
-			if _, err = tx.Exec(ctx, `UPDATE savings_card SET status='blocked',blocked_at=$2,blocked_reason='account_closed',version=version+1 WHERE account_id=$1 AND status='active'`, a.ID, r.clock.Now()); err != nil {
-				return fmt.Errorf("block savings card: %w", err)
 			}
 		}
 		from := a.Status

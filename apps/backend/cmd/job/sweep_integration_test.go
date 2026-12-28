@@ -1,0 +1,39 @@
+//go:build integration
+
+package main
+
+import (
+	"bytes"
+	"log/slog"
+	"strings"
+	"testing"
+
+	"go.uber.org/fx"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/modules"
+)
+
+func TestNightlyRelay(t *testing.T) {
+	ctx := t.Context()
+	d := pg.NewDatabase(t)
+	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 2, RelayDatabaseURL: d.WorkerURL}
+	var logs bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&logs, nil))
+	if err := fx.New(app.Kernel(ctx, cfg, log), modules.All, app.Migrate).Err(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Owner.Exec(ctx, `INSERT INTO finance.outbox (id,name,unit_id,occurred_at,payload)
+ VALUES(gen_random_uuid(),'finance.synthetic',gen_random_uuid(),now()-interval '11 minutes','{}')`); err != nil {
+		t.Fatal(err)
+	}
+	cfg.DatabaseURL = d.ReconcileURL
+	if err := sweep(ctx, cfg, log); err != nil {
+		t.Fatal(err)
+	}
+	var done bool
+	if err := d.Owner.QueryRow(ctx, "SELECT published_at IS NOT NULL FROM finance.outbox WHERE name='finance.synthetic'").Scan(&done); err != nil || !done || !strings.Contains(logs.String(), `"stale_rows":1`) {
+		t.Fatalf("sweep: delivered %t, error %v", done, err)
+	}
+}

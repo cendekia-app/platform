@@ -48,18 +48,28 @@ func renderClose(head org.Letterhead, d domain.DayClose) []byte {
 		}
 		rows = append(rows, fmt.Sprintf("%-22s %-12s %6d %19s", c.Value.String(), form, c.Quantity, (c.Value*value.Rupiah(c.Quantity)).String()))
 	}
-	rows = append(rows, "Uang terhitung    "+d.Counted.String(), "Selisih    "+d.Difference().String(), "Catatan    "+d.Note, "", "Kas pada petugas saat penutupan")
+	rows = append(rows, "Uang terhitung    "+d.Counted.String(), "Selisih    "+d.Difference().String(), "Catatan    "+d.Note)
+	for _, s := range d.Streams {
+		name := map[string]string{"fees": "Biaya sekolah di brankas", "contributions": "Sumbangan di brankas"}[s.Stream]
+		rows = append(rows, "", name, "Saldo awal    "+s.Opening.String(), "Saldo seharusnya    "+s.Expected.String(),
+			"Uang terhitung    "+s.Counted.String(), "Selisih    "+s.Difference().String())
+	}
+	rows = append(rows, "", "Kas pada petugas saat penutupan")
 	for _, c := range d.Custody {
-		rows = append(rows, fmt.Sprintf("%s   %18s", c.Staff, c.Amount.String()))
+		amount := "Disembunyikan"
+		if c.Amount != 0 {
+			amount = c.Amount.String()
+		}
+		rows = append(rows, fmt.Sprintf("%s   %18s", c.Staff, amount))
 	}
 	if len(d.Custody) == 0 {
 		rows = append(rows, "Tidak ada saldo pada petugas.")
 	}
-	return closePDF(rows)
+	return reportPDF("Tutup kas", rows)
 }
 
 // closePDF writes A4 pages with the built-in Courier font and a byte-offset index.
-func closePDF(rows []string) []byte {
+func reportPDF(title string, rows []string) []byte {
 	var pages []string
 	var stream strings.Builder
 	line := 0
@@ -69,7 +79,7 @@ func closePDF(rows []string) []byte {
 			flush()
 		}
 		if line == 0 {
-			fmt.Fprintf(&stream, "BT /F 10 Tf 48 790 Td 15 TL (Tutup kas   /   %d) Tj T* T*\n", len(pages)+1)
+			fmt.Fprintf(&stream, "BT /F 10 Tf 48 790 Td 15 TL (%s   /   %d) Tj T* T*\n", title, len(pages)+1)
 		}
 		fmt.Fprintf(&stream, "(%s) Tj T*\n", strings.NewReplacer("\\", "\\\\", "(", "\\(", ")", "\\)").Replace(s))
 		line++

@@ -21,24 +21,18 @@ func (h *Savings) teller(ctx context.Context, in *createTellerDepositInput) (*re
 	return &result[CollectiveDeposit]{Body: out}, nil
 }
 
-func (h *Savings) scan(ctx context.Context, in *listSavingsAccountsInput) (*result[SavingsAccountList], error) {
-	if h.Cards == nil || in.CardCode == "" {
-		return nil, depositProblem(domain.ErrUnavailable)
-	}
-	if in.Cursor != "" {
-		return nil, depositProblem(domain.ErrCursor)
-	}
-	out := &result[SavingsAccountList]{Body: SavingsAccountList{Items: []SavingsAccount{}}}
-	m, c, err := h.Cards.Scan(ctx, in.CardCode)
+func (h *Savings) scan(ctx context.Context, code string) (*result[SavingsAccountList], error) {
+	m, c, err := h.Cards.Scan(ctx, code)
 	if errors.Is(err, domain.ErrAccountNotFound) {
-		return out, nil
+		return nil, accountProblem(domain.ErrAccountNotFound)
 	}
 	if err != nil {
 		return nil, depositProblem(err)
 	}
-	if m.Account != c.Account || in.Status != "" && m.Status != in.Status || in.ClassGroupID != "" && m.Class.String() != in.ClassGroupID || in.StudentID != "" && m.Student.String() != in.StudentID {
-		return out, nil
+	if m.Account != c.Account {
+		return nil, accountProblem(domain.ErrAccountNotFound)
 	}
+	out := &result[SavingsAccountList]{}
 	pending := m.Pending
 	out.Body.Items = []SavingsAccount{{ID: m.Account, StudentID: m.Student, StudentName: &m.Name, ClassGroupID: &m.Class, Status: &m.Status, Balance: int64(m.Balance), PendingAmount: &pending, Card: &SavingsCardSummary{ID: c.ID, Status: c.Status, Version: c.Version}}}
 	return out, nil

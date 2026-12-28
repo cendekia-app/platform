@@ -1,7 +1,7 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -12,12 +12,7 @@ import { server } from "../../../../mocks/server";
 import { LiveDepositCard } from "./live-deposit-card";
 
 const CLASS = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a11";
-let scope: { chosen: boolean; className: string | null; classGroupId: string | null } = {
-  chosen: true,
-  className: "4A",
-  classGroupId: CLASS,
-};
-vi.mock("~/hooks", () => ({ useActiveUnit: () => ["unit-a"], useClassScope: () => scope }));
+vi.mock("~/hooks", () => ({ useActiveUnit: () => ["unit-a"] }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   Link: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
@@ -41,16 +36,26 @@ const aisyah = {
   suggestedAmount: 10_000,
 };
 
-/** The backend's rule: exactly one of classGroupId and accountId, else 422 class-group-required. */
-const suggestionsFor = (seen: URLSearchParams[] = []) =>
+const account = {
+  id: ACCOUNT,
+  studentId: "s1",
+  studentName: "Aisyah Putri",
+  classGroupId: CLASS,
+  status: "active",
+  balance: 50_000,
+  pendingAmount: 4_000,
+};
+
+const usual = (fields: Record<string, unknown> = {}) =>
   http.get("*/savings/deposit-suggestions", ({ request }) => {
-    const q = new URL(request.url).searchParams;
-    seen.push(q);
-    if (!q.get("classGroupId") === !q.get("accountId"))
-      return problem(422, "class-group-required", "Pilih kelas terlebih dahulu");
-    return HttpResponse.json({ postedOn: "2026-12-20", items: [aisyah] });
+    // The backend refuses anything but exactly one of classGroupId and accountId.
+    expect(new URL(request.url).searchParams.get("accountId")).toBe(ACCOUNT);
+    return HttpResponse.json({ postedOn: "2026-12-20", items: [{ ...aisyah, ...fields }] });
   });
-const students = suggestionsFor();
+const roster = (...accounts: object[]) => [
+  http.get("*/savings/accounts", () => HttpResponse.json({ items: accounts })),
+  http.get("*/class-groups", () => HttpResponse.json({ items: [{ id: CLASS, name: "4A" }] })),
+];
 
 function renderCard() {
   render(
@@ -58,17 +63,19 @@ function renderCard() {
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <RepositoriesProvider repositories={apiRepositories}>
-        <LiveDepositCard canHand />
+        <LiveDepositCard />
       </RepositoriesProvider>
     </QueryClientProvider>,
   );
 }
 
 async function pickStudent() {
-  fireEvent.change(await screen.findByLabelText(m.teller_search_name()), {
+  fireEvent.change(await screen.findByLabelText(m.teller_find()), {
     target: { value: "aisy" },
   });
   fireEvent.click(await screen.findByRole("button", { name: /Aisyah Putri/ }));
+  // The usual amount arrives after the form opens.
+  await waitFor(() => expect(recordButton()).toBeEnabled());
 }
 
 const CARD = "0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a77";
@@ -96,15 +103,17 @@ const created = () =>
   );
 
 const scanned = (status: "active" | "blocked") =>
-  http.get("*/savings/accounts", ({ request }) => {
-    expect(new URL(request.url).searchParams.get("cardCode")).toBe(CODE);
+  http.post("*/savings/cards/lookup", async ({ request }) => {
+    expect(request.url).not.toContain(CODE);
+    expect(await request.json()).toEqual({ cardCode: CODE });
     return HttpResponse.json({
       items: [
         {
           id: ACCOUNT,
           studentId: "s1",
           studentName: "Aisyah Putri",
-          balance: 0,
+          status: "active",
+          balance: 50_000,
           card: { id: CARD, status, version: 1 },
         },
       ],
@@ -114,8 +123,10 @@ const scanned = (status: "active" | "blocked") =>
 const recordButton = () => screen.getByRole("button", { name: m.teller_record() });
 
 async function scanCard() {
-  fireEvent.change(await screen.findByLabelText(m.teller_card_code()), { target: { value: CODE } });
-  fireEvent.click(screen.getByRole("button", { name: m.teller_scan_card() }));
+  // A USB card reader types the printed code into the search field and presses Enter.
+  const field = await screen.findByLabelText(m.teller_find());
+  fireEvent.change(field, { target: { value: `CDK1:${CODE}` } });
+  fireEvent.submit(field.closest("form")!);
 }
 
 /** A promise settled from outside, to hold a response until the test lets it go. */
@@ -125,13 +136,80 @@ function deferred() {
 }
 
 afterEach(() => {
-  scope = { chosen: true, className: "4A", classGroupId: CLASS };
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, "mediaDevices");
 });
 
 describe("live teller desk", () => {
+  it("offers manual entry when the camera permission is denied", async () => {
+    server.use(...roster(account), usual());
+    const getUserMedia = vi
+      .fn<MediaDevices["getUserMedia"]>()
+      .mockRejectedValue(new DOMException("Denied", "NotAllowedError"));
+    vi.stubGlobal(
+      "BarcodeDetector",
+      class {
+        detect() {
+          return Promise.resolve([]);
+        }
+      },
+    );
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: m.teller_scan_card() }));
+    expect(await screen.findByText(m.teller_camera_denied())).toBeVisible();
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText(m.teller_find())).toHaveFocus();
+  });
+  it("retries a failed print without repeating the deposit", async () => {
+    const sent: Sent[] = [];
+    let prints = 0;
+    server.use(
+      ...roster(account),
+      usual(),
+      recordDeposits(sent, created),
+      http.get("*/savings/deposits/d1/receipts", () => {
+        prints++;
+        return HttpResponse.error();
+      }),
+    );
+    renderCard();
+    await pickStudent();
+    fireEvent.click(recordButton());
+    const print = await screen.findByRole("button", { name: m.teller_print() });
+    expect(print).toHaveFocus();
+    fireEvent.click(print);
+    expect(await screen.findByText(m.savings_accounts_print_failed())).toBeVisible();
+    fireEvent.click(print);
+    await waitFor(() => expect(prints).toBe(2));
+    expect(sent).toHaveLength(1);
+  });
+  it("offers manual search after refusal and sends duplicate scans once", async () => {
+    const gate = deferred();
+    let hits = 0;
+    server.use(
+      ...roster(account),
+      usual(),
+      http.post("*/savings/cards/lookup", async () => {
+        hits++;
+        await gate.promise;
+        return problem(403, "forbidden", "Ditolak");
+      }),
+    );
+    renderCard();
+    await scanCard();
+    fireEvent.submit(screen.getByLabelText(m.teller_find()).closest("form")!);
+    gate.release();
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText(m.teller_find())).toHaveFocus();
+    expect(hits).toBe(1);
+  });
   it("records a manual deposit under an Idempotency-Key, without a card", async () => {
     const sent: Sent[] = [];
-    server.use(students, recordDeposits(sent, created));
+    server.use(...roster(account), usual(), recordDeposits(sent, created));
     renderCard();
     await pickStudent();
     fireEvent.click(screen.getByRole("button", { name: m.teller_record() }));
@@ -142,7 +220,7 @@ describe("live teller desk", () => {
 
   it("scans the card code, then sends the card's UUID as cardId under an Idempotency-Key", async () => {
     const sent: Sent[] = [];
-    server.use(students, scanned("active"), recordDeposits(sent, created));
+    server.use(...roster(account), usual(), scanned("active"), recordDeposits(sent, created));
     renderCard();
     await scanCard();
     expect(await screen.findByText("Aisyah Putri", { selector: "strong" })).toBeVisible();
@@ -156,10 +234,10 @@ describe("live teller desk", () => {
 
   it("says a blocked card before any deposit is sent", async () => {
     const sent: Sent[] = [];
-    server.use(students, scanned("blocked"), recordDeposits(sent, created));
+    server.use(...roster(account), usual(), scanned("blocked"), recordDeposits(sent, created));
     renderCard();
     await scanCard();
-    expect(await screen.findByRole("alert")).toHaveTextContent(m.teller_card_blocked());
+    expect(await screen.findByRole("alert")).toHaveTextContent(m.teller_card_is_blocked());
     expect(screen.queryByRole("button", { name: m.teller_record() })).toBeNull();
     expect(sent).toEqual([]);
   });
@@ -168,7 +246,8 @@ describe("live teller desk", () => {
     const sent: Sent[] = [];
     let n = 0;
     server.use(
-      students,
+      ...roster(account),
+      usual(),
       recordDeposits(sent, () => (++n < 3 ? HttpResponse.error() : created())),
     );
     renderCard();
@@ -186,7 +265,8 @@ describe("live teller desk", () => {
 
   it("says a blocked card in plain words when the deposit itself is refused", async () => {
     server.use(
-      students,
+      ...roster(account),
+      usual(),
       recordDeposits([], () => problem(409, "card-blocked", "Kartu diblokir. Saldo tetap aman.")),
     );
     renderCard();
@@ -195,56 +275,79 @@ describe("live teller desk", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(m.teller_card_blocked());
   });
 
-  it("says the list is unavailable on 501", async () => {
+  it("says access is refused, and offers a retry when the list fails", async () => {
+    server.use(...roster());
+    server.use(http.get("*/savings/accounts", () => problem(403, "forbidden", "Ditolak")));
+    renderCard();
+    expect(await screen.findByText(m.status_forbidden_title())).toBeVisible();
+    cleanup();
+    server.use(http.get("*/savings/accounts", () => problem(500, "internal", "Gagal")));
+    renderCard();
+    await screen.findByRole("button", { name: m.error_retry() });
+    server.use(...roster(account));
+    fireEvent.click(await screen.findByRole("button", { name: m.error_retry() }));
+    expect(await screen.findByLabelText(m.teller_find())).toBeVisible();
+  });
+
+  it("does not open a closed account", async () => {
+    server.use(...roster({ ...account, status: "closed" }));
+    renderCard();
+    const field = await screen.findByLabelText(m.teller_find());
+    fireEvent.change(field, { target: { value: "aisyah" } });
+    expect(screen.getByRole("button", { name: /Aisyah Putri/ })).toBeDisabled();
+    fireEvent.submit(field.closest("form")!);
+    expect(screen.queryByLabelText(m.teller_amount())).toBeNull();
+  });
+
+  it("opens the only match on Enter and never writes withheld cash as zero", async () => {
+    const { pendingAmount: _, ...withheld } = account;
+    server.use(...roster(withheld), usual());
+    renderCard();
+    const field = await screen.findByLabelText(m.teller_find());
+    fireEvent.change(field, { target: { value: "aisyah" } });
+    fireEvent.submit(field.closest("form")!);
+    expect(await screen.findByText(m.teller_waiting_withheld())).toBeVisible();
+    expect(screen.queryByText(formatRupiah(0))).toBeNull();
+  });
+
+  it("adds a recorded deposit to the student's waiting cash, not to the balance", async () => {
     server.use(
-      http.get("*/savings/deposit-suggestions", () =>
-        problem(501, "not-implemented", "Fitur ini belum tersedia"),
+      ...roster(account),
+      usual(),
+      http.post("*/savings/deposits/teller", () =>
+        HttpResponse.json(
+          {
+            id: "d1",
+            count: 1,
+            total: 10_000,
+            lines: [
+              {
+                accountId: ACCOUNT,
+                receiptNumber: "RC-0042",
+                amount: 10_000,
+                status: "pending",
+              },
+            ],
+          },
+          { status: 201 },
+        ),
       ),
-    );
-    renderCard();
-    expect(await screen.findByText(m.teller_unavailable())).toBeVisible();
-  });
-
-  it("asks for a class first and requests nothing without one", async () => {
-    scope = { chosen: false, className: null, classGroupId: null };
-    const seen: URLSearchParams[] = [];
-    server.use(suggestionsFor(seen));
-    renderCard();
-    expect(await screen.findByText(m.teller_choose_class())).toBeVisible();
-    expect(seen).toEqual([]);
-  });
-
-  it("lists the chosen class and nothing else", async () => {
-    const seen: URLSearchParams[] = [];
-    server.use(suggestionsFor(seen));
-    renderCard();
-    await pickStudent();
-    expect(seen.map((q) => [q.get("classGroupId"), q.get("accountId")])).toEqual([[CLASS, null]]);
-  });
-
-  it("keeps the receipt when the list fails to refresh after an accepted deposit", async () => {
-    let calls = 0;
-    server.use(
-      http.get("*/savings/deposit-suggestions", () =>
-        ++calls === 1
-          ? HttpResponse.json({ postedOn: "2026-12-20", items: [aisyah] })
-          : problem(500, "internal", "Gagal"),
-      ),
-      recordDeposits([], created),
     );
     renderCard();
     await pickStudent();
     fireEvent.click(recordButton());
-    expect(await screen.findByText("RC-0042")).toBeVisible();
-    await waitFor(() => expect(calls).toBeGreaterThan(1));
-    expect(screen.getByText("RC-0042")).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: m.teller_next() }));
+    await pickStudent();
+    expect(screen.getByText(formatRupiah(14_000))).toBeVisible();
+    expect(screen.getByText(formatRupiah(50_000), { selector: "dd" })).toBeVisible();
   });
 
   it("reuses the key when the teller changes student and picks the same deposit again", async () => {
     const sent: Sent[] = [];
     let n = 0;
     server.use(
-      students,
+      ...roster(account),
+      usual(),
       recordDeposits(sent, () => (++n === 1 ? HttpResponse.error() : created())),
     );
     renderCard();
@@ -263,7 +366,8 @@ describe("live teller desk", () => {
     const sent: Sent[] = [];
     let n = 0;
     server.use(
-      students,
+      ...roster(account),
+      usual(),
       recordDeposits(sent, () => (++n <= 2 ? HttpResponse.error() : created())),
     );
     renderCard();
@@ -287,7 +391,8 @@ describe("live teller desk", () => {
     const sent: Sent[] = [];
     let n = 0;
     server.use(
-      students,
+      ...roster(account),
+      usual(),
       recordDeposits(sent, () => (++n === 1 ? HttpResponse.error() : created())),
     );
     renderCard();
@@ -309,7 +414,8 @@ describe("live teller desk", () => {
   it("cannot change student while a deposit is being sent, so the receipt is always shown", async () => {
     const { promise: gate, release } = deferred();
     server.use(
-      students,
+      ...roster(account),
+      usual(),
       http.post("*/savings/deposits/teller", async () => {
         await gate;
         return created();
@@ -325,25 +431,17 @@ describe("live teller desk", () => {
     expect(await screen.findByText("RC-0042")).toBeVisible();
   });
 
-  it("opens a scanned card with the card's usual amount and today's total", async () => {
+  it("opens a scanned card with the student's class, usual amount and today's total", async () => {
     server.use(
+      ...roster(account),
       scanned("active"),
-      http.get("*/savings/deposit-suggestions", ({ request }) => {
-        const q = new URL(request.url).searchParams;
-        return q.get("accountId")
-          ? HttpResponse.json({
-              postedOn: "2026-12-20",
-              items: [{ ...aisyah, suggestedAmount: 12_000, depositedTodayAmount: 3_000 }],
-            })
-          : HttpResponse.json({ postedOn: "2026-12-20", items: [aisyah] });
-      }),
+      usual({ suggestedAmount: 12_000, depositedTodayAmount: 3_000 }),
     );
     renderCard();
     await scanCard();
     expect(await screen.findByText("Aisyah Putri", { selector: "strong" })).toBeVisible();
-    expect(screen.getByLabelText(m.teller_amount())).toHaveValue("12.000");
-    expect(
-      screen.getByText(m.teller_deposited_today({ amount: formatRupiah(3_000) }), { exact: false }),
-    ).toBeVisible();
+    expect(screen.getByText("4A")).toBeVisible();
+    await waitFor(() => expect(screen.getByLabelText(m.teller_amount())).toHaveValue("12.000"));
+    expect(screen.getByText(formatRupiah(3_000))).toBeVisible();
   });
 });

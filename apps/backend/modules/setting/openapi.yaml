@@ -645,7 +645,7 @@ components:
             format: date
             maxLength: 10
             type: string
-          maxItems: 12
+          maxItems: 50
           type: array
           uniqueItems: true
         denominations:

@@ -31,8 +31,8 @@ func gradeSetup(t *testing.T) (*application.GradeLevels, *application.SchoolYear
 	t.Helper()
 	pool, owner := migrate(t)
 	clock := value.FixedClock{T: time.Date(2027, 1, 11, 2, 0, 0, 0, time.UTC)}
-	return application.NewGradeLevels(postgres.NewGradeLevelStore(pool), unitLevel("mts")),
-		application.NewSchoolYears(postgres.NewSchoolYearStore(pool), clock), owner
+	return application.NewGradeLevels(postgres.NewGradeLevelStore(pool, noTrail{}), unitLevel("mts")),
+		application.NewSchoolYears(postgres.NewSchoolYearStore(pool, noTrail{}), clock), owner
 }
 
 // classGroup stands in for the class group store, which comes with FR-008.

@@ -83,6 +83,80 @@ type DayCloseCount struct {
 	CountedAt     pgtype.Timestamptz
 }
 
+type DayCloseStream struct {
+	UnitID         uuid.UUID
+	ID             uuid.UUID
+	DayCloseID     uuid.UUID
+	Attempt        int32
+	Stream         string
+	OpeningAmount  int64
+	ExpectedAmount int64
+	CountedAmount  int64
+}
+
+type DebitApproval struct {
+	UnitID        uuid.UUID
+	ID            uuid.UUID
+	RequestID     uuid.UUID
+	Channel       string
+	Decision      string
+	GuardianID    uuid.UUID
+	DeskStaffID   pgtype.UUID
+	DecidedAt     pgtype.Timestamptz
+	ReceiptNumber pgtype.Text
+}
+
+type DebitBatch struct {
+	UnitID       uuid.UUID
+	ID           uuid.UUID
+	PurposeID    uuid.UUID
+	Amount       int64
+	ClassGroupID pgtype.UUID
+	Note         pgtype.Text
+	CreatedBy    uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+}
+
+type DebitRequest struct {
+	UnitID            uuid.UUID
+	ID                uuid.UUID
+	Kind              string
+	BatchID           pgtype.UUID
+	AccountID         uuid.UUID
+	StudentID         uuid.UUID
+	ClassGroupID      pgtype.UUID
+	PurposeID         pgtype.UUID
+	PaidFromAccountID pgtype.UUID
+	Amount            int64
+	Status            string
+	RequestedBy       uuid.UUID
+	RequestedAt       pgtype.Timestamptz
+	ExpiresAt         pgtype.Timestamptz
+	DecidedAt         pgtype.Timestamptz
+	PostingDate       pgtype.Date
+	JournalID         pgtype.UUID
+	CancelReason      pgtype.Text
+	Version           int32
+	Note              pgtype.Text
+}
+
+type DeductionPurpose struct {
+	UnitID           uuid.UUID
+	ID               uuid.UUID
+	Name             string
+	NameKey          pgtype.Text
+	MaxAmount        pgtype.Int8
+	Status           string
+	PendingAction    pgtype.Text
+	PayableAccountID pgtype.UUID
+	ProposedBy       uuid.UUID
+	ProposedAt       pgtype.Timestamptz
+	DecidedBy        pgtype.UUID
+	DecidedAt        pgtype.Timestamptz
+	DecisionReason   pgtype.Text
+	Version          int32
+}
+
 type Deposit struct {
 	UnitID       uuid.UUID
 	ID           uuid.UUID
@@ -92,6 +166,30 @@ type Deposit struct {
 	RecordedBy   uuid.UUID
 	PostedOn     pgtype.Date
 	Note         string
+}
+
+type DepositCorrection struct {
+	UnitID              uuid.UUID
+	ID                  uuid.UUID
+	DepositLineID       uuid.UUID
+	OriginalAmount      int64
+	Reason              string
+	CorrectedAmount     pgtype.Int8
+	Status              string
+	RequestedBy         uuid.UUID
+	RequestedAt         pgtype.Timestamptz
+	DecidedBy           pgtype.UUID
+	DecidedAt           pgtype.Timestamptz
+	DecisionReason      pgtype.Text
+	ReversalJournalID   pgtype.UUID
+	AdjustmentJournalID pgtype.UUID
+	ReplacementLineID   pgtype.UUID
+	ReceiptID           pgtype.UUID
+	ReceiptNumber       pgtype.Text
+	NetAmount           pgtype.Int8
+	BalanceAfter        pgtype.Int8
+	IssuedOn            pgtype.Date
+	Version             int32
 }
 
 type DepositLine struct {
@@ -126,6 +224,387 @@ type EffectiveDepositLine struct {
 	JournalID uuid.UUID
 	Amount    int64
 	Status    string
+}
+
+type FeeAdjustment struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	CorrectionID      uuid.UUID
+	OriginalJournalID pgtype.UUID
+	JournalID         uuid.UUID
+	Amount            int64
+	PostedOn          pgtype.Date
+}
+
+type FeeAppliedRefund struct {
+	ID             uuid.UUID
+	UnitID         uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	PaymentID      uuid.UUID
+	Amount         int64
+	PostedOn       pgtype.Date
+	ConfirmationOn pgtype.Date
+	MakerStaff     uuid.UUID
+	CheckerStaff   uuid.UUID
+	JournalID      uuid.UUID
+}
+
+type FeeBankCredit struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	BankAccountID     uuid.UUID
+	CreditDigest      []byte
+	VerifiedAmount    int64
+	VerifiedOn        pgtype.Date
+	EvidenceReference string
+	VerifierSubject   uuid.UUID
+	ClaimOwner        string
+	SettlementID      pgtype.UUID
+}
+
+type FeeBillRun struct {
+	ID              uuid.UUID
+	UnitID          uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+	PlanID          uuid.UUID
+	Occurrence      string
+	PreviewID       uuid.UUID
+	Subject         uuid.UUID
+	TotalChunks     int32
+	CompletedChunks int32
+	Status          string
+	Version         int32
+	Result          []byte
+}
+
+type FeeBillRunChunk struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	RunID        uuid.UUID
+	ChunkIndex   int32
+	StudentIds   []uuid.UUID
+	Status       string
+	BilledAmount int64
+	CommittedAt  pgtype.Timestamptz
+}
+
+type FeeCommand struct {
+	ID          uuid.UUID
+	UnitID      uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+	Subject     uuid.UUID
+	CommandKey  string
+	Fingerprint []byte
+	Operation   string
+	Response    []byte
+}
+
+type FeeContribution struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	Channel           string
+	ReceivedOn        pgtype.Date
+	PostedOn          pgtype.Date
+	RecorderSubject   uuid.UUID
+	RecorderStaff     pgtype.UUID
+	CustodyAccountID  uuid.UUID
+	BankCreditID      pgtype.UUID
+	JournalID         uuid.UUID
+	Amount            int64
+	AuthorityRecordID uuid.UUID
+	AuthorityRevision int32
+}
+
+type FeeCorrection struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	Kind              string
+	InvoiceID         pgtype.UUID
+	PaymentID         pgtype.UUID
+	SessionID         pgtype.UUID
+	ContributionID    pgtype.UUID
+	Amount            pgtype.Int8
+	Reason            string
+	EvidenceReference string
+	DecisionReason    pgtype.Text
+	MakerSubject      uuid.UUID
+	MakerStaff        uuid.UUID
+	CheckerSubject    pgtype.UUID
+	CheckerStaff      pgtype.UUID
+	Status            string
+	Version           int32
+}
+
+type FeeDeposit struct {
+	UnitID        uuid.UUID
+	ID            uuid.UUID
+	Stream        string
+	FromAccountID uuid.UUID
+	ToAccountID   uuid.UUID
+	BankAccountID uuid.UUID
+	Amount        int64
+	Reference     string
+	BusinessDate  pgtype.Date
+	JournalID     uuid.UUID
+	RecordedBy    uuid.UUID
+	RecordedAt    pgtype.Timestamptz
+}
+
+type FeeHandover struct {
+	UnitID           uuid.UUID
+	ID               uuid.UUID
+	Stream           string
+	CustodyAccountID uuid.UUID
+	HolderStaffID    uuid.UUID
+	BusinessDate     pgtype.Date
+	ExpectedAmount   int64
+	Status           string
+	Version          int32
+	Note             pgtype.Text
+	CreatedAt        pgtype.Timestamptz
+	ClosedBy         pgtype.UUID
+	ClosedAt         pgtype.Timestamptz
+	JournalID        pgtype.UUID
+}
+
+type FeeHandoverCount struct {
+	UnitID        uuid.UUID
+	ID            uuid.UUID
+	HandoverID    uuid.UUID
+	Version       int32
+	CountedAmount int64
+	CountedBy     uuid.UUID
+	CountedAt     pgtype.Timestamptz
+}
+
+type FeeInvoice struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	StudentID         uuid.UUID
+	SchoolYearID      uuid.UUID
+	PlanID            pgtype.UUID
+	RunID             pgtype.UUID
+	OpeningBatchID    pgtype.UUID
+	LegacyReference   pgtype.Text
+	FeeCode           string
+	Kind              string
+	Title             string
+	Occurrence        string
+	EligibleOn        pgtype.Date
+	IssuedOn          pgtype.Date
+	PostedOn          pgtype.Date
+	DueOn             pgtype.Date
+	EarlyIssued       bool
+	GrossAmount       int64
+	ReliefAmount      int64
+	ReliefID          pgtype.UUID
+	JournalID         pgtype.UUID
+	AuthorityRecordID uuid.UUID
+	AuthorityRevision int32
+}
+
+type FeeInvoiceBalance struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	InvoiceID    uuid.UUID
+	PaidAmount   int64
+	CreditAmount int64
+	Balance      int64
+	Version      int32
+}
+
+type FeeOpeningArrearBatch struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	PreviewID         uuid.UUID
+	CutoffOn          pgtype.Date
+	TotalAmount       int64
+	EvidenceReference string
+	DecisionReason    pgtype.Text
+	MakerSubject      uuid.UUID
+	MakerStaff        uuid.UUID
+	CheckerSubject    pgtype.UUID
+	CheckerStaff      pgtype.UUID
+	Status            string
+	Version           int32
+	AuthorityRecordID uuid.UUID
+	AuthorityRevision int32
+}
+
+type FeeOpeningArrearLine struct {
+	ID              uuid.UUID
+	UnitID          uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+	BatchID         uuid.UUID
+	StudentID       uuid.UUID
+	SchoolYearID    uuid.UUID
+	UnderlyingKind  string
+	Label           string
+	LegacyReference string
+	OriginalDueOn   pgtype.Date
+	Amount          int64
+	InvoiceID       pgtype.UUID
+}
+
+type FeePayment struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	Channel           string
+	ReceivedOn        pgtype.Date
+	PostedOn          pgtype.Date
+	RecorderSubject   uuid.UUID
+	RecorderStaff     pgtype.UUID
+	CustodyAccountID  uuid.UUID
+	BankCreditID      pgtype.UUID
+	StudentID         uuid.UUID
+	Amount            int64
+	SessionID         pgtype.UUID
+	JournalID         uuid.UUID
+	OrderID           pgtype.UUID
+	ReplacesPaymentID pgtype.UUID
+	Origin            string
+}
+
+type FeePaymentAllocation struct {
+	ID        uuid.UUID
+	UnitID    uuid.UUID
+	CreatedAt pgtype.Timestamptz
+	PaymentID uuid.UUID
+	InvoiceID uuid.UUID
+	Amount    int64
+}
+
+type FeePaymentSession struct {
+	ID               uuid.UUID
+	UnitID           uuid.UUID
+	CreatedAt        pgtype.Timestamptz
+	Channel          string
+	ReceivedOn       pgtype.Date
+	PostedOn         pgtype.Date
+	RecorderSubject  uuid.UUID
+	RecorderStaff    pgtype.UUID
+	CustodyAccountID uuid.UUID
+	BankCreditID     pgtype.UUID
+	TotalAmount      int64
+	PupilCount       int32
+}
+
+type FeePlan struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	SchoolYearID      uuid.UUID
+	FeeCode           string
+	Kind              string
+	Title             string
+	Amount            int64
+	Scope             []byte
+	Schedule          []byte
+	Authors           []uuid.UUID
+	PublishedOn       pgtype.Date
+	ArchivedOn        pgtype.Date
+	MakerSubject      uuid.UUID
+	MakerStaff        uuid.UUID
+	CheckerSubject    pgtype.UUID
+	CheckerStaff      pgtype.UUID
+	Status            string
+	Version           int32
+	AuthorityRecordID uuid.UUID
+	AuthorityRevision int32
+}
+
+type FeePreview struct {
+	ID         uuid.UUID
+	UnitID     uuid.UUID
+	CreatedAt  pgtype.Timestamptz
+	Subject    uuid.UUID
+	Kind       string
+	Selection  []byte
+	Snapshot   []byte
+	Digest     []byte
+	ExpiresAt  pgtype.Timestamptz
+	ConsumedAt pgtype.Timestamptz
+}
+
+type FeeReceipt struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	Number            string
+	Kind              string
+	StudentID         pgtype.UUID
+	PaymentID         pgtype.UUID
+	ContributionID    pgtype.UUID
+	AdjustmentID      pgtype.UUID
+	AppliedRefundID   pgtype.UUID
+	OriginalReceiptID pgtype.UUID
+	PostedOn          pgtype.Date
+	Amount            int64
+	Snapshot          []byte
+}
+
+type FeeReconciliation struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	ThroughOn     pgtype.Date
+	InvoiceTotal  int64
+	LedgerTotal   int64
+	MismatchCount int32
+	IssueIds      []uuid.UUID
+}
+
+type FeeRelief struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	CreatedAt         pgtype.Timestamptz
+	PlanID            uuid.UUID
+	StudentID         uuid.UUID
+	FromOccurrence    string
+	ThroughOccurrence string
+	Terms             []byte
+	EvidenceReference string
+	Reason            string
+	DecisionReason    pgtype.Text
+	Revocation        []byte
+	MakerSubject      uuid.UUID
+	MakerStaff        uuid.UUID
+	CheckerSubject    pgtype.UUID
+	CheckerStaff      pgtype.UUID
+	Status            string
+	Version           int32
+	AuthorityRecordID uuid.UUID
+	AuthorityRevision int32
+}
+
+type FeeReliefOccurrence struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	ReliefID     uuid.UUID
+	StudentID    uuid.UUID
+	SchoolYearID uuid.UUID
+	FeeCode      string
+	Occurrence   string
+	Status       string
+}
+
+type FeeReminder struct {
+	ID               uuid.UUID
+	UnitID           uuid.UUID
+	CreatedAt        pgtype.Timestamptz
+	SchoolDay        pgtype.Date
+	RecipientStaffID uuid.UUID
+	InvoiceCount     int32
 }
 
 type Handover struct {
@@ -287,6 +766,96 @@ type OutboxFailure struct {
 	DeadAt        pgtype.Timestamptz
 }
 
+type Payout struct {
+	UnitID            uuid.UUID
+	ID                uuid.UUID
+	BatchID           pgtype.UUID
+	AccountID         uuid.UUID
+	StudentID         uuid.UUID
+	ClassGroupID      pgtype.UUID
+	Reason            string
+	Amount            int64
+	PaidFromAccountID uuid.UUID
+	PostingDate       pgtype.Date
+	JournalID         uuid.UUID
+	ReceiptNumber     string
+	GuardianID        uuid.UUID
+	PaidBy            uuid.UUID
+	PaidAt            pgtype.Timestamptz
+	ClosedAccount     bool
+}
+
+type PayoutBatch struct {
+	UnitID      uuid.UUID
+	ID          uuid.UUID
+	PayOn       pgtype.Date
+	Status      string
+	RequestedBy uuid.UUID
+	RequestedAt pgtype.Timestamptz
+	DecidedBy   pgtype.UUID
+	DecidedAt   pgtype.Timestamptz
+	EndedBy     pgtype.UUID
+	EndedAt     pgtype.Timestamptz
+	Reason      pgtype.Text
+	Version     int32
+}
+
+type PayoutBatchClass struct {
+	UnitID       uuid.UUID
+	BatchID      uuid.UUID
+	ClassGroupID uuid.UUID
+}
+
+type PayoutPinFailure struct {
+	UnitID      uuid.UUID
+	ID          uuid.UUID
+	AccountID   uuid.UUID
+	GuardianID  uuid.UUID
+	DeskStaffID uuid.UUID
+	Outcome     string
+	At          pgtype.Timestamptz
+}
+
+type PinFailure struct {
+	UnitID      uuid.UUID
+	ID          uuid.UUID
+	RequestID   uuid.UUID
+	GuardianID  uuid.UUID
+	DeskStaffID uuid.UUID
+	Outcome     string
+	At          pgtype.Timestamptz
+}
+
+type PurposeEvent struct {
+	UnitID    uuid.UUID
+	ID        uuid.UUID
+	PurposeID uuid.UUID
+	Kind      string
+	Action    string
+	Actor     uuid.UUID
+	Reason    pgtype.Text
+	At        pgtype.Timestamptz
+}
+
+type PurposePayment struct {
+	UnitID            uuid.UUID
+	ID                uuid.UUID
+	PurposeID         uuid.UUID
+	PaidFromAccountID uuid.UUID
+	Amount            int64
+	Recipient         string
+	Reference         string
+	RequestedBy       uuid.UUID
+	RequestedAt       pgtype.Timestamptz
+	Status            string
+	DecidedBy         pgtype.UUID
+	DecidedAt         pgtype.Timestamptz
+	DecisionReason    pgtype.Text
+	PostingDate       pgtype.Date
+	JournalID         pgtype.UUID
+	Version           int32
+}
+
 type ReceiptPrint struct {
 	UnitID    uuid.UUID
 	ReceiptID uuid.UUID
@@ -310,6 +879,21 @@ type RegionalCheck struct {
 	SubmissionKey    string
 }
 
+type ReportExport struct {
+	ID                uuid.UUID
+	UnitID            uuid.UUID
+	OwnerSubject      string
+	RequestKey        string
+	Parameters        []byte
+	Status            string
+	FinishedAt        pgtype.Timestamptz
+	DeletedAt         pgtype.Timestamptz
+	Delivery          []byte
+	EvidenceReference pgtype.Text
+	Archive           []byte
+	CreatedAt         pgtype.Timestamptz
+}
+
 type SavingsAccount struct {
 	ID              uuid.UUID
 	UnitID          uuid.UUID
@@ -323,6 +907,11 @@ type SavingsAccount struct {
 	OpenedOn        pgtype.Date
 	ClosedOn        pgtype.Date
 	OpenKey         pgtype.Text
+	LeftOn          pgtype.Date
+	LeftEntryID     pgtype.UUID
+	LeftReason      pgtype.Text
+	LeftClassID     pgtype.UUID
+	LeftAt          pgtype.Timestamptz
 }
 
 type SavingsCard struct {
@@ -349,6 +938,12 @@ type SavingsEntry struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type SavingsReinstatement struct {
+	UnitID    uuid.UUID
+	StudentID uuid.UUID
+	EntryID   uuid.UUID
+}
+
 type ShortageSettlement struct {
 	UnitID       uuid.UUID
 	ID           uuid.UUID
@@ -359,4 +954,12 @@ type ShortageSettlement struct {
 	JournalID    uuid.UUID
 	CreatedBy    uuid.UUID
 	CreatedAt    pgtype.Timestamptz
+}
+
+type WeeklyReport struct {
+	ID        uuid.UUID
+	UnitID    uuid.UUID
+	WeekStart pgtype.Date
+	Staff     []byte
+	CreatedAt pgtype.Timestamptz
 }

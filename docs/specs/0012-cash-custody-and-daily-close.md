@@ -59,9 +59,11 @@ Custody accounts
 Handover with a blind count
 
 - FR-005: When a homeroom teacher or teller (for their own custody account) or a treasurer (for any staff custody account) creates a handover, the system shall, in one transaction, first lock the holder's custody ledger account row (the row lock a deposit takes before it posts, 0011 FR-012), then record the holder's custody balance as the handover's expected amount, attach the holder's `pending` deposit lines that are in no handover yet (0001 F5), set the handover to `open` and publish `finance.handover_submitted` (was 0001/R5). Each statement after the lock reads committed data, so the balance and the lines come from one point in time: a deposit that commits before the lock is in both, and one that commits after waits and joins the next handover. Approving a correction of a `pending` line (0001 Correction states) takes the same custody lock before it locks the line, so the two never wait on each other in opposite order.
-- FR-006: If the custody balance is zero, or the account already has a handover in `open` or `disputed`, then the system shall refuse the new handover with `nothing-to-hand-over` or `handover-already-open`.
-- FR-007: While a handover is `open`, the system shall omit `expectedAmount` and `differenceAmount` from every response that contains the handover, for every role (was 0001/R5).
+- FR-006: If the custody balance is zero and no deposit of the holder waits to be credited, or the account already has a handover in `open` or `disputed`, then the system shall refuse the new handover with `nothing-to-hand-over` or `handover-already-open`.
+- FR-007: While a handover is `open`, the system shall omit `expectedAmount`, `differenceAmount` and `counts` from every response that contains the handover, for every role (was 0001/R5). For a disputed handover, omit the same fields for each eligible recounter until that person submits a recount or the recount window closes. The initial count does not qualify.
 - FR-008: When a treasurer submits a count for an `open` handover and the counted amount equals the expected amount, the system shall post a journal moving the expected amount from the holder's custody account to the safe, credit the handover's pending lines to the students (0001 FR-025), set the handover to `closed`, and return it with the expected amount (was 0001/R5).
+  - A late first count uses the handover business date for the transfer and credits if that date remains open. Otherwise post both on the current open date and record the original business date in both journal memos. A separate discrepancy resolution uses its current open posting date. A closed student account blocks new pending credits with HTTP 422; a frozen account still receives them (0001 BR-005). The transaction rolls back in full. A correction may restore a reduced amount up to the original deposit line amount, never above it.
+  - During a recount hide the prior count, expected cash and difference until submission or cancellation.
 - FR-009: When a submitted count differs from the expected amount, the system shall record the count, set the handover to `disputed`, return the expected and difference amounts, and publish `finance.handover_disputed` (was 0001/R5).
 - FR-010: When a treasurer submits a new count for a `disputed` handover on the handover's business date, the system shall record it as another count and apply FR-008 or keep the handover `disputed` (was 0001/R5).
 - FR-011: When the holder of a `disputed` handover corrects one of their own deposit lines on the handover's business date, giving the correct amount and a reason, the system shall post a correcting journal for the difference between the recorded and correct amounts between the holder's custody account and the unit's `deposit_clearing` (the line is still `pending`), record the correct amount as the amount to credit, change the handover's expected amount by the same difference, and publish `finance.deposit_corrected` with the post-correction balance so that spec 0001 sends the guardian a new receipt (was 0001/R5).
@@ -77,14 +79,14 @@ Shortages and surpluses
 Bank movements
 
 - FR-017: When a treasurer records a transfer of cash from the safe to a bank account, or from a bank account to the safe, with an amount and a slip reference, the system shall post it on the posting date of FR-018 (was 0001/R6, "bank deposits").
-- FR-018: When any savings operation posts a journal, the system shall date it on the unit's posting date: today in Asia/Jakarta if today's day close is not locked, otherwise the next school day after the latest locked date (was 0001/R6).
+- FR-018: Except for a late handover count on a still-open business date under FR-008, when a savings operation posts a journal, the system shall date it on the unit's posting date: today in Asia/Jakarta if today's day close is not locked, otherwise the next school day after the latest locked date (was 0001/R6).
 
 Daily close
 
 - FR-019: When a treasurer submits a day close for a business date with a count by denomination, the system shall compute the counted total, the opening amount, the expected amount and the line items of BR-011, and return them with the difference, in status `counted` (was 0001/R6).
 - FR-020: If the business date is in the future, is already locked, follows an earlier unlocked business date that has postings, or has a handover in `open` or `disputed`, then the system shall refuse the day close with `day-close-in-future`, `day-already-closed`, `day-close-out-of-order` or `handovers-pending`.
 - FR-021: If a denomination in a count is not in the unit's `finance.cash_denominations` setting, or appears twice, then the system shall refuse the count with `denomination-unknown` or `validation-failed`.
-- FR-022: When a treasurer recounts a `counted` day close, the system shall record the new count and recompute the counted total and difference, keeping every earlier count.
+- FR-022: When a treasurer recounts a `counted` day close, the system shall record the new count and recompute the counted total and difference, keeping every earlier count. Until each eligible treasurer submits a recount, omit the opening balance, lines, expected and counted totals, difference and denominations from that person’s counted-day responses, including the initial submission.
 - FR-023: When a treasurer locks a `counted` day close, the system shall in one transaction post any difference (a shortage to the locking treasurer's staff receivable, a surplus to suspense), record each staff custody account's balance at that moment, take the next number of series `finance.closing_report` for the closing report, set the day close to `locked` and publish `finance.day_closed` (was 0001/R6).
 - FR-024: If the counted total differs from the expected amount and the lock request has no note, then the system shall refuse the lock with `difference-note-required`.
 - FR-025: When a user with read access requests a locked day close as `application/pdf`, the system shall return the closing report (berita acara) with the unit's letterhead, the report number, the line items, the denomination count, the difference and its note, the staff custody balances at lock, and blank signature lines for the treasurer and the principal (was 0001/R6).
@@ -101,8 +103,8 @@ Cross-cutting
 
 ## Business Rules
 
-- BR-001: The person who counts a handover is never its holder; a handover holder who submits a count is refused with `same-person-refused`.
-- BR-002: A staff custody balance and a handover's expected amount are visible only to the holder and the principal, and to a treasurer only on a handover that is no longer `open`. Safe and bank balances are visible to the treasurer and the principal.
+- BR-001: Refuse a count by either the holder or the creator of the handover with `same-person-refused`.
+- BR-002: A staff custody balance and a handover's expected amount are visible only to the holder and the principal, and to a treasurer only on a handover that is no longer `open`, subject to FR-007 for all roles. Safe and bank balances are visible to the treasurer and the principal.
 - BR-003: A surplus is booked to the unit's suspense account and is never spread over student savings balances; no operation of this spec posts to a student savings account except the credit of a closed handover's pending lines (0001 FR-025), which always credits the recorded or corrected line amounts, never the count.
 - BR-004: A shortage stays booked as the holder's staff receivable until settlements cover it; no operation in v0.2.0 writes a shortage off.
 - BR-005: No custody account balance (staff, safe or bank) is ever negative; a transfer, settlement or outflow that would make one negative is refused with `insufficient-cash`.
@@ -278,7 +280,6 @@ components:
           holderStaffId,
           businessDate,
           status,
-          counts,
           correctionCount,
           createdBy,
           createdAt,
@@ -480,12 +481,6 @@ components:
         - id
         - businessDate
         - status
-        - openingAmount
-        - lines
-        - expectedAmount
-        - countedAmount
-        - differenceAmount
-        - denominations
         - countAttempts
         - createdBy
         - createdAt
@@ -805,6 +800,9 @@ migration 0003). Append-only tables get `SELECT, INSERT` only and the `refuse_en
 - `cash_transfer` (SELECT, INSERT): `id uuid PK`; `unit_id`; `kind text CHECK (kind IN ('safe_to_bank','bank_to_safe'))`; `from_account_id uuid NOT NULL`, `to_account_id uuid NOT NULL` FKs with unit; `amount bigint NOT NULL CHECK (amount > 0)`; `reference text NOT NULL CHECK (length(reference) BETWEEN 1 AND 40)`; `business_date date NOT NULL`; `journal_id uuid NOT NULL`; `created_by uuid NOT NULL`; `created_at timestamptz NOT NULL DEFAULT now()`.
 - `day_close` (SELECT, INSERT, UPDATE): `id uuid PK`; `unit_id`; `business_date date NOT NULL`; `status text NOT NULL CHECK (status IN ('counted','locked'))`; `opening_amount bigint NOT NULL CHECK (opening_amount >= 0)`; `expected_amount bigint NOT NULL CHECK (expected_amount >= 0)`; `note text CHECK (length(note) <= 500)`; `report_number text CHECK (length(report_number) <= 40)`; `journal_id uuid`; `created_by uuid NOT NULL`; `created_at timestamptz NOT NULL DEFAULT now()`; `locked_by uuid`; `locked_at timestamptz`; `version int NOT NULL DEFAULT 1`; `UNIQUE (unit_id, business_date)`; `UNIQUE (unit_id, report_number)`; `UNIQUE (unit_id, id)`; `CHECK ((status = 'locked') = (report_number IS NOT NULL))`.
 - `day_close_count` (SELECT, INSERT): `id uuid PK`; `unit_id`; `day_close_id uuid NOT NULL` FK with unit; `attempt int NOT NULL CHECK (attempt >= 1)`; `counted_amount bigint NOT NULL CHECK (counted_amount >= 0)`; `counted_by uuid NOT NULL`; `counted_at timestamptz NOT NULL DEFAULT now()`; `UNIQUE (unit_id, day_close_id, attempt)` and `UNIQUE (unit_id, id)` for the denomination FK.
+- `day_close_stream` (SELECT, INSERT): `id uuid PK`; `unit_id`; `day_close_id uuid NOT NULL` FK with unit; `attempt`;
+  `stream text` (`fees` or `contributions`); `opening_amount`, `expected_amount`, `counted_amount bigint`. Unique
+  `(unit_id, day_close_id, attempt, stream)`; rows never change.
 - `day_close_denomination` (SELECT, INSERT): `unit_id`; `count_id uuid NOT NULL` FK with unit; `value bigint NOT NULL CHECK (value > 0)`; `form text NOT NULL CHECK (form IN ('note','coin'))`; `quantity int NOT NULL CHECK (quantity BETWEEN 0 AND 100000)`; `PRIMARY KEY (unit_id, count_id, value, form)`.
 - `day_close_custody` (SELECT, INSERT): `unit_id`; `day_close_id uuid NOT NULL` FK with unit; `custody_account_id uuid NOT NULL` FK with unit; `holder_staff_id uuid NOT NULL`; `amount bigint NOT NULL CHECK (amount > 0)`; `PRIMARY KEY (unit_id, day_close_id, custody_account_id)`.
 
@@ -1325,6 +1323,10 @@ recorded in the release notes for the threshold decision (no pass or fail until 
 
 ## Changes
 
+- 24 December 2026: FR-006 lets a holder without cash hand over when deposits still wait to be credited, and FR-008
+  credits every line even when the holder paid a withdrawal or a payout from that cash (0013, 0029). Before this a teller
+  who had paid a guardian could not hand over the rest, and the pupils' deposits stayed uncredited.
+
 - 2026-12-05: first draft from 0001/R4–R6 and ROADMAP EP-14.
 
 - 5 December 2026: aligned with specs 0001, 0005, 0007, 0010, 0011, 0013 and 0015 (posting calendar, closing series, cash settings and event payloads).
@@ -1337,3 +1339,11 @@ recorded in the release notes for the threshold decision (no pass or fail until 
 
 - 15 December 2026: a handover carries the holder's pending deposit lines and its close credits them (0001 F5,
   FR-025); corrections go against `deposit_clearing`; BR-003 allows that credit.
+
+- 24 December 2026: fee and contribution cash follows its own handover and deposit path (0019). The day close here
+  covered the savings safe only.
+- 24 December 2026: the day close counts school fees and contributions in the same safe apart from savings.
+  `BusinessDay.safeStreams` names the streams, the count requests take `streams` with one amount each, and a missing one is
+  refused with `stream-count-required` (422). A difference in either needs a note, stays hidden from a treasurer who has not
+  recounted, and is printed on the closing report. It posts no journal: which account carries it waits for the first
+  BLOCKING question of 0019 (reason: fee money sat in the safe with nobody counting it at the end of the day)

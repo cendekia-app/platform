@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { FoundationOverview, InstitutionPulse } from "./dashboard-repository";
 import {
@@ -83,12 +83,31 @@ describe("unavailable foundation figures", () => {
     });
     expect(foundationTable(overview, []).rows).toEqual([
       ["off", "100", "", "", "1/2", ""],
-      ["eligible", "100", "Rp0", "0%", "1/2", "Rp0"],
+      ["eligible", "100", "Rp 0", "0%", "1/2", "Rp 0"],
     ]);
   });
 });
 
 describe("dates", () => {
+  it("formats every day of a leap year equivalently without building a formatter per day", () => {
+    const days = Array.from({ length: 366 }, (_, i) =>
+      new Date(Date.UTC(2028, 0, i + 1)).toISOString().slice(0, 10),
+    );
+    const baseline = new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
+    const expected = days.map((day) => baseline.format(new Date(day)));
+    const constructor = vi.spyOn(Intl, "DateTimeFormat");
+    try {
+      expect(days.map(shortDate)).toEqual(expected);
+      expect(constructor).not.toHaveBeenCalled();
+    } finally {
+      constructor.mockRestore();
+    }
+  });
+
   it("names the month and a short day in Indonesian", () => {
     expect(monthName("2026-11")).toBe("November");
     expect(shortDate("2026-12-19")).toBe("19 Des");

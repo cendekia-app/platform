@@ -24,6 +24,9 @@ type provider struct {
 
 // New uses a dedicated client so API credentials and timeouts stay local.
 func New(key string) auth.IdentityProvider {
+	if key == "" {
+		return auth.UnavailableIdentity{}
+	}
 	return newProvider(&sdk.ClientConfig{BackendConfig: sdk.BackendConfig{Key: &key, HTTPClient: &http.Client{Timeout: 5 * time.Second}}})
 }
 

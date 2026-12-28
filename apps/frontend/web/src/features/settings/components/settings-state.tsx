@@ -1,18 +1,17 @@
 import { m } from "@cendekia/i18n/messages";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Page, PageHeader } from "@cendekia/ui/components/page";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 
-import { Page, PageHeader } from "~/components/page/page";
-import { ErrorState } from "~/components/states/error-state";
-
-import type { useSettings } from "../hooks/use-settings";
+import type { useNumbering } from "../hooks/use-settings";
 
 export function SettingsState({
   title,
   query,
 }: {
   title: string;
-  query: ReturnType<typeof useSettings>["query"];
+  query: ReturnType<typeof useNumbering>["query"];
 }) {
   return (
     <Page>

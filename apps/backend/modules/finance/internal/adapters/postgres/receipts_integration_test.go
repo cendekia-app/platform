@@ -68,6 +68,7 @@ func (r *readTrail) RecordRead(_ context.Context, read audit.Read) error {
 // AC-019 and FR-016/FR-017 on real Postgres: receipts follow the deposit's class, another class's receipt is not
 // found, and the second print of a deposit marks every slip a copy and is logged as a read.
 func TestReceiptsRelationAndReprint(t *testing.T) {
+	t.Parallel()
 	ctx, repo, _, owner, ids := setup(t, 4)
 	ctx = tenancy.WithSubject(ctx, "teacher")
 	a, b := &directory{staff: value.NewID(), class: value.NewID()}, &directory{staff: value.NewID(), class: value.NewID()}
@@ -85,6 +86,24 @@ func TestReceiptsRelationAndReprint(t *testing.T) {
 	}
 
 	homeroom := use(access.Filter{ClassGroups: []value.ID{a.class}})
+	history := application.DepositHistory{Audit: trail, Store: repo, Access: homeroom.Access, Clock: homeroom.Clock}
+	page, next, err := history.List(ctx, application.DepositFilter{Limit: 1, Staff: &a.staff}, "")
+	if err != nil || next != "" || len(page) != 1 || page[0].ID != first.ID || len(page[0].Lines) != 2 || page[0].Lines[0].Status == "" {
+		t.Fatalf("class history: %v %v", page, err)
+	}
+	page, _, err = history.List(ctx, application.DepositFilter{Limit: 1, ID: &second.ID}, "")
+	if err != nil || len(page) != 0 {
+		t.Fatalf("foreign deposit: %v %v", page, err)
+	}
+	history.Access = relation{filter: access.Filter{All: true}}
+	page, next, err = history.List(ctx, application.DepositFilter{Limit: 1}, "")
+	if err != nil || next == "" || len(page) != 1 {
+		t.Fatalf("first page: %v %v", page, err)
+	}
+	last, end, err := history.List(ctx, application.DepositFilter{Limit: 1}, next)
+	if err != nil || end != "" || len(last) != 1 || page[0].ID == last[0].ID {
+		t.Fatalf("last page: %v %v", last, err)
+	}
 	homeroom.People = directoryNames{renamed: true}
 	if issued, err := homeroom.Get(ctx, first.Lines[0].Receipt); err != nil || issued.StudentName != "Murid Uji" || issued.StaffName != "Ibu Sari" || issued.ClassName != "7A" {
 		t.Fatalf("issuance snapshot missing: %v", err)
@@ -166,6 +185,7 @@ func TestReceiptsRelationAndReprint(t *testing.T) {
 }
 
 func TestReceiptsDepositPages(t *testing.T) {
+	t.Parallel()
 	ctx, repo, _, _, ids := setup(t, 2)
 	ctx = tenancy.WithSubject(ctx, "teacher")
 	a := &directory{staff: value.NewID(), class: value.NewID()}
@@ -196,6 +216,7 @@ func TestReceiptsDepositPages(t *testing.T) {
 }
 
 func TestConcurrentFirstPrint(t *testing.T) {
+	t.Parallel()
 	ctx, repo, _, _, ids := setup(t, 2)
 	ctx = tenancy.WithSubject(ctx, "teacher")
 	d := &directory{staff: value.NewID(), class: value.NewID()}

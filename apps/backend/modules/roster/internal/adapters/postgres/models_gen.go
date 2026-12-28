@@ -124,6 +124,50 @@ type PlacementSpan struct {
 	Reason        string
 }
 
+type RolloverDecision struct {
+	UnitID         uuid.UUID
+	PlanID         uuid.UUID
+	StudentID      uuid.UUID
+	SourceClassID  pgtype.UUID
+	Outcome        string
+	TargetClassID  pgtype.UUID
+	Reason         pgtype.Text
+	DecisionRef    pgtype.Text
+	GraduatesOn    pgtype.Date
+	ExcludedAtLock bool
+	UpdatedAt      pgtype.Timestamptz
+}
+
+type RolloverPlan struct {
+	ID               uuid.UUID
+	UnitID           uuid.UUID
+	SourceYearID     uuid.UUID
+	TargetYearID     uuid.UUID
+	Status           string
+	Editor           string
+	Submitter        pgtype.Text
+	Digest           []byte
+	ApprovalRef      pgtype.Text
+	FirstSubmittedAt pgtype.Timestamptz
+	LockedAt         pgtype.Timestamptz
+	Version          int32
+	CreatedAt        pgtype.Timestamptz
+}
+
+type SchoolEvent struct {
+	ID        uuid.UUID
+	UnitID    uuid.UUID
+	Title     string
+	Kind      string
+	StartsOn  pgtype.Date
+	EndsOn    pgtype.Date
+	Note      string
+	RemovedAt pgtype.Timestamptz
+	Version   int32
+	CreatedAt pgtype.Timestamptz
+	UpdatedAt pgtype.Timestamptz
+}
+
 type SchoolYear struct {
 	ID        uuid.UUID
 	UnitID    uuid.UUID

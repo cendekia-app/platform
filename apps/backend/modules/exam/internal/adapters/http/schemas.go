@@ -1,0 +1,278 @@
+package http
+
+import (
+	"time"
+
+	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/exam/internal/domain"
+)
+
+type ExamOption struct {
+	Text    string `json:"text" minLength:"1" maxLength:"1000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"An answer to choose, a statement to judge, or the left side of a pair."`
+	Correct bool   `json:"correct" doc:"The key of a choice, or a statement that is true."`
+	Match   string `json:"match,omitempty" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$" doc:"The right side of a pair, only for match."`
+}
+
+type ExamQuestionForm struct {
+	SubjectID value.ID     `json:"subjectId" format:"uuid" maxLength:"36"`
+	Grade     string       `json:"grade" minLength:"1" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$" doc:"Grade level name."`
+	Topic     string       `json:"topic" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	Indicator string       `json:"indicator" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$" doc:"What the question shows a pupil can do, for the blueprint."`
+	Kind      string       `json:"kind" enum:"choice,multiple,statement,match,short,essay" maxLength:"9"`
+	Passage   string       `json:"passage" maxLength:"6000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"A text the question is about."`
+	Text      string       `json:"text" minLength:"1" maxLength:"4000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	Options   []ExamOption `json:"options" maxItems:"10"`
+	Guide     string       `json:"guide" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$" doc:"The answer of a short question, how to mark an essay, or why the key is right."`
+	Shared    bool         `json:"shared" doc:"Other teachers of the subject may read and use it."`
+}
+
+type ExamQuestionUpdate struct {
+	ExamQuestionForm
+	Archived bool `json:"archived"`
+}
+
+type ExamQuestionBatch struct {
+	Items []ExamQuestionForm `json:"items" minItems:"1" maxItems:"100" doc:"Saved as a whole or not at all."`
+}
+
+type ExamQuestion struct {
+	ID value.ID `json:"id" format:"uuid" maxLength:"36"`
+	ExamQuestionForm
+	Key        string  `json:"key" maxLength:"10" pattern:"^[A-J]*S?[A-JS]*$" doc:"The right answer in letters, empty for short answers and essays. Statements use B for true and S for false."`
+	Archived   bool    `json:"archived"`
+	Mine       bool    `json:"mine" doc:"The caller wrote it and may change it."`
+	AuthorName *string `json:"authorName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Absent when the staff record is gone."`
+	Version    int32   `json:"version" minimum:"1" maximum:"2147483647"`
+}
+
+type ExamQuestionPage struct {
+	Items      []ExamQuestion `json:"items" maxItems:"100"`
+	NextCursor *string        `json:"nextCursor,omitempty" maxLength:"36" pattern:"^[0-9a-f-]*$" nullable:"false"`
+}
+
+type ExamPaperForm struct {
+	SubjectID    value.ID `json:"subjectId" format:"uuid" maxLength:"36" doc:"Fixed once the exam exists."`
+	Grade        string   `json:"grade" minLength:"1" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
+	Title        string   `json:"title" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	Minutes      int32    `json:"minutes" minimum:"5" maximum:"300"`
+	Instructions string   `json:"instructions" maxLength:"2000" pattern:"^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$"`
+	Shared       bool     `json:"shared" doc:"Other teachers of the subject may give the final exam to their classes."`
+}
+
+type ExamPick struct {
+	QuestionID value.ID `json:"questionId" format:"uuid" maxLength:"36"`
+	Points     int32    `json:"points" minimum:"1" maximum:"100" doc:"Per line for statements and pairs, otherwise per question."`
+}
+
+type ExamPaperUpdate struct {
+	ExamPaperForm
+	Items []ExamPick `json:"items" maxItems:"100" doc:"Every question in order."`
+}
+
+type ExamSittingLine struct {
+	ID             value.ID   `json:"id" format:"uuid" maxLength:"36"`
+	ClassGroupID   value.ID   `json:"classGroupId" format:"uuid" maxLength:"36"`
+	ClassGroupName string     `json:"classGroupName" maxLength:"50" pattern:"^[^\\x00-\\x1f]*$"`
+	SemesterID     value.ID   `json:"semesterId" format:"uuid" maxLength:"36"`
+	HeldOn         value.Date `json:"heldOn" format:"date" maxLength:"10"`
+	Started        int32      `json:"started" minimum:"0" maximum:"500" doc:"Pupils with anything recorded."`
+	Mine           bool       `json:"mine" doc:"The caller teaches this class and may record answers."`
+	SentAt         *time.Time `json:"sentAt,omitempty" format:"date-time" maxLength:"35" doc:"When the results last went to the grade book."`
+	SentCurrent    bool       `json:"sentCurrent" doc:"Nothing changed since the results were sent."`
+	Version        int32      `json:"version" minimum:"1" maximum:"2147483647"`
+}
+
+type ExamPaperLine struct {
+	ID value.ID `json:"id" format:"uuid" maxLength:"36"`
+	ExamPaperForm
+	Status     string            `json:"status" enum:"draft,final" maxLength:"5"`
+	Mine       bool              `json:"mine" doc:"The caller wrote it and may change it."`
+	AuthorName *string           `json:"authorName,omitempty" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"Absent when the staff record is gone."`
+	Sittings   []ExamSittingLine `json:"sittings" maxItems:"200" doc:"The classes the caller may see."`
+	CreatedAt  time.Time         `json:"createdAt" format:"date-time" maxLength:"35"`
+	Version    int32             `json:"version" minimum:"1" maximum:"2147483647"`
+}
+
+type ExamPaperPage struct {
+	Items      []ExamPaperLine `json:"items" maxItems:"50"`
+	NextCursor *string         `json:"nextCursor,omitempty" maxLength:"36" pattern:"^[0-9a-f-]*$" nullable:"false"`
+}
+
+type ExamItem struct {
+	Number    int32        `json:"number" minimum:"1" maximum:"100"`
+	Points    int32        `json:"points" minimum:"1" maximum:"100"`
+	MaxPoints int32        `json:"maxPoints" minimum:"1" maximum:"1000" doc:"What a pupil can earn, with every line counted."`
+	Question  ExamQuestion `json:"question" doc:"The bank's question while the exam is a draft, the exam's own copy once it is final."`
+}
+
+type ExamPaper struct {
+	ExamPaperLine
+	MaxPoints int32      `json:"maxPoints" minimum:"0" maximum:"100000"`
+	Items     []ExamItem `json:"items" maxItems:"100"`
+}
+
+type ExamSittingForm struct {
+	TeachingID value.ID   `json:"teachingId" format:"uuid" maxLength:"36" doc:"A class in which the caller teaches the subject."`
+	SemesterID value.ID   `json:"semesterId" format:"uuid" maxLength:"36"`
+	HeldOn     value.Date `json:"heldOn" format:"date" maxLength:"10"`
+}
+
+type ExamAnswer struct {
+	Number int32  `json:"number" minimum:"1" maximum:"100"`
+	Answer string `json:"answer" maxLength:"10" pattern:"^[A-Z-]*$" doc:"Letters of the paper, - for a question left blank, empty when a teacher marks the kind."`
+	Points int32  `json:"points" minimum:"0" maximum:"1000"`
+}
+
+type ExamPupil struct {
+	StudentID value.ID     `json:"studentId" format:"uuid" maxLength:"36"`
+	Name      string       `json:"name" maxLength:"150" pattern:"^[^\\x00-\\x1f]*$"`
+	NIS       string       `json:"nis" maxLength:"30" pattern:"^[^\\x00-\\x1f]*$"`
+	Absent    bool         `json:"absent"`
+	Answers   []ExamAnswer `json:"answers" maxItems:"100" doc:"Only what is recorded, in paper order."`
+	Complete  bool         `json:"complete"`
+	Mark      *int32       `json:"mark,omitempty" minimum:"0" maximum:"100" doc:"Absent until the pupil is complete, and for an absent pupil."`
+}
+
+type ExamSitting struct {
+	ExamSittingLine
+	Paper ExamPaper   `json:"paper"`
+	Items []ExamPupil `json:"items" maxItems:"500" doc:"Every pupil of the class on that day, by name."`
+}
+
+type ExamAnswerChange struct {
+	Number int32   `json:"number" minimum:"1" maximum:"100"`
+	Answer *string `json:"answer,omitempty" minLength:"1" maxLength:"20" pattern:"^[A-Za-z, -]*$" doc:"For questions with a key."`
+	Points *int32  `json:"points,omitempty" minimum:"0" maximum:"100" doc:"For short answers and essays."`
+}
+
+type ExamPupilChange struct {
+	StudentID value.ID           `json:"studentId" format:"uuid" maxLength:"36"`
+	Absent    bool               `json:"absent" doc:"Clears the answers of the pupil."`
+	Answers   []ExamAnswerChange `json:"answers" maxItems:"100" doc:"Only what changed. Without an answer and points the entry is cleared."`
+}
+
+type ExamAnswerChanges struct {
+	Items []ExamPupilChange `json:"items" minItems:"1" maxItems:"500"`
+}
+
+type ExamResultForm struct {
+	Title  string `json:"title" minLength:"1" maxLength:"60" pattern:"^[^\\x00-\\x1f]*$" doc:"Name of the assessment in the grade book."`
+	Topic  string `json:"topic" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$" doc:"What it assessed, in words that fit a description."`
+	Kind   string `json:"kind" enum:"topic,semester" maxLength:"8"`
+	Weight int32  `json:"weight" minimum:"1" maximum:"100"`
+}
+
+type ExamResultsSent struct {
+	Taken   int32       `json:"taken" minimum:"0" maximum:"500" doc:"Pupils whose mark is in the grade book."`
+	Sitting ExamSitting `json:"sitting"`
+}
+
+type ExamOptionUse struct {
+	Letter  string `json:"letter" maxLength:"1" pattern:"^[A-J]$"`
+	Correct bool   `json:"correct"`
+	Pupils  int32  `json:"pupils" minimum:"0" maximum:"100000"`
+	Idle    bool   `json:"idle" doc:"A wrong option that misled almost nobody. Only from 20 pupils."`
+}
+
+type ExamItemFacts struct {
+	Number     int32           `json:"number" minimum:"1" maximum:"100"`
+	Earned     int32           `json:"earned" minimum:"0" maximum:"100" doc:"Share of the possible points that pupils earned."`
+	Level      string          `json:"level" enum:"easy,medium,hard" maxLength:"6"`
+	Separation *int32          `json:"separation,omitempty" minimum:"-100" maximum:"100" doc:"Share of the stronger pupils minus that of the weaker. Absent under ten pupils."`
+	Weak       bool            `json:"weak" doc:"The question does not separate strong from weak pupils."`
+	Options    []ExamOptionUse `json:"options" maxItems:"6" doc:"Only for choices."`
+	Blank      int32           `json:"blank" minimum:"0" maximum:"100000"`
+}
+
+type ExamAnalysis struct {
+	Classes int32           `json:"classes" minimum:"0" maximum:"200"`
+	Pupils  int32           `json:"pupils" minimum:"0" maximum:"100000" doc:"Pupils with every answer recorded."`
+	Average int32           `json:"average" minimum:"0" maximum:"100"`
+	Lowest  int32           `json:"lowest" minimum:"0" maximum:"100"`
+	Highest int32           `json:"highest" minimum:"0" maximum:"100"`
+	Items   []ExamItemFacts `json:"items" maxItems:"100"`
+}
+
+func question(f ExamQuestionForm) domain.Question {
+	q := domain.Question{Subject: f.SubjectID, Grade: f.Grade, Topic: f.Topic, Indicator: f.Indicator, Kind: f.Kind, Shared: f.Shared,
+		Content: domain.Content{Passage: f.Passage, Text: f.Text, Guide: f.Guide, Options: make([]domain.Option, len(f.Options))}}
+	for i, o := range f.Options {
+		q.Content.Options[i] = domain.Option(o)
+	}
+	return q
+}
+
+type names map[value.ID]string
+
+func (n names) of(id value.ID) *string {
+	if name, ok := n[id]; ok {
+		return &name
+	}
+	return nil
+}
+
+func questionBody(q domain.Question, me value.ID, by names) ExamQuestion {
+	c := q.Content
+	out := ExamQuestion{ID: q.ID, Key: q.Key(), Archived: q.Archived, Mine: q.Author == me && me != (value.ID{}), AuthorName: by.of(q.Author), Version: q.Version,
+		ExamQuestionForm: ExamQuestionForm{SubjectID: q.Subject, Grade: q.Grade, Topic: q.Topic, Indicator: q.Indicator, Kind: q.Kind, Passage: c.Passage, Text: c.Text, Guide: c.Guide, Shared: q.Shared, Options: make([]ExamOption, len(c.Options))}}
+	for i, o := range c.Options {
+		out.Options[i] = ExamOption(o)
+	}
+	return out
+}
+
+func paperForm(p domain.Paper) ExamPaperForm {
+	return ExamPaperForm{SubjectID: p.Subject, Grade: p.Grade, Title: p.Title, Minutes: p.Minutes, Instructions: p.Instructions, Shared: p.Shared}
+}
+
+func paper(f ExamPaperForm) domain.Paper {
+	return domain.Paper{Subject: f.SubjectID, Grade: f.Grade, Title: f.Title, Minutes: f.Minutes, Instructions: f.Instructions, Shared: f.Shared}
+}
+
+func sittingLine(l application.SittingLine) ExamSittingLine {
+	return ExamSittingLine{ID: l.ID, ClassGroupID: l.Class, ClassGroupName: l.ClassName, SemesterID: l.Semester, HeldOn: l.HeldOn, Started: l.Started, Mine: l.Mine,
+		SentAt: l.SentAt, SentCurrent: l.SentVersion != nil && *l.SentVersion == l.Version, Version: l.Version}
+}
+
+func paperLine(p application.PaperSheet, by names) ExamPaperLine {
+	out := ExamPaperLine{ID: p.ID, ExamPaperForm: paperForm(p.Paper), Status: p.Status, Mine: p.Mine, AuthorName: by.of(p.Author), CreatedAt: p.CreatedAt, Version: p.Version, Sittings: make([]ExamSittingLine, len(p.Sittings))}
+	for i, l := range p.Sittings {
+		out.Sittings[i] = sittingLine(l)
+	}
+	return out
+}
+
+func paperBody(p application.PaperSheet, by names) ExamPaper {
+	out := ExamPaper{ExamPaperLine: paperLine(p, by), MaxPoints: p.Most(), Items: make([]ExamItem, len(p.Items))}
+	for i, x := range p.Items {
+		out.Items[i] = ExamItem{Number: int32(i) + 1, Points: x.Points, MaxPoints: x.Most(), Question: questionBody(x.Question, value.ID{}, nil)} //nolint:gosec // At most 100 items.
+	}
+	return out
+}
+
+func sittingBody(s application.AnswerSheet) ExamSitting {
+	out := ExamSitting{ExamSittingLine: sittingLine(s.SittingLine), Paper: paperBody(application.PaperSheet{Paper: s.Paper}, nil), Items: make([]ExamPupil, len(s.Rows))}
+	for i, r := range s.Rows {
+		p := ExamPupil{StudentID: r.Pupil.ID, Name: r.Pupil.Name, NIS: r.Pupil.NIS, Absent: r.Result.Absent, Complete: r.Done, Mark: r.Mark, Answers: []ExamAnswer{}}
+		for n, item := range s.Paper.Items {
+			if x, ok := r.Result.Responses[item.ID]; ok {
+				p.Answers = append(p.Answers, ExamAnswer{Number: int32(n) + 1, Answer: x.Answer, Points: x.Points}) //nolint:gosec // At most 100 items.
+			}
+		}
+		out.Items[i] = p
+	}
+	return out
+}
+
+func analysisBody(f application.Facts) ExamAnalysis {
+	out := ExamAnalysis{Classes: int32(f.Classes), Pupils: f.Pupils, Average: f.Average, Lowest: f.Lowest, Highest: f.Highest, Items: make([]ExamItemFacts, len(f.Items))} //nolint:gosec // At most 200 classes.
+	for i, x := range f.Items {
+		row := ExamItemFacts{Number: int32(i) + 1, Earned: x.Earned, Level: x.Level, Separation: x.Separation, Weak: x.Weak, Blank: x.Blank, Options: make([]ExamOptionUse, len(x.Options))} //nolint:gosec // At most 100 items.
+		for n, o := range x.Options {
+			row.Options[n] = ExamOptionUse(o)
+		}
+		out.Items[i] = row
+	}
+	return out
+}

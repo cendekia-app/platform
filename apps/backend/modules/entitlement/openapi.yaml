@@ -1186,7 +1186,7 @@ paths:
       x-permission: entitlement.agreement.read
       x-scope: console
     post:
-      description: "Problems: invalid-date-range, agreement-overlap, foundation-not-found, unknown-plan."
+      description: "Problems: invalid-date-range, agreement-overlap, foundation-not-found, unknown-plan, idempotency-key-reused."
       operationId: createAgreement
       parameters:
         - description: One unique key per submission. Reuse it for retries.
@@ -1213,6 +1213,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Agreement"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: True when returning the original record.
+                enum:
+                  - "true"
+                type: string
         "400":
           content:
             application/problem+json:
@@ -1237,6 +1244,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
         "422":
           content:
             application/problem+json:
@@ -1586,7 +1599,7 @@ paths:
       x-permission: entitlement.activation.read
       x-scope: console
     post:
-      description: "Problems: unit-not-in-foundation, unknown-module, invalid-date-range, dates-outside-agreement, activation-overlap, core-required, activation-precondition-failed."
+      description: "Problems: unit-not-in-foundation, unknown-module, invalid-date-range, dates-outside-agreement, activation-overlap, core-required, activation-precondition-failed, idempotency-key-reused."
       operationId: createActivation
       parameters:
         - description: Agreement ID.
@@ -1622,6 +1635,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Activation"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: True when returning the original record.
+                enum:
+                  - "true"
+                type: string
         "400":
           content:
             application/problem+json:
@@ -2031,7 +2051,7 @@ paths:
       x-permission: entitlement.flag.read
       x-scope: console
     post:
-      description: "Records the change with its reason. Problems: unknown-flag, flag-value-exists, unit-not-found."
+      description: "Records the change with its reason. Problems: unknown-flag, flag-value-exists, unit-not-found, idempotency-key-reused."
       operationId: createFeatureFlagValue
       parameters:
         - description: One unique key per submission. Reuse it for retries.
@@ -2058,6 +2078,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/FeatureFlagValue"
           description: Created
+          headers:
+            Idempotent-Replayed:
+              schema:
+                description: True when returning the original record.
+                enum:
+                  - "true"
+                type: string
         "400":
           content:
             application/problem+json:

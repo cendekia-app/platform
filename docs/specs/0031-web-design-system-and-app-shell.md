@@ -9,7 +9,7 @@ Epics: EP-73 (#498)
 Modules: packages/ui, packages/i18n, apps/frontend/web, tools; apps/backend `cmd/job` (seed only)
 Depends on: 0004 (units and the unit switcher), 0005 (permissions behind each action), 0006 (entitlement, feature
 flags and the refused-call states), 0007 (the school structure the demo scenario seeds)
-Updated: 2026-12-13
+Updated: 2026-12-23
 
 ## Objective
 
@@ -68,13 +68,14 @@ tables), and a reviewer can open every screen in demo mode at 1440, 1024, 768, 3
   entitlements, applicable feature flags, and permissions. Show only available modules in state `active` or
   `read_only` and features permitted in that context. While the context loads, show a skeleton without old
   module entries. On failure, keep entries hidden and offer **Coba lagi** for the current context (0006 UX-001).
-- FR-006: A known route of an inactive module shows 403 using the `module-not-active` problem title. Keep 403 for
-  refused workspace membership or permission according to the operation's contract (0004, 0005). Use 404 for an
-  unknown route, a feature treated as unreleased, or an unavailable record where specified by its operation.
-  Do not disclose whether an unavailable record exists. A `read_only` screen shows the banner specified in
-  0006 UX-002, keeps authorised reads and downloads available, and hides write actions. For 403
-  `module-not-active` or `module-read-only`, show the server's problem title, refresh current entitlements and
-  redraw the navigation (0006 UX-003).
+- FR-006: A page the person cannot open shows one 404 screen: a route of an inactive module, a page their role has
+  no lens on, a feature treated as unreleased, an unknown route, or an unavailable record. The screen does not say
+  which. The API keeps its 403 problems according to each operation's contract (0004, 0005, 0006), and the web app
+  still refreshes entitlements after `module-not-active` (revised 2026-12-23 at Fariz's direction; it was a 403
+  screen). A `read_only` screen shows the banner specified in 0006 UX-002, keeps authorised reads and downloads
+  available, and hides write actions. When an action on an open page is refused with 403 `module-not-active` or
+  `module-read-only`, show the server's problem title, refresh current entitlements and redraw the navigation (0006
+  UX-003).
 - FR-007: When a signed-in person has more than one lens for a feature (Kelola, Pantau, Kelas, Pribadi), the shell
   shall show the lens switcher, and a lens that only reads shall render the page without write actions.
 - FR-008: When a person may act for the foundation and its units, the shell shall show the workspace scope (yayasan or
@@ -265,13 +266,13 @@ unavailable feature flag and with a role without access to the feature. Other au
 ### AC-007: C9 entitlement: deep link to an inactive module
 
 Covers: FR-006
-Given a unit with `finance` not active, when a person opens a known finance route, then the 403 screen shows the
-`module-not-active` title and navigation has no finance entry. Given an authorised reader in a read-only module,
+Given a unit with `finance` not active, when a person opens a known finance route, then the 404 screen shows and
+navigation has no finance entry. Given an authorised reader in a read-only module,
 every module page shows the 0006 UX-002 banner and offers authorised reads and downloads while hiding create,
 edit and approve actions. In API mode, verify authorised GET/HEAD succeeds and a write receives 403
-`module-read-only`. On each module refusal, assert that the problem title appears, entitlements refresh and
-navigation updates. Separately test 403 for refused membership or role permission, and 404 for an unknown route
-or unavailable record according to its operation.
+`module-read-only`. On each module refusal of an action, assert that the problem title appears, entitlements
+refresh and navigation updates. Separately test the 404 screen for a refused role, an unknown route and an
+unavailable record.
 
 ### AC-008: C3 permission: read-only lens
 

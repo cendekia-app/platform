@@ -1,19 +1,18 @@
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Table, Cell } from "@cendekia/ui/components/table";
 import { HashtagIcon } from "@heroicons/react/24/outline";
 
-import { Block, Page, PageHeader } from "~/components/page/page";
-
-import { useSettings } from "../hooks/use-settings";
+import { useNumbering } from "../hooks/use-settings";
 import type { NumberSeries } from "../model/settings-repository";
 import { SettingsState } from "./settings-state";
 
 const seriesIcon = <HashtagIcon />;
 export function NumberingPage() {
-  const { query } = useSettings();
-  if (!query.data?.series.length) return <SettingsState title={m.nav_numbering()} query={query} />;
-  return <SeriesTable series={query.data.series} />;
+  const { query } = useNumbering();
+  if (!query.data?.length) return <SettingsState title={m.nav_numbering()} query={query} />;
+  return <SeriesTable series={query.data} />;
 }
 
 export function SeriesTable({ series }: { series: readonly NumberSeries[] }) {

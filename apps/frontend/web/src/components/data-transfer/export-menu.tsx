@@ -93,8 +93,8 @@ function download(f: Format, t: ExportTable, subject: string, name: string) {
 
 /**
  * The one export control: a button with a chevron that opens the formats for its kind, so the formats never differ
- * from page to page. `table` gives the rows behind the page (`filtered` asks for the rows on screen); without it the
- * nearest table to the button is read.
+ * from page to page. `table` gives the rows behind the page (`filtered` asks for the rows on screen), or reads
+ * the rest of a paged list first; without it the nearest table to the button is read.
  */
 export function ExportMenu({
   subject,
@@ -111,15 +111,21 @@ export function ExportMenu({
   /** Offer "Tampilan ini" next to "Semua data" when the page has filters. */
   filtered?: boolean;
   compact?: boolean;
-  table?: (filtered: boolean) => ExportTable;
+  table?: (filtered: boolean) => ExportTable | Promise<ExportTable>;
 }) {
   const origin = useRef<Element | null>(null);
   const mark = (e: { currentTarget: Element }) => {
     origin.current = e.currentTarget;
   };
+  const save = (f: Format, t: ExportTable) =>
+    download(f, t, subject, `${cap(subject)} ${formatIsoDate(new Date())}`);
   const run = (f: Format, shown: boolean) => {
     const t = table ? table(shown) : scrapeTable(origin.current);
-    download(f, t, subject, `${cap(subject)} ${formatIsoDate(new Date())}`);
+    if (!(t instanceof Promise)) return save(f, t);
+    void t.then(
+      (rows) => save(f, rows),
+      () => toast.error(m.kit_export_failed(), { description: m.kit_export_failed_hint() }),
+    );
   };
   const items = (shown: boolean, scope?: string) =>
     FORMATS[kind].map((f) => (
@@ -148,7 +154,7 @@ export function ExportMenu({
       </MenuTrigger>
       <MenuContent
         align="end"
-        className="max-w-(--radix-dropdown-menu-content-available-width) min-w-[min(14rem,var(--radix-dropdown-menu-content-available-width))]"
+        className="w-56 max-w-(--radix-dropdown-menu-content-available-width) min-w-0"
       >
         {kind === "data" && filtered ? (
           <>

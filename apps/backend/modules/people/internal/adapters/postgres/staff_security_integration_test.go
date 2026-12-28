@@ -15,15 +15,18 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
+	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
@@ -31,31 +34,44 @@ import (
 
 // staffAPI is the people routes over real Postgres, with the caller's unit and subject switchable between calls.
 type staffAPI struct {
-	t       *testing.T
-	d       *testpg.Database
-	mux     *http.ServeMux
-	mu      sync.Mutex
-	unit    value.ID
-	subject string
-	Trail   *staffTrail
-	Foundry value.ID
-	cfg     config.Config
+	verifier org.OfficialVerifier
+	people   people.Service
+	evidence people.EvidenceRegistry
+	t        *testing.T
+	d        *testpg.Database
+	mux      *http.ServeMux
+	mu       sync.Mutex
+	unit     value.ID
+	subject  string
+	Trail    *staffTrail
+	Foundry  value.ID
+	cfg      config.Config
+	Peers    []org.TransferUnit
 }
 
-func newStaffAPI(t *testing.T, unit value.ID) *staffAPI {
+func newStaffAPI(t *testing.T, unit value.ID) *staffAPI { return newPeopleAPI(t, unit, false) }
+func newPeopleAPI(t *testing.T, unit value.ID, guardians bool) *staffAPI {
 	t.Helper()
 	d := pg.NewDatabase(t)
-	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 8, PeopleDigestKey: randomKey(), PeopleEncryptionKeyV1: randomKey()}
+	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 8, PeoplePINPepperV1: randomKey(), PeopleDigestKey: randomKey(), PeopleEncryptionKeyV1: randomKey()}
 	log := slog.New(slog.DiscardHandler)
-	if err := fx.New(app.Kernel(t.Context(), cfg, log), people.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, people.Module)
 	cfg.DatabaseURL = d.AppURL
 	a := &staffAPI{t: t, d: d, unit: unit, subject: "operator", Trail: &staffTrail{}, Foundry: value.NewID(), cfg: cfg}
 	var routes app.RoutesIn
-	instance := fx.New(app.Kernel(t.Context(), cfg, log), people.Module, fx.Populate(&routes),
-		fx.Provide(func() access.Service { return operator{id: value.NewID()} }, func() entitlement.Service { return quota{} },
-			func() audit.Service { return a.Trail }))
+	instance := fx.New(app.Kernel(t.Context(), cfg, log), people.Module, fx.Populate(&routes, &a.people, &a.evidence, &a.verifier),
+		fx.Provide(func() access.Service { return operator{id: value.NewID()} }, func() entitlement.Service {
+			if guardians {
+				return familyQuota{}
+			}
+			return quota{}
+		},
+			func() audit.Service {
+				if guardians {
+					return guardianTrail{a.Trail}
+				}
+				return a.Trail
+			}, func() org.TransferDirectory { return transferUnits{api: a} }, func() org.Service { return transferUnits{api: a} }))
 	if err := instance.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -141,6 +157,7 @@ func staffBody(n int) string {
 
 // HIGH 1: every match attempt, hit or miss, counts toward a per-subject and a per-unit limit, even under concurrency.
 func TestStaffMatchIsThrottled(t *testing.T) {
+	t.Parallel()
 	mi := value.NewID()
 	a := newStaffAPI(t, mi)
 	miss := func() int {
@@ -192,6 +209,7 @@ func TestStaffMatchIsThrottled(t *testing.T) {
 
 // HIGH 2: a match is a sensitive read; when it cannot be recorded, nothing is returned or stored.
 func TestStaffMatchIsAudited(t *testing.T) {
+	t.Parallel()
 	mi, mts := value.NewID(), value.NewID()
 	a := newStaffAPI(t, mi)
 	id, _ := a.createStaff(staffBody(1))
@@ -216,6 +234,7 @@ func TestStaffMatchIsAudited(t *testing.T) {
 
 // MEDIUM-HIGH 3: failed creates and updates count against the same limit as matches.
 func TestStaffExistsOracleIsThrottled(t *testing.T) {
+	t.Parallel()
 	mi, mts := value.NewID(), value.NewID()
 	a := newStaffAPI(t, mi)
 	a.createStaff(staffBody(1))
@@ -239,6 +258,7 @@ func TestStaffExistsOracleIsThrottled(t *testing.T) {
 
 // MEDIUM 4: an ended assignment no longer reads or edits shared identity fields.
 func TestStaffEndedAssignmentLosesAccess(t *testing.T) {
+	t.Parallel()
 	mi := value.NewID()
 	a := newStaffAPI(t, mi)
 	id, assignment := a.createStaff(staffBody(1))
@@ -256,6 +276,7 @@ func TestStaffEndedAssignmentLosesAccess(t *testing.T) {
 
 // MEDIUM 5 and 6: NIK and phone are stored encrypted and bound to the staff row's registering unit.
 func TestStaffSealedFields(t *testing.T) {
+	t.Parallel()
 	mi, mts := value.NewID(), value.NewID()
 	a := newStaffAPI(t, mi)
 	id, _ := a.createStaff(`{"fullName":"Rina Susanti","gender":"female","nik":"3201010101010001","phone":"+6281234567890","assignment":{"position":"teacher","startsOn":"2026-07-01"}}`)
@@ -306,6 +327,7 @@ func TestStaffSealedFields(t *testing.T) {
 
 // A match token is spent by the assignment it creates.
 func TestStaffMatchTokenIsSingleUse(t *testing.T) {
+	t.Parallel()
 	mi, mts := value.NewID(), value.NewID()
 	a := newStaffAPI(t, mi)
 	a.createStaff(staffBody(1))
@@ -325,6 +347,7 @@ func TestStaffMatchTokenIsSingleUse(t *testing.T) {
 
 // Without a subject the sensitive staff operations fail closed.
 func TestStaffNeedsSubject(t *testing.T) {
+	t.Parallel()
 	mi := value.NewID()
 	a := newStaffAPI(t, mi)
 	a.as(mi, "")
@@ -345,6 +368,7 @@ func TestStaffNeedsSubject(t *testing.T) {
 
 // Two requests with one idempotency key at once both return the same staff member.
 func TestStaffConcurrentSameKey(t *testing.T) {
+	t.Parallel()
 	mi := value.NewID()
 	a := newStaffAPI(t, mi)
 	var wg sync.WaitGroup
@@ -373,5 +397,56 @@ func TestStaffConcurrentSameKey(t *testing.T) {
 	}
 	if len(ids) != 1 {
 		t.Fatalf("%d different staff for one key", len(ids))
+	}
+}
+
+func TestOfficialStaffScope(t *testing.T) {
+	t.Parallel()
+	unit := value.NewID()
+	a := newStaffAPI(t, unit)
+	id, _ := a.createStaff(staffBody(1))
+	conn, err := pgx.Connect(t.Context(), a.d.AppURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(t.Context())
+	for _, scope := range []value.ID{unit, value.NewID()} {
+		a.as(scope, "operator")
+		ctx := a.ctx()
+		err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+			if err := db.ScopeTx(ctx, tx); err != nil {
+				return err
+			}
+			ok, err := a.verifier.VerifyOfficial(ctx, tx, &id, "", "", nil)
+			if err != nil || ok != (unit == scope) {
+				return fmt.Errorf("unexpected assignment %t (%w)", ok, err)
+			}
+			evidence := value.NewID()
+			ok, err = a.verifier.VerifyOfficial(ctx, tx, &id, "nuptk", nuptk(1), &evidence)
+			if err != nil || ok {
+				return fmt.Errorf("unconfirmed identifier %t (%w)", ok, err)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Someone who left keeps their name in the unit's records; another unit of the foundation never learns it.
+func TestStaffNamesStayInTheUnit(t *testing.T) {
+	t.Parallel()
+	unit := value.NewID()
+	a := newStaffAPI(t, unit)
+	id, assignment := a.createStaff(staffBody(1))
+	a.want(a.do("POST", "/staff-assignments/"+assignment.String()+"/end", "", `"1"`, `{"endsOn":"2026-08-01"}`), 200, "")
+	ids := []value.ID{id, value.NewID()}
+	if names, err := a.people.StaffNames(a.ctx(), ids); err != nil || len(names) != 1 || names[id] != "Guru 1" {
+		t.Fatal("names in the unit", names, err)
+	}
+	a.as(value.NewID(), "operator")
+	if names, err := a.people.StaffNames(a.ctx(), ids); err != nil || len(names) != 0 {
+		t.Fatal("names outside the unit", len(names), err)
 	}
 }

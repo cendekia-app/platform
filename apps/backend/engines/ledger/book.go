@@ -140,11 +140,11 @@ func (b *Book) EnsureAccount(ctx context.Context, tx pgx.Tx, s AccountSpec) (Acc
 	}
 	var id AccountID
 	err := tx.QueryRow(ctx, `
-		INSERT INTO ledger_account (id, kind, holder_kind, holder_id, normal_side)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO ledger_account (id, kind, holder_kind, holder_id, normal_side, allow_negative)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (unit_id, kind, holder_kind, holder_id) DO NOTHING
 		RETURNING id`,
-		value.NewID(), string(s.Kind), string(s.Holder), nullID(s.HolderID), string(s.Kind.NormalSide()),
+		value.NewID(), string(s.Kind), string(s.Holder), nullID(s.HolderID), string(s.Kind.NormalSide()), s.Kind.AllowsNegative(),
 	).Scan(&id)
 	if err == nil {
 		return id, nil
@@ -194,6 +194,21 @@ func (b *Book) closeAccount(ctx context.Context, tx pgx.Tx, id AccountID) error 
 		UPDATE ledger_account SET status = 'closed', closed_at = $2
 		WHERE unit_id = tenancy.current_unit() AND id = $1`, id, b.clock.Now()); err != nil {
 		return mapErr("close account", err)
+	}
+	return nil
+}
+
+// ReopenAccount opens a closed account again inside the caller's scoped transaction, because the reason it was closed was
+// taken back. An open account stays as it is.
+func (b *Book) ReopenAccount(ctx context.Context, tx pgx.Tx, id AccountID) error {
+	tag, err := tx.Exec(ctx, `
+		UPDATE ledger_account SET status = 'open', closed_at = NULL
+		WHERE unit_id = tenancy.current_unit() AND id = $1`, id)
+	if err != nil {
+		return mapErr("reopen account", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrAccountNotFound
 	}
 	return nil
 }
@@ -248,6 +263,9 @@ func (b *Book) post(ctx context.Context, tx pgx.Tx, j Journal, l *locks) (Journa
 	// this transaction waited for the account locks; READ COMMITTED sees it now.
 	if id, found, err := b.existing(ctx, tx, j); found || err != nil {
 		return id, err
+	}
+	if !allowedAccounts(j.Source, states) {
+		return JournalID{}, ErrInvalidJournal
 	}
 	after, err := apply(states, j.Postings)
 	if err != nil {
@@ -340,6 +358,9 @@ func postingsOf(ctx context.Context, tx pgx.Tx, id JournalID) ([]Posting, error)
 		if err := r.Scan(&p.Account, &amt); err != nil {
 			return Posting{}, fmt.Errorf("scan posting: %w", err)
 		}
+		if _, err := ExactSum(0, value.Rupiah(amt)); err != nil {
+			return Posting{}, err
+		}
 		p.Amount = value.Rupiah(amt)
 		return p, nil
 	})
@@ -399,6 +420,16 @@ type reversal struct {
 // write inserts the journal, its postings and the new balances as one batch.
 func write(ctx context.Context, tx pgx.Tx, j Journal, states map[AccountID]accountState, after []value.Rupiah,
 	rev *reversal) (JournalID, error) {
+	batch := &pgx.Batch{}
+	id, _ := queueJournal(batch, j, states, after, rev)
+	if err := writeErr(tx.SendBatch(ctx, batch).Close(), rev); err != nil {
+		return JournalID{}, err
+	}
+	return id, nil
+}
+
+// queueJournal adds the statements that write one journal and returns its id and its postings' ids.
+func queueJournal(batch *pgx.Batch, j Journal, states map[AccountID]accountState, after []value.Rupiah, rev *reversal) (JournalID, []value.ID) {
 	id := value.NewID()
 	n := len(j.Postings)
 	pids := make([]value.ID, n)
@@ -411,7 +442,6 @@ func write(ctx context.Context, tx pgx.Tx, j Journal, states map[AccountID]accou
 		pids[i], lines[i], accs[i], amts[i], bals[i] = value.NewID(), int32(i+1), p.Account, int64(p.Amount), int64(after[i])
 		prevs[i] = states[p.Account].Last
 	}
-	batch := &pgx.Batch{}
 	var revOf, corr, req, appr any
 	var reason any
 	if rev != nil {
@@ -434,19 +464,24 @@ func write(ctx context.Context, tx pgx.Tx, j Journal, states map[AccountID]accou
 		FROM unnest($1::uuid[], $2::bigint[], $3::uuid[]) AS u(id, balance, posting_id)
 		WHERE a.unit_id = tenancy.current_unit() AND a.id = u.id`,
 		accs, bals, pids)
-	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
-		var pg *pgconn.PgError
-		if errors.As(err, &pg) && pg.Code == "23505" {
-			switch {
-			case rev != nil:
-				return JournalID{}, ErrAlreadyReversed
-			case pg.ConstraintName == "ledger_journal_unit_id_source_source_ref_key":
-				return JournalID{}, ErrSourceConflict
-			}
-		}
-		return JournalID{}, mapErr("post", err)
+	return id, pids
+}
+
+// writeErr names what a failed write of a journal means to the caller.
+func writeErr(err error, rev *reversal) error {
+	if err == nil {
+		return nil
 	}
-	return id, nil
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23505" {
+		switch {
+		case rev != nil:
+			return ErrAlreadyReversed
+		case pg.ConstraintName == "ledger_journal_unit_id_source_source_ref_key":
+			return ErrSourceConflict
+		}
+	}
+	return mapErr("post", err)
 }
 
 // OpenDay returns the earliest day open for posting inside tx (BR-007).
@@ -516,6 +551,9 @@ func scanAccount(row pgx.Row) (Account, error) {
 	if err != nil {
 		return Account{}, mapErr("account", err)
 	}
+	if _, err := ExactSum(0, value.Rupiah(balance)); err != nil {
+		return Account{}, err
+	}
 	a.Kind, a.Holder, a.Status, a.Balance = Kind(kind), HolderKind(holder), AccountStatus(status), value.Rupiah(balance)
 	if holderID != nil {
 		a.HolderID = *holderID
@@ -580,6 +618,12 @@ func journalView(ctx context.Context, tx pgx.Tx, row pgx.Row) (JournalView, erro
 			return Movement{}, fmt.Errorf("scan movement: %w", err)
 		}
 		m.JournalID, m.Source, m.SourceRef, m.On, m.RecordedAt, m.ReversalOf = v.ID, v.Source, v.SourceRef, v.On, v.RecordedAt, v.ReversalOf
+		if _, err := ExactSum(0, value.Rupiah(amt)); err != nil {
+			return Movement{}, err
+		}
+		if _, err := ExactSum(0, value.Rupiah(bal)); err != nil {
+			return Movement{}, err
+		}
 		m.Change, m.BalanceAfter = change(Kind(kind), value.Rupiah(amt)), value.Rupiah(bal)
 		return m, nil
 	})
@@ -732,6 +776,8 @@ func mapErr(op string, err error) error {
 	var pg *pgconn.PgError
 	if errors.As(err, &pg) {
 		switch pg.Code {
+		case "22003":
+			return ErrAmountOutOfRange
 		case "55P03", "57014", "40001", "40P01": // 57014: the budget's statement_timeout
 			return ErrBusy
 		}

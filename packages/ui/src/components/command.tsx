@@ -28,12 +28,12 @@ export function CommandInput({
   ...props
 }: ComponentProps<typeof CommandPrimitive.Input> & { children?: ReactNode }) {
   return (
-    <div className="flex items-center gap-2.5 border-b px-4">
+    <div className="flex items-center gap-2.5 border-b px-4 transition-colors has-focus-visible:border-primary">
       <MagnifyingGlassIcon className="size-4 shrink-0 text-faint-foreground" aria-hidden />
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(
-          "h-12 min-w-0 flex-1 bg-transparent text-base placeholder:text-faint-foreground",
+          "h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-faint-foreground",
           className,
         )}
         {...props}
@@ -91,7 +91,7 @@ export function CommandItem({ className, ...props }: ComponentProps<typeof Comma
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "flex h-9 cursor-default items-center gap-2.5 rounded-md px-2 text-sm outline-none select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
+        "flex min-h-9 cursor-default items-center gap-2.5 rounded-md px-2 py-1.5 text-sm outline-none select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-muted [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground",
         className,
       )}
       {...props}

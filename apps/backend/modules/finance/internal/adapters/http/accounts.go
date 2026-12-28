@@ -121,11 +121,22 @@ type getAccountOutput struct {
 	Body *SavingsAccount
 }
 
+// LookupSavingsCardRequest carries the scanned secret only in the JSON body.
+type LookupSavingsCardRequest struct {
+	CardCode string `json:"cardCode" minLength:"26" maxLength:"26" pattern:"^[A-Z2-7]{26}$" doc:"Base32 code scanned from the savings card."`
+}
+
+// SchemaDescription describes the private card lookup.
+func (LookupSavingsCardRequest) SchemaDescription() string {
+	return "A scanned savings card code, never a URL parameter."
+}
+
+type lookupSavingsCardInput struct{ Body LookupSavingsCardRequest }
+
 type listSavingsAccountsInput struct {
 	ClassGroupID string `query:"classGroupId" format:"uuid" maxLength:"36" doc:"Filter accounts by class group ID."`
 	StudentID    string `query:"studentId" format:"uuid" maxLength:"36" doc:"Filter accounts by student ID."`
 	Status       string `query:"status" enum:"active,frozen,closed" doc:"Filter accounts by status."`
-	CardCode     string `query:"cardCode" minLength:"26" maxLength:"26" pattern:"^[A-Z2-7]{26}$" doc:"Filter accounts by scanned card code."`
 	Limit        int32  `query:"limit" minimum:"1" maximum:"200" default:"50" doc:"Maximum records per page."`
 	Cursor       string `query:"cursor" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$" doc:"Opaque token returned by the previous page."`
 }
@@ -211,6 +222,11 @@ func (h *Savings) demoAccount(ctx context.Context, in *getAccountInput) (*getAcc
 }
 
 func (h *Savings) registerAccountContracts(c app.Contracts) {
+	app.Handle[lookupSavingsCardInput, result[SavingsAccountList]](c, "unit", "finance.account.read", huma.Operation{
+		Metadata: map[string]any{app.BodyRead: true}, OperationID: "lookupSavingsCard", Method: nethttp.MethodPost, Path: "/savings/cards/lookup",
+		Tags: []string{"savings"}, Summary: "Cari rekening dengan kartu tabungan",
+		Description: "Returns the account and matched card in the caller's unit and class scope. Unknown and out-of-scope cards return the same 404. More than 60 scans per subject per minute on one API instance return 429 (rate-limited).",
+	}, h.lookupCard)
 	app.Handle[listSavingsAccountsInput, result[SavingsAccountList]](c, "unit", "finance.account.read", huma.Operation{
 		OperationID: "listSavingsAccounts", Method: nethttp.MethodGet, Path: "/savings/accounts",
 		Tags: []string{"savings"}, Summary: "Daftar rekening tabungan murid",

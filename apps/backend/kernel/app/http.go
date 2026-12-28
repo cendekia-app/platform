@@ -42,6 +42,8 @@ type HandlerIn struct {
 	// it. The server does not start without one if any route is Tenant.
 	Resolver  tenancy.Resolver  `optional:"true"`
 	Directory tenancy.Directory `optional:"true"`
+	// Families decides which child a guardian's request may see; access provides it.
+	Families tenancy.FamilyResolver `optional:"true"`
 	// Authorizer decides every operation's declared permission before its
 	// handler runs, and Catalogue lists the permissions that exist; the access
 	// module provides both. Without them, as in contract tests and document
@@ -66,8 +68,9 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 		return nil, errors.New("an entitlement guard is required outside local development")
 	}
 	router := server.NewRouter(server.Options{
-		Unit: "api", Version: in.Config.Version, Timeout: in.Config.ReqTimeout,
+		Unit: "api", Version: in.Config.Version, Commit: Commit(), Timeout: in.Config.ReqTimeout,
 		CORSOrigins: in.Config.CORSOrigins, Log: in.Log, APIMiddleware: in.APIMiddleware,
+		TrustedProxy: in.Config.CloudRunService != "", BalancerIP: in.Config.CloudRunBalancerIP,
 	})
 	if in.Resolver == nil && slices.ContainsFunc(in.Routes, func(r Routes) bool { return r.Tenant || r.Foundation || r.Contracts != nil }) {
 		return nil, errors.New("a module has tenant routes but no module provides tenancy.Resolver (add access)")
@@ -90,7 +93,7 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 }
 
 func servingMiddleware(in HandlerIn, api huma.API) *serving {
-	mw := &serving{keys: EntitlementKeys(in.Manifests), tenant: tenant(in.Resolver, in.Log), foundation: foundation(in.Resolver, in.Log)}
+	mw := &serving{keys: EntitlementKeys(in.Manifests), tenant: tenant(in.Resolver, in.Log), foundation: foundation(in.Resolver, in.Log), child: child(in.Families, in.Log)}
 	if in.Guard != nil {
 		mw.entitle = func(grp *huma.Group, module string, unit bool) {
 			if key := mw.keys[module]; key != "" {
@@ -155,6 +158,7 @@ func humaConfig(title, serverURL string) huma.Config {
 	cfg := huma.DefaultConfig(title, apiVersion)
 	cfg.OpenAPIPath, cfg.DocsPath, cfg.SchemasPath = "", "", ""
 	cfg.CreateHooks = nil
+	cfg.Transformers = append(cfg.Transformers, logFailure)
 	if serverURL != "" {
 		cfg.Servers = []*huma.Server{{URL: serverURL}}
 	}
@@ -179,22 +183,36 @@ type serving struct {
 	keys                       map[string]string
 	entitle                    func(*huma.Group, string, bool)
 	tenant, foundation, permit groupMiddleware
+	child                      groupMiddleware
 }
 
 // Foundation registrations receive their scope in registerGroup. Operations
 // on a mixed global group must declare it individually.
 func (mw *serving) scopedGroup(api huma.API, module string, unit, foundation bool) *huma.Group {
-	grp := moduleGroup(api, module, unit, mw)
+	kind := accountGroup
+	if unit {
+		kind = unitGroup
+	}
+	grp := moduleGroup(api, module, kind, mw)
 	if mw != nil && mw.keys[module] != "" && !unit && !foundation {
 		grp.UseSimpleModifier(requireEntitlementScope)
 	}
 	return grp
 }
 
+// groupKind says whom the operations of a route group act for.
+type groupKind uint8
+
+const (
+	accountGroup groupKind = iota // an account, the console or a foundation
+	unitGroup                     // one unit, for its staff
+	childGroup                    // one child, for a guardian
+)
+
 // moduleGroup is one module's route group: unit groups document X-Unit-ID
 // and, when serving, resolve the tenant; every serving group checks the
 // permission when an authorizer is present.
-func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Group {
+func moduleGroup(api huma.API, module string, kind groupKind, mw *serving) *huma.Group {
 	var grp *huma.Group
 	if mw != nil {
 		grp = huma.NewGroup(api, "/api/v1/"+module)
@@ -208,21 +226,29 @@ func moduleGroup(api huma.API, module string, unit bool, mw *serving) *huma.Grou
 			o.Security = []map[string][]string{{"clerk": {}}}
 		}
 	})
-	if unit {
+	switch kind {
+	case unitGroup:
 		grp.UseSimpleModifier(rejectPublic)
 		grp.UseSimpleModifier(documentTenant)
 		if mw != nil {
 			grp.UseMiddleware(mw.tenant(api))
 		}
-	}
-	if !unit && mw != nil {
-		grp.UseMiddleware(mw.foundation(api))
+	case childGroup:
+		grp.UseSimpleModifier(rejectPublic)
+		grp.UseSimpleModifier(documentChild)
+		if mw != nil {
+			grp.UseMiddleware(mw.child(api))
+		}
+	case accountGroup:
+		if mw != nil {
+			grp.UseMiddleware(mw.foundation(api))
+		}
 	}
 	if mw != nil && mw.permit != nil {
 		grp.UseMiddleware(mw.permit(api))
 	}
 	if mw != nil && mw.entitle != nil {
-		mw.entitle(grp, module, unit)
+		mw.entitle(grp, module, kind != accountGroup)
 	}
 	return grp
 }
@@ -256,7 +282,7 @@ func mountAll(api huma.API, routes []Routes, mw *serving) error {
 			}
 		}
 		if r.Contracts != nil {
-			c := Contracts{Global: group(false, false), Unit: group(true, false)}
+			c := Contracts{Global: group(false, false), Unit: group(true, false), Child: moduleGroup(api, r.Module, childGroup, mw)}
 			if mw != nil && mw.permit != nil {
 				// permit has already decided the operation's permission; a
 				// nil Allow would keep every stub closed.
@@ -346,8 +372,7 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 				return
 			}
 			rctx := ctx.Context()
-			write := ctx.Method() != http.MethodGet && ctx.Method() != http.MethodHead
-			if write {
+			if ctx.Method() != http.MethodGet && ctx.Method() != http.MethodHead {
 				rctx = tenancy.WithFresh(rctx) // a removed member never writes, even within the cache TTL
 			}
 			scope, err := r.Resolve(rctx, subject, unit)
@@ -362,7 +387,7 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 				log.ErrorContext(ctx.Context(), "resolve tenancy scope", "error_type", fmt.Sprintf("%T", err))
 				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
 				return
-			case !scope.Write && write:
+			case !scope.Write && writesData(ctx.Method(), ctx.Operation()):
 				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda hanya dapat melihat data unit ini")
 				return
 			}
@@ -393,12 +418,16 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 				writeForbidden(api, ctx)
 				return
 			}
-			// Tenant grants cannot authorize a shared console permission.
-			if isConsolePath(ctx.Operation().Path) && !cat.ConsoleOnly(permission) && (!localDev || subject != tenancy.LocalSubject) {
+			if isConsolePath(ctx.Operation().Path) && !consoleCaller(ctx.Context(), cat, permission, subject, localDev) {
 				writeForbidden(api, ctx)
 				return
 			}
-			switch err := az.Authorize(ctx.Context(), permission); {
+			role, err := authorizedRole(az, ctx.Context(), permission)
+			// A shared job URL serves two kinds. The handler verifies the permission for the actual kind.
+			if errors.Is(err, authz.ErrForbidden) && ctx.Operation().OperationID == "getImporterJob" && permission == "importer.import.read" {
+				role, err = authorizedRole(az, ctx.Context(), "importer.export.read")
+			}
+			switch {
 			case errors.Is(err, authz.ErrForbidden):
 				writeForbidden(api, ctx)
 				return
@@ -407,9 +436,38 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
 				return
 			}
-			next(ctx)
+			next(actingAs(ctx, subject, role))
 		}
 	}
+}
+
+// actingAs names the role that allowed the request, so the audit trail can record it.
+func actingAs(ctx huma.Context, subject, role string) huma.Context {
+	if role == "" {
+		return ctx
+	}
+	actor, _ := tenancy.ActorFrom(ctx.Context())
+	actor.Kind, actor.Subject, actor.Role = tenancy.ActorUser, subject, role
+	return huma.WithContext(ctx, tenancy.WithActor(ctx.Context(), actor))
+}
+
+func authorizedRole(az authz.Authorizer, ctx context.Context, permission string) (string, error) {
+	if a, ok := az.(interface {
+		AuthorizeRole(context.Context, string) (string, error)
+	}); ok {
+		return a.AuthorizeRole(ctx, permission)
+	}
+	return "", az.Authorize(ctx, permission)
+}
+
+// consoleCaller reports whether the authorizer may decide a console route for
+// this caller. Tenant grants cannot authorize a shared console permission;
+// verified console identities are then checked against CellConsole and
+// console_member.
+func consoleCaller(ctx context.Context, cat authz.Catalogue, permission, subject string, localDev bool) bool {
+	return cat.ConsoleOnly(permission) ||
+		(tenancy.IsConsoleIdentity(ctx) && cat.ConsoleGrant(permission)) ||
+		(localDev && subject == tenancy.LocalSubject)
 }
 
 // checkPermissions refuses to serve when an operation declares no permission,
@@ -449,6 +507,14 @@ func isConsolePath(path string) bool {
 
 // serveHTTP starts the HTTP server with the application and drains it on stop.
 func serveHTTP(lc fx.Lifecycle, h http.Handler, cfg config.Config, log *slog.Logger) {
+	if !cfg.IsLocal() && cfg.RelayURL != "" {
+		next := h
+		h = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx, finish := db.DeferRelay(r.Context())
+			defer finish()
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
 	srv := server.New(fmt.Sprintf(":%d", cfg.Port), "api", h)
 	lc.Append(fx.Hook{
 		OnStart: func(ctx context.Context) error {

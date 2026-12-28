@@ -13,14 +13,16 @@ import { Facts } from "./tag";
 
 type CardProps = ComponentProps<"section"> & {
   sheetClassName?: string;
+  /** Pads the card itself, for content without a CardHeader or CardBody of its own. */
+  pad?: boolean;
 };
 
 /**
  * The one card in Cendekia (DESIGN.md "Cards"): a white island, 16px radius, a hairline and a faint lift.
  * Children are sorted automatically: `<CardHeader>` on top, `<CardFooter>` below a hairline, everything else in
- * the body sheet.
+ * the body sheet. A `gap-*` on the card also spaces the body.
  */
-export function Card({ className, sheetClassName, children, ...props }: CardProps) {
+export function Card({ className, sheetClassName, pad, children, ...props }: CardProps) {
   const header: ReactNode[] = [];
   const footer: ReactNode[] = [];
   const body: ReactNode[] = [];
@@ -37,12 +39,16 @@ export function Card({ className, sheetClassName, children, ...props }: CardProp
       data-slot="card"
       className={cn(
         "group/card relative flex min-w-0 flex-col overflow-hidden rounded-xl bg-card text-card-foreground shadow-card",
+        pad && "p-4 sm:p-5",
         className,
       )}
       {...props}
     >
       {header}
-      <div data-slot="card-sheet" className={cn("flex min-w-0 flex-1 flex-col", sheetClassName)}>
+      <div
+        data-slot="card-sheet"
+        className={cn("flex min-w-0 flex-1 flex-col gap-[inherit]", sheetClassName)}
+      >
         {body}
       </div>
       {footer}
@@ -113,7 +119,7 @@ export function CardHeader({
         )}
       </div>
       {actions && (
-        <div className="scrollbar-none flex max-w-full shrink-0 items-center gap-1.5 overflow-x-auto">
+        <div className="-m-1 scrollbar-none flex max-w-full shrink-0 items-center gap-1.5 overflow-x-auto p-1">
           {actions}
         </div>
       )}

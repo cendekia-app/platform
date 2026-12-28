@@ -71,6 +71,7 @@ func TestAuthorizerRefuses(t *testing.T) {
 	unit := value.NewID()
 	repo := &fakeMemberships{access: map[string]application.Access{
 		"operator":     member(false, domain.Operator),
+		"teacher":      member(false, domain.HomeroomTeacher),
 		"board-as-op":  member(true, domain.Operator), // a read-only membership caps every role
 		"roleless":     member(false),
 		"elsewhere-op": {}, // a member of another unit only
@@ -84,6 +85,7 @@ func TestAuthorizerRefuses(t *testing.T) {
 		{"no subject", context.Background(), "finance.deposit.read"},
 		{"unknown permission", inUnit("operator", unit, true), "finance.money.print"},
 		{"later-release permission", inUnit("operator", unit, true), "finance.savings_va_instruction.create"},
+		{"homeroom teacher edits profile", inUnit("teacher", unit, true), "org.unit.update"},
 		{"read-only membership writes", inUnit("board-as-op", unit, false), "finance.savings_card.block"},
 		{"member without roles", inUnit("roleless", unit, true), "finance.savings_card.block"},
 		{"not a member of the unit", inUnit("elsewhere-op", unit, true), "finance.savings_card.block"},
@@ -92,6 +94,9 @@ func TestAuthorizerRefuses(t *testing.T) {
 		if err := az.Authorize(tc.ctx, tc.perm); !errors.Is(err, authz.ErrForbidden) {
 			t.Errorf("%s: err = %v, want ErrForbidden", tc.name, err)
 		}
+	}
+	if err := az.Authorize(inUnit("operator", unit, true), "org.unit.update"); err != nil {
+		t.Errorf("operator edits profile: %v", err)
 	}
 	if err := az.Authorize(inUnit("operator", unit, true), "finance.savings_card.block"); err != nil {
 		t.Errorf("operator blocks a savings card: %v", err)
@@ -191,6 +196,10 @@ func TestFoundationPermission(t *testing.T) {
 	if err := az.Authorize(tenancy.WithSubject(ctx, "other"), "org.foundation_unit.read"); !errors.Is(err, authz.ErrForbidden) {
 		t.Fatalf("wrong subject: %v", err)
 	}
+	repo.access["principal"] = member(false)
+	if err := az.Authorize(authz.FreshReads(ctx), "org.foundation_unit.read"); !errors.Is(err, authz.ErrForbidden) {
+		t.Fatalf("deferred read kept a revoked role: %v", err)
+	}
 }
 
 func TestMembershipExpiresAfterTTL(t *testing.T) {
@@ -210,5 +219,46 @@ func TestMembershipExpiresAfterTTL(t *testing.T) {
 	clock.T = clock.T.Add(2 * time.Second)
 	if err := az.Authorize(ctx, "finance.deposit.read"); !errors.Is(err, authz.ErrForbidden) || repo.reads.Load() != 2 {
 		t.Fatalf("expired read: %v, queries %d", err, repo.reads.Load())
+	}
+}
+
+type consoleStaff string
+
+func (c consoleStaff) ConsoleMember(_ context.Context, subject string) (bool, error) {
+	return subject == string(c), nil
+}
+
+// A permission shared with school roles is decided by console membership for a
+// console identity with no unit (spec 0005 CellConsole).
+func TestAuthorizerSharedConsolePermission(t *testing.T) {
+	t.Parallel()
+	az := application.NewAuthorizer(&fakeMemberships{}, nil, time.Minute, testClock, false)
+	az.Console = consoleStaff("staff")
+	console := func(subject string) context.Context {
+		return tenancy.WithConsoleIdentity(tenancy.WithSubject(context.Background(), subject))
+	}
+	for _, perm := range []string{"entitlement.agreement.read", "billing.plan.read"} {
+		if err := az.Authorize(console("staff"), perm); err != nil {
+			t.Errorf("console staff %s: %v", perm, err)
+		}
+		if err := az.Authorize(console("stranger"), perm); !errors.Is(err, authz.ErrForbidden) {
+			t.Errorf("unlisted console identity %s: %v", perm, err)
+		}
+		if err := az.Authorize(tenancy.WithSubject(context.Background(), "staff"), perm); !errors.Is(err, authz.ErrForbidden) {
+			t.Errorf("tenant identity %s: %v", perm, err)
+		}
+	}
+}
+
+func TestDeferredReadBypassesWarmRole(t *testing.T) {
+	repo := &fakeMemberships{access: map[string]application.Access{"treasurer": member(false, domain.Treasurer)}}
+	az := application.NewAuthorizer(repo, nil, time.Minute, testClock, false)
+	ctx := inUnit("treasurer", value.NewID(), true)
+	if err := az.Authorize(ctx, "finance.deposit.read"); err != nil {
+		t.Fatal(err)
+	}
+	repo.access["treasurer"] = member(false)
+	if err := az.Authorize(authz.FreshReads(ctx), "finance.deposit.read"); !errors.Is(err, authz.ErrForbidden) {
+		t.Fatal("revoked reader retained access")
 	}
 }

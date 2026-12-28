@@ -1,3 +1,4 @@
+import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -46,13 +47,26 @@ export function DesksStep({ desks }: { desks: readonly DeskHandover[] }) {
   );
 }
 
-export function EnvelopesStep({ envelopes }: { envelopes: readonly ClassEnvelope[] }) {
+export function EnvelopesStep({
+  envelopes,
+  readHandovers,
+}: {
+  readHandovers: boolean;
+  envelopes: readonly ClassEnvelope[];
+}) {
   const hasReturned = envelopes.some((e) => e.status === "returned");
   return (
     <>
-      {hasReturned && (
+      {hasReturned && readHandovers && (
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-md bg-warning-soft/40 px-3 py-2 text-sm">
           <p className="min-w-0 flex-1">{m.closing_returned_hint()}</p>
+          {envelopes
+            .filter((e) => e.status === "returned")
+            .map((e) => (
+              <Link key={e.id} to="/savings/handovers" search={true} className="underline">
+                {e.className} · {formatRupiah(e.totalAmount)}
+              </Link>
+            ))}
           <Button variant="secondary" asChild>
             <Link to="/savings/handovers" search={true}>
               {m.closing_open_handovers()}

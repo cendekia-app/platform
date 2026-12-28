@@ -101,3 +101,30 @@ WHERE id = @id AND version = @previous;
 INSERT INTO homeroom_assignment (id,class_group_id,staff_id,effective_from,reason,recorded_by,created_at)
 VALUES (@id,@class_group_id,sqlc.narg(staff_id),@effective_from,@reason,@recorded_by,clock_timestamp())
 RETURNING created_at;
+
+-- LockSchoolEvents serialises the unit's calendar writes, so a repeated request waits for the first one's key.
+-- name: LockSchoolEvents :exec
+SELECT pg_advisory_xact_lock(hashtextextended(@lock_key::text, 0));
+
+-- SchoolEvents reads the calendar entries that touch the asked days (FR-075).
+-- name: SchoolEvents :many
+SELECT id, title, kind, starts_on, ends_on, note, version
+FROM school_event
+WHERE unit_id = @unit_id AND removed_at IS NULL AND starts_on <= @until AND ends_on >= @since
+ORDER BY starts_on, id;
+
+-- name: SchoolEvent :one
+SELECT id, title, kind, starts_on, ends_on, note, (removed_at IS NOT NULL)::boolean AS removed, version
+FROM school_event
+WHERE unit_id = @unit_id AND id = @id
+FOR UPDATE;
+
+-- name: InsertSchoolEvent :exec
+INSERT INTO school_event (id, title, kind, starts_on, ends_on, note, version)
+VALUES (@id, @title, @kind, @starts_on, @ends_on, @note, @version);
+
+-- name: UpdateSchoolEvent :execrows
+UPDATE school_event
+SET title = @title, kind = @kind, starts_on = @starts_on, ends_on = @ends_on, note = @note, version = @version,
+    updated_at = now(), removed_at = CASE WHEN @removed::boolean THEN now() END
+WHERE id = @id AND version = @previous;

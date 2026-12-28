@@ -17,6 +17,9 @@ import (
 
 // dayCloseProblem names the day close refusals; everything else is a cash or deposit problem.
 func dayCloseProblem(err error) error {
+	if errors.Is(err, domain.ErrLedgerDifference) {
+		return cashError(409, "ledger-difference", "Selesaikan selisih buku besar sebelum mengunci tutup kas")
+	}
 	var denomination domain.DenominationError
 	if errors.As(err, &denomination) {
 		p := &app.ProblemDetails{Status: 422, Type: "https://cendekia.app/problems/denomination-unknown", Title: "Pecahan uang tidak dikenal",
@@ -35,7 +38,8 @@ func dayCloseProblem(err error) error {
 		{domain.ErrDayFuture, 422, "Tanggal tutup kas belum tiba"},
 		{domain.ErrDayClosed, 409, "Hari ini sudah ditutup"},
 		{domain.ErrHandoversPending, 409, "Masih ada serah terima yang belum selesai"},
-		{domain.ErrNoteRequired, 422, "Selisih perlu diberi catatan"},
+		{domain.ErrStreamCount, 422, "Hitung juga uang biaya sekolah dan sumbangan di brankas"},
+		{domain.ErrNoteRequired, 422, "Catatan penutupan kas wajib diisi, minimal 10 karakter"},
 		{domain.ErrUnmappedSource, 501, "Fitur ini belum tersedia"},
 	} {
 		if errors.Is(err, p.err) {
@@ -46,14 +50,20 @@ func dayCloseProblem(err error) error {
 }
 
 func dayCloseBody(d domain.DayClose) DayClose {
-	out := DayClose{ID: d.ID, BusinessDate: d.Date, Status: d.Status, OpeningAmount: d.Opening, ExpectedAmount: d.Expected, CountedAmount: d.Counted,
-		DifferenceAmount: d.Difference(), CountAttempts: d.Attempts, CreatedBy: d.CreatedBy, CreatedAt: d.Created, Version: d.Version,
-		Lines: []DayCloseLine{}, Denominations: []DenominationCount{}}
+	out := DayClose{ID: d.ID, BusinessDate: d.Date, Status: d.Status,
+		CountAttempts: d.Attempts, CreatedBy: d.CreatedBy, CreatedAt: d.Created, Version: d.Version}
+	if d.Blind {
+		return out
+	}
+	out.OpeningAmount, out.ExpectedAmount, out.CountedAmount, out.DifferenceAmount = &d.Opening, &d.Expected, &d.Counted, new(d.Difference())
 	for _, l := range d.Lines {
 		out.Lines = append(out.Lines, DayCloseLine(l))
 	}
 	for _, c := range d.Denominations {
 		out.Denominations = append(out.Denominations, DenominationCount{Value: c.Value, Form: c.Form, Quantity: c.Quantity})
+	}
+	for _, s := range d.Streams {
+		out.Streams = append(out.Streams, DayCloseStream{Stream: s.Stream, OpeningAmount: s.Opening, ExpectedAmount: s.Expected, CountedAmount: s.Counted, DifferenceAmount: s.Difference()})
 	}
 	if d.Note != "" {
 		out.Note = &d.Note
@@ -62,7 +72,11 @@ func dayCloseBody(d domain.DayClose) DayClose {
 		out.ReportNumber, out.LockedBy, out.LockedAt = &d.Report, &d.LockedBy, d.Locked
 		out.StaffCustodyAtLock = []StaffCustodyAtLock{}
 		for _, h := range d.Custody {
-			out.StaffCustodyAtLock = append(out.StaffCustodyAtLock, StaffCustodyAtLock{CustodyAccountID: h.Account, HolderStaffID: h.Staff, Amount: h.Amount})
+			row := StaffCustodyAtLock{CustodyAccountID: h.Account, HolderStaffID: h.Staff}
+			if h.Amount != 0 {
+				row.Amount = new(h.Amount)
+			}
+			out.StaffCustodyAtLock = append(out.StaffCustodyAtLock, row)
 		}
 	}
 	return out
@@ -72,6 +86,14 @@ func domainCounts(in []DenominationCount) []domain.DenominationCount {
 	out := make([]domain.DenominationCount, len(in))
 	for i, c := range in {
 		out[i] = domain.DenominationCount{Denomination: domain.Denomination{Value: c.Value, Form: c.Form}, Quantity: c.Quantity}
+	}
+	return out
+}
+
+func streamCounts(in []DayCloseStreamCount) []domain.StreamCount {
+	out := make([]domain.StreamCount, len(in))
+	for i, c := range in {
+		out[i] = domain.StreamCount{Stream: c.Stream, Amount: c.CountedAmount}
 	}
 	return out
 }
@@ -88,11 +110,11 @@ func (h *Savings) changeDayClose(ctx context.Context, c application.DayCloseComm
 }
 
 func (h *Savings) createDayClose(ctx context.Context, in *createDayCloseInput) (*result[DayClose], error) {
-	return h.changeDayClose(ctx, application.DayCloseCommand{Action: "create", Key: in.IdempotencyKey, Date: in.Body.BusinessDate, Counts: domainCounts(in.Body.Denominations)}, in.response)
+	return h.changeDayClose(ctx, application.DayCloseCommand{Action: "create", Key: in.IdempotencyKey, Date: in.Body.BusinessDate, Counts: domainCounts(in.Body.Denominations), Streams: streamCounts(in.Body.Streams)}, in.response)
 }
 
 func (h *Savings) recountDayClose(ctx context.Context, in *recountDayCloseInput) (*result[DayClose], error) {
-	return h.changeDayClose(ctx, application.DayCloseCommand{Action: "recount", Key: in.IdempotencyKey, ID: in.DayCloseID, Version: cashVersion(in.IfMatch), Counts: domainCounts(in.Body.Denominations)}, in.response)
+	return h.changeDayClose(ctx, application.DayCloseCommand{Action: "recount", Key: in.IdempotencyKey, ID: in.DayCloseID, Version: cashVersion(in.IfMatch), Counts: domainCounts(in.Body.Denominations), Streams: streamCounts(in.Body.Streams)}, in.response)
 }
 
 func (h *Savings) lockDayClose(ctx context.Context, in *lockDayCloseInput) (*result[DayClose], error) {
@@ -172,5 +194,5 @@ func (h *Savings) businessDay(ctx context.Context, _ *struct{}) (*result[Busines
 	if err != nil {
 		return nil, dayCloseProblem(err)
 	}
-	return &result[BusinessDay]{Body: BusinessDay{Today: day.Today, PostingDate: day.Posting, TodayLocked: day.TodayLocked, OldestUnlockedDate: day.OldestUnlocked}}, nil
+	return &result[BusinessDay]{Body: BusinessDay{Today: day.Today, PostingDate: day.Posting, TodayLocked: day.TodayLocked, OldestUnlockedDate: day.OldestUnlocked, SafeStreams: append([]string{}, day.Streams...)}}, nil
 }

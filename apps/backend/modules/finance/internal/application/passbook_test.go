@@ -43,7 +43,7 @@ func TestPassbook(t *testing.T) {
 	if err != nil || time.Since(start) > 2*time.Second {
 		t.Fatalf("render: %v", err)
 	}
-	for _, text := range []string{"%PDF-1.4", "Yayasan", "Sekolah", "Jalan Contoh", "Contoh", "Saldo awal", "Rp5.000", "Saldo akhir", "Rp205.000"} {
+	for _, text := range []string{"%PDF-1.4", "Yayasan", "Sekolah", "Jalan Contoh", "Contoh", "Saldo awal", "Rp 5.000", "Saldo akhir", "Rp 205.000"} {
 		if !bytes.Contains(pdf, []byte(text)) {
 			t.Errorf("missing %s", text)
 		}

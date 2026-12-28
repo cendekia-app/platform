@@ -39,7 +39,7 @@ export function LensSwitcher() {
           variant="ghost"
           size="sm"
           // A phone has no room for the label beside the workspace, so the lens shows as an eye there.
-          className="min-w-0 shrink max-sm:shrink-0 max-sm:px-2.5"
+          className="min-w-0 shrink max-sm:shrink-0"
           aria-label={m.shell_lens_current({ lens: lensLabel[lens]() })}
         >
           <EyeIcon aria-hidden className="size-4 sm:hidden" />

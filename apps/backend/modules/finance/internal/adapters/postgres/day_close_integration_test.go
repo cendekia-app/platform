@@ -93,6 +93,7 @@ func (x cashFixture) closeHandover(t *testing.T, key string) {
 
 // AC-029, AC-032, AC-033, AC-034, AC-046 and AC-027: count, recount, lock with a shortage, then post on the next school day.
 func TestDayCloseCountsRecountsLocks(t *testing.T) {
+	t.Parallel()
 	friday := value.Today(&stepClock{now: at("2027-01-15", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-15", 14))
 	x.closeHandover(t, "friday")
@@ -113,6 +114,10 @@ func TestDayCloseCountsRecountsLocks(t *testing.T) {
 		t.Fatalf("recount %+v", d)
 	}
 	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount-2", ID: d.ID, Version: d.Version, Counts: closeCounts(10000), Counted: 10000})
+	rows, readErr := x.store.DayCloses(x.ctx, application.DayCloseFilter{ID: d.ID, Limit: 1})
+	if readErr != nil || len(rows) != 1 || len(rows[0].Recounters) != 1 || rows[0].Recounters[0] != x.counter.Staff {
+		t.Fatalf("stored recounters %+v %v", rows, readErr)
+	}
 	var attempts int
 	if err := x.owner.QueryRow(x.ctx, `SELECT count(*) FROM finance.day_close_count`).Scan(&attempts); err != nil || attempts != 3 || d.Attempts != 3 {
 		t.Fatalf("attempts %d %d %v", attempts, d.Attempts, err)
@@ -124,6 +129,10 @@ func TestDayCloseCountsRecountsLocks(t *testing.T) {
 	}
 	lock.Note = "Uang kembalian hilang"
 	locked := x.dayClose(t, lock)
+	report, reportErr := x.store.Repo.ReportClose(x.ctx, friday.AddDays(1), value.ID{})
+	if reportErr != nil || report.Date != friday || report.Safe != 10000 || report.Receivable != 5000 || report.Counted-report.Expected != -5000 || report.Difference != 0 {
+		t.Fatalf("latest locked report: %+v %v", report, reportErr)
+	}
 	if locked.Status != "locked" || locked.Report != "BA/1" || locked.LockedBy != x.counter.Staff {
 		t.Fatalf("lock %+v", locked)
 	}
@@ -154,21 +163,24 @@ func TestDayCloseCountsRecountsLocks(t *testing.T) {
 
 // AC-034: custody still held at lock is recorded with the close.
 func TestDayCloseRecordsStaffCustody(t *testing.T) {
+	t.Parallel()
 	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: closeCounts(0)})
+	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(0)})
 	locked := x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})
 	if len(locked.Custody) != 1 || locked.Custody[0].Staff != x.holder.Staff || locked.Custody[0].Amount != 15000 {
 		t.Fatalf("custody at lock %+v", locked.Custody)
 	}
 	got, err := x.store.DayCloses(x.ctx, application.DayCloseFilter{ID: d.ID, Limit: 1})
-	if err != nil || len(got) != 1 || len(got[0].Custody) != 1 || got[0].Report != "BA/1" {
+	if err != nil || len(got) != 1 || len(got[0].Recounters) != 1 || len(got[0].Custody) != 1 || got[0].Report != "BA/1" {
 		t.Fatalf("stored close %+v %v", got, err)
 	}
 }
 
 // AC-031: a day close waits for the handovers of its date and for earlier days with postings.
 func TestDayCloseRefusals(t *testing.T) {
+	t.Parallel()
 	thursday := value.Today(&stepClock{now: at("2027-01-14", 14)})
 	x, clock := dayCloseFixture(t, at("2027-01-14", 14))
 	counts := closeCounts(0)
@@ -205,6 +217,7 @@ func TestDayCloseRefusals(t *testing.T) {
 	}
 
 	thu := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "k5", Date: thursday, Counts: closeCounts(15000), Counted: 15000})
+	thu = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "k5-recount", ID: thu.ID, Version: thu.Version, Counts: closeCounts(15000), Counted: 15000})
 	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "k6", ID: thu.ID, Version: thu.Version})
 	fri := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "k7", Date: friday, Counts: counts})
 	if fri.Opening != 15000 || fri.Expected != 15000 {
@@ -214,11 +227,13 @@ func TestDayCloseRefusals(t *testing.T) {
 
 // AC-028: a deposit racing the lock is dated on the open day and refuses the lock, or lands after it.
 func TestDayCloseLockRacesDeposit(t *testing.T) {
+	t.Parallel()
 	for run := range 8 {
 		t.Run(fmt.Sprint(run), func(t *testing.T) {
 			friday := value.Today(&stepClock{now: at("2027-01-15", 14)})
 			x, _ := dayCloseFixture(t, at("2027-01-15", 14))
 			d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: friday, Counts: closeCounts(0)})
+			d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(0)})
 			var wg sync.WaitGroup
 			var lockErr, depositErr error
 			wg.Go(func() {
@@ -253,6 +268,7 @@ func TestDayCloseLockRacesDeposit(t *testing.T) {
 
 // Reads answer only while finance.day_close is on.
 func TestDayCloseReadsNeedTheFlag(t *testing.T) {
+	t.Parallel()
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	off := x.store
 	off.Flags = cashFlags{}
@@ -269,9 +285,11 @@ func TestDayCloseReadsNeedTheFlag(t *testing.T) {
 
 // Another unit cannot read, insert into or change a day close, and a count can never be edited or removed.
 func TestDayCloseTenantIsolation(t *testing.T) {
+	t.Parallel()
 	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: closeCounts(0)})
+	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(0)})
 	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})
 
 	other := value.NewID()
@@ -320,6 +338,7 @@ func TestDayCloseTenantIsolation(t *testing.T) {
 
 // A handover correction moves cash between custody and clearing only; the day still counts and locks.
 func TestDayCloseAfterHandoverCorrection(t *testing.T) {
+	t.Parallel()
 	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	h := x.submit(t)
@@ -334,6 +353,7 @@ func TestDayCloseAfterHandoverCorrection(t *testing.T) {
 	if d.Expected != 5000 || len(d.Lines) != 1 || d.Lines[0].Kind != "handover_in" || d.Lines[0].Amount != 5000 {
 		t.Fatalf("day close %+v", d)
 	}
+	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(5000), Counted: 5000})
 	if locked := x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version}); locked.Status != "locked" {
 		t.Fatalf("lock %+v", locked)
 	}
@@ -355,6 +375,7 @@ func (p *probeNumbers) NextNumber(ctx context.Context, tx pgx.Tx, _ string, _ va
 // AC-035: the report number is taken inside the locking transaction, so a lock that fails afterwards gives
 // it back (setting.NextNumber rolls back with its transaction, #830) and leaves nothing behind.
 func TestDayCloseNumberIsTakenInTheLockTransaction(t *testing.T) {
+	t.Parallel()
 	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
 	x, _ := dayCloseFixture(t, at("2027-01-13", 14))
 	x.closeHandover(t, "one")
@@ -389,5 +410,175 @@ func requireDenied(t *testing.T, ctx context.Context, tx pgx.Tx, query string, a
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
 		t.Fatalf("expected insufficient privilege for %s, got %v", query, err)
+	}
+}
+
+func TestHandoverLateCount(t *testing.T) {
+	t.Parallel()
+	for _, locked := range []bool{false, true} {
+		t.Run(fmt.Sprintf("locked=%t", locked), func(t *testing.T) {
+			x, clock := dayCloseFixture(t, at("2027-01-14", 14))
+			h := x.submit(t)
+
+			on, memo := h.On, ""
+			if locked {
+				if _, err := x.owner.Exec(x.ctx, "UPDATE finance.ledger_period SET locked_through=$1", h.On); err != nil {
+					t.Fatal(err)
+				}
+				on, memo = h.On.AddDays(1), "handover business date "+h.On.String()
+			}
+			clock.set(at("2027-01-15", 14))
+			if _, _, err := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", Key: "late", ID: h.ID, Version: h.Version, Amount: h.Expected}); err != nil {
+				t.Fatal(err)
+			}
+
+			var exact bool
+			if err := x.owner.QueryRow(x.ctx, `SELECT count(*)=3
+ AND count(*) FILTER(WHERE source='finance.collective_deposit' AND posted_on=$1)=1
+ AND count(*) FILTER(WHERE source='finance.handover' AND source_ref=$2 AND posted_on=$3 AND coalesce(memo,'')=$4)=1
+ AND count(*) FILTER(WHERE source='finance.deposit_credit' AND source_ref=$5 AND posted_on=$3 AND coalesce(memo,'')=$4)=1
+ FROM finance.ledger_journal`, h.On, h.ID, on, memo, x.line).Scan(&exact); err != nil || !exact {
+				t.Fatalf("unexpected journals: %v", err)
+			}
+		})
+	}
+}
+
+func TestHandoverConcurrentClose(t *testing.T) {
+	t.Parallel()
+	for _, freeze := range []bool{false, true} {
+		t.Run(fmt.Sprintf("freeze=%t", freeze), func(t *testing.T) {
+			x, clock := dayCloseFixture(t, at("2027-01-14", 14))
+			d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: value.Today(clock), Counts: closeCounts(0)})
+			d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(0)})
+			h := x.submit(t)
+			tx, err := x.owner.Begin(x.ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = tx.Rollback(x.ctx) }()
+			if freeze {
+				if _, err = tx.Exec(x.ctx, `UPDATE finance.savings_account SET status='frozen', frozen_reason='Periksa kembali' WHERE id=$1`, x.account); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result := make(chan error, 1)
+			go func() {
+				_, _, e := x.store.ChangeHandover(x.ctx, x.counter, domain.HandoverCommand{Action: "count", Key: "count", ID: h.ID, Version: h.Version, Amount: h.Expected})
+				result <- e
+			}()
+			if freeze {
+				if err = tx.Commit(x.ctx); err != nil {
+					t.Fatal(err)
+				}
+				if err = <-result; err != nil {
+					t.Fatalf("count during freeze: %v", err)
+				}
+				var credited bool
+				if err := x.owner.QueryRow(x.ctx, `SELECT a.status='frozen' AND b.balance=$2
+ FROM finance.savings_account a JOIN finance.ledger_account b ON b.id=a.ledger_account_id WHERE a.id=$1`, x.account, h.Expected).Scan(&credited); err != nil || !credited {
+					t.Fatalf("expected frozen account with full credit: %v", err)
+				}
+				x.conserved(t, "concurrent freeze")
+				return
+			}
+			_, _, err = x.store.ChangeDayClose(x.ctx, x.counter, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})
+			if e := <-result; e != nil {
+				t.Fatal(e)
+			}
+			if !errors.Is(err, domain.ErrHandoversPending) && !errors.Is(err, domain.ErrStaleVersion) {
+				t.Fatalf("lock during count: %v", err)
+			}
+		})
+	}
+}
+
+// AC-014: an open handover contributes a late signal without copying a staff name.
+func TestWeeklyReportSnapshot(t *testing.T) {
+	t.Parallel()
+	x, clock := dayCloseFixture(t, at("2027-01-15", 14))
+	x.submit(t)
+	friday := value.Today(clock)
+	if err := x.store.Repo.Snapshot(x.ctx, friday.AddDays(-4)); err != nil {
+		t.Fatal(err)
+	}
+	var anonymous bool
+	if err := x.owner.QueryRow(x.ctx, `SELECT count(*) > 0 AND bool_and(signal ? 'Staff' AND NOT (signal ?| ARRAY['Name','name','staffName']))
+ FROM finance.weekly_report w CROSS JOIN LATERAL jsonb_array_elements(w.staff) signal`).Scan(&anonymous); err != nil || !anonymous {
+		t.Errorf("expected populated weekly signals without names: %v", err)
+	}
+	for _, stmt := range []string{"UPDATE finance.weekly_report SET staff=staff", "DELETE FROM finance.weekly_report", "TRUNCATE finance.weekly_report"} {
+		var pgErr *pgconn.PgError
+		if _, err := x.owner.Exec(x.ctx, stmt); !errors.As(err, &pgErr) || pgErr.Code != "42501" {
+			t.Errorf("owner %s: %v", stmt, err)
+		}
+	}
+}
+
+func TestDayCloseBlindLockHidesZeroDifference(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		counted value.Rupiah
+	}{
+		{"zero_diff", 15000},
+		{"nonzero_diff", 10000},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			today := value.Today(&stepClock{now: at("2027-01-15", 14)})
+			x, _ := dayCloseFixture(t, at("2027-01-15", 14))
+			x.closeHandover(t, "blind-lock")
+			d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "create", Date: today, Counts: closeCounts(tc.counted), Counted: tc.counted})
+
+			for _, note := range []string{"", "kurang"} {
+				_, _, err := x.store.ChangeDayClose(x.ctx, x.counter, application.DayCloseCommand{Action: "lock", Key: "lock-" + note, ID: d.ID, Version: d.Version, Note: note})
+				if !errors.Is(err, domain.ErrNoteRequired) {
+					t.Fatalf("blind lock with note=%q returned %v, want %v", note, err, domain.ErrNoteRequired)
+				}
+			}
+
+			// First treasurer recounts and unlocks their view; a second treasurer who has not recounted is still blocked without a note.
+			d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(tc.counted), Counted: tc.counted})
+			other := domain.CashActor{Staff: value.NewID(), Treasurer: true}
+			if _, _, err := x.store.ChangeDayClose(x.ctx, other, application.DayCloseCommand{Action: "lock", Key: "other-lock", ID: d.ID, Version: d.Version}); !errors.Is(err, domain.ErrNoteRequired) {
+				t.Fatalf("other blind treasurer lock returned %v, want %v", err, domain.ErrNoteRequired)
+			}
+
+			lock := application.DayCloseCommand{Action: "lock", Key: "final-lock", ID: d.ID, Version: d.Version}
+			if tc.counted != 15000 {
+				if _, _, err := x.store.ChangeDayClose(x.ctx, x.counter, lock); !errors.Is(err, domain.ErrNoteRequired) {
+					t.Fatalf("nonzero diff lock without note returned %v", err)
+				}
+				lock.Note = "Selisih uang sudah diperiksa"
+			}
+			locked := x.dayClose(t, lock)
+			if locked.Status != "locked" {
+				t.Fatalf("expected locked, got %+v", locked)
+			}
+		})
+	}
+}
+
+func TestPostingRequiresWeekOfLockedDay(t *testing.T) {
+	t.Parallel()
+	x, clock := dayCloseFixture(t, at("2027-01-15", 14))
+	friday := value.Today(clock)
+	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: friday, Counts: closeCounts(0)})
+	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version, Note: "Dikunci tanpa hitung ulang"})
+	submission := domain.Submission{CollectiveDeposit: deposit("after-lock", []value.ID{x.account}), Class: x.class}
+	submission.Lines[0].Amount = 1000
+	unavailable := errors.New("calendar unavailable")
+	x.store.Repo.Week = func(context.Context, value.Date) ([]int32, error) { return nil, unavailable }
+	if _, err := x.pending.Submit(x.ctx, submission); !errors.Is(err, unavailable) {
+		t.Fatalf("calendar failure: %v", err)
+	}
+	x.store.Repo.Week = func(_ context.Context, on value.Date) ([]int32, error) {
+		if on != friday {
+			t.Fatalf("week on %v, want %v", on, friday)
+		}
+		return []int32{1, 2, 3, 4, 5}, nil
+	}
+	if result, err := x.pending.Submit(x.ctx, submission); err != nil || result.On != friday.AddDays(3) || result.Replayed {
+		t.Fatalf("retry on Monday: %v %v", result.On, err)
 	}
 }

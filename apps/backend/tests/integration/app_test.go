@@ -20,17 +20,14 @@ import (
 func testConfig(url string) config.Config {
 	// The people keys are synthetic: they only let the vault seal and digest identifiers in tests.
 	return config.Config{Env: config.Local, Version: "test", DatabaseURL: url, DBMaxConns: 4, ReqTimeout: 10 * time.Second,
-		PeopleEncryptionKeyV1: "QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE=", PeopleDigestKey: "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI="}
+		PeopleEncryptionKeyV1: "QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUE=", PeopleDigestKey: "QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=", PeoplePINPepperV1: "Q0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0M="}
 }
 
 // migrate applies the kernel's and modules' migrations as the database owner,
 // as `api migrate` does.
 func migrate(t *testing.T, ownerURL string, modules ...fx.Option) {
 	t.Helper()
-	a := fx.New(app.Kernel(t.Context(), testConfig(ownerURL), slog.New(slog.DiscardHandler)), fx.Options(modules...), app.Migrate)
-	if err := a.Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, ownerURL, modules...)
 }
 
 // testSubject names the signed-in subject of a test request; testAuth stands

@@ -1,13 +1,13 @@
 import { m } from "@cendekia/i18n/messages";
 import { getLocale, getTextDirection, isLocale, setLocale } from "@cendekia/i18n/runtime";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Segmented } from "@cendekia/ui/components/segmented";
 import { Select } from "@cendekia/ui/components/select";
 import { PaintBrushIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
 
 import { OptionRow } from "~/components/common/settings-split";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 const appearanceIcon = <PaintBrushIcon />;
 
@@ -50,7 +50,7 @@ export function AppearancePage({
     () => (
       <Select
         id="appearance-language"
-        className="h-auto min-h-9 w-44 max-w-full py-2 pointer-coarse:min-h-11 [&>span]:wrap-break-word [&>span]:whitespace-normal"
+        className="h-auto min-h-9 w-44 max-w-full pointer-coarse:min-h-11 [&>span]:wrap-break-word [&>span]:whitespace-normal"
         options={languages}
         value={language}
         dir={getTextDirection(language)}

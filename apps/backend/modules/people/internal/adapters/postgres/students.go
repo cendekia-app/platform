@@ -52,6 +52,8 @@ type Numbering interface {
 
 // StudentStore is the PostgreSQL application.StudentStore.
 type StudentStore struct {
+	// Destination names the current unit and the unit a student moves to.
+	Destination func(context.Context, value.ID) (origin, destination string, err error)
 	Vault       *Vault
 	Quota       entitlement.Service
 	pool        *pgxpool.Pool
@@ -125,6 +127,9 @@ func (s *StudentStore) SearchStatus(ctx context.Context, q, status, after string
 // Write implements application.StudentStore: one transaction holding the
 // unit's student advisory lock.
 func (s *StudentStore) Write(ctx context.Context, fn func(application.StudentWriter) error) error {
+	return s.write(ctx, func(w *writer) error { return fn(w) })
+}
+func (s *StudentStore) write(ctx context.Context, fn func(*writer) error) error {
 	return s.inTx(ctx, func(tx pgx.Tx, unit value.ID) error {
 		q := New(tx)
 		if err := q.LockStudents(ctx, "people.student:"+unit.String()); err != nil {
@@ -437,4 +442,11 @@ func mapError(err error) error {
 		return domain.ErrDuplicateNIS
 	}
 	return err
+}
+
+func peopleError(operation string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("people %s: %w", operation, err)
 }

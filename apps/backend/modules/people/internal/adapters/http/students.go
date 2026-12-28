@@ -9,15 +9,19 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/people/internal/domain"
 )
 
 type Students struct {
+	Guardians application.Guardians
+	Transfers application.Transfers
 	Use       *application.Students
 	Directory application.Directory
 	Access    access.Service
@@ -25,6 +29,8 @@ type Students struct {
 	Audit     audit.Service
 	Staff     *application.Staff
 	Clock     value.Clock
+	Peers     org.TransferDirectory
+	Cards     *application.Cards
 }
 
 func (p *PossibleDuplicateProblem) Error() string { return p.Title }
@@ -33,15 +39,50 @@ func (p *PossibleDuplicateProblem) GetStatus() int { return 422 }
 
 func (p *PossibleDuplicateProblem) ContentType(string) string { return "application/problem+json" }
 
+// indonesianCount groups thousands with ".", as in 1.000.
+func indonesianCount(n int32) string {
+	s := strconv.Itoa(int(n))
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "." + s[i:]
+	}
+	return s
+}
+
 func studentError(err error) error {
 	if ids, ok := application.IsPossibleDuplicate(err); ok {
 		return &PossibleDuplicateProblem{Type: possibleDuplicate, Title: "Siswa mungkin sudah terdaftar", Status: 422, CandidateIDs: ids}
+	}
+	var quota *domain.StudentQuotaError
+	if errors.As(err, &quota) {
+		return &app.ProblemDetails{
+			Type:   "https://cendekia.app/problems/student-quota-exceeded",
+			Title:  "Kuota siswa yayasan sudah penuh (" + indonesianCount(quota.Limit) + " siswa). Hubungi tim Cendekia untuk menambah kuota.",
+			Status: 422,
+			Errors: []app.ProblemDetail{{Location: "quota.limit", Message: strconv.Itoa(int(quota.Limit))}},
+		}
 	}
 	for _, p := range []struct {
 		err         error
 		status      int
 		slug, title string
 	}{
+		{domain.ErrCardsOff, 409, "cards-off", "Kartu belum diaktifkan untuk sekolah ini"},
+		{domain.ErrCardBlocked, 409, "card-blocked", "Kartu ini sudah diblokir"},
+		{domain.ErrHolderLeft, 409, "card-holder-left", "Pemilik kartu sudah tidak aktif di sekolah ini"},
+		{application.ErrDestination, 422, "destination-unit-invalid", "Pilih unit lain di yayasan ini"},
+		{application.ErrAccepted, 409, "transfer-already-accepted", "Unit tujuan sudah menerima siswa"},
+		{application.ErrPending, 409, "transfer-not-pending", "Mutasi sudah diproses atau kedaluwarsa"},
+		{application.ErrReinstate, 409, "student-not-reinstatable", "Siswa sudah aktif"},
+		{application.ErrGuardianExists, 409, "guardian-exists", "Wali dengan NIK ini sudah terdaftar di yayasan"},
+		{application.ErrGuardianDuplicate, 422, "possible-duplicate-guardian", "Nomor HP ini sudah dipakai wali lain"},
+		{application.ErrGuardianLinked, 409, "guardian-already-linked", "Wali sudah terhubung dengan siswa ini"},
+		{application.ErrGuardianMatch, 404, "no-guardian-match", "Wali tidak ditemukan"},
+		{application.ErrLinkEnded, 409, "link-ended", "Hubungan sudah berakhir"},
+		{application.ErrPINExists, 409, "pin-already-set", "Wali sudah punya PIN"},
+		{application.ErrNoPIN, 409, "pin-not-set", "Wali belum punya PIN"},
+		{application.ErrPINMismatch, 422, "pin-mismatch", "Kedua PIN tidak sama"},
+		{application.ErrWeakPIN, 422, "pin-too-simple", "PIN terlalu mudah ditebak"},
+		{application.ErrEvidence, 422, "validation-failed", "Periksa bukti dan masa berlaku kewenangan"},
 		{application.ErrAudit, 503, "audit-unavailable", "Pencatatan aktivitas belum tersedia"},
 		{application.ErrUnavailable, 501, "not-implemented", "Fitur ini belum tersedia"},
 		{domain.ErrNotFound, 404, "not-found", "Data tidak ditemukan"},
@@ -80,7 +121,7 @@ func studentError(err error) error {
 		}
 		return p
 	}
-	return app.Problem(503, "Layanan siswa belum tersedia", nil)
+	return app.Failure(503, "Layanan siswa belum tersedia", err)
 }
 
 func (h *Students) allow(ctx context.Context, action string, id *value.ID, write bool) error {
@@ -100,11 +141,8 @@ func (h *Students) allow(ctx context.Context, action string, id *value.ID, write
 }
 
 func (h *Students) recordRead(ctx context.Context, op string, id value.ID) error {
-	purpose := "view"
-	if op == "revealStudentNik" {
-		purpose = "reveal"
-	}
-	if h.Audit == nil || h.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: purpose, TargetType: "people.student", TargetIDs: []value.ID{id}, TargetCount: 1}) != nil {
+	// Both are views. The operation identifies a full NIK reveal separately from masked detail.
+	if h.Audit == nil || h.Audit.RecordRead(ctx, audit.Read{Operation: op, Purpose: "view", TargetType: "people.student", TargetIDs: []value.ID{id}, TargetCount: 1}) != nil {
 		return studentError(application.ErrAudit)
 	}
 	return nil
@@ -175,6 +213,15 @@ func (h *Students) listStudents(ctx context.Context, in *listStudentsInput) (*re
 	items := make([]StudentSummary, len(rows))
 	for i, s := range rows {
 		items[i] = summary(s)
+	}
+	if scope, ok := tenancy.From(ctx); ok && scope.Support != "" {
+		ids := make([]value.ID, len(items))
+		for i, item := range items {
+			ids[i] = item.ID
+		}
+		if h.Audit == nil || h.Audit.RecordRead(ctx, audit.Read{Operation: "listStudents", Purpose: "support", TargetType: "people.student", TargetIDs: ids}) != nil {
+			return nil, studentError(application.ErrAudit)
+		}
 	}
 	return &result[StudentSummaryPage]{StudentSummaryPage{Items: items, NextCursor: optional(next)}}, nil
 }
@@ -294,7 +341,7 @@ func (h *Students) listStudentStatusHistory(ctx context.Context, in *listStatusH
 	}
 	items := make([]StatusEntry, len(rows))
 	for i, e := range rows {
-		items[i] = StatusEntry{ID: e.ID, Event: string(e.Event), FromStatus: optional(StudentStatus(e.From)), ToStatus: StudentStatus(e.To), WithdrawalReason: optional(WithdrawalReason(e.WithdrawalReason)), Note: optional(e.Note), EffectiveOn: e.EffectiveOn, CreatedAt: e.CreatedAt}
+		items[i] = StatusEntry{ID: e.ID, Event: string(e.Event), FromStatus: optional(StudentStatus(e.From)), ToStatus: StudentStatus(e.To), WithdrawalReason: optional(WithdrawalReason(e.WithdrawalReason)), Note: optional(e.Note), DestinationUnitID: e.Destination, DestinationSchoolName: optional(e.School), ReversesEntryID: e.Reverses, EffectiveOn: e.EffectiveOn, CreatedAt: e.CreatedAt}
 	}
 	return &result[StatusEntryPage]{StatusEntryPage{Items: items, NextCursor: next}}, nil
 }

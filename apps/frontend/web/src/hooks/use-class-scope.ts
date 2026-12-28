@@ -1,6 +1,6 @@
 import { createContext, use } from "react";
 
-/** What a page needs of the header's class selector: the class group chosen in the URL, by name, when there is one. */
+/** What a page needs of the header's class selector: the resolved class group and whether it was explicitly requested. */
 export type PageClassScope = {
   /** True when the URL named a class group on this page. */
   chosen: boolean;
@@ -8,6 +8,8 @@ export type PageClassScope = {
   className: string | null;
   /** The chosen class group's id, for API filters (`classGroupId`); null for "Semua kelas", a child or nothing. */
   classGroupId: string | null;
+  /** Includes the default selection for a teacher with no explicit URL filter. */
+  resolvedClassGroupId?: string | null;
 };
 
 /** Provided by the shell, which resolves the scope once per page; "nothing chosen" outside it. */

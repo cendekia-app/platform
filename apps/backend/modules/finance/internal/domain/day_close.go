@@ -91,17 +91,29 @@ func CloseKind(source string, inflow bool) (string, error) {
 	if source == "finance.handover" && inflow {
 		return "handover_in", nil
 	}
+	if source == "finance.withdrawal" && !inflow {
+		return "withdrawal_out", nil
+	}
+	if source == "finance.payout" && !inflow {
+		return "purpose_payment_out", nil
+	}
+	if source == "finance.savings_payout" && !inflow {
+		return "payout_out", nil
+	}
 	return "", fmt.Errorf("%w: %s", ErrUnmappedSource, source)
 }
 
 // DayClose is one business date's count, with the movements it reconciles.
 type DayClose struct {
+	Blind                      bool
+	Recounters                 []value.ID
 	ID, CreatedBy, LockedBy    value.ID
 	Date                       value.Date
 	Status                     string
 	Opening, Expected, Counted value.Rupiah
 	Lines                      []CloseLine
 	Denominations              []DenominationCount
+	Streams                    []StreamClose
 	Attempts, Version          int32
 	Note, Report               string
 	Created                    time.Time
@@ -110,7 +122,8 @@ type DayClose struct {
 	Mark                       int64
 }
 
-// CustodyHeld is a staff custody balance recorded at lock (AC-034).
+// CustodyHeld is a staff custody balance recorded at lock (AC-034). A zero
+// Amount is withheld: the reader still has to count that staff member's handover.
 type CustodyHeld struct {
 	Account, Staff value.ID
 	Amount         value.Rupiah
@@ -119,12 +132,15 @@ type CustodyHeld struct {
 // Difference is counted minus expected: negative is a shortage.
 func (d DayClose) Difference() value.Rupiah { return d.Counted - d.Expected }
 
-// CheckLock refuses a lock that needs a note it lacks (FR-024).
+// CheckLock refuses a lock that needs a note it lacks (FR-024). A caller who
+// has not recounted is blind to the difference, so a note is required for them
+// whatever it is: the refusal never reveals that the difference is zero.
 func (d DayClose) CheckLock(note string) error {
 	if d.Status != "counted" {
 		return ErrDayClosed
 	}
-	if d.Difference() != 0 && len([]rune(note)) < 10 {
+	differs := d.Difference() != 0 || slices.ContainsFunc(d.Streams, func(s StreamClose) bool { return s.Difference() != 0 })
+	if (d.Blind || differs) && len([]rune(note)) < 10 {
 		return ErrNoteRequired
 	}
 	return nil
@@ -135,6 +151,8 @@ type BusinessDay struct {
 	Today, Posting value.Date
 	TodayLocked    bool
 	OldestUnlocked *value.Date
+	// Streams are the kinds of money besides savings the safe has held.
+	Streams []string
 }
 
 // DefaultSchoolWeek is Monday to Saturday, the default of finance.school_week.

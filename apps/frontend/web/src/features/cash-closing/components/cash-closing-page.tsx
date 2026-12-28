@@ -2,6 +2,8 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
+import { Notice } from "@cendekia/ui/components/notice";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Progress } from "@cendekia/ui/components/progress";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { ReviewList, Wizard } from "@cendekia/ui/components/wizard";
@@ -11,8 +13,6 @@ import { toast } from "sonner";
 import { KpiStrip } from "~/components/common/kpi-strip";
 import { Money } from "~/components/dashboard/money";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
-import { Notice } from "~/components/feedback/notice";
-import { Block, Page, PageHeader } from "~/components/page/page";
 
 import { useCashClosing } from "../hooks/use-cash-closing";
 import {
@@ -35,12 +35,14 @@ export interface CashClosingPageProps {
   canCount?: boolean;
   canLock?: boolean;
   canDemoWrite?: boolean;
+  readHandovers?: boolean;
 }
 
 export function CashClosingPage({
   canCount = false,
   canLock = false,
   canDemoWrite = false,
+  readHandovers = false,
 }: CashClosingPageProps = {}) {
   const { unit, query } = useCashClosing();
   const isDemo = import.meta.env.VITE_API_MOCK === "true";
@@ -48,7 +50,15 @@ export function CashClosingPage({
   const allowLock = canLock || (isDemo && canDemoWrite);
 
   if (!isDemo && unit)
-    return <LiveClosing key={unit} unit={unit} canCount={canCount} canLock={canLock} />;
+    return (
+      <LiveClosing
+        readHandovers={readHandovers}
+        key={unit}
+        unit={unit}
+        canCount={canCount}
+        canLock={canLock}
+      />
+    );
   if (!query.data) {
     return <CashClosingState title={m.nav_day_close()} query={query} />;
   }
@@ -57,6 +67,7 @@ export function CashClosingPage({
     <CashClosingWorkspace
       key={unit ?? "default"}
       snapshot={query.data}
+      readHandovers={readHandovers}
       canCount={allowCount}
       canLock={allowLock}
     />
@@ -74,12 +85,13 @@ function closingSteps() {
 }
 
 interface WorkspaceProps {
+  readHandovers: boolean;
   snapshot: CashClosingSnapshot;
   canCount: boolean;
   canLock: boolean;
 }
 
-function CashClosingWorkspace({ snapshot, canCount, canLock }: WorkspaceProps) {
+function CashClosingWorkspace({ snapshot, canCount, canLock, readHandovers }: WorkspaceProps) {
   const [step, setStep] = useState(0);
   const [counts, setCounts] = useState(() => initialCounts(snapshot.denominations));
   const [countSaved, setCountSaved] = useState(snapshot.locked);
@@ -152,7 +164,7 @@ function CashClosingWorkspace({ snapshot, canCount, canLock }: WorkspaceProps) {
       </Block>
 
       <Block>
-        <Card sheetClassName="p-5">
+        <Card pad>
           <Wizard
             steps={steps}
             current={step}
@@ -162,7 +174,9 @@ function CashClosingWorkspace({ snapshot, canCount, canLock }: WorkspaceProps) {
             onFinish={handleLock}
           >
             {step === 0 && <DesksStep desks={snapshot.desks} />}
-            {step === 1 && <EnvelopesStep envelopes={snapshot.envelopes} />}
+            {step === 1 && (
+              <EnvelopesStep readHandovers={readHandovers} envelopes={snapshot.envelopes} />
+            )}
             {step === 2 && (
               <ClosingCountStep
                 denominations={snapshot.denominations}

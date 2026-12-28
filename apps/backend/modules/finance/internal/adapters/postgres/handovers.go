@@ -27,11 +27,14 @@ const handoverRead = handoverSelect + `, CASE WHEN h.status='disputed' AND h.hol
  (SELECT jsonb_agg(jsonb_build_object('ID',l.id,'Receipt',r.receipt_number,'Amount',l.amount) ORDER BY r.receipt_number)
  FROM handover_line hl JOIN effective_deposit_line l ON l.id=hl.deposit_line_id
  JOIN deposit_line r ON r.id=l.id
- WHERE hl.handover_id=h.id AND l.status='pending') END FROM handover h WHERE `
+ WHERE hl.handover_id=h.id AND l.status='pending') END,
+ CASE WHEN h.status='disputed' THEN ARRAY(
+ SELECT DISTINCT l.class_name FROM handover_line hl JOIN deposit_line l ON l.id=hl.deposit_line_id
+ WHERE hl.handover_id=h.id AND l.class_name<>'' ORDER BY l.class_name) END FROM handover h WHERE `
 
 func scanHandover(row pgx.Row) (domain.Handover, error) {
 	var h domain.Handover
-	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.DifferenceID, &h.Counts, &h.CorrectionLines)
+	err := row.Scan(&h.ID, &h.Cash, &h.Holder, &h.Creator, &h.On, &h.State, &h.Expected, &h.Created, &h.Closed, &h.Version, &h.Corrections, &h.DifferenceID, &h.Counts, &h.CorrectionLines, &h.ClassNames)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, domain.ErrCashMissing
 	}
@@ -56,6 +59,7 @@ func (s CashStore) Handovers(ctx context.Context, a domain.CashActor, q applicat
 				if err != nil {
 					return err
 				}
+				h.RecountWindowClosed = value.Today(s.Repo.clock).After(h.On)
 				out = append(out, h)
 			}
 			return rows.Err()
@@ -85,7 +89,7 @@ func (s CashStore) ChangeHandover(ctx context.Context, a domain.CashActor, c dom
 		if c.Action == "create" {
 			return x.submit(ctx, c)
 		}
-		h, err := scanHandover(x.QueryRow(ctx, handoverSelect+", NULL::jsonb FROM handover h WHERE h.id=$1 FOR UPDATE OF h", c.ID))
+		h, err := scanHandover(x.QueryRow(ctx, handoverSelect+", NULL::jsonb,NULL::text[] FROM handover h WHERE h.id=$1 FOR UPDATE OF h", c.ID))
 		if err != nil {
 			return h, err
 		}
@@ -95,6 +99,7 @@ func (s CashStore) ChangeHandover(ctx context.Context, a domain.CashActor, c dom
 		if err = h.Check(a, c, x.day); err != nil {
 			return h, err
 		}
+		h.RecountWindowClosed = x.day.After(h.On)
 		from := h.State
 		var old value.Rupiah
 		if c.Action == "correct" {
@@ -139,9 +144,6 @@ func (x *cashTx) submit(ctx context.Context, c domain.HandoverCommand) (domain.H
 	if h.Holder != x.actor.Staff && !x.actor.Treasurer {
 		return h, domain.ErrForbidden
 	}
-	if h.Expected <= 0 {
-		return h, domain.ErrNothing
-	}
 	tag, err := x.Exec(ctx, `INSERT INTO handover(id,custody_account_id,holder_staff_id,business_date,expected_amount,created_by,created_at,note)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`, h.ID, h.Cash, h.Holder, h.On, h.Expected, h.Creator, h.Created, c.Note)
 	if err != nil {
@@ -150,13 +152,17 @@ func (x *cashTx) submit(ctx context.Context, c domain.HandoverCommand) (domain.H
 	if tag.RowsAffected() != 1 {
 		return h, domain.ErrAlreadyOpen
 	}
-	_, err = x.Exec(ctx, `INSERT INTO handover_line(handover_id,deposit_line_id)
- SELECT $1,l.id FROM deposit_line l JOIN deposit d ON (d.unit_id,d.id)=(l.unit_id,l.deposit_id)
+	lines, err := x.Exec(ctx, `INSERT INTO handover_line(handover_id,deposit_line_id)
+ SELECT $1,l.id FROM effective_deposit_line l JOIN deposit d ON (d.unit_id,d.id)=(l.unit_id,l.deposit_id)
  WHERE d.recorded_by=$2 AND l.status='pending' AND NOT EXISTS
  (SELECT FROM handover_line hl JOIN handover h ON (h.unit_id,h.id)=(hl.unit_id,hl.handover_id)
  WHERE hl.deposit_line_id=l.id AND h.status<>'cancelled')`, h.ID, h.Holder)
 	if err != nil {
 		return h, fmt.Errorf("attach pending lines: %w", err)
+	}
+	// Without cash there is still something to hand over: slips whose money already went to a guardian.
+	if h.Expected <= 0 && lines.RowsAffected() == 0 {
+		return h, domain.ErrNothing
 	}
 	if err = x.record(ctx, "handover", "create", h.ID, "", h.State, h.Version); err != nil {
 		return h, err
@@ -173,7 +179,7 @@ func (x *cashTx) finish(ctx context.Context, h domain.Handover, c domain.Handove
 			return err
 		}
 	} else if h.State == "disputed" && c.Action == "count" {
-		err = x.store.Repo.publish(ctx, x.Tx, domain.HandoverDisputed, domain.HandoverDisputedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, HolderStaffID: h.Holder, CountedBy: x.actor.Staff, ExpectedAmount: h.Expected, CountedAmount: c.Amount})
+		err = x.store.Repo.publish(ctx, x.Tx, domain.HandoverDisputed, domain.HandoverDisputedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, HolderStaffID: h.Holder, CountedBy: x.actor.Staff})
 		if err != nil {
 			return err
 		}
@@ -186,22 +192,34 @@ func (x *cashTx) finish(ctx context.Context, h domain.Handover, c domain.Handove
 }
 
 func (x *cashTx) closeHandover(ctx context.Context, h domain.Handover, note string) (value.ID, error) {
+	if err := x.lockCreditAccounts(ctx, h.ID); err != nil {
+		return value.ID{}, err
+	}
 	safe, err := x.book.EnsureAccount(ctx, x.Tx, ledger.AccountSpec{Kind: ledger.KindCustodyCash, Holder: ledger.HolderSafe})
 	if err != nil {
 		return value.ID{}, err
 	}
 	counted := h.Counts[len(h.Counts)-1].Amount
 	var journal value.ID
+	var memo string
 	if h.DifferenceID != nil {
-		h.On = x.day // Post both the resolution and credits on the current open day.
+		h.On = x.day // A separate resolution uses the open day, unlike a late count.
 		journal, err = x.resolve(ctx, h, safe, note)
 	} else {
-		journal, err = x.transfer(ctx, ledger.SourceHandover, h.ID, h.Cash, safe, counted, h.On)
+		locked, ok, lockErr := x.book.LockedThrough(ctx, x.Tx)
+		if lockErr != nil {
+			return journal, lockErr
+		}
+		if ok && !h.On.After(locked) {
+			memo = "handover business date " + h.On.String()
+			h.On = x.day
+		}
+		journal, err = x.transferWithMemo(ctx, ledger.SourceHandover, h.ID, h.Cash, safe, counted, h.On, memo)
 	}
 	if err != nil {
 		return journal, err
 	}
-	if err = x.credit(ctx, h); err != nil {
+	if err = x.credit(ctx, h, memo); err != nil {
 		return journal, err
 	}
 	return journal, x.store.Repo.publish(ctx, x.Tx, domain.HandoverClosed, domain.HandoverClosedV1{SchemaVersion: 1, UnitID: x.unit, HandoverID: h.ID, HolderStaffID: h.Holder, Status: h.State, ExpectedAmount: h.Expected, CountedAmount: counted})

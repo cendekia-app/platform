@@ -66,6 +66,11 @@ audit log.
 - FR-005: When an operator changes a year's or semester's dates, the system shall apply FR-002 and refuse a change
   that leaves a placement outside its semester with `enrolments-outside-dates`.
 
+### School calendar (roster)
+
+- FR-074: When an operator or principal writes a school event with a title, a kind (`activity`, `exam` or `meeting`), a first and last day and an optional note, the system shall put it on the unit's calendar, and shall let them change or remove it; if the last day is before the first or the event is longer than a year, then it shall refuse with `validation-failed`. The audit trail keeps kind, days and removal, never the title or note, which may name a person.
+- FR-075: When a member of the unit opens the calendar, the system shall show one month with the events, the days off and school days of the attendance policy, and the first and last day of each semester. It shall not store a second copy of days off or semester dates.
+
 ### Grade levels and class groups (roster)
 
 - FR-006: When an operator seeds grade levels for a unit that has none, the system shall create one per default grade
@@ -153,6 +158,7 @@ audit log.
 - FR-045: When a user reads a guardian, the system shall return links only to students of the request's unit.
 
 - FR-072: When an operator verifies a guardian’s legal authority for a child through the existing link edit, the system shall append an authority version for that child’s unit link with authority basis, restricted evidence reference, verifier, check time and validity dates. The system shall refuse an evidence reference outside the current unit, a future check time, or an end date on or before the start. When the operator revokes or replaces authority or ends the link, the system shall stop relying on the previous version at once. Authority is unverified by default, including on imported and transferred links. A primary contact, a relationship label and a valid PIN provide no proof of authority.
+- FR-073: When the operator has seen the original document, the system shall accept its kind (`birth_certificate`, `family_card` or `court_order`) and the day it was seen in place of an evidence reference, and register the evidence in the same transaction. The system shall refuse a day in the future, and shall refuse `legal_guardianship` without a `court_order`. It shall store no copy, number or other detail of the document. Authorised operators see the kind, the check time and the last day on the link, and can list the guardians whose authority over an active student is missing, expired or revoked.
 
 ### Guardian PIN (people)
 
@@ -251,6 +257,10 @@ Base path `/api/v1/roster`.
 | `listSemesters`           | `GET /semesters`                                    | `roster.school_year.read`            | —        | 200     | —                                                                                                                                     | FR-001         |
 | `getCurrentSemester`      | `GET /semesters/current`                            | `roster.school_year.read`            | —        | 200     | `no-current-semester`                                                                                                                 | FR-004         |
 | `updateSemester`          | `PATCH /semesters/{semesterId}`                     | `roster.school_year.update`          | If-Match | 200     | `semester-dates-invalid`, `enrolments-outside-dates`                                                                                  | FR-005         |
+| `listSchoolEvents`        | `GET /school-events`                                | `roster.school_event.read`           | —        | 200     | —                                                                                                                                     | FR-075         |
+| `createSchoolEvent`       | `POST /school-events`                               | `roster.school_event.create`         | key      | 201     | —                                                                                                                                     | FR-074         |
+| `updateSchoolEvent`       | `PUT /school-events/{schoolEventId}`                | `roster.school_event.update`         | If-Match | 200     | —                                                                                                                                     | FR-074         |
+| `removeSchoolEvent`       | `POST /school-events/{schoolEventId}/remove`        | `roster.school_event.remove`         | If-Match | 200     | —                                                                                                                                     | FR-074         |
 | `listGradeLevels`         | `GET /grade-levels`                                 | `roster.grade_level.read`            | —        | 200     | —                                                                                                                                     | FR-007         |
 | `seedGradeLevels`         | `POST /grade-levels/seed`                           | `roster.grade_level.create`          | key      | 201     | `grade-levels-exist`                                                                                                                  | FR-006         |
 | `createGradeLevel`        | `POST /grade-levels`                                | `roster.grade_level.create`          | key      | 201     | `grade-level-name-taken`                                                                                                              | FR-007         |
@@ -318,7 +328,7 @@ Base path `/api/v1/people`.
 
 Orders (all end with `id`): students, guardians, staff `nameKey`; status history `effectiveOn` desc, `createdAt`
 desc; incoming transfers `createdAt` desc; student guardians `isPrimary` desc, `startedAt`. Filters:
-`listStudents?q&status` (default `active`); `listIncomingTransfers?status` (default `pending`); `listGuardians?q`;
+`listStudents?q&status` (default `active`); `listIncomingTransfers?status` (default `pending`); `listGuardians?q&authority` (`unverified` needs `people.guardian_link.update`);
 `listStudentGuardians?includeEnded`; `listStaff?q&position&includeEnded`. `matchGuardians` and `matchStaff` are
 POST so identifiers stay out of URLs; both are rate-limited (`rate-limited`, NFR-003). Reads of a non-active
 student keep working.
@@ -785,11 +795,14 @@ components:
     GuardianAuthority:
       type: object
       additionalProperties: false
-      required: [basis, evidenceRef, validFrom]
+      required: [basis, validFrom]
+      description: Either evidenceRef, or document with seenOn (FR-073).
       properties:
         basis: { type: string, enum: [parental_authority, legal_guardianship] }
         evidenceRef:
           { type: string, format: uuid, description: Restricted reference to unit-held evidence. }
+        document: { type: string, enum: [birth_certificate, family_card, court_order] }
+        seenOn: { $ref: "#/components/schemas/Date" }
         validFrom: { $ref: "#/components/schemas/Date" }
         validUntil: { $ref: "#/components/schemas/Date", description: Exclusive end date. }
     UpdateGuardianLinkRequest:
@@ -1325,6 +1338,8 @@ Register a source for each of `student`, `guardian` and `staff`. Apply current s
 
 #### Release v0.5.0, for 0028
 
+Superseded by the rewritten [0028](0028-year-rollover.md), whose Contract section is what is built.
+
 **Rollover cohort, staff and graduations.** `RolloverCohort(ctx context.Context, tx pgx.Tx, from, through value.Date, ids []StudentID) ([]RolloverStatus, error)`
 returns the active population at `through` union requested IDs with source placements, including scoped
 status history revisions and effective dates. IDs from any other unit fail closed. Pagination of the full
@@ -1367,6 +1382,12 @@ CREATE TABLE semester (id uuid PRIMARY KEY, unit_id uuid NOT NULL DEFAULT tenanc
   school_year_id uuid NOT NULL REFERENCES school_year (id), number smallint NOT NULL CHECK (number IN (1, 2)),
   starts_on date NOT NULL, ends_on date NOT NULL CHECK (ends_on >= starts_on), version int NOT NULL DEFAULT 1, ...,
   UNIQUE (school_year_id, number));
+
+CREATE TABLE school_event (id uuid PRIMARY KEY, unit_id ...,
+  title text NOT NULL CHECK (length(title) BETWEEN 1 AND 120),
+  kind text NOT NULL CHECK (kind IN ('activity','exam','meeting')),
+  starts_on date NOT NULL, ends_on date NOT NULL CHECK (ends_on >= starts_on),
+  note text NOT NULL DEFAULT '' CHECK (length(note) <= 300), removed_at timestamptz, version ...);
 
 CREATE TABLE grade_level (id uuid PRIMARY KEY, unit_id ...,
   code text NOT NULL CHECK (code ~ '^[a-z0-9_]{1,20}$'), name text NOT NULL CHECK (length(name) BETWEEN 1 AND 50),
@@ -1531,6 +1552,12 @@ Identifier verification writes are separate from candidate intake. Only the owne
 polymorphic candidate subject exists and is writable through the unit’s active pupil record, guardian link or staff
 assignment. Allocate the next revision under a lock on that subject and namespace. Do not cache or match pending
 values. After disposal, keep their typed provenance and immutable verification history without the encrypted value.
+
+Under [D10](../plans/decisions.md#d10), the nightly reconcile job clears candidate ciphertext and key version
+90 days (2,160 hours) after the first newer revision of the same unit, subject kind, subject and namespace.
+Require an issuer decision on the old revision. Keep unchecked revisions pending, even after replacement.
+Never clear the latest revision or change the verified identifier. Record the first purge time and preserve
+the candidate, recorder and issuer checks on every retry. See [backup expiry](../runbooks/purge-identifiers.md).
 
 ```sql
 CREATE TABLE people.identifier_candidate (
@@ -2063,6 +2090,16 @@ Given a pupil with pending NISN and NIK, when the operator records an issuer con
 Covers: FR-072
 Given a primary guardian with a valid PIN, when privacy queries legal authority for that child, then no verified version exists until the operator records evidence. After the authority expires or is revoked, the same lookup returns no verified version.
 
+### AC-067: The office verifies a guardian from the original document
+
+Covers: FR-073
+Given a mother linked to a student and not yet verified, when the operator records that they saw the family card today, then the link shows verified with the document and the check time, and she leaves the list of guardians to check. When the operator records a guardianship from a birth certificate, or a day in the future, then the system refuses with `validation-failed` and keeps no evidence. When the authority is revoked, then she returns to the list.
+
+### AC-068: One calendar for the whole school
+
+Covers: FR-074, FR-075
+Given an operator who writes an exam week from 30 November to 4 December, when a teacher opens December, then the exam week is there beside the days off and the end of the semester, and the teacher can change nothing. When the principal removes it, then it is gone for everyone and the audit trail tells who removed it without its title.
+
 ## Stories
 
 | Story    | Title                                                         | Delivers                                      | Depends on        | Size |
@@ -2122,6 +2159,10 @@ Given a primary guardian with a valid PIN, when privacy queries legal authority 
 - [NON-BLOCKING] Release v0.5.0, for 0028. The rollover cohort, staff and graduations, roster mutation fence contracts are built with spec 0028.
 
 ## Changes
+
+- 24 December 2026: added FR-074, FR-075 and AC-068. The menu listed a calendar that nothing filled. Events live here; days off stay in the attendance policy and semesters in the school year. No repeated events, invitations or reminders yet. Built under Fariz's delegation; awaiting Fariz's review.
+
+- 24 December 2026: added FR-073 and AC-067. FR-072 needed an evidence reference that nothing in the product could register, so no school could verify a guardian and every PIN approval would have been refused. The operator now records which original they saw. Built under Fariz's delegation; awaiting his review, with the question which documents a school may accept for a guardian who is not a parent.
 
 - 2026-12-05: first draft from 0002/R5, R7, R8, R9, R12, 0001/R9, R16 and ROADMAP EP-06.
 

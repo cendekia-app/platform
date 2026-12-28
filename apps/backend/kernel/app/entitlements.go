@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -45,7 +44,11 @@ func entitled(api huma.API, g EntitlementGuard, key string, unit bool, log *slog
 		}
 		var err error
 		if unit {
-			err = g.Check(ctx.Context(), key, ctx.Method() != http.MethodGet && ctx.Method() != http.MethodHead)
+			// Creating a delivery copy is a read for a lapsed entitlement. The route still requires a writable unit and export permission.
+			op := ctx.Operation()
+			export := op.OperationID == "createReportExport" && op.Metadata["permission"] == "finance.report.export"
+			export = export || (op.OperationID == "createExport" && op.Metadata["permission"] == "importer.export.create" && key == "core")
+			err = g.Check(tenancy.UnitOnly(ctx.Context()), key, !export && writesData(ctx.Method(), op))
 		} else {
 			var narrowed tenancy.Scope
 			narrowed, err = filterUnits(ctx.Context(), g, key)

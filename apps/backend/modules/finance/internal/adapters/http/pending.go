@@ -55,23 +55,63 @@ func (h *Savings) record(ctx context.Context, response huma.Context, d domain.Su
 	if r.Replayed {
 		response.SetHeader("Idempotent-Replayed", "true")
 	}
+	return depositBody(r), nil
+}
+
+func depositBody(r domain.RecordedDeposit) CollectiveDeposit {
 	out := CollectiveDeposit{ID: r.ID, RecordedBy: &r.Staff, ClassGroupID: &r.Class, PostedOn: &r.On, Channel: &r.Channel, Lines: make([]DepositLineRecord, len(r.Lines))}
 	if r.Note != "" {
 		out.Note = &r.Note
 	}
 	for i, l := range r.Lines {
-		out.Lines[i] = DepositLineRecord{AccountID: l.AccountID, DepositLineID: l.ID, JournalID: l.Journal, ReceiptID: l.Receipt, ReceiptNumber: l.Number, Amount: l.Amount, Status: "pending"}
+		if l.Status == "" {
+			l.Status = "pending"
+		}
+		out.Lines[i] = DepositLineRecord{AccountID: l.AccountID, DepositLineID: l.ID, JournalID: l.Journal, ReceiptID: l.Receipt, ReceiptNumber: l.Number, Amount: l.Amount, Status: l.Status}
 		out.Count++
 		out.Total += int64(l.Amount)
 	}
-	return out, nil
+	return out
 }
 
 func depositProblem(err error) error {
+	if unsafeAmount(err) {
+		return cashError(422, "amount-out-of-range", "Nilai rupiah melebihi batas")
+	}
+	return depositFailure(err)
+}
+
+// lineFailure names the refused line of a submission, or returns nil if the error is not about one line.
+func lineFailure(err error) *app.ProblemDetails {
+	var mismatch domain.ClassMismatch
+	var over domain.LineOverLimit
+	var kind, title, location string
+	switch {
+	case errors.Is(err, access.ErrNotFound):
+		// An account outside the caller's roster is "not found", whatever else is wrong with its line.
+		return nil
+	case errors.As(err, &mismatch):
+		kind, title = "student-not-in-class", "Ada murid yang bukan anggota kelas ini"
+		location = fmt.Sprintf("body.lines[%d].accountId", mismatch.Index)
+	case errors.As(err, &over):
+		kind, title = "validation-failed", "Nominal melebihi batas setoran sekolah"
+		location = fmt.Sprintf("body.lines[%d].amount", over.Index)
+	default:
+		return nil
+	}
+	return &app.ProblemDetails{
+		Status: 422, Type: "https://cendekia.app/problems/" + kind, Title: title,
+		Errors: []app.ProblemDetail{{Location: location, Message: title}},
+	}
+}
+
+func depositFailure(err error) error {
 	problem := func(status int, kind, title string) *app.ProblemDetails {
 		return &app.ProblemDetails{Status: status, Type: "https://cendekia.app/problems/" + kind, Title: title}
 	}
-	var mismatch domain.ClassMismatch
+	if p := lineFailure(err); p != nil {
+		return p
+	}
 	switch {
 	case errors.Is(err, domain.ErrNotCleared):
 		return cashProblem(err)
@@ -83,10 +123,6 @@ func depositProblem(err error) error {
 		return problem(409, "card-blocked", "Kartu diblokir. Saldo tetap aman.")
 	case errors.Is(err, access.ErrNotFound):
 		return problem(404, "not-found", "Kelas tidak ditemukan")
-	case errors.As(err, &mismatch):
-		p := problem(422, "student-not-in-class", "Ada murid yang bukan anggota kelas ini")
-		p.Errors = []app.ProblemDetail{{Location: fmt.Sprintf("body.lines[%d].accountId", mismatch.Index), Message: p.Title}}
-		return p
 	case errors.Is(err, domain.ErrUnavailable):
 		return problem(501, "not-implemented", "Fitur ini belum tersedia")
 	case errors.Is(err, domain.ErrForbidden):

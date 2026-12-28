@@ -267,7 +267,7 @@ func (ConsoleTopUpRequestPage) SchemaDescription() string {
 
 // CreateTopUpRequest asks for a top-up of an amount (FR-013).
 type CreateTopUpRequest struct {
-	Amount int64 `json:"amount" minimum:"10000" maximum:"50000000" doc:"Rupiah, Rp10.000 to Rp50.000.000."`
+	Amount int64 `json:"amount" minimum:"10000" maximum:"50000000" doc:"Rupiah, Rp 10.000 to Rp 50.000.000."`
 }
 
 func (CreateTopUpRequest) SchemaDescription() string { return "The amount the school will transfer." }

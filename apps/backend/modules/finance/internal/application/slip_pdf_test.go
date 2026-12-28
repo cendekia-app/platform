@@ -13,8 +13,8 @@ import (
 func slipTexts(n, copies int) []application.SlipText {
 	out := make([]application.SlipText, n)
 	for i := range out {
-		out[i] = application.SlipText{Number: fmt.Sprintf("TAB-2027-%06d", i+1), Student: fmt.Sprintf("Murid %d", i+1), Amount: "Rp5.000",
-			Day: "11 Januari 2027", Channel: "Kolektif", Staff: "Ibu Sari", Balance: "Rp260.000", Copy: i < copies}
+		out[i] = application.SlipText{Number: fmt.Sprintf("TAB-2027-%06d", i+1), Student: fmt.Sprintf("Murid %d", i+1), Amount: "Rp 5.000",
+			Day: "11 Januari 2027", Channel: "Kolektif", Staff: "Ibu Sari", Balance: "Rp 260.000", Copy: i < copies}
 	}
 	return out
 }
@@ -34,7 +34,7 @@ func TestSlipsLayout(t *testing.T) {
 	if bytes.Contains(doc, []byte("SALINAN")) {
 		t.Fatal("an original is marked SALINAN")
 	}
-	for _, want := range []string{"TAB-2027-000030", "Murid 30", "Rp260.000", "Ibu Sari", "11 Januari 2027", "Kolektif"} {
+	for _, want := range []string{"TAB-2027-000030", "Murid 30", "Rp 260.000", "Ibu Sari", "11 Januari 2027", "Kolektif"} {
 		if !bytes.Contains(doc, []byte(want)) {
 			t.Fatalf("slip lacks %q", want)
 		}

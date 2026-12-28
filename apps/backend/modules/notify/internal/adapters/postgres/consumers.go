@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -22,6 +24,7 @@ import (
 
 type Consumers struct {
 	Store    *Store
+	Peers    org.RelayDirectory
 	Accounts auth.Service
 	Org      org.Service
 	Log      *slog.Logger
@@ -33,8 +36,10 @@ type route struct {
 }
 
 var routes = map[string]route{
+	access.OperatorExpiryRefused:           {template: a.WorkStatus},
 	"finance.handover_submitted":           {a.VerificationPending, "finance.handover.count", "holders", "", ""},
 	"finance.withdrawal_requested":         {a.ApprovalRequested, "finance.withdrawal.approve", "holders", "Penarikan", ""},
+	"finance.payout_requested":             {a.ApprovalRequested, "finance.payout_batch.approve", "holders", "Pembagian tabungan", ""},
 	"finance.deposit_correction_requested": {a.ApprovalRequested, "finance.correction.approve", "holders", "Koreksi setoran", ""},
 	"finance.purpose_proposed":             {a.ApprovalRequested, "finance.purpose.approve", "holders", "Keperluan", ""},
 	"finance.deduction_requested":          {a.ApprovalRequested, "finance.deduction.approve", "holders", "Potongan", ""},
@@ -49,6 +54,7 @@ var routes = map[string]route{
 	"finance.withdrawal_paid":              {a.FinanceStatus, "finance.withdrawal.read", "requester", "Penarikan dibayar", "/savings/withdrawals"},
 	"finance.purpose_payment_paid":         {a.FinanceStatus, "finance.purpose_payment.read", "requester", "Pembayaran selesai", "/savings/purpose-payments"},
 	"finance.weekly_report_ready":          {a.WeeklyReportReady, "finance.weekly_report.read", "principal", "", "/bookkeeping/weekly"},
+	"finance.fees_overdue":                 {a.WorkStatus, "finance.fee_aging.read", "holder", "tagihan melewati jatuh tempo", "/billing/receivables"},
 	"access.membership_changed":            {a.WorkStatus, "notify.notification.read", "requester", "Hak akses berubah", "/my-account/profile"},
 	"roster.homeroom_assigned":             {a.WorkStatus, "roster.class_group.read", "assigned", "Penugasan wali kelas berubah", "/tasks"},
 	"people.guardian_pin_locked":           {a.WorkStatus, "people.guardian.reset_pin", "operator", "PIN wali terkunci", "/people-data/guardians"},
@@ -68,6 +74,7 @@ type refs struct {
 	Assigned  value.ID `json:"staffId"`
 	Class     value.ID `json:"classGroupId"`
 	Delivery  value.ID `json:"delivery_id"`
+	Bills     int32    `json:"invoice_count"`
 }
 
 func (c Consumers) Subscribe(bus event.Bus) error {
@@ -102,13 +109,16 @@ func (c Consumers) Handle(ctx context.Context, e event.Event) error {
 		}
 		scope.Foundation = unit.FoundationID
 		ctx = tenancy.With(ctx, scope)
+		if e.Name == access.OperatorExpiryRefused {
+			return c.refusal(ctx, tx, e, scope)
+		}
 		var staff value.ID
 		for _, id := range []value.ID{r.Maker, r.Proposer, r.Account, r.Requester} {
 			if id == (value.ID{}) {
 				continue
 			}
 			r.Maker = id
-			account, lookupErr := c.Accounts.Account(ctx, id)
+			account, lookupErr := c.makerAccount(ctx, e.Name, id)
 			if errors.Is(lookupErr, auth.ErrNotFound) {
 				// Approval recipients are staff IDs. An unknown account cannot safely be excluded.
 				if routes[e.Name].excludesMaker() {
@@ -119,6 +129,7 @@ func (c Consumers) Handle(ctx context.Context, e event.Event) error {
 			if lookupErr != nil {
 				return lookupErr
 			}
+			r.Maker = account.ID
 			if account.StaffID != nil {
 				staff = *account.StaffID
 			}
@@ -131,6 +142,18 @@ func (c Consumers) Handle(ctx context.Context, e event.Event) error {
 		}
 		return c.route(ctx, tx, e, r, staff, unit.Name)
 	})
+}
+
+// Finance stores the requesting staff member. Access checks use the sign-in account.
+func (c Consumers) makerAccount(ctx context.Context, name string, id value.ID) (auth.AccountInfo, error) {
+	if !strings.HasPrefix(name, "finance.") {
+		return c.Accounts.Account(ctx, id)
+	}
+	account, err := c.Accounts.AccountOfStaff(ctx, id)
+	if err == nil && (account.StaffID == nil || *account.StaffID != id) {
+		return auth.AccountInfo{}, auth.ErrNotFound
+	}
+	return account, err
 }
 
 func (c Consumers) route(ctx context.Context, tx pgx.Tx, e event.Event, r refs, staff value.ID, unit string) error {
@@ -169,6 +192,9 @@ func (c Consumers) route(ctx context.Context, tx pgx.Tx, e event.Event, r refs, 
 		return a.ErrInvalidMessage
 	case a.FinanceStatus, a.WorkStatus:
 		p["statusLabel"] = rule.label
+		if r.Bills > 0 {
+			p["statusLabel"] = strconv.Itoa(int(r.Bills)) + " " + rule.label
+		}
 		p["link"] = rule.path
 	}
 	for group := range slices.Chunk(recipients, 50) {
@@ -219,4 +245,73 @@ func (c Consumers) noRecipient(ctx context.Context, tx pgx.Tx, e event.Event) er
 	c.Log.WarnContext(ctx, "notify-no-recipient", "unit", e.UnitID, "template", routes[e.Name].template)
 	_, err := tx.Exec(ctx, "UPDATE inbox SET outcome='no_recipient' WHERE event_id=$1 AND handler='notify.route'", e.ID)
 	return queryError("route", err)
+}
+
+// Keep sibling notices in their own inboxes. A staff member with several
+// assignments gets the source unit first, then the first sibling in ID order.
+func (c Consumers) refusal(ctx context.Context, tx pgx.Tx, e event.Event, scope tenancy.Scope) error {
+	params, err := refusalParams(e)
+	if err != nil {
+		return err
+	}
+	if scope.Foundation == (value.ID{}) || c.Peers == nil {
+		return errors.New("notify: missing foundation directory")
+	}
+	peers, err := c.Peers.FoundationPeers(ctx)
+	if err != nil {
+		return err
+	}
+	seen := map[value.ID]bool{}
+	for _, unit := range append([]value.ID{e.UnitID}, peers...) {
+		scope.Unit = unit
+		scoped := tenancy.With(ctx, scope)
+		var ids []value.ID
+		if unit == e.UnitID {
+			ids, err = c.Store.Access.HoldersOf(scoped, "access.membership.create", access.Target{})
+		} else {
+			ids, err = c.Store.Access.MembersWithRole(scoped, "operator")
+		}
+		if err != nil {
+			return err
+		}
+		to := uniqueRecipients(ids, seen)
+		if err := db.ScopeTx(scoped, tx); err != nil {
+			return err
+		}
+		for group := range slices.Chunk(to, 50) {
+			if err := c.Store.Enqueue(scoped, tx, a.Message{Template: a.WorkStatus, To: group, Params: params, SourceKey: e.ID.String()}); err != nil {
+				return err
+			}
+		}
+	}
+	if err := db.ScopeTx(ctx, tx); err != nil {
+		return err
+	}
+	if len(seen) == 0 {
+		return c.noRecipient(ctx, tx, e)
+	}
+	return nil
+}
+
+func uniqueRecipients(ids []value.ID, seen map[value.ID]bool) []a.Recipient {
+	var to []a.Recipient
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			to = append(to, a.Recipient{StaffID: id})
+		}
+	}
+	return to
+}
+
+func refusalParams(e event.Event) (map[string]string, error) {
+	var p access.OperatorExpiryRefusedV1
+	if err := json.Unmarshal(e.Payload, &p); err != nil || p.UnitID != e.UnitID || p.AccountID == (value.ID{}) || p.EndsOn.IsZero() {
+		return nil, errors.New("notify: invalid operator expiry refusal")
+	}
+	return map[string]string{
+		"unitName":    e.UnitID.String(),
+		"statusLabel": fmt.Sprintf("Akses operator terakhir %s tetap aktif setelah %s", p.AccountID, p.EndsOn),
+		"link":        "/tasks",
+	}, nil
 }

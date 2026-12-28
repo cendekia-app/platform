@@ -21,10 +21,15 @@ const (
 	// AllowUnlinked marks an operation a signed-in Clerk user may call before
 	// their Cendekia account exists (spec 0003 FR-014).
 	AllowUnlinked = "allowUnlinked"
+	// BodyRead identifies a unit read whose sensitive filter belongs in a POST body.
+	BodyRead = "bodyRead"
 )
 
+// ChildScope registers an operation for guardians: it takes X-Child-ID and sees that child only.
+const ChildScope = "child"
+
 // flagExtensions names the OpenAPI extension that documents each flag.
-var flagExtensions = []struct{ name, ext string }{{Public, "x-public"}, {AllowUnlinked, "x-allow-unlinked"}}
+var flagExtensions = []struct{ name, ext string }{{Public, "x-public"}, {AllowUnlinked, "x-allow-unlinked"}, {BodyRead, "x-body-read"}}
 
 // documentFlags adds the extension of every flag an operation sets, so an
 // operation registered with huma directly is documented as Handle documents it.
@@ -46,11 +51,37 @@ func hasFlag(op *huma.Operation, name string) bool {
 	return v
 }
 
+// writesData defaults to a write unless a protected unit lookup explicitly
+// declares both a read permission and a body-only filter.
+func writesData(method string, op *huma.Operation) bool {
+	if method == http.MethodGet || method == http.MethodHead {
+		return false
+	}
+	if method != http.MethodPost || op == nil || !hasFlag(op, BodyRead) {
+		return true
+	}
+	permission, _ := op.Metadata["permission"].(string)
+	return op.Extensions["x-scope"] != "unit" || hasFlag(op, Public) || !strings.HasSuffix(permission, ".read")
+}
+
 // Contracts shares the module prefix and document across both route groups.
 // Allow is absent on the running server. Contract tests supply a scoped fake.
 type Contracts struct {
 	Global, Unit huma.API
-	Allow        func(huma.Context, string) bool
+	// Child holds the operations of guardians, each about one child (ADR 0021).
+	Child huma.API
+	Allow func(huma.Context, string) bool
+}
+
+func (c Contracts) group(scope string) huma.API {
+	switch scope {
+	case "unit":
+		return c.Unit
+	case ChildScope:
+		return c.Child
+	default:
+		return c.Global
+	}
 }
 
 // Stub documents the final success type but never reads or writes data.
@@ -67,12 +98,12 @@ func Handle[I, O any](c Contracts, scope, permission string, op huma.Operation, 
 	if scope == "foundation" && (op.Method != http.MethodGet || hasFlag(&op, Public)) {
 		panic(op.OperationID + ": a foundation operation must be a protected GET")
 	}
-	api := c.Global
-	if scope == "unit" {
-		api = c.Unit
+	api := c.group(scope)
+	if api == nil { // a test that serves only the staff side of a module
+		return
 	}
 	public := hasFlag(&op, Public)
-	if public && scope == "unit" {
+	if public && api != c.Global {
 		panic(op.OperationID + ": a public operation cannot act on a unit")
 	}
 	if len(op.Tags) == 0 {
@@ -103,12 +134,8 @@ func Handle[I, O any](c Contracts, scope, permission string, op huma.Operation, 
 	huma.Register(api, op, handler)
 }
 
-// Console clients distinguish a permission refusal from a failed readiness check.
+// Distinguish a permission refusal from a missing membership or failed readiness check.
 func writeForbidden(api huma.API, ctx huma.Context) {
 	const title = "Anda tidak punya akses"
-	if ctx.Operation().Extensions["x-scope"] == "console" {
-		_ = huma.WriteErr(api, ctx, http.StatusForbidden, title, &ProblemDetails{Type: "https://cendekia.app/problems/forbidden", Status: http.StatusForbidden, Title: title})
-		return
-	}
-	_ = huma.WriteErr(api, ctx, http.StatusForbidden, title)
+	_ = huma.WriteErr(api, ctx, http.StatusForbidden, title, &ProblemDetails{Type: "https://cendekia.app/problems/forbidden", Status: http.StatusForbidden, Title: title})
 }

@@ -36,10 +36,47 @@ export class ApiError extends Error {
     readonly type?: string,
     /** Field problems of a validation refusal: `location` is a path such as `body.lines[2].accountId`. */
     readonly errors: readonly { location?: string; message?: string }[] = [],
+    readonly candidateIds: readonly string[] = [],
+    readonly lockedUntil?: string,
+    readonly attemptsLeft?: number,
   ) {
     super(detail ?? title);
     this.name = "ApiError";
   }
+}
+
+function duplicateIds(p: { type?: string; candidateIds?: unknown }): string[] {
+  return p.type === "https://cendekia.app/problems/possible-duplicate" &&
+    Array.isArray(p.candidateIds) &&
+    p.candidateIds.length <= 5 &&
+    p.candidateIds.every(
+      (id: unknown) =>
+        typeof id === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id),
+    )
+    ? p.candidateIds
+    : [];
+}
+
+function toApiError(status: number, body: unknown): ApiError {
+  const p = (body ?? {}) as {
+    title?: string;
+    detail?: string;
+    type?: string;
+    errors?: { location?: string; message?: string }[];
+    candidateIds?: unknown;
+    lockedUntil?: unknown;
+    attemptsLeft?: unknown;
+  };
+  return new ApiError(
+    status,
+    p.title ?? "Terjadi kesalahan",
+    p.detail,
+    p.type,
+    Array.isArray(p.errors) ? p.errors : [],
+    duplicateIds(p),
+    pinLockDeadline(status, p),
+    typeof p.attemptsLeft === "number" ? p.attemptsLeft : undefined,
+  );
 }
 
 export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
@@ -55,24 +92,21 @@ export async function apiFetch<T>(url: string, init: RequestInit = {}): Promise<
   let body: unknown;
   if (res.status !== 204) {
     body =
-      res.ok && mediaType === "application/pdf"
+      res.ok &&
+      (mediaType === "application/pdf" ||
+        mediaType === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
         ? await res.blob()
         : await res.json().catch(() => undefined);
   }
-  if (!res.ok) {
-    const p = (body ?? {}) as {
-      title?: string;
-      detail?: string;
-      type?: string;
-      errors?: { location?: string; message?: string }[];
-    };
-    throw new ApiError(
-      res.status,
-      p.title ?? "Terjadi kesalahan",
-      p.detail,
-      p.type,
-      Array.isArray(p.errors) ? p.errors : [],
-    );
-  }
+  if (!res.ok) throw toApiError(res.status, body);
   return { data: body, status: res.status, headers: res.headers } as T;
+}
+
+function pinLockDeadline(status: number, p: { type?: string; lockedUntil?: unknown }) {
+  return status === 429 &&
+    p.type === "https://cendekia.app/problems/pin-locked" &&
+    typeof p.lockedUntil === "string" &&
+    Number.isFinite(Date.parse(p.lockedUntil))
+    ? p.lockedUntil
+    : undefined;
 }

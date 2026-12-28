@@ -1,7 +1,7 @@
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
-import { ClockIcon } from "@heroicons/react/16/solid";
+import { ClockIcon } from "@phosphor-icons/react";
 
 import { Money } from "~/components/dashboard/money";
 
@@ -30,7 +30,7 @@ export function HandoverCard({
   ) : row.status === "mismatch" ? (
     <Badge tone="warning">{m.handover_difference()}</Badge>
   ) : row.status === "matched" ? (
-    <Badge className="h-auto max-w-full py-1 whitespace-normal" tone="success">
+    <Badge wrap tone="success">
       {m.handover_match()}
     </Badge>
   ) : list ? (

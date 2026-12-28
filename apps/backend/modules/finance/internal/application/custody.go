@@ -5,6 +5,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 type CustodyFilter struct {
@@ -21,8 +22,9 @@ type CustodyStore interface {
 }
 
 type Custody struct {
-	Roles AccountRoles
-	Store CustodyStore
+	People people.Service
+	Roles  AccountRoles
+	Store  CustodyStore
 }
 
 func (s Custody) Accounts(ctx context.Context, q CustodyFilter) ([]domain.CustodyAccount, error) {
@@ -33,7 +35,16 @@ func (s Custody) Accounts(ctx context.Context, q CustodyFilter) ([]domain.Custod
 	if !a.Treasurer && !a.Principal && !a.Collector && !a.Board {
 		return nil, domain.ErrForbidden
 	}
-	return s.Store.Accounts(ctx, a, q)
+	rows, err := s.Store.Accounts(ctx, a, q)
+	if err != nil {
+		return nil, err
+	}
+	names := holderNames{people: s.People}
+	for i := range rows {
+		rows[i].HolderName = names.of(ctx, rows[i].Holder)
+		rows[i].CanPayWithdrawal = rows[i].PayableForWithdrawal(a)
+	}
+	return rows, nil
 }
 func (s Custody) CreateBank(ctx context.Context, c domain.BankCommand) (domain.CustodyAccount, bool, error) {
 	a, err := CashCaller(ctx, s.Roles, true)

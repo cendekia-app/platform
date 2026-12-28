@@ -2,15 +2,19 @@ import { apiRepositories, type Repositories } from "~/api/repositories";
 
 import { createDemoAccess } from "./access";
 import { createDemoAccount } from "./account";
+import { demoBilling } from "./billing";
 import { classSavingsOf } from "./class-savings";
 import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
-import { demoDeductions } from "./deductions";
-import { demoPurposes } from "./purposes";
+import { demoPeriods } from "./periods";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
+import { demoSavingsRequests } from "./savings-requests";
 import { scenario } from "./scenario";
-import { createDemoShell } from "./shell";
+import { demoSettings } from "./settings";
+import { createDemoShell, activeDemoPersona } from "./shell";
+import { createDemoStaffAccounts } from "./staff-accounts";
 import { createDemoStore, type DemoStore } from "./store";
 import { createDemoSupportAccess } from "./support-access";
+import { demoWithdrawals } from "./withdrawals";
 
 /**
  * The demo adapter of every repository port, reading and writing the demo store. Like the API, it reads the active
@@ -27,29 +31,44 @@ export function createDemoRepositories(
     const home = data.units.find((u) => u.modules.finance?.includes("savings")) ?? data.units[0]!;
     return requested ?? home.id;
   };
-  const desks = new Map<string, ReturnType<NonNullable<Repositories["savingsDesk"]>>>();
   return {
     access: createDemoAccess(),
+    withdrawals: demoWithdrawals(now),
+    settings: demoSettings(now, newId, () => "demo-" + activeDemoPersona()),
     supportAccess: createDemoSupportAccess(now, newId),
-    savingsDesk(unitId) {
-      const key = unit(unitId);
-      let desk = desks.get(key);
-      if (!desk) {
-        const purposes = demoPurposes();
-        desk = { purposes, deductions: demoDeductions(purposes) };
-        desks.set(key, desk);
-      }
-      return desk;
-    },
+    ...demoSavingsRequests(now),
     // The demo desk keeps its own state (useDesk); its live deposit port is never reached in mock mode.
+    ledger: { latest: async () => ({ status: "never_run" }) },
+    periods: demoPeriods(
+      (id) =>
+        Array.from(
+          new Set(
+            store
+              .read()
+              .classGroups.filter((g) => g.unitId === id)
+              .map((g) => g.gradeLevel.split(" ").at(-1)!),
+          ),
+        ),
+      newId,
+      (id, code) =>
+        store
+          .read()
+          .classGroups.some(
+            (g) => g.unitId === id && g.gradeLevel.toLowerCase().split(" ").at(-1) === code,
+          ),
+    ),
     tellerDeposits: apiRepositories.tellerDeposits,
+    identity: { ...apiRepositories.identity, ...createDemoStaffAccounts(now, newId) },
+    staff: apiRepositories.staff!,
     shell: createDemoShell(store),
+    billing: demoBilling(),
     account: createDemoAccount(now),
     classSavings: {
       snapshot: (unitId, className) => classSavingsOf(store.read(), unitId, className),
     },
     dashboards: {
-      getSchoolOverview: async (unitId) => schoolOverviewOf(store.read(), unit(unitId), now()),
+      getSchoolOverview: async (unitId, period) =>
+        schoolOverviewOf(store.read(), unit(unitId), now(), period),
       getFoundationOverview: async () => foundationOverviewOf(store.read(), now()),
     },
     savings: {

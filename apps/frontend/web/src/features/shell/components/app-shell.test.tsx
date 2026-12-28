@@ -45,6 +45,26 @@ function repositories(access: Access = depositor, over: Partial<Workspace> = {})
 const classDeposits = () => screen.findByRole("link", { name: m.nav_class_deposits() });
 
 describe("AppShell", () => {
+  it.each(["foundation_board", "principal", "superadmin"] as const)(
+    "matches the school approval shortcut to navigation for %s",
+    async (role) => {
+      renderApp(
+        `/?unit=${sd.id}`,
+        repositories({
+          roles: [role],
+          readOnly: role === "foundation_board",
+          permissions: [],
+        }),
+      );
+      const main = within(await screen.findByRole("main"));
+      await main.findByRole("heading", { name: /Sari/ });
+      const shortcuts = main.queryAllByRole("link", { name: m.nav_approvals() });
+      expect(shortcuts.map((link) => link.getAttribute("href"))).toEqual(
+        role === "foundation_board" ? [] : [`/approvals?unit=${sd.id}`],
+      );
+    },
+  );
+
   it("opens Beranda on its dashboard, and a system picked in the rail on its first page", async () => {
     const { router } = renderApp("/", repositories());
     const rail = await screen.findByRole("navigation", { name: m.shell_systems() });
@@ -109,22 +129,22 @@ describe("AppShell", () => {
   });
 
   it("lists every page the person may open, and one not built yet opens a page that says so", async () => {
-    const withBilling: Access = {
+    const withBooks: Access = {
       ...depositor,
       permissions: [
         ...depositor.permissions,
-        { key: "finance.fee_plan.read", relation: "all" },
-        { key: "finance.fee_invoice.read", relation: "all" },
+        { key: "finance.business_day.read", relation: "all" },
+        { key: "finance.foundation_report.read", relation: "all" },
       ],
     };
-    const { router } = renderApp("/billing/fees", repositories(withBilling));
-    fireEvent.click(await screen.findByRole("link", { name: m.nav_invoicing() }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/billing/invoices"));
+    const { router } = renderApp("/bookkeeping/ledger", repositories(withBooks));
+    fireEvent.click(await screen.findByRole("link", { name: m.nav_monthly_report() }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/bookkeeping/monthly"));
     expect(
-      await screen.findByRole("heading", { level: 1, name: m.nav_invoicing() }),
+      await screen.findByRole("heading", { level: 1, name: m.nav_monthly_report() }),
     ).toBeInTheDocument();
     expect(screen.getByText(m.shell_upcoming())).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: m.nav_invoicing() })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: m.nav_monthly_report() })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -204,10 +224,10 @@ describe("AppShell", () => {
     }
   });
 
-  it("shows the 403 forbidden screen on a page the person has no lens on", async () => {
+  it("shows the 404 screen on a page the person has no lens on", async () => {
     renderApp("/finance/savings", repositories({ ...depositor, permissions: [] }));
     expect(
-      await screen.findByRole("heading", { level: 1, name: m.status_forbidden_title() }),
+      await screen.findByRole("heading", { level: 1, name: m.not_found() }),
     ).toBeInTheDocument();
   });
 
@@ -240,7 +260,7 @@ describe("AppShell", () => {
     async (address) => {
       renderApp(address, repositories({ ...depositor, permissions: [] }));
       expect(
-        await screen.findByRole("heading", { level: 1, name: m.status_forbidden_title() }),
+        await screen.findByRole("heading", { level: 1, name: m.not_found() }),
       ).toBeInTheDocument();
       expect(screen.queryByLabelText(m.deposit_account())).not.toBeInTheDocument();
     },
@@ -486,5 +506,40 @@ describe("AppShell", () => {
       screen.getByRole("menuitem", { name: dark ? m.shell_theme_light() : m.shell_theme_dark() }),
     );
     expect(document.documentElement.classList.contains("dark")).toBe(!dark);
+  });
+});
+
+describe("account workspace memory", () => {
+  it.each([
+    ["alice", "/", "unit-sd", "unit-sd"],
+    ["bob", "/", "unit-sd", "overview"],
+    ["alice", "/?unit=unit-tk", "unit-sd", "unit-tk"],
+    ["alice", "/?unit=overview", "unit-sd", "overview"],
+    ["alice", "/", "revoked", "overview"],
+  ])("resolves %s at %s after %s", async (accountId, path, previous, expected) => {
+    localStorage.setItem("workspace:alice", previous);
+    const repo = repositories(depositor, { accountId });
+    const get = vi.spyOn(repo.shell, "getContext");
+    const { history } = renderApp(path, repo);
+    await waitFor(() =>
+      expect(get).toHaveBeenCalledWith(expected === "overview" ? null : expected),
+    );
+    await waitFor(() => expect(history.location.search).toBe("?unit=" + expected));
+    expect(localStorage.getItem("workspace:" + accountId)).toBe(expected);
+    localStorage.removeItem("workspace:alice");
+    localStorage.removeItem("workspace:bob");
+  });
+  it("keeps an explicit link usable when storage is blocked", async () => {
+    const blocked = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    try {
+      const repo = repositories(depositor, { accountId: "blocked" });
+      const get = vi.spyOn(repo.shell, "getContext");
+      renderApp("/?unit=unit-sd", repo);
+      await waitFor(() => expect(get).toHaveBeenCalledWith("unit-sd"));
+    } finally {
+      blocked.mockRestore();
+    }
   });
 });

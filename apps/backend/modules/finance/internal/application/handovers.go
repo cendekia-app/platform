@@ -2,8 +2,10 @@ package application
 
 import (
 	"context"
+	"errors"
 	"slices"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/access"
@@ -50,17 +52,27 @@ func CashCaller(ctx context.Context, roles AccountRoles, write bool) (domain.Cas
 		return domain.CashActor{Board: true}, nil
 	}
 	staff, err := roles.CurrentStaff(ctx)
+	if errors.Is(err, authz.ErrForbidden) {
+		return a, domain.ErrForbidden
+	}
 	if err != nil {
 		return a, err
 	}
 	if staff == (value.ID{}) {
 		return a, domain.ErrForbidden
 	}
-	a.Staff = staff
+	return cashRoles(ctx, roles, staff)
+}
+
+func cashRoles(ctx context.Context, roles AccountRoles, staff value.ID) (domain.CashActor, error) {
+	a := domain.CashActor{Staff: staff}
 	for role, flag := range map[string]*bool{"homeroom_teacher": &a.Collector, "teller": &a.Collector, "treasurer": &a.Treasurer, "principal": &a.Principal, "foundation_board": &a.Board} {
 		ids, err := roles.MembersWithRole(ctx, role)
 		if err != nil {
 			return a, err
+		}
+		if role == "teller" {
+			a.Teller = slices.Contains(ids, staff)
 		}
 		*flag = *flag || slices.Contains(ids, staff)
 	}
@@ -88,20 +100,12 @@ func (s Handovers) List(ctx context.Context, q CashFilter) ([]domain.Handover, d
 		return nil, a, domain.ErrForbidden
 	}
 	rows, err := s.Store.Handovers(ctx, a, q)
-	if err != nil || s.People == nil {
+	if err != nil {
 		return rows, a, err
 	}
-	// Resolve only staff on the authorized page, once per holder.
-	names := make(map[value.ID]string)
-	for i, row := range rows {
-		name, ok := names[row.Holder]
-		if !ok {
-			if staff, lookupErr := s.People.Staff(ctx, row.Holder, row.On); lookupErr == nil {
-				name = staff.FullName
-			}
-			names[row.Holder] = name
-		}
-		rows[i].HolderName = name
+	names := holderNames{people: s.People}
+	for i := range rows {
+		rows[i].HolderName = names.of(ctx, &rows[i].Holder)
 	}
 	return rows, a, nil
 }

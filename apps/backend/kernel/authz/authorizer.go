@@ -41,4 +41,16 @@ type Catalogue interface {
 	Declared(permission string) bool
 	// ConsoleOnly reports whether only console staff hold permission.
 	ConsoleOnly(permission string) bool
+	// ConsoleGrant reports whether console staff hold permission, alone or
+	// shared with unit roles.
+	ConsoleGrant(permission string) bool
 }
+
+type freshReadKey struct{}
+
+// FreshReads asks the authorizer and relation resolver to bypass warm answers for deferred work.
+func FreshReads(ctx context.Context) context.Context {
+	return context.WithValue(ctx, freshReadKey{}, true)
+}
+
+func NeedsFreshReads(ctx context.Context) bool { return ctx.Value(freshReadKey{}) == true }

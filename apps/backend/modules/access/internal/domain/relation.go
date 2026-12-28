@@ -34,32 +34,48 @@ func (r Relation) String() string {
 // access module resolves. A permission whose own cells differ by role lists
 // those roles in byRole.
 var relations = map[string]Relation{
-	"roster.class_group.read":         RelationClass,
-	"roster.enrolment.read":           RelationClass,
-	"people.student.read":             RelationClass,
-	"people.guardian.read":            RelationClass,
-	"importer.export.create":          RelationClass, // rows limited to what the role reads
-	"finance.account.read":            RelationClass,
-	"finance.passbook.read":           RelationClass,
-	"finance.deposit.create":          RelationClass,
-	"finance.receipt.read":            RelationClass,
-	"finance.custody.read":            RelationCustody,
-	"finance.handover.create":         RelationCustody,
-	"finance.handover.read":           RelationCustody,
-	"finance.handover.correct":        RelationCustody, // holder only
-	"finance.handover.cancel":         RelationCustody,
-	"finance.cash_difference.read":    RelationCustody,
-	"finance.shortage.settle":         RelationCustody,
-	"finance.deduction.read":          RelationClass,
-	"finance.withdrawal.read":         RelationClass,
-	"finance.correction.read":         RelationClass,
-	"finance.correction.create":       RelationClass,
-	"finance.report.read":             RelationClass,
-	"finance.deposit_suggestion.read": RelationClass,
+	"roster.class_group.read":             RelationClass,
+	"roster.enrolment.read":               RelationClass,
+	"people.student.read":                 RelationClass,
+	"people.guardian.read":                RelationClass,
+	"importer.export.create":              RelationClass, // rows limited to what the role reads
+	"finance.account.read":                RelationClass,
+	"finance.passbook.read":               RelationClass,
+	"finance.deposit.create":              RelationClass,
+	"finance.receipt.read":                RelationClass,
+	"finance.custody.read":                RelationCustody,
+	"finance.handover.create":             RelationCustody,
+	"finance.handover.read":               RelationCustody,
+	"finance.handover.correct":            RelationCustody, // holder only
+	"finance.handover.cancel":             RelationCustody,
+	"finance.cash_difference.read":        RelationCustody,
+	"finance.shortage.settle":             RelationCustody,
+	"finance.deduction.read":              RelationClass,
+	"finance.withdrawal.read":             RelationClass,
+	"finance.payout.read":                 RelationClass,
+	"finance.correction.read":             RelationClass,
+	"finance.correction.create":           RelationClass,
+	"finance.report.read":                 RelationClass,
+	"finance.report.export":               RelationClass,
+	"finance.deposit_suggestion.read":     RelationClass,
+	"communication.announcement.create":   RelationClass,
+	"communication.announcement.update":   RelationClass,
+	"communication.announcement.publish":  RelationClass,
+	"communication.announcement.withdraw": RelationClass,
+	"communication.thread.read":           RelationClass,
+	"communication.thread.create":         RelationClass,
+	"communication.message.read":          RelationClass,
+	"communication.message.create":        RelationClass,
+	"grading.report_card.read":            RelationClass,
+	"grading.report_card.update":          RelationClass,
+	"grading.report_card.submit":          RelationClass,
+	"grading.gradebook.return":            RelationClass,
 }
 
 var byRole = map[string]map[Role]Relation{
 	"finance.deposit.read": {Teller: RelationCustody, HomeroomTeacher: RelationClass},
+	// Whoever teaches a subject reads it: grading checks that against the teaching rows.
+	"grading.gradebook.read": {HomeroomTeacher: RelationClass},
 }
 
 // RelationOf returns the relation that limits r's cell for permission, or

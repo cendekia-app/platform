@@ -1,10 +1,9 @@
 import { EmptyState } from "@cendekia/ui/components/empty-state";
+import { ErrorState } from "@cendekia/ui/components/error-state";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 import { DocumentChartBarIcon } from "@heroicons/react/24/outline";
 import type { UseQueryResult } from "@tanstack/react-query";
-
-import { Block, Page, PageHeader } from "~/components/page/page";
-import { ErrorState } from "~/components/states/error-state";
 
 const EMPTY_ICON = <DocumentChartBarIcon />;
 

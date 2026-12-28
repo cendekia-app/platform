@@ -2,11 +2,24 @@
 export { AppShell } from "./components/app-shell";
 export { UpcomingPage } from "./components/upcoming-page";
 export { isListedPath } from "./model/page-label";
-export { shellApi } from "./hooks/shell-api";
+export { shellApi, authenticatedShell } from "./hooks/shell-api";
+export { peopleFinderApi } from "./hooks/people-finder-api";
 export { useAccountIdentity } from "./hooks/use-account-identity";
-export { useCanAct, usePageAccess } from "./hooks/use-can-act";
+export {
+  useBoardFoundation,
+  useScopeUnit,
+  useCanAct,
+  useCanDecide,
+  useCanWrite,
+  useIsOffered,
+  useIsReleased,
+  useLeadsClass,
+  usePageAccess,
+  useReadPermission,
+} from "./hooks/use-can-act";
 export { useHomeContext } from "./hooks/use-home-context";
 export { shellQueryKey } from "./hooks/use-shell";
+export type { PeopleFinder } from "./model/people-finder";
 export type { ShellRepository } from "./model/shell-repository";
 
 // The module catalogue and the rules that read it: what a unit may use and which lens a person has on each page.
@@ -29,6 +42,7 @@ export {
 } from "./model/navigation";
 export { ALL_CLASSES } from "./model/class-scope";
 export { useCustodyAccess } from "./hooks/use-custody-access";
+export { useGuardianAccess, useStudentAccounts } from "./hooks/use-guardian-access";
 
 export { DeliveryPage } from "./components/delivery-page";
 export { InboxPage } from "./components/notifications";

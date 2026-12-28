@@ -5,6 +5,6 @@ import type { DashboardRepository } from "../model/dashboard-repository";
  * until the dashboard endpoints are available.
  */
 export const dashboardsApi: DashboardRepository = {
-  getSchoolOverview: () => Promise.resolve(null),
+  getSchoolOverview: (_unitId, _period) => Promise.resolve(null),
   getFoundationOverview: () => Promise.resolve(null),
 };

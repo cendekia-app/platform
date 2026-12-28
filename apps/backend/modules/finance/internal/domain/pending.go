@@ -23,6 +23,13 @@ func (e ClassMismatch) Error() string {
 	return fmt.Sprintf("student outside class at line %d", e.Index+1)
 }
 
+// LineOverLimit identifies the first line above the unit's finance.deposit_line_max_amount.
+type LineOverLimit struct{ Index int }
+
+func (e LineOverLimit) Error() string {
+	return fmt.Sprintf("line %d is above the school's deposit limit", e.Index+1)
+}
+
 // Selection describes the scope of a form or submission.
 type Selection struct {
 	Class, Account value.ID
@@ -63,7 +70,7 @@ type Form struct {
 type RecordedLine struct {
 	DepositLine
 	ID, Journal, Receipt value.ID
-	Number               string
+	Number, Status       string
 }
 
 // RecordedDeposit contains only the data needed to replay the first response.

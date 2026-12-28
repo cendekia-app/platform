@@ -19,8 +19,7 @@ import { toneOf } from "~/components/dashboard/status-tone";
 import { Timeline } from "~/components/dashboard/timeline";
 import { Bento, type BentoItem } from "~/components/page/bento";
 
-import { usePeriod } from "../hooks/use-period";
-import type { BlockModule, SchoolOverview } from "../model/dashboard-repository";
+import type { BlockModule, SchoolAttendance, SchoolOverview } from "../model/dashboard-repository";
 import {
   attendanceHeat,
   formatPct,
@@ -39,10 +38,26 @@ import { SchoolStats } from "./school-stats";
 
 const percent = (v: number) => `${v}%`;
 
-function AttendanceTrend({ overview, className }: { overview: SchoolOverview; className: string }) {
-  const period = usePeriod();
+function AttendanceTrend({
+  attendance,
+  className,
+}: {
+  attendance: SchoolAttendance;
+  className: string;
+}) {
+  const { period, daily, trendChange } = attendance;
+  if (daily === null)
+    return (
+      <ChartCard
+        className={className}
+        icon={PresentationChartLineIcon}
+        title={m.dashboard_attendance()}
+      >
+        <p className="text-sm text-muted-foreground">{m.dashboard_unavailable()}</p>
+      </ChartCard>
+    );
   const series = [
-    ...(period.compare
+    ...(trendChange !== null
       ? [{ key: "prior", name: m.dashboard_prior_period(), tone: "warm" as const }]
       : []),
     { key: "value", name: m.dashboard_this_period(), tone: "blue" as const },
@@ -51,12 +66,17 @@ function AttendanceTrend({ overview, className }: { overview: SchoolOverview; cl
     <ChartCard
       className={className}
       icon={PresentationChartLineIcon}
-      title={m.dashboard_attendance_over({ period: periodLabel(period).toLowerCase() })}
-      figure={formatPct(meanAttendance(overview))}
-      change={period.compare ? overview.attendance.change : null}
+      title={
+        period
+          ? m.dashboard_attendance_over({ period: periodLabel(period).toLowerCase() })
+          : m.dashboard_attendance()
+      }
+      figure={formatPct(meanAttendance(daily))}
+      change={trendChange}
+      changeUnit="percentage-points"
     >
       <AreaTrend
-        data={overview.attendance.daily}
+        data={daily}
         series={series}
         format={formatPct}
         yFormat={percent}
@@ -123,6 +143,7 @@ function moneyRows(o: SchoolOverview, isOn: IsOn): MeterRow[] {
 /** The school's results cards, each from its own module, as bento cards. */
 function resultCards(overview: SchoolOverview, isOn: IsOn): BentoItem[] {
   const money = moneyRows(overview, isOn);
+  const { attendance } = overview;
   const cards: (BentoItem | false)[] = [
     isOn(SCHOOL_BLOCKS.reportCards) && {
       key: "grades",
@@ -139,21 +160,27 @@ function resultCards(overview: SchoolOverview, isOn: IsOn): BentoItem[] {
         </ChartCard>
       ),
     },
-    isOn(SCHOOL_BLOCKS.attendance) && {
-      key: "attendance-heat",
-      size: "narrow",
-      render: (className) => (
-        <ChartCard
-          key="attendance-heat"
-          className={className}
-          icon={TableCellsIcon}
-          title={m.dashboard_attendance_by_rombel()}
-          word={m.dashboard_rombels({ count: formatNumber(rombelCount(overview)) })}
-        >
-          <Heatmap series={attendanceHeat(overview)} height={250} unit="%" />
-        </ChartCard>
-      ),
-    },
+    attendance !== null &&
+      isOn(SCHOOL_BLOCKS.attendance) && {
+        key: "attendance-heat",
+        size: "narrow",
+        render: (className) => (
+          <ChartCard
+            key="attendance-heat"
+            className={className}
+            icon={TableCellsIcon}
+            title={m.dashboard_attendance_by_rombel()}
+            word={m.dashboard_rombels({ count: formatNumber(rombelCount(attendance)) })}
+          >
+            <Heatmap
+              label={m.dashboard_attendance_by_rombel()}
+              series={attendanceHeat(attendance)}
+              height={250}
+              unit="%"
+            />
+          </ChartCard>
+        ),
+      },
     money.length > 0 && {
       key: "money",
       size: "narrow",
@@ -203,14 +230,16 @@ function Agenda({ overview, className }: { overview: SchoolOverview; className: 
  */
 export function PrincipalDashboard({ overview, isOn }: { overview: SchoolOverview; isOn: IsOn }) {
   const queue = overview.queue.filter((q) => isOn(q));
+  const { attendance } = overview;
   const cards: (BentoItem | false)[] = [
-    isOn(SCHOOL_BLOCKS.attendance) && {
-      key: "attendance",
-      size: "wide",
-      render: (className) => (
-        <AttendanceTrend key="attendance" overview={overview} className={className} />
-      ),
-    },
+    attendance !== null &&
+      isOn(SCHOOL_BLOCKS.attendance) && {
+        key: "attendance",
+        size: "wide",
+        render: (className) => (
+          <AttendanceTrend key="attendance" attendance={attendance} className={className} />
+        ),
+      },
     queue.length > 0 && {
       key: "queue",
       size: "narrow",

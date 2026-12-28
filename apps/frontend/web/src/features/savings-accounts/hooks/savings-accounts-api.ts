@@ -10,14 +10,17 @@ import type {
   LookupAccount,
   SavingsAccountsRepository,
 } from "../model/savings-accounts-repository";
+import { accountCommands } from "./account-commands";
 
 function toAccountRecord(account: SavingsAccount, classNames?: Map<string, string>): LookupAccount {
+  if (!Number.isSafeInteger(account.balance)) throw new Error("Invalid account balance");
   return {
+    detail: account,
     id: account.id,
     nis: account.studentId,
     name: account.studentName ?? account.studentId,
     classCode: (account.classGroupId && classNames?.get(account.classGroupId)) || "—",
-    balance: Number.isSafeInteger(account.balance) ? account.balance : 0,
+    balance: account.balance,
     spent: 0,
     last: account.openedOn ?? "—",
     status: account.status,
@@ -30,12 +33,9 @@ const PAGE = 200;
 /** A unit has a few thousand accounts at most; the cap stops a cursor that never ends. */
 const MAX_PAGES = 25;
 
-/**
- * Live repository wired to `listSavingsAccounts` and `getSavingsAccount` for balance reads.
- * History, freeze/reopen, and passbook endpoints are gated until their backend handlers ship.
- */
 export const liveSavingsAccountsApi: SavingsAccountsRepository = {
   mode: "live",
+  commands: accountCommands,
   updatedAt: "",
   list: () => null,
   async getAccount(accountId, unitId) {

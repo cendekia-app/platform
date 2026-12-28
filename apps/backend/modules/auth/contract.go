@@ -9,6 +9,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 )
 
@@ -24,6 +25,10 @@ const (
 	KindStaff   AccountKind = "staff"   // linked to a people staff record
 	KindBoard   AccountKind = "board"   // a foundation board member
 	KindConsole AccountKind = "console" // Cendekia staff
+	// KindGuardian is a guardian who is not staff; a staff account keeps its kind when a guardian is linked to it.
+	KindGuardian AccountKind = "guardian"
+	// KindStudent is a student who signs in as themself. Such an account is never anybody else's (0038 FR-004).
+	KindStudent AccountKind = "student"
 )
 
 // AccountStatus says whether an account may sign in.
@@ -59,6 +64,14 @@ type Service interface {
 	AccountOfStaff(ctx context.Context, staff value.ID) (AccountInfo, error)
 }
 
+// FamilyLinks lists the units where an active account is linked to a guardian or a student. Access decides with it who
+// sees which child; nothing else should read it.
+type FamilyLinks interface {
+	FamilyLinks(ctx context.Context, account AccountID) ([]access.FamilyLink, error)
+	// GuardiansLinked returns which of guardians are linked to an account in the scoped unit.
+	GuardiansLinked(ctx context.Context, guardians []value.ID) ([]value.ID, error)
+}
+
 // Subject returns the AccountID of the signed-in caller. It reports false
 // without a subject, and while the subject is not yet an AccountID (a Clerk
 // user ID before the subject change of spec 0003).
@@ -71,8 +84,15 @@ func Subject(ctx context.Context) (AccountID, bool) {
 	return id, err == nil
 }
 
+// JustVerified reports whether the caller proved who they are within the last ten minutes. A guarded operation
+// answers 403 step-up-required without it, and the app asks for the proof again.
+func JustVerified(ctx context.Context) bool { return application.JustVerified(ctx) }
+
 // IdentityProvider is implemented by the Clerk adapter in the composition root.
 type IdentityProvider = application.IdentityProvider
+
+// UnavailableIdentity fails closed when Clerk credentials are absent.
+type UnavailableIdentity = application.UnwiredIdentity
 
 // ClerkInvitation is the private result of issuing an invitation.
 type ClerkInvitation = application.ClerkInvitation

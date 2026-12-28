@@ -1,0 +1,6 @@
+# Operations that write without a sign-in on purpose. Each is named by its path, so every other write still needs one.
+# A family sends an admission form before it has an account (spec 0039).
+owasp-protection-global-unsafe:
+  - $.paths['/pages/{address}/submissions'].post
+owasp-protection-global-unsafe-strict:
+  - $.paths['/pages/{address}/submissions'].post

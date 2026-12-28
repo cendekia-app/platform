@@ -60,9 +60,10 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
             type: string
-          maxItems: 5
+          maxItems: 6
           minItems: 1
           type: array
           uniqueItems: true
@@ -183,12 +184,13 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
               - foundation_board
               - guardian
               - console_staff
             type: string
-          maxItems: 8
+          maxItems: 9
           minItems: 1
           type: array
           uniqueItems: true
@@ -256,12 +258,13 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
               - foundation_board
               - guardian
               - console_staff
             type: string
-          maxItems: 8
+          maxItems: 9
           type: array
           uniqueItems: true
         supportGrant:
@@ -281,6 +284,61 @@ components:
         - roles
         - readOnly
         - permissions
+      type: object
+    MyChild:
+      additionalProperties: false
+      description: A child the signed-in guardian may see now.
+      properties:
+        className:
+          description: Absent while the child is in no class today.
+          examples:
+            - 4A
+          maxLength: 60
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        fullName:
+          examples:
+            - Aisyah Rahmawati
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+        id:
+          description: Send it as X-Child-ID to read about this child.
+          format: uuid
+          maxLength: 36
+          type: string
+        self:
+          description: "The caller is this child: a student who signed in as themself."
+          type: boolean
+        unitId:
+          description: School the child attends.
+          format: uuid
+          maxLength: 36
+          type: string
+        unitName:
+          examples:
+            - SD Contoh Harapan
+          maxLength: 150
+          pattern: ^[^\x00-\x1f\x7f]*$
+          type: string
+      required:
+        - id
+        - fullName
+        - unitId
+        - unitName
+        - self
+      type: object
+    MyChildren:
+      additionalProperties: false
+      description: The children the signed-in guardian may see now.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/MyChild"
+          maxItems: 100
+          type: array
+      required:
+        - items
       type: object
     ProblemDetail:
       additionalProperties: false
@@ -353,12 +411,13 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
               - foundation_board
               - guardian
               - console_staff
             type: string
-          maxItems: 8
+          maxItems: 9
           type: array
         key:
           enum:
@@ -366,6 +425,7 @@ components:
             - treasurer
             - teller
             - homeroom_teacher
+            - teacher
             - principal
             - foundation_board
             - guardian
@@ -393,7 +453,7 @@ components:
       type: object
     RolePage:
       additionalProperties: false
-      description: Roles in display order (operator, principal, treasurer, teller, homeroom_teacher, foundation_board, guardian, console_staff), then key.
+      description: Roles in display order (operator, principal, treasurer, teller, homeroom_teacher, teacher, foundation_board, guardian, console_staff), then key.
       properties:
         items:
           items:
@@ -502,9 +562,10 @@ components:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
             type: string
-          maxItems: 5
+          maxItems: 6
           minItems: 1
           type: array
           uniqueItems: true
@@ -1014,6 +1075,7 @@ paths:
               - treasurer
               - teller
               - homeroom_teacher
+              - teacher
               - principal
               - foundation_board
               - guardian
@@ -1587,6 +1649,78 @@ paths:
         - access
       x-permission: access.membership.revoke
       x-scope: unit
+  /my-children:
+    get:
+      description: "Lists the children the caller may see now as a guardian: linked by the school, with verified authority and the guardian's consent. A student who signs in as themself gets only themself. Empty for everybody else, without a reason."
+      operationId: listMyChildren
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyChildren"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Anak saya
+      tags:
+        - access
+      x-permission: access.mobile_child.read
+      x-scope: global
   /roles:
     get:
       description: Lists the built-in roles in display order, each with its permissions, whether it requires a second factor and who may grant it.

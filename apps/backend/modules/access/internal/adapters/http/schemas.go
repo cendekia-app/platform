@@ -23,7 +23,7 @@ func (HeldPermission) SchemaDescription() string {
 // MyAccess is the caller's access in the current unit (FR-006).
 type MyAccess struct {
 	UnitID       value.ID         `json:"unitId" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69"`
-	Roles        []string         `json:"roles" maxItems:"8" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,principal,foundation_board,guardian,console_staff"`
+	Roles        []string         `json:"roles" maxItems:"9" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal,foundation_board,guardian,console_staff"`
 	ReadOnly     bool             `json:"readOnly" doc:"True when the membership may only read."`
 	SupportGrant *string          `json:"supportGrant,omitempty" enum:"read,write" nullable:"false" doc:"Present when the caller is console staff acting under a support grant."`
 	Permissions  []HeldPermission `json:"permissions" maxItems:"300"`
@@ -36,10 +36,10 @@ func (MyAccess) SchemaDescription() string {
 
 // Role is one built-in role and what it holds (FR-001).
 type Role struct {
-	Key         string           `json:"key" enum:"operator,treasurer,teller,homeroom_teacher,principal,foundation_board,guardian,console_staff" example:"treasurer"`
+	Key         string           `json:"key" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal,foundation_board,guardian,console_staff" example:"treasurer"`
 	ReadOnly    bool             `json:"readOnly" doc:"True when the role holds no write permission."`
 	MFARequired bool             `json:"mfaRequired" doc:"True when the role requires a second factor (BR-009)."`
-	GrantableBy []string         `json:"grantableBy" maxItems:"8" enum:"operator,treasurer,teller,homeroom_teacher,principal,foundation_board,guardian,console_staff"`
+	GrantableBy []string         `json:"grantableBy" maxItems:"9" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal,foundation_board,guardian,console_staff"`
 	Permissions []HeldPermission `json:"permissions" maxItems:"300"`
 }
 
@@ -56,7 +56,7 @@ type RolePage struct {
 
 // SchemaDescription describes RolePage in the OpenAPI document.
 func (RolePage) SchemaDescription() string {
-	return "Roles in display order (operator, principal, treasurer, teller, homeroom_teacher, foundation_board, guardian, console_staff), then key."
+	return "Roles in display order (operator, principal, treasurer, teller, homeroom_teacher, teacher, foundation_board, guardian, console_staff), then key."
 }
 
 // Membership is one account's access to the current unit.
@@ -76,7 +76,7 @@ func (MembershipPage) SchemaDescription() string {
 // CreateMembershipRequest grants roles to an existing staff account.
 type CreateMembershipRequest struct {
 	AccountID value.ID `json:"accountId" format:"uuid" maxLength:"36" example:"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a71"`
-	Roles     []string `json:"roles" minItems:"1" maxItems:"5" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,principal"`
+	Roles     []string `json:"roles" minItems:"1" maxItems:"6" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal"`
 }
 
 // SchemaDescription describes CreateMembershipRequest in the OpenAPI document.
@@ -86,7 +86,7 @@ func (CreateMembershipRequest) SchemaDescription() string {
 
 // UpdateMembershipRequest replaces a membership's roles.
 type UpdateMembershipRequest struct {
-	Roles []string `json:"roles" minItems:"1" maxItems:"5" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,principal"`
+	Roles []string `json:"roles" minItems:"1" maxItems:"6" uniqueItems:"true" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal"`
 }
 
 // SchemaDescription describes UpdateMembershipRequest in the OpenAPI document.

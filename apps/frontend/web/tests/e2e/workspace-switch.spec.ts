@@ -40,7 +40,9 @@ test("a supported Setoran Kelas address stays on that page when changing units",
   await expect(page).toHaveURL((url) => url.searchParams.has("unit"));
   const source = new URL(page.url()).searchParams.get("unit")!;
   await page.goto(`/finance/savings?unit=${source}&lens=kelola&class=keep-class#keep-anchor`);
-  const pageTitle = page.getByRole("main").getByRole("heading", { name: "Tabungan", level: 1 });
+  const pageTitle = page
+    .getByRole("main")
+    .getByRole("heading", { name: "Setoran Kelas", level: 1 });
   await expect(pageTitle).toBeVisible();
   await pick(/SD Bina Bangsa/, "SMP Bina Bangsa");
   await expect(page).toHaveURL(

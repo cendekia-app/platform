@@ -16,11 +16,20 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
 )
 
 // CashStore shares the transaction with the ledger, outbox and audit log.
 type CashStore struct {
+	People interface {
+		GuardianAuthority(context.Context, value.ID, value.ID, value.Date) (value.ID, value.Date, *value.Date, error)
+		VerifyGuardianPINFor(context.Context, value.ID, string, people.Purpose) error
+	}
+	Roster interface {
+		StudentsIn(context.Context, value.ID, value.Date) ([]value.ID, error)
+		ClassGroupOf(context.Context, value.ID, value.Date) (value.ID, error)
+	}
 	Settings  setting.Service
 	Clearance func(context.Context, pgx.Tx, value.Date) error
 	Repo      *SavingsRepository
@@ -187,10 +196,13 @@ func (x *cashTx) record(ctx context.Context, kind, action string, id value.ID, f
 }
 
 func (x *cashTx) transfer(ctx context.Context, source ledger.Source, ref, from, to value.ID, amount value.Rupiah, on value.Date) (value.ID, error) {
+	return x.transferWithMemo(ctx, source, ref, from, to, amount, on, "")
+}
+func (x *cashTx) transferWithMemo(ctx context.Context, source ledger.Source, ref, from, to value.ID, amount value.Rupiah, on value.Date, memo string) (value.ID, error) {
 	if amount == 0 {
 		return value.ID{}, nil
 	}
-	id, err := x.book.Post(ctx, x.Tx, ledger.Journal{Source: source, SourceRef: ref, RecordedBy: x.actor.Staff, On: on, Postings: []ledger.Posting{{Account: from, Amount: -amount}, {Account: to, Amount: amount}}})
+	id, err := x.book.Post(ctx, x.Tx, ledger.Journal{Source: source, Memo: memo, SourceRef: ref, RecordedBy: x.actor.Staff, On: on, Postings: []ledger.Posting{{Account: from, Amount: -amount}, {Account: to, Amount: amount}}})
 	var insufficient *ledger.InsufficientBalanceError
 	if errors.As(err, &insufficient) {
 		return id, domain.ErrCashShort

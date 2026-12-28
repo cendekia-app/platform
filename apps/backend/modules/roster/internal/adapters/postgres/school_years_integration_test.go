@@ -5,19 +5,17 @@ package postgres_test
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"os"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"go.uber.org/fx"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/app"
-	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/audit"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
@@ -29,13 +27,18 @@ var pg *testpg.Server
 
 func TestMain(m *testing.M) { os.Exit(testpg.Main(m, &pg)) }
 
+// noTrail accepts every entry. tests/integration checks what is recorded.
+type noTrail struct{ audit.Service }
+
+func (noTrail) Record(context.Context, pgx.Tx, audit.Entry) error { return nil }
+
 // setup migrates a fresh database as `api migrate` does and returns the use
 // cases on the application role, plus the owner's pool.
 func setup(t *testing.T) (*application.SchoolYears, *pgxpool.Pool) {
 	t.Helper()
 	pool, owner := migrate(t)
 	clock := value.FixedClock{T: time.Date(2027, 1, 11, 2, 0, 0, 0, time.UTC)}
-	return application.NewSchoolYears(postgres.NewSchoolYearStore(pool), clock), owner
+	return application.NewSchoolYears(postgres.NewSchoolYearStore(pool, noTrail{}), clock), owner
 }
 
 // migrate migrates a fresh database and returns a pool on the application
@@ -43,10 +46,7 @@ func setup(t *testing.T) (*application.SchoolYears, *pgxpool.Pool) {
 func migrate(t *testing.T) (*pgxpool.Pool, *pgxpool.Pool) {
 	t.Helper()
 	d := pg.NewDatabase(t)
-	cfg := config.Config{Env: config.Local, DatabaseURL: d.OwnerURL, DBMaxConns: 1}
-	if err := fx.New(app.Kernel(t.Context(), cfg, slog.New(slog.DiscardHandler)), roster.Module, app.Migrate).Err(); err != nil {
-		t.Fatal(err)
-	}
+	pg.Migrate(t, d.OwnerURL, roster.Module)
 	pc, err := pgxpool.ParseConfig(d.AppURL)
 	if err != nil {
 		t.Fatal(err)
@@ -289,5 +289,32 @@ func TestSchoolYearIsolation(t *testing.T) {
 	}
 	if got, err := uc.Get(scope(unitA, false), a.ID); err != nil || got.Status != domain.Planned {
 		t.Errorf("A reading its own year read-only: %+v, %v", got, err)
+	}
+}
+
+func TestConcurrentYearActivation(t *testing.T) {
+	t.Parallel()
+	uc, _ := setup(t)
+	ctx := scope(value.NewID(), true)
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for _, input := range []application.CreateSchoolYear{y2026(t, "activate-first"), y2027(t, "activate-second", "2027-07-01")} {
+		y, err := uc.Create(ctx, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() { <-start; _, err := uc.Activate(ctx, y.ID, y.Version); results <- err }()
+	}
+	close(start)
+	a, b := <-results, <-results
+	if a == nil {
+		a, b = b, a
+	}
+	if b != nil || !errors.Is(a, domain.ErrActiveYearExists) {
+		t.Fatalf("expected one active year, got %v and %v", a, b)
+	}
+	years, err := uc.List(ctx)
+	if err != nil || len(years) != 2 || (years[0].Status == domain.Active) == (years[1].Status == domain.Active) {
+		t.Fatalf("active year invariant: %v, %v", years, err)
 	}
 }

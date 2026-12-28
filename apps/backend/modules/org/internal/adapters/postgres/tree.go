@@ -1,5 +1,5 @@
 // Package postgres is org's PostgreSQL adapter: it runs console tree writes
-// inside db.InConsoleBatch.
+// inside db.InConsoleTx.
 package postgres
 
 import (
@@ -20,14 +20,18 @@ import (
 
 // ConsoleRepository is the PostgreSQL application.ConsoleRepository.
 type ConsoleRepository struct {
-	pool *pgxpool.Pool
+	// pool is the console login; see db.ConsolePool.Or.
+	pool  *pgxpool.Pool
+	Audit interface {
+		RecordStructure(context.Context, pgx.Tx, string, value.ID, map[string]string, map[string]string) error
+	}
 }
 
 var _ application.ConsoleRepository = (*ConsoleRepository)(nil)
 
-// NewConsoleRepository returns a ConsoleRepository backed by org's pool.
-func NewConsoleRepository(pool *pgxpool.Pool) *ConsoleRepository {
-	return &ConsoleRepository{pool: pool}
+// NewConsoleRepository returns a ConsoleRepository on the console login.
+func NewConsoleRepository(pool *pgxpool.Pool, console db.ConsolePool) *ConsoleRepository {
+	return &ConsoleRepository{pool: console.Or(pool)}
 }
 
 // retryOnNoRows re-runs the scoped batch with a fresh statement snapshot if a
@@ -46,10 +50,16 @@ func retryOnNoRows(fn func() error) error {
 func (r *ConsoleRepository) EnsureFoundation(ctx context.Context, f domain.Foundation) (domain.Foundation, bool, error) {
 	var row EnsureFoundationRow
 	err := retryOnNoRows(func() error {
-		return db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
-			b.Queue(ensureFoundation, f.ID, f.Name).QueryRow(func(r pgx.Row) error {
-				return r.Scan(&row.ID, &row.Name, &row.Created)
-			})
+		return db.InConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+			var err error
+			row, err = New(tx).EnsureFoundation(ctx, EnsureFoundationParams{ID: f.ID, Name: f.Name})
+			if err != nil || !row.Created {
+				return err
+			}
+			if r.Audit == nil {
+				return errors.New("structure auditor unavailable")
+			}
+			return r.Audit.RecordStructure(ctx, tx, "org.foundation.create", row.ID, nil, map[string]string{"name": row.Name})
 		})
 	})
 	if err != nil {
@@ -62,10 +72,16 @@ func (r *ConsoleRepository) EnsureFoundation(ctx context.Context, f domain.Found
 func (r *ConsoleRepository) EnsureInstitution(ctx context.Context, inst domain.Institution) (domain.Institution, bool, error) {
 	var row EnsureInstitutionRow
 	err := retryOnNoRows(func() error {
-		return db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
-			b.Queue(ensureInstitution, inst.ID, inst.FoundationID, inst.Name).QueryRow(func(r pgx.Row) error {
-				return r.Scan(&row.ID, &row.FoundationID, &row.Name, &row.Created)
-			})
+		return db.InConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+			var err error
+			row, err = New(tx).EnsureInstitution(ctx, EnsureInstitutionParams{ID: inst.ID, Name: inst.Name, FoundationID: inst.FoundationID})
+			if err != nil || !row.Created {
+				return err
+			}
+			if r.Audit == nil {
+				return errors.New("structure auditor unavailable")
+			}
+			return r.Audit.RecordStructure(ctx, tx, "org.institution.create", row.ID, nil, map[string]string{"name": row.Name, "foundationId": inst.FoundationID.String()})
 		})
 	})
 	if err != nil {
@@ -79,10 +95,16 @@ func (r *ConsoleRepository) EnsureUnit(ctx context.Context, u domain.Unit) (doma
 	var row EnsureUnitRow
 	npsn := pgtype.Text{String: u.NPSN, Valid: u.NPSN != ""}
 	err := retryOnNoRows(func() error {
-		return db.InConsoleBatch(ctx, r.pool, func(b *pgx.Batch) {
-			b.Queue(ensureUnit, u.ID, u.InstitutionID, u.Name, u.Level, npsn, pgtype.Text{String: u.Regency, Valid: u.Regency != ""}).QueryRow(func(r pgx.Row) error {
-				return r.Scan(&row.ID, &row.InstitutionID, &row.Name, &row.Level, &row.Npsn, &row.Created)
-			})
+		return db.InConsoleTx(ctx, r.pool, func(tx pgx.Tx) error {
+			var err error
+			row, err = New(tx).EnsureUnit(ctx, EnsureUnitParams{ID: u.ID, Name: u.Name, InstitutionID: u.InstitutionID, Level: u.Level, Npsn: npsn, Regency: pgtype.Text{String: u.Regency, Valid: u.Regency != ""}})
+			if err != nil || !row.Created {
+				return err
+			}
+			if r.Audit == nil {
+				return errors.New("structure auditor unavailable")
+			}
+			return r.Audit.RecordStructure(ctx, tx, "org.unit.create", row.ID, nil, map[string]string{"name": row.Name, "institutionId": u.InstitutionID.String(), "level": u.Level, "npsn": u.NPSN, "regency": u.Regency})
 		})
 	})
 	if err != nil {
@@ -119,6 +141,17 @@ func (*ConsoleRepository) CheckTarget(ctx context.Context, tx pgx.Tx, f value.ID
  WHERE u.id=$2 AND i.foundation_id=f.id)))`, f, u).Scan(&ok)
 	if err != nil {
 		return false, fmt.Errorf("check console target: %w", err)
+	}
+	return ok, nil
+}
+
+func (*ConsoleRepository) UnitExists(ctx context.Context, tx pgx.Tx, id value.ID) (bool, error) {
+	if !tenancy.IsConsole(ctx) {
+		return false, db.ErrNoConsole
+	}
+	var ok bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS(SELECT FROM org.unit WHERE id=$1)", id).Scan(&ok); err != nil {
+		return false, fmt.Errorf("check console unit: %w", err)
 	}
 	return ok, nil
 }
