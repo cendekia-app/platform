@@ -111,7 +111,6 @@
   "nav_e_diploma": "e-Ijazah",
   "nav_early_warnings": "Peringatan Dini",
   "nav_education_report": "Rapor Pendidikan",
-  "nav_employment_contracts": "Kontrak Kerja",
   "nav_exam_schedule": "Jadwal Ujian",
   "nav_exams": "Ujian",
   "nav_exits": "Purna Tugas",
@@ -190,7 +189,6 @@
   "nav_partnership": "Kerja Sama",
   "nav_partnerships": "Kemitraan",
   "nav_passbook": "Buku Tabungan",
-  "nav_pay_components": "Komponen Gaji",
   "nav_payments": "Pembayaran",
   "nav_payroll": "Penggajian",
   "nav_payroll_runs": "Proses Gaji",
@@ -306,5 +304,6 @@
   "nav_vocational_placements": "PKL",
   "nav_vocational_partners": "Mitra",
   "nav_vocational_tests": "Uji Kompetensi",
-  "nav_unit_transfers": "Transfer Lembaga"
+  "nav_unit_transfers": "Transfer Lembaga",
+  "nav_pay_setup": "Pengaturan Gaji"
 }

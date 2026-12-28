@@ -86,6 +86,8 @@ import { Route as FoundationOrgAuditRouteImport } from "./routes/foundation-org/
 import { Route as FoundationOrgInstitutionsRouteImport } from "./routes/foundation-org/institutions";
 import { Route as FoundationOrgPoliciesRouteImport } from "./routes/foundation-org/policies";
 import { Route as FoundationOrgProfileRouteImport } from "./routes/foundation-org/profile";
+import { Route as HrisEmployeesRouteImport } from "./routes/hris/employees";
+import { Route as HrisLeaveRouteImport } from "./routes/hris/leave";
 import { Route as InclusiveAccommodationsRouteImport } from "./routes/inclusive/accommodations";
 import { Route as InclusivePlansRouteImport } from "./routes/inclusive/plans";
 import { Route as InclusiveSupportTeachersRouteImport } from "./routes/inclusive/support-teachers";
@@ -109,6 +111,10 @@ import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
 import { Route as MyChildrenChildIdRouteImport } from "./routes/my-children_.$childId";
+import { Route as PayrollComponentsRouteImport } from "./routes/payroll/components";
+import { Route as PayrollPayslipsRouteImport } from "./routes/payroll/payslips";
+import { Route as PayrollRunsRouteImport } from "./routes/payroll/runs";
+import { Route as PayrollTaxRouteImport } from "./routes/payroll/tax";
 import { Route as PeopleDataCardsRouteImport } from "./routes/people-data/cards";
 import { Route as PeopleDataEnrolmentsRouteImport } from "./routes/people-data/enrolments";
 import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/guardians";
@@ -545,6 +551,16 @@ const FoundationOrgProfileRoute = FoundationOrgProfileRouteImport.update({
   path: "/foundation-org/profile",
   getParentRoute: () => rootRouteImport,
 } as any);
+const HrisEmployeesRoute = HrisEmployeesRouteImport.update({
+  id: "/hris/employees",
+  path: "/hris/employees",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const HrisLeaveRoute = HrisLeaveRouteImport.update({
+  id: "/hris/leave",
+  path: "/hris/leave",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const InclusiveAccommodationsRoute = InclusiveAccommodationsRouteImport.update({
   id: "/inclusive/accommodations",
   path: "/inclusive/accommodations",
@@ -660,6 +676,26 @@ const MyAccountSecurityRoute = MyAccountSecurityRouteImport.update({
 const MyChildrenChildIdRoute = MyChildrenChildIdRouteImport.update({
   id: "/my-children_/$childId",
   path: "/my-children/$childId",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PayrollComponentsRoute = PayrollComponentsRouteImport.update({
+  id: "/payroll/components",
+  path: "/payroll/components",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PayrollPayslipsRoute = PayrollPayslipsRouteImport.update({
+  id: "/payroll/payslips",
+  path: "/payroll/payslips",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PayrollRunsRoute = PayrollRunsRouteImport.update({
+  id: "/payroll/runs",
+  path: "/payroll/runs",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PayrollTaxRoute = PayrollTaxRouteImport.update({
+  id: "/payroll/tax",
+  path: "/payroll/tax",
   getParentRoute: () => rootRouteImport,
 } as any);
 const PeopleDataCardsRoute = PeopleDataCardsRouteImport.update({
@@ -953,6 +989,8 @@ export interface FileRoutesByFullPath {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/hris/employees": typeof HrisEmployeesRoute;
+  "/hris/leave": typeof HrisLeaveRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
   "/inclusive/plans": typeof InclusivePlansRoute;
   "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
@@ -976,6 +1014,10 @@ export interface FileRoutesByFullPath {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children/$childId": typeof MyChildrenChildIdRoute;
+  "/payroll/components": typeof PayrollComponentsRoute;
+  "/payroll/payslips": typeof PayrollPayslipsRoute;
+  "/payroll/runs": typeof PayrollRunsRoute;
+  "/payroll/tax": typeof PayrollTaxRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -1097,6 +1139,8 @@ export interface FileRoutesByTo {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/hris/employees": typeof HrisEmployeesRoute;
+  "/hris/leave": typeof HrisLeaveRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
   "/inclusive/plans": typeof InclusivePlansRoute;
   "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
@@ -1120,6 +1164,10 @@ export interface FileRoutesByTo {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children/$childId": typeof MyChildrenChildIdRoute;
+  "/payroll/components": typeof PayrollComponentsRoute;
+  "/payroll/payslips": typeof PayrollPayslipsRoute;
+  "/payroll/runs": typeof PayrollRunsRoute;
+  "/payroll/tax": typeof PayrollTaxRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -1242,6 +1290,8 @@ export interface FileRoutesById {
   "/foundation-org/institutions": typeof FoundationOrgInstitutionsRoute;
   "/foundation-org/policies": typeof FoundationOrgPoliciesRoute;
   "/foundation-org/profile": typeof FoundationOrgProfileRoute;
+  "/hris/employees": typeof HrisEmployeesRoute;
+  "/hris/leave": typeof HrisLeaveRoute;
   "/inclusive/accommodations": typeof InclusiveAccommodationsRoute;
   "/inclusive/plans": typeof InclusivePlansRoute;
   "/inclusive/support-teachers": typeof InclusiveSupportTeachersRoute;
@@ -1265,6 +1315,10 @@ export interface FileRoutesById {
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children_/$childId": typeof MyChildrenChildIdRoute;
+  "/payroll/components": typeof PayrollComponentsRoute;
+  "/payroll/payslips": typeof PayrollPayslipsRoute;
+  "/payroll/runs": typeof PayrollRunsRoute;
+  "/payroll/tax": typeof PayrollTaxRoute;
   "/people-data/cards": typeof PeopleDataCardsRoute;
   "/people-data/enrolments": typeof PeopleDataEnrolmentsRoute;
   "/people-data/guardians": typeof PeopleDataGuardiansRoute;
@@ -1388,6 +1442,8 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/hris/employees"
+    | "/hris/leave"
     | "/inclusive/accommodations"
     | "/inclusive/plans"
     | "/inclusive/support-teachers"
@@ -1411,6 +1467,10 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children/$childId"
+    | "/payroll/components"
+    | "/payroll/payslips"
+    | "/payroll/runs"
+    | "/payroll/tax"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1532,6 +1592,8 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/hris/employees"
+    | "/hris/leave"
     | "/inclusive/accommodations"
     | "/inclusive/plans"
     | "/inclusive/support-teachers"
@@ -1555,6 +1617,10 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children/$childId"
+    | "/payroll/components"
+    | "/payroll/payslips"
+    | "/payroll/runs"
+    | "/payroll/tax"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1676,6 +1742,8 @@ export interface FileRouteTypes {
     | "/foundation-org/institutions"
     | "/foundation-org/policies"
     | "/foundation-org/profile"
+    | "/hris/employees"
+    | "/hris/leave"
     | "/inclusive/accommodations"
     | "/inclusive/plans"
     | "/inclusive/support-teachers"
@@ -1699,6 +1767,10 @@ export interface FileRouteTypes {
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children_/$childId"
+    | "/payroll/components"
+    | "/payroll/payslips"
+    | "/payroll/runs"
+    | "/payroll/tax"
     | "/people-data/cards"
     | "/people-data/enrolments"
     | "/people-data/guardians"
@@ -1821,6 +1893,8 @@ export interface RootRouteChildren {
   FoundationOrgInstitutionsRoute: typeof FoundationOrgInstitutionsRoute;
   FoundationOrgPoliciesRoute: typeof FoundationOrgPoliciesRoute;
   FoundationOrgProfileRoute: typeof FoundationOrgProfileRoute;
+  HrisEmployeesRoute: typeof HrisEmployeesRoute;
+  HrisLeaveRoute: typeof HrisLeaveRoute;
   InclusiveAccommodationsRoute: typeof InclusiveAccommodationsRoute;
   InclusivePlansRoute: typeof InclusivePlansRoute;
   InclusiveSupportTeachersRoute: typeof InclusiveSupportTeachersRoute;
@@ -1844,6 +1918,10 @@ export interface RootRouteChildren {
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
   MyChildrenChildIdRoute: typeof MyChildrenChildIdRoute;
+  PayrollComponentsRoute: typeof PayrollComponentsRoute;
+  PayrollPayslipsRoute: typeof PayrollPayslipsRoute;
+  PayrollRunsRoute: typeof PayrollRunsRoute;
+  PayrollTaxRoute: typeof PayrollTaxRoute;
   PeopleDataCardsRoute: typeof PeopleDataCardsRoute;
   PeopleDataEnrolmentsRoute: typeof PeopleDataEnrolmentsRoute;
   PeopleDataGuardiansRoute: typeof PeopleDataGuardiansRoute;
@@ -2429,6 +2507,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof FoundationOrgProfileRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/hris/employees": {
+      id: "/hris/employees";
+      path: "/hris/employees";
+      fullPath: "/hris/employees";
+      preLoaderRoute: typeof HrisEmployeesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/hris/leave": {
+      id: "/hris/leave";
+      path: "/hris/leave";
+      fullPath: "/hris/leave";
+      preLoaderRoute: typeof HrisLeaveRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/inclusive/accommodations": {
       id: "/inclusive/accommodations";
       path: "/inclusive/accommodations";
@@ -2588,6 +2680,34 @@ declare module "@tanstack/react-router" {
       path: "/my-children/$childId";
       fullPath: "/my-children/$childId";
       preLoaderRoute: typeof MyChildrenChildIdRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/payroll/components": {
+      id: "/payroll/components";
+      path: "/payroll/components";
+      fullPath: "/payroll/components";
+      preLoaderRoute: typeof PayrollComponentsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/payroll/payslips": {
+      id: "/payroll/payslips";
+      path: "/payroll/payslips";
+      fullPath: "/payroll/payslips";
+      preLoaderRoute: typeof PayrollPayslipsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/payroll/runs": {
+      id: "/payroll/runs";
+      path: "/payroll/runs";
+      fullPath: "/payroll/runs";
+      preLoaderRoute: typeof PayrollRunsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/payroll/tax": {
+      id: "/payroll/tax";
+      path: "/payroll/tax";
+      fullPath: "/payroll/tax";
+      preLoaderRoute: typeof PayrollTaxRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/people-data/cards": {
@@ -2965,6 +3085,8 @@ const rootRouteChildren: RootRouteChildren = {
   FoundationOrgInstitutionsRoute: FoundationOrgInstitutionsRoute,
   FoundationOrgPoliciesRoute: FoundationOrgPoliciesRoute,
   FoundationOrgProfileRoute: FoundationOrgProfileRoute,
+  HrisEmployeesRoute: HrisEmployeesRoute,
+  HrisLeaveRoute: HrisLeaveRoute,
   InclusiveAccommodationsRoute: InclusiveAccommodationsRoute,
   InclusivePlansRoute: InclusivePlansRoute,
   InclusiveSupportTeachersRoute: InclusiveSupportTeachersRoute,
@@ -2988,6 +3110,10 @@ const rootRouteChildren: RootRouteChildren = {
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
   MyChildrenChildIdRoute: MyChildrenChildIdRoute,
+  PayrollComponentsRoute: PayrollComponentsRoute,
+  PayrollPayslipsRoute: PayrollPayslipsRoute,
+  PayrollRunsRoute: PayrollRunsRoute,
+  PayrollTaxRoute: PayrollTaxRoute,
   PeopleDataCardsRoute: PeopleDataCardsRoute,
   PeopleDataEnrolmentsRoute: PeopleDataEnrolmentsRoute,
   PeopleDataGuardiansRoute: PeopleDataGuardiansRoute,

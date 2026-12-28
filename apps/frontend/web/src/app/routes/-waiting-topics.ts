@@ -10,6 +10,8 @@ import { newConversations } from "~/features/conversations";
 import { feeTopics } from "~/features/fees";
 import { answersToCheck, findingsToAnswer, policiesToRead } from "~/features/governance";
 import { reportsToHandIn, reportsToPublish, returnedBooks } from "~/features/grading";
+import { leavesToDecide } from "~/features/hr";
+import { paysToApprove } from "~/features/payroll";
 import { incomingTransfers } from "~/features/people";
 import { openRequests } from "~/features/privacy";
 import { payoutsToDecide } from "~/features/savings-payout";
@@ -126,11 +128,33 @@ export function useGovernanceTopics(): WaitingTopic[] {
   ];
 }
 
+/** Pupils who wait for a decision about a seat. */
+function useSeats(): WaitingTopic[] {
+  const admission = "/admissions/waves";
+  return [
+    {
+      key: ["admission", "selection"],
+      shown: useCanDecide(admission, "admission.ranking.publish"),
+      label: m.nav_admissions,
+      waiting: m.waiting_selection,
+      to: admission,
+      load: toSelect,
+    },
+    {
+      key: ["admission", "enrol"],
+      shown: useCanDecide(admission, "admission.application.convert"),
+      label: m.nav_admissions,
+      waiting: m.waiting_enrol,
+      to: admission,
+      load: toEnrol,
+    },
+  ];
+}
+
 export function useSchoolTopics(): WaitingTopic[] {
   const attendance = "/attendance/students";
   const books = "/assessment/gradebook";
   const cards = "/assessment/report-cards";
-  const admission = "/admissions/waves";
   const privacy = "/integration/privacy";
   const offersAttendance = useIsOffered(attendance);
   const marksClass = useCanWrite(attendance, "attendance.register.create");
@@ -207,21 +231,22 @@ export function useSchoolTopics(): WaitingTopic[] {
       load: graduationsToIssue,
     },
     {
-      key: ["admission", "selection"],
-      shown: useCanDecide(admission, "admission.ranking.publish"),
-      label: m.nav_admissions,
-      waiting: m.waiting_selection,
-      to: admission,
-      load: toSelect,
+      key: ["hr", "leave"],
+      shown: useCanWrite("/hris/leave", "hr.leave.approve"),
+      label: m.nav_leave_days,
+      waiting: m.waiting_leave_days,
+      to: "/hris/leave",
+      load: leavesToDecide,
     },
     {
-      key: ["admission", "enrol"],
-      shown: useCanDecide(admission, "admission.application.convert"),
-      label: m.nav_admissions,
-      waiting: m.waiting_enrol,
-      to: admission,
-      load: toEnrol,
+      key: ["payroll", "runs"],
+      shown: useCanWrite("/payroll/runs", "payroll.run.approve"),
+      label: m.nav_payroll_runs,
+      waiting: m.waiting_pay_runs,
+      to: "/payroll/runs",
+      load: paysToApprove,
     },
+    ...useSeats(),
     {
       key: ["transfers", "incoming"],
       shown: useCanAct("/data-quality/transfers", "people.transfer.accept"),
