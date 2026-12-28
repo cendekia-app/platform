@@ -209,8 +209,11 @@ SET search_path = pg_catalog, pg_temp AS $$
       AND s.id IN (SELECT admission.erasable_submissions());
 $$;
 -- +goose StatementEnd
+-- The new owner needs CREATE on the schema unless the migrating role is a superuser (it is not on Neon).
+GRANT CREATE ON SCHEMA admission TO cendekia_admission_erase;
 ALTER FUNCTION erasable_submissions() OWNER TO cendekia_admission_erase;
 ALTER FUNCTION erase_submissions(uuid[]) OWNER TO cendekia_admission_erase;
+REVOKE CREATE ON SCHEMA admission FROM cendekia_admission_erase;
 REVOKE ALL ON FUNCTION erasable_submissions(), erase_submissions(uuid[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION erasable_submissions(), erase_submissions(uuid[]) TO cendekia_reconcile;
 

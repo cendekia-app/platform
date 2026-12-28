@@ -39,7 +39,10 @@ SET search_path=pg_catalog,pg_temp AS $$
  WHERE status='pending' AND expires_at<=now()
 $$;
 -- +goose StatementEnd
+-- The new owner needs CREATE on the schema unless the migrating role is a superuser (it is not on Neon).
+GRANT CREATE ON SCHEMA people TO cendekia_identifier_purge;
 ALTER FUNCTION expire_transfers() OWNER TO cendekia_identifier_purge;
+REVOKE CREATE ON SCHEMA people FROM cendekia_identifier_purge;
 REVOKE ALL ON FUNCTION expire_transfers() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION expire_transfers() TO cendekia_reconcile;
 -- +goose Down
