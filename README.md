@@ -74,7 +74,7 @@ pnpm db:migrate                 # create every module's schema and tables
 pnpm nx run-many -t dev --projects=backend,web  # api on :8080 (live reload), web on :5173
 ```
 
-The root `pnpm dev` script selects `api` and `web`. Use the command above to include the Nx project named `backend`.
+`pnpm dev` is short for the last command.
 
 In local development, without `CLERK_SECRET_KEY` and `VITE_CLERK_PUBLISHABLE_KEY`, sign-in is disabled so you can try the app locally right away.
 

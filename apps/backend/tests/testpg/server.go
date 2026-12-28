@@ -78,8 +78,10 @@ func Main(m *testing.M, out **Server, opts ...testcontainers.ContainerCustomizer
 		postgres.WithDatabase("postgres"),
 		postgres.WithUsername("owner"),
 		postgres.WithPassword("owner"),
-		// Parallel tests each keep their own pools; the default of 100 connections runs out.
-		testcontainers.WithCmdArgs("-c", "max_connections=500"),
+		// Parallel tests each keep their own pools; the default of 100 connections runs out. The server is thrown away
+		// after the package, so it never waits for the disk: only a crash of the machine could tell the difference.
+		testcontainers.WithCmdArgs("-c", "max_connections=500",
+			"-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"),
 		testcontainers.WithWaitStrategy(wait.ForLog("database system is ready to accept connections").
 			WithOccurrence(2).WithStartupTimeout(60 * time.Second)),
 	}, opts...)...)
