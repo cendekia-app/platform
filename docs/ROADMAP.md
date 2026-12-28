@@ -437,7 +437,8 @@ during the current sprint, so each sprint starts with ready stories.
 
 #### Epics and their specs
 
-[EP-74 (#533)](https://github.com/cendekia-app/platform/issues/533) tracks web prototype parity in v0.1.0.
+[EP-74 (#533)](https://github.com/cendekia-app/platform/issues/533) tracked web prototype parity until 28 December 2026. Since then the epic of each module
+owns its screens.
 Use [0031](specs/0031-web-design-system-and-app-shell.md) for the shell and each feature spec for its behaviour.
 
 | Release       | Epics and specs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |

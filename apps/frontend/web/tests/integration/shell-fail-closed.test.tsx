@@ -106,4 +106,62 @@ describe("shell fail-closed access bootstrap (#863)", () => {
     expect(screen.queryByRole("link", { name: m.nav_class_deposits() })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: m.deposit_submit() })).not.toBeInTheDocument();
   });
+
+  // The active case proves that the other one would have shown the module.
+  it.each([
+    { letters: "not_active", shown: false },
+    { letters: "active", shown: true },
+  ])(
+    "AC-012 and AC-025: waits for a slow answer; letters are $letters",
+    async ({ letters, shown }) => {
+      queryClient.clear();
+      const answer = Promise.withResolvers<void>();
+      server.use(
+        ...quietNotify(),
+        http.get("*/api/v1/access/me/access", () =>
+          HttpResponse.json({
+            unitId: UNIT,
+            roles: ["treasurer"],
+            readOnly: false,
+            permissions: [
+              { key: "finance.deposit.create", relation: "all" },
+              { key: "finance.account.read", relation: "all" },
+              { key: "administration.requests.read", relation: "all" },
+            ],
+          }),
+        ),
+        http.get("*/api/v1/entitlement/flags", () => HttpResponse.json({ items: [] })),
+        http.get("*/api/v1/entitlement/entitlements", async () => {
+          await answer.promise;
+          return HttpResponse.json({
+            items: [
+              { module: "core", state: "active" },
+              { module: "finance", state: "active" },
+              { module: "administration", state: letters },
+            ],
+          });
+        }),
+      );
+      const seen = new Set<string>();
+      const frames = new MutationObserver(() => {
+        for (const entry of document.querySelectorAll("nav button, nav a"))
+          seen.add(entry.getAttribute("aria-label") ?? entry.textContent);
+      });
+      frames.observe(document.body, { childList: true, subtree: true, attributes: true });
+      try {
+        renderApp(`/?unit=${UNIT}`, apiRepositories);
+        const menus = await screen.findAllByRole("status", { name: m.shell_nav_loading() });
+        expect(menus.length).toBeGreaterThan(0);
+        expect([...seen]).not.toContain(m.nav_savings());
+        answer.resolve();
+        expect(
+          (await screen.findAllByRole("button", { name: m.nav_savings() })).length,
+        ).toBeGreaterThan(0);
+      } finally {
+        frames.disconnect();
+      }
+      expect([...seen]).toContain(m.nav_savings());
+      expect([...seen].includes(m.nav_correspondence())).toBe(shown);
+    },
+  );
 });

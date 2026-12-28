@@ -1156,7 +1156,7 @@ as actor.
 Covers: FR-019, FR-020
 Given a 360 px wide screen and a screen reader, when a staff member with two units uses any page, then the header
 shows the current unit's level label and name, the switcher is reachable by keyboard and announced as
-"Ganti unit, saat ini {unit}", and switching clears the old unit's data before showing the new.
+"Pilih lembaga, sekarang {unit}", and switching clears the old unit's data before showing the new.
 Shows: UX-001, UX-002, UX-003
 
 ### AC-020: C1 happy path: levels come from org
