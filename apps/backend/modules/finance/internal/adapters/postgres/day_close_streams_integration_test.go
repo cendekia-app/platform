@@ -14,6 +14,8 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/canteen"
+	"github.com/cendekia-app/platform/apps/backend/modules/coop"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 )
@@ -51,6 +53,61 @@ func (x cashFixture) contribution(t *testing.T, clock value.Clock, amount value.
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestReportCloseWithPocketMoneyAndCooperative(t *testing.T) {
+	t.Parallel()
+	x, clock := dayCloseFixture(t, at("2027-01-15", 14))
+	pg.Migrate(t, x.owner.Config().ConnString(), canteen.Module, coop.Module)
+	x.closeHandover(t, "savings")
+	today := value.Today(clock)
+	scope, _ := tenancy.From(x.ctx)
+	book := ledger.NewBook(x.owner, clock)
+
+	// The same unit takes cash for pocket money and a bank transfer for a member's savings.
+	post := func(schema string, source ledger.Source, debit, credit ledger.AccountSpec, amount value.Rupiah) {
+		t.Helper()
+		err := pgx.BeginFunc(x.ctx, x.owner, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(x.ctx, "SELECT set_config('search_path', $1, true)", schema); err != nil {
+				return err
+			}
+			if err := db.ScopeTx(x.ctx, tx); err != nil {
+				return err
+			}
+			dr, err := book.EnsureAccount(x.ctx, tx, debit)
+			if err != nil {
+				return err
+			}
+			cr, err := book.EnsureAccount(x.ctx, tx, credit)
+			if err != nil {
+				return err
+			}
+			_, err = book.Post(x.ctx, tx, ledger.Journal{Source: source, SourceRef: value.NewID(), On: today, RecordedBy: x.holder.Staff,
+				Postings: []ledger.Posting{{Account: dr, Amount: amount}, {Account: cr, Amount: -amount}}})
+			return err
+		})
+		if err != nil {
+			t.Fatalf("post in %s: %v", schema, err)
+		}
+	}
+	post(canteen.Name, ledger.SourcePocketDeposit,
+		ledger.AccountSpec{Kind: ledger.KindCustodyCash, Holder: ledger.HolderStaff, HolderID: x.holder.Staff},
+		ledger.AccountSpec{Kind: ledger.KindPocketMoney, Holder: ledger.HolderStudent, HolderID: value.NewID()}, 3000)
+	post(coop.Name, ledger.SourceCoopSaving,
+		ledger.AccountSpec{Kind: ledger.KindBank, Holder: ledger.HolderBankAccount, HolderID: scope.Unit},
+		ledger.AccountSpec{Kind: ledger.KindCoopVoluntary, Holder: ledger.HolderMember, HolderID: value.NewID()}, 7000)
+
+	d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "count-day", Date: today, Counts: closeCounts(15000), Counted: 15000})
+	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(15000), Counted: 15000})
+	x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version})
+	got, err := x.store.Repo.ReportClose(x.ctx, today, value.ID{})
+	if err != nil {
+		t.Fatalf("read mixed locked day: %v", err)
+	}
+	if got.ID != d.ID || got.Difference != 0 || got.Safe != 15000 || got.Cash != 0 || len(got.Banks) != 0 ||
+		got.Savings != 15000 || got.Payable != 0 || got.Suspense != 0 || got.Counted != 15000 || got.Expected != 15000 {
+		t.Fatalf("mixed locked day: %+v", got)
 	}
 }
 

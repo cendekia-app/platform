@@ -96,6 +96,7 @@ it("sends the request and shows what happens next", async () => {
   press("Kirim permohonan");
   await screen.findByRole("heading", { name: "Permohonan Anda sudah kami terima" });
   expect(vi.mocked(signUpApi.send).mock.lastCall?.[0]).toMatchObject({
+    signupId: undefined,
     version: undefined,
     planCode: "satu_tahun",
     modules: ["finance"],
@@ -137,4 +138,26 @@ it("sends customers to the sign-in while sign-up is closed", async () => {
   open({ signIn: <p>Formulir masuk</p> });
   await screen.findByRole("heading", { name: "Pendaftaran sekolah belum dibuka" });
   expect(screen.queryByText("Ajukan sekolah")).toBeNull();
+});
+
+it("keeps an edit on screen when a new request replaces the one read", async () => {
+  vi.mocked(signUpApi.mine)
+    .mockResolvedValueOnce(sent)
+    .mockResolvedValue({ ...sent, id: "00000000-0000-4000-8000-000000000002" });
+  vi.mocked(signUpApi.send).mockRejectedValueOnce(
+    new ApiError(409, "", undefined, "https://cendekia.app/problems/signup-decided"),
+  );
+  open();
+  await screen.findByRole("heading", { name: "Permohonan Anda sudah kami terima" });
+  press("Ubah permohonan");
+  type(/^Nama yayasan/, "Yayasan Lama");
+  press("Simpan perubahan");
+  expect(
+    await screen.findByText("Permohonan sudah berubah. Buka lagi dan baca versi terbaru."),
+  ).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Baca permohonan terbaru" })).toBeVisible();
+  expect(screen.getByLabelText(/^Nama yayasan/)).toHaveValue("Yayasan Lama");
+  expect(signUpApi.send).toHaveBeenCalledWith(
+    expect.objectContaining({ signupId: sent.id, version: sent.version }),
+  );
 });

@@ -85,6 +85,16 @@ func (s seeder) get(account, unit value.ID, path string) map[string]any {
 
 func (s seeder) call(method string, account, unit value.ID, path, body string, headers ...string) map[string]any {
 	s.t.Helper()
+	rec := s.response(method, account, unit, path, body, headers...)
+	var out map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		s.t.Fatalf("%s %s: %v", method, path, err)
+	}
+	return out
+}
+
+func (s seeder) response(method string, account, unit value.ID, path, body string, headers ...string) *httptest.ResponseRecorder {
+	s.t.Helper()
 	req := httptest.NewRequestWithContext(s.t.Context(), method, "/api/v1"+path, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+s.idp.token(s.t, account))
 	if unit != (value.ID{}) { // console staff act on no unit
@@ -101,11 +111,7 @@ func (s seeder) call(method string, account, unit value.ID, path, body string, h
 	if rec.Code != http.StatusOK && rec.Code != http.StatusCreated && fmt.Sprint(rec.Code) != req.Header.Get("Expect-Status") {
 		s.t.Fatalf("%s %s: %d %s", method, path, rec.Code, rec.Body)
 	}
-	var out map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
-		s.t.Fatalf("%s %s: %v", method, path, err)
-	}
-	return out
+	return rec
 }
 
 func (s seeder) create(account, unit value.ID, path, body string) value.ID {
@@ -180,7 +186,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		}
 		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('search.timeline',$1,true),('search.automation',$1,true)", unit)
 		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.devices',$1,true)", unit)
-		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('finance.bank_statements',$1,true),('finance.online_payments',$1,true),('finance.guardian_fee_web',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('people.biodata',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('exam.screen_exams',$1,true),('exam.locked_browser',$1,true),('learning.class_work',$1,true),('learning.online_work',$1,true),('access.family_portal',$1,true),('billing.subscription_invoices',$1,true),('admission.online',$1,true),('access.student_accounts',$1,true),('communication.family_messages',$1,true),('attendance.leave_notices',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('accounting.books',$1,true),('quality.leadership',$1,true),('consolidation.foundation',$1,true),('library.circulation',$1,true),('hr.staff_office',$1,true),('payroll.pay_runs',$1,true),('integration.api',$1,true)", unit)
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('finance.bank_statements',$1,true),('finance.online_payments',$1,true),('finance.guardian_fee_web',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('people.biodata',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('access.family_portal',$1,true),('billing.subscription_invoices',$1,true),('admission.online',$1,true),('access.student_accounts',$1,true),('communication.family_messages',$1,true),('attendance.leave_notices',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('accounting.books',$1,true),('quality.leadership',$1,true),('consolidation.foundation',$1,true),('exam.screen_exams',$1,true),('exam.locked_browser',$1,true),('learning.online_work',$1,true),('library.circulation',$1,true),('hr.staff_office',$1,true),('payroll.pay_runs',$1,true),('integration.api',$1,true)", unit)
 	}
 	if now.Year() > start {
 		semesterStart = from(start+1, time.January, 1)

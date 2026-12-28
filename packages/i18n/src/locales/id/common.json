@@ -3009,5 +3009,6 @@
   "api_guide_answer": "Jawab dengan status 2xx dalam 10 detik. Pesan yang sama bisa datang dua kali; kenali dari id-nya.",
   "api_guide_sign": "Tanda tangan pesan memakai format",
   "conv_draft": "Draf",
-  "inbox_pupil_class": "{name}, kelas {group}"
+  "inbox_pupil_class": "{name}, kelas {group}",
+  "signup_review_new": "Baca permohonan terbaru"
 }

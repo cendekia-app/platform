@@ -659,5 +659,6 @@
   "adm_year": "School year",
   "conv_draft": "Draft",
   "inbox_pupil_class": "{name}, class {group}",
-  "abs_check_hint": "The register still shows an unexplained absence on these dates."
+  "abs_check_hint": "The register still shows an unexplained absence on these dates.",
+  "signup_review_new": "Read the latest request"
 }

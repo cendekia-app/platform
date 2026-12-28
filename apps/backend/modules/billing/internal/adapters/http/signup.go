@@ -50,7 +50,7 @@ func (h *Console) registerSignup(c app.Contracts) {
 	}, h.getMySignup)
 	app.Handle(c, "global", "billing.signup_application.submit", huma.Operation{
 		OperationID: "sendSignup", Method: "PUT", Path: "/signup", Summary: "Ask to join", Metadata: own, Errors: []int{409},
-		Description: "Files the caller's request or replaces the open one, so repeating it is safe. Problems: signup-closed, signup-accepted, " +
+		Description: "Files the caller's request or replaces the open one. Edits require the signupId and version read. Problems: signup-closed, signup-accepted, " +
 			"signup-decided, signup-limit, email-unverified, plan-not-found.",
 		RequestBody: &huma.RequestBody{Description: "The whole form."},
 	}, h.sendSignup)
@@ -107,7 +107,7 @@ func (h *Console) getMySignup(ctx context.Context, _ *struct{}) (*result[Signup]
 }
 
 func (h *Console) sendSignup(ctx context.Context, in *sendSignupInput) (*result[Signup], error) {
-	s, err := h.Signups.Send(ctx, in.Body.Version, in.Body.content())
+	s, err := h.Signups.Send(ctx, in.Body.SignupID, in.Body.Version, in.Body.content())
 	return signupResult(ctx, s, err)
 }
 
@@ -163,7 +163,7 @@ var signupProblems = []struct {
 	{domain.ErrSignupClosed, 404, "signup-closed", "Pendaftaran sekolah belum dibuka"},
 	{domain.ErrSignupNotFound, 404, "not-found", "Permohonan tidak ditemukan"},
 	{domain.ErrSignupAccepted, 409, "signup-accepted", "Permohonan Anda sudah diterima"},
-	{domain.ErrSignupDecided, 409, "signup-decided", "Permohonan ini sudah berubah. Muat ulang halaman."},
+	{domain.ErrSignupDecided, 409, "signup-decided", "Permohonan sudah berubah. Buka lagi dan baca versi terbaru."},
 	{domain.ErrSignupLimit, 409, "signup-limit", "Anda sudah mengirim 5 permohonan dalam 30 hari. Coba lagi nanti."},
 	{domain.ErrEmailUnverified, 409, "email-unverified", "Verifikasi alamat email Anda dulu"},
 	{domain.ErrFoundationUnknown, 404, "foundation-not-found", "Yayasan tidak ditemukan"},

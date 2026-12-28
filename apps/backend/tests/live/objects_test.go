@@ -96,10 +96,10 @@ func (f *browserFiles) lease(ctx context.Context, l fileLease) string {
 func (f *browserFiles) DownloadURL(ctx context.Context, key string) (string, error) {
 	return f.SignUpload(ctx, key, "", 0, time.Now().Add(15*time.Minute))
 }
-func (f *browserFiles) DownloadFile(ctx context.Context, key, name string) (string, error) {
+func (f *browserFiles) DownloadFile(ctx context.Context, key, name string, until time.Time) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.lease(ctx, fileLease{key: key, name: name, until: time.Now().Add(15 * time.Minute)}), nil
+	return f.lease(ctx, fileLease{key: key, name: name, until: until}), nil
 }
 func (f *browserFiles) Open(_ context.Context, key string) (io.ReadCloser, error) {
 	f.mu.Lock()

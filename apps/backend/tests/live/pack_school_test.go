@@ -23,6 +23,11 @@ type packSchool struct {
 	phone                                string // the first digits of every phone number
 	staff                                []packStaff
 	classes                              []packClass
+	calendar                             *packCalendar
+}
+
+type packCalendar struct {
+	today, start, second, end value.Date
 }
 
 // packStaff lists the operator first. The first teacher leads the classes.
@@ -49,6 +54,10 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 	made.foundation = foundation
 	today := value.Today(value.SystemClock{})
 	start, end := today.AddDays(-120), today.AddDays(120)
+	second := today.AddDays(31)
+	if c := p.calendar; c != nil {
+		today, start, second, end = c.today, c.start, c.second, c.end
+	}
 	b := &pgx.Batch{}
 	b.Queue("INSERT INTO org.foundation(id,name) VALUES($1,$2)", foundation, p.foundation)
 	b.Queue("INSERT INTO org.institution(id,name,foundation_id) VALUES($1,$2,$3)", institution, p.institution, foundation)
@@ -58,7 +67,7 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 	b.Queue("INSERT INTO privacy.notice(id,foundation_id,version,effective_from,title,body,published_by,submission_key) VALUES($1,$2,1,$3,'Pemberitahuan',repeat('x',100),'seed','n')", consent.notice, foundation, start)
 	b.Queue("INSERT INTO privacy.consent_purpose(id,foundation_id,code,title,description,submission_key) VALUES($1,$2,'mobile_view','Melihat data anak','Wali melihat data anaknya','p')", consent.purpose, foundation)
 	b.Queue("INSERT INTO roster.school_year(id,unit_id,name,starts_on,ends_on,status) VALUES ($1,$2,$3,$4,$5,'active')", made.year, unit, fmt.Sprintf("%d/%d", start.MidnightUTC().Year(), start.MidnightUTC().Year()+1), start, end)
-	b.Queue("INSERT INTO roster.semester(id,unit_id,school_year_id,number,starts_on,ends_on) VALUES ($1,$2,$3,1,$4,$5),($6,$2,$3,2,$7,$8)", semester, unit, made.year, start, today.AddDays(30), value.NewID(), today.AddDays(31), end)
+	b.Queue("INSERT INTO roster.semester(id,unit_id,school_year_id,number,starts_on,ends_on) VALUES ($1,$2,$3,1,$4,$5),($6,$2,$3,2,$7,$8)", semester, unit, made.year, start, second.AddDays(-1), value.NewID(), second, end)
 	for _, flag := range append(p.flags, "access.family_portal") {
 		b.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", flag, unit)
 	}

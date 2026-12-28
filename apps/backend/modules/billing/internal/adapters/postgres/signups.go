@@ -153,7 +153,7 @@ VALUES ($1, $2, $3, $4, $5, nullif($6, ''), $7, $8, $9, $10, $11)`, in.ID, appli
 
 // change waits for a decision that is being taken and then refuses, so what was decided stays as it was read (BR-002).
 func change(ctx context.Context, tx pgx.Tx, last domain.Signup, version int32, in domain.Signup) error {
-	if version != 0 && version != last.Version {
+	if version != 0 && (in.ID != last.ID || version != last.Version) {
 		return domain.ErrSignupDecided
 	}
 	tag, err := tx.Exec(ctx, `UPDATE billing.signup SET foundation_name = $2, plan_code = $3, modules = $4, note = nullif($5, ''), contact_name = $6, contact_role = $7,

@@ -3430,5 +3430,6 @@
   "search_lookback": "90 hari terakhir",
   "search_lookback_bills": "90 hari terakhir dan tagihan yang belum lunas",
   "search_at_assignment": "Saat tugas dibuat",
-  "search_after": "Setelah berbicara dengan murid atau wali, tandai tugas ini selesai."
+  "search_after": "Setelah berbicara dengan murid atau wali, tandai tugas ini selesai.",
+  "signup_stale": "Permohonan sudah berubah. Buka lagi dan baca versi terbaru."
 }

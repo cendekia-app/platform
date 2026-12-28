@@ -1656,6 +1656,9 @@ components:
           maxLength: 40
           pattern: ^[a-z0-9_]{2,40}$
           type: string
+        signupId:
+          description: Required with a nonzero version to edit the request read.
+          type: string
         units:
           items:
             $ref: "#/components/schemas/SignupUnit"
@@ -7748,7 +7751,7 @@ paths:
       x-permission: billing.signup_application.read
       x-scope: global
     put:
-      description: "Files the caller's request or replaces the open one, so repeating it is safe. Problems: signup-closed, signup-accepted, signup-decided, signup-limit, email-unverified, plan-not-found."
+      description: "Files the caller's request or replaces the open one. Edits require the signupId and version read. Problems: signup-closed, signup-accepted, signup-decided, signup-limit, email-unverified, plan-not-found."
       operationId: sendSignup
       requestBody:
         content:

@@ -77,11 +77,12 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0071   | [Cooperative and shop](0071-cooperative-and-shop.md)                                           | v1.0.0         | EP-59                      | Adopted  |
 | 0072   | [School website](0072-school-website.md)                                                       | v1.0.0         | EP-54                      | Adopted  |
 | 0073   | [School gate arrivals](0073-school-gate-arrivals.md)                                           | v1.0.0         | EP-62                      | Adopted  |
+| 0074   | [Student timeline and follow-up](0074-student-timeline-and-follow-up.md)                       | v1.0.0         | EP-52                      | Adopted  |
 | 0080   | [Purchasing for a school](0080-purchasing.md)                                                  | v1.0.0         | EP-70                      | Adopted  |
 | 0081   | [Room inventory and consumables](0081-school-goods.md)                                         | v1.0.0         | EP-70                      | Adopted  |
 | 0082   | [Repairs and planned maintenance](0082-school-repairs.md)                                      | v1.0.0         | EP-70                      | Adopted  |
 | 0083   | [School transport](0083-school-transport.md)                                                   | v1.0.0         | EP-70                      | Adopted  |
 | 0084   | [Security and guests](0084-security-and-guests.md)                                             | v1.0.0         | EP-70                      | Adopted  |
 | 0085   | [School events](0085-school-events.md)                                                         | v1.0.0         | EP-70                      | Adopted  |
-| 0074   | [Student timeline and follow-up](0074-student-timeline-and-follow-up.md)                       | v1.0.0         | EP-52                      | Adopted  |
 | 0086   | [School meals](0086-school-meals.md)                                                           | v1.0.0         | EP-70                      | Adopted  |
+| 0095   | [Release acceptance](0095-release-acceptance.md)                                               | v1.0.0         | EP-72                      | Adopted  |
