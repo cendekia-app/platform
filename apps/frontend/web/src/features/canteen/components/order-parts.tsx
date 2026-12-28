@@ -4,7 +4,9 @@ import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { NumberStepper } from "@cendekia/ui/components/number-stepper";
 import { CheckCircleIcon, TrashIcon, WifiSlashIcon } from "@phosphor-icons/react";
-import type { ReactNode } from "react";
+
+import { TillLine } from "~/components/desk/till-line";
+import { unbroken } from "~/lib/rupiah";
 
 import type { Sold } from "../hooks/use-till";
 import { type Cart, emptyCart, linesOf, mostOfOne, withQuantity } from "../model/cart";
@@ -23,17 +25,17 @@ export function OrderLines({
     <>
       <ul className="divide-y">
         {linesOf(menu, cart).map(({ item, quantity }) => (
-          <Line key={item.id} name={item.name} amount={item.price * quantity}>
+          <TillLine key={item.id} name={item.name} amount={item.price * quantity}>
             <NumberStepper
               label={item.name}
               max={mostOfOne}
               value={quantity}
               onValueChange={(next) => onChange(withQuantity(cart, item.id, next))}
             />
-          </Line>
+          </TillLine>
         ))}
         {cart.other > 0 && (
-          <Line name={m.pkt_off_menu()} amount={cart.other}>
+          <TillLine name={m.pkt_off_menu()} amount={cart.other}>
             <Button
               size="icon"
               variant="ghost"
@@ -43,7 +45,7 @@ export function OrderLines({
             >
               <TrashIcon aria-hidden />
             </Button>
-          </Line>
+          </TillLine>
         )}
       </ul>
       <Button
@@ -57,24 +59,6 @@ export function OrderLines({
     </>
   );
 }
-
-const Line = ({
-  name,
-  amount,
-  children,
-}: {
-  name: string;
-  amount: number;
-  children: ReactNode;
-}) => (
-  <li className="flex min-h-14 items-center justify-between gap-3 py-2 text-sm">
-    <span className="min-w-0">
-      <span className="block font-medium wrap-anywhere">{name}</span>
-      <span className="text-muted-foreground tabular">{formatRupiah(amount)}</span>
-    </span>
-    {children}
-  </li>
-);
 
 /** The total and the one button that ends the order. */
 export function OrderTotal({
@@ -138,7 +122,7 @@ export function Receipt({ sold: { buyer, amount, kept }, left }: { sold: Sold; l
           <span className="shrink-0 text-lg font-semibold tabular">{formatRupiah(amount)}</span>
         </span>
         <span className="block text-sm text-muted-foreground">
-          {kept ? m.cnt_kept() : m.cnt_left_today({ amount: formatRupiah(left) })}
+          {kept ? m.cnt_kept() : m.cnt_left_today({ amount: unbroken(left) })}
         </span>
       </span>
     </output>

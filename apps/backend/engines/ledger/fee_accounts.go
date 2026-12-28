@@ -28,6 +28,9 @@ func allowsFeeAccount(src Source, k Kind) bool {
 		return false
 	case SourcePocketDeposit, SourcePocketPayout, SourcePocketSale, SourcePocketRefund, SourceStallPayment, SourcePocketTransfer:
 		return slices.Contains([]Kind{KindPocketMoney, KindCustodyCash, KindBank, KindPayableRecipient}, k)
+	case SourceCoopSaving, SourceCoopWithdrawal, SourceCoopLeaving, SourceCoopGoods, SourceCoopSale, SourceCoopReturn, SourceCoopCount, SourceCoopExpense, SourceCoopIncome,
+		SourceCoopProfit, SourceCoopFundUse, SourceCoopTransfer:
+		return slices.Contains([]Kind{KindCoopEntry, KindCoopRegular, KindCoopVoluntary, KindCoopFund, KindCoopStock, KindCoopResult, KindCustodyCash, KindBank}, k)
 	case SourceReversal:
 		return true
 	}
@@ -37,7 +40,8 @@ func nonFeeAccount(k Kind) bool {
 	switch k {
 	case KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient:
 		return true
-	case KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindContributionIncome, KindContributionCash, KindContributionBank, KindOpeningBalance, KindFeeUnallocated, KindPocketMoney:
+	case KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindContributionIncome, KindContributionCash, KindContributionBank, KindOpeningBalance, KindFeeUnallocated, KindPocketMoney,
+		KindCoopEntry, KindCoopRegular, KindCoopVoluntary, KindCoopFund, KindCoopStock, KindCoopResult:
 		return false
 	}
 	return false

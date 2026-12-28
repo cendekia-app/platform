@@ -36,6 +36,12 @@ import {
   openChildAnnouncement,
   sendTeacherMessage,
 } from "@cendekia/api-client/communication";
+import {
+  cancelChildOrder,
+  type ChildOrderItem,
+  getChildCoop,
+  orderForChild,
+} from "@cendekia/api-client/coop";
 import { listChildCourses } from "@cendekia/api-client/course";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
@@ -244,6 +250,22 @@ export const childPocketQuery = (child: string) =>
 
 export const setPocketLimit = (child: string, limit: PocketLimitForm) =>
   setChildLimit(limit, about(child));
+
+export const childCoopQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "coop"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildCoop(about(child));
+        if (result.status !== 200) throw new Error("getChildCoop");
+        return result.data;
+      }),
+  });
+
+export const placeCoopOrder = (child: string, items: ChildOrderItem[]) =>
+  orderForChild({ items }, about(child));
+export const cancelCoopOrder = (child: string, order: string) =>
+  cancelChildOrder(order, about(child));
 
 export const childStayLeavesQuery = (child: string) =>
   queryOptions({

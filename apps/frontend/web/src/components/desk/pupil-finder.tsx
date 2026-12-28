@@ -29,8 +29,8 @@ type FinderProps = {
   ref?: Ref<Pick<HTMLInputElement, "focus">>;
   pupils: readonly Findable[];
   onPick: (key: string) => void;
-  /** Serves the owner of a card, or answers why it cannot. */
-  onCard: (code: string) => Promise<string | undefined>;
+  /** Serves the owner of a card, or answers why it cannot. Without it the desk takes names only. */
+  onCard?: (code: string) => Promise<string | undefined>;
 };
 
 /** Finding a pupil as a card of its own, for a desk that starts with it. */
@@ -50,7 +50,9 @@ export function PupilSearch({
   onPick,
   onCard,
   compact = false,
+  label = m.teller_find(),
 }: FinderProps & {
+  label?: string;
   /** Keeps the field and the card button on one line, for a narrow panel. */
   compact?: boolean;
 }) {
@@ -75,7 +77,7 @@ export function PupilSearch({
   }
 
   async function lookup(code: string) {
-    if (reading) return;
+    if (reading || !onCard) return;
     setCamera(false);
     setNote(undefined);
     setReading(true);
@@ -101,7 +103,7 @@ export function PupilSearch({
           compact ? "items-end gap-2" : "flex-col sm:flex-row sm:items-end",
         )}
       >
-        <Field label={m.teller_find()} className="min-w-0 flex-1">
+        <Field label={label} className="min-w-0 flex-1">
           <Input
             ref={input}
             type="search"

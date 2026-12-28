@@ -26,6 +26,8 @@ export interface School {
   course: string;
   /** An MTs of its own foundation, with the classes VII Khadijah and VIII Aisyah. It keeps pocket money and has no stall. */
   canteen: string;
+  /** An SMP of its own foundation, with the classes VII Ibnu Sina and VIII Al Farabi, whose cooperative earned a profit last year. */
+  coop: string;
   /** An SMK of its own foundation, with the classes XI Otomotif and XII Otomotif and no partner. */
   vocational: string;
   /** An SMP with a foreign curriculum, of its own foundation, with the classes Year 8 Maple and Year 9 Cedar. */
@@ -100,6 +102,13 @@ export type Role =
   | "ktn_principal"
   | "ktn_guardian"
   | "ktn_second_guardian"
+  | "kop_operator"
+  | "kop_officer"
+  | "kop_supervisor"
+  | "kop_member"
+  | "kop_principal"
+  | "kop_guardian"
+  | "kop_second_guardian"
   | "smk_operator"
   | "smk_teacher"
   | "smk_colleague"

@@ -38,3 +38,26 @@ func TestPocketMoneyStaysApart(t *testing.T) {
 		}
 	}
 }
+
+// The books of a cooperative (0071) share no account with savings of pupils, pocket money or fees.
+func TestTheCooperativeStaysApart(t *testing.T) {
+	own := []Kind{KindCoopEntry, KindCoopRegular, KindCoopVoluntary, KindCoopFund, KindCoopStock, KindCoopResult}
+	coop := []Source{SourceCoopSaving, SourceCoopWithdrawal, SourceCoopLeaving, SourceCoopGoods, SourceCoopSale, SourceCoopReturn, SourceCoopCount, SourceCoopExpense, SourceCoopIncome, SourceCoopProfit, SourceCoopFundUse, SourceCoopTransfer}
+	for _, src := range coop {
+		for _, k := range own {
+			if !allowsFeeAccount(src, k) {
+				t.Errorf("%s cannot use %s", src, k)
+			}
+		}
+		if allowsFeeAccount(src, KindStudentSavings) || allowsFeeAccount(src, KindPocketMoney) || allowsFeeAccount(src, KindFeeCash) || allowsSavingsSource(src) {
+			t.Errorf("%s reaches money of somebody else", src)
+		}
+	}
+	for _, src := range []Source{SourceTellerDeposit, SourceCashTransfer, SourceFeePayment, SourcePocketDeposit, "finance.withdrawal"} {
+		for _, k := range own {
+			if allowsFeeAccount(src, k) {
+				t.Errorf("%s reaches %s", src, k)
+			}
+		}
+	}
+}

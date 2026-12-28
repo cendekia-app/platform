@@ -7,9 +7,9 @@ import { useState } from "react";
 
 import { FormError } from "~/api/errors";
 import { FormDialog } from "~/components/forms/form-sheet";
+import { ViaField } from "~/components/forms/via-field";
 
 import { canteenApi } from "../hooks/canteen-api";
-import { ViaField } from "./via-field";
 
 /** Records that the school paid a stall what it sold (0070 FR-014). */
 export function PayDialog({

@@ -6,6 +6,7 @@ import { AbsenceAlert } from "./absence-alert";
 import { ChildAnnouncements } from "./child-announcements";
 import { ChildAttendance } from "./child-attendance";
 import { ChildBoarding } from "./child-boarding";
+import { ChildCoop } from "./child-coop";
 import { ChildCourses } from "./child-courses";
 import { ChildDiary } from "./child-diary";
 import { ChildExams } from "./child-exams";
@@ -42,6 +43,7 @@ export function ChildPage({ child }: { child: MyChild }) {
           <AbsenceAlert child={child.id} name={child.fullName} />
           <ChildSavings child={child.id} />
           <ChildPocketMoney child={child.id} />
+          <ChildCoop child={child.id} />
         </>
       )}
       {child.self && <ChildExams child={child.id} />}
