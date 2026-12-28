@@ -56,13 +56,11 @@ type NewGateDevice struct {
 	Secret string `json:"secret" minLength:"16" maxLength:"64" pattern:"^[a-f0-9]+$"`
 }
 type GatePairing struct {
-	Code  string `json:"code" minLength:"16" maxLength:"16" pattern:"^[a-f0-9]+$"`
 	Token string `json:"token" minLength:"64" maxLength:"64" pattern:"^[a-f0-9]+$"`
 }
 type GateTap struct {
-	Token string `json:"token" minLength:"64" maxLength:"64" pattern:"^[a-f0-9]+$" doc:"Paired device token."`
-	Code  string `json:"code" maxLength:"26" pattern:"^([0-9]{10}|[A-Z2-7]{26})$"`
-	Age   int32  `json:"ageSeconds" minimum:"0" maximum:"86400"`
+	Code string `json:"code" maxLength:"26" pattern:"^([0-9]{10}|[A-Z2-7]{26})$"`
+	Age  int32  `json:"ageSeconds" minimum:"0" maximum:"86400"`
 }
 type GateChip struct {
 	Card value.ID `json:"cardId" format:"uuid" maxLength:"36"`
@@ -95,10 +93,14 @@ type chipInput struct {
 	Key
 	Body GateChip
 }
-type pairInput struct{ Body GatePairing }
+type pairInput struct {
+	Code string `header:"X-Gate-Credential" required:"true" minLength:"16" maxLength:"16" pattern:"^[a-f0-9]+$" doc:"One-time code shown to the office."`
+	Body GatePairing
+}
 type tapInput struct {
 	Key
-	Body GateTap
+	Token string `header:"X-Gate-Credential" required:"true" minLength:"64" maxLength:"64" pattern:"^[a-f0-9]+$" doc:"Token of the paired kiosk."`
+	Body  GateTap
 }
 type machineInput struct {
 	Secret  string `query:"secret" hidden:"true"`
@@ -116,7 +118,7 @@ func (GateFeedback) SchemaDescription() string {
 func (GateConfirmation) SchemaDescription() string { return "Confirmation without any credential." }
 func (NewGateDevice) SchemaDescription() string    { return "A reader with a fresh random secret." }
 func (GatePairing) SchemaDescription() string {
-	return "One-time code and a separate random kiosk token."
+	return "A fresh random token that the kiosk keeps."
 }
 func (GateTap) SchemaDescription() string { return "A scan with its age at upload." }
 func (GateChip) SchemaDescription() string {
@@ -127,21 +129,25 @@ func (h Handler) gateContracts(c app.Contracts) {
 	const manage = "attendance.device.manage"
 	const connect = "attendance.device.connect"
 	public := map[string]any{app.Public: true}
+	bearer := []map[string][]string{{"gateCredential": {}}}
+	machine := []map[string][]string{{"gateMachine": {}}}
 	app.Handle[struct{}, Result[SchoolGate]](c, "unit", "attendance.device.read", huma.Operation{OperationID: "getSchoolGate", Method: "GET", Path: "/gate", Summary: "Lihat perangkat gerbang", Description: "List the school's readers and current policy. Problems: gate-off."}, h.gateDesk)
 	app.Handle[deviceInput, Result[GateDevice]](c, "unit", manage, huma.Operation{OperationID: "createGateDevice", Method: "POST", Path: "/devices", Summary: "Tambah perangkat gerbang", Description: "Register a kiosk code or machine callback. Problems: gate-off, gate-conflict, idempotency-key-reused.", DefaultStatus: 201, Errors: []int{409}, RequestBody: &huma.RequestBody{Description: "Device and fresh secret."}}, h.addDevice)
 	app.Handle[revokeInput, Result[GateDevice]](c, "unit", manage, huma.Operation{OperationID: "revokeGateDevice", Method: "POST", Path: "/devices/{deviceId}/revoke", Summary: "Putuskan perangkat gerbang", Description: "Permanently disable one reader. Problems: gate-missing, gate-off, version-conflict.", Errors: []int{412, 428}}, h.revokeDevice)
 	app.Handle[policyInput, Result[GatePolicy]](c, "unit", manage, huma.Operation{OperationID: "updateGatePolicy", Method: "PATCH", Path: "/gate", Summary: "Atur jam masuk", Description: "Change the local cut-off and guardian access. Problems: gate-conflict, gate-off, version-conflict.", Errors: []int{409, 412, 428}, RequestBody: &huma.RequestBody{Description: "School gate policy."}}, h.setGate)
 	app.Handle[chipInput, Result[GateConfirmation]](c, "unit", manage, huma.Operation{OperationID: "linkGateChip", Method: "POST", Path: "/chips", Summary: "Daftarkan cip kartu", Description: "Bind a chip to an active pupil card. Problems: gate-off, gate-conflict, idempotency-key-reused.", Errors: []int{409}, RequestBody: &huma.RequestBody{Description: "Card and chip."}}, h.linkChip)
-	app.Handle[pairInput, Result[GateConfirmation]](c, "global", connect, huma.Operation{OperationID: "pairGateKiosk", Method: "POST", Path: "/kiosk/pair", Summary: "Hubungkan perangkat gerbang", Description: "Exchange a code once. Problems: gate-denied.", Metadata: public, RequestBody: &huma.RequestBody{Description: "Pairing credentials."}}, h.pairKiosk)
-	app.Handle[tapInput, Result[GateFeedback]](c, "global", connect, huma.Operation{OperationID: "recordGateTap", Method: "POST", Path: "/kiosk/taps", Summary: "Catat kedatangan", Description: "Record an arrival from a paired reader. Problems: gate-denied, idempotency-key-reused.", Metadata: public, RequestBody: &huma.RequestBody{Description: "A queued or live scan."}}, h.tap)
-	app.Handle[machineInput, struct{}](c, "global", connect, huma.Operation{OperationID: "receiveGateScan", Method: "POST", Path: "/machine", Summary: "Terima pemindaian kartu", Description: "Acknowledge machine callbacks uniformly.", Metadata: public, DefaultStatus: 200, MaxBodyBytes: 8192, SkipValidateBody: true, RequestBody: &huma.RequestBody{Description: "Machine scan."}}, h.machine)
+	app.Handle[pairInput, Result[GateConfirmation]](c, "global", connect, huma.Operation{OperationID: "pairGateKiosk", Method: "POST", Path: "/kiosk/pair", Summary: "Hubungkan perangkat gerbang", Description: "Exchange a code once. Problems: gate-denied.", Metadata: public, Security: bearer, RequestBody: &huma.RequestBody{Description: "Pairing credentials."}}, h.pairKiosk)
+	app.Handle[tapInput, Result[GateFeedback]](c, "global", connect, huma.Operation{OperationID: "recordGateTap", Method: "POST", Path: "/kiosk/taps", Summary: "Catat kedatangan", Description: "Record an arrival from a paired reader. Problems: gate-denied, idempotency-key-reused.", Metadata: public, Security: bearer, RequestBody: &huma.RequestBody{Description: "A queued or live scan."}}, h.tap)
+	app.Handle[machineInput, struct{}](c, "global", connect, huma.Operation{OperationID: "receiveGateScan", Method: "POST", Path: "/machine", Summary: "Terima pemindaian kartu", Description: "Acknowledge machine callbacks uniformly.", Metadata: public, Security: machine, DefaultStatus: 200, MaxBodyBytes: 8192, SkipValidateBody: true, RequestBody: &huma.RequestBody{Description: "Machine scan."}}, h.machine)
 
 	if c.Global != nil {
-		for _, item := range c.Global.OpenAPI().Paths {
+		doc := c.Global.OpenAPI()
+		doc.Components.SecuritySchemes["gateCredential"] = &huma.SecurityScheme{Type: "apiKey", In: "header", Name: "X-Gate-Credential", Description: "The one-time code of a kiosk, then its own token."}
+		doc.Components.SecuritySchemes["gateMachine"] = &huma.SecurityScheme{Type: "apiKey", In: "query", Name: "secret", Description: "The secret in the callback address of a machine, which cannot send a header."}
+		for _, item := range doc.Paths {
 			if item.Post != nil && item.Post.OperationID == "receiveGateScan" {
-				for _, media := range item.Post.RequestBody.Content {
-					media.Schema.MaxLength = new(8192)
-				}
+				// Huma documents a raw body as a file.
+				item.Post.RequestBody.Content["application/json"].Schema = &huma.Schema{Type: "object", AdditionalProperties: false, Description: "The event of the machine, read only after its secret is checked."}
 			}
 		}
 	}
@@ -251,7 +257,7 @@ func (h Handler) pairKiosk(ctx context.Context, in *pairInput) (*Result[GateConf
 	if err := h.throttle(ctx, h.pairing); err != nil {
 		return nil, err
 	}
-	if err := h.gate.Pair(ctx, in.Body.Code, in.Body.Token); err != nil {
+	if err := h.gate.Pair(ctx, in.Code, in.Body.Token); err != nil {
 		return nil, problem(err)
 	}
 	out := private(GateConfirmation{Saved: true})
@@ -261,7 +267,7 @@ func (h Handler) tap(ctx context.Context, in *tapInput) (*Result[GateFeedback], 
 	if err := h.throttle(ctx, h.scans); err != nil {
 		return nil, err
 	}
-	f, err := h.gate.Tap(ctx, in.Body.Token, in.Body.Code, in.Key.Key, in.Body.Age)
+	f, err := h.gate.Tap(ctx, in.Token, in.Body.Code, in.Key.Key, in.Body.Age)
 	if err != nil && !errors.Is(err, domain.ErrUnreadable) {
 		return nil, problem(err)
 	}

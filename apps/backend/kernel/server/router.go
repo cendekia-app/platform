@@ -76,7 +76,7 @@ func NewRouter(o Options) *Router {
 		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders: []string{
 			"Authorization", "Content-Type", tenancy.Header, "Idempotency-Key", "If-Match", tenancy.FoundationHeader, tenancy.ChildHeader,
-			"X-Invitation-Token",
+			"X-Invitation-Token", "X-Gate-Credential",
 		},
 		// Idempotent-Replayed tells the web app a create was answered from an
 		// earlier request with the same Idempotency-Key.

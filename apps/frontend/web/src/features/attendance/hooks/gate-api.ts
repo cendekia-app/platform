@@ -10,7 +10,6 @@ import {
   type GateDevice,
   type GateSettings,
   type GateFeedback,
-  type GatePairing,
   type GateTap,
   type NewGateDevice,
   type SchoolGate,
@@ -37,13 +36,15 @@ export const gateApi = {
     ok<GateSettings>(updateGatePolicy(settings, change(unit, version))),
   link: (unit: string, key: string, cardId: string, chip: string) =>
     ok(linkGateChip({ cardId, chip }, write(unit, key))),
-  pair: (body: GatePairing) => ok(pairGateKiosk(body, reader)),
-  tap: (token: string, key: string, body: Omit<GateTap, "token">) =>
+  pair: (code: string, token: string) =>
+    ok(pairGateKiosk({ token }, { ...reader, headers: { "X-Gate-Credential": code } })),
+  tap: (token: string, key: string, body: GateTap) =>
     ok<GateFeedback>(
-      recordGateTap(
-        { ...body, token },
-        { ...reader, signal: AbortSignal.timeout(12000), headers: { "Idempotency-Key": key } },
-      ),
+      recordGateTap(body, {
+        ...reader,
+        signal: AbortSignal.timeout(12000),
+        headers: { "Idempotency-Key": key, "X-Gate-Credential": token },
+      }),
     ),
   callback: (secret: string) => env.VITE_API_URL + getReceiveGateScanUrl() + "?secret=" + secret,
 };

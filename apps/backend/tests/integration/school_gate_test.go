@@ -67,16 +67,17 @@ func TestSchoolGate(t *testing.T) {
 		t.Fatal("unexpected kiosk state or credentials")
 	}
 	gateResult(t, w.call(op, "POST", devices, strings.Replace(register, "Gerbang", "Barat", 1), "Idempotency-Key", "reg"), 422)
-	pairing := fmt.Sprintf(`{"code":%q,"token":%q}`, code, token)
+	pairing := fmt.Sprintf(`{"token":%q}`, token)
 	outcomes := make(chan int, 2)
 	for range 2 {
-		go func() { outcomes <- w.call("", "POST", pair, pairing).Code }()
+		go func() { outcomes <- w.call("", "POST", pair, pairing, "X-Gate-Credential", code).Code }()
 	}
 	a, b := <-outcomes, <-outcomes
 	if !(a == 200 && b == 401 || a == 401 && b == 200) {
 		t.Fatalf("concurrent pair statuses %d and %d", a, b)
 	}
-	gateResult(t, w.call("", "POST", pair, pairing), 401)
+	gateResult(t, w.call("", "POST", pair, pairing), 422)
+	gateResult(t, w.call("", "POST", pair, pairing, "X-Gate-Credential", code), 401)
 	if again := gateResult(t, w.call(op, "POST", devices, register, "Idempotency-Key", "reg"), 201); again["state"] != "active" || again["id"] != device["id"] {
 		t.Fatal("device replay changed the pairing")
 	}
@@ -97,7 +98,7 @@ func TestSchoolGate(t *testing.T) {
 	gateResult(t, w.call(op, "POST", chips, link), 409)
 	gateResult(t, w.call(teacher, "POST", chips, link), 403)
 	tap := func(scan, key string, age int) *httptest.ResponseRecorder {
-		return w.call("", "POST", "/attendance/kiosk/taps", fmt.Sprintf(`{"code":%q,"ageSeconds":%d,"token":%q}`, scan, age, token), "Idempotency-Key", key)
+		return w.call("", "POST", "/attendance/kiosk/taps", fmt.Sprintf(`{"code":%q,"ageSeconds":%d}`, scan, age), "Idempotency-Key", key, "X-Gate-Credential", token)
 	}
 	if got := gateResult(t, tap("0000000000", "unknown", 0), 200); len(got) != 0 {
 		t.Fatalf("unknown card response included %d fields", len(got))
@@ -150,7 +151,7 @@ func TestSchoolGate(t *testing.T) {
 	gateResult(t, tap(other, "revoked", 0), 401)
 	gateResult(t, w.call(op, "POST", devices, strings.Replace(register, code, strings.Repeat("c", 16), 1)), 201)
 	w.clock.now = w.clock.now.Add(10 * time.Minute)
-	gateResult(t, w.call("", "POST", pair, strings.Replace(pairing, code, strings.Repeat("c", 16), 1)), 401)
+	gateResult(t, w.call("", "POST", pair, pairing, "X-Gate-Credential", strings.Repeat("c", 16)), 401)
 	if strings.Contains(w.logs.String(), token) || strings.Contains(w.logs.String(), chip) || strings.Contains(w.logs.String(), qr) {
 		t.Fatal("sensitive gate data logged")
 	}

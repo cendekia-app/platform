@@ -428,20 +428,14 @@ components:
       type: object
     GatePairing:
       additionalProperties: false
-      description: One-time code and a separate random kiosk token.
+      description: A fresh random token that the kiosk keeps.
       properties:
-        code:
-          maxLength: 16
-          minLength: 16
-          pattern: ^[a-f0-9]+$
-          type: string
         token:
           maxLength: 64
           minLength: 64
           pattern: ^[a-f0-9]+$
           type: string
       required:
-        - code
         - token
       type: object
     GatePolicy:
@@ -491,14 +485,7 @@ components:
           maxLength: 26
           pattern: ^([0-9]{10}|[A-Z2-7]{26})$
           type: string
-        token:
-          description: Paired device token.
-          maxLength: 64
-          minLength: 64
-          pattern: ^[a-f0-9]+$
-          type: string
       required:
-        - token
         - code
         - ageSeconds
       type: object
@@ -969,6 +956,16 @@ components:
       description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
       scheme: bearer
       type: http
+    gateCredential:
+      description: The one-time code of a kiosk, then its own token.
+      in: header
+      name: X-Gate-Credential
+      type: apiKey
+    gateMachine:
+      description: The secret in the callback address of a machine, which cannot send a header.
+      in: query
+      name: secret
+      type: apiKey
 info:
   description: Daily attendance records and corrections.
   title: Cendekia Attendance API
@@ -2172,6 +2169,17 @@ paths:
     post:
       description: "Exchange a code once. Problems: gate-denied."
       operationId: pairGateKiosk
+      parameters:
+        - description: One-time code shown to the office.
+          in: header
+          name: X-Gate-Credential
+          required: true
+          schema:
+            description: One-time code shown to the office.
+            maxLength: 16
+            minLength: 16
+            pattern: ^[a-f0-9]+$
+            type: string
       requestBody:
         content:
           application/json:
@@ -2248,6 +2256,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
+      security:
+        - gateCredential: []
       summary: Hubungkan perangkat gerbang
       tags:
         - attendance
@@ -2268,6 +2278,16 @@ paths:
             maxLength: 64
             minLength: 1
             pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Token of the paired kiosk.
+          in: header
+          name: X-Gate-Credential
+          required: true
+          schema:
+            description: Token of the paired kiosk.
+            maxLength: 64
+            minLength: 64
+            pattern: ^[a-f0-9]+$
             type: string
       requestBody:
         content:
@@ -2351,6 +2371,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
+      security:
+        - gateCredential: []
       summary: Catat kedatangan
       tags:
         - attendance
@@ -2461,10 +2483,9 @@ paths:
         content:
           application/json:
             schema:
-              contentMediaType: application/octet-stream
-              format: binary
-              maxLength: 8192
-              type: string
+              additionalProperties: false
+              description: The event of the machine, read only after its secret is checked.
+              type: object
         description: Machine scan.
         required: true
       responses:
@@ -2524,6 +2545,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Service Unavailable
+      security:
+        - gateMachine: []
       summary: Terima pemindaian kartu
       tags:
         - attendance

@@ -39,7 +39,7 @@ function PairReader({ connect }: { connect: (token: string) => void }) {
     setBusy(true);
     const token = gateSecret(32);
     try {
-      await gate.pair({ code, token });
+      await gate.pair(code, token);
       connect(token);
     } catch (e) {
       setError(e instanceof ApiError && e.status === 401 ? m.gate_pair_failed() : m.gate_retry());
