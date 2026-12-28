@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -59,7 +60,7 @@ func newYearWorld(t *testing.T, level string, last int) yearWorld {
 	if err := worker.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = worker.Stop(t.Context()) })
+	t.Cleanup(func() { _, worker = worker.Stop(context.WithoutCancel(t.Context())), nil })
 	pool, err := pgxpool.New(t.Context(), w.db.WorkerURL)
 	if err != nil {
 		t.Fatal(err)
