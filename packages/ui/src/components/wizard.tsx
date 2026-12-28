@@ -39,6 +39,8 @@ export function StepTrail({
               disabled={!reachable}
               onClick={() => reachable && onStep(i)}
               aria-current={now ? "step" : undefined}
+              // A narrow screen shows the name of the step at hand only.
+              aria-label={s.label}
               className="flex min-w-0 items-center gap-2 rounded-md text-left text-sm outline-none focus-visible:shadow-focus disabled:cursor-default"
             >
               <span

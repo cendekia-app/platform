@@ -21,7 +21,7 @@ func (f Form) apply(a *d.Application, i d.Intake) error {
 	a.Child, a.Guardian = f.Child, f.Guardian
 	a.Seen = d.Unique(f.Seen)
 	for _, doc := range a.Seen {
-		if !slices.Contains(i.Documents, doc) {
+		if !i.Asks(doc) && !slices.Contains(i.LaterDocuments, doc) {
 			return &d.FieldError{Field: "body.documentsSeen", Message: "Gelombang ini tidak meminta dokumen itu"}
 		}
 	}

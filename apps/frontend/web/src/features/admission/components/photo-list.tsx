@@ -9,7 +9,7 @@ import { useCommand } from "~/components/forms/use-command";
 import { missingPhotos } from "~/lib/admission-standing";
 
 import { ownApplicationApi } from "../hooks/own-application-api";
-import { documents } from "../model/intake";
+import { paperName } from "../model/intake";
 
 type Props = { code: string; own: OwnApplication; onChanged: (next: OwnApplication) => void };
 
@@ -28,6 +28,7 @@ export function PhotoList({ code, own, onChanged }: Props) {
             key={document}
             code={code}
             document={document}
+            name={paperName(document, own.wave.ownPapers)}
             there={own.photos.includes(document)}
             onChanged={onChanged}
           />
@@ -40,16 +41,17 @@ export function PhotoList({ code, own, onChanged }: Props) {
 function PhotoRow({
   code,
   document,
+  name,
   there,
   onChanged,
 }: {
   code: string;
   document: IntakeDocumentsItem;
+  name: string;
   there: boolean;
   onChanged: (next: OwnApplication) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const name = documents[document]();
   const put = useCommand<File, OwnApplication>({
     send: (_, file) => ownApplicationApi.putPhoto(code, document, file),
     done: onChanged,

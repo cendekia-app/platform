@@ -28,10 +28,9 @@ import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 import { admissionApi, keys } from "../hooks/admission-api";
 import { familyFacts } from "../model/family-facts";
 import { applicationForm, text } from "../model/form";
-import { day, documents, movesOf, pastState, stateOf, type Access } from "../model/intake";
+import { day, paperName, movesOf, pastState, stateOf, type Access } from "../model/intake";
 import { ApplicationFields } from "./application-fields";
-
-type Asking = "edit" | "withdraw" | "decline";
+import { FormAnswersList } from "./form-answers";
 
 type Props = {
   unit: string;
@@ -51,7 +50,7 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
     queryFn: () => admissionApi.application(unit, id),
     gcTime: 0,
   });
-  const [asking, ask] = useState<Asking>();
+  const [asking, ask] = useState<"edit" | "withdraw" | "decline">();
   const saved = (message: string) => (next: Application) => {
     ask(undefined);
     toast.success(message);
@@ -63,6 +62,11 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
     done: saved(m.adm_accepted()),
   });
   const row = query.data;
+  /** The answers carry the version of the application, so both are read again. */
+  const onAnswers = () => {
+    void query.refetch();
+    onChanged();
+  };
   const back = () => {
     ask(undefined);
     void query.refetch();
@@ -81,6 +85,7 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
         onClose={back}
       />
     );
+  const moves = row && movesOf(row, can);
   return (
     <Sheet open onOpenChange={(visible) => !visible && !accept.busy && onClose()}>
       <SheetContent width="lg" aria-describedby={undefined}>
@@ -91,33 +96,38 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
         </SheetHeader>
         <SheetBody>
           <ListState query={query} explain={errorMessage}>
-            {(data) => <Details unit={unit} wave={wave} row={data} />}
+            {(data) => <Details unit={unit} wave={wave} row={data} can={can} onSaved={onAnswers} />}
           </ListState>
           <Failure text={accept.failure} />
         </SheetBody>
-        {row && <Moves row={row} can={can} accept={accept} ask={ask} />}
+        {row && moves && (
+          <ApplicationActions
+            moves={moves}
+            busy={accept.busy}
+            ask={ask}
+            accept={() => accept.run(row)}
+          />
+        )}
       </SheetContent>
     </Sheet>
   );
 }
-
-function Moves({
-  row,
-  can,
-  accept,
+function ApplicationActions({
+  moves,
+  busy,
   ask,
+  accept,
 }: {
-  row: Application;
-  can: Access;
-  accept: { busy: boolean; run: (row: Application) => void };
-  ask: (move: Asking) => void;
+  moves: ReturnType<typeof movesOf>;
+  busy: boolean;
+  ask: (kind: "edit" | "withdraw" | "decline") => void;
+  accept: () => void;
 }) {
-  const moves = movesOf(row, can);
-  if (!Object.values(moves).some(Boolean)) return null;
+  if (!(moves.edit || moves.accept || moves.withdraw || moves.decline)) return null;
   return (
     <SheetFooter>
       {moves.withdraw && (
-        <Button variant="danger" disabled={accept.busy} onClick={() => ask("withdraw")}>
+        <Button variant="danger" disabled={busy} onClick={() => ask("withdraw")}>
           {m.adm_withdraw()}
         </Button>
       )}
@@ -132,12 +142,7 @@ function Moves({
         </Button>
       )}
       {moves.accept && (
-        <Button
-          className="sm:ml-auto"
-          variant="primary"
-          loading={accept.busy}
-          onClick={() => accept.run(row)}
-        >
+        <Button className="sm:ml-auto" variant="primary" loading={busy} onClick={accept}>
           {m.adm_accept()}
         </Button>
       )}
@@ -145,7 +150,19 @@ function Moves({
   );
 }
 
-function Details({ unit, wave, row }: { unit: string; wave: Intake; row: Application }) {
+function Details({
+  unit,
+  wave,
+  row,
+  can,
+  onSaved,
+}: {
+  unit: string;
+  wave: Intake;
+  row: Application;
+  can: Access;
+  onSaved: () => void;
+}) {
   const timeZone = asTimeZone(useQuery(unitZoneQuery(unit)).data);
   const when = (at: string) => formatDateTime(new Date(at), { timeZone });
   const state = stateOf(row);
@@ -166,12 +183,24 @@ function Details({ unit, wave, row }: { unit: string; wave: Intake; row: Applica
   return (
     <div className="flex flex-col gap-6">
       <Facts items={items} />
+      {!row.erased && (
+        <FormAnswersList
+          {...{ unit, can, onSaved }}
+          id={row.id}
+          read={(sensitive) => admissionApi.answers(unit, row.id, sensitive)}
+          writable={movesOf(row, can).answers}
+        />
+      )}
       {wave.documents.length > 0 && !row.erased && (
         <section>
           <h3 className="mb-2 text-sm font-medium">{m.adm_documents_seen()}</h3>
           <ul className="divide-y rounded-lg border text-sm">
             {wave.documents.map((key) => (
-              <DocumentRow key={key} name={documents[key]()} seen={row.seen.includes(key)} />
+              <DocumentRow
+                key={key}
+                name={paperName(key, wave.form?.ownPapers)}
+                seen={row.seen.includes(key)}
+              />
             ))}
           </ul>
         </section>

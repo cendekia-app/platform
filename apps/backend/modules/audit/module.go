@@ -107,6 +107,8 @@ type service struct {
 }
 
 func peopleFields(fields map[string][]string) {
+	fields["people.biodata.update"] = []string{"part"}
+	fields["people.sensitive_biodata.update"] = []string{"part"}
 	for _, op := range []string{"create", "block", "replace"} {
 		fields["people.card."+op] = []string{"status", "reason"}
 	}

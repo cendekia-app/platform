@@ -20,6 +20,11 @@ type Plan struct {
 	Order           d.Order
 	Audience        d.Audience
 	Documents       []string
+	Later           []string // papers asked at re-registration
+	Track           string
+	Form            d.Form
+	Language        string
+	Information     string
 }
 
 func fingerprint(v any) (string, error) {
@@ -33,6 +38,7 @@ func fingerprint(v any) (string, error) {
 
 func (p Plan) apply(i *d.Intake, year d.Year) {
 	i.Name, i.Year, i.OpensOn, i.EndsOn, i.Seats, i.Order, i.Audience, i.Documents = p.Name, year, p.OpensOn, p.EndsOn, p.Seats, p.Order, p.Audience, p.Documents
+	i.LaterDocuments, i.Track, i.Form, i.Language, i.Information = p.Later, p.Track, p.Form, p.Language, p.Information
 }
 
 // Intakes lists the unit's waves, newest first. A zero ID lists them all.
@@ -92,7 +98,7 @@ func (s *Service) CreateIntake(ctx context.Context, p Plan, key string) (d.Intak
 
 // check refuses a wave that cannot run. A wave for own pupils needs a school that takes part in central admissions (0057/BR-005).
 func (s *Service) check(ctx context.Context, q Session, i *d.Intake) error {
-	if err := i.Check(s.today()); err != nil || i.Audience == d.Everyone {
+	if err := i.Check(s.today(), s.catalogue()); err != nil || i.Audience == d.Everyone {
 		return err
 	}
 	unit, err := unitOf(ctx)
@@ -178,7 +184,7 @@ func (s *Service) OpenIntake(ctx context.Context, id value.ID, version int32) (d
 			return err
 		}
 		i.Year = year
-		if err := i.Open(by); err != nil {
+		if err := i.Open(by, s.catalogue()); err != nil {
 			return err
 		}
 		return q.Record(ctx, intakeChange("admission.intake.publish", *i))

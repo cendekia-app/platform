@@ -31,6 +31,8 @@ type Props = {
   row: Enrolment;
   canMove: boolean;
   close: (saved: boolean) => void;
+  /** Opens the record of the pupil, for those who may read it. */
+  openPupil: (() => void) | undefined;
 };
 
 const facts = (row: Enrolment, group: string) => [
@@ -51,7 +53,16 @@ const facts = (row: Enrolment, group: string) => [
  * One student's place in a class. Those who may can move the student to another class from a date; the earlier
  * placement stays in the class history.
  */
-export function EnrolmentSheet({ unit, term, groups, group = "-", row, canMove, close }: Props) {
+export function EnrolmentSheet({
+  unit,
+  term,
+  groups,
+  group = "-",
+  row,
+  canMove,
+  close,
+  openPupil,
+}: Props) {
   const save = useMutation({
     gcTime: 0,
     mutationFn: (body: Parameters<typeof api.move>[2]) => api.move(unit, row, body),
@@ -73,6 +84,11 @@ export function EnrolmentSheet({ unit, term, groups, group = "-", row, canMove, 
         </DialogHeader>
         <DialogBody className="flex flex-col gap-6">
           <FactGrid className="@lg:grid-cols-1" items={facts(row, group)} />
+          {openPupil && (
+            <Button className="self-start" onClick={openPupil}>
+              {m.enrol_open_pupil()}
+            </Button>
+          )}
           {movable && (
             <form
               id="move-student"

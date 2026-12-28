@@ -17,7 +17,8 @@ import { followLink } from "~/lib/admission-paths";
 
 import { ownApplicationApi } from "../hooks/own-application-api";
 import { familyForm } from "../model/form";
-import { day, documents } from "../model/intake";
+import { paperNames } from "../model/form-plan";
+import { day, waveName } from "../model/intake";
 import { FamilyFields } from "./family-fields";
 import { PublicFailure, PublicPage } from "./public-page";
 
@@ -77,7 +78,7 @@ function ApplyForm({
       if (!picked) throw new FormError(m.apply_pick_wave());
       const body: NewSubmission = { intakeId: picked, ...familyForm(form), consent };
       if (!consent) throw new FormError(m.apply_consent_needed());
-      return ownApplicationApi.send(address, key, body);
+      return ownApplicationApi.start(address, key, body);
     },
     done: ({ code }) => onSent(code),
   });
@@ -89,7 +90,7 @@ function ApplyForm({
   return (
     <PublicPage
       title={m.apply_title({ school: page.schoolName })}
-      description={several ? undefined : `${first.name}. ${waveFacts(first)}`}
+      description={several ? undefined : `${waveName(first)}. ${waveFacts(first)}`}
     >
       <form
         autoComplete="off"
@@ -112,18 +113,23 @@ function ApplyForm({
               >
                 {page.waves.map((option) => (
                   <ChoiceItem key={option.id} value={option.id}>
-                    <span className="block font-medium">{option.name}</span>
+                    <span className="block font-medium">{waveName(option)}</span>
                     <span className="block text-muted-foreground">{waveFacts(option)}</span>
                   </ChoiceItem>
                 ))}
               </ChoiceGroup>
             </Field>
           )}
+          {wave?.information && (
+            <p className="rounded-lg bg-subtle px-4 py-3 text-sm wrap-anywhere whitespace-pre-line">
+              {wave.information}
+            </p>
+          )}
           <FamilyFields errors={errors} changed={changed} />
           {!!wave?.documents.length && (
             <p className="text-sm text-muted-foreground">
               {m.apply_photos_later({
-                documents: wave.documents.map((key) => documents[key]()).join(", "),
+                documents: paperNames(wave.documents, wave.ownPapers),
               })}
             </p>
           )}
@@ -146,7 +152,7 @@ function ApplyForm({
           className="mt-6 w-full sm:w-auto"
           loading={command.busy}
         >
-          {m.apply_send()}
+          {m.apply_save_next()}
         </Button>
       </form>
     </PublicPage>
@@ -155,7 +161,7 @@ function ApplyForm({
 
 function Receipt({ code }: { code: string }) {
   return (
-    <PublicPage title={m.apply_sent()} description={m.apply_code_keep()}>
+    <PublicPage title={m.apply_started()} description={m.apply_code_keep()}>
       <CodeCard code={code} />
       <Button asChild variant="primary" className="w-full sm:w-auto sm:justify-self-start">
         <a href={followLink(code)}>{m.apply_continue()}</a>

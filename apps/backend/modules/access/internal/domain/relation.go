@@ -38,6 +38,7 @@ var relations = map[string]Relation{
 	"roster.enrolment.read":               RelationClass,
 	"people.student.read":                 RelationClass,
 	"people.guardian.read":                RelationClass,
+	"people.biodata.read":                 RelationClass,
 	"importer.export.create":              RelationClass, // rows limited to what the role reads
 	"finance.account.read":                RelationClass,
 	"finance.passbook.read":               RelationClass,

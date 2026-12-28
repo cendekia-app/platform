@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { EnrolmentsPage } from "~/features/enrolments";
 import { useCanAct, useReadPermission, useScopeUnit } from "~/features/shell";
+import { openRecord } from "~/hooks";
 
 const path = "/people-data/enrolments";
 function EnrolmentsRoute() {
@@ -9,6 +10,8 @@ function EnrolmentsRoute() {
   const read = useReadPermission("roster.enrolment.read");
   const create = useCanAct(path, "roster.enrolment.create");
   const move = useCanAct(path, "roster.enrolment.move");
+  const pupil = useReadPermission("people.student.read");
+  const navigate = useNavigate();
   const search = useReadPermission("people.student.list");
   return (
     <EnrolmentsPage
@@ -17,6 +20,16 @@ function EnrolmentsRoute() {
       read={read}
       create={create && search}
       move={move}
+      openPupil={
+        unit && pupil
+          ? (record) =>
+              void navigate({
+                to: "/people-data/students",
+                search: { unit },
+                state: openRecord(record),
+              })
+          : undefined
+      }
     />
   );
 }

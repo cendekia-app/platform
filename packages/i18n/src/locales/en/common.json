@@ -521,5 +521,21 @@
   "imp_no_rows": "No matching rows.",
   "imp_busy": "Processing file.",
   "imp_changed": "Review changes before saving.",
-  "imp_cancel": "Cancel import"
+  "imp_cancel": "Cancel import",
+  "bio_title": "Full biodata",
+  "bio_empty": "Not filled in yet",
+  "bio_full": "Complete",
+  "bio_filled": "{count} of {total} filled in",
+  "bio_recorded": "Every opening is recorded",
+  "bio_open": "Open",
+  "bio_view": "View",
+  "bio_edit": "Edit",
+  "bio_fill": "Fill in",
+  "bio_action_of": "{action} {part}",
+  "bio_form_hint": "Fill in what you know. The rest can follow.",
+  "bio_saved": "{part} saved",
+  "bio_no_answer": "Not filled in yet",
+  "bio_number": "Enter a number from {min} to {max}",
+  "bio_digits": "Enter {count} digits",
+  "bio_digits_range": "Enter {min} to {max} digits"
 }
