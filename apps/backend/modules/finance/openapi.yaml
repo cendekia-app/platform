@@ -14672,10 +14672,9 @@ paths:
         content:
           application/json:
             schema:
-              contentMediaType: application/octet-stream
-              format: binary
-              maxLength: 8192
-              type: string
+              additionalProperties: false
+              description: The event of the provider, read only after its signature is checked.
+              type: object
         description: The signed event, at most 8 KiB.
         required: true
       responses:
