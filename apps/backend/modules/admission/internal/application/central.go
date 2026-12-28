@@ -566,7 +566,7 @@ func (c *Central) AnswerChild(ctx context.Context, id value.ID, accept bool) (Ch
 	case !ok || stand.Erased:
 		return ChildOnward{}, d.ErrNotFound
 	case stand.Application != nil:
-		err = c.Office.answerOffer(there, stand.Application.ID, accept)
+		_, err = c.Office.answerOffer(there, Own{Submission: d.Submission{ID: rows[at].Submission, Version: stand.Version}, Application: stand.Application}, accept)
 	case accept:
 		err = d.ErrSubmission
 	default:
@@ -588,7 +588,7 @@ func (s *Service) withdrawSubmission(ctx context.Context, id value.ID) error {
 		if _, err := q.Hold(ctx, x.Intake, s.today()); err != nil {
 			return err
 		}
-		if x, err = q.Submission(ctx, id); err != nil {
+		if x, err = q.HoldSubmission(ctx, id); err != nil {
 			return err
 		}
 		if err := x.Withdraw(); err != nil {

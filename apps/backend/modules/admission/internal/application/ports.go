@@ -67,6 +67,8 @@ type Submissions interface {
 	// Submissions lists those of a wave without phone or photos, oldest first.
 	Submissions(ctx context.Context, intake value.ID) ([]d.Submission, error)
 	Submission(ctx context.Context, id value.ID) (d.Submission, error)
+	// HoldSubmission locks the family's row after the wave. The family can change it without locking the wave.
+	HoldSubmission(ctx context.Context, id value.ID) (d.Submission, error)
 	// Twin reports whether another undecided submission of the unit names the same child.
 	Twin(ctx context.Context, s d.Submission) (bool, error)
 	SaveSubmission(ctx context.Context, s d.Submission) error

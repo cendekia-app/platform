@@ -230,7 +230,7 @@ func (f Families) readOwn(ctx context.Context, tx pgx.Tx) (a.Own, error) {
 		return out, nil
 	}
 	x := d.Application{}
-	if err := tx.QueryRow(ctx, `SELECT id,number,status,offer_until,reserve_place,steps_settled,decided_on FROM admission.application`).Scan(&x.ID, &x.Number, &x.Status, &x.OfferUntil, &x.ReservePlace, &x.Settled, &x.DecidedOn); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT id,number,status,offer_until,reserve_place,steps_settled,decided_on,version FROM admission.application`).Scan(&x.ID, &x.Number, &x.Status, &x.OfferUntil, &x.ReservePlace, &x.Settled, &x.DecidedOn, &x.Version); err != nil {
 		return out, failed("read outcome", err)
 	}
 	agreed, err := readAgreements(ctx, tx, []value.ID{x.ID})

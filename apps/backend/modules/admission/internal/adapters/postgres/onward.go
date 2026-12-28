@@ -98,19 +98,20 @@ func (s session) ShareForm(ctx context.Context, school, intake value.ID, by d.Pe
 func (s Store) Standings(ctx context.Context, submissions []value.ID) (map[value.ID]d.Standing, error) {
 	out := make(map[value.ID]d.Standing, len(submissions))
 	err := db.InTenantBatch(ctx, s.Pool, func(b *pgx.Batch) {
-		b.Queue(`SELECT s.id,s.state,s.reason,s.erased_at IS NOT NULL,a.id,a.status,a.offer_until,a.reserve_place FROM admission.submission s
+		b.Queue(`SELECT s.id,s.version,s.state,s.reason,s.erased_at IS NOT NULL,a.id,a.version,a.status,a.offer_until,a.reserve_place FROM admission.submission s
  LEFT JOIN admission.application a ON (a.unit_id,a.id)=(s.unit_id,s.application_id) WHERE s.unit_id=`+readable+` AND s.id=ANY($1)`, submissions).Query(func(rows pgx.Rows) error {
 			for rows.Next() {
 				var id value.ID
 				var x d.Standing
 				var application *value.ID
+				var version *int32
 				var status *d.Status
 				var app d.Application
-				if err := rows.Scan(&id, &x.Submission, &x.Reason, &x.Erased, &application, &status, &app.OfferUntil, &app.ReservePlace); err != nil {
+				if err := rows.Scan(&id, &x.Version, &x.Submission, &x.Reason, &x.Erased, &application, &version, &status, &app.OfferUntil, &app.ReservePlace); err != nil {
 					return failed("scan standing", err)
 				}
-				if application != nil && status != nil {
-					app.ID, app.Status = *application, *status
+				if application != nil && version != nil && status != nil {
+					app.ID, app.Version, app.Status = *application, *version, *status
 					x.Application = &app
 				}
 				out[id] = x

@@ -260,15 +260,20 @@ func (f *Families) Answer(ctx context.Context, code string, accept bool) (Own, e
 			return w.Save(ctx, o.Submission)
 		})
 	}
-	if err := f.Office.answerOffer(asApplicant(ctx, o.Portal.Unit), o.Application.ID, accept); err != nil {
-		return o, err
-	}
-	return f.Read(ctx, code)
+	return f.Office.answerOffer(asApplicant(ctx, o.Portal.Unit), o, accept)
 }
 
-// answerOffer moves one application for its family, under the same lock and rules as at the counter.
-func (s *Service) answerOffer(ctx context.Context, id value.ID, accept bool) error {
-	_, _, err := s.editAs(ctx, d.Person{At: s.Clock.Now()}, id, anyVersion, func(q Session, _ d.Intake, a *d.Application, by d.Person) error {
+// A renewal changes the submission version even if the application is unchanged.
+// Check both versions under the wave lock and answer from the committed move.
+func (s *Service) answerOffer(ctx context.Context, o Own, accept bool) (Own, error) {
+	current, _, err := s.editAs(ctx, d.Person{At: s.Clock.Now()}, o.Application.ID, o.Application.Version, func(q Session, _ d.Intake, a *d.Application, by d.Person) error {
+		form, err := q.HoldSubmission(ctx, o.Submission.ID)
+		if err != nil {
+			return err
+		}
+		if form.Erased || form.Version != o.Submission.Version || form.Application == nil || *form.Application != a.ID {
+			return d.ErrNoOwn
+		}
 		answer := func() (d.Event, error) { return a.Withdraw(by, "") }
 		if accept {
 			answer = func() (d.Event, error) { return a.Accept(by) }
@@ -279,7 +284,16 @@ func (s *Service) answerOffer(ctx context.Context, id value.ID, accept bool) err
 		}
 		return move(ctx, q, "admission.application.review", *a, e)
 	})
-	return err
+	if err != nil {
+		return Own{}, err
+	}
+	o.Application.Status, o.Application.OfferUntil, o.Application.ReservePlace = current.Status, current.OfferUntil, current.ReservePlace
+	o.Application.Version, o.Application.DecidedOn = current.Version, current.DecidedOn
+	// Giving the seat up also frees the sessions that are still to come.
+	o.Application.Sittings = slices.DeleteFunc(o.Application.Sittings, func(mine d.Sitting) bool {
+		return !slices.ContainsFunc(current.Sittings, func(x d.Sitting) bool { return x.ID == mine.ID })
+	})
+	return o, nil
 }
 
 func unitOf(ctx context.Context) (value.ID, error) {

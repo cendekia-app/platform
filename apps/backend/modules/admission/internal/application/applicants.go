@@ -178,7 +178,7 @@ func (s *Service) edit(ctx context.Context, id value.ID, version int32, fn func(
 	return s.editAs(ctx, by, id, version, fn)
 }
 
-// anyVersion edits an application as it stands: a family sees its state, not its version.
+// anyVersion edits an application as it stands: who records one result or picks one session does not hold the whole form.
 const anyVersion = 0
 
 func (s *Service) editAs(ctx context.Context, by d.Person, id value.ID, version int32, fn func(q Session, i d.Intake, a *d.Application, by d.Person) error) (d.Application, d.Intake, error) {

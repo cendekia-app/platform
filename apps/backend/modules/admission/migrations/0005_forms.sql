@@ -137,7 +137,10 @@ ALTER TABLE submission DROP CONSTRAINT submission_state_check,
     ADD CONSTRAINT submission_state_check CHECK (state IN ('waiting', 'returned', 'taken', 'refused', 'withdrawn'));
 ALTER POLICY submission_applicant_sends ON submission
     WITH CHECK (state = 'waiting' AND application_id IS NULL AND request_digest = (SELECT admission.applicant_request()));
-ALTER POLICY submission_applicant_changes ON submission USING (state IN ('waiting', 'returned')) WITH CHECK (state IN ('waiting', 'withdrawn'));
+ALTER POLICY submission_applicant_changes ON submission
+    USING (state IN ('waiting', 'returned'))
+    WITH CHECK (state IN ('waiting', 'withdrawn')
+        OR (state = 'returned' AND request_digest = (SELECT admission.applicant_request())));
 ALTER POLICY submission_document_applicant ON submission_document
     WITH CHECK (EXISTS (SELECT FROM admission.submission s WHERE (s.unit_id, s.id) = (submission_document.unit_id, submission_id)
         AND s.state IN ('waiting', 'returned')));

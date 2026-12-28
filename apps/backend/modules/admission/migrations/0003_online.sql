@@ -125,7 +125,28 @@ CREATE POLICY submission_applicant_sends ON submission AS RESTRICTIVE FOR INSERT
     WITH CHECK (state = 'waiting' AND application_id IS NULL AND request_digest = (SELECT admission.applicant_request()));
 -- Only the office takes in, returns or refuses, and what it decided stays.
 CREATE POLICY submission_applicant_changes ON submission AS RESTRICTIVE FOR UPDATE TO cendekia_applicant
-    USING (state IN ('waiting', 'returned')) WITH CHECK (state IN ('waiting', 'withdrawn'));
+    USING (state IN ('waiting', 'returned'))
+WITH CHECK (state IN ('waiting', 'withdrawn')
+    OR (state = 'returned' AND request_digest = (SELECT admission.applicant_request())));
+
+-- The original request may replace only its code on a returned form. Compare old and new rows here
+-- because a policy's WITH CHECK sees only the new row.
+-- +goose StatementBegin
+CREATE FUNCTION keep_returned_form() RETURNS trigger LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+    IF current_user = 'cendekia_applicant'
+        AND (OLD.state <> 'returned' OR NEW.reason IS DISTINCT FROM OLD.reason
+            OR (admission.applicant_request() IS NOT NULL
+                AND to_jsonb(NEW) - 'code_digest' IS DISTINCT FROM to_jsonb(OLD) - 'code_digest')) THEN
+        RAISE EXCEPTION 'only the office can return a form' USING ERRCODE = '42501';
+    END IF;
+    RETURN NEW;
+END
+$$;
+-- +goose StatementEnd
+CREATE TRIGGER keep_returned_form BEFORE UPDATE ON submission
+    FOR EACH ROW WHEN (NEW.state = 'returned') EXECUTE FUNCTION keep_returned_form();
+
 CREATE POLICY submission_document_applicant ON submission_document TO cendekia_applicant
     USING (EXISTS (SELECT FROM admission.submission s WHERE (s.unit_id, s.id) = (submission_document.unit_id, submission_id) AND s.erased_at IS NULL))
     WITH CHECK (EXISTS (SELECT FROM admission.submission s WHERE (s.unit_id, s.id) = (submission_document.unit_id, submission_id)
@@ -210,6 +231,7 @@ REVOKE ALL ON intake, application FROM cendekia_applicant;
 DROP TABLE submission_document;
 DROP POLICY portal_applicant ON portal;
 DROP TABLE submission, portal;
+DROP FUNCTION keep_returned_form();
 DROP FUNCTION applicant_request();
 DROP FUNCTION applicant_code();
 DROP FUNCTION applicant_page();

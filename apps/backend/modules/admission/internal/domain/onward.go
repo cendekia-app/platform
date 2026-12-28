@@ -26,6 +26,8 @@ type Onward struct {
 
 // Standing is what the school of origin and the guardian see of a submission in the other school (0057/BR-003).
 type Standing struct {
+	// Version is that of the submission.
+	Version     int32
 	Submission  SubmissionState
 	Reason      string
 	Application *Application
