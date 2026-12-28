@@ -76,6 +76,7 @@ it("opens a conversation, marks what was shown and keeps an unsent text", async 
   expect(row).toHaveTextContent("Baru");
   fireEvent.click(row!);
   expect(await (await sheet()).findByText("Izin bertanya")).toBeVisible();
+  expect(await screen.findByRole("dialog")).toHaveTextContent("4A");
   await waitFor(() =>
     expect(markGuardianMessagesSeen).toHaveBeenCalledExactlyOnceWith(
       { studentId: "s1", guardianId: "g1", until: "2027-01-08T03:00:00.5Z" },
@@ -85,7 +86,11 @@ it("opens a conversation, marks what was shown and keeps an unsent text", async 
   fireEvent.change((await sheet()).getByLabelText("Pesan baru"), { target: { value: "Silakan" } });
   fireEvent.click((await sheet()).getByRole("button", { name: "Tutup" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  fireEvent.click(screen.getAllByRole("button", { name: /Wali Contoh/ })[0]!);
+  const [draft, other] = screen.getAllByRole("button", { name: /Wali Contoh/ });
+  expect(draft).toHaveTextContent("Draf");
+  expect(draft).not.toHaveTextContent("Silakan");
+  expect(other).not.toHaveTextContent("Draf");
+  fireEvent.click(draft!);
   expect(await (await sheet()).findByLabelText("Pesan baru")).toHaveValue("Silakan");
 });
 

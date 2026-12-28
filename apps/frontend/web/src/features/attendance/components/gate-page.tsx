@@ -24,7 +24,7 @@ import { useRepositories } from "~/providers/repositories";
 import { EnrolReader, GateRules, RevokeReader } from "./gate-forms";
 
 const status = {
-  waiting: m.gate_waiting,
+  waiting: m.gate_code_waiting,
   revoked: m.gate_revoked,
   expired: m.gate_expired,
   active: m.gate_active,

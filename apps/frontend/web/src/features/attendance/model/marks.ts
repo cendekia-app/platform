@@ -1,8 +1,8 @@
 import type { Mark, Pupil } from "@cendekia/api-client/attendance";
 import { m } from "@cendekia/i18n/messages";
 
-/** One tap per pupil. "Telat" is present and late, so an absence can never be late. */
-export const choices = ["hadir", "telat", "sakit", "izin", "alpa"] as const;
+/** In the order a tap goes round. "Telat" is present and late, so an absence can never be late. */
+export const choices = ["hadir", "sakit", "izin", "alpa", "telat"] as const;
 export type Choice = (typeof choices)[number];
 /** The marks a person has set so far, by pupil; a pupil without one is still open. */
 export type Draft = Readonly<Record<string, Choice>>;
@@ -12,8 +12,23 @@ export const choiceLabel: Record<Choice, () => string> = {
   telat: m.presence_telat,
   sakit: m.presence_sakit,
   izin: m.presence_izin,
-  alpa: m.presence_alpa,
+  alpa: m.presence_unexcused,
 };
+
+/** The one letter on a pupil's button, and the key that sets it. */
+export const letters: Record<Choice, string> = {
+  hadir: "H",
+  sakit: "S",
+  izin: "I",
+  alpa: "A",
+  telat: "T",
+};
+export const choiceByLetter = (key: string) =>
+  choices.find((choice) => letters[choice] === key.toUpperCase());
+
+/** What the next tap gives. A pupil without a mark starts at present. */
+export const nextChoice = (choice: Choice | undefined): Choice =>
+  choices[choice ? (choices.indexOf(choice) + 1) % choices.length : 0]!;
 
 export const choiceOf = (mark: Pick<Mark, "status" | "late">): Choice =>
   mark.status === "hadir" && mark.late ? "telat" : mark.status;
@@ -48,7 +63,7 @@ export function marksOf(pupils: readonly Pupil[], draft: Draft): Mark[] | null {
 export const openPupils = (pupils: readonly Pupil[], draft: Draft) =>
   pupils.filter(({ id }) => !draft[id]);
 
-/** Fills only the pupils nobody has marked; a mark already set stays. */
+/** A class not sent yet starts present, except for the pupils in `draft`. */
 export const fillPresent = (pupils: readonly Pupil[], draft: Draft): Draft => ({
   ...Object.fromEntries(pupils.map(({ id }) => [id, "hadir" as const])),
   ...draft,

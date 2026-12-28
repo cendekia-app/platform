@@ -75,7 +75,7 @@ const parts = [
   { key: "hadir", label: m.presence_hadir, className: "bg-chart-1" },
   { key: "sakit", label: m.presence_sakit, className: "bg-chart-2" },
   { key: "izin", label: m.presence_izin, className: "bg-chart-3" },
-  { key: "alpa", label: m.presence_alpa, className: "bg-destructive" },
+  { key: "alpa", label: m.presence_unexcused, className: "bg-destructive" },
 ] as const;
 
 function Report({ data }: { data: MonthlyReport }) {

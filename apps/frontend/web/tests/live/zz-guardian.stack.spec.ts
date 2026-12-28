@@ -1,5 +1,6 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
 
+import { mark as markPupil } from "../attendance-mark";
 import {
   fillRegister,
   gallery,
@@ -215,12 +216,15 @@ async function writesWithTeacher(
   await teacher.goto(inbox);
   const talk = teacher.getByRole("main").getByRole("button", { name: new RegExp(child.guardian) });
   await expect(talk).toBeVisible();
+  await expect(talk).toContainText(child.name);
+  await expect(talk).toContainText("4B");
   await expect(talk.getByText("Baru", { exact: true })).toHaveCount(waits ? 0 : 1);
   await shot(teacher, width, "13-daftar-percakapan");
   await gallery(teacher, width, "daftar-percakapan");
   await talk.click();
   await expect(sheet.getByText(question)).toBeVisible();
   await expect(sheet.getByText(answer)).toHaveCount(waits ? 0 : 1);
+  await expect(sheet).toContainText("4B");
   await shot(teacher, width, "14-percakapan-guru");
   await gallery(teacher, width, "percakapan-guru");
   await teacher.context().close();
@@ -240,7 +244,7 @@ async function explainsAbsence(
   const pupil = main.getByRole("listitem").filter({ hasText: child });
   const correct = async (mark: string, reason: string) => {
     await main.getByRole("button", { name: "Koreksi", exact: true }).click();
-    await pupil.getByText(mark, { exact: true }).click();
+    await markPupil(pupil, mark);
     await main.getByRole("combobox", { name: "Alasan koreksi" }).click();
     await teacher.getByRole("option", { name: reason }).click();
     await main.getByRole("button", { name: "Simpan koreksi" }).click();
@@ -248,7 +252,7 @@ async function explainsAbsence(
     await expect(main.getByRole("button", { name: "Koreksi", exact: true })).toBeVisible();
   };
   await teacher.goto(`/attendance/students?unit=${unit}`);
-  await correct("Alpa", "Salah isi");
+  await correct("Tanpa keterangan", "Salah isi");
 
   await guardian.goto("/my-children");
   const alert = guardian
@@ -279,15 +283,19 @@ async function explainsAbsence(
   await main.getByRole("link", { name: "Buka Izin" }).click();
   const letter = main.getByRole("button", { name: new RegExp(child) });
   await expect(letter).toContainText("Perlu dicek");
+  await expect(letter).toContainText("4B");
+  await expect(main.getByText("Demam sejak semalam.")).toHaveCount(0);
   await shot(teacher, width, "18-daftar-izin");
   await gallery(teacher, width, "daftar-izin");
   await letter.click();
   const detail = teacher.getByRole("dialog");
   await expect(detail.getByText("Demam sejak semalam.")).toBeVisible();
+  await expect(detail).toContainText("4B");
   await shot(teacher, width, "19-izin");
   await gallery(teacher, width, "izin");
   await detail.getByRole("link", { name: /^Buka presensi / }).click();
   await expect(pupil).toContainText("Kabar wali: Sakit");
+  await expect(main.getByText("Demam sejak semalam.")).toHaveCount(0);
   await shot(teacher, width, "20-kabar-wali");
   await gallery(teacher, width, "kabar-wali");
   await correct("Sakit", "Kabar dari wali");
