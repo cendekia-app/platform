@@ -49,6 +49,7 @@ type Year struct {
 	Grade      value.ID
 	GradeName  string
 	FirstGrade bool
+	Untested   bool // no test and no mark may decide about these children (0059/FR-015)
 }
 
 // Intake is one wave (gelombang) with its own seats and order.
@@ -66,12 +67,14 @@ type Intake struct {
 	Form             Form
 	Language         string // of the questions: id or en
 	Information      string // what families read about costs and contact
+	Steps            []Step
 	Status           IntakeStatus
 	Version          int32
 	Made             Person
 	Opened, Closed   *Person
 	Counts           Counts
 	WaitingSelection bool
+	Moves            []SeatMove // only when one wave is read
 }
 
 // Counts are the applications of a wave by where they stand today.
@@ -99,8 +102,11 @@ func (i *Intake) Check(today value.Date, catalogue []form.Part) error {
 		return ErrYearEnded
 	case i.Audience != Everyone && i.Audience != OwnPupils:
 		return &FieldError{"body.audience", "Pilih untuk siapa gelombang ini"}
-	case i.Order == ByScore && i.Year.FirstGrade:
+	case i.Order == ByScore && i.Year.Untested:
 		return ErrScoreForbidden
+	}
+	if err := i.checkSteps(); err != nil {
+		return err
 	}
 	if err := i.checkPapers(); err != nil {
 		return err

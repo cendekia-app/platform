@@ -169,6 +169,9 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			first, unit, years[i], from(start, time.July, 1), from(start, time.December, 31), second, from(start+1, time.January, 1), from(start+1, time.June, 30))
 		calendar.Queue(`INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,$3,$4,$5)`,
 			grades[i], unit, []string{"four", "seven"}[i], []string{"Kelas 4", "Kelas 7"}[i], []int{4, 7}[i])
+		if i == 0 { // a grade above the first one, where children may be ranked by score
+			calendar.Queue("INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,'five','Kelas 5',5)", value.NewID(), unit)
+		}
 		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "importer.reports", unit)
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction", "payout"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)
@@ -225,6 +228,8 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			homeroomStaff = staff
 		}
 	}
+	head := s.create(operator, out.units[1], "/people/staff", fmt.Sprintf(`{"fullName":"Hadi Kepala SMP","gender":"male","assignment":{"position":"principal","startsOn":%q}}`, from(start, time.July, 1)))
+	member(account("smp_principal", "staff", &head, &foundation), out.units[1], "principal", false)
 	board := account("foundation_board", "board", nil, &foundation)
 	grant := &pgx.Batch{}
 	grant.Queue("INSERT INTO access.board_grant(foundation_id,account_id,created_at) VALUES($1,$2,now())", foundation, board)

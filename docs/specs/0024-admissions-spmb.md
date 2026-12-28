@@ -42,8 +42,8 @@ the first visit to the class list, and at any moment the principal sees how many
 
 - FR-001: When an operator prepares a wave, admission shall save it as a draft with a name, school year, grade level,
   first and last day, seats, order of admission (`registered`, `age` or `score`) and the documents to show. If the
-  year has ended, the days are reversed, or the order is `score` for the unit's first grade level, then it shall
-  refuse the wave.
+  year has ended, the days are reversed, or the order is `score` where 0059/FR-015 forbids marks (a TK or RA, the first grade of an SD
+  or MI), then it shall refuse the wave.
 - FR-002: When a principal who did not prepare it opens the wave, admission shall accept applications from its first
   to its last day. The seats, the order and the documents shall not change after that.
 - FR-003: When an operator registers a child in an open wave, admission shall give the next registration number and

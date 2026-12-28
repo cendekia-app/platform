@@ -13,7 +13,11 @@ func (h Handler) intake(ctx context.Context, i domain.Intake, err error) (*resul
 	if err != nil {
 		return nil, problem(err)
 	}
-	s, err := h.staff(ctx, &i.Made, i.Opened, i.Closed)
+	people := []*domain.Person{&i.Made, i.Opened, i.Closed}
+	for n := range i.Moves {
+		people = append(people, &i.Moves[n].By)
+	}
+	s, err := h.staff(ctx, people...)
 	if err != nil {
 		return nil, problem(err)
 	}
@@ -27,6 +31,12 @@ func (h Handler) application(ctx context.Context, a domain.Application, i domain
 	people := []*domain.Person{&a.Made}
 	for n := range a.History {
 		people = append(people, &a.History[n].By)
+	}
+	for n := range a.Results {
+		people = append(people, &a.Results[n].By)
+	}
+	for n := range a.Agreed {
+		people = append(people, &a.Agreed[n].By)
 	}
 	s, err := h.staff(ctx, people...)
 	if err != nil {
@@ -78,7 +88,7 @@ func plan(p IntakePlan) application.Plan {
 		audience = domain.OwnPupils
 	}
 	return application.Plan{Audience: audience, Name: p.Name, Year: p.SchoolYearID, Grade: p.GradeLevelID, OpensOn: p.OpensOn, EndsOn: p.EndsOn, Seats: p.Seats, Order: domain.Order(p.Order), Documents: p.Documents,
-		Later: p.LaterDocuments, Track: p.Track, Form: p.Form.domain(), Language: p.Language, Information: p.Information}
+		Later: p.LaterDocuments, Track: p.Track, Form: p.Form.domain(), Language: p.Language, Information: p.Information, Steps: stepsOf(p.Steps)}
 }
 
 func (h Handler) createIntake(ctx context.Context, in *createIntakeInput) (*result[Intake], error) {
@@ -118,6 +128,14 @@ func (h Handler) closeIntake(ctx context.Context, in *moveIntakeInput) (*result[
 		return nil, errNoDatabase
 	}
 	i, err := h.service.CloseIntake(ctx, in.ID, version(in.Match))
+	return h.intake(ctx, i, err)
+}
+
+func (h Handler) moveSeats(ctx context.Context, in *moveSeatsInput) (*result[Intake], error) {
+	if h.service == nil {
+		return nil, errNoDatabase
+	}
+	i, err := h.service.MoveSeats(ctx, in.ID, version(in.Match), in.Body.ToIntakeID, in.Body.Seats, in.Body.Reason)
 	return h.intake(ctx, i, err)
 }
 

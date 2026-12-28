@@ -17,8 +17,10 @@ type Applicant struct {
 	Guardian         string
 	Relationship     string
 	Phone            string
-	Confirmed        bool     // another child than the student people already has by this name and birth date
-	By               value.ID // the account that enters the child
+	// Biodata is what the family wrote, by part and field (0059/FR-021).
+	Biodata   map[string]map[string]string
+	Confirmed bool     // another child than the student people already has by this name and birth date
+	By        value.ID // the account that enters the child
 }
 
 // AdmissionRefusal is why no student was made. Message is for the operator.

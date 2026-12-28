@@ -30,9 +30,10 @@ type SchoolQuestion struct {
 }
 
 type FormPlan struct {
-	Asks      []AskedField     `json:"asks" maxItems:"200"`
-	Questions []SchoolQuestion `json:"questions" maxItems:"20"`
-	OwnPapers []string         `json:"ownPapers" maxItems:"5" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Papers the school names itself. A wave asks for them as own_a, own_b and so on."`
+	Asks       []AskedField     `json:"asks" maxItems:"200"`
+	Questions  []SchoolQuestion `json:"questions" maxItems:"20"`
+	OwnPapers  []string         `json:"ownPapers" maxItems:"5" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Papers the school names itself. A wave asks for them as own_a, own_b and so on."`
+	Statements []FormStatement  `json:"statements,omitempty" maxItems:"8" doc:"What the guardian agrees to when the child takes the seat. The first one is statement 1."`
 }
 
 type FormOption struct {
@@ -73,7 +74,7 @@ type FormSection struct {
 // FormAnswers is the whole form of one child.
 type FormAnswers struct {
 	Sections []FormSection `json:"sections" maxItems:"20"`
-	Missing  []string      `json:"missing" maxItems:"400" maxLength:"80" pattern:"^[a-z_]+\\.[a-z0-9_]+$" doc:"Required questions of registration without an answer, as part.field."`
+	Missing  []string      `json:"missing" maxItems:"400" maxLength:"80" pattern:"^[a-z_]+\\.[a-z0-9_]+$" doc:"Required questions without an answer, of those asked now, as part.field."`
 	Version  int32         `json:"version" minimum:"1" maximum:"2147483647" doc:"Of the application or the online form."`
 }
 
@@ -88,11 +89,15 @@ type FormPreset struct {
 	Form           FormPlan `json:"form"`
 	Documents      []string `json:"documents" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20"`
 	LaterDocuments []string `json:"laterDocuments" maxItems:"22" enum:"birth_certificate,family_card,guardian_identity,report_card,graduation_letter,photo,diploma,transfer_letter,achievement,aid_card,immunisation,health_letter,expert_letter,conduct_letter,baptism,passport,stay_permit,own_a,own_b,own_c,own_d,own_e" maxLength:"20"`
+	Steps          []string `json:"steps" maxItems:"7" enum:"observation,written_test,child_interview,parent_interview,quran,health,placement" maxLength:"16"`
+	Language       string   `json:"language" enum:"id,en" maxLength:"2" doc:"Of the pages and sheets for families."`
 }
 
 type FormCatalogue struct {
 	Parts   []FormSection `json:"parts" maxItems:"20" doc:"Every question a wave may ask, in the order of the form."`
 	Presets []FormPreset  `json:"presets" maxItems:"20" doc:"The usual forms per kind of school."`
+	// Untested tells the form which grade levels take no test and no mark (FR-015).
+	Untested string `json:"untested" enum:"none,first,all" maxLength:"5" doc:"Grade levels without a test or marks: none, the first one, or all."`
 }
 
 func (AskedField) SchemaDescription() string     { return "A question of the catalogue in a wave." }
@@ -179,6 +184,9 @@ func (p *FormPlan) domain() domain.Form {
 		return domain.Form{}
 	}
 	out := domain.Form{OwnPapers: p.OwnPapers, Asks: make([]domain.Ask, len(p.Asks)), Questions: make([]domain.Question, len(p.Questions))}
+	for _, s := range p.Statements {
+		out.Statements = append(out.Statements, domain.Statement(s))
+	}
 	for n, a := range p.Asks {
 		out.Asks[n] = domain.Ask(a)
 	}
@@ -193,6 +201,9 @@ func formBody(f domain.Form) FormPlan {
 	for n, a := range f.Asks {
 		out.Asks[n] = AskedField(a)
 	}
+	for _, s := range f.Statements {
+		out.Statements = append(out.Statements, FormStatement(s))
+	}
 	for n, q := range f.Questions {
 		out.Questions[n] = SchoolQuestion{Kind: string(q.Kind), Label: q.Label, Choices: q.Choices, Later: q.Later, Required: q.Required}
 	}
@@ -201,7 +212,7 @@ func formBody(f domain.Form) FormPlan {
 
 func waveForm(i domain.Intake) WaveForm {
 	plan := formBody(i.Form)
-	return WaveForm{Track: i.Track, Form: &plan, LaterDocuments: i.LaterDocuments, Language: i.Language, Information: i.Information}
+	return WaveForm{Track: i.Track, Form: &plan, LaterDocuments: i.LaterDocuments, Language: i.Language, Information: i.Information, Steps: stepBodies(i.Steps)}
 }
 
 func ownPapers(i domain.Intake) []string { return append([]string{}, i.Form.OwnPapers...) }
@@ -251,9 +262,17 @@ func (h Handler) formCatalogue(ctx context.Context, _ *catalogueInput) (*result[
 	for n, p := range x.Parts {
 		sections[n] = domain.Section{Part: p}
 	}
-	out := FormCatalogue{Parts: sectionBodies(sections, nil, nil), Presets: make([]FormPreset, len(x.Presets))}
+	out := FormCatalogue{Parts: sectionBodies(sections, nil, nil), Presets: make([]FormPreset, len(x.Presets)), Untested: x.Untested}
 	for n, p := range x.Presets {
-		out.Presets[n] = FormPreset{Key: p.Key, Suggested: p.Key == x.Preset, Form: formBody(p.Form), Documents: p.Papers, LaterDocuments: p.Later}
+		out.Presets[n] = FormPreset{Key: p.Key, Suggested: p.Key == x.Preset, Form: formBody(p.Form), Documents: p.Papers, LaterDocuments: p.Later, Steps: kindNames(p.Steps), Language: p.Language}
 	}
 	return private(out), nil
+}
+
+func kindNames(kinds []domain.StepKind) []string {
+	out := make([]string, len(kinds))
+	for n, k := range kinds {
+		out[n] = string(k)
+	}
+	return out
 }
