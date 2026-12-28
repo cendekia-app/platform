@@ -13,6 +13,9 @@
       ],
       "ignoreDependencies": ["tailwindcss"]
     },
+    "apps/frontend/site": {
+      "entry": ["src/build.ts"]
+    },
     "packages/api-client": {
       "ignoreDependencies": [
         "@tanstack/react-query",

@@ -39,8 +39,8 @@ export function CarryOver({
           <AlertDialogDescription>
             {m.roll_next_semester_about({ date: formatDate(new Date(term.startsOn)) })}
           </AlertDialogDescription>
+          <Failure text={command.failure} />
         </AlertDialogHeader>
-        <Failure text={command.failure} />
         <AlertDialogFooter>
           <AlertDialogCancel asChild>
             <Button disabled={command.busy}>{m.period_cancel()}</Button>
