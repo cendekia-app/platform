@@ -113,10 +113,18 @@ func (s FeeExport) Rows(ctx context.Context, filters map[string]string, yield fu
 	return r.Export(yield)
 }
 func (r FeeAging) Export(yield func([]any) error) error {
+	labels := map[string]string{
+		"current": "Belum jatuh tempo", "days_1_30": "1–30 hari", "days_31_60": "31–60 hari",
+		"days_61_90": "61–90 hari", "days_over_90": "Lebih dari 90 hari",
+	}
 	for i, buckets := range [][]FeeAgingBucket{r.CurrentBills.Buckets, r.OpeningArrears.Buckets, r.Buckets} {
-		origin := []string{"current_bills", "opening_arrears", "total"}[i]
+		origin := []string{"Tagihan berjalan", "Tunggakan awal", "Total"}[i]
 		for _, b := range buckets {
-			if e := yield([]any{r.AsOf, origin, b.Bucket, b.InvoiceCount, int64(b.Amount)}); e != nil {
+			label, ok := labels[b.Bucket]
+			if !ok {
+				return fmt.Errorf("export fee aging: unknown bucket %q", b.Bucket)
+			}
+			if e := yield([]any{r.AsOf, origin, label, b.InvoiceCount, int64(b.Amount)}); e != nil {
 				return e
 			}
 		}

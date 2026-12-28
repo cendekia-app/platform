@@ -22,7 +22,7 @@ func TestFeeIsolation(t *testing.T) {
 	}
 	defer p.Close()
 	var n int
-	if err = d.Owner.QueryRow(ctx, `SELECT count(*) FROM pg_class WHERE relnamespace='finance'::regnamespace AND relkind='r' AND relname LIKE 'fee\_%' AND relrowsecurity AND relforcerowsecurity`).Scan(&n); err != nil || n != 25 {
+	if err = d.Owner.QueryRow(ctx, `SELECT count(*) FROM pg_class WHERE relnamespace='finance'::regnamespace AND relkind='r' AND relname LIKE 'fee\_%' AND relrowsecurity AND relforcerowsecurity`).Scan(&n); err != nil || n != 27 {
 		t.Fatalf("protected tables %d: %v", n, err)
 	}
 	unit, other := value.NewID(), value.NewID()

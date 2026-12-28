@@ -408,3 +408,116 @@ func TestReadableUnitsDoNotLeakNumbers(t *testing.T) {
 		t.Fatalf("a foundation scope read unit B's numbers: %v", err)
 	}
 }
+
+func (e env) issueBatch(ctx context.Context, on value.Date, count int, commit bool) ([]string, error) {
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err = db.ScopeTx(ctx, tx); err != nil {
+		return nil, err
+	}
+	numbers, err := e.store.NextNumbers(ctx, tx, receipt, on, count)
+	if err != nil {
+		return nil, err
+	}
+	if !commit {
+		return numbers, tx.Rollback(ctx)
+	}
+	return numbers, tx.Commit(ctx)
+}
+
+func TestNextNumbersConcurrent(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := unitCtx(t.Context())
+	on := date(t, "2027-01-11")
+	var wg sync.WaitGroup
+	issued := make(chan []string, 25)
+	for i := range 25 {
+		wg.Go(func() {
+			commit := i%5 != 0
+			ns, err := e.issueBatch(ctx, on, 5, commit)
+			if err != nil || len(ns) != 5 {
+				t.Errorf("batch %d: %v %v", i, ns, err)
+				return
+			}
+			if commit {
+				issued <- ns
+			}
+		})
+	}
+	wg.Wait()
+	close(issued)
+	var batches [][]string
+	for ns := range issued {
+		batches = append(batches, ns)
+	}
+	slices.SortFunc(batches, slices.Compare[[]string])
+	series := e.series(t, ctx, receipt)
+	rows, err := e.store.ListIssued(ctx, series.ID, "2027", 0, 200)
+	if err != nil || len(batches) != 20 || len(rows) != 100 || series.NextNumber != "KW/2027/000101" {
+		t.Fatalf("commits %d, issued %d, next %q: %v", len(batches), len(rows), series.NextNumber, err)
+	}
+	for i, row := range rows {
+		want := fmt.Sprintf("KW/2027/%06d", i+1)
+		if row.Seq != int64(i+1) || row.Number != want || batches[i/5][i%5] != want {
+			t.Fatalf("issued row %d and its batch must both give %s", i, want)
+		}
+	}
+}
+
+func TestNextNumbersMonthly(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	a, b := unitCtx(t.Context()), unitCtx(t.Context())
+	jan, feb := date(t, "2027-01-31"), date(t, "2027-02-01")
+	for _, ctx := range []context.Context{a, b} {
+		s := e.series(t, ctx, receipt)
+		change := domain.SeriesChange{Reset: ptr(domain.Monthly), Format: ptr("KW/{YYYY}/{MM}/{SEQ:6}"), StartAt: ptr(int64(29))}
+		if _, err := e.store.UpdateSeries(ctx, s.ID, s.Version, change, jan); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first, err := e.issueBatch(a, jan, 3, false)
+	if err != nil || !slices.Equal(first, []string{"KW/2027/01/000029", "KW/2027/01/000030", "KW/2027/01/000031"}) {
+		t.Fatal(first, err)
+	}
+	for _, on := range []value.Date{jan, feb, jan} {
+		batch, err := e.issueBatch(a, on, 3, true)
+		if err != nil || len(batch) != 3 {
+			t.Fatal(batch, err)
+		}
+		for _, got := range batch {
+			want, err := e.next(b, receipt, on, true)
+			if err != nil || got != want {
+				t.Fatalf("%s: batch %s, single %s, %v", on, got, want, err)
+			}
+		}
+	}
+	if n, err := e.next(b, receipt, feb, true); err != nil || n != "KW/2027/02/000032" {
+		t.Fatalf("other unit in February: %s, %v", n, err)
+	}
+	if n, err := e.next(a, receipt, jan, true); err != nil || n != "KW/2027/01/000035" {
+		t.Fatalf("January after rollback and two batches: %s, %v", n, err)
+	}
+}
+
+func TestNextNumbersBounds(t *testing.T) {
+	t.Parallel()
+	e := setup(t)
+	ctx := unitCtx(t.Context())
+	on := date(t, "2027-01-11")
+	for _, count := range []int{-1, 61} {
+		if ns, err := e.issueBatch(ctx, on, count, true); err == nil || len(ns) != 0 {
+			t.Fatalf("accepted batch size %d", count)
+		}
+	}
+	if ns, err := e.issueBatch(ctx, on, 0, true); err != nil || len(ns) != 0 {
+		t.Fatalf("empty batch: %v, %v", ns, err)
+	}
+	if ns, err := e.issueBatch(ctx, on, 60, true); err != nil || len(ns) != 60 || ns[0] != "KW/2027/000001" || ns[59] != "KW/2027/000060" {
+		t.Fatalf("maximum batch: %v, %v", ns, err)
+	}
+}

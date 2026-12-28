@@ -83,8 +83,11 @@ func TestFeeCashReachesTheBank(t *testing.T) {
 	if h.Status != "settled_short" || *h.ExpectedAmount != 100_000 || h.ClosedAt == nil {
 		t.Fatalf("resolved %+v", h)
 	}
-	if safe, desk := f.held(t, treasurer, "safe"), f.held(t, treasurer, "staff"); *safe != 95_000 || *desk != 25_000 {
+	if safe, desk := f.held(t, treasurer, "safe"), f.held(t, teller, "staff"); *safe != 95_000 || *desk != 25_000 {
 		t.Fatalf("safe %d desk %d", *safe, *desk)
+	}
+	if f.held(t, treasurer, "staff") != nil {
+		t.Fatal("the next counter saw leftover cash")
 	}
 	if got := f.held(t, teller, "safe"); *got != -1 {
 		t.Fatal("a teller saw the safe")

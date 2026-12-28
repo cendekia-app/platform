@@ -37,10 +37,12 @@ import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gra
 import { Route as AssessmentReportCardsRouteImport } from "./routes/assessment/report-cards";
 import { Route as AttendanceLeaveRouteImport } from "./routes/attendance/leave";
 import { Route as AttendanceStudentsRouteImport } from "./routes/attendance/students";
+import { Route as BillingBankStatementsRouteImport } from "./routes/billing/bank-statements";
 import { Route as BillingCashRouteImport } from "./routes/billing/cash";
 import { Route as BillingContributionsRouteImport } from "./routes/billing/contributions";
 import { Route as BillingFeesRouteImport } from "./routes/billing/fees";
 import { Route as BillingInvoicesRouteImport } from "./routes/billing/invoices";
+import { Route as BillingOnlinePaymentsRouteImport } from "./routes/billing/online-payments";
 import { Route as BillingPaymentsRouteImport } from "./routes/billing/payments";
 import { Route as BillingReceivablesRouteImport } from "./routes/billing/receivables";
 import { Route as BillingReliefRouteImport } from "./routes/billing/relief";
@@ -52,6 +54,10 @@ import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledg
 import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
 import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
 import { Route as BookkeepingWeeklyRouteImport } from "./routes/bookkeeping/weekly";
+import { Route as CanteenPocketMoneyRouteImport } from "./routes/canteen/pocket-money";
+import { Route as CanteenReportRouteImport } from "./routes/canteen/report";
+import { Route as CanteenStallsRouteImport } from "./routes/canteen/stalls";
+import { Route as CanteenTillRouteImport } from "./routes/canteen/till";
 import { Route as CbtBankRouteImport } from "./routes/cbt/bank";
 import { Route as CbtPackagesRouteImport } from "./routes/cbt/packages";
 import { Route as ClassSavingsBalancesRouteImport } from "./routes/class-savings/balances";
@@ -61,6 +67,7 @@ import { Route as ConfigurationCreditsRouteImport } from "./routes/configuration
 import { Route as ConfigurationNumberingRouteImport } from "./routes/configuration/numbering";
 import { Route as ConfigurationPoliciesRouteImport } from "./routes/configuration/policies";
 import { Route as ConfigurationSubscriptionRouteImport } from "./routes/configuration/subscription";
+import { Route as CoopCooperativeRouteImport } from "./routes/coop/cooperative";
 import { Route as CounselingCasesRouteImport } from "./routes/counseling/cases";
 import { Route as CourseCohortsRouteImport } from "./routes/course/cohorts";
 import { Route as CourseProgrammesRouteImport } from "./routes/course/programmes";
@@ -126,6 +133,7 @@ import { Route as PeopleDataStudentsRouteImport } from "./routes/people-data/stu
 import { Route as PreschoolDailyNotesRouteImport } from "./routes/preschool/daily-notes";
 import { Route as PreschoolDevelopmentRouteImport } from "./routes/preschool/development";
 import { Route as PreschoolPickupRouteImport } from "./routes/preschool/pickup";
+import { Route as PublishingWebsiteRouteImport } from "./routes/publishing/website";
 import { Route as QualityBkuRouteImport } from "./routes/quality/bku";
 import { Route as QualityRkasRouteImport } from "./routes/quality/rkas";
 import { Route as QualitySelfEvalRouteImport } from "./routes/quality/self-eval";
@@ -303,6 +311,11 @@ const AttendanceStudentsRoute = AttendanceStudentsRouteImport.update({
   path: "/attendance/students",
   getParentRoute: () => rootRouteImport,
 } as any);
+const BillingBankStatementsRoute = BillingBankStatementsRouteImport.update({
+  id: "/billing/bank-statements",
+  path: "/billing/bank-statements",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const BillingCashRoute = BillingCashRouteImport.update({
   id: "/billing/cash",
   path: "/billing/cash",
@@ -321,6 +334,11 @@ const BillingFeesRoute = BillingFeesRouteImport.update({
 const BillingInvoicesRoute = BillingInvoicesRouteImport.update({
   id: "/billing/invoices",
   path: "/billing/invoices",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BillingOnlinePaymentsRoute = BillingOnlinePaymentsRouteImport.update({
+  id: "/billing/online-payments",
+  path: "/billing/online-payments",
   getParentRoute: () => rootRouteImport,
 } as any);
 const BillingPaymentsRoute = BillingPaymentsRouteImport.update({
@@ -379,6 +397,26 @@ const BookkeepingWeeklyRoute = BookkeepingWeeklyRouteImport.update({
   path: "/bookkeeping/weekly",
   getParentRoute: () => rootRouteImport,
 } as any);
+const CanteenPocketMoneyRoute = CanteenPocketMoneyRouteImport.update({
+  id: "/canteen/pocket-money",
+  path: "/canteen/pocket-money",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CanteenReportRoute = CanteenReportRouteImport.update({
+  id: "/canteen/report",
+  path: "/canteen/report",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CanteenStallsRoute = CanteenStallsRouteImport.update({
+  id: "/canteen/stalls",
+  path: "/canteen/stalls",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const CanteenTillRoute = CanteenTillRouteImport.update({
+  id: "/canteen/till",
+  path: "/canteen/till",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const CbtBankRoute = CbtBankRouteImport.update({
   id: "/cbt/bank",
   path: "/cbt/bank",
@@ -425,6 +463,11 @@ const ConfigurationSubscriptionRoute =
     path: "/configuration/subscription",
     getParentRoute: () => rootRouteImport,
   } as any);
+const CoopCooperativeRoute = CoopCooperativeRouteImport.update({
+  id: "/coop/cooperative",
+  path: "/coop/cooperative",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const CounselingCasesRoute = CounselingCasesRouteImport.update({
   id: "/counseling/cases",
   path: "/counseling/cases",
@@ -756,6 +799,11 @@ const PreschoolPickupRoute = PreschoolPickupRouteImport.update({
   path: "/preschool/pickup",
   getParentRoute: () => rootRouteImport,
 } as any);
+const PublishingWebsiteRoute = PublishingWebsiteRouteImport.update({
+  id: "/publishing/website",
+  path: "/publishing/website",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const QualityBkuRoute = QualityBkuRouteImport.update({
   id: "/quality/bku",
   path: "/quality/bku",
@@ -959,10 +1007,12 @@ export interface FileRoutesByFullPath {
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
+  "/billing/bank-statements": typeof BillingBankStatementsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
   "/billing/fees": typeof BillingFeesRoute;
   "/billing/invoices": typeof BillingInvoicesRoute;
+  "/billing/online-payments": typeof BillingOnlinePaymentsRoute;
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
@@ -974,6 +1024,10 @@ export interface FileRoutesByFullPath {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/canteen/pocket-money": typeof CanteenPocketMoneyRoute;
+  "/canteen/report": typeof CanteenReportRoute;
+  "/canteen/stalls": typeof CanteenStallsRoute;
+  "/canteen/till": typeof CanteenTillRoute;
   "/cbt/bank": typeof CbtBankRoute;
   "/cbt/packages": typeof CbtPackagesRoute;
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
@@ -983,6 +1037,7 @@ export interface FileRoutesByFullPath {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/coop/cooperative": typeof CoopCooperativeRoute;
   "/counseling/cases": typeof CounselingCasesRoute;
   "/course/cohorts": typeof CourseCohortsRoute;
   "/course/programmes": typeof CourseProgrammesRoute;
@@ -1048,6 +1103,7 @@ export interface FileRoutesByFullPath {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/publishing/website": typeof PublishingWebsiteRoute;
   "/quality/bku": typeof QualityBkuRoute;
   "/quality/rkas": typeof QualityRkasRoute;
   "/quality/self-eval": typeof QualitySelfEvalRoute;
@@ -1112,10 +1168,12 @@ export interface FileRoutesByTo {
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
+  "/billing/bank-statements": typeof BillingBankStatementsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
   "/billing/fees": typeof BillingFeesRoute;
   "/billing/invoices": typeof BillingInvoicesRoute;
+  "/billing/online-payments": typeof BillingOnlinePaymentsRoute;
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
@@ -1127,6 +1185,10 @@ export interface FileRoutesByTo {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/canteen/pocket-money": typeof CanteenPocketMoneyRoute;
+  "/canteen/report": typeof CanteenReportRoute;
+  "/canteen/stalls": typeof CanteenStallsRoute;
+  "/canteen/till": typeof CanteenTillRoute;
   "/cbt/bank": typeof CbtBankRoute;
   "/cbt/packages": typeof CbtPackagesRoute;
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
@@ -1136,6 +1198,7 @@ export interface FileRoutesByTo {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/coop/cooperative": typeof CoopCooperativeRoute;
   "/counseling/cases": typeof CounselingCasesRoute;
   "/course/cohorts": typeof CourseCohortsRoute;
   "/course/programmes": typeof CourseProgrammesRoute;
@@ -1201,6 +1264,7 @@ export interface FileRoutesByTo {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/publishing/website": typeof PublishingWebsiteRoute;
   "/quality/bku": typeof QualityBkuRoute;
   "/quality/rkas": typeof QualityRkasRoute;
   "/quality/self-eval": typeof QualitySelfEvalRoute;
@@ -1266,10 +1330,12 @@ export interface FileRoutesById {
   "/assessment/report-cards": typeof AssessmentReportCardsRoute;
   "/attendance/leave": typeof AttendanceLeaveRoute;
   "/attendance/students": typeof AttendanceStudentsRoute;
+  "/billing/bank-statements": typeof BillingBankStatementsRoute;
   "/billing/cash": typeof BillingCashRoute;
   "/billing/contributions": typeof BillingContributionsRoute;
   "/billing/fees": typeof BillingFeesRoute;
   "/billing/invoices": typeof BillingInvoicesRoute;
+  "/billing/online-payments": typeof BillingOnlinePaymentsRoute;
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
@@ -1281,6 +1347,10 @@ export interface FileRoutesById {
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
+  "/canteen/pocket-money": typeof CanteenPocketMoneyRoute;
+  "/canteen/report": typeof CanteenReportRoute;
+  "/canteen/stalls": typeof CanteenStallsRoute;
+  "/canteen/till": typeof CanteenTillRoute;
   "/cbt/bank": typeof CbtBankRoute;
   "/cbt/packages": typeof CbtPackagesRoute;
   "/class-savings/balances": typeof ClassSavingsBalancesRoute;
@@ -1290,6 +1360,7 @@ export interface FileRoutesById {
   "/configuration/numbering": typeof ConfigurationNumberingRoute;
   "/configuration/policies": typeof ConfigurationPoliciesRoute;
   "/configuration/subscription": typeof ConfigurationSubscriptionRoute;
+  "/coop/cooperative": typeof CoopCooperativeRoute;
   "/counseling/cases": typeof CounselingCasesRoute;
   "/course/cohorts": typeof CourseCohortsRoute;
   "/course/programmes": typeof CourseProgrammesRoute;
@@ -1355,6 +1426,7 @@ export interface FileRoutesById {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/publishing/website": typeof PublishingWebsiteRoute;
   "/quality/bku": typeof QualityBkuRoute;
   "/quality/rkas": typeof QualityRkasRoute;
   "/quality/self-eval": typeof QualitySelfEvalRoute;
@@ -1421,10 +1493,12 @@ export interface FileRouteTypes {
     | "/assessment/report-cards"
     | "/attendance/leave"
     | "/attendance/students"
+    | "/billing/bank-statements"
     | "/billing/cash"
     | "/billing/contributions"
     | "/billing/fees"
     | "/billing/invoices"
+    | "/billing/online-payments"
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
@@ -1436,6 +1510,10 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/canteen/pocket-money"
+    | "/canteen/report"
+    | "/canteen/stalls"
+    | "/canteen/till"
     | "/cbt/bank"
     | "/cbt/packages"
     | "/class-savings/balances"
@@ -1445,6 +1523,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/coop/cooperative"
     | "/counseling/cases"
     | "/course/cohorts"
     | "/course/programmes"
@@ -1510,6 +1589,7 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/publishing/website"
     | "/quality/bku"
     | "/quality/rkas"
     | "/quality/self-eval"
@@ -1574,10 +1654,12 @@ export interface FileRouteTypes {
     | "/assessment/report-cards"
     | "/attendance/leave"
     | "/attendance/students"
+    | "/billing/bank-statements"
     | "/billing/cash"
     | "/billing/contributions"
     | "/billing/fees"
     | "/billing/invoices"
+    | "/billing/online-payments"
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
@@ -1589,6 +1671,10 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/canteen/pocket-money"
+    | "/canteen/report"
+    | "/canteen/stalls"
+    | "/canteen/till"
     | "/cbt/bank"
     | "/cbt/packages"
     | "/class-savings/balances"
@@ -1598,6 +1684,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/coop/cooperative"
     | "/counseling/cases"
     | "/course/cohorts"
     | "/course/programmes"
@@ -1663,6 +1750,7 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/publishing/website"
     | "/quality/bku"
     | "/quality/rkas"
     | "/quality/self-eval"
@@ -1727,10 +1815,12 @@ export interface FileRouteTypes {
     | "/assessment/report-cards"
     | "/attendance/leave"
     | "/attendance/students"
+    | "/billing/bank-statements"
     | "/billing/cash"
     | "/billing/contributions"
     | "/billing/fees"
     | "/billing/invoices"
+    | "/billing/online-payments"
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
@@ -1742,6 +1832,10 @@ export interface FileRouteTypes {
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
+    | "/canteen/pocket-money"
+    | "/canteen/report"
+    | "/canteen/stalls"
+    | "/canteen/till"
     | "/cbt/bank"
     | "/cbt/packages"
     | "/class-savings/balances"
@@ -1751,6 +1845,7 @@ export interface FileRouteTypes {
     | "/configuration/numbering"
     | "/configuration/policies"
     | "/configuration/subscription"
+    | "/coop/cooperative"
     | "/counseling/cases"
     | "/course/cohorts"
     | "/course/programmes"
@@ -1816,6 +1911,7 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/publishing/website"
     | "/quality/bku"
     | "/quality/rkas"
     | "/quality/self-eval"
@@ -1881,10 +1977,12 @@ export interface RootRouteChildren {
   AssessmentReportCardsRoute: typeof AssessmentReportCardsRoute;
   AttendanceLeaveRoute: typeof AttendanceLeaveRoute;
   AttendanceStudentsRoute: typeof AttendanceStudentsRoute;
+  BillingBankStatementsRoute: typeof BillingBankStatementsRoute;
   BillingCashRoute: typeof BillingCashRoute;
   BillingContributionsRoute: typeof BillingContributionsRoute;
   BillingFeesRoute: typeof BillingFeesRoute;
   BillingInvoicesRoute: typeof BillingInvoicesRoute;
+  BillingOnlinePaymentsRoute: typeof BillingOnlinePaymentsRoute;
   BillingPaymentsRoute: typeof BillingPaymentsRoute;
   BillingReceivablesRoute: typeof BillingReceivablesRoute;
   BillingReliefRoute: typeof BillingReliefRoute;
@@ -1896,6 +1994,10 @@ export interface RootRouteChildren {
   BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
   BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
   BookkeepingWeeklyRoute: typeof BookkeepingWeeklyRoute;
+  CanteenPocketMoneyRoute: typeof CanteenPocketMoneyRoute;
+  CanteenReportRoute: typeof CanteenReportRoute;
+  CanteenStallsRoute: typeof CanteenStallsRoute;
+  CanteenTillRoute: typeof CanteenTillRoute;
   CbtBankRoute: typeof CbtBankRoute;
   CbtPackagesRoute: typeof CbtPackagesRoute;
   ClassSavingsBalancesRoute: typeof ClassSavingsBalancesRoute;
@@ -1905,6 +2007,7 @@ export interface RootRouteChildren {
   ConfigurationNumberingRoute: typeof ConfigurationNumberingRoute;
   ConfigurationPoliciesRoute: typeof ConfigurationPoliciesRoute;
   ConfigurationSubscriptionRoute: typeof ConfigurationSubscriptionRoute;
+  CoopCooperativeRoute: typeof CoopCooperativeRoute;
   CounselingCasesRoute: typeof CounselingCasesRoute;
   CourseCohortsRoute: typeof CourseCohortsRoute;
   CourseProgrammesRoute: typeof CourseProgrammesRoute;
@@ -1970,6 +2073,7 @@ export interface RootRouteChildren {
   PreschoolDailyNotesRoute: typeof PreschoolDailyNotesRoute;
   PreschoolDevelopmentRoute: typeof PreschoolDevelopmentRoute;
   PreschoolPickupRoute: typeof PreschoolPickupRoute;
+  PublishingWebsiteRoute: typeof PublishingWebsiteRoute;
   QualityBkuRoute: typeof QualityBkuRoute;
   QualityRkasRoute: typeof QualityRkasRoute;
   QualitySelfEvalRoute: typeof QualitySelfEvalRoute;
@@ -2204,6 +2308,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof AttendanceStudentsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/billing/bank-statements": {
+      id: "/billing/bank-statements";
+      path: "/billing/bank-statements";
+      fullPath: "/billing/bank-statements";
+      preLoaderRoute: typeof BillingBankStatementsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/billing/cash": {
       id: "/billing/cash";
       path: "/billing/cash";
@@ -2230,6 +2341,13 @@ declare module "@tanstack/react-router" {
       path: "/billing/invoices";
       fullPath: "/billing/invoices";
       preLoaderRoute: typeof BillingInvoicesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/billing/online-payments": {
+      id: "/billing/online-payments";
+      path: "/billing/online-payments";
+      fullPath: "/billing/online-payments";
+      preLoaderRoute: typeof BillingOnlinePaymentsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/billing/payments": {
@@ -2309,6 +2427,34 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof BookkeepingWeeklyRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/canteen/pocket-money": {
+      id: "/canteen/pocket-money";
+      path: "/canteen/pocket-money";
+      fullPath: "/canteen/pocket-money";
+      preLoaderRoute: typeof CanteenPocketMoneyRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/canteen/report": {
+      id: "/canteen/report";
+      path: "/canteen/report";
+      fullPath: "/canteen/report";
+      preLoaderRoute: typeof CanteenReportRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/canteen/stalls": {
+      id: "/canteen/stalls";
+      path: "/canteen/stalls";
+      fullPath: "/canteen/stalls";
+      preLoaderRoute: typeof CanteenStallsRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/canteen/till": {
+      id: "/canteen/till";
+      path: "/canteen/till";
+      fullPath: "/canteen/till";
+      preLoaderRoute: typeof CanteenTillRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/cbt/bank": {
       id: "/cbt/bank";
       path: "/cbt/bank";
@@ -2370,6 +2516,13 @@ declare module "@tanstack/react-router" {
       path: "/configuration/subscription";
       fullPath: "/configuration/subscription";
       preLoaderRoute: typeof ConfigurationSubscriptionRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/coop/cooperative": {
+      id: "/coop/cooperative";
+      path: "/coop/cooperative";
+      fullPath: "/coop/cooperative";
+      preLoaderRoute: typeof CoopCooperativeRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/counseling/cases": {
@@ -2827,6 +2980,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PreschoolPickupRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/publishing/website": {
+      id: "/publishing/website";
+      path: "/publishing/website";
+      fullPath: "/publishing/website";
+      preLoaderRoute: typeof PublishingWebsiteRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/quality/bku": {
       id: "/quality/bku";
       path: "/quality/bku";
@@ -3097,10 +3257,12 @@ const rootRouteChildren: RootRouteChildren = {
   AssessmentReportCardsRoute: AssessmentReportCardsRoute,
   AttendanceLeaveRoute: AttendanceLeaveRoute,
   AttendanceStudentsRoute: AttendanceStudentsRoute,
+  BillingBankStatementsRoute: BillingBankStatementsRoute,
   BillingCashRoute: BillingCashRoute,
   BillingContributionsRoute: BillingContributionsRoute,
   BillingFeesRoute: BillingFeesRoute,
   BillingInvoicesRoute: BillingInvoicesRoute,
+  BillingOnlinePaymentsRoute: BillingOnlinePaymentsRoute,
   BillingPaymentsRoute: BillingPaymentsRoute,
   BillingReceivablesRoute: BillingReceivablesRoute,
   BillingReliefRoute: BillingReliefRoute,
@@ -3112,6 +3274,10 @@ const rootRouteChildren: RootRouteChildren = {
   BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
   BookkeepingReportsRoute: BookkeepingReportsRoute,
   BookkeepingWeeklyRoute: BookkeepingWeeklyRoute,
+  CanteenPocketMoneyRoute: CanteenPocketMoneyRoute,
+  CanteenReportRoute: CanteenReportRoute,
+  CanteenStallsRoute: CanteenStallsRoute,
+  CanteenTillRoute: CanteenTillRoute,
   CbtBankRoute: CbtBankRoute,
   CbtPackagesRoute: CbtPackagesRoute,
   ClassSavingsBalancesRoute: ClassSavingsBalancesRoute,
@@ -3121,6 +3287,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfigurationNumberingRoute: ConfigurationNumberingRoute,
   ConfigurationPoliciesRoute: ConfigurationPoliciesRoute,
   ConfigurationSubscriptionRoute: ConfigurationSubscriptionRoute,
+  CoopCooperativeRoute: CoopCooperativeRoute,
   CounselingCasesRoute: CounselingCasesRoute,
   CourseCohortsRoute: CourseCohortsRoute,
   CourseProgrammesRoute: CourseProgrammesRoute,
@@ -3186,6 +3353,7 @@ const rootRouteChildren: RootRouteChildren = {
   PreschoolDailyNotesRoute: PreschoolDailyNotesRoute,
   PreschoolDevelopmentRoute: PreschoolDevelopmentRoute,
   PreschoolPickupRoute: PreschoolPickupRoute,
+  PublishingWebsiteRoute: PublishingWebsiteRoute,
   QualityBkuRoute: QualityBkuRoute,
   QualityRkasRoute: QualityRkasRoute,
   QualitySelfEvalRoute: QualitySelfEvalRoute,

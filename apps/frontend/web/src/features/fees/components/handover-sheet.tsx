@@ -45,7 +45,7 @@ export function HandoverSheet({
   onChanged: (row: FeeHandover | undefined) => void;
   onClose: () => void;
 }) {
-  const counts = can.count && !own;
+  const counts = can.count && !own && !row.countExcluded;
   const [step, setStep] = useState<Step | undefined>(
     counts && row.status === "open" ? "count" : undefined,
   );
@@ -97,17 +97,36 @@ export function HandoverSheet({
               <p className="wrap-anywhere text-muted-foreground">{row.note}</p>
             </section>
           )}
-          {own && (row.status === "open" || disputed) && (
-            <p className="text-sm text-muted-foreground">{m.fee_handover_own()}</p>
-          )}
+          <CountHint row={row} own={own} />
         </SheetBody>
-        {disputed && !own && <NextStep can={can} onStep={setStep} />}
+        {disputed && !own && (
+          <NextStep
+            can={{ count: counts, resolve: can.resolve && row.expectedAmount !== undefined }}
+            onStep={setStep}
+          />
+        )}
       </SheetContent>
     </Sheet>
   );
 }
 
-function NextStep({ can, onStep }: { can: Access; onStep: (step: Step) => void }) {
+function CountHint({ row, own }: { row: FeeHandover; own: boolean }) {
+  if (row.status !== "open" && row.status !== "disputed") return null;
+  if (!own && !row.countExcluded) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {own ? m.fee_handover_own() : m.fee_count_other()}
+    </p>
+  );
+}
+
+function NextStep({
+  can,
+  onStep,
+}: {
+  can: Pick<Access, "count" | "resolve">;
+  onStep: (step: Step) => void;
+}) {
   if (!can.count && !can.resolve) return null;
   return (
     <SheetFooter>

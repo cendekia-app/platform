@@ -423,18 +423,18 @@ func TestBookAccountsAndFunds(t *testing.T) {
 	t.Parallel()
 	w := newBooksWorld(t)
 	w.open()
-	account := `{"code":"5360","name":"Seragam","line":"administrative","archived":false}`
+	account := `{"code":"5370","name":"Seragam","line":"administrative","archived":false}`
 	made := w.must(w.call(w.post(w.treasurer, "/accounting/accounts", "a", account)), 201)
 	if again := w.must(w.call(w.post(w.treasurer, "/accounting/accounts", "a", account)), 201); again["id"] != made["id"] {
 		t.Error("a retry made a second account")
 	}
 	w.refused(w.call(w.post(w.treasurer, "/accounting/accounts", "b", account)), 409, "account-code-taken")
 	one := "/accounting/accounts/" + made["id"].(string)
-	w.accounts["5360"] = made["id"].(string)
-	w.record("use", w.entry("2027-02-01", "5360", "1130", w.general, 10))
+	w.accounts["5370"] = made["id"].(string)
+	w.record("use", w.entry("2027-02-01", "5370", "1130", w.general, 10))
 	w.refused(w.call(w.put(w.treasurer, one, 1, strings.Replace(account, "administrative", "other_income", 1))), 409, "account-in-use")
 	w.must(w.call(w.put(w.treasurer, one, 1, strings.Replace(account, `"archived":false`, `"archived":true`, 1))), 200)
-	w.refused(w.call(w.post(w.treasurer, "/accounting/entries", "x", w.entry("2027-02-01", "5360", "1130", w.general, 10))), 422, "validation-failed")
+	w.refused(w.call(w.post(w.treasurer, "/accounting/entries", "x", w.entry("2027-02-01", "5370", "1130", w.general, 10))), 422, "validation-failed")
 	fees := `{"code":"1210","name":"Piutang SPP","line":"receivable","archived":false}`
 	w.must(w.call(w.put(w.treasurer, "/accounting/accounts/"+w.accounts["1210"], 1, fees)), 200)
 	w.refused(w.call(w.put(w.treasurer, "/accounting/accounts/"+w.accounts["1210"], 2, strings.Replace(fees, `"archived":false`, `"archived":true`, 1))), 409, "account-in-use")

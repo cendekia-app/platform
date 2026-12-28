@@ -157,9 +157,14 @@ func (s FeeSources) BillingNames(ctx context.Context, tx pgx.Tx, ids []value.ID)
 	return names, nil
 }
 
-// MaySeeFeeBalances allows every permitted reader: fee cash is not part of the handovers that are counted blind.
-func (FeeSources) MaySeeFeeBalances(context.Context, pgx.Tx, value.ID, value.ID) (bool, error) {
-	return true, nil
+// MaySeeFeeBalances binds the read to a staff record. The cash trail further limits what that person may see.
+func (s FeeSources) MaySeeFeeBalances(ctx context.Context, _ pgx.Tx, subject, staff value.ID) (bool, error) {
+	if s.Access == nil {
+		return false, a.FeeDependency
+	}
+	current, err := s.Access.CurrentStaff(ctx)
+	signed, ok := tenancy.SubjectFrom(ctx)
+	return ok && subject.String() == signed && current != (value.ID{}) && current == staff, err
 }
 
 // OwnOnly limits a teller to the receipts they wrote.
@@ -258,11 +263,15 @@ func (s FeeSources) ReceiptHeader(ctx context.Context, tx pgx.Tx, staff value.ID
 	if address := strings.Join(head.AddressLines, ", "); address != "" {
 		out.UnitAddress = &address
 	}
-	names, err := s.People.StaffNames(ctx, []value.ID{staff})
-	if err != nil {
-		return out, err
+	if actor, ok := tenancy.ActorFrom(ctx); staff == (value.ID{}) && ok && actor.Kind == tenancy.ActorSystem && actor.Subject == "finance.gateway" {
+		out.IssuedBy = "Layanan pembayaran sekolah"
+	} else {
+		names, err := s.People.StaffNames(ctx, []value.ID{staff})
+		if err != nil {
+			return out, err
+		}
+		out.IssuedBy = names[staff]
 	}
-	out.IssuedBy = names[staff]
 	if student == nil {
 		return out, nil
 	}

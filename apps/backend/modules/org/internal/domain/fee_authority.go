@@ -42,6 +42,17 @@ type FeeAuthorityRecord struct {
 	Version    int32
 }
 
+// Canonical puts equivalent sets of fee kinds in the same order for idempotency.
+func (r FeeRule) Canonical() FeeRule {
+	r.Kinds = slices.Clone(r.Kinds)
+	slices.Sort(r.Kinds)
+	r.Kinds = slices.Compact(r.Kinds)
+	if r.Kinds == nil {
+		r.Kinds = []string{}
+	}
+	return r
+}
+
 // Clean checks the rule. A public unit never charges a compulsory fee, and a private one only with a relief scheme.
 func (r FeeRule) Clean(today value.Date) (FeeRule, error) {
 	if !slices.Contains([]string{"public", "private"}, r.Ownership) {
@@ -50,12 +61,7 @@ func (r FeeRule) Clean(today value.Date) (FeeRule, error) {
 	if !slices.Contains([]string{"sekolah", "madrasah"}, r.Stream) {
 		return r, FieldError{Field: "educationStream", Message: "Pilih jalur sekolah atau madrasah"}
 	}
-	r.Kinds = slices.Clone(r.Kinds)
-	slices.Sort(r.Kinds)
-	r.Kinds = slices.Compact(r.Kinds)
-	if r.Kinds == nil {
-		r.Kinds = []string{}
-	}
+	r = r.Canonical()
 	for _, kind := range r.Kinds {
 		if !slices.Contains([]string{"spp", "admission", "reenrolment", "activity"}, kind) {
 			return r, FieldError{Field: "allowedFeeKinds", Message: "Jenis biaya tidak dikenal"}

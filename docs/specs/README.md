@@ -26,7 +26,7 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0017   | [Self-serve sign-up](0017-self-serve-sign-up.md)                                               | v0.3.0         | EP-24                      | Draft    |
 | 0018   | [Billing and metering](0018-billing-and-metering.md)                                           | v0.3.0         | EP-25                      | Draft    |
 | 0019   | [Student fees (SPP)](0019-student-fees.md)                                                     | v0.3.0         | EP-26                      | Draft    |
-| 0020   | [Payment collection](0020-payment-collection.md)                                               | v0.3.0         | EP-27                      | Draft    |
+| 0020   | [Payment collection](0020-payment-collection.md)                                               | v0.3.0         | EP-27                      | Adopted  |
 | 0021   | [Exit export](0021-exit-export.md)                                                             | v0.3.0         | EP-34                      | Draft    |
 | 0022   | [Attendance](0022-attendance.md)                                                               | v0.4.0         | EP-28                      | Draft    |
 | 0023   | [Communication](0023-communication.md)                                                         | v0.4.0         | EP-29                      | Draft    |
@@ -73,3 +73,6 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0065   | [Courses and equivalency programmes](0065-courses-and-equivalency.md)                          | v1.0.0         | EP-66, EP-67               | Adopted  |
 | 0066   | [Internships and competency tests](0066-internships-and-competency-tests.md)                   | v1.0.0         | EP-68                      | Adopted  |
 | 0067   | [Cambridge and IB grades, two languages](0067-international-report-cards.md)                   | v1.0.0         | EP-69                      | Adopted  |
+| 0070   | [Pocket money and canteen](0070-pocket-money-and-canteen.md)                                   | v1.0.0         | EP-58                      | Adopted  |
+| 0071   | [Cooperative and shop](0071-cooperative-and-shop.md)                                           | v1.0.0         | EP-59                      | Adopted  |
+| 0072   | [School website](0072-school-website.md)                                                       | v1.0.0         | EP-54                      | Adopted  |

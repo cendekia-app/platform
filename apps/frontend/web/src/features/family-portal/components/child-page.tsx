@@ -1,11 +1,13 @@
 import type { MyChild } from "@cendekia/api-client/access";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Tags } from "@cendekia/ui/components/tag";
+import type { ComponentType } from "react";
 
 import { AbsenceAlert } from "./absence-alert";
 import { ChildAnnouncements } from "./child-announcements";
 import { ChildAttendance } from "./child-attendance";
 import { ChildBoarding } from "./child-boarding";
+import { ChildCoop } from "./child-coop";
 import { ChildCourses } from "./child-courses";
 import { ChildDiary } from "./child-diary";
 import { ChildExams } from "./child-exams";
@@ -16,6 +18,7 @@ import { ChildMemorisation } from "./child-memorisation";
 import { ChildMessages } from "./child-messages";
 import { ChildOnward } from "./child-onward";
 import { ChildPickup } from "./child-pickup";
+import { ChildPocketMoney } from "./child-pocket-money";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildSavings } from "./child-savings";
 import { ChildTasks } from "./child-tasks";
@@ -26,7 +29,13 @@ import { ChildVocational } from "./child-vocational";
  * fails leaves the rest. Money, messages, leave, health, learning plans, pickup and the next school stay with the
  * guardian (0038 FR-007).
  */
-export function ChildPage({ child }: { child: MyChild }) {
+export function ChildPage({
+  child,
+  bills: Bills,
+}: {
+  child: MyChild;
+  bills?: ComponentType<{ child: string }>;
+}) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3">
@@ -39,7 +48,10 @@ export function ChildPage({ child }: { child: MyChild }) {
       {!child.self && (
         <>
           <AbsenceAlert child={child.id} name={child.fullName} />
+          {Bills && <Bills child={child.id} />}
           <ChildSavings child={child.id} />
+          <ChildPocketMoney child={child.id} />
+          <ChildCoop child={child.id} />
         </>
       )}
       {child.self && <ChildExams child={child.id} />}

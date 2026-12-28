@@ -748,6 +748,40 @@ These grants activate only with the requesting release and its feature and scope
 | `vocational.competency.update` | Release v1.0.0, for 0066 | Y | — | — | — | — | — | — | — | |
 | `vocational.progress.read` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Guardian and student roles only: own child or oneself (0066) |
 | `vocational.journal.update` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Student role only: oneself (0066) |
+| `canteen.rules.read` | Release v1.0.0, for 0070 | — | Y | — | — | — | Y | — | — | The limit of the school and who keeps the money |
+| `canteen.rules.update` | Release v1.0.0, for 0070 | — | Y | — | — | — | Y | — | — | |
+| `canteen.pocket.read` | Release v1.0.0, for 0070 | — | Y | own | own | own | Y | — | — | Staff who keep pocket money; a guardian for their own child (0070) |
+| `canteen.pocket.create` | Release v1.0.0, for 0070 | — | Y | own | own | own | — | — | — | Staff who keep pocket money |
+| `canteen.limit.update` | Release v1.0.0, for 0070 | — | Y | own | own | own | — | — | — | Staff who keep pocket money; a guardian for their own child (0070) |
+| `canteen.correction.read` | Release v1.0.0, for 0070 | — | Y | own | own | own | Y | — | — | Staff who keep pocket money |
+| `canteen.correction.create` | Release v1.0.0, for 0070 | — | Y | own | own | own | — | — | — | Staff who keep pocket money |
+| `canteen.correction.approve` | Release v1.0.0, for 0070 | — | Y | — | — | — | Y | — | — | holder-not (checker) |
+| `canteen.report.read` | Release v1.0.0, for 0070 | — | Y | — | — | — | Y | — | — | |
+| `canteen.stall.read` | Release v1.0.0, for 0070 | Y | Y | own | own | own | Y | — | — | The stall they sell at |
+| `canteen.stall.update` | Release v1.0.0, for 0070 | Y | Y | — | — | — | Y | — | — | |
+| `canteen.menu.update` | Release v1.0.0, for 0070 | Y | Y | own | own | own | Y | — | — | The stall they sell at |
+| `canteen.payment.create` | Release v1.0.0, for 0070 | — | Y | — | — | — | — | — | — | |
+| `canteen.sale.create` | Release v1.0.0, for 0070 | own | own | own | own | own | — | — | — | The stall they sell at |
+| `canteen.sale.read` | Release v1.0.0, for 0070 | own | Y | own | own | own | Y | — | — | The stall they sell at |
+| `coop.rules.read` | Release v1.0.0, for 0071 | — | — | — | — | — | Y | — | — | The usual savings and who has a task |
+| `coop.rules.update` | Release v1.0.0, for 0071 | — | — | — | — | — | Y | — | — | |
+| `coop.mine.read` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Their own savings, purchases and shares |
+| `coop.book.read` | Release v1.0.0, for 0071 | own | own | own | own | own | Y | — | — | Officers and supervisors of the cooperative |
+| `coop.member.update` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.money.create` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.stock.update` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.sale.create` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.order.update` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.correction.create` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.correction.approve` | Release v1.0.0, for 0071 | own | own | own | own | own | Y | — | — | Supervisors of the cooperative; holder-not (checker) |
+| `coop.profit.create` | Release v1.0.0, for 0071 | own | own | own | own | own | own | — | — | Officers of the cooperative |
+| `coop.profit.approve` | Release v1.0.0, for 0071 | own | own | own | own | own | Y | — | — | Supervisors of the cooperative; holder-not (checker) |
+| `coop.shop.read` | Release v1.0.0, for 0071 | — | — | — | — | — | — | — | — | A guardian reads what the cooperative has for their child |
+| `coop.order.create` | Release v1.0.0, for 0071 | — | — | — | — | — | — | — | — | A guardian orders for their child |
+| `communication.site.read` | Release v1.0.0, for 0072 | Y | — | — | — | — | Y | — | — | The drafts and what visitors read |
+| `communication.site.update` | Release v1.0.0, for 0072 | Y | — | — | — | — | Y | — | — | Prepares pages and photos |
+| `communication.site.publish` | Release v1.0.0, for 0072 | — | — | — | — | — | Y | — | — | Only the principal shows something to visitors |
+| `communication.public_site.read` | Release v1.0.0, for 0072 | — | — | — | — | — | — | — | — | Any visitor, without an account |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |

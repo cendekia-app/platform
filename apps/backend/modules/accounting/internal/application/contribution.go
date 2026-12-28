@@ -119,7 +119,7 @@ func (s *Service) feesByMonth(ctx context.Context, me Person, items []Contributi
 		return out, err
 	}
 	for _, sum := range sums {
-		if sum.Source == string(ledger.SourceFeePayment) && sum.Kind == ledger.KindFeeReceivable && !sum.Day.Before(from) {
+		if ledger.Source(sum.Source).PaysFee() && sum.Kind == ledger.KindFeeReceivable && !sum.Day.Before(from) {
 			out[d.MonthStart(sum.Day)] -= sum.Amount
 		}
 	}

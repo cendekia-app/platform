@@ -322,8 +322,8 @@ function ReturnDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{m.roll_return_ask()}</AlertDialogTitle>
           <AlertDialogDescription>{m.roll_return_about()}</AlertDialogDescription>
+          <Failure text={command.failure} />
         </AlertDialogHeader>
-        <Failure text={command.failure} />
         <AlertDialogFooter>
           <AlertDialogCancel asChild>
             <Button disabled={command.busy}>{m.period_cancel()}</Button>

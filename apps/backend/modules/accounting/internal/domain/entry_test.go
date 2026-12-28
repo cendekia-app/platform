@@ -33,6 +33,7 @@ func TestDefaultChart(t *testing.T) {
 		ledger.KindStudentSavings, ledger.KindCustodyCash, ledger.KindBank, ledger.KindSuspense, ledger.KindFeeReceivable, ledger.KindFeeIncome,
 		ledger.KindFeeBank, ledger.KindFeeCash, ledger.KindContributionBank, ledger.KindContributionCash, ledger.KindContributionIncome,
 		ledger.KindOpeningBalance, ledger.KindFeeUnallocated, ledger.KindDepositClearing, ledger.KindStaffReceivable, ledger.KindPayableRecipient,
+		ledger.KindFeeClearing, ledger.KindGatewaySuspense, ledger.KindGatewayExpense, ledger.KindRefundPayable,
 	} {
 		n := 0
 		for _, a := range c.Accounts {

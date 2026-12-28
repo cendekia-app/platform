@@ -90,7 +90,7 @@ function useShares(unit: string, pupils: Pupil[]) {
   });
   const lines = pupils.map(({ person, edits }, index) => ({
     studentId: person.id,
-    bills: bills[index]?.data ?? [],
+    bills: bills[index]?.data?.items ?? [],
     edits,
   }));
   const paying = split(lines);

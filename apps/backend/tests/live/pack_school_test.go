@@ -155,3 +155,18 @@ func studentAccounts(t *testing.T, d *testpg.Database, out *school, unit value.I
 	}
 	ownerExec(t, d, b)
 }
+
+// readyForSite gives a school what its site shows of the profile, and the purpose a guardian agrees to before a name
+// or a face goes on it.
+func (p packed) readyForSite(d *testpg.Database, npsn, street string) {
+	p.t.Helper()
+	b := &pgx.Batch{}
+	// Use the jurisdiction already cleared for savings, even if enrolment events are still pending.
+	b.Queue(`UPDATE org.unit SET npsn=$2,
+ address=jsonb_build_object('street',$3::text,'village','Kelurahan Contoh','district','Kecamatan Contoh',
+                            'regency',regency,'province','Provinsi Contoh','postalCode','10000'),
+ phone='+622100000001',email='tu@sekolah.example' WHERE id=$1`, p.unit, npsn, street)
+	b.Queue(`INSERT INTO privacy.consent_purpose(id,foundation_id,code,title,description,submission_key)
+ VALUES($1,$2,'public_media','Nama dan foto di situs sekolah','Nama atau foto anak tampil di situs sekolah yang bisa dibaca siapa pun','m')`, value.NewID(), p.foundation)
+	ownerExec(p.t, d, b)
+}

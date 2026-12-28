@@ -53,13 +53,25 @@ func feeCall(ctx context.Context, h *Savings, permission string, op huma.Operati
 	if err := h.Fees.Authorize(ctx, permission, op.Method != nethttp.MethodGet); err != nil {
 		return feeProblem(err)
 	}
-	cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == nethttp.MethodGet}
+	if op.OperationID == "confirmFeeStatementLine" {
+		if err := h.Fees.Authorize(ctx, "finance.gateway_bank_import.create", true); err != nil {
+			return feeProblem(err)
+		}
+	}
+	var replayed bool
+	cmd := application.FeeCommand{Operation: op.OperationID, Permission: permission, Read: op.Method == nethttp.MethodGet, Replayed: &replayed}
 	if !bindFee(&cmd, in) {
 		return feeProblem(application.FeeInvalid)
 	}
 	raw, e := h.Fees.Execute(ctx, cmd)
 	if e != nil {
 		return feeProblem(e)
+	}
+	switch v := in.(type) {
+	case *importFeeStatementInput:
+		markReplay(v.response, replayed)
+	case *confirmFeeStatementLineInput:
+		markReplay(v.response, replayed)
 	}
 	if e = json.Unmarshal(raw, out); e != nil {
 		return feeProblem(e)
@@ -84,7 +96,14 @@ var feeProblems = map[application.FeeError]struct {
 	status int
 	title  string
 }{
+	"refund-unavailable":              {409, "Jumlah yang bisa dikembalikan sudah berubah"},
+	"refund-maker":                    {403, "Pengembalian dana perlu disetujui orang lain"},
+	"bank-for-settlement":             {409, "Rekening ini khusus untuk dana dari penyedia pembayaran"},
+	application.InvalidSignature:      {401, "Pemberitahuan pembayaran tidak sah"},
+	application.GatewayUnavailable:    {503, "Petunjuk pembayaran belum tersedia. Coba lagi"},
 	application.FeeAllocationInvalid:  {422, "Periksa jumlah pembayaran dan sisa tagihan"},
+	"bank-statement-invalid":          {422, "Periksa rekening, tanggal, referensi, dan jumlah di berkas mutasi"},
+	"bank-statement-conflict":         {409, "Tanggal atau jumlah berbeda untuk referensi yang sama. Periksa mutasi bank"},
 	"bank-credit-duplicate":           {409, "Transfer ini sudah tercatat"},
 	"bank-credit-unverified":          {422, "Pastikan dana sudah masuk ke rekening sekolah"},
 	"session-reversal-required":       {409, "Pembayaran beberapa anak harus dibatalkan satu sesi"},
@@ -109,13 +128,14 @@ var feeProblems = map[application.FeeError]struct {
 	application.FeeHandoverOpen:       {409, "Setoran sebelumnya belum selesai dihitung"},
 	application.FeeCreditLeavesMoney:  {409, "Sisa tagihan murid tidak cukup untuk pembayaran yang dikoreksi. Catat ulang pembayaran itu dulu"},
 	application.FeePaymentHeld:        {409, "Pembayaran yang dikoreksi pada tagihan ini belum dicatat ulang. Selesaikan dari menu Koreksi"},
+	application.FeeCountPending:       {409, "Sebagian catatan baru bisa dilihat setelah uang tunai selesai dihitung"},
 	application.FeeCashMoved:          {409, "Uang tunainya sudah disetor. Pembatalan hanya bisa selama uang masih di petugas penerima"},
 	application.FeeCashEmpty:          {422, "Belum ada uang tunai untuk disetor"},
 	application.FeeCustodyUnavailable: {409, "Kas atau rekening tujuan tidak tersedia"},
 }
 
 func bindFee(cmd *application.FeeCommand, input any) bool {
-	return bindPlan(cmd, input) || bindBill(cmd, input) || bindCollection(cmd, input) || bindReceipt(cmd, input) || bindCash(cmd, input)
+	return bindPlan(cmd, input) || bindBill(cmd, input) || bindGateway(cmd, input) || bindCollection(cmd, input) || bindReceipt(cmd, input) || bindCash(cmd, input)
 }
 func bindCash(cmd *application.FeeCommand, input any) bool {
 	switch v := input.(type) {
@@ -222,6 +242,33 @@ func bindBill(cmd *application.FeeCommand, input any) bool {
 		cmd.Version = cashVersion(v.IfMatch)
 		cmd.Target = v.BatchID
 		cmd.Input = v.Body
+	default:
+		return false
+	}
+	return true
+}
+func bindGateway(cmd *application.FeeCommand, input any) bool {
+	switch v := input.(type) {
+	case *importFeeStatementInput:
+		cmd.Key, cmd.Input = v.IdempotencyKey, v.Body
+	case *retryGatewayReconciliationInput:
+		cmd.Key, cmd.Input = v.IdempotencyKey, v.Body
+	case *application.CollectionRefundQuery:
+		cmd.Input = *v
+	case *application.GatewayReconciliationQuery:
+		cmd.Input = *v
+	case *application.GatewayHistoryQuery:
+		cmd.Input = *v
+	case *createCollectionRefundInput:
+		cmd.Key, cmd.Input = v.IdempotencyKey, v.Body
+	case *decideCollectionRefundInput:
+		cmd.Key, cmd.Input, cmd.Version, cmd.Target = v.IdempotencyKey, v.Body, cashVersion(v.IfMatch), v.RefundID
+	case *application.GatewayQuery:
+		cmd.Input = *v
+	case *listFeeStatementLinesInput:
+		cmd.Input = v.FeeStatementQuery
+	case *confirmFeeStatementLineInput:
+		cmd.Key, cmd.Target, cmd.Version, cmd.Input = v.IdempotencyKey, v.LineID, cashVersion(v.IfMatch), v.Body
 	default:
 		return false
 	}

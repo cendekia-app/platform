@@ -49,6 +49,8 @@ type school struct {
 	pesantren     value.ID                   // a pesantren of its own foundation
 	inclusive     value.ID                   // a primary school with learning plans, of its own foundation
 	course        value.ID                   // a learning centre with courses and Paket B, of its own foundation
+	coop          value.ID                   // an SMP with a cooperative, of its own foundation
+	canteen       value.ID                   // an MTs that keeps pocket money, of its own foundation
 	vocational    value.ID                   // an SMK of its own foundation
 	international value.ID                   // an SMP with a foreign curriculum, of its own foundation
 	office        value.ID                   // the office of a foundation
@@ -60,7 +62,7 @@ type school struct {
 // fixture is what a spec needs to know about the school.
 func (s school) fixture() map[string]any {
 	return map[string]any{
-		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "preschool": s.preschool, "madrasah": s.madrasah, "diniyah": s.diniyah, "pesantren": s.pesantren, "inclusive": s.inclusive, "course": s.course, "vocational": s.vocational, "international": s.international, "office": s.office, "paying": s.paying, "nextSchool": s.nextSchool, "nextOffice": s.nextOffice, "guardianPin": guardianPIN,
+		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "preschool": s.preschool, "madrasah": s.madrasah, "diniyah": s.diniyah, "pesantren": s.pesantren, "inclusive": s.inclusive, "course": s.course, "canteen": s.canteen, "coop": s.coop, "vocational": s.vocational, "international": s.international, "office": s.office, "paying": s.paying, "nextSchool": s.nextSchool, "nextOffice": s.nextOffice, "guardianPin": guardianPIN,
 	}
 }
 
@@ -176,7 +178,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction", "payout"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)
 		}
-		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('people.biodata',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('exam.screen_exams',$1,true),('exam.locked_browser',$1,true),('learning.class_work',$1,true),('learning.online_work',$1,true),('access.family_portal',$1,true),('billing.subscription_invoices',$1,true),('admission.online',$1,true),('access.student_accounts',$1,true),('communication.family_messages',$1,true),('attendance.leave_notices',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('accounting.books',$1,true),('quality.leadership',$1,true),('consolidation.foundation',$1,true),('library.circulation',$1,true),('hr.staff_office',$1,true),('payroll.pay_runs',$1,true),('integration.api',$1,true)", unit)
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('finance.bank_statements',$1,true),('finance.online_payments',$1,true),('finance.guardian_fee_web',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('people.biodata',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('exam.screen_exams',$1,true),('exam.locked_browser',$1,true),('learning.class_work',$1,true),('learning.online_work',$1,true),('access.family_portal',$1,true),('billing.subscription_invoices',$1,true),('admission.online',$1,true),('access.student_accounts',$1,true),('communication.family_messages',$1,true),('attendance.leave_notices',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('accounting.books',$1,true),('quality.leadership',$1,true),('consolidation.foundation',$1,true),('library.circulation',$1,true),('hr.staff_office',$1,true),('payroll.pay_runs',$1,true),('integration.api',$1,true)", unit)
 	}
 	if now.Year() > start {
 		semesterStart = from(start+1, time.January, 1)

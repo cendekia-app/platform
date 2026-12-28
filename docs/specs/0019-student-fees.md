@@ -276,16 +276,23 @@ the bank against a slip. The two streams never share an account with savings or 
 | `recordFeeDeposit`   | POST /fee-deposits                          | `finance.fee_deposit.record` (treasurer)                    | key forever   | 201 FeeDeposit      | `custody-unavailable`, `bank-credit-duplicate`                                         |
 
 - A handover offers all of the holder's cash in one stream. One handover per stream and holder is open or disputed at a time.
-- The count is blind: `expectedAmount` is absent for a reader who may still count. A match moves the cash to the safe. A
-  difference moves nothing and shows both amounts.
+- The counter enters what they counted without seeing `expectedAmount`. A match moves the cash to the safe. A difference
+  moves nothing. A principal reviewing it sees both amounts. The handover records that disclosure before returning the
+  amounts and sets `countExcluded`. The reviewer cannot recount that cash, even after changing roles, a return or a short
+  settlement. Another eligible staff member can recount.
 - The principal either accepts a short count, which leaves the shortage on the holder, or returns the cash. A surplus can
   only be returned: the desk records the missing payment first and hands over again. Whoever counted a shortage cannot accept
   it.
 - `fee_handover`, `fee_handover_count` and `fee_deposit` hold these records under the unit's row security. A slip number is
   accepted once per bank account.
 
-Limit of the blind count: a treasurer may read payments, so they can still add up a teller's receipts. The count screen
-hides the amount; it does not make it unknowable. The day close in 0012 counts the fee and contribution money in the safe apart from savings.
+From collection until a match, including a return or shortage, BR-009 covers the holder’s uncounted cash. Each offer
+records the last cash posting it includes. A match releases those records, while a later receipt waits for the next count.
+For another desk, omit affected invoices, payments, receipts and corrections before filtering and paging. Set
+`countPending` on the affected lists so the screen explains any missing records. Unrelated bills, the holder’s own
+records and the guardian’s linked records stay readable. Refuse a detail, replay, correction, payment, report or export
+that would disclose a protected amount with `fee-count-pending`. A financial report must never present a partial total.
+The day close in 0012 counts fee and contribution money in the safe apart from savings.
 
 ### Schemas
 
@@ -1384,6 +1391,7 @@ components:
       additionalProperties: false
       required: [items]
       properties:
+        countPending: { type: boolean }
         items:
           {
             type: array,
@@ -1397,6 +1405,7 @@ components:
       additionalProperties: false
       required: [items]
       properties:
+        countPending: { type: boolean }
         items:
           {
             type: array,
@@ -1410,6 +1419,7 @@ components:
       additionalProperties: false
       required: [items]
       properties:
+        countPending: { type: boolean }
         items:
           {
             type: array,
@@ -1423,6 +1433,7 @@ components:
       additionalProperties: false
       required: [items]
       properties:
+        countPending: { type: boolean }
         items:
           {
             type: array,
@@ -1502,6 +1513,7 @@ components:
 | `bill-run-too-large`        | 409    | Jumlah tagihan dalam satu penerbitan melebihi 2.000. Pilih lebih sedikit kelas lalu periksa lagi | Already issued invoices and newly eligible pupils together exceed the 2,000 invoices allowed in one run. The run stays paused.                                     |
 | `fee-payment-held`          | 409    | Pembayaran yang dikoreksi pada tagihan ini belum dicatat ulang. Selesaikan dari menu Koreksi     | The money of a corrected payment on this bill is still held for its replacement.                                                                                   |
 | `fee-cash-moved`            | 409    | Uang tunainya sudah disetor. Pembatalan hanya bisa selama uang masih di petugas penerima         | The reversal would take money from a pocket that no longer holds it.                                                                                               |
+| `fee-count-pending`         | 409    | Sebagian catatan baru bisa dilihat setelah uang tunai selesai dihitung                           | Another desk’s cash is awaiting a count.                                                                                                                           |
 
 Add `flow-read-only`, `dependency-unavailable` and `audit-unavailable` to applicable table errors through common
 responses. A request which supplies an invoice, plan, bank account, correction, batch or pupil from a different unit gets
@@ -2417,3 +2429,5 @@ new approvals without erasing posted or pending verified refund evidence.
   waits in an open handover is not taken back before the count. A credit is refused with `fee-credit-leaves-money` when
   the pupil would then owe less than the money held after a billing error. A slip number is kept in capitals (reason: a
   review found handovers nobody could finish and held money no bill could take). Awaiting Fariz's review.
+- 2026-12-26: Apply BR-009 across the fee desk. Tellers' receipts could be summed before a count. Protect affected
+  records and keep a reviewer who learned the amount out of a recount. Awaiting Fariz's review.

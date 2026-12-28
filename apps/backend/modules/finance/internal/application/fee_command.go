@@ -15,6 +15,8 @@ type FeeCommand struct {
 	Version                    int32
 	Input                      any
 	Read                       bool
+	Report                     *ProviderReport `json:"-"`
+	Replayed                   *bool           `json:"-"`
 }
 type FeeStore interface {
 	ExecuteFee(context.Context, FeeCommand) (json.RawMessage, error)
@@ -39,6 +41,16 @@ func (a FeeAccess) Execute(ctx context.Context, c FeeCommand) (json.RawMessage, 
 		return nil, FeeDependency
 	}
 	c.Subject, c.Staff = subject, staff
+	if in, ok := c.Input.(GatewayReportRequest); ok {
+		on, err := value.ParseDate(in.Day)
+		if err != nil {
+			return nil, FeeInvalid
+		}
+		// A lost response remains replayable even when the reporting channel is unavailable.
+		if report, err := ReadReport(ctx, a.Gateway, on); err == nil {
+			c.Report = &report
+		}
+	}
 	if a.Store == nil {
 		return nil, FeeDependency
 	}

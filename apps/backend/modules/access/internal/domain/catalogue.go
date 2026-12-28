@@ -107,7 +107,7 @@ func (g Grant) Cell(r Role) Cell {
 // the module that owns them, not by a role (spec 0005, matrix legend).
 var implicit = []string{
 	"auth.me.read", "auth.invitation.inspect", "auth.invitation.accept",
-	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive",
+	"org.me.read", "org.level.read", "access.me.read", "notify.provider_event.receive", "finance.gateway_event.receive",
 	// Somebody without an account proves an address or a code of their own (0039).
 	"admission.portal.read", "admission.own_application.read", "admission.own_application.create",
 	"admission.own_application.update", "admission.own_application.respond", "admission.evidence.create",
@@ -116,11 +116,14 @@ var implicit = []string{
 	"billing.signup_application.cancel",
 	// A program proves itself with a key of the school it reads (0058).
 	"integration.open.read",
+	// Anybody reads what a school put on its public site (0072).
+	"communication.public_site.read",
 }
 
 // family are the permissions of a guardian for one child (spec 0036). They hold in a child scope only, and there nothing
 // else holds, whatever roles the account has as staff.
 var family = []string{
+	"finance.guardian_fee_invoice.read", "finance.collection_instruction.create", "finance.collection_instruction.read",
 	"finance.account.read", "finance.passbook.read", "attendance.guardian_day.read", "grading.report_card.read",
 	"communication.announcement.read", "communication.message.read", "communication.message.create",
 	"attendance.leave_notice.read", "attendance.leave_notice.create", "attendance.leave_notice.cancel",
@@ -129,6 +132,7 @@ var family = []string{
 	"inclusive.plan.read", "inclusive.plan.approve", "course.progress.read", "vocational.progress.read",
 	"admission.onward.read", "admission.onward.create", "admission.onward.respond",
 	"learning.child_work.read",
+	"canteen.pocket.read", "canteen.limit.update", "coop.shop.read", "coop.order.create",
 }
 
 // self are the permissions of a student for themself (0038 FR-007): part of the guardian's, and nothing about money,
@@ -169,12 +173,16 @@ var unbuilt = []string{
 }
 
 // builtSpecs are the later specs whose operations exist.
-var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0044", "0045", "0046", "0047", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0063", "0064", "0065", "0066"}
+var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034", "0035", "0038", "0040", "0041", "0042", "0043", "0044", "0045", "0046", "0047", "0053", "0054", "0055", "0056", "0057", "0058", "0059", "0060", "0061", "0063", "0064", "0065", "0066", "0070", "0071", "0072"}
 
 // builtRows are the rows whose operations exist while the rest of their spec does not: a school links a guardian to a
 // sign-in (0036) before the mobile app (0025), a homeroom teacher writes to guardians (0037) before surveys (0023), and guardians send leave notices (0037) before the
 // rest of attendance (0022).
 var builtRows = []string{
+	"finance.gateway_bank_import.create", "finance.gateway_bank_import.read", "finance.gateway_payment.read",
+	"finance.collection_refund.read", "finance.collection_refund.create", "finance.collection_refund.decide",
+	"finance.gateway_settlement.read", "finance.gateway_reconciliation.read", "finance.gateway_reconciliation.retry",
+	"finance.collection_instruction.create", "finance.collection_instruction.read", "finance.gateway_event.receive",
 	"auth.guardian_pairing.confirm", "auth.guardian_account_link.read", "auth.guardian_account_link.revoke",
 	"communication.thread.read", "communication.thread.create", "communication.message.read", "communication.message.create",
 	"attendance.leave_notice.read", "attendance.leave_notice.create", "attendance.leave_notice.cancel",
@@ -184,7 +192,8 @@ var builtRows = []string{
 // built. Fees (0019), the front office intake (0024), identity cards (0026), the year rollover (0028), savings payouts (0029),
 // report cards (0033), announcements (0034), timetables (0035), student accounts (0038), exams on paper (0040),
 // class work (0041), student affairs (0042), the school office (0043), the library (0044), staff records (0045), payroll (0046), work on screen (0047),
-// the open API (0058), preschool (0060), tahfizh (0061), dormitories (0063), learning plans (0064), courses (0065) and internships (0066) stay off behind their feature flags.
+// the open API (0058), preschool (0060), tahfizh (0061), dormitories (0063), learning plans (0064), courses (0065), internships (0066), pocket money (0070), the cooperative (0071) and the school site (0072) stay off behind their feature
+// flags.
 func (g Grant) granted() bool {
 	return g.Release == "" || slices.Contains(builtRows, g.Permission) ||
 		slices.Contains(builtSpecs, g.Spec) && !slices.Contains(unbuilt, g.Permission)

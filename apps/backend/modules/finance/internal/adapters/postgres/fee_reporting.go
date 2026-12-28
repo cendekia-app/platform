@@ -72,9 +72,6 @@ func (f *feeTx) lastReconciled(ctx context.Context, out *a.FeeAging, on value.Da
 	return nil
 }
 func (f *feeTx) reports(ctx context.Context) (any, error) {
-	if e := f.visible(ctx); e != nil {
-		return nil, e
-	}
 	if q, ok := f.c.Input.(a.FeeAgingQuery); ok {
 		day := f.today
 		if q.AsOf != "" {
@@ -83,6 +80,9 @@ func (f *feeTx) reports(ctx context.Context) (any, error) {
 				return nil, a.FeeInvalid
 			}
 			day = v
+		}
+		if err := f.checkReport(ctx, q.SchoolYearID, nil, day); err != nil {
+			return nil, err
 		}
 		return f.aging(ctx, day, q.SchoolYearID)
 	}
@@ -94,6 +94,10 @@ func (f *feeTx) reports(ctx context.Context) (any, error) {
 	end := value.DateFromUTC(start.MidnightUTC().AddDate(0, 1, -1))
 	if end.After(f.today) {
 		end = f.today
+	}
+	// The monthly control includes the whole unit's ledger balance even for a single school year.
+	if err := f.checkReport(ctx, value.ID{}, &start, end); err != nil {
+		return nil, err
 	}
 	out := a.FeeMonthlySummary{Month: q.Month, ThroughOn: end.String(), SchoolYearID: optionalFeeID(q.SchoolYearID), UnclosedSchoolDays: []string{}, Reconciliation: "matched"}
 	if e = f.monthTotals(ctx, &out, start, end); e != nil {
