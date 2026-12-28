@@ -133,6 +133,7 @@ import { Route as PeopleDataStudentsRouteImport } from "./routes/people-data/stu
 import { Route as PreschoolDailyNotesRouteImport } from "./routes/preschool/daily-notes";
 import { Route as PreschoolDevelopmentRouteImport } from "./routes/preschool/development";
 import { Route as PreschoolPickupRouteImport } from "./routes/preschool/pickup";
+import { Route as PublishingWebsiteRouteImport } from "./routes/publishing/website";
 import { Route as QualityBkuRouteImport } from "./routes/quality/bku";
 import { Route as QualityRkasRouteImport } from "./routes/quality/rkas";
 import { Route as QualitySelfEvalRouteImport } from "./routes/quality/self-eval";
@@ -798,6 +799,11 @@ const PreschoolPickupRoute = PreschoolPickupRouteImport.update({
   path: "/preschool/pickup",
   getParentRoute: () => rootRouteImport,
 } as any);
+const PublishingWebsiteRoute = PublishingWebsiteRouteImport.update({
+  id: "/publishing/website",
+  path: "/publishing/website",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const QualityBkuRoute = QualityBkuRouteImport.update({
   id: "/quality/bku",
   path: "/quality/bku",
@@ -1097,6 +1103,7 @@ export interface FileRoutesByFullPath {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/publishing/website": typeof PublishingWebsiteRoute;
   "/quality/bku": typeof QualityBkuRoute;
   "/quality/rkas": typeof QualityRkasRoute;
   "/quality/self-eval": typeof QualitySelfEvalRoute;
@@ -1257,6 +1264,7 @@ export interface FileRoutesByTo {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/publishing/website": typeof PublishingWebsiteRoute;
   "/quality/bku": typeof QualityBkuRoute;
   "/quality/rkas": typeof QualityRkasRoute;
   "/quality/self-eval": typeof QualitySelfEvalRoute;
@@ -1418,6 +1426,7 @@ export interface FileRoutesById {
   "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
   "/preschool/development": typeof PreschoolDevelopmentRoute;
   "/preschool/pickup": typeof PreschoolPickupRoute;
+  "/publishing/website": typeof PublishingWebsiteRoute;
   "/quality/bku": typeof QualityBkuRoute;
   "/quality/rkas": typeof QualityRkasRoute;
   "/quality/self-eval": typeof QualitySelfEvalRoute;
@@ -1580,6 +1589,7 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/publishing/website"
     | "/quality/bku"
     | "/quality/rkas"
     | "/quality/self-eval"
@@ -1740,6 +1750,7 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/publishing/website"
     | "/quality/bku"
     | "/quality/rkas"
     | "/quality/self-eval"
@@ -1900,6 +1911,7 @@ export interface FileRouteTypes {
     | "/preschool/daily-notes"
     | "/preschool/development"
     | "/preschool/pickup"
+    | "/publishing/website"
     | "/quality/bku"
     | "/quality/rkas"
     | "/quality/self-eval"
@@ -2061,6 +2073,7 @@ export interface RootRouteChildren {
   PreschoolDailyNotesRoute: typeof PreschoolDailyNotesRoute;
   PreschoolDevelopmentRoute: typeof PreschoolDevelopmentRoute;
   PreschoolPickupRoute: typeof PreschoolPickupRoute;
+  PublishingWebsiteRoute: typeof PublishingWebsiteRoute;
   QualityBkuRoute: typeof QualityBkuRoute;
   QualityRkasRoute: typeof QualityRkasRoute;
   QualitySelfEvalRoute: typeof QualitySelfEvalRoute;
@@ -2967,6 +2980,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PreschoolPickupRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/publishing/website": {
+      id: "/publishing/website";
+      path: "/publishing/website";
+      fullPath: "/publishing/website";
+      preLoaderRoute: typeof PublishingWebsiteRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/quality/bku": {
       id: "/quality/bku";
       path: "/quality/bku";
@@ -3333,6 +3353,7 @@ const rootRouteChildren: RootRouteChildren = {
   PreschoolDailyNotesRoute: PreschoolDailyNotesRoute,
   PreschoolDevelopmentRoute: PreschoolDevelopmentRoute,
   PreschoolPickupRoute: PreschoolPickupRoute,
+  PublishingWebsiteRoute: PublishingWebsiteRoute,
   QualityBkuRoute: QualityBkuRoute,
   QualityRkasRoute: QualityRkasRoute,
   QualitySelfEvalRoute: QualitySelfEvalRoute,

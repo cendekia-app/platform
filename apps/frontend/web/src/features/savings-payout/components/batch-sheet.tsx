@@ -269,8 +269,8 @@ function CloseDialog({
                 })
               : m.payout_close_all_paid()}
           </AlertDialogDescription>
+          <Failure text={command.failure} />
         </AlertDialogHeader>
-        <Failure text={command.failure} />
         <AlertDialogFooter>
           <AlertDialogCancel asChild>
             <Button disabled={command.busy}>{m.period_cancel()}</Button>

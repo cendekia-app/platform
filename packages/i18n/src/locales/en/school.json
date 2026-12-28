@@ -2,5 +2,6 @@
   "inc_stale": "The plan changed. Reopen it and read the latest version.",
   "rcd_group_elective": "Electives",
   "rcd_group_general": "General Subjects",
-  "rcd_group_local": "Local Content"
+  "rcd_group_local": "Local Content",
+  "web_page_stale": "The site changed. Reopen the page and read the latest version."
 }
