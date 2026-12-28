@@ -47,13 +47,13 @@ export function PinKeypad({
   onKey: (key: string) => void;
   onClear: () => void;
 }) {
-  const keyClass = "h-16 w-full text-xl tabular-nums";
   const digit = (value: string) => (
     <Button
       key={value}
       type="button"
       disabled={disabled}
-      className={keyClass}
+      size="key"
+      className="w-full"
       onClick={() => onKey(value)}
     >
       {value}
@@ -103,7 +103,8 @@ export function PinKeypad({
         <Button
           type="button"
           disabled={disabled}
-          className={keyClass}
+          size="key"
+          className="w-full"
           aria-label={m.family_pin_delete()}
           onClick={() => onKey("Backspace")}
         >

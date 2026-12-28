@@ -98,7 +98,7 @@ function Mine({
   });
   const held = pockets.filter(({ balance }) => balance);
   return (
-    <Card className="gap-3 p-4 sm:p-5 only:@5xl:col-span-2">
+    <Card pad className="gap-3 only:@5xl:col-span-2">
       <h2 className="text-base font-semibold">{m.fee_cash_mine()}</h2>
       {held.length === 0 ? (
         <p className="text-sm text-muted-foreground">{m.fee_cash_mine_none()}</p>
@@ -164,7 +164,7 @@ function Mine({
 
 function Elsewhere({ pockets }: { pockets: FeeCashPocket[] }) {
   return (
-    <Card className="gap-1 p-4 sm:p-5 only:@5xl:col-span-2">
+    <Card pad className="gap-1 only:@5xl:col-span-2">
       <h2 className="text-base font-semibold">{m.fee_cash_where()}</h2>
       {(["fees", "contributions"] as const).map((stream) => {
         const rows = pockets.filter((pocket) => pocket.stream === stream);

@@ -66,7 +66,6 @@ function Classes({ unit, canSave }: { unit: string; canSave: boolean }) {
           {year && (
             <Toolbar
               inset
-              className="border-b"
               filters={
                 <Select
                   aria-label={m.tch_year()}

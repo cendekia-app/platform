@@ -56,7 +56,6 @@ export function BookList({
     <Card>
       <Toolbar
         inset
-        className="border-b"
         filters={
           <>
             {picker}

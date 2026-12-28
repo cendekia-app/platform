@@ -96,7 +96,7 @@ export function PaperItems({
           </li>
         ))}
       </ol>
-      <CardFooter className="flex-wrap justify-between gap-3">
+      <CardFooter actions className="justify-between">
         <p className="text-sm text-muted-foreground tabular">
           {m.exm_total({
             count: formatNumber(paper.items.length),

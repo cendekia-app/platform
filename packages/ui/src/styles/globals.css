@@ -713,6 +713,10 @@
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
+/* Bottom padding of a bar fixed to the screen: 12 px, or the phone's home indicator when that is taller. */
+@utility pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
 @utility scrollbar-none {
   scrollbar-width: none;
   &::-webkit-scrollbar {

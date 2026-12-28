@@ -27,7 +27,7 @@ export function UnitsPage(props: Props) {
     <Page>
       <PageHeader title={m.institution_units_title()} />
       <Block>
-        <Card className="p-5">{m.institution_units_live()}</Card>
+        <Card pad>{m.institution_units_live()}</Card>
       </Block>
     </Page>
   );

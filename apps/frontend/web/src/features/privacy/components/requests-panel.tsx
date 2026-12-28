@@ -68,7 +68,6 @@ export function RequestsPanel({ unit, can }: { unit: string; can: Access }) {
     <Card>
       <Toolbar<View>
         inset
-        className="border-b"
         status={{
           label: m.privacy_status(),
           value: view,

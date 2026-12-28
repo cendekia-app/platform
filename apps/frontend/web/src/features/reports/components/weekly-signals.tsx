@@ -104,11 +104,7 @@ export function LiveWeekly() {
       ) : !id ? (
         <Block>
           <Card>
-            <EmptyState
-              className="py-10"
-              title={m.sr_weekly_none()}
-              description={m.sr_weekly_none_next()}
-            />
+            <EmptyState title={m.sr_weekly_none()} description={m.sr_weekly_none_next()} />
           </Card>
         </Block>
       ) : week.data ? (
@@ -161,7 +157,7 @@ function Staff({ week }: { week: WeeklyReport }) {
             })}
           </ul>
         ) : (
-          <EmptyState className="py-8" title={m.sr_empty()} />
+          <EmptyState title={m.sr_empty()} />
         )}
       </Card>
       {open && <Signals staff={open} week={week} onClose={() => setOpen(undefined)} />}

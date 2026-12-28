@@ -29,7 +29,7 @@ export function PhoneClassScope() {
 
 export function ScopeSelect({
   scope,
-  className = "h-8 w-auto max-w-40 min-w-0 shrink text-sm sm:max-w-56",
+  className = "h-8 w-auto max-w-40 min-w-0 shrink sm:max-w-56",
 }: {
   className?: string;
   scope: Pick<

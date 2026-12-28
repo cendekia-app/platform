@@ -50,7 +50,6 @@ export function AnalysisView({ unit, paper }: { unit: string; paper: ExamPaper }
         {paper.sittings.length > 0 && (
           <Toolbar
             inset
-            className="border-b"
             filters={
               <Select
                 aria-label={m.exm_class()}

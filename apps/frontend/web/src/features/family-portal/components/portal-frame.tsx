@@ -23,7 +23,9 @@ export function PortalFrame({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-10 border-b bg-canvas">
         <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4">
           <a href={portalHome} className="flex min-h-11 items-center gap-2 font-semibold">
-            <BrandMark className="h-4.5 text-primary" />
+            <span className="text-primary">
+              <BrandMark className="h-4.5" />
+            </span>
             {portalTitle(data)}
           </a>
           <div className="flex items-center gap-1">

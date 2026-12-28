@@ -114,7 +114,7 @@ export function FoundationReport({
                   }))}
                 />
               ) : (
-                <EmptyState className="py-8" title={m.sr_empty()} />
+                <EmptyState title={m.sr_empty()} />
               )}
               <More query={query} />
             </Card>

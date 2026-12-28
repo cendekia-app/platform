@@ -519,7 +519,7 @@ function SummaryCell<T>({ column, rows }: { column: GridColumn<T>; rows: T[] }) 
   const n = summarize(rows.map(column.value), s.kind);
   return (
     <span className="font-semibold">
-      <span className="text-2xs mr-1.5 font-normal tracking-wide text-faint-foreground uppercase">
+      <span className="mr-1.5 text-xs font-normal tracking-wide text-faint-foreground uppercase">
         {SUMMARY_LABEL[s.kind]()}
       </span>
       {s.format ? s.format(n) : n.toLocaleString("id-ID", { maximumFractionDigits: 1 })}

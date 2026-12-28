@@ -182,7 +182,7 @@ function DayList({
         {() => <EntryList entries={listed} onOpen={onOpen} />}
       </ListState>
       {canSetHolidays && calendar.data?.holidays.length === 0 && (
-        <CardFooter className="flex-wrap justify-between gap-2 px-4 text-sm text-muted-foreground">
+        <CardFooter actions className="justify-between">
           {m.cal_no_holidays()}
           <Button asChild>
             <Link

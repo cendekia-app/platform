@@ -45,7 +45,7 @@ export function NoticePanel({ unit }: { unit: string }) {
                 {m.privacy_notice_print()}
               </Button>
             </header>
-            <p className="max-w-[70ch] px-4 py-5 leading-relaxed wrap-anywhere whitespace-pre-line sm:px-6">
+            <p className="max-w-prose px-4 py-5 leading-relaxed wrap-anywhere whitespace-pre-line sm:px-6">
               {notice.body}
             </p>
           </article>

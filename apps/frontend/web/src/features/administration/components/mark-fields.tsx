@@ -2,7 +2,6 @@ import type { Graduate } from "@cendekia/api-client/administration";
 import { m } from "@cendekia/i18n/messages";
 import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
-import { cn } from "@cendekia/ui/lib/utils";
 import type { KeyboardEventHandler } from "react";
 
 import type { Entry } from "../hooks/use-graduate-drafts";
@@ -62,11 +61,9 @@ export function MarkField({
       onFocus={(event) => event.currentTarget.select()}
       onKeyDown={onKeyDown}
       onChange={(event) => entry.type(one, column, event.target.value)}
-      className={cn(
-        "px-1 text-center tabular",
-        draft?.marks[column] !== undefined && "bg-primary-soft/60",
-        className,
-      )}
+      cell
+      changed={draft?.marks[column] !== undefined}
+      className={className}
     />
   );
 }

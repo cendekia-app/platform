@@ -114,11 +114,7 @@ export function EventSheet({
             <Input name="note" maxLength={300} defaultValue={event?.note} />
           </Field>
           {event && (
-            <Button
-              variant="ghost"
-              className="self-start text-destructive-ink"
-              onClick={() => ask(true)}
-            >
+            <Button variant="danger" className="self-start" onClick={() => ask(true)}>
               {m.cal_remove()}
             </Button>
           )}

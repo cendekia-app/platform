@@ -164,7 +164,7 @@ function CashClosingWorkspace({ snapshot, canCount, canLock, readHandovers }: Wo
       </Block>
 
       <Block>
-        <Card sheetClassName="p-5">
+        <Card pad>
           <Wizard
             steps={steps}
             current={step}

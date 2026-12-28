@@ -91,7 +91,11 @@ function TaskList({ unit }: { unit: string }) {
   if (query.isPending) return <Skeleton className="h-32 rounded-xl" />;
   if (query.isError) return <ErrorState onRetry={() => void query.refetch()} />;
   if (!query.data.length) {
-    return <Card className="p-5 text-sm text-muted-foreground">{m.cash_empty()}</Card>;
+    return (
+      <Card pad>
+        <p className="text-sm text-muted-foreground">{m.cash_empty()}</p>
+      </Card>
+    );
   }
   return (
     <ol className="grid min-w-0 gap-3 wrap-anywhere">
@@ -101,7 +105,7 @@ function TaskList({ unit }: { unit: string }) {
         const to = Object.hasOwn(routes, task.kind) ? routes[task.kind] : undefined;
         return (
           <li key={[task.kind, task.targetId, task.businessDate, task.since].join(":")}>
-            <Card className="gap-2 p-4 sm:p-5">
+            <Card pad className="gap-2">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="grid min-w-0 gap-1">
                   <h2 className="font-semibold text-foreground">

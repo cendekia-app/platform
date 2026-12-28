@@ -59,8 +59,12 @@ const activityLabels = {
 function ActivityHistory({ history }: { history: Snapshot["history"] }) {
   return (
     <Dialog>
-      <DialogTrigger className="hover:underline" aria-label={m.account_history()}>
-        {history.some((item) => item.action === "saved") ? m.account_recent() : m.account_updated()}
+      <DialogTrigger asChild>
+        <button type="button" className="hover:underline" aria-label={m.account_history()}>
+          {history.some((item) => item.action === "saved")
+            ? m.account_recent()
+            : m.account_updated()}
+        </button>
       </DialogTrigger>
       <DialogContent size="sm" aria-describedby={undefined}>
         <DialogHeader>
@@ -154,9 +158,7 @@ export function ProfilePage({
                 className="flex flex-wrap items-center justify-between gap-3 border-b py-2.5 text-sm last:border-0"
               >
                 <span className="font-medium text-foreground">{role.label}</span>
-                <Tag className="h-auto max-w-full rounded-md py-0.5 whitespace-normal">
-                  {identity.scope}
-                </Tag>
+                <Tag wrap>{identity.scope}</Tag>
               </li>
             ))}
           </ul>

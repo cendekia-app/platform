@@ -17,7 +17,7 @@ import { cn } from "../lib/utils";
  * and shows `loading` as a spinner over the kept label so the width never jumps.
  */
 const buttonVariants = cva(
-  "relative inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-control select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none aria-pressed:bg-primary-soft aria-pressed:text-primary-ink aria-pressed:shadow-ring pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:h-11 pointer-coarse:after:w-full pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "relative inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-control select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-busy:pointer-events-none not-aria-busy:aria-disabled:pointer-events-none not-aria-busy:aria-disabled:opacity-50 aria-pressed:bg-primary-soft aria-pressed:text-primary-ink aria-pressed:shadow-ring pointer-coarse:after:absolute pointer-coarse:after:top-1/2 pointer-coarse:after:left-1/2 pointer-coarse:after:h-11 pointer-coarse:after:w-full pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -36,8 +36,12 @@ const buttonVariants = cva(
         lg: "h-10 rounded-md px-4 text-base",
         icon: "size-9 rounded-sm",
         "icon-sm": "size-8 rounded-sm",
+        /** A key of an on-screen keypad. */
+        key: "h-16 rounded-md px-3 text-xl tabular",
       },
       pill: { true: "rounded-full" },
+      /** A long label breaks over lines instead of running out of a narrow place. */
+      wrap: { true: "h-auto min-h-9 max-w-full min-w-0 shrink py-1.5 whitespace-normal" },
     },
     compoundVariants: [{ variant: "link", className: "h-auto px-0" }],
     defaultVariants: { variant: "secondary", size: "sm" },
@@ -60,6 +64,7 @@ export function Button({
   variant,
   size,
   pill,
+  wrap,
   asChild = false,
   loading = false,
   type,
@@ -67,7 +72,7 @@ export function Button({
   onClick,
   ...props
 }: ButtonProps) {
-  const classes = cn(buttonVariants({ variant, size, pill }), className);
+  const classes = cn(buttonVariants({ variant, size, pill, wrap }), className);
   const press: Pick<ButtonProps, "aria-busy" | "aria-disabled" | "onClick" | "onClickCapture"> =
     loading
       ? { "aria-busy": true, "aria-disabled": true, onClickCapture: blockActivation }

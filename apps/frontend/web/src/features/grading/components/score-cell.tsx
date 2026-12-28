@@ -48,11 +48,10 @@ export function ScoreCell({
           onFocus={(event) => event.currentTarget.select()}
           onKeyDown={onKeyDown}
           onChange={(event) => onType(event.target.value)}
-          className={cn(
-            "w-16 px-1 text-center tabular",
-            low && "text-warning-ink",
-            draft?.[assessment.id] !== undefined && "bg-primary-soft/60",
-          )}
+          cell
+          low={low}
+          changed={draft?.[assessment.id] !== undefined}
+          className="w-16"
         />
       ) : (
         <span className={cn("tabular", low && "text-warning-ink")}>{text || "–"}</span>

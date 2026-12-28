@@ -41,7 +41,7 @@ export function LiveDepositCard() {
     );
   if (students.isPending)
     return (
-      <Card className="p-5">
+      <Card pad>
         <SkeletonGroup label={m.cs_loading()} className="grid gap-3">
           <Skeleton className="h-4 w-40" />
           <Skeleton className="h-11" />

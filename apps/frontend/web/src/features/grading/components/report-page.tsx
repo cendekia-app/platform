@@ -86,7 +86,7 @@ function Reports({ unit, can, onBook }: Props & { unit: string }) {
         <Card>
           {semester ? (
             <>
-              <Toolbar inset className="border-b" filters={picker} />
+              <Toolbar inset filters={picker} />
               <ClassList
                 classes={classes}
                 all={can.publish}

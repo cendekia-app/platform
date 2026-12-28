@@ -5,7 +5,6 @@ import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { Input } from "@cendekia/ui/components/input";
-import { cn } from "@cendekia/ui/lib/utils";
 import { CertificateIcon, DownloadSimpleIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
@@ -170,12 +169,10 @@ function Numbers({
                   aria-label={m.ofc_diploma_of({ name: pupil.name })}
                   autoComplete="off"
                   maxLength={50}
-                  className={cn(
-                    "w-full tabular",
-                    typed[pupil.id] !== undefined &&
-                      typed[pupil.id]?.trim() !== diplomaNumber &&
-                      "bg-primary-soft/60",
-                  )}
+                  className="tabular"
+                  changed={
+                    typed[pupil.id] !== undefined && typed[pupil.id]?.trim() !== diplomaNumber
+                  }
                   value={typed[pupil.id] ?? diplomaNumber}
                   onKeyDown={move}
                   onChange={(event) => onChange({ ...typed, [pupil.id]: event.target.value })}
