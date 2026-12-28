@@ -2,10 +2,12 @@ package org
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/domain"
 )
@@ -87,6 +89,9 @@ func StaffNumber(kind, number string) string {
 type FoundationContacts struct {
 	ContactEmail string
 }
+
+// OfficeLevel is the level of a foundation's own office (0054).
+const OfficeLevel = domain.Office
 
 var ErrNotFound = domain.ErrNotFound // unknown, or not readable in the caller's scope
 
@@ -174,6 +179,35 @@ type TransferUnit = domain.TransferUnit
 // those the caller has no membership in, and nothing else about them.
 type TransferDirectory interface {
 	TransferUnits(context.Context) ([]TransferUnit, error)
+}
+
+// UnitsBeside are the units of the caller's foundation: those the caller reads in full, and in unit scope the others by name only.
+func UnitsBeside(ctx context.Context, units Service, others TransferDirectory) (map[value.ID]UnitInfo, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || units == nil {
+		return nil, tenancy.ErrForbidden
+	}
+	rows, err := units.UnitsOfFoundation(ctx, scope.Foundation)
+	if err != nil {
+		return nil, fmt.Errorf("list units: %w", err)
+	}
+	out := make(map[value.ID]UnitInfo, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r
+	}
+	if scope.Unit == (value.ID{}) || others == nil {
+		return out, nil
+	}
+	peers, err := others.TransferUnits(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list other units: %w", err)
+	}
+	for _, p := range peers {
+		if _, readable := out[p.ID]; !readable {
+			out[p.ID] = UnitInfo{ID: p.ID, Name: p.Name}
+		}
+	}
+	return out, nil
 }
 
 // OfficialAuditor appends public appointment changes in the caller's transaction.

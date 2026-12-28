@@ -1,12 +1,14 @@
 import { m } from "@cendekia/i18n/messages";
 
 import type { WaitingTopic } from "~/components/common/waiting-work";
+import { transfersToCheck } from "~/features/accounting";
 import { graduationsToIssue, lettersToIssue } from "~/features/administration";
 import { toEnrol, toSelect } from "~/features/admission";
 import type { ApprovalKind } from "~/features/approvals";
 import { leavesToCheck, openRegisters } from "~/features/attendance";
 import { newConversations } from "~/features/conversations";
 import { feeTopics } from "~/features/fees";
+import { answersToCheck, findingsToAnswer, policiesToRead } from "~/features/governance";
 import { reportsToHandIn, reportsToPublish, returnedBooks } from "~/features/grading";
 import { incomingTransfers } from "~/features/people";
 import { openRequests } from "~/features/privacy";
@@ -76,7 +78,51 @@ export function useMoneyTopics(): WaitingTopic[] {
       to: "/savings/payouts",
       load: payoutsToDecide,
     },
+    {
+      key: ["accounting", "transfers"],
+      shown: useCanWrite("/accounting/transfers", "accounting.entry.create"),
+      label: m.nav_unit_transfers,
+      waiting: m.waiting_transfers,
+      to: "/accounting/transfers",
+      load: transfersToCheck,
+    },
     ...feeTopics(useFeeAccess("/billing/fees")),
+  ];
+}
+
+/** What the office of the foundation and its schools wait for from each other. */
+export function useGovernanceTopics(): WaitingTopic[] {
+  const policies = "/foundation-org/policies";
+  const audit = "/foundation-org/audit";
+  const offered = useIsOffered(policies);
+  const confirms = useCanWrite(policies, "consolidation.policies.confirm");
+  const answers = useCanWrite(audit, "consolidation.audit.answer");
+  const checks = useCanWrite(audit, "consolidation.audit.create");
+  return [
+    {
+      key: ["governance", "policies"],
+      shown: offered && confirms,
+      label: m.nav_policies,
+      waiting: m.waiting_policies,
+      to: policies,
+      load: policiesToRead,
+    },
+    {
+      key: ["governance", "findings"],
+      shown: offered && answers,
+      label: m.nav_internal_audit,
+      waiting: m.waiting_findings,
+      to: audit,
+      load: findingsToAnswer,
+    },
+    {
+      key: ["governance", "answers"],
+      shown: offered && checks,
+      label: m.nav_internal_audit,
+      waiting: m.waiting_answers,
+      to: audit,
+      load: answersToCheck,
+    },
   ];
 }
 

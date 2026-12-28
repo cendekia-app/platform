@@ -8,6 +8,7 @@ import {
   getBookLedger,
   getBooks,
   getFinancialStatements,
+  getFoundationStatements,
   listFinanceJournal,
   listJournalEntries,
   openBooks,
@@ -29,19 +30,20 @@ import {
   type BooksForm,
   type FinanceJournal,
   type FinancialStatements,
+  type FoundationStatements,
   type PlannedAmount,
 } from "@cendekia/api-client/accounting";
 
 import { json, ok } from "~/api/desk-requests";
 import type { Period } from "~/lib/period";
 
-type Ref = { id: string; version: number };
+export type Ref = { id: string; version: number };
 
-const at = (unit: string, version: number) => ({
+export const at = (unit: string, version: number) => ({
   headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
 });
 /** A retry after a lost answer carries the same key, so nothing is recorded twice. */
-const once = (unit: string, key: string) => ({
+export const once = (unit: string, key: string) => ({
   headers: { "X-Unit-ID": unit, "Idempotency-Key": key },
 });
 
@@ -60,6 +62,13 @@ export const keys = {
   ],
   statements: (unit: string, { from, to }: Period) => ["accounting", unit, "statements", from, to],
   budget: (unit: string, year: number) => ["accounting", unit, "budget", year],
+  group: (foundation: string, { from, to }: Period) => [
+    "accounting",
+    "foundation",
+    foundation,
+    from,
+    to,
+  ],
 };
 
 export const booksApi = {
@@ -96,6 +105,11 @@ export const booksApi = {
     ok<AccountLedger>(getBookLedger(account, period, json(unit))),
   statements: (unit: string, period: Period) =>
     ok<FinancialStatements>(getFinancialStatements(period, json(unit))),
+
+  group: (foundation: string, period: Period) =>
+    ok<FoundationStatements>(
+      getFoundationStatements(period, { headers: { "X-Foundation-ID": foundation } }),
+    ),
 
   budget: (unit: string, year: number) => ok<BookBudget>(getBookBudget(year, json(unit))),
   saveBudget: (unit: string, year: number, version: number, lines: PlannedAmount[]) =>

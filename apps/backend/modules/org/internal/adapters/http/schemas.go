@@ -7,6 +7,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/server"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/org/internal/domain"
 )
 
 type UnitIdentifierCheck struct {
@@ -133,11 +134,11 @@ type CreateUnitRequest struct {
 }
 
 func (CreateUnitRequest) SchemaDescription() string {
-	return "A unit with at least one national school number."
+	return "A school with at least one national number, or an office without any."
 }
 
 func (*CreateUnitRequest) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
-	s.AnyOf = []*huma.Schema{{Required: []string{"npsn"}}, {Required: []string{"nsm"}}}
+	s.AnyOf = []*huma.Schema{{Required: []string{"npsn"}}, {Required: []string{"nsm"}}, {Properties: map[string]*huma.Schema{"level": {Type: "string", Enum: []any{domain.Office}}}, Required: []string{"level"}}}
 	s.Properties["timeZone"].Default = "Asia/Jakarta"
 	return s
 }
@@ -297,9 +298,9 @@ func (*UpdateOfficialAppointmentRequest) TransformSchema(_ huma.Registry, s *hum
 }
 
 // Resolve mirrors anyOf for the request decoder, which does not enforce
-// required-only subschemas. A school can supply both identifiers.
+// required-only subschemas. A school can supply both identifiers, an office none.
 func (r *CreateUnitRequest) Resolve(_ huma.Context) []error {
-	if r.NPSN.Value == nil && r.NSM.Value == nil {
+	if r.Level != domain.Office && r.NPSN.Value == nil && r.NSM.Value == nil {
 		return []error{&huma.ErrorDetail{Location: "body", Message: "Isi NPSN atau NSM"}}
 	}
 	return nil

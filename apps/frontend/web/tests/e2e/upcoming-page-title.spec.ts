@@ -14,7 +14,7 @@ const pages = [
   {
     path: "/foundation-org/institutions",
     title: "Lembaga",
-    content: (main: Locator) => main.getByText("Halaman ini sedang kami siapkan.", { exact: true }),
+    content: (main: Locator) => main.getByRole("button", { name: /^SD Bina Bangsa/ }),
   },
 ];
 

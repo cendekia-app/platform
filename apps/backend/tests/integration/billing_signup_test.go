@@ -5,6 +5,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -182,6 +183,25 @@ func TestSignupClosed(t *testing.T) {
 	wantSignup(t, "prices", code, problem, 404, "signup-closed")
 	code, problem, _ = f.call(t.Context(), signupFirst, "PUT", "/signup", 0, signupForm("Yayasan Uji", "terbit", 0))
 	wantSignup(t, "a request", code, problem, 404, "signup-closed")
+}
+
+// A madrasah diniyah, a learning centre and a course provider may ask as any school. An office teaches nobody (FR-003).
+func TestSignupTakesEveryKindOfSchool(t *testing.T) {
+	f := newSignupFixture(t)
+	levels := []string{"mdt_ula", "mdt_wustha", "mdt_ulya", "pkbm", "lkp"}
+	units := make([]string, 0, len(levels))
+	for i, level := range levels {
+		units = append(units, fmt.Sprintf(`{"name":"Lembaga Uji %d","level":"%s","npsn":"2010000%d","students":60}`, i, level, i))
+	}
+	form := func(units string) string {
+		return strings.Replace(signupForm("Yayasan Uji", "terbit", 0), `{"name":"SD Uji","level":"sd","npsn":"20100001","students":60}`, units, 1)
+	}
+	if sent := f.send(t, signupFirst, form(strings.Join(units, ","))); len(sent.Units) != len(levels) {
+		t.Fatalf("kept %d of %d", len(sent.Units), len(levels))
+	}
+	if code, _, _ := f.call(t.Context(), signupSecond, "PUT", "/signup", 0, form(`{"name":"Kantor Uji","level":"office","npsn":"20100009","students":60}`)); code != 422 {
+		t.Fatalf("an office: %d", code)
+	}
 }
 
 // TestSignupBelongsToItsSender covers 0052 AC-003 and AC-006.

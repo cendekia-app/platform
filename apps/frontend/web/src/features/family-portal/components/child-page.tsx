@@ -6,18 +6,23 @@ import { AbsenceAlert } from "./absence-alert";
 import { ChildAnnouncements } from "./child-announcements";
 import { ChildAttendance } from "./child-attendance";
 import { ChildBoarding } from "./child-boarding";
+import { ChildCourses } from "./child-courses";
 import { ChildDiary } from "./child-diary";
 import { ChildHealth } from "./child-health";
+import { ChildLearningPlans } from "./child-learning-plans";
 import { ChildLeave } from "./child-leave";
 import { ChildMemorisation } from "./child-memorisation";
 import { ChildMessages } from "./child-messages";
+import { ChildOnward } from "./child-onward";
 import { ChildPickup } from "./child-pickup";
 import { ChildReportCards } from "./child-report-cards";
 import { ChildSavings } from "./child-savings";
+import { ChildVocational } from "./child-vocational";
 
 /**
  * What the school shows a guardian about one child, or a student about themself. Every part asks for itself, so one that
- * fails leaves the rest. Money, messages, leave, health and pickup stay with the guardian (0038 FR-007).
+ * fails leaves the rest. Money, messages, leave, health, learning plans, pickup and the next school stay with the
+ * guardian (0038 FR-007).
  */
 export function ChildPage({ child }: { child: MyChild }) {
   return (
@@ -40,12 +45,16 @@ export function ChildPage({ child }: { child: MyChild }) {
         <>
           <ChildPickup child={child.id} />
           <ChildDiary child={child.id} />
+          <ChildOnward child={child.id} name={child.fullName} />
           <ChildLeave child={child.id} />
           <ChildMessages child={child.id} />
         </>
       )}
       <ChildBoarding child={child.id} self={child.self} />
       {!child.self && <ChildHealth child={child.id} />}
+      {!child.self && <ChildLearningPlans child={child.id} />}
+      <ChildCourses child={child.id} />
+      <ChildVocational child={child.id} />
       <ChildMemorisation child={child.id} />
       <ChildReportCards child={child.id} />
       <ChildAnnouncements child={child.id} recordOpening={!child.self} />

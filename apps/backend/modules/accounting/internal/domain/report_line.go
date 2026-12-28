@@ -1,5 +1,7 @@
 package domain
 
+import "slices"
+
 // Kind is one of the five classes of accounts.
 type Kind string
 
@@ -26,6 +28,7 @@ const (
 	ForAssets      Flow = "assets"
 	ForInvestments Flow = "investments"
 	ForLoans       Flow = "loans"
+	BetweenUnits   Flow = "units"
 )
 
 // Line is where an account appears in the statements. It fixes the kind of the account and what a cash movement against it
@@ -50,12 +53,14 @@ const (
 	Service         Line = "service"
 	InvestmentGain  Line = "investment_income"
 	OtherIncome     Line = "other_income"
+	FromUnits       Line = "from_units" // other units of the same foundation (0054)
 	Salaries        Line = "salaries"
 	Professional    Line = "professional"
 	Administrative  Line = "administrative"
 	Depreciation    Line = "depreciation"
 	Interest        Line = "interest"
 	OtherExpense    Line = "other_expense"
+	ToUnits         Line = "to_units"
 )
 
 // ReportLine describes a Line.
@@ -85,12 +90,14 @@ func ReportLines() []ReportLine {
 		{Service, Income, FromPupils},
 		{InvestmentGain, Income, FromReturns},
 		{OtherIncome, Income, FromOther},
+		{FromUnits, Income, BetweenUnits},
 		{Salaries, Expense, ToStaff},
 		{Professional, Expense, ToSuppliers},
 		{Administrative, Expense, ToSuppliers},
 		{Depreciation, Expense, ToSuppliers},
 		{Interest, Expense, ForInterest},
 		{OtherExpense, Expense, ToSuppliers},
+		{ToUnits, Expense, BetweenUnits},
 	}
 }
 
@@ -110,3 +117,9 @@ func (k Kind) Debit() bool { return k == Asset || k == Expense }
 
 // Planned tells whether a budget has an amount for the kind.
 func (k Kind) Planned() bool { return k == Income || k == Expense }
+
+// counted tells whether other figures are worked out from the line: cash flows, net assets, and what units paid each other. Moving a
+// used account there or away would change months that are closed.
+func (l Line) counted() bool {
+	return slices.Contains([]Line{Cash, Opening, Release, FromUnits, ToUnits}, l)
+}

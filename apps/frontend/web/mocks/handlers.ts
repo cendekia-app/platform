@@ -10,16 +10,20 @@ import { demoAnnouncementHandlers } from "./demo/announcements";
 import { demoAttendanceHandlers } from "./demo/attendance";
 import { demoAuditHandlers } from "./demo/audit";
 import { demoCardHandlers } from "./demo/cards";
+import { demoCentralHandlers } from "./demo/central";
 import { demoRosterHandlers } from "./demo/class-groups";
 import { demoEnrolments } from "./demo/enrolments";
 import { demoExamHandlers } from "./demo/exams";
 import { demoFeeHandlers } from "./demo/fees";
+import { demoFoundationHandlers } from "./demo/foundation";
+import { demoGovernanceHandlers } from "./demo/governance";
 import { demoGradingHandlers } from "./demo/grading";
 import { demoGuardianHandlers } from "./demo/guardians";
 import { demoLearningHandlers } from "./demo/learning";
 import { demoPayoutHandlers } from "./demo/payouts";
 import { demoPrivacyHandlers } from "./demo/privacy";
 import { demoProfileHandlers } from "./demo/profile";
+import { demoQualityHandlers } from "./demo/quality";
 import { demoRolloverHandlers } from "./demo/rollover";
 import { demoStaffHandlers } from "./demo/staff";
 import { demoStudentHandlers } from "./demo/students";
@@ -28,6 +32,7 @@ import { demoTimetableHandlers } from "./demo/timetable";
 /** Every module's generated request handlers, answering with the examples in its openapi.yaml; demo data goes first. */
 export const handlers = [
   ...demoAdmissionHandlers,
+  ...demoCentralHandlers,
   ...demoFeeHandlers,
   ...demoPayoutHandlers,
   ...demoAuditHandlers,
@@ -38,6 +43,9 @@ export const handlers = [
   ...demoGradingHandlers,
   ...demoTimetableHandlers,
   ...demoExamHandlers,
+  ...demoFoundationHandlers,
+  ...demoGovernanceHandlers,
+  ...demoQualityHandlers,
   ...demoAccountingHandlers,
   ...demoAdministrationHandlers,
   ...demoAffairsHandlers,

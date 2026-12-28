@@ -96,6 +96,25 @@ test("a new school number needs a look in the official register", async ({ page 
   });
 });
 
+test("the office of a foundation has no school numbers", async ({ page }) => {
+  const sent = await serveConsole(page);
+  await page.goto(`/foundations/${id(1, 0)}?tab=schools`);
+  await page.getByRole("button", { name: "Tambah sekolah" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Nama sekolah").fill("Kantor Yayasan Contoh");
+  await form.getByRole("combobox", { name: "Jenjang" }).click();
+  await page.getByRole("option", { name: "Kantor yayasan" }).click();
+  await expect(form.getByLabel("NPSN")).toHaveCount(0);
+  await form.getByRole("button", { name: "Simpan" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]?.postDataJSON()).toEqual({
+    institutionId: expect.any(String),
+    name: "Kantor Yayasan Contoh",
+    level: "office",
+    timeZone: "Asia/Jakarta",
+  });
+});
+
 test("a ticket is answered against the version that was read", async ({ page }) => {
   const sent = await serveConsole(page);
   await page.goto("/support");

@@ -5,7 +5,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 
 import { finalScore } from "../model/scores";
 import { ScoreCell } from "./score-cell";
-import { PupilName, type EntryProps } from "./score-table";
+import { FinalScore, PupilName, type EntryProps } from "./score-table";
 
 const final = "final";
 
@@ -55,7 +55,7 @@ export function ScoreColumn({ book, scores, editable, pupils, onPupil }: EntryPr
                     total !== undefined && total < book.passing && "text-warning-ink",
                   )}
                 >
-                  {total ?? "–"}
+                  <FinalScore book={book} score={total} />
                 </span>
               ) : (
                 <ScoreCell

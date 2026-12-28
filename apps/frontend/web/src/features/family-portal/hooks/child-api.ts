@@ -1,4 +1,12 @@
 import {
+  answerChildOnward,
+  getChildOnward,
+  type OnwardChild,
+  type OnwardWave,
+  type OwnAnswerAnswer,
+  sendChildOnward,
+} from "@cendekia/api-client/admission";
+import {
   cancelChildLeaveNotice,
   createChildLeaveNotice,
   getChildAttendance,
@@ -20,8 +28,14 @@ import {
   openChildAnnouncement,
   sendTeacherMessage,
 } from "@cendekia/api-client/communication";
+import { listChildCourses } from "@cendekia/api-client/course";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
+import {
+  answerChildPlan,
+  type ChildPlanAnswer,
+  listChildPlans,
+} from "@cendekia/api-client/inclusive";
 import {
   createChildCollector,
   getChildPickup,
@@ -30,6 +44,11 @@ import {
   withdrawChildCollector,
 } from "@cendekia/api-client/preschool";
 import { getChildTahfizh } from "@cendekia/api-client/tahfizh";
+import {
+  getChildVocational,
+  type InternshipEntryForm,
+  writeJournalEntry,
+} from "@cendekia/api-client/vocational";
 import { infiniteQueryOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { ok } from "~/api/desk-requests";
@@ -113,6 +132,37 @@ export const leaveChanged = (client: QueryClient, child: string) =>
   Promise.all(
     [childLeaveQuery(child), childAttendanceQuery(child)].map(({ queryKey }) =>
       client.invalidateQueries({ queryKey }),
+    ),
+  );
+
+/** A school of a foundation without a next school, or without an open wave, has nothing here. */
+export const childOnwardQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "onward"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildOnward(about(child));
+        if (result.status !== 200) throw new Error("getChildOnward");
+        const { waves, applications } = result.data;
+        return waves.length || applications.length ? result.data : { absent: "" };
+      }),
+  });
+
+export const sendOnward = (child: string, idempotencyKey: string, wave: OnwardWave) =>
+  ok<OnwardChild>(
+    sendChildOnward(
+      { schoolId: wave.schoolId, intakeId: wave.id, consent: true },
+      { headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey } },
+    ),
+  );
+
+/** The same answer to the same application changes nothing twice, so its ID and answer are the key. */
+export const answerOnward = (child: string, id: string, answer: OwnAnswerAnswer) =>
+  ok<OnwardChild>(
+    answerChildOnward(
+      id,
+      { answer },
+      { headers: { "X-Child-ID": child, "Idempotency-Key": `${id}-${answer}` } },
     ),
   );
 
@@ -200,6 +250,51 @@ export const childHealthQuery = (child: string) =>
         if (result.status !== 200) throw new Error("listChildHealthVisits");
         return result.data.items.length > 0 ? result.data : { absent: "" };
       }),
+  });
+
+export const childLearningPlansQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "learning-plans"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildPlans(about(child));
+        if (result.status !== 200) throw new Error("listChildPlans");
+        return result.data.items.length > 0 ? result.data : { absent: "" };
+      }),
+  });
+
+export const answerLearningPlan = (child: string, plan: string, answer: ChildPlanAnswer) =>
+  answerChildPlan(plan, answer, about(child));
+
+export const childCoursesQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "courses"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildCourses(about(child));
+        if (result.status !== 200) throw new Error("listChildCourses");
+        return result.data.items.length > 0 ? result.data : { absent: "" };
+      }),
+  });
+
+export const childVocationalQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "vocational"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildVocational(about(child));
+        if (result.status !== 200) throw new Error("getChildVocational");
+        const { internships, tests, vacancies } = result.data;
+        return internships.length + tests.length + vacancies.length > 0
+          ? result.data
+          : { absent: "" };
+      }),
+  });
+
+/** Version 0 writes a day for the first time. */
+export const writeJournal = (child: string, day: string, entry: InternshipEntryForm, version = 0) =>
+  writeJournalEntry(day, entry, {
+    headers: { "X-Child-ID": child, "If-Match": `"${version}"` },
   });
 
 export const childReportCardsQuery = (child: string) =>

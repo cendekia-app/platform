@@ -11,14 +11,14 @@ import (
 const (
 	// FeeHandoverOpen refuses a second handover of cash that is still waiting to be counted.
 	FeeHandoverOpen FeeError = "fee-handover-open"
-	// FeeCashEmpty refuses a handover from a desk that holds nothing.
 	// FeePaymentHeld means the money of a corrected payment on the bill still has to be recorded again.
 	FeePaymentHeld FeeError = "fee-payment-held"
-	// FeeCashMoved means the money of a wrong record already left the desk that took it.
-	FeeCashMoved FeeError = "fee-cash-moved"
-	FeeCashEmpty FeeError = "fee-cash-empty"
 	// FeeCreditLeavesMoney means the pupil would owe less than the corrected payment that still has to be recorded again.
 	FeeCreditLeavesMoney FeeError = "fee-credit-leaves-money"
+	// FeeCashMoved means the money of a wrong record already left the desk that took it.
+	FeeCashMoved FeeError = "fee-cash-moved"
+	// FeeCashEmpty refuses a handover from a desk that holds nothing.
+	FeeCashEmpty FeeError = "fee-cash-empty"
 )
 
 // FeeCashPocket is where fee or contribution money is held.

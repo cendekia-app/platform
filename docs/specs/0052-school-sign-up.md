@@ -39,6 +39,7 @@ stays a draft.
 - FR-003: When a signed-in person with a verified email address sends the form, billing shall keep one open request for them:
   foundation, 1 to 10 units with level, NPSN or NSM and number of students, the modules they want, a plan, and their name,
   role and phone number.
+  A unit has any level of 0004 except the office of a foundation, so MDT, PKBM and LKP may ask too.
 - FR-004: While a request is open, its sender may change or cancel it. Nobody else outside the console may read it.
 - FR-005: Console staff shall see the requests, oldest open first, and accept one for a foundation that exists, or decline it
   with a reason the sender reads.

@@ -53,8 +53,6 @@ export function companyLine(leave: LeavePlan): string {
   }[leave.company]();
 }
 
-export const momentText = (iso: string) => formatDateTime(new Date(iso));
-
 /** "12 Feb 2027 – 13 Feb 2027, 12.00", or "12 Feb 2027 – 12.00" for a pupil who is due back the same day. */
 export function leaveSpan({ begins, dueAt }: Pick<LeavePlan, "begins" | "dueAt">): string {
   const due = new Date(dueAt);

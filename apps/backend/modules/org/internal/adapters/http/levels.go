@@ -16,7 +16,7 @@ type UnitLevel string
 
 // TransformSchema lists the levels in the contract, from domain.Levels.
 func (*UnitLevel) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema {
-	s.Description = "A level of education, such as tk, mi or mts."
+	s.Description = "A level of education, such as tk, mi or mts, or the office of a foundation."
 	s.Enum = make([]any, len(domain.Levels))
 	for i, l := range domain.Levels {
 		s.Enum[i] = l
@@ -27,8 +27,8 @@ func (*UnitLevel) TransformSchema(_ huma.Registry, s *huma.Schema) *huma.Schema 
 // UnitLevelInfo is one level with its display label and ministry.
 type UnitLevelInfo struct {
 	Code     UnitLevel `json:"code"`
-	Label    string    `json:"label" minLength:"1" maxLength:"20" pattern:"^[A-Za-z]+$" doc:"Short name schools use, e.g. MTs."`
-	Ministry string    `json:"ministry" enum:"kemendikdasmen,kemenag"`
+	Label    string    `json:"label" minLength:"1" maxLength:"20" pattern:"^[A-Za-z ]+$" doc:"Short name schools use, e.g. MTs."`
+	Ministry string    `json:"ministry" enum:"kemendikdasmen,kemenag,none" doc:"None for the office of a foundation."`
 }
 
 func (UnitLevelInfo) SchemaDescription() string {

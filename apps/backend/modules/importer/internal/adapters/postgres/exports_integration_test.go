@@ -69,7 +69,7 @@ func TestExportFlow(t *testing.T) {
 	store := postgres.Store{Authority: allowed(), Pool: pool, Objects: files, Audit: audit.NewService(pool), Clock: value.FixedClock{T: time.Now().UTC()}}
 	q := job.NewLocalQueue(log)
 	list := &testList{37}
-	svc := a.Exports{ExportStore: store, Queue: q, Sources: []export.Source{list}, Auth: authz.Func(func(context.Context, string) error { return nil })}
+	svc := a.Exports{Rollout: func(context.Context, value.ID) bool { return true }, ExportStore: store, Queue: q, Sources: []export.Source{list}, Auth: authz.Func(func(context.Context, string) error { return nil })}
 	svc.Register()
 	req := a.ExportRequest{Source: list.Name(), Format: "xlsx", Filters: map[string]string{"q": "siti"}}
 	x, err := svc.Start(ctx, "first", req)

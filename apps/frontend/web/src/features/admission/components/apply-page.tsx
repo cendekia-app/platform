@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { errorMessage, FormError, refusalOf } from "~/api/errors";
+import { CodeCard } from "~/components/display/code-card";
 import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 import { followLink } from "~/lib/admission-paths";
@@ -17,7 +18,6 @@ import { followLink } from "~/lib/admission-paths";
 import { ownApplicationApi } from "../hooks/own-application-api";
 import { familyForm } from "../model/form";
 import { day, documents } from "../model/intake";
-import { CodeCard } from "./code-card";
 import { FamilyFields } from "./family-fields";
 import { PublicFailure, PublicPage } from "./public-page";
 

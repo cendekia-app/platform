@@ -1,0 +1,62 @@
+# 2026/12/25 19:33:55.888034 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw carried: 0
+# 2026/12/25 19:33:55.888039 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw steps: 4
+# 2026/12/25 19:33:55.888040 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw amount: 1
+# 2026/12/25 19:33:55.888040 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw step: "plan"
+# 2026/12/25 19:33:55.888042 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw new: 2
+# 2026/12/25 19:33:55.888044 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw quantity: 1
+# 2026/12/25 19:33:55.888044 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw price: 1
+# 2026/12/25 19:33:55.888045 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw quantity: 1
+# 2026/12/25 19:33:55.888045 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw price: 1
+# 2026/12/25 19:33:55.888050 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw amount: 2
+# 2026/12/25 19:33:55.888051 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw step: "receive"
+# 2026/12/25 19:33:55.888055 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw amount: 1
+# 2026/12/25 19:33:55.888055 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw step: "approve"
+# 2026/12/25 19:33:55.888057 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw amount: 2
+# 2026/12/25 19:33:55.888058 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw step: "spend"
+# 2026/12/25 19:33:55.888058 [TestSpendingStaysInsidePlanAndMoney] [rapid] draw item: domain.GrantItem{ID:uuid.UUID{0x1, 0xa2, 0xad, 0x31, 0x8e, 0xb0, 0x70, 0xc2, 0x9b, 0x84, 0x52, 0x4d, 0x4, 0x3d, 0xf9, 0xfb}, Component:"library", Name:"Buku", Books:true, Quantity:1, Unit:"buah", Price:1, First:1, Last:1, Serves:(*uuid.UUID)(nil)}
+# 2026/12/25 19:33:55.888085 [TestSpendingStaysInsidePlanAndMoney] an item of 1 has 2 spent
+# 
+v0.4.8#2983408166535981663
+0x0
+0x0
+0x0
+0x0
+0x38e38e38e38e4
+0x3
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x38e38e38e38e4
+0x2
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x0
+0x1
+0x38e38e38e38e4
+0x3
+0x0
+0x0
+0x0
+0x0
+0x1
+0x0
+0x0
+0x1
+0x6b74f03291620
+0x5
+0x0
+0x0

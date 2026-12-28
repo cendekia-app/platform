@@ -14,6 +14,8 @@ export default defineConfig({
   testDir: "./tests/live",
   // LIVE_GREP=presensi runs the journeys whose title or file matches.
   grep: process.env.LIVE_GREP ? new RegExp(process.env.LIVE_GREP) : undefined,
+  // Playwright empties this folder when it starts, so two runs at once need one each.
+  outputDir: process.env.LIVE_OUT ?? "test-results",
   testMatch: stack
     ? "*.stack.spec.ts"
     : process.env.LIVE_TEACHER

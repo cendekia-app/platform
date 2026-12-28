@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -15,7 +16,7 @@ func TestMissing(t *testing.T) {
 		}
 		seen := map[string]bool{}
 		for i, s := range first {
-			if clean, err := s.Clean(); err != nil || clean != s || seen[s.Code] || s.Position != int32(i+1) {
+			if clean, err := s.Clean(); err != nil || !reflect.DeepEqual(clean, s) || seen[s.Code] || s.Position != int32(i+1) {
 				t.Errorf("%s: subject %+v, %v", level, s, err)
 			}
 			seen[s.Code] = true

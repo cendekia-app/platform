@@ -37,22 +37,30 @@ type seededStudent struct {
 }
 
 type school struct {
-	foundation value.ID
-	units      [2]value.ID
-	accounts   map[string]value.ID
-	classes    map[string]value.ID
-	students   map[string][]seededStudent // by class name
-	closing    [2]value.ID                // units of another foundation whose year ended yesterday
-	preschool  value.ID                   // a kindergarten of its own foundation
-	madrasah   value.ID                   // an MI of its own foundation
-	diniyah    value.ID                   // an MDT Ula of its own foundation
-	pesantren  value.ID                   // a pesantren of its own foundation
+	foundation    value.ID
+	units         [2]value.ID
+	accounts      map[string]value.ID
+	classes       map[string]value.ID
+	students      map[string][]seededStudent // by class name
+	closing       [2]value.ID                // units of another foundation whose year ended yesterday
+	preschool     value.ID                   // a kindergarten of its own foundation
+	madrasah      value.ID                   // an MI of its own foundation
+	diniyah       value.ID                   // an MDT Ula of its own foundation
+	pesantren     value.ID                   // a pesantren of its own foundation
+	inclusive     value.ID                   // a primary school with learning plans, of its own foundation
+	course        value.ID                   // a learning centre with courses and Paket B, of its own foundation
+	vocational    value.ID                   // an SMK of its own foundation
+	international value.ID                   // an SMP with a foreign curriculum, of its own foundation
+	office        value.ID                   // the office of a foundation
+	paying        value.ID                   // the school of that foundation
+	nextSchool    value.ID                   // the primary school beside the kindergarten
+	nextOffice    value.ID                   // the office of their foundation
 }
 
 // fixture is what a spec needs to know about the school.
 func (s school) fixture() map[string]any {
 	return map[string]any{
-		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "preschool": s.preschool, "madrasah": s.madrasah, "diniyah": s.diniyah, "pesantren": s.pesantren, "guardianPin": guardianPIN,
+		"foundation": s.foundation, "units": s.units, "accounts": s.accounts, "classes": s.classes, "students": s.students, "closing": s.closing, "preschool": s.preschool, "madrasah": s.madrasah, "diniyah": s.diniyah, "pesantren": s.pesantren, "inclusive": s.inclusive, "course": s.course, "vocational": s.vocational, "international": s.international, "office": s.office, "paying": s.paying, "nextSchool": s.nextSchool, "nextOffice": s.nextOffice, "guardianPin": guardianPIN,
 	}
 }
 
@@ -161,10 +169,11 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 			first, unit, years[i], from(start, time.July, 1), from(start, time.December, 31), second, from(start+1, time.January, 1), from(start+1, time.June, 30))
 		calendar.Queue(`INSERT INTO roster.grade_level(id,unit_id,code,name,position) VALUES ($1,$2,$3,$4,$5)`,
 			grades[i], unit, []string{"four", "seven"}[i], []string{"Kelas 4", "Kelas 7"}[i], []int{4, 7}[i])
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "importer.reports", unit)
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction", "payout"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)
 		}
-		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('administration.office',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('admission.online',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('access.family_portal',$1,true),('billing.subscription_invoices',$1,true),('access.student_accounts',$1,true),('communication.family_messages',$1,true),('attendance.leave_notices',$1,true),('accounting.books',$1,true)", unit)
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('access.family_portal',$1,true),('billing.subscription_invoices',$1,true),('admission.online',$1,true),('access.student_accounts',$1,true),('communication.family_messages',$1,true),('attendance.leave_notices',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('administration.office',$1,true),('accounting.books',$1,true),('quality.leadership',$1,true),('consolidation.foundation',$1,true)", unit)
 	}
 	if now.Year() > start {
 		semesterStart = from(start+1, time.January, 1)
@@ -386,7 +395,7 @@ func entitle(t *testing.T, d *testpg.Database, foundation value.ID, units []valu
 		}
 		// The seeder activates what the first schools buy; the modules of the later specs are on trial.
 		trial := &pgx.Batch{}
-		for _, module := range []string{"attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration", "accounting"} {
+		for _, module := range []string{"attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration", "accounting", "quality", "consolidation"} {
 			trial.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
  SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit, module)
 		}

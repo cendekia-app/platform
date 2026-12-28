@@ -134,6 +134,14 @@ type Enrolment interface {
 	StudentDays(ctx context.Context, ranges []DayRange) ([]int64, error)
 }
 
+// Heads counts pupils who study now and staff with a position.
+type Heads = application.Heads
+
+// Headcount is how many people belong to the scoped unit, without naming them (0054).
+type Headcount interface {
+	Headcount(ctx context.Context, on value.Date) (Heads, error)
+}
+
 // CardOwner is the student a scanned identity card belongs to. Blocked cards still name their owner, so that a desk can
 // say why it refuses the card.
 type CardOwner struct {
@@ -172,6 +180,16 @@ type Identities interface {
 type Genders interface {
 	// Genders answers at most 500 students with male or female and leaves out one outside the scoped unit.
 	Genders(ctx context.Context, ids []StudentID) (map[StudentID]string, error)
+}
+
+// Leaver is a student as the form of another school of the foundation needs them, with one guardian (0057). An empty
+// guardian name means that there is none, and an empty phone that none is recorded.
+type Leaver = application.Leaver
+
+// Leavers serves pupils who go on to the next school of the foundation.
+type Leavers interface {
+	// Leavers answers at most 500 students of the scoped unit, each with the named guardian, or with the primary one when guardian is zero.
+	Leavers(ctx context.Context, ids []StudentID, guardian GuardianID) (map[StudentID]Leaver, error)
 }
 
 // Graduation is one pupil's graduation decided by the unit's year rollover.

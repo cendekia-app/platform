@@ -5,7 +5,7 @@ import { selectSchool } from "./workspace-helpers";
 test("AC-009: a workspace switch replaces an unsupported page with the new unit’s Beranda", async ({
   page,
 }) => {
-  // The stock synthetic tenant exposes Lembaga only at foundation scope, even before that page is implemented.
+  // The stock synthetic tenant exposes Lembaga only at foundation scope.
   await page.goto("/foundation-org/institutions?lens=kelola&class=old-class#old-record");
   const origin = page.url();
   const main = page.getByRole("main");

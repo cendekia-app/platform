@@ -53,8 +53,16 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0050   | [School data copy](0050-school-data-copy.md)                                                   | v0.3.0         | EP-34                      | Adopted  |
 | 0051   | [Subscription invoices](0051-subscription-invoices.md)                                         | v0.3.0         | EP-25                      | Adopted  |
 | 0053   | [School accounting](0053-school-accounting.md)                                                 | v0.8.0         | EP-57                      | Adopted  |
+| 0054   | [Foundation view and finance](0054-foundation-view-and-finance.md)                             | v0.8.0         | EP-51, EP-60               | Adopted  |
+| 0055   | [Foundation governance](0055-foundation-governance.md)                                         | v0.8.0         | EP-51, EP-60               | Adopted  |
+| 0056   | [Quality and leadership](0056-quality-and-leadership.md)                                       | v0.7.0         | EP-50                      | Adopted  |
+| 0057   | [Central admissions](0057-central-admissions.md)                                               | v0.8.0         | EP-61                      | Adopted  |
 | 0060   | [Preschool: pickup, daily notes and observation](0060-preschool-daily-care.md)                 | v0.6.0         | EP-42                      | Adopted  |
 | 0061   | [Tahfizh: deposits, revision and juz exams](0061-tahfizh-progress.md)                          | v0.6.0         | EP-43                      | Adopted  |
 | 0062   | [Hijri dates, diniyah units and Arabic on report cards](0062-hijri-and-diniyah.md)             | v0.6.0         | EP-39, EP-43               | Adopted  |
 | 0063   | [Pesantren: dormitories, leave and the health post](0063-boarding.md)                          | v1.0.0         | EP-64                      | Adopted  |
 | 0052   | [A school signs up](0052-school-sign-up.md)                                                    | v0.3.0         | EP-24                      | Adopted  |
+| 0064   | [Inclusive education: learning plans and accommodations](0064-individual-learning-plans.md)    | v1.0.0         | EP-65                      | Adopted  |
+| 0065   | [Courses and equivalency programmes](0065-courses-and-equivalency.md)                          | v1.0.0         | EP-66, EP-67               | Adopted  |
+| 0066   | [Internships and competency tests](0066-internships-and-competency-tests.md)                   | v1.0.0         | EP-68                      | Adopted  |
+| 0067   | [Cambridge and IB grades, two languages](0067-international-report-cards.md)                   | v1.0.0         | EP-69                      | Adopted  |

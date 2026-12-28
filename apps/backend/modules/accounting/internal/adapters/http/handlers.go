@@ -31,6 +31,10 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrBudgetApproved: app.Refusal(409, "budget-approved", "Anggaran ini sudah disetujui"),
 	domain.ErrBudgetDraft:    app.Refusal(409, "budget-draft", "Anggaran ini belum disetujui"),
 	domain.ErrKeyReused:      app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
+	domain.ErrTransferMoved:  app.Refusal(409, "transfer-moved", "Status transfer sudah berubah. Muat ulang halaman"),
+	domain.ErrTransferEntry:  app.Refusal(409, "entry-of-transfer", "Catatan ini berasal dari transfer antarlembaga. Batalkan dari halaman Transfer"),
+	domain.ErrNoUnitAccount:  app.Refusal(409, "unit-account-missing", "Buat dulu akun untuk uang dari atau ke lembaga lain"),
+	domain.ErrNotOffice:      app.Refusal(409, "office-only", "Hanya kantor yayasan yang mengatur iuran"),
 	domain.ErrUnavailable:    app.Refusal(503, "accounting-unavailable", "Data pembukuan belum bisa diperiksa"),
 	roster.ErrUnavailable:    app.Refusal(503, "accounting-unavailable", "Data pembukuan belum bisa diperiksa"),
 }
@@ -146,6 +150,10 @@ func (h Handler) ledger(ctx context.Context, in *ledgerInput) (*app.PrivateBody[
 
 func (h Handler) statements(ctx context.Context, in *Between) (*app.PrivateBody[FinancialStatements], error) {
 	return private(h, func() (application.Statements, error) { return h.service.Statements(ctx, in.From, in.To) }, statementsBody)
+}
+
+func (h Handler) foundation(ctx context.Context, in *foundationInput) (*app.PrivateBody[FoundationStatements], error) {
+	return private(h, func() (application.Group, error) { return h.service.Foundation(ctx, in.From, in.To) }, foundationBody)
 }
 
 func (h Handler) budget(ctx context.Context, in *YearPath) (*app.PrivateBody[BookBudget], error) {

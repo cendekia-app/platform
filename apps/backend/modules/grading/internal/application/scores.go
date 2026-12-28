@@ -25,8 +25,10 @@ type Row struct {
 	Marks    map[value.ID]d.Mark
 	Final    *int32
 	Composed string
-	Text     string
-	Done     bool
+	// ComposedEnglish is set for a subject with an English name.
+	ComposedEnglish string
+	Text            string
+	Done            bool
 }
 
 // Sheet is one subject of a class with every pupil.
@@ -75,6 +77,9 @@ func rows(t Teaching, b d.Book, pupils []Pupil, r Results) ([]Row, int) {
 			row.Done = row.Text != ""
 		} else {
 			row.Final, row.Composed, row.Done = b.Plan.Final(marks), b.Plan.Describe(marks), b.Plan.Complete(marks)
+			if t.SubjectEnglish != "" {
+				row.ComposedEnglish = b.Plan.DescribeEnglish(marks)
+			}
 		}
 		if row.Done {
 			done++

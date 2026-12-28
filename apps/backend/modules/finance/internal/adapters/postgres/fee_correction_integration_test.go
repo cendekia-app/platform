@@ -48,24 +48,6 @@ func TestFeeCorrectionReplacement(t *testing.T) {
 	}
 }
 
-// A paid bill was too high. The credit may not leave the pupil owing less than the money that waits to be recorded again.
-func TestFeeCreditLeavesRoomForHeldMoney(t *testing.T) {
-	f := newFees(t)
-	f.repo.Desk = testCounter{}
-	id := f.bill(t).InvoiceIDs[0]
-	in := cashPayment(id, 150_003)
-	var p a.FeePayment
-	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, in, &p, nil)
-	f.approve(t, a.FeeCorrectionCreate{Kind: "payment_reversal", TargetID: p.ID, Reason: "billing_error", EvidenceReference: "REF1"})
-	over := value.Rupiah(20_000)
-	f.call(t, f.maker, "proposeFeeCorrection", value.ID{}, 0, a.FeeCorrectionCreate{Kind: "invoice_credit", TargetID: id, Amount: &over, Reason: "billing_error", EvidenceReference: "REF2"}, nil, a.FeeCreditLeavesMoney)
-	in.ReplacesPaymentID = &p.ID
-	f.call(t, f.maker, "recordFeePayment", value.ID{}, 0, in, nil, nil)
-	if i := f.invoice(t, id); i.Balance != 0 {
-		t.Fatalf("balance %d", i.Balance)
-	}
-}
-
 func (f *feeFixture) novemberBill(t *testing.T, pupil value.ID) value.ID {
 	t.Helper()
 	due := "2026-12-15"

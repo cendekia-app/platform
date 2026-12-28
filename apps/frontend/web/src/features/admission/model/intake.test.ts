@@ -29,6 +29,7 @@ const wave = (more: Partial<Intake> = {}): Intake => ({
   endsOn: "2027-02-10",
   seats: 10,
   freeSeats: 10,
+  ownPupils: false,
   order: "registered",
   documents: [],
   status: "open",
@@ -48,6 +49,7 @@ const operator: Access = {
   enrol: true,
   online: true,
   page: true,
+  central: false,
 };
 const principal: Access = {
   prepare: false,
@@ -58,6 +60,7 @@ const principal: Access = {
   enrol: false,
   online: true,
   page: false,
+  central: false,
 };
 const moves = (row: Intake, can: Access) =>
   tasksOf(row, can).flatMap(({ key, move }) => (move ? [key] : []));

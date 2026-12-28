@@ -5,7 +5,7 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { periodText, reportRows, reportTitle, type ReportKind } from "../model/statements";
 import { plain } from "../model/words";
 
-const looks = {
+export const looks = {
   heading: "*:pt-5 *:font-semibold",
   line: "*:font-normal *:first:pl-9",
   subtotal: "border-t *:font-semibold",
@@ -27,7 +27,7 @@ export function StatementTable({
         <caption className="px-5 pt-5 pb-2 text-left">
           <span className="block text-md font-semibold">{reportTitle[kind]()}</span>
           <span className="text-muted-foreground">
-            {periodText(kind, current)} · {m.acc_in_rupiah()}
+            {periodText(kind, current)}, {m.acc_in_rupiah()}
           </span>
         </caption>
         <thead>

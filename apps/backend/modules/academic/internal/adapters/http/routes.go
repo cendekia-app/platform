@@ -35,11 +35,14 @@ func (in *StartMatch) Resolve(_ huma.Context) []error {
 }
 
 type SubjectForm struct {
-	Name       string `json:"name" minLength:"2" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	NameArabic string `json:"nameArabic,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"The name in Arabic script, printed under the name on a report card."`
-	Category   string `json:"category" enum:"general,religion,elective,local" maxLength:"8"`
-	Reporting  string `json:"reporting" enum:"score,narrative" maxLength:"9" doc:"Whether a report shows a score or only a description."`
-	Position   int32  `json:"position" minimum:"1" maximum:"200" doc:"Place in reports."`
+	Name        string  `json:"name" minLength:"2" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
+	NameArabic  string  `json:"nameArabic,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"The name in Arabic script, printed under the name on a report card."`
+	NameEnglish string  `json:"nameEnglish,omitempty" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"With an English name the report card prints in Indonesian and English."`
+	Scale       string  `json:"scale,omitempty" enum:"igcse,igcse_9_1,as_level,a_level,ib_myp,ib_dp" maxLength:"9" doc:"The Cambridge or IB scale a report shows beside the score."`
+	GradeLimits []int32 `json:"gradeLimits,omitempty" minimum:"1" maximum:"100" maxItems:"9" doc:"The lowest score of each grade of the scale, from the best down. The last grade has none."`
+	Category    string  `json:"category" enum:"general,religion,elective,local" maxLength:"8"`
+	Reporting   string  `json:"reporting" enum:"score,narrative" maxLength:"9" doc:"Whether a report shows a score or only a description."`
+	Position    int32   `json:"position" minimum:"1" maximum:"200" doc:"Place in reports."`
 }
 
 type NewSubject struct {
@@ -209,11 +212,11 @@ func version(match string) int32 {
 }
 
 func subjectBody(s domain.Subject) Subject {
-	return Subject{ID: s.ID, Code: s.Code, SubjectForm: SubjectForm{Name: s.Name, NameArabic: s.NameArabic, Category: s.Category, Reporting: s.Reporting, Position: s.Position}, Archived: s.Archived, Version: s.Version}
+	return Subject{ID: s.ID, Code: s.Code, SubjectForm: SubjectForm{Name: s.Name, NameArabic: s.NameArabic, NameEnglish: s.NameEnglish, Scale: s.Scale, GradeLimits: s.GradeLimits, Category: s.Category, Reporting: s.Reporting, Position: s.Position}, Archived: s.Archived, Version: s.Version}
 }
 
 func subjectOf(f SubjectForm) domain.Subject {
-	return domain.Subject{Name: f.Name, NameArabic: f.NameArabic, Category: f.Category, Reporting: f.Reporting, Position: f.Position}
+	return domain.Subject{Name: f.Name, NameArabic: f.NameArabic, NameEnglish: f.NameEnglish, Scale: f.Scale, GradeLimits: f.GradeLimits, Category: f.Category, Reporting: f.Reporting, Position: f.Position}
 }
 
 func subjects(rows []domain.Subject, err error) (*result[Subjects], error) {

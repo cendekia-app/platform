@@ -18,6 +18,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { ExportList } from "~/components/data-transfer/export-list";
 import { DirectoryCard, ListState } from "~/components/directory/directory-card";
 import { usePrivateList, type PrivateList } from "~/components/directory/use-private-list";
 import { PageMessage } from "~/components/states/page-message";
@@ -169,6 +170,24 @@ function useRoster(unit: string, semesterId: string, list: PrivateList) {
   return { query, group, setGroup, status, setStatus };
 }
 
+function Carry({ unit, term, onClose }: { unit: string; term: Semester; onClose: () => void }) {
+  const cache = useQueryClient();
+  return (
+    <CarryOver
+      unit={unit}
+      term={term}
+      close={(placed) => {
+        onClose();
+        if (placed === undefined) return;
+        toast.success(
+          placed ? m.roll_next_semester_done({ n: placed }) : m.roll_next_semester_none(),
+        );
+        void cache.invalidateQueries({ queryKey: ["enrolments", unit] });
+      }}
+    />
+  );
+}
+
 function Roster({
   unit,
   term,
@@ -186,7 +205,6 @@ function Roster({
   /** The semester choice; changing it starts the list again from its first page. */
   termFilter: (restart: () => void) => ReactNode;
 }) {
-  const cache = useQueryClient();
   const list = usePrivateList();
   const { query, group, setGroup, status, setStatus } = useRoster(unit, term.id, list);
   const [adding, add] = useState(false);
@@ -214,6 +232,15 @@ function Roster({
         filters={
           <>
             {termFilter(list.restart)}
+            <ExportList
+              source="roster.enrolments"
+              filters={{
+                semesterId: term.id,
+                classGroupId: group === any ? "" : group,
+                status: status === any ? "" : status,
+                q: list.term,
+              }}
+            />
             <RosterFilters
               groups={groups}
               group={group}
@@ -258,20 +285,7 @@ function Roster({
           }}
         />
       )}
-      {carrying && (
-        <CarryOver
-          unit={unit}
-          term={term}
-          close={(placed) => {
-            carryOn(false);
-            if (placed === undefined) return;
-            toast.success(
-              placed ? m.roll_next_semester_done({ n: placed }) : m.roll_next_semester_none(),
-            );
-            void cache.invalidateQueries({ queryKey: ["enrolments", unit] });
-          }}
-        />
-      )}
+      {carrying && <Carry {...{ unit, term }} onClose={() => carryOn(false)} />}
       {viewing && (
         <EnrolmentSheet
           unit={unit}

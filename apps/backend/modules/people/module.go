@@ -49,6 +49,7 @@ var migrations embed.FS
 
 // Module serves students. Guardian, transfer and staff operations follow in their stories.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires: []string{"access", "org", "audit", "setting", "entitlement"}},
+	fx.Provide(fx.Annotate(http.ExportSources, fx.ResultTags(`group:"export.sources,flatten"`))),
 	fx.Provide(func(s *postgres.StaffStore) org.OfficialVerifier { return s }),
 	// A unit may let the system number its students (spec 0007, FR-026). Off until the unit turns it on.
 	setting.ProvidePolicies(setting.KeyDef{Key: nisAutoNumber, Module: Name, Type: "boolean", Default: false}),
@@ -57,7 +58,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newCards, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)), fx.As(new(Genders)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)), fx.As(new(Genders)), fx.As(new(Headcount)), fx.As(new(Leavers)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -337,7 +338,13 @@ func (s *service) Genders(ctx context.Context, ids []StudentID) (map[StudentID]s
 	return out, nil
 }
 
-func pending(story string) error { return fmt.Errorf("%s: %w", story, ErrNotImplemented) }
+// Leavers implements the contract of the same name.
+func (s *service) Leavers(ctx context.Context, ids []StudentID, guardian GuardianID) (map[StudentID]Leaver, error) {
+	if len(ids) > 500 {
+		return nil, errors.New("people: at most 500 students")
+	}
+	return s.store.Leavers(ctx, ids, guardian)
+}
 
 func (s *service) Guardian(ctx context.Context, id GuardianID) (GuardianInfo, error) {
 	g, err := s.store.FindGuardian(ctx, id, s.clock.Now())
@@ -450,6 +457,10 @@ func (s *service) ActiveStudentsInFoundation(ctx context.Context, foundation val
 	return s.store.ActiveTotal(ctx, foundation)
 }
 
+func (s *service) Headcount(ctx context.Context, on value.Date) (Heads, error) {
+	return s.store.Headcount(ctx, on)
+}
+
 func (s *service) StudentDays(ctx context.Context, ranges []DayRange) ([]int64, error) {
 	return s.store.StudentDays(ctx, ranges)
 }
@@ -478,8 +489,9 @@ func (s *service) OpenText(ctx context.Context, purpose string, record value.ID,
 	return s.store.Vault.OpenText(ctx, purpose, record, ciphertext, version)
 }
 
-func (*service) CompletenessCounts(context.Context) (Completeness, error) {
-	return Completeness{}, pending("ST-07.7 completeness")
+func (s *service) CompletenessCounts(ctx context.Context) (Completeness, error) {
+	counts, err := s.store.FieldCounts(ctx)
+	return Completeness(counts), err
 }
 
 // PurgeIdentifiers runs the nightly retention routine with the reconcile login.

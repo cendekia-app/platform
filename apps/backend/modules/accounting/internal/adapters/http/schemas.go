@@ -28,7 +28,7 @@ type BookCalendar struct {
 type BookAccountForm struct {
 	Code     string `json:"code" minLength:"3" maxLength:"8" pattern:"^[0-9]+$"`
 	Name     string `json:"name" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$"`
-	Line     string `json:"line" enum:"cash,receivable,short_investment,other_current,investment,fixed,payable,deferred,savings,long_payable,benefits,opening,release,donation,service,investment_income,other_income,salaries,professional,administrative,depreciation,interest,other_expense" doc:"Line of the statements on which the account stands."`
+	Line     string `json:"line" enum:"cash,receivable,short_investment,other_current,investment,fixed,payable,deferred,savings,long_payable,benefits,opening,release,donation,service,investment_income,other_income,from_units,salaries,professional,administrative,depreciation,interest,other_expense,to_units" doc:"Line of the statements on which the account stands."`
 	Archived bool   `json:"archived"`
 }
 
@@ -157,7 +157,7 @@ type ActivityLine struct {
 }
 
 type CashFlowLine struct {
-	Flow   string       `json:"flow" enum:"pupils,donors,returns,other,staff,suppliers,interest,savings,assets,investments,loans"`
+	Flow   string       `json:"flow" enum:"pupils,donors,returns,other,staff,suppliers,interest,savings,assets,investments,loans,units"`
 	Amount value.Rupiah `json:"amount" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" doc:"Money in is positive."`
 }
 
@@ -210,6 +210,20 @@ type BookBudget struct {
 	Planned []PlannedAmount  `json:"planned" maxItems:"500" nullable:"false"`
 	Actual  []RecordedAmount `json:"actual" maxItems:"1000" nullable:"false" doc:"What was recorded so far."`
 	Version int32            `json:"version" minimum:"1" maximum:"2147483647"`
+}
+
+type UnitStatement struct {
+	UnitID        value.ID            `json:"unitId" format:"uuid" maxLength:"36"`
+	Name          string              `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	Level         string              `json:"level" maxLength:"20" pattern:"^[a-z_]+$"`
+	ClosedThrough *value.Date         `json:"closedThrough,omitempty" format:"date" maxLength:"10" doc:"Last day that can no longer change."`
+	Statement     *FinancialStatement `json:"statement,omitempty" doc:"Absent when the unit kept no books in the period."`
+}
+
+type FoundationStatements struct {
+	Total     FinancialStatement `json:"total" doc:"Without what the units paid each other."`
+	Unmatched value.Rupiah       `json:"unmatched" format:"int64" minimum:"-9007199254740991" maximum:"9007199254740991" doc:"Sent to other units and not recorded there, or the other way round when negative."`
+	Units     []UnitStatement    `json:"units" maxItems:"200" nullable:"false"`
 }
 
 func each[A, B any](in []A, fn func(A) B) []B {
@@ -319,6 +333,16 @@ func statementsBody(s application.Statements) FinancialStatements {
 		out.Previous = new(statement(*s.Before))
 	}
 	return out
+}
+
+func foundationBody(g application.Group) FoundationStatements {
+	return FoundationStatements{Total: statement(g.Total), Unmatched: g.Unmatched, Units: each(g.Units, func(u application.UnitBooks) UnitStatement {
+		out := UnitStatement{UnitID: u.ID, Name: u.Name, Level: u.Level, ClosedThrough: u.ClosedThrough}
+		if u.Statement != nil {
+			out.Statement = new(statement(*u.Statement))
+		}
+		return out
+	})}
 }
 
 func budgetBody(v application.BudgetView) BookBudget {

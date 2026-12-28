@@ -52,7 +52,7 @@ func (s *Service) OpenBooks(ctx context.Context, key string, firstMonth int32, s
 		if added, err = tx.OpenBook(ctx, b, d.DefaultChart(), key); err != nil || !added {
 			return err
 		}
-		return tx.Record(ctx, Change{Action: "accounting.book.open", Target: "accounting.book", ID: me.Account, Fields: map[string]any{"since": since.String()}})
+		return tx.Record(ctx, Change{Action: "accounting.book.open", Target: "accounting.book", ID: me.Unit, Fields: map[string]any{"since": since.String()}})
 	}); err != nil {
 		return Overview{}, false, err
 	}
@@ -84,13 +84,18 @@ func (s *Service) AddAccount(ctx context.Context, key string, t d.AccountText) (
 	if a.AccountText, err = t.Clean(); err != nil {
 		return a, false, err
 	}
-	err = s.changed(ctx, func(tx Setup, c d.Chart) error {
+	err = s.changed(ctx, func(tx Setup, _ d.Chart) error {
 		id, added, err := tx.AddAccount(ctx, a, key)
 		if err != nil {
 			return err
 		}
 		if added {
 			return tx.Record(ctx, Change{Action: "accounting.account.create", Target: "accounting.account", ID: id, Fields: map[string]any{"line": string(a.Line)}})
+		}
+		// The first request may have added it after the chart was read.
+		c, err := tx.Chart(ctx)
+		if err != nil {
+			return err
 		}
 		first, _ := c.Account(id)
 		if first.Version == 1 && first.AccountText != a.AccountText {
@@ -135,13 +140,18 @@ func (s *Service) AddFund(ctx context.Context, key, name string, restricted bool
 	if f.FundText, err = (d.FundText{Name: name}).Clean(); err != nil {
 		return f, false, err
 	}
-	err = s.changed(ctx, func(tx Setup, c d.Chart) error {
+	err = s.changed(ctx, func(tx Setup, _ d.Chart) error {
 		id, added, err := tx.AddFund(ctx, f, key)
 		if err != nil {
 			return err
 		}
 		if added {
 			return tx.Record(ctx, Change{Action: "accounting.fund.create", Target: "accounting.fund", ID: id, Fields: map[string]any{"restricted": restricted}})
+		}
+		// The first request may have added it after the chart was read.
+		c, err := tx.Chart(ctx)
+		if err != nil {
+			return err
 		}
 		first, _ := c.Fund(id)
 		if first.Version == 1 && (first.Name != f.Name || first.Restricted != restricted) {
@@ -218,7 +228,7 @@ func (s *Service) turn(ctx context.Context, version int32, action string, step f
 		if err := tx.SaveBook(ctx, b); err != nil {
 			return err
 		}
-		return tx.Record(ctx, Change{Action: action, Target: "accounting.book", ID: me.Account, Fields: fields})
+		return tx.Record(ctx, Change{Action: action, Target: "accounting.book", ID: me.Unit, Fields: fields})
 	})
 	return b, err
 }

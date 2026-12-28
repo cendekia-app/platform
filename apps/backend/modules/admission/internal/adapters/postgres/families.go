@@ -111,11 +111,12 @@ func (f Families) Waiting(ctx context.Context, unit, intake value.ID) (int, erro
 	return n, failed("count submissions", err)
 }
 
-func (f Families) Send(ctx context.Context, unit value.ID, s d.Submission, code, request d.Digest, limit int) error {
+func (f Families) Send(ctx context.Context, unit value.ID, s d.Submission, code, request d.Digest, limit int) (value.ID, error) {
 	if f.People == nil {
-		return d.ErrUnavailable
+		return s.ID, d.ErrUnavailable
 	}
-	return db.InTenantTx(inUnit(ctx, unit), f.Pool, "submit online form", func(tx db.TenantTx) error {
+	id := s.ID
+	err := db.InTenantTx(inUnit(ctx, unit), f.Pool, "submit online form", func(tx db.TenantTx) error {
 		// Count under the wave's lock, then give up the office scope before touching a form (0039/NFR-001).
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1,0))`, s.Intake.String()); err != nil {
 			return failed("hold online queue", err)
@@ -127,28 +128,49 @@ func (f Families) Send(ctx context.Context, unit value.ID, s d.Submission, code,
 		if _, err := tx.Exec(ctx, applicantScope, "", hex.EncodeToString(code[:]), hex.EncodeToString(request[:])); err != nil {
 			return failed("scope applicant", err)
 		}
-		tag, err := tx.Exec(ctx, `UPDATE admission.submission SET code_digest=$2 WHERE request_digest=$1`, request[:], code[:])
-		if err != nil || tag.RowsAffected() > 0 {
+		err := tx.QueryRow(ctx, `UPDATE admission.submission SET code_digest=$2 WHERE request_digest=$1 RETURNING id`, request[:], code[:]).Scan(&id)
+		if !errors.Is(err, pgx.ErrNoRows) {
 			return failed("renew code", err)
 		}
 		if waiting >= limit {
 			return d.ErrOnlineClosed
 		}
-		sealed, version, err := f.People.SealText(inUnit(ctx, unit), phonePurpose, s.ID, s.Guardian.Phone)
-		if err != nil {
-			return failed("seal phone", err)
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO admission.submission(id,unit_id,intake_id,code_digest,request_digest,child_name,name_key,gender,birth_date,birth_place,nisn,previous_school,
- guardian_name,relationship,phone_ciphertext,phone_key_version,consent_at,sent_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
-			s.ID, unit, s.Intake, code[:], request[:], s.Child.Name, d.NameKey(s.Child.Name), s.Child.Gender, s.Child.BirthDate, empty(s.Child.BirthPlace), empty(s.Child.NISN), empty(s.Child.From),
-			s.Guardian.Name, s.Guardian.Relationship, sealed, version, s.ConsentAt, s.SentAt)
-		// Its request is known, but no policy lets a decided form renew its code.
-		var known *pgconn.PgError
-		if errors.As(err, &known) && known.Code == "23505" {
-			return d.ErrSubmission
-		}
-		return failed("save submission", err)
+		return f.insert(ctx, tx, unit, s, code, request)
 	})
+	return id, err
+}
+
+func (f Families) insert(ctx context.Context, tx pgx.Tx, unit value.ID, s d.Submission, code, request d.Digest) error {
+	sealed, version, err := f.People.SealText(inUnit(ctx, unit), phonePurpose, s.ID, s.Guardian.Phone)
+	if err != nil {
+		return failed("seal phone", err)
+	}
+	var from *value.ID
+	var fromName *string
+	if s.From != nil {
+		from, fromName = &s.From.Unit, &s.From.Name
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO admission.submission(id,unit_id,intake_id,code_digest,request_digest,child_name,name_key,gender,birth_date,birth_place,nisn,previous_school,
+ guardian_name,relationship,phone_ciphertext,phone_key_version,consent_at,sent_at,from_unit_id,from_unit_name) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+		s.ID, unit, s.Intake, code[:], request[:], s.Child.Name, d.NameKey(s.Child.Name), s.Child.Gender, s.Child.BirthDate, empty(s.Child.BirthPlace), empty(s.Child.NISN), empty(s.Child.From),
+		s.Guardian.Name, s.Guardian.Relationship, sealed, version, s.ConsentAt, s.SentAt, from, fromName)
+	// Its request is known, but no policy lets a decided form renew its code.
+	var known *pgconn.PgError
+	if errors.As(err, &known) && known.Code == "23505" {
+		return d.ErrSubmission
+	}
+	return failed("save submission", err)
+}
+
+func (f Families) FoundationPage(ctx context.Context, address string) (d.FoundationPage, error) {
+	p := d.FoundationPage{Published: true}
+	err := f.as(ctx, address, "", "", func(tx pgx.Tx) error {
+		return failed("read foundation page", tx.QueryRow(ctx, `SELECT unit_id,address,name FROM admission.central_page`).Scan(&p.Office, &p.Address, &p.Name))
+	})
+	if errors.Is(err, d.ErrNotFound) {
+		return p, d.ErrNoPage
+	}
+	return p, err
 }
 
 func (f Families) Own(ctx context.Context, code d.Digest, fn func(a.Own, a.OwnWork) error) error {
