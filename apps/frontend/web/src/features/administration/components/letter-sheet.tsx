@@ -8,7 +8,7 @@ import { useState } from "react";
 
 import { FormError } from "~/api/errors";
 import { PersonPicker, type Found } from "~/components/directory/person-picker";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { officeApi } from "../hooks/office-api";
@@ -36,7 +36,7 @@ export function LetterSheet({
   const about = kind === "certificate";
   const start = one?.kind === kind ? one : undefined;
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={one ? m.ofc_letter_edit() : m.ofc_letter_add()}
       submit={m.ofc_save_draft()}
@@ -135,6 +135,6 @@ export function LetterSheet({
           </div>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

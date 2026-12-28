@@ -70,12 +70,24 @@ var relations = map[string]Relation{
 	"grading.report_card.update":          RelationClass,
 	"grading.report_card.submit":          RelationClass,
 	"grading.gradebook.return":            RelationClass,
+	"preschool.gate_record.read":          RelationClass,
+	"preschool.gate_record.create":        RelationClass,
+	"preschool.gate_record.void":          RelationClass,
+	"preschool.collector.read":            RelationClass,
+	"preschool.collector.create":          RelationClass,
+	"preschool.collector.withdraw":        RelationClass,
+	"preschool.diary.read":                RelationClass,
+	"preschool.diary.update":              RelationClass,
+	"preschool.observation.read":          RelationClass,
+	"preschool.observation.update":        RelationClass,
 }
 
 var byRole = map[string]map[Role]Relation{
 	"finance.deposit.read": {Teller: RelationCustody, HomeroomTeacher: RelationClass},
 	// Whoever teaches a subject reads it: grading checks that against the teaching rows.
 	"grading.gradebook.read": {HomeroomTeacher: RelationClass},
+	// The teacher of a circle reads its pupils: tahfizh checks that against the circle.
+	"tahfizh.progress.read": {HomeroomTeacher: RelationClass},
 }
 
 // RelationOf returns the relation that limits r's cell for permission, or

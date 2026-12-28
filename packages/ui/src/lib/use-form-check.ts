@@ -25,7 +25,7 @@ function reachable(control: Control): HTMLElement | null {
 /**
  * Checks a form's own rules (required, pattern, range) and says what is wrong under each field in the app's words,
  * instead of the browser's bubble. Put `noValidate` on the form, call `check` first on submit, and give each Field
- * `errors[name]`.
+ * `errors[name]`. A fieldset checks one step of a longer form.
  */
 export function useFormCheck() {
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
@@ -33,7 +33,7 @@ export function useFormCheck() {
     errors,
     clear: () => setErrors({}),
     /** True when the form may be sent; otherwise focus moves to the first field to fix. */
-    check: (form: HTMLFormElement): boolean => {
+    check: (form: HTMLFormElement | HTMLFieldSetElement): boolean => {
       const wrong = (Array.from(form.elements) as Control[]).filter(
         (control) => control.name && control.willValidate && !control.validity.valid,
       );

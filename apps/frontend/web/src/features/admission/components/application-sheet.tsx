@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Facts, type Fact } from "~/components/display/fact-list";
-import { Failure, FormSheet } from "~/components/forms/form-sheet";
+import { Failure, FormDialog } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
@@ -73,7 +73,7 @@ export function ApplicationSheet({ unit, wave, id, can, onChanged, onClose }: Pr
     );
   if (row && asking)
     return (
-      <ReasonSheet
+      <ReasonDialog
         unit={unit}
         row={row}
         kind={asking === "decline" ? "decline" : "withdraw"}
@@ -226,7 +226,7 @@ function EditSheet({
 }) {
   const [seen, setSeen] = useState<IntakeDocumentsItem[]>(row.seen);
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={m.adm_edit_title({ number: row.number })}
       submit={m.adm_save()}
@@ -244,11 +244,11 @@ function EditSheet({
           changed={changed}
         />
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 
-function ReasonSheet({
+function ReasonDialog({
   unit,
   row,
   kind,
@@ -263,7 +263,7 @@ function ReasonSheet({
 }) {
   const declining = kind === "decline";
   return (
-    <FormSheet
+    <FormDialog
       title={
         declining
           ? m.adm_decline_title({ name: row.name })
@@ -288,6 +288,6 @@ function ReasonSheet({
           />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

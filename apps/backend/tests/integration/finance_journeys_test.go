@@ -123,7 +123,7 @@ func savingsWorldOn(t *testing.T, d *testpg.Database, also ...string) *savingsWo
 	if err := seed.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = seed.Stop(context.WithoutCancel(t.Context())) })
+	t.Cleanup(func() { _, seed = seed.Stop(context.WithoutCancel(t.Context())), nil })
 	if err := seeder.Seed(tenancy.WithConsole(t.Context()), foundation, w.unit); err != nil {
 		t.Fatal(err)
 	}

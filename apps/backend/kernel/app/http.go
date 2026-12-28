@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
@@ -51,7 +52,14 @@ type HandlerIn struct {
 	// supplies Contracts.Allow.
 	Authorizer authz.Authorizer `optional:"true"`
 	Catalogue  authz.Catalogue  `optional:"true"`
+	// OnFirstUse builds each module's operations when its first request
+	// arrives. Only tests set it (OnFirstUse): one process starts hundreds of
+	// applications that each call a few modules. Serving builds and checks all.
+	OnFirstUse bool `name:"on_first_use" optional:"true"`
 }
+
+// OnFirstUse makes a test's handler build only the modules it calls.
+var OnFirstUse = fx.Supply(fx.Annotated{Name: "on_first_use", Target: true})
 
 // NewHandler returns the root handler: /health and /version, then every
 // module's operations under /api/v1/<module> behind the API middleware.
@@ -78,18 +86,39 @@ func NewHandler(in HandlerIn) (http.Handler, error) {
 	if (in.Authorizer == nil) != (in.Catalogue == nil) {
 		return nil, errors.New("an authorizer needs a permission catalogue, and the other way round")
 	}
-	cfg := humaConfig("Cendekia API", "")
-	api := humago.New(router.API(), cfg)
-	mw := servingMiddleware(in, api)
-	if err := mountAll(api, in.Routes, mw); err != nil {
+	if in.OnFirstUse {
+		for _, r := range in.Routes {
+			build := sync.OnceValues(func() (http.Handler, error) {
+				mux := http.NewServeMux()
+				return mux, mountServing(mux, in, []Routes{r})
+			})
+			router.API().HandleFunc("/api/v1/"+r.Module+"/", func(w http.ResponseWriter, req *http.Request) {
+				h, err := build()
+				if err != nil {
+					panic(err)
+				}
+				h.ServeHTTP(w, req)
+			})
+		}
+		return router, nil
+	}
+	if err := mountServing(router.API(), in, in.Routes); err != nil {
 		return nil, err
 	}
-	if in.Catalogue != nil {
-		if err := checkPermissions(api.OpenAPI(), in.Catalogue); err != nil {
-			return nil, err
-		}
-	}
 	return router, nil
+}
+
+// mountServing adds routes to mux behind the serving middleware and refuses
+// operations whose permission the catalogue does not allow.
+func mountServing(mux *http.ServeMux, in HandlerIn, routes []Routes) error {
+	api := humago.New(mux, humaConfig("Cendekia API", ""))
+	if err := mountAll(api, routes, servingMiddleware(in, api)); err != nil {
+		return err
+	}
+	if in.Catalogue == nil {
+		return nil
+	}
+	return checkPermissions(api.OpenAPI(), in.Catalogue)
 }
 
 func servingMiddleware(in HandlerIn, api huma.API) *serving {

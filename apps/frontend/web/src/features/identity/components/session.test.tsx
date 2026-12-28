@@ -59,7 +59,7 @@ function setup(verified: boolean, kind: "staff" | "guardian" = "staff") {
   const app = () => (
     <QueryClientProvider client={client}>
       <RepositoriesProvider repositories={repositories}>
-        <Session portalInvitation={() => null}>
+        <Session portalInvitation={() => null} schoolSignUp={() => null}>
           <p>workspace</p>
         </Session>
       </RepositoriesProvider>

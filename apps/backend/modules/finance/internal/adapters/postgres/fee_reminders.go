@@ -3,11 +3,9 @@ package postgres
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
@@ -26,23 +24,7 @@ type FeeReminders struct {
 // became overdue since they were last told. It skips a unit whose fees are off
 // or whose subscription lapsed.
 func (r *SavingsRepository) SweepFeeReminders(ctx context.Context, rules FeeReminders) error {
-	rows, err := r.pool.Query(ctx, "SELECT * FROM report_sweep_units()")
-	if err != nil {
-		return fmt.Errorf("fee reminder units: %w", err)
-	}
-	units, err := pgx.CollectRows(rows, pgx.RowTo[value.ID])
-	if err != nil {
-		return fmt.Errorf("fee reminder units: %w", err)
-	}
-	ctx = tenancy.WithActor(ctx, tenancy.Actor{Kind: tenancy.ActorSystem, Subject: event.RelaySubject})
-	var failures []error
-	for _, unit := range units {
-		scoped := tenancy.With(ctx, tenancy.Scope{Subject: event.RelaySubject, Unit: unit, Write: true})
-		if err := r.remindUnit(scoped, unit, rules); err != nil {
-			failures = append(failures, fmt.Errorf("unit %s: %w", unit, err))
-		}
-	}
-	return errors.Join(failures...)
+	return r.sweep(ctx, "report_sweep_units", func(ctx context.Context, unit value.ID) error { return r.remindUnit(ctx, unit, rules) })
 }
 
 func (r *SavingsRepository) remindUnit(ctx context.Context, unit value.ID, rules FeeReminders) error {

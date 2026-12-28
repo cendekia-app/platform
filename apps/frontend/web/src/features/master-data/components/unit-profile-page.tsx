@@ -4,20 +4,20 @@ import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { ImagePicker } from "@cendekia/ui/components/image-picker";
 import { Input } from "@cendekia/ui/components/input";
 import { Notice } from "@cendekia/ui/components/notice";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Select } from "@cendekia/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { BuildingsIcon, FilePdfIcon, PencilSimpleIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -211,12 +211,12 @@ function EditProfile({
     </Field>
   ));
   return (
-    <Sheet open onOpenChange={(open) => !open && !save.isPending && close()}>
-      <SheetContent width="lg" aria-describedby={undefined}>
-        <SheetHeader>
-          <SheetTitle>{m.school_edit()}</SheetTitle>
-        </SheetHeader>
-        <SheetBody>
+    <Dialog open onOpenChange={(open) => !open && !save.isPending && close()}>
+      <DialogContent size="lg" aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{m.school_edit()}</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
           <form
             className="flex flex-col gap-6"
             id="profile-editor"
@@ -274,8 +274,8 @@ function EditProfile({
             </Field>
             {save.error && <Notice tone="danger" title={profileError(save.error)} />}
           </form>
-        </SheetBody>
-        <SheetFooter>
+        </DialogBody>
+        <DialogFooter>
           <Button variant="ghost" disabled={save.isPending} onClick={close}>
             {m.period_cancel()}
           </Button>
@@ -288,8 +288,8 @@ function EditProfile({
           >
             {m.period_save()}
           </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

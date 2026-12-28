@@ -105,6 +105,10 @@ type revokeSupportGrantInput struct {
 	GrantID value.ID `path:"grantId" format:"uuid" maxLength:"36" doc:"Support grant to revoke."`
 }
 
+type onboardingInput struct {
+	UnitID value.ID `path:"unitId" format:"uuid" maxLength:"36" doc:"Unit that Cendekia prepares."`
+}
+
 type createOnboardingGrantInput struct {
 	UnitID value.ID `path:"unitId" format:"uuid" maxLength:"36" doc:"Unit that has no operator or principal yet."`
 	CreationHeaders
@@ -205,6 +209,11 @@ func (h handler) registerSupportGrants(c app.Contracts) {
 		Description: "Ends an active support or onboarding grant now. Problems: support-grant-ended.",
 		Errors:      []int{nethttp.StatusConflict},
 	}, h.revokeSupportGrant)
+	bind[onboardingInput, result[Onboarding]](h, c, consoleScope, "access.onboarding.read", huma.Operation{
+		OperationID: "getUnitOnboarding", Method: nethttp.MethodGet, Path: "/console/units/{unitId}/onboarding",
+		Summary:     "Kemajuan penyiapan unit",
+		Description: "Says whether Cendekia may still prepare the unit or its own operator or principal has taken over. It shows nothing about the people in it.",
+	}, h.getOnboarding)
 	bind[createOnboardingGrantInput, created[SupportGrant]](h, c, consoleScope, "access.onboarding_grant.create", huma.Operation{
 		OperationID: "createOnboardingGrant", Method: nethttp.MethodPost, Path: "/console/units/{unitId}/onboarding-grants",
 		Summary:       "Beri akses penyiapan unit",

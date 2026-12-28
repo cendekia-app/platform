@@ -27,7 +27,7 @@ import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { DirectoryCard } from "~/components/directory/directory-card";
 import { usePrivateList } from "~/components/directory/use-private-list";
 import { Facts } from "~/components/display/fact-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { keys, officeApi } from "../hooks/office-api";
@@ -205,7 +205,7 @@ function IncomingSheet({
 }) {
   const [today] = useState(() => formatIsoDate(new Date()));
   return (
-    <FormSheet
+    <FormDialog
       title={one ? m.ofc_incoming_edit() : m.ofc_incoming_add()}
       submit={m.ofc_save()}
       send={async (key, form) => {
@@ -283,6 +283,6 @@ function IncomingSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

@@ -7,7 +7,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { Switch } from "@cendekia/ui/components/switch";
 import { useId, useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { subjectsApi } from "../hooks/subjects-api";
@@ -31,12 +31,13 @@ export function SubjectSheet({
   const [reporting, report] = useState<SubjectReporting>(subject?.reporting ?? "score");
   const [active, activate] = useState(!subject?.archived);
   return (
-    <FormSheet
+    <FormDialog
       title={subject ? m.sub_edit() : m.sub_add()}
       submit={subject ? m.sub_save() : m.sub_add()}
       send={(_, form) => {
         const body = {
           name: formText(form, "name"),
+          nameArabic: formText(form, "nameArabic"),
           category: formText(form, "category") as SubjectCategory,
           reporting,
           position: Number(formText(form, "position")),
@@ -58,6 +59,20 @@ export function SubjectSheet({
               maxLength={100}
               placeholder={m.sub_name_example()}
               defaultValue={subject?.name}
+            />
+          </Field>
+          <Field
+            label={m.sub_name_arabic()}
+            hint={m.sub_name_arabic_hint()}
+            error={errors.nameArabic}
+            optional
+          >
+            <Input
+              name="nameArabic"
+              lang="ar"
+              dir="rtl"
+              maxLength={100}
+              defaultValue={subject?.nameArabic}
             />
           </Field>
           <div className="grid gap-5 sm:grid-cols-2">
@@ -98,22 +113,13 @@ export function SubjectSheet({
               />
             </Field>
           </div>
-          <Field label={m.sub_reporting()}>
-            <ChoiceGroup
-              value={reporting}
-              onValueChange={(value) => {
-                changed();
-                report(value as SubjectReporting);
-              }}
-            >
-              {(Object.keys(reportings) as SubjectReporting[]).map((key) => (
-                <ChoiceItem key={key} value={key}>
-                  <span className="block font-medium">{reportings[key].label()}</span>
-                  <span className="block text-muted-foreground">{reportings[key].hint()}</span>
-                </ChoiceItem>
-              ))}
-            </ChoiceGroup>
-          </Field>
+          <ReportingField
+            value={reporting}
+            onChange={(value) => {
+              changed();
+              report(value);
+            }}
+          />
           {subject && (
             <InUse
               active={active}
@@ -125,7 +131,28 @@ export function SubjectSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
+  );
+}
+
+function ReportingField({
+  value,
+  onChange,
+}: {
+  value: SubjectReporting;
+  onChange: (value: SubjectReporting) => void;
+}) {
+  return (
+    <Field label={m.sub_reporting()}>
+      <ChoiceGroup value={value} onValueChange={(next) => onChange(next as SubjectReporting)}>
+        {(Object.keys(reportings) as SubjectReporting[]).map((key) => (
+          <ChoiceItem key={key} value={key}>
+            <span className="block font-medium">{reportings[key].label()}</span>
+            <span className="block text-muted-foreground">{reportings[key].hint()}</span>
+          </ChoiceItem>
+        ))}
+      </ChoiceGroup>
+    </Field>
   );
 }
 

@@ -5,16 +5,16 @@ import { Button } from "@cendekia/ui/components/button";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { FileDrop } from "@cendekia/ui/components/file-drop";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -111,12 +111,12 @@ export function ConsentSheet({
   };
 
   return (
-    <Sheet open onOpenChange={(visible) => !visible && !save.isPending && onClose(false)}>
-      <SheetContent aria-describedby={undefined}>
-        <SheetHeader>
-          <SheetTitle>{purpose.title}</SheetTitle>
-        </SheetHeader>
-        <SheetBody className="flex flex-col gap-6">
+    <Dialog open onOpenChange={(visible) => !visible && !save.isPending && onClose(false)}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{purpose.title}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-6">
           <p className="text-sm wrap-anywhere text-muted-foreground">{purpose.description}</p>
           <Facts student={student} guardian={guardian} answer={answer} notice={notice.data} />
           {canRecord && <Blocked step={step} noticeError={notice.error} />}
@@ -156,14 +156,14 @@ export function ConsentSheet({
             </form>
           )}
           {save.error && <Refusal error={save.error} />}
-        </SheetBody>
+        </DialogBody>
         {open && (
-          <SheetFooter>
+          <DialogFooter>
             <Buttons withdraw={withdraw} busy={save.isPending} onCancel={() => onClose(false)} />
-          </SheetFooter>
+          </DialogFooter>
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -21,6 +21,7 @@ import { useState } from "react";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { PaperPreview, PrintJob } from "~/components/documents/paper";
+import { useHijri } from "~/hooks/use-hijri";
 
 import { gradingApi } from "../hooks/grading-api";
 import { ReportPaper } from "./report-paper";
@@ -53,6 +54,7 @@ function CardsSheet({
   onClose: () => void;
 }) {
   const [chosen, choose] = useState<string>();
+  const hijriOf = useHijri(unit);
   const [printing, print] = useState(false);
   const query = useQuery({
     queryKey: ["grading", unit, "pupil-cards", student],
@@ -108,7 +110,7 @@ function CardsSheet({
                   )}
                   <div className="rounded-lg bg-muted p-3">
                     <PaperPreview draft={false}>
-                      <ReportPaper card={card} />
+                      <ReportPaper card={card} hijriOf={hijriOf} />
                     </PaperPreview>
                   </div>
                 </div>
@@ -127,7 +129,7 @@ function CardsSheet({
       </SheetContent>
       {printing && card && (
         <PrintJob draft={false} onDone={() => print(false)}>
-          <ReportPaper card={card} />
+          <ReportPaper card={card} hijriOf={hijriOf} />
         </PrintJob>
       )}
     </Sheet>

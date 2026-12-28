@@ -97,6 +97,9 @@ func (UpdateMembershipRequest) SchemaDescription() string {
 // SupportGrant lets Cendekia support act in the unit for a limited time.
 type SupportGrant = domain.SupportGrant
 
+// Onboarding says how far the preparation of a unit is.
+type Onboarding = domain.Onboarding
+
 // SupportGrantPage is a cursor-paginated page of support grants.
 type SupportGrantPage struct {
 	Items      []SupportGrant `json:"items" maxItems:"200"`

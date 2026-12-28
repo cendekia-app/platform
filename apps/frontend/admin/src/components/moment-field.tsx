@@ -5,7 +5,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { useState } from "react";
 
-import type { FormErrors } from "./form-sheet";
+import type { FormErrors } from "./form-dialog";
 
 /** A day and a time in Jakarta, filled with now since most records are written as things happen. */
 export function MomentField({

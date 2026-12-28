@@ -20,7 +20,7 @@ import { useState } from "react";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
-import { Failure, FormSheet } from "~/components/forms/form-sheet";
+import { Failure, FormDialog } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
@@ -52,7 +52,7 @@ export function DecisionSheet({ unit, wave, can, onSaved, onClose }: Props) {
   const selection = query.data;
   if (returning && selection)
     return (
-      <FormSheet
+      <FormDialog
         title={m.adm_return_title()}
         description={m.adm_return_about()}
         submit={m.adm_return()}
@@ -71,7 +71,7 @@ export function DecisionSheet({ unit, wave, can, onSaved, onClose }: Props) {
             />
           </Field>
         )}
-      </FormSheet>
+      </FormDialog>
     );
   const waiting = can.decide && selection?.status === "waiting" && !selection.proposed.you;
   return (

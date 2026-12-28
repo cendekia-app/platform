@@ -10,7 +10,7 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
 import { FormError } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { affairsApi } from "../hooks/affairs-api";
@@ -37,7 +37,7 @@ export function ConcludeSheet({
 }) {
   const [outcome, choose] = useState<Outcome | undefined>(report.outcome);
   return (
-    <FormSheet
+    <FormDialog
       title={m.aff_conduct_conclude()}
       submit={m.aff_conduct_conclude_save()}
       send={async (_, form) => {
@@ -79,6 +79,6 @@ export function ConcludeSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

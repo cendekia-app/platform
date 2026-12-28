@@ -19,7 +19,7 @@ import { Segmented } from "@cendekia/ui/components/segmented";
 import { useState } from "react";
 
 import { CheckField } from "~/components/check-field";
-import { FormSheet, text, type FormErrors } from "~/components/form-sheet";
+import { FormDialog, text, type FormErrors } from "~/components/form-dialog";
 import { Refusal, writeOptions } from "~/lib/console-api";
 
 import { feeKinds, type FeeKind } from "../model";
@@ -46,7 +46,7 @@ export function RuleForm({
   const [through, setThrough] = useState("");
   const open = ownership === "private";
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_fee_rule_new()}
       description={m.console_fee_rule_new_hint({ unit: unit.name })}
       submit={m.console_fee_rule_send()}
@@ -133,7 +133,7 @@ export function RuleForm({
           <DecreeFields last={last} errors={errors} />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

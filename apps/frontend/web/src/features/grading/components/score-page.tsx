@@ -18,7 +18,7 @@ import { errorMessage } from "~/api/errors";
 import type { Semester } from "~/api/semesters";
 import { ListState } from "~/components/directory/directory-card";
 import { AskDialog, MissingDialog } from "~/components/forms/ask-dialog";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { SaveBar } from "~/components/forms/save-bar";
 import { BackTitle } from "~/components/page/back-title";
 import { useMediaQuery } from "~/hooks/use-media-query";
@@ -27,7 +27,7 @@ import { gradingApi, keys } from "../hooks/grading-api";
 import { useScores, type Scores } from "../hooks/use-scores";
 import { isComplete } from "../model/scores";
 import { bookState } from "../model/state";
-import { NarrativeList } from "./narrative-list";
+import { type Beside, NarrativeList } from "./narrative-list";
 import { PlanSheet } from "./plan-sheet";
 import { PupilSheet } from "./pupil-sheet";
 import { ScoreColumn } from "./score-column";
@@ -40,6 +40,7 @@ type Props = {
   semester: Semester;
   teaching: string;
   can: ScoreAccess;
+  beside?: Beside;
   onDirty: (dirty: boolean) => void;
   onBack: () => void;
 };
@@ -92,7 +93,7 @@ function movesOf(book: Gradebook, can: ScoreAccess) {
   };
 }
 
-function Book({ unit, semester, book, can, onDirty, onBack }: Props & { book: Gradebook }) {
+function Book({ unit, semester, book, can, beside, onDirty, onBack }: Props & { book: Gradebook }) {
   const scores = useScores(unit, book);
   const [asking, ask] = useState<Asking>();
   const { editable, planned, ...moves } = movesOf(book, can);
@@ -148,7 +149,7 @@ function Book({ unit, semester, book, can, onDirty, onBack }: Props & { book: Gr
       <Standing book={book} />
       <Block className="flex flex-1 flex-col gap-3">
         {planned ? (
-          <Entry book={book} scores={scores} editable={editable} onPupil={ask} />
+          <Entry book={book} scores={scores} editable={editable} beside={beside} onPupil={ask} />
         ) : (
           <NoPlan editable={editable} onPlan={() => ask("plan")} />
         )}
@@ -245,7 +246,7 @@ function Asked({
         />
       )}
       {asking === "return" && (
-        <ReasonSheet
+        <ReasonDialog
           title={m.grd_return_ask({ subject: book.subjectName })}
           about={m.grd_return_about()}
           action={m.grd_return()}
@@ -287,11 +288,13 @@ function Entry({
   book,
   scores,
   editable,
+  beside,
   onPupil,
 }: {
   book: Gradebook;
   scores: Scores;
   editable: boolean;
+  beside?: Beside;
   onPupil: (pupil: GradebookPupil) => void;
 }) {
   const wide = useMediaQuery("(min-width: 768px)");
@@ -339,7 +342,7 @@ function Entry({
           }
         />
       ) : book.reporting === "narrative" ? (
-        <NarrativeList {...shared} />
+        <NarrativeList {...shared} beside={beside} />
       ) : (
         <Sheet {...shared} />
       )}

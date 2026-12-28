@@ -17,7 +17,7 @@ import {
 import { PrinterIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { cardsApi } from "../hooks/cards-api";
 import { cardState, reasonLabel, stopReasons, type Holder, type StopReason } from "../model/card";
@@ -121,7 +121,7 @@ function StopForm({
 }) {
   const [reason, choose] = useState<StopReason>("lost");
   return (
-    <FormSheet<PrintableCard | undefined>
+    <FormDialog<PrintableCard | undefined>
       title={replace ? m.card_replace() : m.card_block()}
       description={replace ? m.card_replace_about({ name }) : m.card_block_about({ name })}
       submit={replace ? m.card_replace() : m.card_block()}
@@ -150,6 +150,6 @@ function StopForm({
           </ChoiceGroup>
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

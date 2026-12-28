@@ -206,7 +206,11 @@ func (s *service) directory(ctx context.Context) ([]postgres.Member, error) {
 }
 
 func (s *service) AccountsInUnits(ctx context.Context, units []value.ID) ([]value.ID, error) {
-	rows, err := s.directory(ctx)
+	read := s.directory
+	if onlySupportedUnit(ctx, units) {
+		read = s.repo.Members
+	}
+	rows, err := read(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -219,6 +223,15 @@ func (s *service) AccountsInUnits(ctx context.Context, units []value.ID) ([]valu
 		}
 	}
 	return ids, nil
+}
+
+// onlySupportedUnit reports whether console staff ask about the one unit their support grant opened. They are no member of it,
+// so the member check would refuse the first invitation of a new unit (0005 FR-022).
+func onlySupportedUnit(ctx context.Context, units []value.ID) bool {
+	scope, ok := tenancy.From(ctx)
+	subject, signed := tenancy.SubjectFrom(ctx)
+	return ok && signed && subject == scope.Subject && tenancy.IsConsoleIdentity(ctx) &&
+		scope.SupportGrantID != (value.ID{}) && scope.Unit != (value.ID{}) && len(units) == 1 && units[0] == scope.Unit
 }
 
 func (s *service) BoardAccounts(ctx context.Context, foundation value.ID) ([]value.ID, error) {

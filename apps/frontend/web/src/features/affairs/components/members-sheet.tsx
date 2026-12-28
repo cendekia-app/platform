@@ -2,7 +2,7 @@ import type { Club } from "@cendekia/api-client/affairs";
 import { m } from "@cendekia/i18n/messages";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { affairsApi } from "../hooks/affairs-api";
 import { PupilsField } from "./pupil-fields";
@@ -20,7 +20,7 @@ export function MembersSheet({
 }) {
   const [ids, choose] = useState(() => club.members.map(({ pupil }) => pupil.id));
   return (
-    <FormSheet
+    <FormDialog
       title={m.aff_members_set()}
       submit={m.aff_members_save()}
       send={() => affairsApi.saveMembers(unit, club, ids)}
@@ -37,6 +37,6 @@ export function MembersSheet({
           }}
         />
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

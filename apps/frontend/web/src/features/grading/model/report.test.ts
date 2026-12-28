@@ -3,8 +3,10 @@ import { expect, test } from "vitest";
 
 import {
   cardTable,
+  diniyahGroups,
   fromRegister,
   parseMeasure,
+  pupilGap,
   shortcomings,
   stepStates,
   subjectGroups,
@@ -47,11 +49,43 @@ test("whose turn it is follows the subjects and the status", () => {
 });
 
 test("a class names everything it still misses", () => {
-  expect(shortcomings({ subjects: 3, subjectsHandedIn: 1, items: [pupil] })).toEqual([
-    "2 mapel belum mengirim nilai.",
-    "Ketidakhadiran 1 murid belum diisi.",
+  expect(
+    shortcomings({ subjects: 3, subjectsHandedIn: 1, items: [pupil], diniyah: false }),
+  ).toEqual(["2 mapel belum mengirim nilai.", "Ketidakhadiran 1 murid belum diisi."]);
+  expect(
+    shortcomings({ subjects: 0, subjectsHandedIn: 0, items: [], diniyah: false }),
+  ).toHaveLength(1);
+});
+
+test("an MDT also asks for conduct, diligence and cleanliness", () => {
+  const counted = {
+    ...pupil,
+    sick: 0,
+    excused: 0,
+    unexcused: 0,
+    conduct: "A",
+    diligence: "B",
+  } as const;
+  const complete = { ...counted, cleanliness: "K" } as const;
+  const report = { subjects: 1, subjectsHandedIn: 1, items: [counted, complete], diniyah: true };
+  expect(shortcomings(report)).toEqual(["Kepribadian 1 murid belum diisi."]);
+  expect(shortcomings({ ...report, diniyah: false })).toEqual([]);
+  expect(pupilGap(counted, { diniyah: true })).toBe("Kepribadian belum diisi");
+  expect(pupilGap(complete, { diniyah: true })).toBeUndefined();
+});
+
+test("an MDT has religion and local content only", () => {
+  const groups = diniyahGroups([
+    of("Imla", "local"),
+    of("Fikih", "religion"),
+    of("Hadis", "general"),
   ]);
-  expect(shortcomings({ subjects: 0, subjectsHandedIn: 0, items: [] })).toHaveLength(1);
+  expect(
+    groups.map(({ name, subjects }) => ([name] as string[]).concat(subjects.map((s) => s.name))),
+  ).toEqual([
+    ["Keagamaan", "Fikih", "Hadis"],
+    ["Muatan Lokal", "Imla"],
+  ]);
 });
 
 const of = (name: string, category: "general" | "religion" | "elective" | "local") => ({
@@ -67,7 +101,7 @@ test("the card groups subjects and keeps the school's order inside a group", () 
     of("PAI", "religion"),
     of("Bahasa Daerah", "local"),
     of("Matematika", "general"),
-  ]).map(({ name, subjects }) => [name].concat(subjects.map((s) => s.name)));
+  ]).map(({ name, subjects }) => ([name] as string[]).concat(subjects.map((s) => s.name)));
   expect(names).toEqual([
     ["Kelompok Umum", "PAI", "Matematika"],
     ["Kelompok Pilihan", "Koding"],

@@ -1,18 +1,19 @@
 import type { Intake, IntakeDocumentsItem, IntakeOrder } from "@cendekia/api-client/admission";
-import { formatIsoDate } from "@cendekia/i18n";
+import { formatDate, formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Select } from "@cendekia/ui/components/select";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { Fragment, useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { CheckList } from "~/components/forms/check-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog, type FormErrors } from "~/components/forms/form-sheet";
+import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi } from "../hooks/admission-api";
@@ -37,6 +38,7 @@ export function IntakeSheet({
   );
   const [gradeId, setGrade] = useState(wave?.gradeLevelId ?? "");
   const [order, setOrder] = useState<IntakeOrder>(wave?.order ?? "registered");
+  const [opensOn, setOpensOn] = useState(wave?.opensOn ?? "");
   const [now] = useState(() => new Date());
   const today = formatIsoDate(now, {
     timeZone: asTimeZone(useQuery(unitZoneQuery(unit)).data),
@@ -47,93 +49,124 @@ export function IntakeSheet({
   });
   // The first grade level is never ranked by a score (FR-001).
   const first = choices.data?.grades[0]?.id === gradeId;
-  const ranking = first && order === "score" ? "registered" : order;
+  const ranked = first && order === "score" ? "registered" : order;
+  const steps: FormStep[] = [
+    {
+      key: "for",
+      label: m.adm_step_for(),
+      missing: () => (gradeId ? undefined : m.adm_grade_pick()),
+      fields: (errors, changed) => (
+        <ForFields {...{ wave, choices, gradeId, errors, changed }} onGrade={setGrade} />
+      ),
+    },
+    {
+      key: "seats",
+      label: m.adm_step_seats(),
+      fields: (errors, changed) => (
+        <SeatFields
+          {...{ wave, first, today, opensOn, errors, changed }}
+          order={ranked}
+          onOpensOn={setOpensOn}
+          onOrder={setOrder}
+        />
+      ),
+    },
+    {
+      key: "documents",
+      label: m.adm_step_documents(),
+      fields: (_, changed) => (
+        <CheckList
+          label={m.adm_documents()}
+          options={documentKeys.map((key) => ({ value: key, label: documents[key]() }))}
+          value={seen}
+          onChange={(next) => {
+            changed();
+            setSeen(documentKeys.filter((key) => next.includes(key)));
+          }}
+        />
+      ),
+    },
+  ];
+  const send = (key: string, form: FormData) => {
+    const plan = {
+      name: text(form, "name"),
+      schoolYearId: text(form, "schoolYearId"),
+      gradeLevelId: text(form, "gradeLevelId"),
+      opensOn: text(form, "opensOn"),
+      endsOn: text(form, "endsOn"),
+      seats: Number(text(form, "seats")),
+      order: ranked,
+      documents: seen,
+    };
+    return wave ? admissionApi.change(unit, wave, plan) : admissionApi.prepare(unit, key, plan);
+  };
+  // A change is often one field, so the whole draft is on one page; only a new wave is led step by step.
+  if (wave)
+    return (
+      <FormDialog
+        wide
+        title={m.adm_wave_edit()}
+        description={m.adm_prepare_about()}
+        submit={m.adm_save()}
+        {...{ send, onSaved, onClose }}
+      >
+        {(errors, changed) =>
+          steps.map(({ key, fields }) => <Fragment key={key}>{fields(errors, changed)}</Fragment>)
+        }
+      </FormDialog>
+    );
   return (
-    <FormSheet
-      wide
-      title={wave ? m.adm_wave_edit() : m.adm_prepare()}
+    <StepDialog
+      title={m.adm_prepare()}
       description={m.adm_prepare_about()}
-      submit={wave ? m.adm_save() : m.adm_prepare_submit()}
-      send={(key, form) => {
-        const plan = {
-          name: text(form, "name"),
-          schoolYearId: text(form, "schoolYearId"),
-          gradeLevelId: text(form, "gradeLevelId"),
-          opensOn: text(form, "opensOn"),
-          endsOn: text(form, "endsOn"),
-          seats: Number(text(form, "seats")),
-          order: ranking,
-          documents: seen,
-        };
-        return wave ? admissionApi.change(unit, wave, plan) : admissionApi.prepare(unit, key, plan);
-      }}
-      onSaved={onSaved}
-      onClose={onClose}
-    >
-      {(errors, changed) => (
-        <ListState
-          query={choices}
-          explain={errorMessage}
-          empty={
-            choices.data && (!choices.data.years.length || !choices.data.grades.length) ? (
-              <p className="text-sm text-muted-foreground">{m.adm_no_structure()}</p>
-            ) : undefined
-          }
-        >
-          {({ years, grades }) => (
-            <>
-              <PlanFields
-                wave={wave}
-                choices={{ years, grades }}
-                gradeId={gradeId}
-                onGrade={setGrade}
-                errors={errors}
-                changed={changed}
-                today={today}
-              />
-              <OrderField
-                first={first}
-                order={ranking}
-                onChange={(next) => {
-                  changed();
-                  setOrder(next);
-                }}
-              />
-              <CheckList
-                label={m.adm_documents()}
-                options={documentKeys.map((key) => ({ value: key, label: documents[key]() }))}
-                value={seen}
-                onChange={(next) => {
-                  changed();
-                  setSeen(documentKeys.filter((key) => next.includes(key)));
-                }}
-              />
-            </>
-          )}
-        </ListState>
-      )}
-    </FormSheet>
+      submit={m.adm_prepare_submit()}
+      steps={steps}
+      review={(form) => [
+        { label: m.adm_wave_name(), value: text(form, "name") },
+        { label: m.adm_year(), value: named(choices.data?.years, text(form, "schoolYearId")) },
+        { label: m.adm_grade(), value: named(choices.data?.grades, gradeId) },
+        ...seatAnswers(form, ranked, seen),
+      ]}
+      {...{ send, onSaved, onClose }}
+    />
   );
 }
 
-function PlanFields({
+const named = (rows: readonly { id: string; name: string }[] | undefined, id: string) =>
+  rows?.find((row) => row.id === id)?.name;
+
+function seatAnswers(form: FormData, order: IntakeOrder, seen: IntakeDocumentsItem[]) {
+  return [
+    {
+      label: m.adm_step_when(),
+      value: m.adm_step_days({
+        from: formatDate(new Date(text(form, "opensOn"))),
+        to: formatDate(new Date(text(form, "endsOn"))),
+      }),
+    },
+    { label: m.adm_seats(), value: text(form, "seats") },
+    { label: m.adm_order(), value: orders[order].label() },
+    {
+      label: m.adm_documents(),
+      value: seen.map((key) => documents[key]()).join(", ") || m.adm_step_no_documents(),
+    },
+  ];
+}
+
+type Part = { wave: Intake | undefined; errors: FormErrors; changed: () => void };
+
+function ForFields({
   wave,
-  choices: { years, grades },
+  choices,
   gradeId,
-  onGrade,
   errors,
   changed,
-  today,
-}: {
-  wave: Intake | undefined;
-  choices: Awaited<ReturnType<typeof admissionApi.choices>>;
+  onGrade,
+}: Part & {
+  choices: UseQueryResult<Awaited<ReturnType<typeof admissionApi.choices>>>;
   gradeId: string;
   onGrade: (id: string) => void;
-  errors: Readonly<Record<string, string>>;
-  changed: () => void;
-  today: string;
 }) {
-  const [opensOn, setOpensOn] = useState(wave?.opensOn ?? "");
   return (
     <>
       <Field label={m.adm_wave_name()} error={errors.name}>
@@ -145,29 +178,67 @@ function PlanFields({
           defaultValue={wave?.name}
         />
       </Field>
+      <ListState
+        query={choices}
+        explain={errorMessage}
+        empty={
+          choices.data && (!choices.data.years.length || !choices.data.grades.length) ? (
+            <p className="text-sm text-muted-foreground">{m.adm_no_structure()}</p>
+          ) : undefined
+        }
+      >
+        {({ years, grades }) => (
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label={m.adm_year()} error={errors.schoolYearId}>
+              <Select
+                name="schoolYearId"
+                required
+                defaultValue={wave?.schoolYearId ?? years[0]?.id}
+                onValueChange={changed}
+                options={years.map(({ id, name }) => ({ value: id, label: name }))}
+              />
+            </Field>
+            <Field label={m.adm_grade()} error={errors.gradeLevelId}>
+              <Select
+                name="gradeLevelId"
+                required
+                placeholder={m.adm_grade_pick()}
+                value={gradeId}
+                onValueChange={(id) => {
+                  changed();
+                  onGrade(id);
+                }}
+                options={grades.map(({ id, name }) => ({ value: id, label: name }))}
+              />
+            </Field>
+          </div>
+        )}
+      </ListState>
+    </>
+  );
+}
+
+function SeatFields({
+  wave,
+  first,
+  today,
+  opensOn,
+  order,
+  errors,
+  changed,
+  onOpensOn,
+  onOrder,
+}: Part & {
+  first: boolean;
+  today: string;
+  opensOn: string;
+  order: IntakeOrder;
+  onOpensOn: (date: string) => void;
+  onOrder: (order: IntakeOrder) => void;
+}) {
+  return (
+    <>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label={m.adm_year()} error={errors.schoolYearId}>
-          <Select
-            name="schoolYearId"
-            required
-            defaultValue={wave?.schoolYearId ?? years[0]?.id}
-            onValueChange={changed}
-            options={years.map(({ id, name }) => ({ value: id, label: name }))}
-          />
-        </Field>
-        <Field label={m.adm_grade()} error={errors.gradeLevelId}>
-          <Select
-            name="gradeLevelId"
-            required
-            placeholder={m.adm_grade_pick()}
-            value={gradeId}
-            onValueChange={(id) => {
-              changed();
-              onGrade(id);
-            }}
-            options={grades.map(({ id, name }) => ({ value: id, label: name }))}
-          />
-        </Field>
         <Field label={m.adm_opens_on()} error={errors.opensOn}>
           <DatePicker
             name="opensOn"
@@ -175,7 +246,7 @@ function PlanFields({
             value={opensOn}
             onChange={(date) => {
               changed();
-              setOpensOn(date);
+              onOpensOn(date);
             }}
           />
         </Field>
@@ -200,31 +271,24 @@ function PlanFields({
           />
         </Field>
       </div>
+      <Field label={m.adm_order()}>
+        <ChoiceGroup
+          value={order}
+          onValueChange={(value) => {
+            changed();
+            onOrder(value as IntakeOrder);
+          }}
+        >
+          {(Object.keys(orders) as IntakeOrder[]).map((key) => (
+            <ChoiceItem key={key} value={key} disabled={first && key === "score"}>
+              <span className="block font-medium">{orders[key].label()}</span>
+              <span className="block text-muted-foreground">
+                {first && key === "score" ? m.adm_order_score_first() : orders[key].hint()}
+              </span>
+            </ChoiceItem>
+          ))}
+        </ChoiceGroup>
+      </Field>
     </>
-  );
-}
-
-function OrderField({
-  first,
-  order,
-  onChange,
-}: {
-  first: boolean;
-  order: IntakeOrder;
-  onChange: (order: IntakeOrder) => void;
-}) {
-  return (
-    <Field label={m.adm_order()}>
-      <ChoiceGroup value={order} onValueChange={(value) => onChange(value as IntakeOrder)}>
-        {(Object.keys(orders) as IntakeOrder[]).map((key) => (
-          <ChoiceItem key={key} value={key} disabled={first && key === "score"}>
-            <span className="block font-medium">{orders[key].label()}</span>
-            <span className="block text-muted-foreground">
-              {first && key === "score" ? m.adm_order_score_first() : orders[key].hint()}
-            </span>
-          </ChoiceItem>
-        ))}
-      </ChoiceGroup>
-    </Field>
   );
 }

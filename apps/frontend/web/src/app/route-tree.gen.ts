@@ -22,6 +22,9 @@ import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as AccessAuditRouteImport } from "./routes/access/audit";
 import { Route as AccessSupportRouteImport } from "./routes/access/support";
 import { Route as AccessUsersRouteImport } from "./routes/access/users";
+import { Route as AccountingBudgetRouteImport } from "./routes/accounting/budget";
+import { Route as AccountingJournalRouteImport } from "./routes/accounting/journal";
+import { Route as AccountingStatementsRouteImport } from "./routes/accounting/statements";
 import { Route as AdministrationBooksRouteImport } from "./routes/administration/books";
 import { Route as AdministrationGraduationRouteImport } from "./routes/administration/graduation";
 import { Route as AdministrationLettersRouteImport } from "./routes/administration/letters";
@@ -37,6 +40,10 @@ import { Route as BillingInvoicesRouteImport } from "./routes/billing/invoices";
 import { Route as BillingPaymentsRouteImport } from "./routes/billing/payments";
 import { Route as BillingReceivablesRouteImport } from "./routes/billing/receivables";
 import { Route as BillingReliefRouteImport } from "./routes/billing/relief";
+import { Route as BoardingDormitoriesRouteImport } from "./routes/boarding/dormitories";
+import { Route as BoardingHealthRouteImport } from "./routes/boarding/health";
+import { Route as BoardingHealthKeepersRouteImport } from "./routes/boarding/health-keepers";
+import { Route as BoardingLeaveRouteImport } from "./routes/boarding/leave";
 import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
 import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
 import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
@@ -87,6 +94,9 @@ import { Route as PeopleDataGuardiansRouteImport } from "./routes/people-data/gu
 import { Route as PeopleDataPromotionRouteImport } from "./routes/people-data/promotion";
 import { Route as PeopleDataStaffRouteImport } from "./routes/people-data/staff";
 import { Route as PeopleDataStudentsRouteImport } from "./routes/people-data/students";
+import { Route as PreschoolDailyNotesRouteImport } from "./routes/preschool/daily-notes";
+import { Route as PreschoolDevelopmentRouteImport } from "./routes/preschool/development";
+import { Route as PreschoolPickupRouteImport } from "./routes/preschool/pickup";
 import { Route as RelationshipExportRouteImport } from "./routes/relationship/export";
 import { Route as SavingsAccountsRouteImport } from "./routes/savings/accounts";
 import { Route as SavingsClosingRouteImport } from "./routes/savings/closing";
@@ -109,6 +119,8 @@ import { Route as StudentLearningTasksRouteImport } from "./routes/student-learn
 import { Route as StudentSavingsCardRouteImport } from "./routes/student-savings/card";
 import { Route as StudentSavingsHistoryRouteImport } from "./routes/student-savings/history";
 import { Route as SubscriptionInvoicesRouteImport } from "./routes/subscription/invoices";
+import { Route as TahfizhCirclesRouteImport } from "./routes/tahfizh/circles";
+import { Route as TahfizhMemorisationRouteImport } from "./routes/tahfizh/memorisation";
 import { Route as TellerDeskDepositRouteImport } from "./routes/teller-desk/deposit";
 import { Route as TellerDeskHandoverRouteImport } from "./routes/teller-desk/handover";
 import { Route as TellerDeskMineRouteImport } from "./routes/teller-desk/mine";
@@ -176,6 +188,21 @@ const AccessSupportRoute = AccessSupportRouteImport.update({
 const AccessUsersRoute = AccessUsersRouteImport.update({
   id: "/access/users",
   path: "/access/users",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AccountingBudgetRoute = AccountingBudgetRouteImport.update({
+  id: "/accounting/budget",
+  path: "/accounting/budget",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AccountingJournalRoute = AccountingJournalRouteImport.update({
+  id: "/accounting/journal",
+  path: "/accounting/journal",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AccountingStatementsRoute = AccountingStatementsRouteImport.update({
+  id: "/accounting/statements",
+  path: "/accounting/statements",
   getParentRoute: () => rootRouteImport,
 } as any);
 const AdministrationBooksRoute = AdministrationBooksRouteImport.update({
@@ -252,6 +279,26 @@ const BillingReceivablesRoute = BillingReceivablesRouteImport.update({
 const BillingReliefRoute = BillingReliefRouteImport.update({
   id: "/billing/relief",
   path: "/billing/relief",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingDormitoriesRoute = BoardingDormitoriesRouteImport.update({
+  id: "/boarding/dormitories",
+  path: "/boarding/dormitories",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingHealthRoute = BoardingHealthRouteImport.update({
+  id: "/boarding/health",
+  path: "/boarding/health",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingHealthKeepersRoute = BoardingHealthKeepersRouteImport.update({
+  id: "/boarding/health-keepers",
+  path: "/boarding/health-keepers",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const BoardingLeaveRoute = BoardingLeaveRouteImport.update({
+  id: "/boarding/leave",
+  path: "/boarding/leave",
   getParentRoute: () => rootRouteImport,
 } as any);
 const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
@@ -508,6 +555,21 @@ const PeopleDataStudentsRoute = PeopleDataStudentsRouteImport.update({
   path: "/people-data/students",
   getParentRoute: () => rootRouteImport,
 } as any);
+const PreschoolDailyNotesRoute = PreschoolDailyNotesRouteImport.update({
+  id: "/preschool/daily-notes",
+  path: "/preschool/daily-notes",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PreschoolDevelopmentRoute = PreschoolDevelopmentRouteImport.update({
+  id: "/preschool/development",
+  path: "/preschool/development",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const PreschoolPickupRoute = PreschoolPickupRouteImport.update({
+  id: "/preschool/pickup",
+  path: "/preschool/pickup",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const RelationshipExportRoute = RelationshipExportRouteImport.update({
   id: "/relationship/export",
   path: "/relationship/export",
@@ -620,6 +682,16 @@ const SubscriptionInvoicesRoute = SubscriptionInvoicesRouteImport.update({
   path: "/subscription/invoices",
   getParentRoute: () => rootRouteImport,
 } as any);
+const TahfizhCirclesRoute = TahfizhCirclesRouteImport.update({
+  id: "/tahfizh/circles",
+  path: "/tahfizh/circles",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const TahfizhMemorisationRoute = TahfizhMemorisationRouteImport.update({
+  id: "/tahfizh/memorisation",
+  path: "/tahfizh/memorisation",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const TellerDeskDepositRoute = TellerDeskDepositRouteImport.update({
   id: "/teller-desk/deposit",
   path: "/teller-desk/deposit",
@@ -650,6 +722,9 @@ export interface FileRoutesByFullPath {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/accounting/budget": typeof AccountingBudgetRoute;
+  "/accounting/journal": typeof AccountingJournalRoute;
+  "/accounting/statements": typeof AccountingStatementsRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -665,6 +740,10 @@ export interface FileRoutesByFullPath {
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
+  "/boarding/dormitories": typeof BoardingDormitoriesRoute;
+  "/boarding/health": typeof BoardingHealthRoute;
+  "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
+  "/boarding/leave": typeof BoardingLeaveRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -715,6 +794,9 @@ export interface FileRoutesByFullPath {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
+  "/preschool/development": typeof PreschoolDevelopmentRoute;
+  "/preschool/pickup": typeof PreschoolPickupRoute;
   "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -737,6 +819,8 @@ export interface FileRoutesByFullPath {
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
+  "/tahfizh/circles": typeof TahfizhCirclesRoute;
+  "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -755,6 +839,9 @@ export interface FileRoutesByTo {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/accounting/budget": typeof AccountingBudgetRoute;
+  "/accounting/journal": typeof AccountingJournalRoute;
+  "/accounting/statements": typeof AccountingStatementsRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -770,6 +857,10 @@ export interface FileRoutesByTo {
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
+  "/boarding/dormitories": typeof BoardingDormitoriesRoute;
+  "/boarding/health": typeof BoardingHealthRoute;
+  "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
+  "/boarding/leave": typeof BoardingLeaveRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -820,6 +911,9 @@ export interface FileRoutesByTo {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
+  "/preschool/development": typeof PreschoolDevelopmentRoute;
+  "/preschool/pickup": typeof PreschoolPickupRoute;
   "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -842,6 +936,8 @@ export interface FileRoutesByTo {
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
+  "/tahfizh/circles": typeof TahfizhCirclesRoute;
+  "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -861,6 +957,9 @@ export interface FileRoutesById {
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
   "/access/users": typeof AccessUsersRoute;
+  "/accounting/budget": typeof AccountingBudgetRoute;
+  "/accounting/journal": typeof AccountingJournalRoute;
+  "/accounting/statements": typeof AccountingStatementsRoute;
   "/administration/books": typeof AdministrationBooksRoute;
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
@@ -876,6 +975,10 @@ export interface FileRoutesById {
   "/billing/payments": typeof BillingPaymentsRoute;
   "/billing/receivables": typeof BillingReceivablesRoute;
   "/billing/relief": typeof BillingReliefRoute;
+  "/boarding/dormitories": typeof BoardingDormitoriesRoute;
+  "/boarding/health": typeof BoardingHealthRoute;
+  "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
+  "/boarding/leave": typeof BoardingLeaveRoute;
   "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
@@ -926,6 +1029,9 @@ export interface FileRoutesById {
   "/people-data/promotion": typeof PeopleDataPromotionRoute;
   "/people-data/staff": typeof PeopleDataStaffRoute;
   "/people-data/students": typeof PeopleDataStudentsRoute;
+  "/preschool/daily-notes": typeof PreschoolDailyNotesRoute;
+  "/preschool/development": typeof PreschoolDevelopmentRoute;
+  "/preschool/pickup": typeof PreschoolPickupRoute;
   "/relationship/export": typeof RelationshipExportRoute;
   "/savings/accounts": typeof SavingsAccountsRoute;
   "/savings/closing": typeof SavingsClosingRoute;
@@ -948,6 +1054,8 @@ export interface FileRoutesById {
   "/student-savings/card": typeof StudentSavingsCardRoute;
   "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
+  "/tahfizh/circles": typeof TahfizhCirclesRoute;
+  "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
@@ -968,6 +1076,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/accounting/budget"
+    | "/accounting/journal"
+    | "/accounting/statements"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -983,6 +1094,10 @@ export interface FileRouteTypes {
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
+    | "/boarding/dormitories"
+    | "/boarding/health"
+    | "/boarding/health-keepers"
+    | "/boarding/leave"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -1033,6 +1148,9 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/preschool/daily-notes"
+    | "/preschool/development"
+    | "/preschool/pickup"
     | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
@@ -1055,6 +1173,8 @@ export interface FileRouteTypes {
     | "/student-savings/card"
     | "/student-savings/history"
     | "/subscription/invoices"
+    | "/tahfizh/circles"
+    | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1073,6 +1193,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/accounting/budget"
+    | "/accounting/journal"
+    | "/accounting/statements"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -1088,6 +1211,10 @@ export interface FileRouteTypes {
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
+    | "/boarding/dormitories"
+    | "/boarding/health"
+    | "/boarding/health-keepers"
+    | "/boarding/leave"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -1138,6 +1265,9 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/preschool/daily-notes"
+    | "/preschool/development"
+    | "/preschool/pickup"
     | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
@@ -1160,6 +1290,8 @@ export interface FileRouteTypes {
     | "/student-savings/card"
     | "/student-savings/history"
     | "/subscription/invoices"
+    | "/tahfizh/circles"
+    | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1178,6 +1310,9 @@ export interface FileRouteTypes {
     | "/access/audit"
     | "/access/support"
     | "/access/users"
+    | "/accounting/budget"
+    | "/accounting/journal"
+    | "/accounting/statements"
     | "/administration/books"
     | "/administration/graduation"
     | "/administration/letters"
@@ -1193,6 +1328,10 @@ export interface FileRouteTypes {
     | "/billing/payments"
     | "/billing/receivables"
     | "/billing/relief"
+    | "/boarding/dormitories"
+    | "/boarding/health"
+    | "/boarding/health-keepers"
+    | "/boarding/leave"
     | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
@@ -1243,6 +1382,9 @@ export interface FileRouteTypes {
     | "/people-data/promotion"
     | "/people-data/staff"
     | "/people-data/students"
+    | "/preschool/daily-notes"
+    | "/preschool/development"
+    | "/preschool/pickup"
     | "/relationship/export"
     | "/savings/accounts"
     | "/savings/closing"
@@ -1265,6 +1407,8 @@ export interface FileRouteTypes {
     | "/student-savings/card"
     | "/student-savings/history"
     | "/subscription/invoices"
+    | "/tahfizh/circles"
+    | "/tahfizh/memorisation"
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine";
@@ -1284,6 +1428,9 @@ export interface RootRouteChildren {
   AccessAuditRoute: typeof AccessAuditRoute;
   AccessSupportRoute: typeof AccessSupportRoute;
   AccessUsersRoute: typeof AccessUsersRoute;
+  AccountingBudgetRoute: typeof AccountingBudgetRoute;
+  AccountingJournalRoute: typeof AccountingJournalRoute;
+  AccountingStatementsRoute: typeof AccountingStatementsRoute;
   AdministrationBooksRoute: typeof AdministrationBooksRoute;
   AdministrationGraduationRoute: typeof AdministrationGraduationRoute;
   AdministrationLettersRoute: typeof AdministrationLettersRoute;
@@ -1299,6 +1446,10 @@ export interface RootRouteChildren {
   BillingPaymentsRoute: typeof BillingPaymentsRoute;
   BillingReceivablesRoute: typeof BillingReceivablesRoute;
   BillingReliefRoute: typeof BillingReliefRoute;
+  BoardingDormitoriesRoute: typeof BoardingDormitoriesRoute;
+  BoardingHealthRoute: typeof BoardingHealthRoute;
+  BoardingHealthKeepersRoute: typeof BoardingHealthKeepersRoute;
+  BoardingLeaveRoute: typeof BoardingLeaveRoute;
   BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
   BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
   BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
@@ -1349,6 +1500,9 @@ export interface RootRouteChildren {
   PeopleDataPromotionRoute: typeof PeopleDataPromotionRoute;
   PeopleDataStaffRoute: typeof PeopleDataStaffRoute;
   PeopleDataStudentsRoute: typeof PeopleDataStudentsRoute;
+  PreschoolDailyNotesRoute: typeof PreschoolDailyNotesRoute;
+  PreschoolDevelopmentRoute: typeof PreschoolDevelopmentRoute;
+  PreschoolPickupRoute: typeof PreschoolPickupRoute;
   RelationshipExportRoute: typeof RelationshipExportRoute;
   SavingsAccountsRoute: typeof SavingsAccountsRoute;
   SavingsClosingRoute: typeof SavingsClosingRoute;
@@ -1371,6 +1525,8 @@ export interface RootRouteChildren {
   StudentSavingsCardRoute: typeof StudentSavingsCardRoute;
   StudentSavingsHistoryRoute: typeof StudentSavingsHistoryRoute;
   SubscriptionInvoicesRoute: typeof SubscriptionInvoicesRoute;
+  TahfizhCirclesRoute: typeof TahfizhCirclesRoute;
+  TahfizhMemorisationRoute: typeof TahfizhMemorisationRoute;
   TellerDeskDepositRoute: typeof TellerDeskDepositRoute;
   TellerDeskHandoverRoute: typeof TellerDeskHandoverRoute;
   TellerDeskMineRoute: typeof TellerDeskMineRoute;
@@ -1467,6 +1623,27 @@ declare module "@tanstack/react-router" {
       path: "/access/users";
       fullPath: "/access/users";
       preLoaderRoute: typeof AccessUsersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/accounting/budget": {
+      id: "/accounting/budget";
+      path: "/accounting/budget";
+      fullPath: "/accounting/budget";
+      preLoaderRoute: typeof AccountingBudgetRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/accounting/journal": {
+      id: "/accounting/journal";
+      path: "/accounting/journal";
+      fullPath: "/accounting/journal";
+      preLoaderRoute: typeof AccountingJournalRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/accounting/statements": {
+      id: "/accounting/statements";
+      path: "/accounting/statements";
+      fullPath: "/accounting/statements";
+      preLoaderRoute: typeof AccountingStatementsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/administration/books": {
@@ -1572,6 +1749,34 @@ declare module "@tanstack/react-router" {
       path: "/billing/relief";
       fullPath: "/billing/relief";
       preLoaderRoute: typeof BillingReliefRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/dormitories": {
+      id: "/boarding/dormitories";
+      path: "/boarding/dormitories";
+      fullPath: "/boarding/dormitories";
+      preLoaderRoute: typeof BoardingDormitoriesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/health": {
+      id: "/boarding/health";
+      path: "/boarding/health";
+      fullPath: "/boarding/health";
+      preLoaderRoute: typeof BoardingHealthRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/health-keepers": {
+      id: "/boarding/health-keepers";
+      path: "/boarding/health-keepers";
+      fullPath: "/boarding/health-keepers";
+      preLoaderRoute: typeof BoardingHealthKeepersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/boarding/leave": {
+      id: "/boarding/leave";
+      path: "/boarding/leave";
+      fullPath: "/boarding/leave";
+      preLoaderRoute: typeof BoardingLeaveRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/bookkeeping/ledger": {
@@ -1924,6 +2129,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof PeopleDataStudentsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/preschool/daily-notes": {
+      id: "/preschool/daily-notes";
+      path: "/preschool/daily-notes";
+      fullPath: "/preschool/daily-notes";
+      preLoaderRoute: typeof PreschoolDailyNotesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/preschool/development": {
+      id: "/preschool/development";
+      path: "/preschool/development";
+      fullPath: "/preschool/development";
+      preLoaderRoute: typeof PreschoolDevelopmentRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/preschool/pickup": {
+      id: "/preschool/pickup";
+      path: "/preschool/pickup";
+      fullPath: "/preschool/pickup";
+      preLoaderRoute: typeof PreschoolPickupRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/relationship/export": {
       id: "/relationship/export";
       path: "/relationship/export";
@@ -2078,6 +2304,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof SubscriptionInvoicesRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/tahfizh/circles": {
+      id: "/tahfizh/circles";
+      path: "/tahfizh/circles";
+      fullPath: "/tahfizh/circles";
+      preLoaderRoute: typeof TahfizhCirclesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/tahfizh/memorisation": {
+      id: "/tahfizh/memorisation";
+      path: "/tahfizh/memorisation";
+      fullPath: "/tahfizh/memorisation";
+      preLoaderRoute: typeof TahfizhMemorisationRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/teller-desk/deposit": {
       id: "/teller-desk/deposit";
       path: "/teller-desk/deposit";
@@ -2116,6 +2356,9 @@ const rootRouteChildren: RootRouteChildren = {
   AccessAuditRoute: AccessAuditRoute,
   AccessSupportRoute: AccessSupportRoute,
   AccessUsersRoute: AccessUsersRoute,
+  AccountingBudgetRoute: AccountingBudgetRoute,
+  AccountingJournalRoute: AccountingJournalRoute,
+  AccountingStatementsRoute: AccountingStatementsRoute,
   AdministrationBooksRoute: AdministrationBooksRoute,
   AdministrationGraduationRoute: AdministrationGraduationRoute,
   AdministrationLettersRoute: AdministrationLettersRoute,
@@ -2131,6 +2374,10 @@ const rootRouteChildren: RootRouteChildren = {
   BillingPaymentsRoute: BillingPaymentsRoute,
   BillingReceivablesRoute: BillingReceivablesRoute,
   BillingReliefRoute: BillingReliefRoute,
+  BoardingDormitoriesRoute: BoardingDormitoriesRoute,
+  BoardingHealthRoute: BoardingHealthRoute,
+  BoardingHealthKeepersRoute: BoardingHealthKeepersRoute,
+  BoardingLeaveRoute: BoardingLeaveRoute,
   BookkeepingLedgerRoute: BookkeepingLedgerRoute,
   BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
   BookkeepingReportsRoute: BookkeepingReportsRoute,
@@ -2181,6 +2428,9 @@ const rootRouteChildren: RootRouteChildren = {
   PeopleDataPromotionRoute: PeopleDataPromotionRoute,
   PeopleDataStaffRoute: PeopleDataStaffRoute,
   PeopleDataStudentsRoute: PeopleDataStudentsRoute,
+  PreschoolDailyNotesRoute: PreschoolDailyNotesRoute,
+  PreschoolDevelopmentRoute: PreschoolDevelopmentRoute,
+  PreschoolPickupRoute: PreschoolPickupRoute,
   RelationshipExportRoute: RelationshipExportRoute,
   SavingsAccountsRoute: SavingsAccountsRoute,
   SavingsClosingRoute: SavingsClosingRoute,
@@ -2203,6 +2453,8 @@ const rootRouteChildren: RootRouteChildren = {
   StudentSavingsCardRoute: StudentSavingsCardRoute,
   StudentSavingsHistoryRoute: StudentSavingsHistoryRoute,
   SubscriptionInvoicesRoute: SubscriptionInvoicesRoute,
+  TahfizhCirclesRoute: TahfizhCirclesRoute,
+  TahfizhMemorisationRoute: TahfizhMemorisationRoute,
   TellerDeskDepositRoute: TellerDeskDepositRoute,
   TellerDeskHandoverRoute: TellerDeskHandoverRoute,
   TellerDeskMineRoute: TellerDeskMineRoute,

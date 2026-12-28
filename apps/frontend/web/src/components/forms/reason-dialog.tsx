@@ -4,10 +4,10 @@ import { Input } from "@cendekia/ui/components/input";
 
 import { formText } from "~/lib/form-text";
 
-import { FormSheet } from "./form-sheet";
+import { FormDialog } from "./form-sheet";
 
 /** Sends work back with a reason the other person will read. */
-export function ReasonSheet<T>({
+export function ReasonDialog<T>({
   title,
   about,
   action,
@@ -20,16 +20,17 @@ export function ReasonSheet<T>({
   about: string;
   action: string;
   example?: string;
-  send: (reason: string) => Promise<T>;
+  /** `key` names this one command, for a write the server must not repeat. */
+  send: (reason: string, key: string) => Promise<T>;
   onDone: (result: T) => void;
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={title}
       description={about}
       submit={action}
-      send={(_, form) => send(formText(form, "reason"))}
+      send={(key, form) => send(formText(form, "reason"), key)}
       onSaved={onDone}
       onClose={onClose}
     >
@@ -46,6 +47,6 @@ export function ReasonSheet<T>({
           />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

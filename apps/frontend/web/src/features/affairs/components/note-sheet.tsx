@@ -11,7 +11,7 @@ import { Segmented } from "@cendekia/ui/components/segmented";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { affairsApi } from "../hooks/affairs-api";
@@ -36,7 +36,7 @@ export function NoteSheet({
   const [today] = useState(() => formatIsoDate(new Date()));
   const [field, setField] = useState(note?.field ?? CounsellingFormField.personal);
   return (
-    <FormSheet
+    <FormDialog
       title={note ? m.aff_bk_edit() : m.aff_bk_add()}
       submit={m.aff_bk_save()}
       send={(key, form) => {
@@ -103,6 +103,6 @@ export function NoteSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

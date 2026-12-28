@@ -7,7 +7,7 @@ import { useState } from "react";
 
 import { firstPlace, type Lesson } from "~/api/lessons";
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { PlaceFields } from "~/components/forms/place-fields";
 import { formText } from "~/lib/form-text";
 
@@ -55,7 +55,7 @@ export function PlanSheet({ unit, lessons, plan, copy, lesson, onSaved, onClose 
   }
 
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={editing ? m.lrn_plan_edit() : copy ? m.lrn_plan_copy() : m.lrn_plan_add()}
       submit={m.lrn_plan_save()}
@@ -114,6 +114,6 @@ export function PlanSheet({ unit, lessons, plan, copy, lesson, onSaved, onClose 
           </>
         );
       }}
-    </FormSheet>
+    </FormDialog>
   );
 }

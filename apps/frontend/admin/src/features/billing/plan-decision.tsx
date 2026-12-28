@@ -14,6 +14,7 @@ export function planDecision(data: FormData, plan?: Plan) {
     name: field(data, "name"),
     term: field(data, "term"),
     active: data.has("active"),
+    published: data.has("published"),
     ratePerStudentMonth: integer(data, "ratePerStudentMonth"),
     onboardingFee: integer(data, "onboardingFee"),
     unitFloorMonth: integer(data, "unitFloorMonth"),
@@ -27,6 +28,7 @@ export function planDecision(data: FormData, plan?: Plan) {
         {code} · {revision.name} · {termNames[revision.term]()} ·{" "}
         {formatRupiah(revision.ratePerStudentMonth)} ·{" "}
         {revision.active ? m.prepaid_active() : m.prepaid_inactive()}
+        {revision.published && ` · ${m.console_plan_public()}`}
       </p>
     ),
     submit: async (key: string) => {

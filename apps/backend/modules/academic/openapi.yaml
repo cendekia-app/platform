@@ -367,6 +367,11 @@ components:
           minLength: 2
           pattern: ^[^\x00-\x1f]*$
           type: string
+        nameArabic:
+          description: The name in Arabic script, printed under the name on a report card.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         position:
           description: Place in reports.
           format: int32
@@ -509,6 +514,11 @@ components:
           minLength: 2
           pattern: ^[^\x00-\x1f]*$
           type: string
+        nameArabic:
+          description: The name in Arabic script, printed under the name on a report card.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
         position:
           description: Place in reports.
           format: int32
@@ -553,6 +563,11 @@ components:
         name:
           maxLength: 100
           minLength: 2
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        nameArabic:
+          description: The name in Arabic script, printed under the name on a report card.
+          maxLength: 100
           pattern: ^[^\x00-\x1f]*$
           type: string
         position:

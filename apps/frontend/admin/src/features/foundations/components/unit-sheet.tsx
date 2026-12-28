@@ -11,7 +11,7 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
 import { DetailSheet, Section } from "~/components/detail-sheet";
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { matchOptions, writeOptions } from "~/lib/console-api";
 import { levels } from "~/lib/levels";
 
@@ -76,7 +76,7 @@ export function UnitSheet({
       </Section>
       {step === "edit" && <UnitForm institution={unit.institutionId} unit={unit} onClose={close} />}
       {step === "move" && (
-        <FormSheet
+        <FormDialog
           title={m.console_unit_move()}
           description={m.console_unit_move_hint()}
           onClose={close}
@@ -98,7 +98,7 @@ export function UnitSheet({
               />
             </Field>
           )}
-        </FormSheet>
+        </FormDialog>
       )}
       {step === "grant" && <GrantForm unit={unit} onClose={close} />}
     </DetailSheet>
@@ -108,7 +108,7 @@ export function UnitSheet({
 /** Lets the team set up a school that has no staff yet; the server refuses once it has an operator or principal. */
 function GrantForm({ unit, onClose }: { unit: UnitSummary; onClose: () => void }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_grant_give()}
       description={m.console_grant_note()}
       onClose={onClose}
@@ -142,6 +142,6 @@ function GrantForm({ unit, onClose }: { unit: UnitSummary; onClose: () => void }
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

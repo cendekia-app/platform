@@ -140,6 +140,9 @@ components:
             - ma
             - smk
             - pesantren
+            - mdt_ula
+            - mdt_wustha
+            - mdt_ulya
           type: string
         name:
           maxLength: 200
@@ -792,6 +795,9 @@ components:
             - ma
             - smk
             - pesantren
+            - mdt_ula
+            - mdt_wustha
+            - mdt_ulya
           type: string
         label:
           description: Short name schools use, e.g. MTs.
@@ -909,6 +915,9 @@ components:
             - ma
             - smk
             - pesantren
+            - mdt_ula
+            - mdt_wustha
+            - mdt_ulya
           type: string
         name:
           maxLength: 200

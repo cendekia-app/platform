@@ -22,6 +22,7 @@ import { useChainBreaks } from "~/lib/use-chain-breaks";
 import { useIncidents } from "~/lib/use-incidents";
 import { usePlans } from "~/lib/use-plans";
 import { useRuns } from "~/lib/use-runs";
+import { useSignUps } from "~/lib/use-sign-ups";
 import { useTickets } from "~/lib/use-tickets";
 import { usePendingTopUps } from "~/lib/use-top-ups";
 
@@ -33,7 +34,20 @@ import { worklist } from "./model/worklist";
 const whole = (value: number) => (Number.isInteger(value) ? formatNumber(value) : "");
 
 /** A figure, or a dash while it is not known. */
-const count = (value: number, known: boolean) => (known ? formatNumber(value) : "–");
+const count = (value: number | undefined) => (value === undefined ? "–" : formatNumber(value));
+
+type Known = Record<"foundations" | "units" | "quota" | "tickets", number | undefined>;
+const figures = ({ foundations, units, quota, tickets }: Known) => [
+  { icon: <BuildingLibraryIcon />, label: m.console_foundations(), value: count(foundations) },
+  { icon: <AcademicCapIcon />, label: m.console_unit(), value: count(units) },
+  { label: m.console_quota(), value: count(quota) },
+  {
+    label: m.console_tickets_open(),
+    icon: <LifebuoyIcon />,
+    value: count(tickets),
+    warn: !!tickets,
+  },
+];
 
 /** The state of the business this morning: what needs someone, then how the customers are growing. */
 export function OverviewPage() {
@@ -45,6 +59,7 @@ export function OverviewPage() {
   const incidents = useIncidents();
   const runs = useRuns();
   const topUps = usePendingTopUps();
+  const signUps = useSignUps("submitted");
   const tickets = useTickets({ status: "open" });
   const running = (agreements.data ?? []).filter((item) =>
     ["active", "ending"].includes(agreementState(item, today)),
@@ -55,21 +70,23 @@ export function OverviewPage() {
       incidents: incidents.items,
       runs: runs.items,
       topUps: topUps.items,
+      signUps: signUps.items,
       tickets: tickets.items,
       agreements: agreements.data ?? [],
     },
     today,
   );
-  const lists = [breaks, incidents, runs, topUps, tickets];
+  const lists = [breaks, incidents, runs, topUps, signUps, tickets];
   const missing = [
-    query.error && m.console_foundations(),
-    agreements.error && m.console_agreements(),
-    tickets.error && m.console_support(),
-    topUps.error && m.prepaid_credits(),
-    runs.error && m.console_nav_runs(),
-    incidents.error && m.console_incidents(),
-    breaks.error && m.console_audit(),
-  ].filter(Boolean);
+    { list: query, name: m.console_foundations() },
+    { list: agreements, name: m.console_agreements() },
+    { list: tickets, name: m.console_support() },
+    { list: signUps, name: m.console_signups() },
+    { list: topUps, name: m.prepaid_credits() },
+    { list: runs, name: m.console_nav_runs() },
+    { list: incidents, name: m.console_incidents() },
+    { list: breaks, name: m.console_audit() },
+  ].flatMap(({ list, name }) => (list.error ? name : []));
   return (
     <Page>
       <PageHeader title={m.console_overview()} meta={[formatDate(new Date(today))]} />
@@ -81,31 +98,12 @@ export function OverviewPage() {
       <Block>
         <FigureStrip
           className="@4xl:grid-cols-4"
-          items={[
-            {
-              icon: <BuildingLibraryIcon />,
-              label: m.console_foundations(),
-              value: count(foundations.length, !!query.data),
-            },
-            {
-              icon: <AcademicCapIcon />,
-              label: m.console_unit(),
-              value: count(units.length, !!query.data),
-            },
-            {
-              label: m.console_quota(),
-              value: count(
-                running.reduce((sum, item) => sum + item.studentQuota, 0),
-                !!agreements.data,
-              ),
-            },
-            {
-              label: m.console_tickets_open(),
-              icon: <LifebuoyIcon />,
-              value: count(tickets.items.length, !tickets.loading && !tickets.error),
-              warn: tickets.items.length > 0,
-            },
-          ]}
+          items={figures({
+            foundations: query.data && foundations.length,
+            units: query.data && units.length,
+            quota: agreements.data && running.reduce((sum, item) => sum + item.studentQuota, 0),
+            tickets: tickets.loading || tickets.error ? undefined : tickets.items.length,
+          })}
         />
       </Block>
       <Block className="grid gap-3 @4xl:grid-cols-3">

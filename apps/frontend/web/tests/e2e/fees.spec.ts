@@ -7,6 +7,8 @@ for (const width of [360, 1280]) {
     "the treasurer bills a month and takes a family's money to the bank at " + width,
     async ({ page }) => {
       test.setTimeout(90_000);
+      // The demo counts days late from today.
+      await page.clock.setFixedTime(new Date("2026-12-24T09:00:00+07:00"));
       const unit = await open(page, width, "invoices");
       const main = page.getByRole("main");
       const sheet = page.getByRole("dialog");
@@ -114,16 +116,69 @@ for (const width of [360, 1280]) {
     await expect(main.getByText("Tidak ada koreksi yang menunggu keputusan")).toBeVisible();
   });
 
+  test(
+    "money on the wrong bill is recorded again on the right one at " + width,
+    async ({ page }) => {
+      test.setTimeout(90_000);
+      await open(page, width, "payments");
+      const main = page.getByRole("main");
+      const sheet = page.getByRole("dialog");
+      await page.getByRole("tab", { name: "Kuitansi" }).click();
+      await main.getByRole("button", { name: /Nadia/ }).click();
+      await sheet.getByRole("button", { name: "Ajukan pembatalan" }).click();
+      await choose(page, "Alasan", "Salah memilih tagihan");
+      await sheet.getByRole("textbox", { name: "Nomor berkas bukti" }).fill("021/KOR/2026");
+      await expect(sheet.getByText(/uangnya tetap di sekolah/)).toBeVisible();
+      await shoot(page, "ajukan-pindah-" + width);
+      await sheet.getByRole("button", { name: "Ajukan", exact: true }).click();
+      await expect(sheet).toHaveCount(0);
+
+      await page.getByRole("tab", { name: "Koreksi" }).click();
+      await main.getByRole("button", { name: /Nadia/ }).click();
+      await sheet.getByRole("button", { name: "Setujui" }).click();
+      await expect(sheet).toHaveCount(0);
+
+      // The money is still at school; only the bill it belongs to is missing.
+      await main.getByRole("tab", { name: "Perlu dicatat ulang" }).click();
+      await main.getByRole("button", { name: /Nadia/ }).click();
+      await shoot(page, "perlu-catat-ulang-" + width);
+      await sheet.getByRole("button", { name: "Catat ulang" }).click();
+      await expect(main.getByText("Masih Rp 350.000 belum masuk tagihan.")).toBeVisible();
+      await expect(main.getByRole("button", { name: "Catat ulang" })).toBeDisabled();
+      await main.getByRole("checkbox", { name: /Uang pangkal, cicilan 3/ }).click();
+      await expect(main.getByText("Jumlahnya sudah pas.")).toBeVisible();
+      await shoot(page, "catat-ulang-" + width);
+      await fits(page, width);
+      await main.getByRole("button", { name: "Catat ulang" }).click();
+      await expect(main.getByRole("heading", { name: "Pembayaran tersimpan" })).toBeVisible();
+      await shoot(page, "tercatat-ulang-" + width);
+      await main.getByRole("button", { name: "Pembayaran baru" }).click();
+      await page.getByRole("tab", { name: "Koreksi" }).click();
+      await main.getByRole("tab", { name: "Perlu dicatat ulang" }).click();
+      await expect(main.getByText("Tidak ada pembayaran yang perlu dicatat ulang")).toBeVisible();
+    },
+  );
+
   test("proposals start from the record they change at " + width, async ({ page }) => {
     test.setTimeout(90_000);
     const unit = await open(page, width, "fees");
     const main = page.getByRole("main");
     const sheet = page.getByRole("dialog");
     await main.getByRole("button", { name: "Tambah biaya" }).click();
-    await sheet.getByRole("button", { name: "Ajukan biaya" }).click();
+    await shoot(page, "tambah-biaya-1-" + width);
+    await sheet.getByRole("button", { name: "Lanjut" }).click();
+    await sheet.getByRole("button", { name: "Lanjut" }).click();
     await expect(sheet.getByText("Wajib diisi.").first()).toBeVisible();
-    await shoot(page, "tambah-biaya-" + width);
+    await sheet.getByRole("textbox", { name: "Jumlah per bulan" }).fill("350000");
+    await shoot(page, "tambah-biaya-2-" + width);
+    await sheet.getByRole("button", { name: "Lanjut" }).click();
+    await shoot(page, "tambah-biaya-3-" + width);
+    await sheet.getByRole("button", { name: "Lanjut" }).click();
+    await shoot(page, "tambah-biaya-4-" + width);
+    await sheet.getByRole("button", { name: "Kembali" }).click();
     await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Buang isian" }).click();
+    await expect(sheet).toHaveCount(0);
 
     await go(page, "invoices", unit);
     await main.getByRole("button", { name: /Citra Wijaya.*November/ }).click();
@@ -139,7 +194,7 @@ for (const width of [360, 1280]) {
     await main.getByRole("button", { name: "Ajukan keringanan" }).click();
     await pick(page, "Citra", "Citra Wijaya");
     await shoot(page, "ajukan-keringanan-" + width);
-    await page.keyboard.press("Escape");
+    await sheet.getByRole("button", { name: "Batal" }).click();
 
     await go(page, "contributions", unit);
     await main.getByRole("button", { name: "Catat sumbangan" }).click();

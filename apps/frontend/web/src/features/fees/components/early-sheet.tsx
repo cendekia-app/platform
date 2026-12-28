@@ -13,7 +13,7 @@ import { errorMessage, FormError } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { PersonPicker, type Found } from "~/components/directory/person-picker";
 import { CheckList } from "~/components/forms/check-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 
 import { activePlans, findStudents, issueEarly } from "../hooks/fees-api";
 import { amountOf, periodsOf, periodText } from "../model/periods";
@@ -51,7 +51,7 @@ export function EarlySheet({
   const plans = (query.data ?? []).filter((plan) => splits(plan) && later(plan, today).length);
   const plan = plans.find(({ id }) => id === planId) ?? plans[0];
   return (
-    <FormSheet
+    <FormDialog
       title={m.fee_early_issue()}
       description={m.fee_early_who()}
       submit={m.fee_early_submit()}
@@ -141,6 +141,6 @@ export function EarlySheet({
           }
         </ListState>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

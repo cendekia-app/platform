@@ -7,7 +7,7 @@ import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState, type ReactNode } from "react";
 
 import { Check } from "~/components/forms/check";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import type { AssignmentDays } from "../model/assignment-days";
@@ -38,7 +38,7 @@ export function AssignmentForm<T>({
   const [dueOn, setDue] = useState(text.dueOn);
   const [scored, score] = useState(text.scored ?? true);
   return (
-    <FormSheet
+    <FormDialog
       title={title}
       submit={submit}
       send={(key, form) =>
@@ -110,6 +110,6 @@ export function AssignmentForm<T>({
           />
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

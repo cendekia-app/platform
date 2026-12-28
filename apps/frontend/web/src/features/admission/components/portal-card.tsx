@@ -13,7 +13,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { errorMessage } from "~/api/errors";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { applyLink } from "~/lib/admission-paths";
 
 import { onlineApi, onlineKeys } from "../hooks/online-api";
@@ -95,7 +95,7 @@ function PortalSheet({
   const [published, publish] = useState(portal.published);
   const [address, setAddress] = useState(portal.address);
   return (
-    <FormSheet
+    <FormDialog
       title={m.online_page()}
       description={m.online_page_about()}
       submit={m.adm_save()}
@@ -141,6 +141,6 @@ function PortalSheet({
           </label>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
