@@ -195,7 +195,7 @@ func (s *Service) Assignment(ctx context.Context, id value.ID) (AssignmentSheet,
 	for i, p := range pupils {
 		seen[i] = p.ID
 	}
-	return sheet, s.School.Seen(ctx, "getAssignment", seen)
+	return sheet, s.School.Seen(ctx, "getAssignment", "people.student", seen)
 }
 
 // write runs one change on the caller's own assignment at the version they read.
@@ -307,7 +307,7 @@ func (s *Service) Send(ctx context.Context, id value.ID, version int32, kind str
 		if open > 0 || len(m.Scores) == 0 {
 			return Change{}, &d.IncompleteError{Pupils: open}
 		}
-		if err := s.School.Seen(ctx, "getAssignment", seen); err != nil {
+		if err := s.School.Seen(ctx, "getAssignment", "people.student", seen); err != nil {
 			return Change{}, err
 		}
 		var err error
