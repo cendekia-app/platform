@@ -36,6 +36,10 @@ func (r Relation) String() string {
 var relations = map[string]Relation{
 	"procurement.request.read":            RelationCustody,
 	"procurement.repair.read":             RelationCustody,
+	"transport.shuttle.read":              RelationCustody,
+	"transport.trip.start":                RelationCustody,
+	"transport.trip.mark":                 RelationCustody,
+	"transport.trip.finish":               RelationCustody,
 	"roster.class_group.read":             RelationClass,
 	"roster.enrolment.read":               RelationClass,
 	"people.student.read":                 RelationClass,

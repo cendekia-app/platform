@@ -41,6 +41,7 @@ import {
   withdrawChildCollector,
 } from "@cendekia/api-client/preschool";
 import { getChildTahfizh } from "@cendekia/api-client/tahfizh";
+import { childRides } from "@cendekia/api-client/transport";
 import { getChildVocational, writeJournalEntry } from "@cendekia/api-client/vocational";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -49,6 +50,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { ChildPage } from "./child-page";
 
+vi.mock("@cendekia/api-client/transport", () => ({ childRides: vi.fn<typeof childRides>() }));
 vi.mock("@cendekia/api-client/admission", () => ({
   answerChildOnward: vi.fn<typeof answerChildOnward>(),
   getChildOnward: vi.fn<typeof getChildOnward>(),
@@ -194,6 +196,9 @@ beforeEach(() => {
   );
   vi.mocked(getChildPocketMoney).mockRejectedValue(
     new ApiError(403, "Uang saku belum dibuka untuk sekolah ini"),
+  );
+  vi.mocked(childRides).mockRejectedValue(
+    new ApiError(403, "Antar jemput belum dibuka untuk sekolah ini"),
   );
   vi.mocked(getChildCoop).mockRejectedValue(
     new ApiError(403, "Koperasi belum dibuka untuk sekolah ini"),
@@ -430,6 +435,7 @@ it("shows a student their own record without money, messages or leave", async ()
   expect(listTeacherMessages).not.toHaveBeenCalled();
   expect(listChildLeaveNotices).not.toHaveBeenCalled();
   expect(getChildPickup).not.toHaveBeenCalled();
+  expect(childRides).not.toHaveBeenCalled();
   expect(getChildOnward).not.toHaveBeenCalled();
 });
 

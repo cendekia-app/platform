@@ -104,6 +104,8 @@ export type Role =
   | "ktn_principal"
   | "ktn_guardian"
   | "ktn_second_guardian"
+  | "ride_ktn_guardian"
+  | "ride_ktn_second_guardian"
   | "kop_operator"
   | "kop_officer"
   | "kop_supervisor"

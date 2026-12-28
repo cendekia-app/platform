@@ -807,6 +807,14 @@ These grants activate only with the requesting release and its feature and scope
 | `procurement.repair.assign` | Release v1.0.0, for 0082 | Y | — | — | — | — | — | — | — | |
 | `procurement.repair.order` | Release v1.0.0, for 0082 | Y | — | — | — | — | — | — | — | |
 | `procurement.repair.close` | Release v1.0.0, for 0082 | Y | — | — | — | — | — | — | — | |
+| `transport.shuttle.read` | Release v1.0.0, for 0083 | Y | — | — | own | own | Y | — | — | Only the current attendant handles this route |
+| `transport.rider.read` | Release v1.0.0, for 0083 | — | Y | — | — | — | — | — | — | |
+| `transport.ride.read` | Release v1.0.0, for 0083 | — | — | — | — | — | — | — | — | A guardian reads only their own child’s journeys |
+| `transport.shuttle.create` | Release v1.0.0, for 0083 | Y | — | — | — | — | — | — | — | |
+| `transport.shuttle.update` | Release v1.0.0, for 0083 | Y | — | — | — | — | — | — | — | |
+| `transport.trip.start` | Release v1.0.0, for 0083 | own | — | — | own | own | — | — | — | Only the current attendant handles this route |
+| `transport.trip.mark` | Release v1.0.0, for 0083 | own | — | — | own | own | — | — | — | Only the current attendant handles this route |
+| `transport.trip.finish` | Release v1.0.0, for 0083 | own | — | — | own | own | — | — | — | Only the current attendant handles this route |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |

@@ -79,3 +79,4 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0080   | [Purchasing for a school](0080-purchasing.md)                                                  | v1.0.0         | EP-70                      | Adopted  |
 | 0081   | [Room inventory and consumables](0081-school-goods.md)                                         | v1.0.0         | EP-70                      | Adopted  |
 | 0082   | [Repairs and planned maintenance](0082-school-repairs.md)                                      | v1.0.0         | EP-70                      | Adopted  |
+| 0083   | [School transport](0083-school-transport.md)                                                   | v1.0.0         | EP-70                      | Adopted  |

@@ -28,6 +28,7 @@ type ModuleKey =
   | "procurement"
   | "quality"
   | "tahfizh"
+  | "transport"
   | "vocational";
 
 /** A module's state for the unit on the school day (spec 0006 FR-008). */

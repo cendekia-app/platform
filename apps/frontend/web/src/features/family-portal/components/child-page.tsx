@@ -20,6 +20,7 @@ import { ChildOnward } from "./child-onward";
 import { ChildPickup } from "./child-pickup";
 import { ChildPocketMoney } from "./child-pocket-money";
 import { ChildReportCards } from "./child-report-cards";
+import { ChildRides } from "./child-rides";
 import { ChildSavings } from "./child-savings";
 import { ChildTasks } from "./child-tasks";
 import { ChildVocational } from "./child-vocational";
@@ -60,6 +61,7 @@ export function ChildPage({
       {!child.self && (
         <>
           <ChildPickup child={child.id} />
+          <ChildRides child={child.id} />
           <ChildDiary child={child.id} />
           <ChildOnward child={child.id} name={child.fullName} />
           <ChildLeave child={child.id} />

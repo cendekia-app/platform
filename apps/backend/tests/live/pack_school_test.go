@@ -65,9 +65,13 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 	ownerExec(t, d, b)
 	d.ClearSavings(t, unit)
 	entitle(t, d, foundation, []value.ID{unit})
+	ride := consent
+	fees := consent
 	// Seed all activations before roster calls populate the school calendar cache.
 	if p.module == "canteen" {
 		seedOperations(t, d, unit)
+		ride.purpose = seedTransport(t, d, unit, foundation)
+		fees.purpose = seedShuttleFees(t, d, unit, foundation, start, end)
 	}
 	b = &pgx.Batch{}
 	if p.module != "" {
@@ -107,14 +111,26 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 			made.create(made.operator, unit, "/roster/enrolments", fmt.Sprintf(`{"studentId":%q,"semesterId":%q,"classGroupId":%q,"effectiveFrom":%q}`, child, semester, class, start))
 			guardian, authority := made.verifiedGuardian(made.operator, unit, child, names[1], fmt.Sprintf("%s1%05d", p.phone, number), start)
 			out.students[c.name] = append(out.students[c.name], seededStudent{Name: names[0], Guardian: names[1], ID: child, guardian: guardian})
+			if p.module == "canteen" && n == 1 {
+				fees.give(t, d, unit, child, guardian, authority)
+				consent.give(t, d, unit, child, guardian, authority)
+				ride.give(t, d, unit, child, guardian, authority)
+				made.post(made.operator, unit, "/auth/guardian-invitations", fmt.Sprintf(`{"guardianId":%q,"email":%q}`, guardian, "ride_"+c.portal+"@example.test"))
+			}
 			if n > 0 {
 				continue
 			}
 			// The father is known to the school, but nobody checked his papers.
 			made.post(made.operator, unit, "/people/guardians", fmt.Sprintf(`{"fullName":"Doni %s","phone":"%s0%05d","link":{"studentId":%q,"relationship":"father","isPrimary":false}}`, names[0], p.phone, number, child))
 			consent.give(t, d, unit, child, guardian, authority)
+			if p.module == "canteen" {
+				ride.give(t, d, unit, child, guardian, authority)
+			}
 			made.post(made.operator, unit, "/auth/guardian-invitations", fmt.Sprintf(`{"guardianId":%q,"email":%q}`, guardian, c.portal+"@example.test"))
 		}
+	}
+	if p.module == "canteen" {
+		made.publishFare(out, today, end)
 	}
 	return made
 }
@@ -129,7 +145,7 @@ func (c portalConsent) give(t *testing.T, d *testpg.Database, unit, child value.
 	t.Helper()
 	b := &pgx.Batch{}
 	b.Queue(`INSERT INTO privacy.consent_decision(id,unit_id,student_id,guardian_id,authority_id,purpose_id,notice_id,controller_ref,processor_ref,decision,evidence,decided_on,recorded_by,submission_key)
- VALUES($1,$2,$3,$4,$5,$6,$7,$1,$1,'given','witnessed_in_person',$8,'seed',$9)`, value.NewID(), unit, child, guardian, authority, c.purpose, c.notice, c.on, guardian)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$1,$1,'given','witnessed_in_person',$8,'seed',$9)`, value.NewID(), unit, child, guardian, authority, c.purpose, c.notice, c.on, guardian+c.purpose.String())
 	ownerExec(t, d, b)
 }
 

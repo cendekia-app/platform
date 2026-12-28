@@ -167,6 +167,8 @@ import { Route as TahfizhMemorisationRouteImport } from "./routes/tahfizh/memori
 import { Route as TellerDeskDepositRouteImport } from "./routes/teller-desk/deposit";
 import { Route as TellerDeskHandoverRouteImport } from "./routes/teller-desk/handover";
 import { Route as TellerDeskMineRouteImport } from "./routes/teller-desk/mine";
+import { Route as TransportRidersRouteImport } from "./routes/transport/riders";
+import { Route as TransportRoutesRouteImport } from "./routes/transport/routes";
 import { Route as VocationalPartnersRouteImport } from "./routes/vocational/partners";
 import { Route as VocationalPlacementsRouteImport } from "./routes/vocational/placements";
 import { Route as VocationalTestsRouteImport } from "./routes/vocational/tests";
@@ -974,6 +976,16 @@ const TellerDeskMineRoute = TellerDeskMineRouteImport.update({
   path: "/teller-desk/mine",
   getParentRoute: () => rootRouteImport,
 } as any);
+const TransportRidersRoute = TransportRidersRouteImport.update({
+  id: "/transport/riders",
+  path: "/transport/riders",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const TransportRoutesRoute = TransportRoutesRouteImport.update({
+  id: "/transport/routes",
+  path: "/transport/routes",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const VocationalPartnersRoute = VocationalPartnersRouteImport.update({
   id: "/vocational/partners",
   path: "/vocational/partners",
@@ -1155,6 +1167,8 @@ export interface FileRoutesByFullPath {
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
+  "/transport/riders": typeof TransportRidersRoute;
+  "/transport/routes": typeof TransportRoutesRoute;
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
@@ -1319,6 +1333,8 @@ export interface FileRoutesByTo {
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
+  "/transport/riders": typeof TransportRidersRoute;
+  "/transport/routes": typeof TransportRoutesRoute;
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
@@ -1484,6 +1500,8 @@ export interface FileRoutesById {
   "/teller-desk/deposit": typeof TellerDeskDepositRoute;
   "/teller-desk/handover": typeof TellerDeskHandoverRoute;
   "/teller-desk/mine": typeof TellerDeskMineRoute;
+  "/transport/riders": typeof TransportRidersRoute;
+  "/transport/routes": typeof TransportRoutesRoute;
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
@@ -1650,6 +1668,8 @@ export interface FileRouteTypes {
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine"
+    | "/transport/riders"
+    | "/transport/routes"
     | "/vocational/partners"
     | "/vocational/placements"
     | "/vocational/tests"
@@ -1814,6 +1834,8 @@ export interface FileRouteTypes {
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine"
+    | "/transport/riders"
+    | "/transport/routes"
     | "/vocational/partners"
     | "/vocational/placements"
     | "/vocational/tests"
@@ -1978,6 +2000,8 @@ export interface FileRouteTypes {
     | "/teller-desk/deposit"
     | "/teller-desk/handover"
     | "/teller-desk/mine"
+    | "/transport/riders"
+    | "/transport/routes"
     | "/vocational/partners"
     | "/vocational/placements"
     | "/vocational/tests"
@@ -2143,6 +2167,8 @@ export interface RootRouteChildren {
   TellerDeskDepositRoute: typeof TellerDeskDepositRoute;
   TellerDeskHandoverRoute: typeof TellerDeskHandoverRoute;
   TellerDeskMineRoute: typeof TellerDeskMineRoute;
+  TransportRidersRoute: typeof TransportRidersRoute;
+  TransportRoutesRoute: typeof TransportRoutesRoute;
   VocationalPartnersRoute: typeof VocationalPartnersRoute;
   VocationalPlacementsRoute: typeof VocationalPlacementsRoute;
   VocationalTestsRoute: typeof VocationalTestsRoute;
@@ -3257,6 +3283,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof TellerDeskMineRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/transport/riders": {
+      id: "/transport/riders";
+      path: "/transport/riders";
+      fullPath: "/transport/riders";
+      preLoaderRoute: typeof TransportRidersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/transport/routes": {
+      id: "/transport/routes";
+      path: "/transport/routes";
+      fullPath: "/transport/routes";
+      preLoaderRoute: typeof TransportRoutesRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/vocational/partners": {
       id: "/vocational/partners";
       path: "/vocational/partners";
@@ -3447,6 +3487,8 @@ const rootRouteChildren: RootRouteChildren = {
   TellerDeskDepositRoute: TellerDeskDepositRoute,
   TellerDeskHandoverRoute: TellerDeskHandoverRoute,
   TellerDeskMineRoute: TellerDeskMineRoute,
+  TransportRidersRoute: TransportRidersRoute,
+  TransportRoutesRoute: TransportRoutesRoute,
   VocationalPartnersRoute: VocationalPartnersRoute,
   VocationalPlacementsRoute: VocationalPlacementsRoute,
   VocationalTestsRoute: VocationalTestsRoute,
