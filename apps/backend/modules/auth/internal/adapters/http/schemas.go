@@ -16,7 +16,7 @@ type MFAState struct {
 // Account is a Cendekia account. It never carries the Clerk user ID.
 type Account struct {
 	ID            value.ID   `json:"id" format:"uuid" maxLength:"36"`
-	Kind          string     `json:"kind" enum:"staff,board,console,guardian" doc:"staff links to a people staff record; board is a foundation board member; console is Cendekia staff; guardian is a parent or guardian without staff access."`
+	Kind          string     `json:"kind" enum:"staff,board,console,guardian,student" doc:"staff links to a people staff record; board is a foundation board member; console is Cendekia staff; guardian is a parent or guardian without staff access; student is a student who signs in as themself."`
 	StaffID       *value.ID  `json:"staffId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Present when kind is staff."`
 	FoundationID  *value.ID  `json:"foundationId,omitempty" format:"uuid" maxLength:"36" nullable:"false" doc:"Absent when kind is console."`
 	Status        string     `json:"status" enum:"active,deactivated"`

@@ -160,7 +160,7 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 		for _, flag := range []string{"teller_deposit", "cash_custody", "day_close", "withdrawal", "deduction", "payout"} {
 			calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ($1,$2,true)", "finance."+flag, unit)
 		}
-		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('access.family_portal',$1,true)", unit)
+		calendar.Queue("INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('administration.office',$1,true),('affairs.student_life',$1,true),('affairs.counselling',$1,true),('attendance.daily_register',$1,true),('finance.fees',$1,true),('org.fee_authority_approval',$1,true),('admission.office',$1,true),('admission.online',$1,true),('grading.report_cards',$1,true),('communication.announcements',$1,true),('people.cards',$1,true),('academic.timetable',$1,true),('importer.school_copy',$1,true),('exam.paper_exams',$1,true),('learning.class_work',$1,true),('access.family_portal',$1,true),('billing.subscription_invoices',$1,true),('access.student_accounts',$1,true),('communication.family_messages',$1,true),('attendance.leave_notices',$1,true)", unit)
 	}
 	if now.Year() > start {
 		semesterStart = from(start+1, time.January, 1)
@@ -196,15 +196,17 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 	}
 
 	var homeroomStaff value.ID
-	for _, p := range []struct{ role, name, gender, position string }{
-		{"treasurer", "Budi Bendahara", "male", "treasurer"},
-		{"teller", "Tono Teller", "male", "administration"},
-		{"homeroom_teacher", "Wati Wali Kelas", "female", "teacher"},
-		{"principal", "Sri Kepala Sekolah", "female", "principal"},
-		{"teacher", "Tari Guru Mapel", "female", "teacher"},
+	// account names the sign-in where it differs from the role: a counsellor is a teacher by role.
+	for _, p := range []struct{ role, name, gender, position, account string }{
+		{"treasurer", "Budi Bendahara", "male", "treasurer", "treasurer"},
+		{"teller", "Tono Teller", "male", "administration", "teller"},
+		{"homeroom_teacher", "Wati Wali Kelas", "female", "teacher", "homeroom_teacher"},
+		{"principal", "Sri Kepala Sekolah", "female", "principal", "principal"},
+		{"teacher", "Tari Guru Mapel", "female", "teacher", "teacher"},
+		{"teacher", "Kemal Guru BK", "male", "counselor", "counselor"},
 	} {
 		staff := s.create(operator, out.units[0], "/people/staff", fmt.Sprintf(`{"fullName":%q,"gender":%q,"assignment":{"position":%q,"startsOn":%q}}`, p.name, p.gender, p.position, from(start, time.July, 1)))
-		member(account(p.role, "staff", &staff, &foundation), out.units[0], p.role, false)
+		member(account(p.account, "staff", &staff, &foundation), out.units[0], p.role, false)
 		if p.role == "homeroom_teacher" {
 			homeroomStaff = staff
 		}
@@ -268,8 +270,32 @@ func seed(t *testing.T, d *testpg.Database, api http.Handler, idp identity) scho
 	s.openingBalances(out)
 	s.schoolWeek(out)
 	s.feeConsent(out)
-	s.guardianSignIns(out)
+	s.invitedSignIns(out)
+	pastSubscription(t, d, out)
 	return out
+}
+
+// pastSubscription gives the first unit an agreement that ended before the current one began, with students in
+// it from the first day, so the console has whole months to bill.
+func pastSubscription(t *testing.T, d *testpg.Database, out school) {
+	t.Helper()
+	agreement, unit := value.NewID(), out.units[0]
+	b := &pgx.Batch{}
+	b.Queue(`INSERT INTO billing.plan(id,code,name,term,rate_per_student_month,term_multiplier_bp,unit_floor_month,onboarding_fee,created_by)
+ VALUES($1,'perintis','Paket Perintis','semester',4000,13000,250000,500000,'seeder')`, value.NewID())
+	b.Queue(`INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
+ VALUES($1,$2,'PKS/CDK/2026/000','perintis',300,'2026-09-01','2026-12-14','seeder')`, agreement, out.foundation)
+	for _, module := range []string{"core", "finance"} {
+		b.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+ VALUES($1,$2,$3,$4,'2026-09-01','2026-12-14','seeder')`, value.NewID(), agreement, unit, module)
+	}
+	for _, class := range []string{"4A", "4B"} {
+		for _, student := range out.students[class] {
+			b.Queue(`INSERT INTO people.student_status_entry(id,unit_id,student_id,event,to_status,effective_on,recorded_by)
+ VALUES($1,$2,$3,'registered','active','2026-09-01','seeder')`, value.NewID(), unit, student.ID)
+		}
+	}
+	ownerExec(t, d, b)
 }
 
 // openAccounts gives every student of the first unit a savings account. The worker's relay may have opened
@@ -345,7 +371,7 @@ func entitle(t *testing.T, d *testpg.Database, foundation value.ID, units []valu
 		}
 		// The seeder activates what the first schools buy; the modules of the later specs are on trial.
 		trial := &pgx.Batch{}
-		for _, module := range []string{"attendance", "admission", "academic", "grading", "communication", "exam", "learning"} {
+		for _, module := range []string{"attendance", "admission", "academic", "grading", "communication", "exam", "learning", "affairs", "administration"} {
 			trial.Queue(`INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
  SELECT $1,agreement_id,unit_id,$3,starts_on,ends_on,created_by FROM entitlement.activation WHERE unit_id=$2 AND module='core'`, value.NewID(), unit, module)
 		}

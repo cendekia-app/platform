@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tidak terhubung - Cendekia</title>
+    <!--
+      StatusScreen and the primary Button, written out: the device may keep this one file only (spec 0036
+      FR-016). portal-offline.test.ts fails when a token here differs from globals.css. The font is Plus Jakarta Sans
+      (SIL Open Font License) cut down to the letters of this page; cut it again when the words change.
+    -->
+    <style>
+      @font-face {
+        font-family: "Plus Jakarta Sans Variable";
+        font-weight: 200 800;
+        src: url("data:font/woff2;base64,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")
+          format("woff2-variations");
+      }
+      :root {
+        color-scheme: light;
+        --canvas: #f3f5fa;
+        --foreground: #18181b;
+        --muted-foreground: #5f5f68;
+        --ring: #2453e6;
+        --primary: #2453e6;
+        --primary-foreground: #ffffff;
+        --primary-top: color-mix(in oklab, var(--primary) 90%, white);
+        --primary-bottom: var(--primary);
+        --elev-primary:
+          0 0 0 1px color-mix(in oklab, var(--primary) 80%, black),
+          inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(5 40 110 / 0.24),
+          0 4px 10px -4px color-mix(in oklab, var(--primary) 55%, transparent);
+      }
+      .dark {
+        color-scheme: dark;
+        --canvas: #0e0e10;
+        --foreground: #f4f4f5;
+        --muted-foreground: #a1a1aa;
+        --ring: #7b9cff;
+        --primary: #3a68f2;
+        --primary-foreground: #ffffff;
+        --primary-top: var(--primary);
+        --primary-bottom: color-mix(in oklab, var(--primary) 86%, black);
+        --elev-primary:
+          0 0 0 1px color-mix(in oklab, var(--primary) 70%, black),
+          inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(0 0 0 / 0.5);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        word-spacing: 0.08em;
+      }
+      body {
+        display: grid;
+        min-height: 100dvh;
+        place-items: center;
+        padding: 4rem 1.5rem;
+        background: var(--canvas);
+        color: var(--foreground);
+        font-family: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        text-align: center;
+      }
+      main {
+        display: grid;
+        max-width: 24rem;
+        justify-items: center;
+      }
+      h1 {
+        font-size: 1.5rem;
+        font-weight: 600;
+        line-height: 1.875rem;
+        letter-spacing: -0.025em;
+      }
+      p {
+        margin-top: 0.5rem;
+        color: var(--muted-foreground);
+        font-size: 1rem;
+        line-height: 1.5rem;
+        text-wrap: pretty;
+      }
+      a {
+        position: relative;
+        display: grid;
+        height: 2.25rem;
+        margin-top: 1.5rem;
+        padding: 0 0.875rem;
+        place-items: center;
+        border-radius: 0.75rem;
+        background: linear-gradient(180deg, var(--primary-top) 0%, var(--primary-bottom) 100%);
+        box-shadow: var(--elev-primary);
+        color: var(--primary-foreground);
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-decoration: none;
+      }
+      a::after {
+        position: absolute;
+        inset: -4px 0;
+        content: "";
+      }
+      a:hover {
+        filter: brightness(1.05);
+      }
+      a:active {
+        transform: translateY(1px);
+      }
+      a:focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+    </style>
+    <!-- The theme the app uses, before the first paint (as in index.html). -->
+    <script>
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem("cendekia-theme");
+        } catch (e) {}
+        var dark = saved ? saved === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.classList.toggle("dark", dark);
+      })();
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Tidak terhubung</h1>
+      <p>Data anak hanya bisa dibaca saat ada internet. Periksa jaringan, lalu coba lagi.</p>
+      <a href="">Coba lagi</a>
+    </main>
+    <script>
+      addEventListener("online", () => location.reload());
+    </script>
+  </body>
+</html>

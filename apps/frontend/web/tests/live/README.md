@@ -17,7 +17,7 @@ Ports are free ones unless `CDK_LIVE_PORT=4310` sets the first of seven. `CDK_LI
 web builds and reuses them on the next run (delete it after changing the web app).
 
 Roles: `operator` (both units), `treasurer`, `teller`, `homeroom_teacher` (class 4A), `principal`,
-`foundation_board` (read-only, both units) and `console` (the admin app). Class 4B starts with balances of
+`foundation_board` (read-only, both units), `counselor` (a teacher with that position) and `console` (the admin app). Class 4B starts with balances of
 Rp50.000, Rp100.000 and Rp150.000, 4A with none. The guardian PIN is `739214`.
 
 The session middleware, account lookup and permission checks are production code. The only fake is Clerk's
@@ -26,7 +26,7 @@ key set: the test signs tokens itself (`apps/backend/tests/live/identity_test.go
 In a spec, `asRole(browser, "treasurer", { width: 360 })` from `./stack` returns a signed-in page. Add
 `?unit=` to deep links, as the app's own links do.
 
-`guardian` and `second_guardian` have a verified address (`<role>@example.test`) and no account until a school invites
+`guardian`, `second_guardian`, `student` and `second_student` have a verified address (`<role>@example.test`) and no account until a school invites
 them. `GET /_live/invitation?email=` on any origin returns the newest invitation link sent to that address.
 
 Not included: notification delivery and file storage.

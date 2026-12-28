@@ -141,6 +141,8 @@ export const authenticatedShell: ShellRepository = {
     return {
       accountId: account.id,
       foundation: memberships[0]?.foundationName ?? null,
+      foundationId: memberships.find((row) => row.roles.includes("foundation_board"))?.unit
+        .foundationId,
       acrossUnits:
         account.kind === "board" &&
         memberships.some((row) => row.roles.includes("foundation_board")),

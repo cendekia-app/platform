@@ -31,6 +31,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/modules"
+	"github.com/cendekia-app/platform/apps/backend/modules/admission"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer"
@@ -136,7 +137,7 @@ func serveAPI(t *testing.T, d *testpg.Database, idp identity) http.Handler {
 	cfg := settings(d.AppURL)
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
 	store := &files{kept: map[string][]byte{}}
-	provider := fx.Provide(func() auth.IdentityProvider { return idp.mail }, func() auth.SessionKeys { return idp.keys }, func() importer.Objects { return store })
+	provider := fx.Provide(func() auth.IdentityProvider { return idp.mail }, func() auth.SessionKeys { return idp.keys }, func() importer.Objects { return store }, func() admission.Files { return store })
 	var h http.Handler
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, app.Handler(&h)))
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), settings(d.WorkerURL), logger()), modules.All, provider,

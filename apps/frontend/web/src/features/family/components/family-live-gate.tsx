@@ -7,7 +7,9 @@ export function FamilyLiveGate({ title }: { title: string }) {
     <Page>
       <PageHeader title={title} />
       <Block>
-        <Card className="p-5 text-sm text-muted-foreground">{m.family_live()}</Card>
+        <Card pad>
+          <p className="text-sm text-muted-foreground">{m.family_live()}</p>
+        </Card>
       </Block>
     </Page>
   );

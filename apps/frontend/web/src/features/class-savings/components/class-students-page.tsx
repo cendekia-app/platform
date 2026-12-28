@@ -100,7 +100,7 @@ export function ClassStudentsPage({ data, canExport, canDeposit }: ClassPageProp
                           .map((v, i) => m.cs_week_amount({ week: i + 1, amount: formatRupiah(v) }))
                           .join(", ")}
                       </span>
-                      <MiniBars values={s.weeks} className="w-20 [&_span]:rounded-[3px]" />
+                      <MiniBars values={s.weeks} className="w-20 [&_span]:rounded-chip" />
                     </td>
                     <td className="text-right text-muted-foreground tabular">
                       {formatRupiah(s.usual)}

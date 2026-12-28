@@ -2,6 +2,7 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -62,7 +63,7 @@ func failed(what string, err error) error {
 }
 
 // readable names the caller's unit in a read, where tenancy.current_unit() is NULL for a read-only scope.
-const readable = "(SELECT coalesce(tenancy.current_unit(),(tenancy.readable_units())[1]))"
+const readable = "(SELECT coalesce(tenancy.current_unit(),tenancy.family_unit(),(tenancy.readable_units())[1]))"
 
 func (s session) exec(ctx context.Context, what, query string, args ...any) error {
 	_, err := s.tx.Exec(ctx, query, args...)
@@ -282,15 +283,13 @@ func (s session) Cards(ctx context.Context, class, semester value.ID) (map[value
 }
 
 func (s session) PupilCards(ctx context.Context, student value.ID) ([]d.Card, error) {
-	out, err := s.cards(ctx, `student_id=$1`, student)
+	return s.IssuedCards(ctx, []value.ID{student})
+}
+
+func (s session) IssuedCards(ctx context.Context, students []value.ID) ([]d.Card, error) {
+	out, err := s.cards(ctx, `student_id=ANY($1)`, students)
 	slices.SortFunc(out, func(x, y d.Card) int {
-		if x.Content.SchoolYear != y.Content.SchoolYear {
-			if x.Content.SchoolYear > y.Content.SchoolYear {
-				return -1
-			}
-			return 1
-		}
-		return int(y.Content.Semester - x.Content.Semester)
+		return cmp.Or(cmp.Compare(y.Content.SchoolYear, x.Content.SchoolYear), cmp.Compare(y.Content.Semester, x.Content.Semester))
 	})
 	return out, err
 }

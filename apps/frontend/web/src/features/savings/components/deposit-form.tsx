@@ -26,10 +26,6 @@ import { captureIdentity } from "../model/deposit-receipt";
 import type { SavingsAccountOption } from "../model/savings-repository";
 import { DepositReceipt } from "./deposit-receipt";
 
-// At larger text sizes the form can be narrower than either action's single-line label.
-const actionClass =
-  "h-auto min-h-9 max-w-full self-start py-1.5 whitespace-normal [&>span]:min-w-0";
-
 type DepositSend = { form: DepositForm; key: string; unit: string | null };
 
 /**
@@ -182,7 +178,7 @@ export function DepositForm(props: DepositProps) {
             {lines.state.value.map((_, i) => (
               // Form rows have no stable ID until they are saved.
               // oxlint-disable-next-line react/no-array-index-key
-              <div key={i} className="grid gap-3 sm:grid-cols-[1fr_180px]">
+              <div key={i} className="grid gap-3 sm:grid-cols-[1fr_11rem]">
                 <form.Field name={`lines[${i}].accountId`}>
                   {(field) => (
                     <Field
@@ -303,7 +299,7 @@ function RecordedReceipt(props: {
 
 function AddLineButton({ onAdd }: { onAdd: () => void }) {
   return (
-    <Button type="button" variant="ghost" className={`${actionClass} flex-wrap`} onClick={onAdd}>
+    <Button type="button" variant="ghost" wrap className="flex-wrap self-start" onClick={onAdd}>
       <PlusIcon aria-hidden />
       <span className="min-w-0 wrap-anywhere">{m.deposit_add_line()}</span>
     </Button>
@@ -379,7 +375,8 @@ function SubmitRow(props: { unknown: boolean; submitting: boolean; disabled: boo
         variant="primary"
         loading={submitting}
         disabled={disabled}
-        className={actionClass}
+        wrap
+        className="self-start"
       >
         <span className="min-w-0 wrap-anywhere">
           {unknown ? m.deposit_resend() : m.deposit_submit()}

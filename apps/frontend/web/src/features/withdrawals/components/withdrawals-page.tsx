@@ -69,7 +69,9 @@ function Desk({ unit, canCreate, canApprove, canCancel }: Props & { unit: string
         actions={allowed ? headerAction : undefined}
       />
       {terms.data && !terms.data.enabled && (
-        <Card className="p-4 text-sm">{m.withdrawal_disabled()}</Card>
+        <Card pad>
+          <p className="text-sm text-muted-foreground">{m.withdrawal_disabled()}</p>
+        </Card>
       )}
       <LiveDeskBoard
         unit={unit}

@@ -87,6 +87,11 @@ export function useIsOffered(route: string) {
   return access === "open" || access === "forbidden";
 }
 
+/** The foundation the person sits on the board of, whichever school is in view. */
+export function useBoardFoundation() {
+  return useShell().workspace?.foundationId ?? null;
+}
+
 /** Resolved scope, including the default unit when the URL omitted it. */
 export function useScopeUnit() {
   const { scope } = useShell();

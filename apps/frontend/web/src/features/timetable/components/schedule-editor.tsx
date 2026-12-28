@@ -9,9 +9,9 @@ import { type ReactNode, useState } from "react";
 
 import { LeaveGuard } from "~/components/flow/leave-guard";
 import { useCommand } from "~/components/forms/use-command";
+import { dayName } from "~/lib/week";
 
 import { timetableApi } from "../hooks/timetable-api";
-import { dayName } from "../model/hours";
 import {
   cellsOf,
   elsewhere,
@@ -228,7 +228,7 @@ function SaveBar({
   onSave: () => void;
 }) {
   return (
-    <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-overlay sm:px-5">
+    <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 pt-3 pb-safe shadow-overlay sm:px-5">
       <div className="min-w-48 flex-1 text-sm">
         <output className="block font-medium tabular">
           {m.tt_filled({ count: formatNumber(filled) })}

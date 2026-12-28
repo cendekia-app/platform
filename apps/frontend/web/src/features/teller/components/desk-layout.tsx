@@ -47,7 +47,7 @@ export function DeskLayout({
             : []
         }
       />
-      {children ?? <Card className="p-5">{m.teller_offline()}</Card>}
+      {children ?? <Card pad>{m.teller_offline()}</Card>}
     </Page>
   );
 }

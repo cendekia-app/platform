@@ -24,13 +24,18 @@ const kinds = {
   system: m.audit_kind_system,
   guardian: m.audit_kind_guardian,
   guardian_pin: m.audit_kind_guardian,
+  student: m.audit_kind_student,
 };
+
+/** The server's name for a family that acts on its own application without an account (spec 0039). */
+const applicant = "system:applicant";
 
 /** Who did it, by name when the account belongs to someone who has or had access here. */
 export function whoDid(
   item: Pick<AuditEntry, "actorKind" | "actorName" | "actorSubject" | "role">,
   people: readonly Person[],
 ) {
+  if (item.actorSubject === applicant) return { name: m.audit_kind_applicant(), role: undefined };
   // Several roles together can have allowed one read, written "teller,homeroom_teacher".
   const held = (item.role ?? "").split(",").flatMap((name) => roles[name]?.() ?? []);
   const role = held.length ? held.join(", ") : undefined;

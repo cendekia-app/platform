@@ -143,7 +143,6 @@ function AccountsState({
     <ListError onRetry={() => void list.refetch()} />
   ) : !list.data ? (
     <EmptyState
-      className="py-10"
       title={m.savings_accounts_unavailable()}
       description={m.savings_accounts_unavailable_hint()}
     />
@@ -173,7 +172,6 @@ function AccountsList({
   if (!rows.length)
     return (
       <EmptyState
-        className="py-10"
         title={m.savings_accounts_empty()}
         description={m.savings_accounts_empty_hint()}
       />
@@ -230,7 +228,6 @@ function AccountsList({
         />
       ) : (
         <EmptyState
-          className="py-10"
           title={m.savings_accounts_empty_title()}
           description={term ? m.savings_accounts_empty_search({ query: search.trim() }) : undefined}
         />

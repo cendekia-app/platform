@@ -95,7 +95,8 @@ export function PeriodPicker({ today }: { today: string }) {
       <PopoverTrigger asChild>
         <Button
           aria-label={m.period_button({ period: label })}
-          className="h-auto min-h-9 min-w-0 shrink justify-start py-1.5 text-start whitespace-normal"
+          wrap
+          className="justify-start text-start"
         >
           <CalendarDaysIcon aria-hidden />
           <span className="min-w-0">
@@ -105,44 +106,46 @@ export function PeriodPicker({ today }: { today: string }) {
           <ChevronDownIcon className="-mr-1 text-faint-foreground" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-80 overscroll-contain p-1.5">
-        <ul aria-label={m.period_title()} className="flex flex-col">
-          {PERIODS.map((p) => {
-            const on = custom ? p.key === "custom" : period.key === p.key;
-            return (
-              <li key={p.key}>
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => pick(p.key)}
-                  className={cn(
-                    "flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-sm transition-colors outline-none focus-visible:shadow-focus",
-                    on ? "bg-primary-soft text-primary-ink" : "hover:bg-subtle",
-                  )}
-                >
-                  <span className="flex-1">{p.label()}</span>
-                  {on && <CheckIcon aria-hidden className="size-4" />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        {custom && (
-          <CustomRange
-            today={today}
-            onApply={(from, to) => {
-              setPeriod({ key: "custom", from, to, compare: period.compare });
-              setOpen(false);
-            }}
-          />
-        )}
-        <div className="mt-1.5 flex min-h-10 items-center justify-between gap-3 border-t border-border px-2.5 pt-1.5 text-sm">
-          <span>{m.period_compare()}</span>
-          <Switch
-            checked={period.compare}
-            onCheckedChange={(compare) => setPeriod({ ...period, compare })}
-            aria-label={m.period_compare()}
-          />
+      <PopoverContent className="w-80 overscroll-contain p-0">
+        <div className="p-1.5">
+          <ul aria-label={m.period_title()} className="flex flex-col">
+            {PERIODS.map((p) => {
+              const on = custom ? p.key === "custom" : period.key === p.key;
+              return (
+                <li key={p.key}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => pick(p.key)}
+                    className={cn(
+                      "flex h-9 w-full items-center gap-2 rounded-md px-2.5 text-left text-sm transition-colors outline-none focus-visible:shadow-focus",
+                      on ? "bg-primary-soft text-primary-ink" : "hover:bg-subtle",
+                    )}
+                  >
+                    <span className="flex-1">{p.label()}</span>
+                    {on && <CheckIcon aria-hidden className="size-4" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {custom && (
+            <CustomRange
+              today={today}
+              onApply={(from, to) => {
+                setPeriod({ key: "custom", from, to, compare: period.compare });
+                setOpen(false);
+              }}
+            />
+          )}
+          <div className="mt-1.5 flex min-h-10 items-center justify-between gap-3 border-t border-border px-2.5 pt-1.5 text-sm">
+            <span>{m.period_compare()}</span>
+            <Switch
+              checked={period.compare}
+              onCheckedChange={(compare) => setPeriod({ ...period, compare })}
+              aria-label={m.period_compare()}
+            />
+          </div>
         </div>
       </PopoverContent>
     </Popover>

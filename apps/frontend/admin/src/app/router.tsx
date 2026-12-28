@@ -71,6 +71,10 @@ const routeTree = root.addChildren([
     component: lazyRouteComponent(() => import("~/features/billing/plans"), "ConsolePlans"),
   }),
   createRoute({
+    ...page("/invoices"),
+    component: lazyRouteComponent(() => import("~/features/billing/invoices"), "ConsoleInvoices"),
+  }),
+  createRoute({
     ...page("/credits"),
     component: lazyRouteComponent(() => import("~/features/billing/credits"), "ConsoleCredits"),
   }),

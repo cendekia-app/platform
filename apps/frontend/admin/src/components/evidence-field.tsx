@@ -20,7 +20,7 @@ export function EvidenceField({ hint, errors }: { hint: string; errors: FormErro
           readOnly
           value={reference}
           onFocus={(event) => event.currentTarget.select()}
-          className="font-mono text-xs"
+          className="font-mono"
         />
       </Field>
       <CheckField

@@ -126,7 +126,6 @@ function Directory({ unit, open }: { unit: string; open?: (editor: Editor) => vo
     <Card>
       <Toolbar
         inset
-        className="border-b"
         search={search}
         onSearch={setSearch}
         placeholder={m.staff_search()}

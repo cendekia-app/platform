@@ -62,7 +62,7 @@ function NoticeItem({
         }}
         className="flex w-full gap-3 rounded-lg p-2.5 text-left hover:bg-subtle"
       >
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-subtle text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-subtle text-muted-foreground ring-1 ring-border ring-inset">
           <NoticeGlyph className="size-4" />
         </span>
         <span className="min-w-0 flex-1">

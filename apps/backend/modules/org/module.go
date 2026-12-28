@@ -66,6 +66,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		func() FeeAuthorityReader { return feeAuthority{} },
 		fx.Annotate(newConsole, fx.As(new(Console))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleOwnership))),
+		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleNames))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleTargets))),
 		fx.Annotate(postgres.NewConsoleRepository, fx.ParamTags(``, `optional:"true"`), fx.As(new(ConsoleUnits))),
 	),
@@ -276,7 +277,7 @@ func (s *service) LetterheadOn(ctx context.Context, id UnitID, on value.Date) (L
 		return Letterhead{}, err
 	}
 	for _, a := range appointments {
-		h.Officials = append(h.Officials, Official{Position: a.Position, Name: a.Name})
+		h.Officials = append(h.Officials, Official{Position: a.Position, Name: a.Name, IdentifierKind: a.Kind, IdentifierValue: a.Number})
 	}
 	return h, nil
 }

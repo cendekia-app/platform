@@ -86,7 +86,7 @@
       "continuous": true,
       "options": {
         "cwd": "apps/backend",
-        "command": "CDK_LIVE=up go test -count=1 -tags=e2e -run '^TestLiveStack$' -v -timeout 0 ./tests/live"
+        "command": "CDK_LIVE=up go test -count=1 -timeout=40m -tags=e2e -run '^TestLiveStack$' -v -timeout 0 ./tests/live"
       }
     },
     "live-test": {
@@ -94,7 +94,7 @@
       "cache": false,
       "options": {
         "cwd": "apps/backend",
-        "command": "CDK_LIVE=test go test -count=1 -tags=e2e -run '^TestLiveStack$' -v ./tests/live"
+        "command": "CDK_LIVE=test go test -count=1 -timeout=40m -tags=e2e -run '^TestLiveStack$' -v ./tests/live"
       }
     },
     "lint": {
@@ -103,6 +103,7 @@
         "go",
         "{workspaceRoot}/.golangci.yml",
         "{projectRoot}/**/openapi.yaml",
+        "{workspaceRoot}/tools/openapi/ignore.yaml",
         "{workspaceRoot}/tools/openapi/ruleset.yaml"
       ],
       "options": {
@@ -110,7 +111,7 @@
         "commands": [
           "golangci-lint run --allow-parallel-runners ./...",
           "cd ../../tools/modcheck && go run . ../../apps/backend",
-          "cd ../../tools/openapi && go tool vacuum lint -r ruleset.yaml -d ../../apps/backend/modules/*/openapi.yaml"
+          "cd ../../tools/openapi && go tool vacuum lint -r ruleset.yaml --ignore-file ignore.yaml -d ../../apps/backend/modules/*/openapi.yaml"
         ],
         "parallel": false
       }

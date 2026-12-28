@@ -81,7 +81,9 @@ function ClosingDay(props: Access) {
               <Skeleton className="h-44 rounded-xl" />
             </SkeletonGroup>
           ) : !date ? (
-            <Card className="p-5 text-sm text-muted-foreground">{m.closing_unavailable()}</Card>
+            <Card pad>
+              <p className="text-sm text-muted-foreground">{m.closing_unavailable()}</p>
+            </Card>
           ) : (
             <Daily
               held={held}
@@ -102,7 +104,9 @@ function PolicyState({ policy }: { policy: ReturnType<typeof useLiveClose>["poli
   if (policy.isPending) return <Skeleton className="h-40 rounded-xl" />;
   if (policy.isError) return <ErrorState onRetry={() => void policy.refetch()} />;
   return !policy.data ? (
-    <Card className="p-5 text-sm text-muted-foreground">{m.cash_invalid()}</Card>
+    <Card pad>
+      <p className="text-sm text-muted-foreground">{m.cash_invalid()}</p>
+    </Card>
   ) : null;
 }
 
@@ -131,7 +135,11 @@ function Daily({
   };
 
   if (!canCount && !row) {
-    return <Card className="p-5 text-sm text-muted-foreground">{m.cash_count_empty()}</Card>;
+    return (
+      <Card pad>
+        <p className="text-sm text-muted-foreground">{m.cash_count_empty()}</p>
+      </Card>
+    );
   }
   return (
     <>
@@ -228,7 +236,7 @@ function ReconciliationCard({
 }) {
   const locked = row.status === "locked";
   return (
-    <Card className="gap-4 p-4 sm:p-5">
+    <Card pad className="gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-base font-semibold text-foreground">{m.closing_recon_title()}</h2>
@@ -406,7 +414,7 @@ function CountRow({
       <span
         aria-hidden
         className={cn(
-          "shadow-tile relative shrink-0 overflow-hidden",
+          "relative shrink-0 overflow-hidden shadow-raised",
           d.form === "coin" ? "mx-1.5 size-5 rounded-full" : "h-5 w-8 rounded-chip",
           DENOM_COLOR[d.value] ?? "bg-border-strong",
         )}
@@ -462,7 +470,7 @@ function BlindCount({
   const [amounts, setAmounts] = useState<StreamAmounts>({});
   const count = physicalCount(choices, counts);
   return (
-    <Card className="p-4 sm:p-5">
+    <Card pad>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -531,7 +539,7 @@ function Disputes({ unit, date }: { unit: string; date: string }) {
       .filter((row) => row.status === "disputed" && row.businessDate === date) ?? [];
   if (!rows.length && !query.hasNextPage) return null;
   return (
-    <Card className="grid gap-3 p-4 sm:p-5">
+    <Card pad className="grid gap-3">
       {rows.length > 0 && <Notice tone="warning" title={m.closing_returned_hint()} />}
       <ul className="divide-y text-sm">
         {rows.map((row) => (

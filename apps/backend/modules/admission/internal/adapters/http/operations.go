@@ -150,9 +150,7 @@ func (h Handler) listApplications(ctx context.Context, in *listApplicationsInput
 func form(f ApplicationForm, consent bool) (application.Form, error) {
 	score, err := hundredths(f.Score)
 	return application.Form{
-		Child:    domain.Child{Name: f.Child.Name, Gender: f.Child.Gender, BirthDate: f.Child.BirthDate, BirthPlace: f.Child.BirthPlace, NISN: f.Child.NISN, From: f.Child.PreviousSchool},
-		Guardian: domain.Guardian{Name: f.Guardian.Name, Relationship: f.Guardian.Relationship, Phone: f.Guardian.Phone},
-		Consent:  consent, Seen: f.DocumentsSeen, Score: score,
+		Child: f.Child.domain(), Guardian: f.Guardian.domain(), Consent: consent, Seen: f.DocumentsSeen, Score: score,
 	}, err
 }
 

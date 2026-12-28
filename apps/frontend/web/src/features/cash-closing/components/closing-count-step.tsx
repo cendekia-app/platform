@@ -103,7 +103,7 @@ export function ClosingCountStep(props: ClosingCountStepProps) {
                 <span
                   aria-hidden
                   className={cn(
-                    "shadow-tile relative shrink-0 overflow-hidden",
+                    "relative shrink-0 overflow-hidden shadow-raised",
                     d.form === "coin" ? "size-6 rounded-full" : "h-6 w-10 rounded-chip",
                     DENOM_COLOR[d.value] ?? "bg-border-strong",
                   )}

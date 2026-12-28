@@ -1,9 +1,11 @@
 import { m } from "@cendekia/i18n/messages";
 
 import type { WaitingTopic } from "~/components/common/waiting-work";
+import { graduationsToIssue, lettersToIssue } from "~/features/administration";
 import { toEnrol, toSelect } from "~/features/admission";
 import type { ApprovalKind } from "~/features/approvals";
-import { openRegisters } from "~/features/attendance";
+import { leavesToCheck, openRegisters } from "~/features/attendance";
+import { newConversations } from "~/features/conversations";
 import { feeTopics } from "~/features/fees";
 import { reportsToHandIn, reportsToPublish, returnedBooks } from "~/features/grading";
 import { incomingTransfers } from "~/features/people";
@@ -87,6 +89,11 @@ export function useSchoolTopics(): WaitingTopic[] {
   const offersAttendance = useIsOffered(attendance);
   const marksClass = useCanWrite(attendance, "attendance.register.create");
   const leadsClass = useLeadsClass();
+  const absences = "/attendance/leave";
+  const inbox = "/messaging/inbox";
+  const answers = useCanWrite(inbox, "communication.message.create");
+  const letters = "/administration/letters";
+  const graduation = "/administration/graduation";
   const handsIn = useCanWrite(cards, "grading.report_card.submit");
   return [
     {
@@ -96,6 +103,22 @@ export function useSchoolTopics(): WaitingTopic[] {
       waiting: m.waiting_registers,
       to: attendance,
       load: openRegisters,
+    },
+    {
+      key: ["attendance", "leave"],
+      shown: useIsOffered(absences) && leadsClass,
+      label: m.nav_absence_requests,
+      waiting: m.waiting_leave,
+      to: absences,
+      load: leavesToCheck,
+    },
+    {
+      key: ["conversations", "new"],
+      shown: answers,
+      label: m.nav_conversations,
+      waiting: m.waiting_conversations,
+      to: inbox,
+      load: newConversations,
     },
     {
       key: ["grading", "returned"],
@@ -120,6 +143,22 @@ export function useSchoolTopics(): WaitingTopic[] {
       waiting: m.waiting_publish,
       to: cards,
       load: reportsToPublish,
+    },
+    {
+      key: ["office", "letters"],
+      shown: useCanWrite(letters, "administration.letter.approve"),
+      label: m.nav_letters,
+      waiting: m.waiting_letters,
+      to: letters,
+      load: lettersToIssue,
+    },
+    {
+      key: ["office", "graduations"],
+      shown: useCanWrite(graduation, "administration.graduation.approve"),
+      label: m.nav_graduation,
+      waiting: m.waiting_graduation,
+      to: graduation,
+      load: graduationsToIssue,
     },
     {
       key: ["admission", "selection"],

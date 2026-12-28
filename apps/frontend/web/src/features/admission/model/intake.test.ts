@@ -46,6 +46,8 @@ const operator: Access = {
   propose: true,
   decide: false,
   enrol: true,
+  online: true,
+  page: true,
 };
 const principal: Access = {
   prepare: false,
@@ -54,6 +56,8 @@ const principal: Access = {
   propose: false,
   decide: true,
   enrol: false,
+  online: true,
+  page: false,
 };
 const moves = (row: Intake, can: Access) =>
   tasksOf(row, can).flatMap(({ key, move }) => (move ? [key] : []));

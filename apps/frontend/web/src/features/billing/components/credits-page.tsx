@@ -215,7 +215,6 @@ function Requests({
         </ul>
       ) : (
         <EmptyState
-          className="py-6"
           title={m.prepaid_requests_none()}
           description={m.prepaid_requests_none_next()}
         />

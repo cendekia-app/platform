@@ -1,4 +1,5 @@
 import type { JournalWeek } from "@cendekia/api-client/academic";
+import { m } from "@cendekia/i18n/messages";
 
 const day = 86_400_000;
 
@@ -11,8 +12,8 @@ const range = new Intl.DateTimeFormat("id-ID", {
   year: "numeric",
   timeZone: "UTC",
 });
-/** "8–14 Feb 2027". */
-export const weekName = (from: string, to: string) =>
+/** "8–14 Feb 2027", and "8 Feb 2027" for one day. */
+export const daySpan = (from: string, to: string) =>
   range.formatRange(new Date(from), new Date(to));
 
 /** The Monday of a day's week. */
@@ -50,3 +51,15 @@ export const joinWeek = (parts: readonly JournalWeek[], today: string): JournalW
     part.calendarConfirmed ? part.schoolDays : part.items.map(({ day: on }) => on),
   ),
 });
+const names = [
+  m.policy_day_1,
+  m.policy_day_2,
+  m.policy_day_3,
+  m.policy_day_4,
+  m.policy_day_5,
+  m.policy_day_6,
+  m.policy_day_7,
+];
+/** Monday is 1. */
+export const weekdays = [1, 2, 3, 4, 5, 6, 7] as const;
+export const dayName = (weekday: number) => names[weekday - 1]?.() ?? "";

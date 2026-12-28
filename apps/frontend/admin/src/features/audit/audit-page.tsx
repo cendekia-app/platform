@@ -26,6 +26,7 @@ const actors = {
   system: m.console_actor_system,
   guardian: m.console_actor_guardian,
   guardian_pin: m.console_actor_guardian,
+  student: m.console_actor_student,
 };
 const who = (entry: AuditEntry) => entry.actorName ?? actors[entry.actorKind]();
 
@@ -87,7 +88,7 @@ function Entries() {
                   value={filter.from}
                   max={filter.to || today}
                   onChange={(from) => set({ from })}
-                  className="w-[calc(50%-0.25rem)] sm:w-40"
+                  className="max-sm:grow max-sm:basis-2/5 sm:w-40"
                 />
                 <DatePicker
                   label={m.prepaid_to()}
@@ -97,7 +98,7 @@ function Entries() {
                   min={filter.from || undefined}
                   max={today}
                   onChange={(to) => set({ to })}
-                  className="w-[calc(50%-0.25rem)] sm:w-40"
+                  className="max-sm:grow max-sm:basis-2/5 sm:w-40"
                 />
                 <SearchSelect
                   aria-label={m.console_unit()}

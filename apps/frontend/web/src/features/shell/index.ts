@@ -6,11 +6,13 @@ export { shellApi, authenticatedShell } from "./hooks/shell-api";
 export { peopleFinderApi } from "./hooks/people-finder-api";
 export { useAccountIdentity } from "./hooks/use-account-identity";
 export {
+  useBoardFoundation,
   useScopeUnit,
   useCanAct,
   useCanDecide,
   useCanWrite,
   useIsOffered,
+  useIsReleased,
   useLeadsClass,
   usePageAccess,
   useReadPermission,
@@ -40,7 +42,7 @@ export {
 } from "./model/navigation";
 export { ALL_CLASSES } from "./model/class-scope";
 export { useCustodyAccess } from "./hooks/use-custody-access";
-export { useGuardianAccess } from "./hooks/use-guardian-access";
+export { useGuardianAccess, useStudentAccounts } from "./hooks/use-guardian-access";
 
 export { DeliveryPage } from "./components/delivery-page";
 export { InboxPage } from "./components/notifications";

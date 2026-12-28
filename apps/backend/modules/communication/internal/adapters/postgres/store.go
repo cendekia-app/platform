@@ -125,6 +125,11 @@ func (s session) Save(ctx context.Context, x d.Announcement) error {
 	return failed("save announcement", err)
 }
 
+func (s session) Openings(ctx context.Context, id value.ID) (n int32, err error) {
+	err = s.tx.QueryRow(ctx, `SELECT count(*) FROM communication.announcement_opening WHERE unit_id=`+readable+` AND announcement_id=$1`, id).Scan(&n)
+	return n, failed("count openings", err)
+}
+
 func (s session) Record(ctx context.Context, c a.Change) error {
 	e := audit.Entry{Action: c.Action, TargetType: "communication.announcement", TargetID: c.Row.ID}
 	for _, f := range [...]struct{ name, value string }{{"audience", c.Row.Audience}, {"status", c.Row.Status}} {

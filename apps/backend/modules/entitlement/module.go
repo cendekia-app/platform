@@ -133,6 +133,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		func(in seedInputs) Seeder { return &seeder{in} },
 		func(s *postgres.Store, a *application.Access) Service { return &service{s, a} },
 		func(s Service) app.EntitlementGuard { return s },
+		func(in consoleInputs) Agreements { return &postgres.ConsoleStore{Console: in.Console} },
 		func(c *application.Console) PlanBinder { return planBinder{c} },
 	),
 	app.ProvideRoutes(func(in routeInput) app.Routes {

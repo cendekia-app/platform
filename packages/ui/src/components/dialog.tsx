@@ -53,7 +53,13 @@ export const dialogContentVariants = cva(
   "pointer-events-auto flex max-h-full w-full flex-col overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-overlay ease-out-quint outline-none data-[state=closed]:animate-out data-[state=closed]:duration-100 data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-98 data-[state=open]:animate-in data-[state=open]:duration-200 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-2 data-[state=open]:zoom-in-97",
   {
     variants: {
-      size: { sm: "max-w-sm", md: "max-w-md", lg: "max-w-xl" },
+      size: {
+        sm: "max-w-sm",
+        md: "max-w-md",
+        lg: "max-w-xl",
+        /** The whole screen, for one step handed to someone else on this device. */
+        full: "fixed inset-0 h-dvh max-w-none items-center justify-center overflow-y-auto rounded-none p-6 **:data-[slot=dialog-description]:text-base **:data-[slot=dialog-title]:text-xl **:data-[slot=dialog-title]:text-balance **:data-[slot=dialog-title]:outline-none",
+      },
     },
     defaultVariants: { size: "md" },
   },

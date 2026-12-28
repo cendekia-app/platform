@@ -154,7 +154,7 @@ func (s *service) Can(ctx context.Context, permission string, t Target) error {
 		if t.StudentID == nil || *t.StudentID != scope.Child {
 			return ErrNotFound
 		}
-		if !domain.Family(permission) {
+		if _, held := domain.Family(permission, scope.Self); !held {
 			return ErrForbidden
 		}
 		return nil

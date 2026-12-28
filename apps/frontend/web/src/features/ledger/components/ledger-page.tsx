@@ -30,7 +30,9 @@ export function LedgerPage({ canAct, unitLabel }: { canAct: boolean; unitLabel?:
     <Page>
       <PageHeader title={m.nav_ledger()} />
       <Block>
-        <Card className="p-5 text-sm text-muted-foreground">{m.ledger_live()}</Card>
+        <Card pad>
+          <p className="text-sm text-muted-foreground">{m.ledger_live()}</p>
+        </Card>
       </Block>
     </Page>
   );

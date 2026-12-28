@@ -98,13 +98,7 @@ function SubjectList({ unit, can }: { unit: string; can: Access }) {
       <Block>
         <Card>
           {rows.length > 0 && (
-            <Toolbar
-              inset
-              className="border-b"
-              search={term}
-              onSearch={search}
-              placeholder={m.sub_search()}
-            />
+            <Toolbar inset search={term} onSearch={search} placeholder={m.sub_search()} />
           )}
           <ListState
             query={query}

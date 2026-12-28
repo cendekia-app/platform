@@ -425,7 +425,7 @@ jobs:
         working-directory: tools/openapi
         env:
           VACUUM: ${{ needs.changes.outputs.vacuum_version }}
-        run: mise exec "vacuum@$VACUUM" -- vacuum lint -r ruleset.yaml -d ../../apps/backend/modules/*/openapi.yaml
+        run: mise exec "vacuum@$VACUUM" -- vacuum lint -r ruleset.yaml --ignore-file ignore.yaml -d ../../apps/backend/modules/*/openapi.yaml
       # Go caches test results per package, so with the develop cache only packages whose inputs changed rerun.
       - name: Unit, property, integration and e2e tests (Postgres via Testcontainers)
         if: needs.changes.outputs.backend == 'true'

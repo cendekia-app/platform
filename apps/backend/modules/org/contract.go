@@ -2,7 +2,7 @@ package org
 
 import (
 	"context"
-	"errors"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -43,11 +43,52 @@ type Letterhead struct {
 	Officials                      []Official // in effect on the requested date, ordered by position
 }
 
+// SchoolNumber is the NPSN, or the NSM of a school without one.
+func (l Letterhead) SchoolNumber() string {
+	if l.Unit.NPSN == "" {
+		return l.Unit.NSM
+	}
+	return l.Unit.NPSN
+}
+
+// Principal names who signs, with the staff number that prints under the name. Both are empty when none is recorded.
+func (l Letterhead) Principal() (name, number string) {
+	for _, o := range l.Officials {
+		if o.Position == "principal" {
+			return o.Name, StaffNumber(o.IdentifierKind, o.IdentifierValue)
+		}
+	}
+	return "", ""
+}
+
+// Place is the regency or city of the address, without the word that says which it is. Documents print it before the date.
+func (l Letterhead) Place() string {
+	if len(l.AddressLines) == 0 {
+		return ""
+	}
+	// The last line reads "regency, province postal code".
+	name, _, _ := strings.Cut(l.AddressLines[len(l.AddressLines)-1], ",")
+	for _, kind := range [...]string{"Kabupaten ", "Kab. ", "Kota "} {
+		if rest, ok := strings.CutPrefix(name, kind); ok {
+			return rest
+		}
+	}
+	return name
+}
+
+// StaffNumber is a staff number as it prints, "NIP. 197001011995121001". It is empty without one.
+func StaffNumber(kind, number string) string {
+	if kind == "" || number == "" {
+		return ""
+	}
+	return strings.ToUpper(kind) + ". " + number
+}
+
 type FoundationContacts struct {
 	ContactEmail string
 }
 
-var ErrNotFound = errors.New("org: not found") // unknown, or not readable in the caller's scope
+var ErrNotFound = domain.ErrNotFound // unknown, or not readable in the caller's scope
 
 type Service interface {
 	Unit(ctx context.Context, id UnitID) (UnitInfo, error)
@@ -101,6 +142,14 @@ type Unit struct {
 // ConsoleOwnership resolves a unit without exposing names or identifiers of people.
 type ConsoleOwnership interface {
 	FoundationOf(ctx context.Context, unit UnitID) (FoundationID, error)
+}
+
+// FoundationNames are the names of a foundation and of every unit in it.
+type FoundationNames = domain.FoundationNames
+
+// ConsoleNames names a foundation and its units for console work.
+type ConsoleNames interface {
+	Names(ctx context.Context, foundation FoundationID) (FoundationNames, error) // ErrNotFound when it does not exist
 }
 
 // Jurisdiction reads the current kabupaten or kota. An empty region means unknown.

@@ -9,19 +9,20 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/admission/internal/application"
 	d "github.com/cendekia-app/platform/apps/backend/modules/admission/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/people"
 )
 
 // An erased application has no details, only its number, dates and outcome.
 const applications = `SELECT a.id,a.intake_id,a.number,a.status,coalesce(a.child_name,''),coalesce(a.gender,''),a.birth_date,coalesce(a.birth_place,''),coalesce(a.nisn,''),
  coalesce(a.previous_school,''),coalesce(a.guardian_name,''),coalesce(a.relationship,''),a.consent_at,a.documents_seen,a.score,a.reserve_place,a.offer_until,a.student_id,a.version,
- a.made_by,a.made_staff,a.made_at,a.erased_at IS NOT NULL FROM admission.application a WHERE a.unit_id=` + readable
+ a.made_by,a.made_staff,a.made_at,a.applied_at,a.erased_at IS NOT NULL FROM admission.application a WHERE a.unit_id=` + readable
 
 func scanApplication(row pgx.CollectableRow) (d.Application, error) {
 	var x d.Application
 	var born *value.Date
 	err := row.Scan(&x.ID, &x.Intake, &x.Number, &x.Status, &x.Child.Name, &x.Child.Gender, &born, &x.Child.BirthPlace, &x.Child.NISN,
 		&x.Child.From, &x.Guardian.Name, &x.Guardian.Relationship, &x.ConsentAt, &x.Seen, &x.Score, &x.ReservePlace, &x.OfferUntil, &x.Student, &x.Version,
-		&x.Made.Account, &x.Made.Staff, &x.Made.At, &x.Erased)
+		&x.Made.Account, &x.Made.Staff, &x.Made.At, &x.Applied, &x.Erased)
 	if born != nil {
 		x.Child.BirthDate = *born
 	}
@@ -64,7 +65,11 @@ func (s session) Application(ctx context.Context, id value.ID) (d.Application, e
 	}
 	x.History, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (d.Event, error) {
 		var e d.Event
-		err := row.Scan(&e.From, &e.To, &e.By.Account, &e.By.Staff, &e.Reason, &e.By.At)
+		var account, staff *value.ID // nil when the family did it
+		err := row.Scan(&e.From, &e.To, &account, &staff, &e.Reason, &e.By.At)
+		if account != nil && staff != nil {
+			e.By.Account, e.By.Staff = *account, *staff
+		}
 		return e, failed("scan application history", err)
 	})
 	return x, failed("read application history", err)
@@ -76,7 +81,11 @@ func (s session) phone(ctx context.Context, id value.ID) (string, error) {
 	if err := s.tx.QueryRow(ctx, `SELECT phone_ciphertext,phone_key_version FROM admission.application WHERE unit_id=`+readable+` AND id=$1`, id).Scan(&sealed, &version); err != nil {
 		return "", failed("read phone", err)
 	}
-	plain, err := s.People.OpenText(ctx, phonePurpose, id, sealed, version)
+	return openPhoneOf(ctx, s.People, id, sealed, version)
+}
+
+func openPhoneOf(ctx context.Context, vault people.Admissions, record value.ID, sealed []byte, version int16) (string, error) {
+	plain, err := vault.OpenText(ctx, phonePurpose, record, sealed, version)
 	return plain, failed("open phone", err)
 }
 
@@ -107,10 +116,10 @@ func (s session) AddApplication(ctx context.Context, i d.Intake, x *d.Applicatio
 		return failed("number application", err)
 	}
 	return s.exec(ctx, "add application", `INSERT INTO admission.application(id,intake_id,school_year_id,number,child_name,name_key,gender,birth_date,birth_place,nisn,previous_school,
- guardian_name,relationship,phone_ciphertext,phone_key_version,consent_at,documents_seen,score,made_by,made_staff,made_at,request_key,fingerprint)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+ guardian_name,relationship,phone_ciphertext,phone_key_version,consent_at,documents_seen,score,made_by,made_staff,made_at,request_key,fingerprint,applied_at)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)`,
 		x.ID, i.ID, i.Year.ID, x.Number, x.Child.Name, d.NameKey(x.Child.Name), x.Child.Gender, x.Child.BirthDate, empty(x.Child.BirthPlace), empty(x.Child.NISN), empty(x.Child.From),
-		x.Guardian.Name, x.Guardian.Relationship, sealed, version, x.ConsentAt, x.Seen, x.Score, x.Made.Account, x.Made.Staff, x.Made.At, key, hash)
+		x.Guardian.Name, x.Guardian.Relationship, sealed, version, x.ConsentAt, x.Seen, x.Score, x.Made.Account, x.Made.Staff, x.Made.At, key, hash, x.Applied)
 }
 
 func (s session) SaveApplication(ctx context.Context, x d.Application) error {
@@ -130,5 +139,5 @@ func (s session) Move(ctx context.Context, x d.Application, e d.Event) error {
 		return err
 	}
 	return s.exec(ctx, "record application event", `INSERT INTO admission.application_event(id,application_id,from_status,to_status,actor_id,actor_staff,reason,at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
-		value.NewID(), x.ID, e.From, e.To, e.By.Account, e.By.Staff, e.Reason, e.By.At)
+		value.NewID(), x.ID, e.From, e.To, optional(e.By.Account), optional(e.By.Staff), e.Reason, e.By.At)
 }

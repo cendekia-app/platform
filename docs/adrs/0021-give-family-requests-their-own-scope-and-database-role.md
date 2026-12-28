@@ -26,6 +26,8 @@ If guardians were ordinary members, one forgotten filter in any module would sho
 - A module that forgets a filter returns no rows or an error, never another child's rows.
 - Every table a family reads needs a grant and a policy in a migration, which a reviewer can list with one search.
 - Staff queries keep their plans: the new policies apply only to `cendekia_family`.
+- A family request may need a fact about the school, such as its service hours or who leads a class. The module reads it
+  through `tenancy.UnitOnly`, a read of the unit, and passes nothing about a child or a family through it.
 - Code reached by family operations cannot reuse a staff query that joins ungranted tables.
 
 ## Alternatives considered

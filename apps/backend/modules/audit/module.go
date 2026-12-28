@@ -167,6 +167,7 @@ func NewService(pool *pgxpool.Pool) Service {
 	gradingFields(fields)
 	examFields(fields)
 	learningFields(fields)
+	affairsFields(fields)
 	communicationFields(fields)
 	peopleFields(fields)
 	rosterFields(fields)
@@ -212,15 +213,18 @@ func admissionFields(fields map[string][]string) {
 	for _, action := range []string{"admission.application.create", "admission.application.review", "admission.application.convert"} {
 		fields[action] = []string{"number", "status", "from", "documentsSeen", "studentId"}
 	}
+	fields["admission.application.review"] = append(fields["admission.application.review"], "codeRenewed")
+	fields["admission.portal.update"] = []string{"address", "published"}
 	fields["admission.ranking.preview"] = []string{"status", "rows", "offerUntil", "tieBroken"}
 	fields["admission.ranking.publish"] = []string{"status", "rows", "offerUntil", "tieBroken", "number", "from", "documentsSeen"}
 }
 
-// communicationFields keeps who an announcement was for; its text stays out of the trail.
+// communicationFields keeps who an announcement was for; and who wrote a message; the text stays out of the trail.
 func communicationFields(fields map[string][]string) {
 	for _, op := range []string{"create", "update", "publish", "withdraw"} {
 		fields["communication.announcement."+op] = []string{"audience", "status"}
 	}
+	fields["communication.message.create"] = []string{"author"}
 }
 
 // gradingFields keeps the counts and states of subjects, scores and reports; names, scores and texts stay redacted.
@@ -268,6 +272,20 @@ func learningFields(fields map[string][]string) {
 	fields["learning.assignment.send"] = []string{"pupils"}
 }
 
+// affairsFields keeps counts, days and outcomes. Names, texts and points stay out, and a counselling note says nothing at all.
+func affairsFields(fields map[string][]string) {
+	fields["affairs.policy.update"] = []string{"rules", "steps"}
+	fields["affairs.incident.create"] = []string{"happenedOn"}
+	fields["affairs.incident.update"] = []string{"happenedOn"}
+	fields["affairs.incident.conclude"] = []string{"outcome"}
+	fields["affairs.achievement.create"] = []string{"pupils"}
+	fields["affairs.achievement.update"] = []string{"pupils"}
+	fields["affairs.club.create"] = []string{"archived"}
+	fields["affairs.club.update"] = []string{"archived"}
+	fields["affairs.club.members"] = []string{"members"}
+	fields["affairs.club.meeting"] = []string{"day", "members"}
+}
+
 // actor reads who acts from ctx: tenancy.ActorFrom, else the signed-in subject as staff. Console scope is a console
 // actor.
 func actor(ctx context.Context) (application.Actor, error) {
@@ -289,8 +307,8 @@ func actor(ctx context.Context) (application.Actor, error) {
 	case tenancy.IsConsoleIdentity(ctx) || tenancy.IsConsole(ctx) && !tenancy.HasTenantOrigin(ctx):
 		// A tenant scope wins over the console flag: the entry is staff work in that unit.
 		out.Kind = "console"
-	case a.Role == "guardian":
-		out.Kind = "guardian"
+	case a.Role == "guardian", a.Role == "student":
+		out.Kind = a.Role
 	default:
 		out.Kind = "staff"
 	}

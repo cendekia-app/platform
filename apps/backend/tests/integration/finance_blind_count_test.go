@@ -725,6 +725,13 @@ var classifiedFinanceReads = []blindReadCase{
 			return "GET", "/finance/guardian-fee-receipts/00112233-4455-4677-8899-aabbccddeeff", "", nil
 		}, allowedStatuses: []int{403},
 	},
+	{
+		// Only a guardian reads it, about their own child and without uncounted money (TestFamilySavings).
+		opID: "getChildSavings", counterRole: "treasurer",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/family/savings", "", []string{"X-Child-ID", "00112233-4455-4677-8899-aabbccddeeff"}
+		}, allowedStatuses: []int{404},
+	},
 }
 
 // TestFinanceReadOperationsClassified fails if any GET operation (or BodyRead /
@@ -800,7 +807,8 @@ func newBlindCountFixture(t *testing.T) *blindCountFixture {
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, mods...)
 	w := &savingsWorld{
-		t: t, db: d, logs: new(bytes.Buffer), unit: value.NewID(),
+		last: new(lastCall),
+		t:    t, db: d, logs: new(bytes.Buffer), unit: value.NewID(),
 		staff: map[string]value.ID{}, classes: map[string]value.ID{},
 		subjects: map[string]string{}, students: map[string]value.ID{}, accounts: map[string]value.ID{},
 	}

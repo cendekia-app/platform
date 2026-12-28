@@ -70,7 +70,6 @@ export function FeeList<T, V extends string>({
       {(views.length > 1 || filters || actions) && (
         <Toolbar<V>
           inset
-          className="border-b"
           status={
             views.length > 1
               ? { label: viewLabel, value: list.view, onChange: list.show, options: views }

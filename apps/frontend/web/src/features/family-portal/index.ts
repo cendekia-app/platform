@@ -1,4 +1,4 @@
-// What a guardian uses on their own phone: taking the invitation and seeing their children (spec 0036).
-export { AcceptInvitation } from "./components/accept-invitation";
+// What a guardian (spec 0036) or a student (0038) uses on their own phone: taking the invitation and reading the record.
+export { InvitationPage } from "./components/invitation-page";
 export { ChildrenPage } from "./components/children-page";
 export { PortalFrame } from "./components/portal-frame";

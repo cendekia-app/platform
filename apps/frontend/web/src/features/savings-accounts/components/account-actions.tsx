@@ -135,7 +135,7 @@ export function AccountActions({
           {mild.length > 0 && (grave.length > 0 || closeLater) && <MenuSeparator />}
           {grave.map(item)}
           {closeLater && (
-            <MenuItem disabled className="h-auto items-start py-2 pointer-fine:h-auto">
+            <MenuItem disabled className="items-start">
               <XCircleIcon aria-hidden className="mt-0.5" />
               <span>
                 <span className="block">{m.savings_accounts_close()}</span>

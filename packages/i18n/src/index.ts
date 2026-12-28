@@ -6,5 +6,6 @@ export {
   formatMonthYear,
   formatTime,
   type TimeZone,
+  zoneLabel,
 } from "./formatters/date";
 export { compactParts, formatCompact, formatNumber } from "./formatters/number";

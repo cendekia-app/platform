@@ -41,13 +41,14 @@ const Name = "grading"
 
 // Module is the grading module. Everything it serves stays behind academic.ReportsFlag.
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"academic", "access", "attendance", "audit", "entitlement", "org", "people", "roster"}},
-	fx.Provide(fx.Private, newService, http.NewHandler),
+	fx.Provide(fx.Private, newService, newFamily, http.NewHandler),
 	fx.Provide(fx.Annotate(func(s *application.Service) []export.Source {
 		return []export.Source{application.ScoreExport{Service: s}}
 	},
 		fx.ResultTags(`group:"export.sources,flatten"`))),
 	fx.Provide(fx.Annotate(func() roster.RolloverChecker { return unreported{} }, fx.ResultTags(`group:"roster.rollover_checks"`))),
 	fx.Provide(fx.Annotate(func(s *application.Service, in storage) intake { return intake{s, in.Audit} }, fx.As(new(Intake)))),
+	fx.Provide(fx.Annotate(func(s *application.Service) issued { return issued{s} }, fx.As(new(IssuedScores)))),
 	app.ProvideRoutes(http.Handler.Routes),
 	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),
@@ -224,17 +225,23 @@ func (s school) Letterhead(ctx context.Context, on value.Date) (application.Lett
 	if err != nil {
 		return application.Letterhead{}, fmt.Errorf("read letterhead: %w", err)
 	}
-	out := application.Letterhead{Name: l.Unit.Name, Number: l.Unit.NPSN, Address: strings.Join(l.AddressLines, ", "), Level: l.Unit.Level}
-	if out.Number == "" {
-		out.Number = l.Unit.NSM
-	}
-	for _, o := range l.Officials {
-		if o.Position == "principal" {
-			out.Principal = o.Name
-			break
-		}
-	}
+	out := application.Letterhead{Name: l.Unit.Name, Number: l.SchoolNumber(), Address: strings.Join(l.AddressLines, ", "), Place: l.Place(), Level: l.Unit.Level}
+	out.Principal, out.PrincipalID = l.Principal()
 	return out, nil
+}
+
+func (s school) StaffNumber(ctx context.Context, staff value.ID, on value.Date) (string, error) {
+	info, err := s.People.Staff(ctx, staff, on)
+	if errors.Is(err, people.ErrNotFound) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read staff number: %w", err)
+	}
+	if info.NIP != "" {
+		return org.StaffNumber("nip", info.NIP), nil
+	}
+	return org.StaffNumber("nuptk", info.NUPTK), nil
 }
 
 func (s school) MayRead(ctx context.Context, student value.ID) error {
@@ -270,4 +277,30 @@ func (unreported) CheckRollover(ctx context.Context, tx pgx.Tx, cohort roster.Ro
 		return nil, err
 	}
 	return []roster.RolloverCheck{{Code: "reports_unpublished", Severity: "warning", Count: n}}, nil
+}
+
+// newFamily returns nil without a database, like newService.
+func newFamily(in storage, owners sources, clock value.Clock) *application.Family {
+	if in.Pool == nil {
+		return nil
+	}
+	return &application.Family{Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, School: familySchool{school{sources: owners, clock: clock, audit: in.Audit}}}
+}
+
+// familySchool implements application.FamilySchool; it logs reads the way staff reads are logged.
+type familySchool struct{ school }
+
+func (f familySchool) Open(ctx context.Context) (value.ID, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || !scope.Family() || f.Flags == nil {
+		return value.ID{}, domain.ErrOff
+	}
+	on, err := f.Flags.Enabled(ctx, academic.ReportsFlag, scope.Unit, false)
+	if err != nil {
+		return value.ID{}, fmt.Errorf("read report flag: %w", err)
+	}
+	if !on {
+		return value.ID{}, domain.ErrOff
+	}
+	return scope.Child, nil
 }

@@ -55,7 +55,6 @@ export function WorkList({
     <Card>
       <Toolbar
         inset
-        className="border-b"
         search={term}
         onSearch={search}
         placeholder={m.grd_search()}

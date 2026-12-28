@@ -50,7 +50,7 @@ export function AppearancePage({
     () => (
       <Select
         id="appearance-language"
-        className="h-auto min-h-9 w-44 max-w-full py-2 pointer-coarse:min-h-11 [&>span]:wrap-break-word [&>span]:whitespace-normal"
+        className="h-auto min-h-9 w-44 max-w-full pointer-coarse:min-h-11 [&>span]:wrap-break-word [&>span]:whitespace-normal"
         options={languages}
         value={language}
         dir={getTextDirection(language)}

@@ -37,6 +37,8 @@ func TestChildScopeAdmitsOnlyAResolvedChild(t *testing.T) {
 		{"another child", "wali", id.String(), change(func(s *tenancy.Scope) { s.Child = value.NewID() }), 404},
 		{"another caller", "wali", id.String(), change(func(s *tenancy.Scope) { s.Subject = "orang lain" }), 404},
 		{"no guardian", "wali", id.String(), change(func(s *tenancy.Scope) { s.Guardian = value.ID{} }), 404},
+		{"the child themself", "wali", id.String(), change(func(s *tenancy.Scope) { s.Guardian, s.Self = value.ID{}, true }), 204},
+		{"child and guardian at once", "wali", id.String(), change(func(s *tenancy.Scope) { s.Self = true }), 404},
 		{"no unit", "wali", id.String(), change(func(s *tenancy.Scope) { s.Unit = value.ID{} }), 404},
 		{"many units", "wali", id.String(), change(func(s *tenancy.Scope) { s.Units = []value.ID{value.NewID()} }), 404},
 		{"no session", "", id.String(), change(func(*tenancy.Scope) {}), 401},
@@ -67,5 +69,20 @@ func TestUnitOnlyDropsTheChild(t *testing.T) {
 	got, ok := tenancy.From(tenancy.UnitOnly(tenancy.With(t.Context(), s)))
 	if !ok || got.Family() || got.Write || got.Unit != s.Unit || got.Guardian != (value.ID{}) {
 		t.Errorf("scope %+v", got)
+	}
+}
+
+func TestPupilFromNamesOnlyTheStudent(t *testing.T) {
+	child := tenancy.Scope{Subject: "murid", Unit: value.NewID(), Foundation: value.NewID(), Child: value.NewID(), ChildClass: value.NewID(), Self: true}
+	guardian := child
+	guardian.Self, guardian.Guardian = false, value.NewID()
+	staff := tenancy.Scope{Subject: "guru", Unit: child.Unit, Self: true}
+	if p, ok := tenancy.PupilFrom(tenancy.With(t.Context(), child)); !ok || p.ID != child.Child || p.Class != child.ChildClass {
+		t.Errorf("student: %+v %v", p, ok)
+	}
+	for name, ctx := range map[string]context.Context{"guardian": tenancy.With(t.Context(), guardian), "staff": tenancy.With(t.Context(), staff), "nobody": t.Context()} {
+		if p, ok := tenancy.PupilFrom(ctx); ok {
+			t.Errorf("%s: %+v", name, p)
+		}
 	}
 }

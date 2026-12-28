@@ -85,24 +85,17 @@ export function GuardianPinEntry({ unit, guardian, reset, close }: Props) {
       }}
     >
       <DialogContent
-        className="fixed inset-0 h-dvh max-w-none items-center justify-center overflow-y-auto rounded-none p-6"
+        size="full"
         onInteractOutside={(event) => event.preventDefault()}
         onKeyDown={(event) => {
           if (typing && (event.key === "Backspace" || /^\d$/.test(event.key))) type(event.key);
         }}
       >
         <div className="grid w-full max-w-xs gap-5 text-center pointer-coarse:[&_:is(button,select)]:min-h-11">
-          <DialogTitle
-            key={round}
-            ref={round ? focus : undefined}
-            tabIndex={-1}
-            className="text-xl text-balance outline-none"
-          >
+          <DialogTitle key={round} ref={round ? focus : undefined} tabIndex={-1}>
             {title[step]()}
           </DialogTitle>
-          <DialogDescription className="text-base">
-            {description(step, guardian.fullName)}
-          </DialogDescription>
+          <DialogDescription>{description(step, guardian.fullName)}</DialogDescription>
           <p role="alert" className="text-sm text-destructive-ink empty:hidden">
             {notice}
           </p>
