@@ -22,6 +22,7 @@ func (s seeder) feeConsent(out school) {
 	notice := s.create(console, value.ID{}, base+"/notices", fmt.Sprintf(`{"title":"Pemberitahuan privasi sekolah","effectiveFrom":%q,"body":%q}`, today,
 		"Sekolah menyimpan nama, kelas, tabungan, dan tagihan murid untuk menyelenggarakan pendidikan. Wali dapat meminta untuk melihat atau memperbaiki data anaknya."))
 	purpose := s.create(console, value.ID{}, base+"/consent-purposes", `{"code":"fee_administration","title":"Penagihan biaya sekolah","description":"Nama dan kelas anak dipakai untuk membuat tagihan dan kuitansi."}`)
+	s.create(console, value.ID{}, base+"/consent-purposes", `{"code":"mobile_view","title":"Melihat data anak di portal wali","description":"Wali melihat tabungan, presensi, rapor, dan pengumuman anaknya dari HP."}`)
 	pupils := out.students["4A"]
 	for _, p := range pupils[:len(pupils)-1] {
 		s.post(operator, unit, "/privacy/consent-decisions", fmt.Sprintf(`{"studentId":%q,"guardianId":%q,"authorityId":%q,"purposeId":%q,"decision":"given","noticeId":%q,"evidence":"witnessed_in_person","decidedOn":%q}`,
@@ -49,7 +50,7 @@ func TestFeeJourney(t *testing.T) {
 	idp := newIdentity(t)
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL)
-	api := serveAPI(t, d, idp.keys)
+	api := serveAPI(t, d, idp)
 	out := seed(t, d, api, idp)
 	s := seeder{t, api, idp}
 	unit, treasurer, principal, teller := out.units[0], out.accounts["treasurer"], out.accounts["principal"], out.accounts["teller"]

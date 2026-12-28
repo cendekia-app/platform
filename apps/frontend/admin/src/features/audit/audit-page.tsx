@@ -24,6 +24,7 @@ const actors = {
   staff: m.console_actor_staff,
   console: m.console_actor_console,
   system: m.console_actor_system,
+  guardian: m.console_actor_guardian,
   guardian_pin: m.console_actor_guardian,
 };
 const who = (entry: AuditEntry) => entry.actorName ?? actors[entry.actorKind]();

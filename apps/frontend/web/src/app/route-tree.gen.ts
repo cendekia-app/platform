@@ -15,6 +15,7 @@ import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as CalendarRouteImport } from "./routes/calendar";
 import { Route as DeliveriesRouteImport } from "./routes/deliveries";
 import { Route as GuardianRouteImport } from "./routes/guardian";
+import { Route as MyChildrenRouteImport } from "./routes/my-children";
 import { Route as NotificationsRouteImport } from "./routes/notifications";
 import { Route as StudentRouteImport } from "./routes/student";
 import { Route as TasksRouteImport } from "./routes/tasks";
@@ -128,6 +129,11 @@ const DeliveriesRoute = DeliveriesRouteImport.update({
 const GuardianRoute = GuardianRouteImport.update({
   id: "/guardian",
   path: "/guardian",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const MyChildrenRoute = MyChildrenRouteImport.update({
+  id: "/my-children",
+  path: "/my-children",
   getParentRoute: () => rootRouteImport,
 } as any);
 const NotificationsRoute = NotificationsRouteImport.update({
@@ -562,6 +568,7 @@ export interface FileRoutesByFullPath {
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
@@ -654,6 +661,7 @@ export interface FileRoutesByTo {
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
@@ -747,6 +755,7 @@ export interface FileRoutesById {
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
@@ -841,6 +850,7 @@ export interface FileRouteTypes {
     | "/calendar"
     | "/deliveries"
     | "/guardian"
+    | "/my-children"
     | "/notifications"
     | "/student"
     | "/tasks"
@@ -933,6 +943,7 @@ export interface FileRouteTypes {
     | "/calendar"
     | "/deliveries"
     | "/guardian"
+    | "/my-children"
     | "/notifications"
     | "/student"
     | "/tasks"
@@ -1025,6 +1036,7 @@ export interface FileRouteTypes {
     | "/calendar"
     | "/deliveries"
     | "/guardian"
+    | "/my-children"
     | "/notifications"
     | "/student"
     | "/tasks"
@@ -1118,6 +1130,7 @@ export interface RootRouteChildren {
   CalendarRoute: typeof CalendarRoute;
   DeliveriesRoute: typeof DeliveriesRoute;
   GuardianRoute: typeof GuardianRoute;
+  MyChildrenRoute: typeof MyChildrenRoute;
   NotificationsRoute: typeof NotificationsRoute;
   StudentRoute: typeof StudentRoute;
   TasksRoute: typeof TasksRoute;
@@ -1246,6 +1259,13 @@ declare module "@tanstack/react-router" {
       path: "/guardian";
       fullPath: "/guardian";
       preLoaderRoute: typeof GuardianRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/my-children": {
+      id: "/my-children";
+      path: "/my-children";
+      fullPath: "/my-children";
+      preLoaderRoute: typeof MyChildrenRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/notifications": {
@@ -1846,6 +1866,7 @@ const rootRouteChildren: RootRouteChildren = {
   CalendarRoute: CalendarRoute,
   DeliveriesRoute: DeliveriesRoute,
   GuardianRoute: GuardianRoute,
+  MyChildrenRoute: MyChildrenRoute,
   NotificationsRoute: NotificationsRoute,
   StudentRoute: StudentRoute,
   TasksRoute: TasksRoute,

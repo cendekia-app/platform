@@ -661,6 +661,8 @@
   "audit_thing_access_onboarding_grant": "akses awal",
   "audit_thing_access_support_grant": "izin bantuan",
   "audit_thing_auth_account": "akun",
+  "audit_thing_auth_guardian_account_link": "akses portal wali",
+  "audit_thing_auth_guardian_invitation": "undangan wali",
   "audit_thing_auth_invitation": "undangan",
   "audit_thing_auth_board_invitation": "undangan pengurus",
   "audit_thing_billing_activation_record": "bukti aktivasi",
