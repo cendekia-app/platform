@@ -1,6 +1,7 @@
 import type { MyChild } from "@cendekia/api-client/access";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ErrorState } from "@cendekia/ui/components/error-state";
@@ -13,6 +14,7 @@ import { Link } from "@tanstack/react-router";
 import { myChildrenQuery } from "~/api/my-children";
 import { portalHome } from "~/lib/portal-paths";
 
+import { childAttendanceQuery } from "../hooks/child-api";
 import { ChildPage } from "./child-page";
 
 /** The guardian's children across every school that let them in, or one of them. An only child needs no choosing. */
@@ -56,20 +58,25 @@ export function ChildrenPage({ childId }: { childId?: string }) {
   );
 }
 
-const ChildCard = ({ child }: { child: MyChild }) => (
-  <Link
-    to="/my-children/$childId"
-    params={{ childId: child.id }}
-    className="flex items-center gap-3 rounded-xl bg-card p-5 shadow-card outline-none hover:bg-subtle focus-visible:shadow-focus"
-  >
-    <Avatar name={child.fullName} size="lg" aria-hidden />
-    <span className="min-w-0 flex-1">
-      <span className="block font-semibold wrap-anywhere">{child.fullName}</span>
-      <Tags items={[child.className, child.unitName]} />
-    </span>
-    <CaretRightIcon aria-hidden className="shrink-0 text-muted-foreground" />
-  </Link>
-);
+function ChildCard({ child }: { child: MyChild }) {
+  const { data } = useQuery(childAttendanceQuery(child.id));
+  const unexplained = !!data && "unexplained" in data && data.unexplained.length > 0;
+  return (
+    <Link
+      to="/my-children/$childId"
+      params={{ childId: child.id }}
+      className="flex items-center gap-3 rounded-xl bg-card p-5 shadow-card outline-none hover:bg-subtle focus-visible:shadow-focus"
+    >
+      <Avatar name={child.fullName} size="lg" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold wrap-anywhere">{child.fullName}</span>
+        <Tags items={[child.className, child.unitName]} />
+      </span>
+      {unexplained && <Badge tone="danger">{m.absent_short()}</Badge>}
+      <CaretRightIcon aria-hidden className="shrink-0 text-muted-foreground" />
+    </Link>
+  );
+}
 
 const BackToAll = () => (
   <Link

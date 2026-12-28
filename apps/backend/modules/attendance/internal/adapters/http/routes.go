@@ -32,8 +32,9 @@ type Classes struct {
 	Calendar string     `json:"calendar" enum:"open,closed,unconfirmed" maxLength:"11" doc:"Whether the day is a school day, or the principal has yet to confirm the calendar."`
 }
 type Pupil struct {
-	ID   value.ID `json:"id" format:"uuid" maxLength:"36"`
-	Name string   `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	ID    value.ID    `json:"id" format:"uuid" maxLength:"36"`
+	Name  string      `json:"name" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
+	Leave *PupilLeave `json:"leave,omitempty" doc:"What a guardian said about this day. A suggestion; the mark the teacher sends counts."`
 }
 type Register struct {
 	ID        value.ID      `json:"id" format:"uuid" maxLength:"36"`
@@ -122,11 +123,12 @@ type receipt struct {
 type Handler struct {
 	service *application.Service
 	family  *application.Family
+	leave   *application.FamilyLeave
 }
 
 // NewHandler returns the module's handler.
-func NewHandler(s *application.Service, f *application.Family) Handler {
-	return Handler{service: s, family: f}
+func NewHandler(s *application.Service, f *application.Family, l *application.FamilyLeave) Handler {
+	return Handler{service: s, family: f, leave: l}
 }
 
 // Routes describes the module's operations.
@@ -136,6 +138,7 @@ func (h Handler) Routes() app.Routes {
 
 func (h Handler) contracts(c app.Contracts) {
 	h.familyContracts(c)
+	h.leaveContracts(c)
 	app.Handle[DayQuery, Result[Classes]](c, "unit", "attendance.register.read", huma.Operation{
 		OperationID: "listAttendanceClasses", Method: "GET", Path: "/classes", Summary: "List classes available on a school day",
 		Description: "The classes the caller may open, each with the totals of its accepted register. Problems: attendance-off, attendance-day-closed, attendance-no-staff-record, attendance-semester-missing, attendance-source-unavailable.", Errors: []int{409, 422},

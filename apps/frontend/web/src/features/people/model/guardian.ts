@@ -126,6 +126,8 @@ const refusals: Record<string, () => string> = {
   "guardian-pin-missing": m.family_pin_missing,
   "guardian-has-no-visible-child": m.portal_access_no_child,
   "guardian-has-account": m.portal_access_has_account,
+  "student-account-not-ready": m.student_account_not_ready,
+  "student-has-account": m.student_account_exists,
   "rate-limited": m.family_limited,
 };
 export const problemCode = (error: unknown) =>

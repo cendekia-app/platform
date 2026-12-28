@@ -28,6 +28,7 @@ const named = (id: string, fullName: string) => ({
   unitId: "u1",
   className: "4A",
   unitName: "SD Contoh",
+  self: false,
 });
 const elder = named("c1", "Kakak Contoh");
 const younger = named("c2", "Adik Contoh");
@@ -64,6 +65,6 @@ it("shows the chosen child with the way back", () => {
 
 it("gives no reason for a child who is not theirs to see", () => {
   open([elder], "somebody");
-  expect(screen.getByText("Belum ada data anak yang bisa ditampilkan")).toBeVisible();
+  expect(screen.getByText("Belum ada data yang bisa ditampilkan")).toBeVisible();
   expect(screen.queryByText("Kakak Contoh")).toBeNull();
 });

@@ -740,7 +740,8 @@ export const sections: readonly Section[] = [
         label: m.nav_absence_requests,
         icon: TrayIcon,
         route: "/attendance/leave",
-        permission: "attendance.correction_request",
+        permission: "attendance.leave_notice",
+        flag: "attendance.leave_notices",
         lenses: ["kelola", "pantau", "kelas"],
       },
       {
