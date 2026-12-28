@@ -1,11 +1,10 @@
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
-import { Card } from "@cendekia/ui/components/card";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { Toolbar } from "@cendekia/ui/components/toolbar";
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { CalendarDaysIcon } from "@heroicons/react/20/solid";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 
 import { demoTasks, personById, personIdByName } from "../hooks/demo-tasks";
 import { inScope, matches } from "../model/board";
@@ -19,13 +18,15 @@ type TasksPageProps = {
   unitName?: string | null;
   viewerName?: string | null;
   onNavigate?: (route: string) => void;
+  /** What waits for this person across the modules: the whole page until people can hand each other work. */
+  waiting?: ReactNode;
 };
 
 /**
  * Tugas: one board for the whole institution. People hand work to each other here, and tasks a
  * module raises sit beside them, so nobody keeps a second list.
  */
-export function TasksPage({ unitName, viewerName, onNavigate }: TasksPageProps) {
+export function TasksPage({ unitName, viewerName, onNavigate, waiting }: TasksPageProps) {
   const [repository] = useState<TaskRepository | null>(() =>
     import.meta.env.VITE_API_MOCK === "true" ? demoTasks(unitName) : null,
   );
@@ -34,9 +35,7 @@ export function TasksPage({ unitName, viewerName, onNavigate }: TasksPageProps) 
     return (
       <Page>
         <PageHeader title={m.nav_tasks()} />
-        <Block>
-          <Card className="p-5 text-sm text-muted-foreground">{m.tasks_live()}</Card>
-        </Block>
+        <Block>{waiting}</Block>
       </Page>
     );
   }

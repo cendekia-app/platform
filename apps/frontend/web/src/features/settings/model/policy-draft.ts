@@ -2,7 +2,7 @@ import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
 import { clock } from "./policy-text";
-import type { Policy, PolicyValue } from "./settings-repository";
+import type { Policy, PolicyChange, PolicyValue } from "./settings-repository";
 
 const sorted = (v: PolicyValue) =>
   JSON.stringify({
@@ -56,3 +56,7 @@ export function draftProblem(policy: Policy, draft: PolicyValue): string | null 
     (same(policy.value, draft) ? m.policy_unchanged() : null)
   );
 }
+
+/** The proposals this person may decide on: nobody approves their own. */
+export const toDecide = (changes: readonly PolicyChange[], me: string | undefined) =>
+  changes.filter(({ status, proposedBy }) => status === "proposed" && proposedBy !== me);

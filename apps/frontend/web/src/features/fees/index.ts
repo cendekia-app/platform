@@ -1,4 +1,4 @@
-export { FeeDecisions } from "./components/fee-decisions";
+export { feeTopics } from "./hooks/waiting-topics";
 export {
   CashPage,
   ContributionsPage,
