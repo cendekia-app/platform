@@ -1,46 +1,82 @@
+import type { MyChild } from "@cendekia/api-client/access";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
-import { Card, CardBody } from "@cendekia/ui/components/card";
+import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
 import { Tags } from "@cendekia/ui/components/tag";
+import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 
 import { myChildrenQuery } from "~/api/my-children";
+import { portalHome } from "~/lib/portal-paths";
 
-/** The guardian's children across every school that let them in. */
-export function ChildrenPage() {
+import { ChildPage } from "./child-page";
+
+/** The guardian's children across every school that let them in, or one of them. An only child needs no choosing. */
+export function ChildrenPage({ childId }: { childId?: string }) {
   const children = useQuery(myChildrenQuery);
   if (children.isError) return <ErrorState onRetry={() => void children.refetch()} />;
   if (children.isPending)
     return (
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Skeleton className="h-20 rounded-xl" />
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-14 rounded-xl" />
+        <Skeleton className="h-48 rounded-xl" />
       </div>
     );
-  if (children.data.length === 0)
+  const only = children.data.length === 1 ? children.data[0] : undefined;
+  const child = childId ? children.data.find(({ id }) => id === childId) : only;
+  if (child)
     return (
-      <Card>
-        {/* No reason: it can concern the other parent (0036 UX-004). */}
-        <EmptyState title={m.my_children_none()} description={m.my_children_ask()} />
-      </Card>
+      <>
+        {!only && <BackToAll />}
+        <ChildPage key={child.id} child={child} />
+      </>
+    );
+  if (children.data.length === 0 || childId)
+    return (
+      <>
+        {children.data.length > 0 && <BackToAll />}
+        <Card>
+          {/* No reason: it can concern the other parent (0036 UX-004). */}
+          <EmptyState title={m.my_children_none()} description={m.my_children_ask()} />
+        </Card>
+      </>
     );
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
-      {children.data.map((child) => (
-        <li key={child.id}>
-          <Card>
-            <CardBody className="flex-row items-center gap-3 pt-5">
-              <Avatar name={child.fullName} size="lg" aria-hidden />
-              <div className="min-w-0">
-                <h2 className="font-semibold wrap-anywhere">{child.fullName}</h2>
-                <Tags items={[child.className, child.unitName]} />
-              </div>
-            </CardBody>
-          </Card>
+      {children.data.map((item) => (
+        <li key={item.id}>
+          <ChildCard child={item} />
         </li>
       ))}
     </ul>
   );
 }
+
+const ChildCard = ({ child }: { child: MyChild }) => (
+  <Link
+    to="/my-children/$childId"
+    params={{ childId: child.id }}
+    className="flex items-center gap-3 rounded-xl bg-card p-5 shadow-card outline-none hover:bg-subtle focus-visible:shadow-focus"
+  >
+    <Avatar name={child.fullName} size="lg" aria-hidden />
+    <span className="min-w-0 flex-1">
+      <span className="block font-semibold wrap-anywhere">{child.fullName}</span>
+      <Tags items={[child.className, child.unitName]} />
+    </span>
+    <CaretRightIcon aria-hidden className="shrink-0 text-muted-foreground" />
+  </Link>
+);
+
+const BackToAll = () => (
+  <Link
+    to={portalHome}
+    className="mb-2 flex min-h-11 items-center gap-1 self-start rounded-lg text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:shadow-focus"
+  >
+    <CaretLeftIcon aria-hidden />
+    {m.my_children_all()}
+  </Link>
+);

@@ -309,3 +309,20 @@ func (r Accounts) FamilyLinks(ctx context.Context, account value.ID) (out []acce
 	}
 	return out, nil
 }
+
+// GuardiansLinked returns which of guardians are linked to an account in the scoped unit. A unit reads its links and not
+// the accounts behind them, so one whose account was deactivated counts until the office ends the link.
+func (r Accounts) GuardiansLinked(ctx context.Context, guardians []value.ID) (out []value.ID, err error) {
+	err = db.InTenantBatch(ctx, r.Pool, func(b *pgx.Batch) {
+		b.Queue(`SELECT guardian_id FROM auth.guardian_account WHERE unit_id=tenancy.current_unit() AND guardian_id=ANY($1::uuid[]) AND status='active'`, guardians).Query(func(rows pgx.Rows) error {
+			if out, err = pgx.CollectRows(rows, pgx.RowTo[value.ID]); err != nil {
+				return fmt.Errorf("collect linked guardians: %w", err)
+			}
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read linked guardians: %w", err)
+	}
+	return out, nil
+}
