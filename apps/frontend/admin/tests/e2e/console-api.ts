@@ -68,11 +68,13 @@ const tickets = [
   { category: "data_import", summary: "Impor murid berhenti di baris 40.", status: "open" },
   { category: "question", summary: "Cara mencetak kuitansi setoran kelas.", status: "responded" },
   { category: "report", summary: "Laporan mingguan belum muncul.", status: "resolved" },
+  { category: "question", summary: "Struk setoran kelas tidak keluar.", status: "responded" },
 ].map((ticket, n) =>
   Object.assign(ticket, {
     id: id(6, n),
     foundationId: id(1, n),
-    channel: "whatsapp",
+    channel: n === 3 ? "app" : "whatsapp",
+    ...(n === 3 ? { page: "/finance/savings", unitId: id(3, 6) } : {}),
     reporterRole: "operator",
     receivedAt: at(-n - 1),
     createdBy: "console",
@@ -81,6 +83,11 @@ const tickets = [
     ...(n === 2 ? { resolvedAt: at(-1) } : {}),
   }),
 );
+/** The one ticket that somebody of a school sent from the app. */
+export const questionTicket = tickets.find(({ channel }) => channel === "app");
+const questionMessages = [
+  { id: id(24, 0), fromSchool: true, text: "Struk setoran tidak tercetak.", sentAt: at(-1) },
+];
 const incidents = [
   {
     id: id(7, 0),
@@ -368,6 +375,9 @@ function answer(path: string, url: URL): unknown {
     };
   const invoice = invoices.find((item) => path === `/invoices/${item.id}`);
   if (invoice) return withLines(invoice);
+  if (path.endsWith("/messages")) return { items: questionMessages };
+  const ticket = tickets.find((item) => path === `/support-tickets/${item.id}`);
+  if (ticket) return ticket;
   if (path.startsWith("/signups/")) return signUps.find((item) => path === `/signups/${item.id}`);
   const known = parts[path.split("/").slice(3).join("/")];
   if (known) return known();

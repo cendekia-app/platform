@@ -1255,5 +1255,18 @@
   "custom_archive_title": "Arsipkan {field}?",
   "custom_archive_hint": "Kolom hilang dari formulir dan namanya tidak bisa dipakai ulang sebagai kolom yang sama. Data yang sudah diisi tetap tersimpan.",
   "custom_archive_done": "Kolom {field} diarsipkan.",
-  "audit_thing_setting_custom_field": "kolom tambahan"
+  "audit_thing_setting_custom_field": "kolom tambahan",
+  "console_question_talk": "Percakapan",
+  "console_question_page": "Halaman",
+  "console_question_school": "Sekolah",
+  "console_question_reply": "Balasan",
+  "console_question_reply_hint": "Penanya membaca balasan ini di aplikasi. Jangan tulis NISN, NIK, nomor HP atau email.",
+  "console_question_send": "Kirim balasan",
+  "console_question_check": "Periksa pengiriman",
+  "console_question_unsure": "Belum pasti terkirim karena jawaban server tidak sampai. Tekan Periksa pengiriman. Balasan tidak akan terkirim dua kali.",
+  "console_question_empty": "Tulis balasan dulu.",
+  "console_question_last": "Pesan terakhir",
+  "console_question_last_hint": "5 sampai 500 karakter. Penanya membaca pesan ini, lalu pertanyaan selesai.",
+  "console_question_newest": "Pesan terbaru dari sekolah",
+  "console_question_newer": "Penanya baru saja menulis. Baca pesan terbarunya, lalu selesaikan lagi bila sudah terjawab."
 }

@@ -22,7 +22,7 @@ const filters: Filter[] = ["all", "open", "responded", "resolved"];
 export function TicketList({ foundation }: { foundation?: string }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [search, setSearch] = useState("");
-  const [open, setOpen] = useState<string>();
+  const [open, setOpen] = useState<SupportTicket>();
   const [adding, setAdding] = useState(false);
   const { nameOf } = useDirectory();
   const pages = useTickets({
@@ -33,7 +33,6 @@ export function TicketList({ foundation }: { foundation?: string }) {
   const shown = pages.items.filter((item) =>
     `${item.summary} ${nameOf(item.foundationId)}`.toLowerCase().includes(needle),
   );
-  const picked = pages.items.find((item) => item.id === open);
   return (
     <>
       <RecordList<SupportTicket>
@@ -69,7 +68,7 @@ export function TicketList({ foundation }: { foundation?: string }) {
         ]}
         row={(item) => ({
           key: item.id,
-          onClick: () => setOpen(item.id),
+          onClick: () => setOpen(item),
           cells: [
             <TwoLine
               key="summary"
@@ -89,7 +88,7 @@ export function TicketList({ foundation }: { foundation?: string }) {
           description: filter === "all" ? m.console_tickets_none_next() : undefined,
         }}
       />
-      {picked && <TicketSheet ticket={picked} onClose={() => setOpen(undefined)} />}
+      {open && <TicketSheet ticket={open} onClose={() => setOpen(undefined)} />}
       {adding && <TicketForm foundation={foundation} onClose={() => setAdding(false)} />}
     </>
   );
