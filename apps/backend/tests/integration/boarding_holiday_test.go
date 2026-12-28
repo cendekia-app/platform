@@ -95,9 +95,11 @@ func TestADormitoryGoesHomeTogether(t *testing.T) {
 	// Nobody goes a day early; from the first day on no approval is needed, but the rest of the checks stay.
 	father, _ := w.linkAnother("a2", "Bapak Siswa", false)
 	mother := w.guardianOf("a2")
+	// BR-008. The boundary is local midnight even when the announcement says 08:00.
+	w.clock.now = time.Date(2027, 2, 12, 16, 59, 59, 0, time.UTC)
 	wantProblem(t, w.step("homeroom_b", mine[0]["id"], "departure", `{"identityChecked":true}`), 409, "leave-not-allowed")
 	wantProblem(t, w.goesHome("homeroom_b", "a2", holiday, mother, "guardian", false), 409, "leave-not-allowed")
-	w.clock.now = w.clock.now.Add(24 * time.Hour)
+	w.clock.now = w.clock.now.Add(time.Second)
 	wantProblem(t, w.step("homeroom_b", mine[0]["id"], "departure", `{"identityChecked":false}`), 422, "identity-not-checked")
 	w.must(w.step("homeroom_b", mine[0]["id"], "departure", `{"identityChecked":true}`), 204)
 	wantProblem(t, w.fetchedBy("ibu", "a1", holiday, named), 409, "leave-moved-on")

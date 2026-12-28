@@ -224,6 +224,9 @@ func TestOnlyThePupilWritesTheJournal(t *testing.T) {
 func TestAPlacementNamesWhatItLacks(t *testing.T) {
 	t.Parallel()
 	w := vocationalWorld(t)
+	// The shared portal fixture gives each pupil a local number only.
+	identifier := strings.Repeat("1", 10)
+	w.exec(`UPDATE people.student SET nisn=$1 WHERE id=$2`, identifier, w.students["a1"])
 	partner := w.partner("Bengkel Contoh", "2027-12-31")
 	w.must(w.place(partner, "homeroom_a", "2027-01-04", "2027-02-12", "a1"), 204)
 	w.must(w.place(partner, "homeroom_a", "2027-01-04", "2027-02-13", "b1"), 204)
@@ -256,8 +259,11 @@ func TestAPlacementNamesWhatItLacks(t *testing.T) {
 	wantProblem(t, w.teacher("operator", "POST", path+"/cancel", `{"reason":"Salah"}`), 409, "placement-closed")
 	wantProblem(t, w.versioned("operator", "PUT", path+"/assessment", 2, strings.Replace(assessed, `"absent":2`, `"absent":41`, 1)), 422, "validation-failed")
 	page := w.must(w.teacher("homeroom_a", "GET", path, ""), 200)
-	if mark := page["assessment"].(map[string]any); mark["absent"] != 2.0 || len(rows(mark, "goals")) != 2 || rows(mark, "goals")[0]["score"] != 90.0 || page["class"] == "" || page["nisn"] == "" {
-		t.Errorf("the mark sheet holds %v of %v %v", mark, page["class"], page["nisn"])
+	if mark := page["assessment"].(map[string]any); mark["absent"] != 2.0 || len(rows(mark, "goals")) != 2 || rows(mark, "goals")[0]["score"] != 90.0 {
+		t.Error("the mark sheet lost the days absent or the assessed goals")
+	}
+	if page["class"] != "7A" || page["nisn"] != identifier {
+		t.Error("the mark sheet does not match the pupil's class and national number")
 	}
 	// The next pupil at this partner is assessed on the same goals, and elsewhere on those of the ministry.
 	if goals := fmt.Sprint(w.must(w.teacher("homeroom_a", "GET", strings.TrimSuffix(other, "/assessment"), ""), 200)["goals"]); goals != "[Merawat rem Tertib K3]" {
@@ -311,9 +317,8 @@ func TestCompetencyTestsKeepEveryResult(t *testing.T) {
 	wantProblem(t, results(again, 2, mark("b1", "competent", 88)), 409, "test-not-begun")
 	w.must(w.versioned("operator", "PUT", competencyTests+"/"+again, 2, body("2027-02-12", "b1")), 204)
 	w.must(results(again, 3, mark("b1", "competent", 88)), 204)
-	tests := rows(w.must(w.about("lain", "b1", childVocational), 200), "tests")
-	outcomes := make([]any, 0, len(tests))
-	for _, test := range tests {
+	outcomes := make([]any, 0, 2)
+	for _, test := range rows(w.must(w.about("lain", "b1", childVocational), 200), "tests") {
 		outcomes = append(outcomes, test["result"].(map[string]any)["outcome"])
 	}
 	if fmt.Sprint(outcomes) != "[competent not_yet]" {
