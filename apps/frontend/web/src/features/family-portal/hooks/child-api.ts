@@ -16,10 +16,13 @@ import {
 import {
   askChildLeave,
   cancelChildLeave,
+  type ChildBoarding,
   getChildBoarding,
+  type LeaveCompanyForm,
   type LeavePlan,
   listChildHealthVisits,
   listChildLeaves,
+  setChildPickup,
 } from "@cendekia/api-client/boarding";
 import {
   listChildAnnouncements,
@@ -215,10 +218,11 @@ export const childBedQuery = (child: string) =>
   queryOptions({
     queryKey: key(child, "bed"),
     queryFn: () =>
-      orAbsent(async () => {
+      orAbsent(async (): Promise<Required<ChildBoarding> | { absent: string }> => {
         const result = await getChildBoarding(about(child));
         if (result.status !== 200) throw new Error("getChildBoarding");
-        return result.data.bed ?? { absent: "" };
+        const { bed, holidays } = result.data;
+        return bed ? { bed, holidays } : { absent: "" };
       }),
   });
 
@@ -239,6 +243,9 @@ export const askStayLeave = (child: string, idempotencyKey: string, plan: LeaveP
       headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey },
     }),
   );
+
+export const setStayPickup = (child: string, holiday: string, company: LeaveCompanyForm) =>
+  setChildPickup(holiday, company, about(child));
 
 export const cancelStayLeave = (child: string, id: string) => cancelChildLeave(id, about(child));
 

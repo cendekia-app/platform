@@ -6,7 +6,7 @@ import (
 
 type PartnerForm struct {
 	Name           string      `json:"name" minLength:"1" maxLength:"160" pattern:"^[^\\x00-\\x1f]*$"`
-	Kind           string      `json:"kind" enum:"business,industry,state_company,government,other"`
+	Kind           string      `json:"kind" enum:"business,industry,state_company,government,school,other" doc:"School is a unit of the school itself, such as a teaching factory. It needs no agreement."`
 	Address        string      `json:"address" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$"`
 	Contact        string      `json:"contact" maxLength:"160" pattern:"^[^\\x00-\\x1f]*$" doc:"Who to call, and how. Pupils and guardians of the partner read it."`
 	Agreement      string      `json:"agreement" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Number of the agreement. Empty without one."`
@@ -129,14 +129,19 @@ type PlacementVisit struct {
 	VisitForm
 }
 
+type InternshipGoal struct {
+	Text        string `json:"text" minLength:"1" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$" doc:"What the pupil had to learn at the partner."`
+	Score       int32  `json:"score" minimum:"0" maximum:"100"`
+	Description string `json:"description" maxLength:"500" pattern:"^[^\\x00]*$" doc:"What the pupil masters, and what needs work."`
+}
+
 type InternshipAssessmentForm struct {
-	Attitude    int32      `json:"attitude" minimum:"0" maximum:"100"`
-	Knowledge   int32      `json:"knowledge" minimum:"0" maximum:"100"`
-	Skill       int32      `json:"skill" minimum:"0" maximum:"100"`
-	Mentor      string     `json:"mentor" minLength:"1" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Who assessed the pupil at the partner."`
-	On          value.Date `json:"on" format:"date" maxLength:"10"`
-	Note        string     `json:"note" maxLength:"1000" pattern:"^[^\\x00]*$"`
-	Certificate string     `json:"certificate" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Number of the partner's certificate. Empty without one."`
+	Goals       []InternshipGoal `json:"goals" minItems:"1" maxItems:"8" nullable:"false"`
+	Absent      int32            `json:"absent" minimum:"0" maximum:"400" doc:"Days away without a word. The journal holds the days sick or excused."`
+	Mentor      string           `json:"mentor" minLength:"1" maxLength:"120" pattern:"^[^\\x00-\\x1f]*$" doc:"Who assessed the pupil at the partner."`
+	On          value.Date       `json:"on" format:"date" maxLength:"10"`
+	Note        string           `json:"note" maxLength:"1000" pattern:"^[^\\x00]*$"`
+	Certificate string           `json:"certificate" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"Number of the partner's certificate. Empty without one."`
 }
 
 type InternshipAssessment struct {
@@ -152,6 +157,9 @@ type VocationalPlacementPage struct {
 	Journal    []InternshipEntry     `json:"journal" maxItems:"1000" nullable:"false" doc:"Newest first."`
 	Followed   []PlacementVisit      `json:"followed" maxItems:"1000" nullable:"false" doc:"Visits and calls, newest first."`
 	Assessment *InternshipAssessment `json:"assessment,omitempty" nullable:"false"`
+	Goals      []string              `json:"goals" maxLength:"300" pattern:"^[^\\x00-\\x1f]*$" maxItems:"8" nullable:"false" doc:"What the mentor assesses: the goals last used at this partner, or those of the ministry's mark sheet."`
+	NISN       string                `json:"nisn" maxLength:"10" pattern:"^[0-9]*$" doc:"Empty when the school does not know it."`
+	Class      string                `json:"class" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" doc:"On the last day. Empty outside a class."`
 	Today      value.Date            `json:"today" format:"date" maxLength:"10"`
 }
 

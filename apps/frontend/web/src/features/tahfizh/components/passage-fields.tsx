@@ -8,7 +8,7 @@ import { Select } from "@cendekia/ui/components/select";
 
 import { surahs } from "~/lib/mushaf";
 
-import { type Passage, startWith, type Typed, versesOf } from "../model/passage";
+import { type Passage, startWith, type Typed, versesOf, wholeSurahs } from "../model/passage";
 
 const surahOptions = surahs.map(({ number, name }) => ({
   value: String(number),
@@ -21,12 +21,15 @@ export function PassageFields({
   value,
   onChange,
   juz,
+  whole,
   errors,
 }: {
   value: Passage;
   onChange: (value: Passage) => void;
   /** Offers a whole juz in one choice, where one is commonly recited. */
   juz?: readonly JuzSpan[];
+  /** Expects whole surahs, so choosing one fills in its last verse. */
+  whole?: boolean;
   errors: Readonly<Record<string, string>>;
 }) {
   return (
@@ -52,7 +55,7 @@ export function PassageFields({
         name="first"
         value={value.first}
         error={errors.first}
-        onSurah={(surah) => onChange(startWith(surah))}
+        onSurah={(surah) => onChange(whole ? wholeSurahs(surah, surah) : startWith(surah))}
         onAyah={(ayah) => onChange({ ...value, first: { ...value.first, ayah } })}
       />
       <End
@@ -60,7 +63,9 @@ export function PassageFields({
         name="last"
         value={value.last}
         error={errors.last}
-        onSurah={(surah) => onChange({ ...value, last: { surah, ayah: undefined } })}
+        onSurah={(surah) =>
+          onChange({ ...value, last: { surah, ayah: whole ? versesOf(surah) : undefined } })
+        }
         onAyah={(ayah) => onChange({ ...value, last: { ...value.last, ayah } })}
       />
     </>

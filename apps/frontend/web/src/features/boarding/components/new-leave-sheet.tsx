@@ -10,12 +10,13 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { BoardingLeaveFields } from "~/components/forms/boarding-leave-fields";
 import { FormDialog } from "~/components/forms/form-sheet";
-import { GuardianWordFields, type WordVia } from "~/components/forms/guardian-word-fields";
+import type { WordVia } from "~/components/forms/guardian-word-fields";
 import { planOf } from "~/lib/boarding-leave";
 import { formText } from "~/lib/form-text";
 
 import { boardingApi, keys } from "../hooks/boarding-api";
 import { sleepersOf } from "../model/beds";
+import { Agreement } from "./agreement";
 
 /** Records a leave on the word of a verified guardian, or a trip to a health facility that begins now. */
 export function NewLeaveSheet({
@@ -94,6 +95,7 @@ export function NewLeaveSheet({
               {student && !withStaff && (
                 <Agreement
                   key={student}
+                  label={m.lvo_agreed()}
                   unit={unit}
                   student={student}
                   via={via}
@@ -107,42 +109,5 @@ export function NewLeaveSheet({
         </ListState>
       )}
     </FormDialog>
-  );
-}
-
-/** Which verified guardian agreed and how. Nobody else's word counts (0063 FR-006). */
-function Agreement({
-  unit,
-  student,
-  via,
-  onVia,
-  error,
-  changed,
-}: {
-  unit: string;
-  student: string;
-  via: WordVia;
-  onVia: (via: WordVia) => void;
-  error: string | undefined;
-  changed: () => void;
-}) {
-  const query = useQuery({
-    queryKey: keys.options(unit, student),
-    queryFn: () => boardingApi.options(unit, student),
-    gcTime: 0,
-  });
-  return (
-    <ListState query={query} explain={errorMessage}>
-      {({ guardians }) => (
-        <GuardianWordFields
-          label={m.lvo_agreed()}
-          guardians={guardians}
-          via={via}
-          onVia={onVia}
-          error={error}
-          changed={changed}
-        />
-      )}
-    </ListState>
   );
 }

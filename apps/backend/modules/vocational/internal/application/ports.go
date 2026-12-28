@@ -39,12 +39,16 @@ type School interface {
 	Active(ctx context.Context, students []value.ID) (map[value.ID]bool, error)
 	// Names leaves out a student the unit does not know.
 	Names(ctx context.Context, students []value.ID) (map[value.ID]string, error)
+	// Card is how a school document names a student on a day. Class is empty outside a class.
+	Card(ctx context.Context, student value.ID, on value.Date) (Card, error)
 	// CanSupervise answers ErrNotFound for staff who do not work here on the day.
 	CanSupervise(ctx context.Context, staff value.ID, on value.Date) error
 	StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error)
 	// Seen logs who was read about; an unlogged read shows nothing.
 	Seen(ctx context.Context, operation string, students []value.ID) error
 }
+
+type Card struct{ NISN, Class string }
 
 // Change is what a write leaves in the audit log. Fields never hold a name or a text.
 type Change struct {
@@ -105,6 +109,8 @@ type PlacementSession interface {
 	SaveVisit(ctx context.Context, placement value.ID, v d.Visit, by value.ID, at time.Time) error
 	// Assessment has version 0 before somebody recorded one.
 	Assessment(ctx context.Context, placement value.ID) (d.Assessment, error)
+	// GoalsAt answers the goals of the newest assessment at a partner, none before the first.
+	GoalsAt(ctx context.Context, partner value.ID) ([]string, error)
 	SaveAssessment(ctx context.Context, placement value.ID, a d.Assessment, by value.ID, at time.Time) error
 }
 

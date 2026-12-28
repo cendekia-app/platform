@@ -17,7 +17,7 @@ type FamilySchool interface {
 // FamilyStore reads through the family's own database role, for the child of the request.
 type FamilyStore interface {
 	// Child returns the records in force, newest first.
-	Child(ctx context.Context) ([]d.Deposit, []d.Exam, *Goal, error)
+	Child(ctx context.Context) (Records, *d.Goal, error)
 }
 
 // Family serves guardians and pupils.
@@ -26,26 +26,15 @@ type Family struct {
 	Store  FamilyStore
 }
 
-// ChildProgress is a child's memorisation as the family sees it.
-type ChildProgress struct {
-	d.Progress
-	Goal     *Goal
-	Deposits []d.Deposit
-	Exams    []d.Exam
-	Today    value.Date
-}
-
 // Progress shows how far one's own child is (FR-009).
-func (f *Family) Progress(ctx context.Context) (ChildProgress, error) {
+func (f *Family) Progress(ctx context.Context) (Learned, error) {
 	today, err := f.School.Open(ctx)
 	if err != nil {
-		return ChildProgress{}, err
+		return Learned{}, err
 	}
-	out := ChildProgress{Today: today}
-	if out.Deposits, out.Exams, out.Goal, err = f.Store.Child(ctx); err != nil {
-		return out, err
+	records, goal, err := f.Store.Child(ctx)
+	if err != nil {
+		return Learned{}, err
 	}
-	out.Progress = d.Sum(out.Deposits)
-	out.Deposits = out.Deposits[:min(len(out.Deposits), depositsShown)]
-	return out, f.School.Seen(ctx, "getChildTahfizh")
+	return records.sum(goal, today), f.School.Seen(ctx, "getChildTahfizh")
 }

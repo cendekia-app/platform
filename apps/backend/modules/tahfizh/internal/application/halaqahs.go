@@ -25,6 +25,7 @@ type Circle struct {
 type Circles struct {
 	Halaqahs []Circle
 	Classes  []Named // those the caller leads
+	Books    []d.Book
 	Today    value.Date
 }
 
@@ -37,6 +38,9 @@ func (s *Service) Circles(ctx context.Context) (Circles, error) {
 	out := Circles{Today: me.Today}
 	var all []d.Halaqah
 	if err := s.Store.Within(ctx, func(tx Session) (err error) {
+		if out.Books, err = tx.Books(ctx); err != nil {
+			return err
+		}
 		all, err = tx.Halaqahs(ctx)
 		return err
 	}); err != nil {

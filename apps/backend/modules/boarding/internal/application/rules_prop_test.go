@@ -26,11 +26,15 @@ func TestNobodyGoesWithoutEverythingInOrder(t *testing.T) {
 		if rapid.Bool().Draw(t, "somebody agreed") {
 			l.Guardian = new(value.NewID())
 		}
+		if rapid.Bool().Draw(t, "a holiday") {
+			l.Holiday = new(value.NewID())
+		}
 		verified, checked := rapid.Bool().Draw(t, "verified"), rapid.Bool().Draw(t, "checked")
 		if l.MayGo(now, verified, checked) != nil {
 			return
 		}
-		inOrder := l.State == d.Approved && l.Guardian != nil && verified && now.Before(l.Due) && !value.DayOf(now).Before(l.Begins)
+		allowed := l.State == d.Approved || l.State == d.Asked && l.Holiday != nil
+		inOrder := allowed && l.Guardian != nil && verified && now.Before(l.Due) && !value.DayOf(now).Before(l.Begins)
 		if !inOrder || l.Company == d.WithNamed && !checked {
 			t.Fatalf("goes at %s: %+v verified %t checked %t", now, l, verified, checked)
 		}

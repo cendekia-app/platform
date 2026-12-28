@@ -138,3 +138,11 @@ export function passageText(first: Verse, last: Verse): string {
     return `${from} – ${surahOf(last.surah)?.name ?? ""} ${formatNumber(last.ayah)}`;
   return first.ayah === last.ayah ? from : `${from}–${formatNumber(last.ayah)}`;
 }
+
+/** The same in names only when the surahs are whole: "Al-A'la – An-Nas". */
+export function spanText(first: Verse, last: Verse): string {
+  if (first.ayah !== 1 || last.ayah !== surahOf(last.surah)?.verses)
+    return passageText(first, last);
+  const names = [...new Set([first.surah, last.surah])].map((number) => surahOf(number)?.name);
+  return names.join(" – ");
+}

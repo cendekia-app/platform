@@ -1,10 +1,11 @@
-import { recordDeposit } from "@cendekia/api-client/tahfizh";
+import { type PupilTahfizh, recordDeposit } from "@cendekia/api-client/tahfizh";
 import type * as Tahfizh from "@cendekia/api-client/tahfizh";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { DepositSheet } from "./deposit-sheet";
+import { DepositSheet, type Kind } from "./deposit-sheet";
 
 vi.mock("@cendekia/api-client/tahfizh", async (load) => ({
   ...(await load<typeof Tahfizh>()),
@@ -12,13 +13,46 @@ vi.mock("@cendekia/api-client/tahfizh", async (load) => ({
 }));
 
 const onSaved = vi.fn<() => void>();
+const onTest = vi.fn<(book: string) => void>();
 const pupil = {
   studentId: "c1",
   studentName: "Murid Contoh",
   verses: 11,
   completeJuz: 0,
   next: { surah: 67, ayah: 12 },
-};
+  lastRead: {
+    heardOn: "2027-01-10",
+    kind: "reading",
+    fluency: "fluent",
+    pages: { bookId: "b1", first: 39, last: 40 },
+    note: "",
+  },
+  readOn: { page: { bookId: "b1", page: 40 }, testDue: true },
+} satisfies PupilTahfizh;
+const books = [
+  { id: "b1", name: "Jilid 1", pages: 40, archived: false },
+  { id: "b2", name: "Jilid 2", pages: 40, archived: false },
+];
+
+/** The page keeps the kind that a teacher hears from one pupil to the next. */
+function Sheet() {
+  const [kind, setKind] = useState<Kind>("new");
+  return (
+    <DepositSheet
+      unit="u1"
+      pupil={pupil}
+      kind={kind}
+      onKind={setKind}
+      juz={[{ juz: 30, first: { surah: 78, ayah: 1 }, last: { surah: 114, ayah: 6 } }]}
+      books={books}
+      today="2027-01-11"
+      onSaved={onSaved}
+      onOpenPupil={vi.fn<() => void>()}
+      onTest={onTest}
+      onClose={vi.fn<() => void>()}
+    />
+  );
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -31,22 +65,13 @@ beforeEach(() => {
       recordedAt: "2027-01-11T01:00:00Z",
       kind: "new",
       fluency: "repeat",
-      first: { surah: 67, ayah: 12 },
-      last: { surah: 67, ayah: 20 },
+      verses: { first: { surah: 67, ayah: 12 }, last: { surah: 67, ayah: 20 } },
       note: "",
     },
   });
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <DepositSheet
-        unit="u1"
-        pupil={pupil}
-        juz={[{ juz: 30, first: { surah: 78, ayah: 1 }, last: { surah: 114, ayah: 6 } }]}
-        today="2027-01-11"
-        onSaved={onSaved}
-        onOpenPupil={vi.fn<() => void>()}
-        onClose={vi.fn<() => void>()}
-      />
+      <Sheet />
     </QueryClientProvider>,
   );
 });
@@ -65,8 +90,7 @@ it("goes on where the pupil stopped and says that Ulang does not count", async (
     studentId: "c1",
     kind: "new",
     fluency: "repeat",
-    first: { surah: 67, ayah: 12 },
-    last: { surah: 67, ayah: 20 },
+    verses: { first: { surah: 67, ayah: 12 }, last: { surah: 67, ayah: 20 } },
     heardOn: "2027-01-11",
     note: "",
   });
@@ -95,4 +119,28 @@ it("asks no fluency or day for what the pupil knew before", async () => {
     kind: "earlier",
     fluency: "fluent",
   });
+});
+
+it("writes down the pages a pupil reads, and offers the test at the end of a book", async () => {
+  fireEvent.click(screen.getByRole("button", { name: "Membaca" }));
+  expect(screen.getByText(/Jilid 1, hal. 39–40/)).toBeVisible();
+  const from = screen.getByLabelText<HTMLInputElement>("Dari halaman");
+  expect(from.value).toBe("40");
+  fireEvent.change(from, { target: { value: "38" } });
+  fireEvent.change(screen.getByLabelText("Sampai halaman"), { target: { value: "41" } });
+  send();
+  expect(await screen.findByText(/40 halaman/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText("Sampai halaman"), { target: { value: "37" } });
+  send();
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(recordDeposit).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Sampai halaman"), { target: { value: "40" } });
+  send();
+  await waitFor(() => expect(recordDeposit).toHaveBeenCalled());
+  expect(vi.mocked(recordDeposit).mock.calls[0]![0]).toMatchObject({
+    kind: "reading",
+    pages: { bookId: "b1", first: 38, last: 40 },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Catat tes" }));
+  expect(onTest).toHaveBeenCalledWith("b1");
 });

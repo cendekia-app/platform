@@ -41,7 +41,13 @@ async function pickToday(page: Page, field: string) {
 async function openGroup(
   office: Page,
   unit: string,
-  of: { programme: string; kind: string; materials: [string, string]; group: string },
+  of: {
+    programme: string;
+    kind: string;
+    load?: string;
+    materials: [string, string];
+    group: string;
+  },
   look: (page: Page, name: string) => Promise<void>,
 ) {
   await office.goto(`/course/programmes?unit=${unit}`);
@@ -49,6 +55,7 @@ async function openGroup(
   await dialog(office).getByLabel("Nama program").fill(of.programme);
   await dialog(office).getByRole("combobox", { name: "Jenis" }).press("Enter");
   await office.getByRole("option", { name: of.kind }).press("Enter");
+  if (of.load) await dialog(office).getByLabel("Beban belajar (SKK)").fill(of.load);
   await dialog(office).getByRole("textbox", { name: "Materi 1" }).fill(of.materials[0]);
   await dialog(office).getByRole("button", { name: "Tambah materi" }).click();
   await dialog(office).getByRole("textbox", { name: "Materi 2" }).fill(of.materials[1]);
@@ -272,6 +279,7 @@ for (const { width, group, guardian: guardianRole, student: studentRole, minute 
       {
         programme: paket,
         kind: "Paket B, setara SMP",
+        load: "115",
         materials: ["Matematika", "Bahasa Indonesia"],
         group: `Paket B malam ${width}`,
       },
@@ -293,7 +301,7 @@ for (const { width, group, guardian: guardianRole, student: studentRole, minute 
     await score(tutor, child.name, { Matematika: "80", "Bahasa Indonesia": "85" });
     await send(tutor, "Simpan nilai");
     await expect(dialog(tutor)).toContainText("Tuntas");
-    await expect(dialog(tutor)).toContainText("0,3 SKK");
+    await expect(dialog(tutor)).toContainText("0 dari 115 SKK (0,3 jam pelajaran)");
     await dialog(tutor).press("Escape");
     await look(tutor, "paket-b", true);
     await tutor.context().close();

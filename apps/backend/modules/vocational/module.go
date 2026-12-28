@@ -117,6 +117,27 @@ func (s school) Names(ctx context.Context, students []value.ID) (map[value.ID]st
 	return out, nil
 }
 
+func (s school) Card(ctx context.Context, student value.ID, on value.Date) (application.Card, error) {
+	found, err := s.desk.People.StudentsByIDs(ctx, []value.ID{student})
+	if err != nil || len(found) == 0 {
+		return application.Card{}, fmt.Errorf("read pupil: %w", errors.Join(err, domain.ErrNotFound))
+	}
+	out := application.Card{NISN: found[0].NISN}
+	class, err := s.desk.Roster.ClassGroupOf(ctx, student, on)
+	if errors.Is(err, roster.ErrNotFound) {
+		return out, nil
+	}
+	if err != nil {
+		return out, fmt.Errorf("find class: %w", err)
+	}
+	info, err := s.desk.Terms.Class(ctx, class, on)
+	if err != nil {
+		return out, fmt.Errorf("read class: %w", err)
+	}
+	out.Class = info.Name
+	return out, nil
+}
+
 func (s school) CanSupervise(ctx context.Context, staff value.ID, on value.Date) error {
 	err := s.desk.People.StaffAssignable(ctx, staff, on)
 	if errors.Is(err, people.ErrNotFound) {

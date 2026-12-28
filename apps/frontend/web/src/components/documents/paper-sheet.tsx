@@ -1,4 +1,3 @@
-import type { StudentTahfizh } from "@cendekia/api-client/tahfizh";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import {
@@ -11,55 +10,59 @@ import {
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
 import { PrinterIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { PaperPreview, PrintJob } from "~/components/documents/paper";
-import { useHijri } from "~/hooks/use-hijri";
-import { useLetterhead } from "~/hooks/use-letterhead";
 
-import { TahfizhPaper } from "./tahfizh-paper";
+import { PaperPreview, PrintJob } from "./paper";
 
-/** The report as it prints, before it goes to the printer. */
+/** One document as it prints, before it goes to the printer. `query` is what the paper still waits for. */
 export function PaperSheet({
-  unit,
-  pupil,
+  title,
+  description,
+  landscape,
+  query,
+  paper,
   onClose,
 }: {
-  unit: string;
-  pupil: StudentTahfizh;
+  title: string;
+  description: string;
+  landscape?: boolean;
+  query?: ComponentProps<typeof ListState>["query"];
+  /** Nothing until the query has answered. */
+  paper: ReactNode;
   onClose: () => void;
 }) {
-  const school = useLetterhead(unit);
-  const hijriOf = useHijri(unit);
   const [printing, print] = useState(false);
-  const paper = school.data && (
-    <TahfizhPaper school={school.data} pupil={pupil} hijriOf={hijriOf} />
+  const preview = (
+    <div className="rounded-lg bg-muted p-3">
+      <PaperPreview landscape={landscape}>{paper}</PaperPreview>
+    </div>
   );
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent width="lg">
         <SheetHeader>
-          <SheetTitle>{m.thf_paper_title()}</SheetTitle>
-          <SheetDescription>{pupil.studentName}</SheetDescription>
+          <SheetTitle>{title}</SheetTitle>
+          <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
         <SheetBody>
-          <ListState query={school} explain={errorMessage}>
-            {() => (
-              <div className="rounded-lg bg-muted p-3">
-                <PaperPreview>{paper}</PaperPreview>
-              </div>
-            )}
-          </ListState>
+          {query ? (
+            <ListState query={query} explain={errorMessage}>
+              {() => preview}
+            </ListState>
+          ) : (
+            preview
+          )}
         </SheetBody>
         <SheetFooter>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" className="pointer-coarse:min-h-11" onClick={onClose}>
             {m.thf_back()}
           </Button>
           <Button
             variant="primary"
-            className="sm:ml-auto"
+            className="sm:ml-auto pointer-coarse:min-h-11"
             disabled={!paper}
             onClick={() => print(true)}
           >

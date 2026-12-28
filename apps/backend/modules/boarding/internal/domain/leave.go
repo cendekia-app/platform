@@ -46,6 +46,7 @@ type (
 	// take the pupil to a health facility.
 	Leave struct {
 		ID, Student    value.ID
+		Holiday        *value.ID // that the leave belongs to, if any
 		Kind, Reason   string
 		Begins         value.Date
 		Due            time.Time
@@ -53,6 +54,7 @@ type (
 		Companion      Companion
 		Guardian       *value.ID
 		Via            string
+		Checked        bool // the companion's identity card, on leaving
 		State          string
 		Note           string // of who decided
 		AskedAt        time.Time
@@ -63,7 +65,6 @@ type (
 // Clean trims the texts and checks what is asked for against the day (BR-003).
 func (l Leave) Clean(now time.Time, today value.Date) (Leave, error) {
 	l.Reason = strings.TrimSpace(l.Reason)
-	l.Companion.Name = strings.Join(strings.Fields(l.Companion.Name), " ")
 	last := value.DayOf(l.Due)
 	switch {
 	case l.Reason == "":
@@ -76,24 +77,33 @@ func (l Leave) Clean(now time.Time, today value.Date) (Leave, error) {
 		return l, &FieldError{"body.due", "Waktu kembali harus setelah waktu pergi"}
 	case last.After(l.Begins.AddDays(leaveDaysLong)):
 		return l, &FieldError{"body.due", "Izin paling lama 30 hari"}
-	case l.Company == WithNamed && l.Companion.Name == "":
-		return l, &FieldError{"body.companionName", "Isi nama yang menjemput"}
-	case l.Company == WithNamed && l.Companion.Relationship == "":
-		return l, &FieldError{"body.companionRelationship", "Pilih hubungannya dengan murid"}
+	}
+	return l.Accompanied()
+}
+
+// Accompanied checks who goes along, and forgets a companion nobody asked for.
+func (l Leave) Accompanied() (Leave, error) {
+	l.Companion.Name = strings.Join(strings.Fields(l.Companion.Name), " ")
+	switch {
 	case l.Company == WithStaff && l.Kind != Medical:
 		return l, &FieldError{"body.company", "Diantar pegawai hanya untuk berobat"}
-	}
-	if l.Company != WithNamed {
+	case l.Company != WithNamed:
 		l.Companion = Companion{}
+	case l.Companion.Name == "":
+		return l, &FieldError{"body.companionName", "Isi nama yang menjemput"}
+	case l.Companion.Relationship == "":
+		return l, &FieldError{"body.companionRelationship", "Pilih hubungannya dengan murid"}
 	}
 	return l, nil
 }
 
-// MayGo decides whether the pupil may leave now (FR-008, FR-009). verified says whether the guardian who agreed has
-// verified authority today; checked, whether staff compared the companion with an identity card.
+// MayGo decides whether the pupil may leave now (FR-008, FR-009). A holiday needs no approval (FR-020). verified says
+// whether the guardian who agreed has verified authority today; checked, whether staff compared the companion with an
+// identity card.
 func (l Leave) MayGo(now time.Time, verified, checked bool) error {
+	ready := l.Standing(now)
 	switch {
-	case l.Standing(now) != Approved, value.DayOf(now).Before(l.Begins):
+	case ready != Approved && (l.Holiday == nil || ready != Asked), value.DayOf(now).Before(l.Begins):
 		return ErrMayNotGo
 	case l.Company != WithStaff && (l.Guardian == nil || !verified):
 		return ErrUnverified
