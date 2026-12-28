@@ -21,6 +21,7 @@ const can: Access = {
   propose: true,
   decide: false,
   enrol: true,
+  record: true,
   online: true,
   page: true,
   sensitive: { read: false, write: false },

@@ -1,12 +1,22 @@
+import { dateTag } from "@cendekia/i18n";
+
 /** Date helpers for the calendar, on ISO "YYYY-MM-DD" strings so no time zone ever shifts a day. */
 const names = (options: Intl.DateTimeFormatOptions, at: (i: number) => Date, count: number) => {
-  const format = new Intl.DateTimeFormat("id-ID", { ...options, timeZone: "UTC" });
-  return Array.from({ length: count }, (_, i) => format.format(at(i)));
+  const made: Record<string, string[]> = {};
+  return () => {
+    const tag = dateTag();
+    const format = () => new Intl.DateTimeFormat(tag, { ...options, timeZone: "UTC" });
+    return (made[tag] ??= Array.from({ length: count }, (_, i) => format().format(at(i))));
+  };
 };
-/** Indonesian month names, January first: "Januari". */
-export const MONTHS = names({ month: "long" }, (i) => new Date(Date.UTC(2026, i, 1)), 12);
-/** Short Indonesian weekday names, Monday first: "Sen". 5 January 2026 is a Monday. */
-export const WEEKDAYS = names({ weekday: "short" }, (i) => new Date(Date.UTC(2026, 0, 5 + i)), 7);
+/** Month names, January first: "Januari". */
+export const monthNames = names({ month: "long" }, (i) => new Date(Date.UTC(2026, i, 1)), 12);
+/** Short weekday names, Monday first: "Sen". 5 January 2026 is a Monday. */
+export const weekdayNames = names(
+  { weekday: "short" },
+  (i) => new Date(Date.UTC(2026, 0, 5 + i)),
+  7,
+);
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const iso = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
@@ -42,7 +52,7 @@ export const weekday = (s: string) => (new Date(`${s}T00:00:00Z`).getUTCDay() + 
 /** "9 Desember 2026", the way every date field reads back its value. */
 export function longDate(s: string): string {
   const { y, m, d } = parts(s);
-  return `${d} ${MONTHS[m]} ${y}`;
+  return `${d} ${monthNames()[m]} ${y}`;
 }
 
 /** True for a day that exists, written "YYYY-MM-DD". */

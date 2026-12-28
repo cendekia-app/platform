@@ -17,10 +17,21 @@ import { type FormStep, StepDialog } from "~/components/forms/step-dialog";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
+import { centralApi, centralKeys } from "../hooks/central-api";
 import { text } from "../model/form";
-import { amount, draftOf, type FormDraft, formGap, paperNames, planOf } from "../model/form-plan";
-import { orders } from "../model/intake";
+import {
+  amount,
+  draftOf,
+  type FormDraft,
+  formGap,
+  paperNames,
+  planOf,
+  statementTitles,
+} from "../model/form-plan";
+import { languages, orders } from "../model/intake";
+import { stepNames, stepsFor } from "../model/steps";
 import { FormBuilder } from "./form-builder";
+import { StepsField } from "./steps-field";
 
 const named = (rows: readonly { id: string; name: string }[] | undefined, id: string) =>
   rows?.find((row) => row.id === id)?.name;
@@ -41,7 +52,11 @@ export function IntakeSheet({
   onSaved: (wave: Intake) => void;
   onClose: () => void;
 }) {
-  const { steps, choices, gradeId, ranked, own, draft } = useIntakeForm(unit, wave, central);
+  const { steps, choices, gradeId, ranked, own, draft, selection } = useIntakeForm(
+    unit,
+    wave,
+    central,
+  );
   const send = async (key: string, form: FormData) => {
     const gap = draft ? formGap(draft) : m.adm_form_not_read();
     if (gap || !draft) throw new FormError(gap ?? "");
@@ -56,7 +71,7 @@ export function IntakeSheet({
       seats: Number(text(form, "seats")),
       order: ranked,
       ...planOf(draft),
-      ...(wave?.language ? { language: wave.language } : {}),
+      steps: selection,
       ...(track ? { track } : {}),
       ...(information ? { information } : {}),
       ownPupils: own,
@@ -106,6 +121,7 @@ export function IntakeSheet({
         },
         { label: m.adm_seats(), value: text(form, "seats") },
         { label: m.adm_order(), value: orders[ranked].label() },
+        { label: m.adm_steps(), value: stepNames(selection) },
         ...(draft ? formReview(draft) : []),
       ]}
       {...{ send, onSaved, onClose }}
@@ -140,17 +156,23 @@ function useIntakeForm(unit: string, wave: Intake | undefined, central: boolean)
     queryFn: () => admissionApi.catalogue(unit),
   });
   const waves = useQuery({ queryKey: keys.waves(unit), queryFn: () => admissionApi.waves(unit) });
+  const shared = useQuery({
+    queryKey: centralKeys.shared(unit),
+    queryFn: () => centralApi.shared(unit),
+    enabled: central,
+  });
   // A new wave starts from the usual form of this kind of school (0059 FR-005).
   const presets = catalogue.data?.presets;
   const usual = presets?.find(({ suggested }) => suggested) ?? presets?.find(isPrimary);
   const usualDraft = useMemo(() => usual && draftOf(usual), [usual]);
   const draft = edited ?? usualDraft;
-  // The first grade level is never ranked by a score (FR-001).
-  const first = choices.data?.grades[0]?.id === gradeId;
-  const ranked = first && order === "score" ? "registered" : order;
+  // The law keeps tests and marks away from the youngest (0059 FR-015).
+  const rule = catalogue.data?.untested;
+  const untested = rule === "all" || (rule === "first" && choices.data?.grades[0]?.id === gradeId);
+  const ranked = untested && order === "score" ? "registered" : order;
+  const selection = stepsFor(draft?.steps ?? [], { untested, scored: ranked === "score" });
   const steps: FormStep[] = [
     audienceStep({ choices, gradeId, setGrade, wave, central, own, setOwn }),
-    seatStep({ opensOn, setOpensOn, today, wave, ranked, setOrder, first }),
     {
       key: "form",
       label: m.adm_step_form(),
@@ -163,6 +185,7 @@ function useIntakeForm(unit: string, wave: Intake | undefined, central: boolean)
                 <FormBuilder
                   catalogue={all}
                   waves={waves.data?.filter(({ id }) => id !== wave?.id) ?? []}
+                  shared={shared.data ?? []}
                   draft={draft}
                   start={wave ? undefined : usual?.key}
                   onChange={(next) => {
@@ -181,11 +204,27 @@ function useIntakeForm(unit: string, wave: Intake | undefined, central: boolean)
           >
             <Textarea name="information" maxLength={2000} defaultValue={wave?.information} />
           </Field>
+          {draft && (
+            <Field label={m.adm_language()} hint={m.adm_language_hint()}>
+              <Select
+                value={draft.language}
+                onValueChange={(language) => {
+                  changed();
+                  edit({ ...draft, language: language === "en" ? "en" : "id" });
+                }}
+                options={Object.entries(languages).map(([value, label]) => ({
+                  value,
+                  label: label(),
+                }))}
+              />
+            </Field>
+          )}
         </>
       ),
     },
+    seatStep({ opensOn, setOpensOn, today, wave, ranked, setOrder, untested, draft, edit }),
   ];
-  return { steps, choices, gradeId, ranked, own, draft };
+  return { steps, choices, gradeId, ranked, own, draft, selection };
 }
 function audienceStep({
   choices,
@@ -283,7 +322,9 @@ function seatStep({
   wave,
   ranked,
   setOrder,
-  first,
+  untested,
+  draft,
+  edit,
 }: {
   opensOn: string;
   setOpensOn: (day: string) => void;
@@ -291,7 +332,9 @@ function seatStep({
   wave: Intake | undefined;
   ranked: IntakeOrder;
   setOrder: (order: IntakeOrder) => void;
-  first: boolean;
+  untested: boolean;
+  draft: FormDraft | undefined;
+  edit: (draft: FormDraft) => void;
 }): FormStep {
   return {
     key: "seats",
@@ -340,15 +383,26 @@ function seatStep({
             }}
           >
             {(Object.keys(orders) as IntakeOrder[]).map((key) => (
-              <ChoiceItem key={key} value={key} disabled={first && key === "score"}>
+              <ChoiceItem key={key} value={key} disabled={untested && key === "score"}>
                 <span className="block font-medium">{orders[key].label()}</span>
                 <span className="block text-muted-foreground">
-                  {first && key === "score" ? m.adm_order_score_first() : orders[key].hint()}
+                  {untested && key === "score" ? m.adm_order_score_first() : orders[key].hint()}
                 </span>
               </ChoiceItem>
             ))}
           </ChoiceGroup>
         </Field>
+        {draft && (
+          <StepsField
+            steps={draft.steps}
+            scored={ranked === "score"}
+            untested={untested}
+            onChange={(steps) => {
+              changed();
+              edit({ ...draft, steps });
+            }}
+          />
+        )}
       </>
     ),
   };
@@ -361,9 +415,11 @@ function formReview(draft: FormDraft) {
   const papers = (ids: typeof documents) =>
     paperNames(ids, form.ownPapers) || m.adm_step_no_documents();
   return [
+    { label: m.adm_language(), value: languages[draft.language]() },
     { label: m.adm_form_questions(), value: amount([...draft.asks, ...draft.questions]) },
     { label: m.adm_documents(), value: papers(documents) },
     { label: m.adm_documents_later(), value: papers(laterDocuments) },
+    { label: m.adm_statements(), value: statementTitles(form.statements) },
   ];
 }
 

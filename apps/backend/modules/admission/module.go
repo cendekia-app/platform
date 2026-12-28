@@ -239,7 +239,34 @@ func (s unitFacts) Year(ctx context.Context, year, grade value.ID) (domain.Year,
 	if err != nil {
 		return domain.Year{}, fmt.Errorf("read intake year: %w", err)
 	}
-	return domain.Year{ID: year, Name: y.Name, Ended: y.Ended, Grade: grade, GradeName: y.GradeName, FirstGrade: y.FirstGrade}, nil
+	level, err := s.Level(ctx)
+	if err != nil {
+		return domain.Year{}, err
+	}
+	return domain.Year{ID: year, Name: y.Name, Ended: y.Ended, Grade: grade, GradeName: y.GradeName, FirstGrade: y.FirstGrade, Untested: domain.Untested(level, y.FirstGrade)}, nil
+}
+
+// ReadsAll asks for the permission of the admission office. A teacher has only the sessions they hold.
+func (s unitFacts) ReadsAll(ctx context.Context) (bool, error) {
+	if s.Access == nil {
+		return false, domain.ErrUnavailable
+	}
+	err := s.Access.Can(ctx, "admission.application.read", access.Target{})
+	if errors.Is(err, access.ErrForbidden) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+func (s unitFacts) Examines(ctx context.Context, staff value.ID) error {
+	err := s.People.StaffAssignable(ctx, staff, value.Today(s.clock))
+	if errors.Is(err, people.ErrNotFound) {
+		return &domain.FieldError{Field: "body.examinerId", Message: "Pilih penguji dari daftar pegawai aktif"}
+	}
+	if err != nil {
+		return fmt.Errorf("check examiner: %w", err)
+	}
+	return nil
 }
 
 func (s unitFacts) StaffNames(ctx context.Context, staff []value.ID) (map[value.ID]string, error) {

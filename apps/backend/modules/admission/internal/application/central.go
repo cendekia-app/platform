@@ -52,6 +52,9 @@ type OnwardSession interface {
 	AddOnward(ctx context.Context, o d.Onward) (bool, error)
 	CentralPage(ctx context.Context) (d.FoundationPage, error)
 	SaveCentralPage(ctx context.Context, p d.FoundationPage) error
+	// SharedForms are the waves whose form the scoped office shares.
+	SharedForms(ctx context.Context) ([]value.ID, error)
+	ShareForm(ctx context.Context, school, intake value.ID, by d.Person, shared bool) error
 	Record(ctx context.Context, c Change) error
 }
 
@@ -563,7 +566,7 @@ func (c *Central) AnswerChild(ctx context.Context, id value.ID, accept bool) (Ch
 	case !ok || stand.Erased:
 		return ChildOnward{}, d.ErrNotFound
 	case stand.Application != nil:
-		_, err = c.Office.answerOffer(there, Own{Submission: d.Submission{ID: rows[at].Submission, Version: stand.Version}, Application: stand.Application}, accept)
+		err = c.Office.answerOffer(there, stand.Application.ID, accept)
 	case accept:
 		err = d.ErrSubmission
 	default:
@@ -585,7 +588,7 @@ func (s *Service) withdrawSubmission(ctx context.Context, id value.ID) error {
 		if _, err := q.Hold(ctx, x.Intake, s.today()); err != nil {
 			return err
 		}
-		if x, err = q.HoldSubmission(ctx, id); err != nil {
+		if x, err = q.Submission(ctx, id); err != nil {
 			return err
 		}
 		if err := x.Withdraw(); err != nil {
@@ -614,10 +617,7 @@ func (c *Central) Overview(ctx context.Context) ([]SchoolIntakes, error) {
 	out := []SchoolIntakes{}
 	since := c.Office.today().AddDays(-overviewDays)
 	err = tenancy.EachUnit(ctx, func(ctx context.Context, unit value.ID) error {
-		if err := c.Office.School.Central(ctx, unit); err != nil {
-			if errors.Is(err, d.ErrCentralOff) {
-				return nil
-			}
+		if on, err := c.takesPart(ctx, unit); err != nil || !on {
 			return err
 		}
 		one := SchoolIntakes{School: Peer{unit, names[unit]}}

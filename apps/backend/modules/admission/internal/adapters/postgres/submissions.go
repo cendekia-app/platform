@@ -66,19 +66,7 @@ func (s session) Submissions(ctx context.Context, intake value.ID) ([]d.Submissi
 }
 
 func (s session) Submission(ctx context.Context, id value.ID) (d.Submission, error) {
-	return s.submission(ctx, id, false)
-}
-
-func (s session) HoldSubmission(ctx context.Context, id value.ID) (d.Submission, error) {
-	return s.submission(ctx, id, true)
-}
-
-func (s session) submission(ctx context.Context, id value.ID, hold bool) (d.Submission, error) {
-	query := submissions + ` WHERE s.unit_id=` + readable + ` AND s.id=$1 AND s.state<>'draft'`
-	if hold {
-		query += ` FOR UPDATE OF s`
-	}
-	rows, err := s.tx.Query(ctx, query, id)
+	rows, err := s.tx.Query(ctx, submissions+` WHERE s.unit_id=`+readable+` AND s.id=$1 AND s.state<>'draft'`, id)
 	if err != nil {
 		return d.Submission{}, failed("read submission", err)
 	}

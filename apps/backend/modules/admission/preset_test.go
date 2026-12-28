@@ -33,6 +33,12 @@ func TestPresetsFitTheBiodata(t *testing.T) {
 			}
 		}
 	}
+	// FR-015: what a preset proposes, a kindergarten and an SD may use.
+	for _, p := range domain.Presets(catalogue) {
+		if (p.Key == "preschool" || p.Key == "primary") && slices.Contains(p.Steps, domain.WrittenTest) {
+			t.Errorf("%s proposes a test", p.Key)
+		}
+	}
 	for level, want := range map[string]string{"tk": "preschool", "mi": "primary", "smk": "vocational", "lain": ""} {
 		if got := domain.PresetFor(level); got != want {
 			t.Errorf("%s gets %q", level, got)

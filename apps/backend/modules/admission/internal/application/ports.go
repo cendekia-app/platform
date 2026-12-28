@@ -32,6 +32,10 @@ type School interface {
 	Level(ctx context.Context) (string, error)
 	// Sensitive returns ErrSensitive when the caller may not read, or write, answers about health, income or document numbers.
 	Sensitive(ctx context.Context, write bool) error
+	// ReadsAll reports whether the caller reads every application, not only those in a session they hold.
+	ReadsAll(ctx context.Context) (bool, error)
+	// Examines refuses a staff member who cannot hold a session now.
+	Examines(ctx context.Context, staff value.ID) error
 	// UnitName is the name of the caller's school.
 	UnitName(ctx context.Context) (string, error)
 }
@@ -63,8 +67,6 @@ type Submissions interface {
 	// Submissions lists those of a wave without phone or photos, oldest first.
 	Submissions(ctx context.Context, intake value.ID) ([]d.Submission, error)
 	Submission(ctx context.Context, id value.ID) (d.Submission, error)
-	// HoldSubmission locks the family's row after the wave. The family can change it without locking the wave.
-	HoldSubmission(ctx context.Context, id value.ID) (d.Submission, error)
 	// Twin reports whether another undecided submission of the unit names the same child.
 	Twin(ctx context.Context, s d.Submission) (bool, error)
 	SaveSubmission(ctx context.Context, s d.Submission) error
@@ -74,6 +76,13 @@ type Submissions interface {
 // AnswerBook keeps what families wrote, sealed one part at a time (0059/BR-003).
 type AnswerBook interface {
 	Answers(ctx context.Context, of d.Owner) ([]d.Answers, error)
+	// AnswersOf reads those of several owners, by the ID of their record.
+	AnswersOf(ctx context.Context, of []d.Owner) (map[value.ID][]d.Answers, error)
+	// HoldAnswers makes everybody who writes the answers of one child take turns until the transaction ends.
+	HoldAnswers(ctx context.Context, of d.Owner) error
+	// Agreements reads what guardians agreed to, by application.
+	Agreements(ctx context.Context, applications []value.ID) (map[value.ID][]d.Agreement, error)
+	Agree(ctx context.Context, application value.ID, rows []d.Agreement) error
 	// SaveAnswers replaces one part. A part without answers is removed.
 	SaveAnswers(ctx context.Context, of d.Owner, a d.Answers, now time.Time) error
 }
@@ -81,7 +90,8 @@ type AnswerBook interface {
 type Session interface {
 	Submissions
 	AnswerBook
-	// Intakes lists waves with their counts, newest first. A zero ID lists them all.
+	StepBook
+	// Intakes lists waves with their counts, newest first. A zero ID lists them all; one wave comes with its seat moves.
 	Intakes(ctx context.Context, id value.ID, today value.Date) ([]d.Intake, error)
 	// Hold locks a wave until the transaction ends and returns it as it stands.
 	Hold(ctx context.Context, id value.ID, today value.Date) (d.Intake, error)
@@ -89,6 +99,7 @@ type Session interface {
 	Replay(ctx context.Context, table string, account value.ID, key, hash string) (*value.ID, error)
 	AddIntake(ctx context.Context, i d.Intake, key, hash string) error
 	SaveIntake(ctx context.Context, i d.Intake) error
+	AddSeatMove(ctx context.Context, m d.SeatMove) error
 
 	// Applications lists the applications of a wave without phone or history.
 	Applications(ctx context.Context, f Filter) ([]d.Application, error)

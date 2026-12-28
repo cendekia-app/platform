@@ -163,9 +163,31 @@ for (const width of [360, 1280]) {
     await family.reload();
     await expect(family.getByText("Dapat kursi")).toBeVisible();
     await shot(family, width, "11-dapat-kursi", true);
+    await letter(family, width, "mendapat kursi");
     await family.getByRole("button", { name: "Ambil kursi" }).click();
     await expect(family.getByText("Kursi sudah diambil")).toBeVisible();
+    await expect(family.getByText(/Lengkapi daftar ulang di bawah/)).toBeVisible();
     await shot(family, width, "12-kursi-diambil", true);
+
+    // The later part: a question, a statement of the school and one more paper.
+    const part = family.getByRole("dialog");
+    await family.getByRole("button", { name: "Isi Sekolah sebelumnya" }).click();
+    await part.getByLabel("Kabupaten atau kota").fill("Depok");
+    await part.getByRole("button", { name: "Simpan" }).click();
+    await family.getByRole("button", { name: "Baca Tata tertib" }).click();
+    await expect(part.getByText("Kami mengikuti tata tertib.")).toBeVisible();
+    await shot(family, width, "12b-pernyataan");
+    await part.getByRole("button", { name: "Saya setuju" }).click();
+    await expect(family.getByText(/^Disetujui \d/)).toBeVisible();
+    await family.getByLabel("Pas foto", { exact: true }).setInputFiles({
+      name: "foto.png",
+      mimeType: "image/png",
+      buffer: await family.screenshot(),
+    });
+    await expect(family.getByText("Semua foto sudah diterima sekolah.")).toBeVisible();
+    await expect(family.getByText(/Tunjukkan dokumen asli/)).toBeVisible();
+    await gallery(family, width, "daftar-ulang", true);
+    await letter(family, width, "kursinya sudah diambil");
     await operator.reload();
     await main(operator).getByRole("tab", { name: "Semua" }).click();
     const online = operator.locator('[data-slot="card"]').filter({ hasText: "Pendaftar online" });
@@ -222,11 +244,13 @@ async function openWave(
       seats: 1,
       order: "registered",
       documents: ["family_card"],
+      laterDocuments: ["photo"],
       information: "Uang pangkal Rp 1.500.000",
       form: {
         asks: [
           { part: "child", field: "nickname", required: true },
           { part: "health", field: "needs", required: true },
+          { part: "previous_school", field: "city", later: true, required: true },
         ],
         questions: [
           {
@@ -237,6 +261,7 @@ async function openWave(
           },
         ],
         ownPapers: [],
+        statements: [{ title: "Tata tertib", text: "Kami mengikuti tata tertib." }],
       },
     },
   });
@@ -247,6 +272,22 @@ async function openWave(
   });
   expect(opened.status(), await opened.text()).toBe(200);
   return id;
+}
+
+/** The result on paper, for this family only. */
+async function letter(page: Page, width: number, says: string) {
+  await page.evaluate(() => {
+    window.print = () => undefined;
+  });
+  await page.getByRole("button", { name: "Cetak surat hasil" }).click();
+  await expect(page.locator(".doc-print .doc-sheet")).toContainText(says);
+  if (process.env.CDK_LIVE_SHOTS)
+    await page.pdf({
+      path: `${process.env.CDK_LIVE_SHOTS}/surat-${says.split(" ")[0]}-${width}.pdf`,
+      preferCSSPageSize: true,
+    });
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await expect(page.locator(".doc-print")).toHaveCount(0);
 }
 
 const next = (page: Page) => page.getByRole("button", { name: "Simpan dan lanjut" }).click();

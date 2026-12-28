@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { longDate, MONTHS, monthGrid, shift, typedDate, WEEKDAYS, weekday } from "./calendar";
+import {
+  longDate,
+  monthNames,
+  monthGrid,
+  shift,
+  typedDate,
+  weekdayNames,
+  weekday,
+} from "./calendar";
 
 describe("calendar dates", () => {
   it("names months and weekdays in Indonesian, Monday first", () => {
-    expect([MONTHS[0], MONTHS[11]]).toEqual(["Januari", "Desember"]);
-    expect([WEEKDAYS[0], WEEKDAYS[6]]).toEqual(["Sen", "Min"]);
+    expect([monthNames()[0], monthNames()[11]]).toEqual(["Januari", "Desember"]);
+    expect([weekdayNames()[0], weekdayNames()[6]]).toEqual(["Sen", "Min"]);
   });
 
   it("starts a month grid on Monday and fills six weeks", () => {

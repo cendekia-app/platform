@@ -58,7 +58,7 @@ for (const width of [360, 1280]) {
       .getByRole("button", { name: /Ditawari kursi/ })
       .first()
       .click();
-    await expect(dialog.getByText("Batas daftar ulang")).toBeVisible();
+    await expect(dialog.getByText("Batas ambil kursi")).toBeVisible();
     await shoot(page, "9-pendaftar-" + width);
     await dialog.getByRole("button", { name: "Mundur" }).click();
     await dialog.getByRole("textbox", { name: "Alasan" }).fill("Pindah kota");
@@ -79,7 +79,7 @@ for (const width of [360, 1280]) {
     await dialog.getByRole("checkbox", { name: /Ini anak lain/ }).click();
     await dialog.getByRole("button", { name: "Jadikan 1 murid" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(main.getByText(/sudah daftar ulang dan belum/)).toHaveCount(0);
+    await expect(main.getByText(/sudah mengambil kursi dan belum/)).toHaveCount(0);
     await fits(page, width);
   });
 

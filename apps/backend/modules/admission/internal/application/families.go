@@ -20,6 +20,8 @@ type Own struct {
 	// Application is where the office's decision stands, nil before the office took the form in.
 	Application *d.Application
 	Answers     []d.Answers
+	// Sittings are the sessions families pick from, and those the child sits in.
+	Sittings []d.Sitting
 }
 
 // Asked is the form as the family fills it in before the school decides.
@@ -31,6 +33,7 @@ type OwnWork interface {
 	SaveAnswers(ctx context.Context, s d.Submission, a d.Answers, now time.Time) error
 	PutPhoto(ctx context.Context, s d.Submission, document string, data []byte) error
 	RemovePhoto(ctx context.Context, s d.Submission, document string) error
+	Agree(ctx context.Context, application value.ID, rows []d.Agreement) error
 }
 
 // FamilyStore serves people without an account. The database shows it one page or one submission (0039/NFR-001).
@@ -59,15 +62,15 @@ func (f *Families) Page(ctx context.Context, address string) (d.Portal, []d.Inta
 	if err != nil {
 		return portal, nil, err
 	}
-	if err := f.open(ctx, portal.Unit, d.ErrNoPage); err != nil {
+	if err := f.online(ctx, portal.Unit, d.ErrNoPage); err != nil {
 		return portal, nil, err
 	}
 	today := f.Office.today()
 	return portal, slices.DeleteFunc(waves, func(i d.Intake) bool { return i.Accepts(today) != nil }), nil
 }
 
-// open answers a unit that does not take families online with the error of something that is not there.
-func (f *Families) open(ctx context.Context, unit value.ID, hidden error) error {
+// online answers a unit that does not take families online with the error of something that is not there.
+func (f *Families) online(ctx context.Context, unit value.ID, hidden error) error {
 	err := f.Office.School.Online(ctx, unit)
 	if errors.Is(err, d.ErrOff) {
 		return hidden
@@ -117,7 +120,7 @@ func (f *Families) own(ctx context.Context, code string, fn func(Own, OwnWork) e
 		return d.ErrNoOwn
 	}
 	return f.Store.Own(ctx, digest, func(o Own, w OwnWork) error {
-		if err := f.open(ctx, o.Portal.Unit, d.ErrNoOwn); err != nil {
+		if err := f.online(ctx, o.Portal.Unit, d.ErrNoOwn); err != nil {
 			return err
 		}
 		return fn(o, w)
@@ -151,13 +154,15 @@ type PartAnswers struct {
 	Agreed bool // the guardian agreed to the use of a part about health or income
 }
 
-// SaveAnswers keeps one step of the form (0059/FR-010). What the office already has stays complete.
+// SaveAnswers keeps one step of the form, or of the later part once the family has the seat (0059/FR-010, FR-012). What the office already
+// has stays complete.
 func (f *Families) SaveAnswers(ctx context.Context, code string, in PartAnswers) (Own, error) {
 	return f.change(ctx, code, func(o *Own, w OwnWork) error {
-		if err := o.Submission.Undecided(); err != nil {
+		asked, err := f.open(*o)
+		if err != nil {
 			return err
 		}
-		section, old, err := partOf(f.Asked(*o), o.Answers, in.Part)
+		section, old, err := partOf(asked, o.Answers, in.Part)
 		if err != nil {
 			return err
 		}
@@ -215,11 +220,8 @@ func (f *Families) change(ctx context.Context, code string, fn func(*Own, OwnWor
 // PutPhoto adds or replaces the photo of a document (0039/FR-005).
 func (f *Families) PutPhoto(ctx context.Context, code, document string, data []byte) (Own, error) {
 	return f.change(ctx, code, func(o *Own, w OwnWork) error {
-		if err := o.Submission.Undecided(); err != nil {
+		if err := openPaper(*o, document); err != nil {
 			return err
-		}
-		if !o.Intake.Asks(document) {
-			return &d.FieldError{Field: "path.document", Message: "Gelombang ini tidak meminta dokumen itu"}
 		}
 		if err := d.CheckPhoto(data); err != nil {
 			return err
@@ -231,7 +233,7 @@ func (f *Families) PutPhoto(ctx context.Context, code, document string, data []b
 // RemovePhoto takes a photo back.
 func (f *Families) RemovePhoto(ctx context.Context, code, document string) (Own, error) {
 	return f.change(ctx, code, func(o *Own, w OwnWork) error {
-		if err := o.Submission.Undecided(); err != nil {
+		if err := openPaper(*o, document); err != nil {
 			return err
 		}
 		return w.RemovePhoto(ctx, o.Submission, document)
@@ -258,22 +260,15 @@ func (f *Families) Answer(ctx context.Context, code string, accept bool) (Own, e
 			return w.Save(ctx, o.Submission)
 		})
 	}
-	office := tenancy.With(ctx, tenancy.Scope{Unit: o.Portal.Unit, Write: true, Subject: applicant})
-	office = tenancy.WithActor(office, tenancy.Actor{Kind: tenancy.ActorSystem, Subject: applicant})
-	return f.Office.answerOffer(office, o, accept)
+	if err := f.Office.answerOffer(asApplicant(ctx, o.Portal.Unit), o.Application.ID, accept); err != nil {
+		return o, err
+	}
+	return f.Read(ctx, code)
 }
 
-// A renewal changes the submission version even if the application is unchanged.
-// Check both versions under the wave lock and answer from the committed move.
-func (s *Service) answerOffer(ctx context.Context, o Own, accept bool) (Own, error) {
-	current, _, err := s.editAs(ctx, d.Person{At: s.Clock.Now()}, o.Application.ID, o.Application.Version, func(q Session, _ d.Intake, a *d.Application, by d.Person) error {
-		form, err := q.HoldSubmission(ctx, o.Submission.ID)
-		if err != nil {
-			return err
-		}
-		if form.Erased || form.Version != o.Submission.Version || form.Application == nil || *form.Application != a.ID {
-			return d.ErrNoOwn
-		}
+// answerOffer moves one application for its family, under the same lock and rules as at the counter.
+func (s *Service) answerOffer(ctx context.Context, id value.ID, accept bool) error {
+	_, _, err := s.editAs(ctx, d.Person{At: s.Clock.Now()}, id, anyVersion, func(q Session, _ d.Intake, a *d.Application, by d.Person) error {
 		answer := func() (d.Event, error) { return a.Withdraw(by, "") }
 		if accept {
 			answer = func() (d.Event, error) { return a.Accept(by) }
@@ -283,14 +278,8 @@ func (s *Service) answerOffer(ctx context.Context, o Own, accept bool) (Own, err
 			return err
 		}
 		return move(ctx, q, "admission.application.review", *a, e)
-
 	})
-	if err != nil {
-		return Own{}, err
-	}
-	o.Application.Status, o.Application.OfferUntil, o.Application.ReservePlace = current.Status, current.OfferUntil, current.ReservePlace
-	o.Application.Version = current.Version
-	return o, nil
+	return err
 }
 
 func unitOf(ctx context.Context) (value.ID, error) {

@@ -30,6 +30,7 @@ import { Route as AdministrationBooksRouteImport } from "./routes/administration
 import { Route as AdministrationGraduationRouteImport } from "./routes/administration/graduation";
 import { Route as AdministrationLettersRouteImport } from "./routes/administration/letters";
 import { Route as AdmissionsFoundationPageRouteImport } from "./routes/admissions/foundation-page";
+import { Route as AdmissionsMySessionsRouteImport } from "./routes/admissions/my-sessions";
 import { Route as AdmissionsOnwardRouteImport } from "./routes/admissions/onward";
 import { Route as AdmissionsWavesRouteImport } from "./routes/admissions/waves";
 import { Route as AssessmentGradebookRouteImport } from "./routes/assessment/gradebook";
@@ -259,6 +260,11 @@ const AdmissionsFoundationPageRoute =
     path: "/admissions/foundation-page",
     getParentRoute: () => rootRouteImport,
   } as any);
+const AdmissionsMySessionsRoute = AdmissionsMySessionsRouteImport.update({
+  id: "/admissions/my-sessions",
+  path: "/admissions/my-sessions",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const AdmissionsOnwardRoute = AdmissionsOnwardRouteImport.update({
   id: "/admissions/onward",
   path: "/admissions/onward",
@@ -897,6 +903,7 @@ export interface FileRoutesByFullPath {
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/foundation-page": typeof AdmissionsFoundationPageRoute;
+  "/admissions/my-sessions": typeof AdmissionsMySessionsRoute;
   "/admissions/onward": typeof AdmissionsOnwardRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
@@ -1041,6 +1048,7 @@ export interface FileRoutesByTo {
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/foundation-page": typeof AdmissionsFoundationPageRoute;
+  "/admissions/my-sessions": typeof AdmissionsMySessionsRoute;
   "/admissions/onward": typeof AdmissionsOnwardRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
@@ -1186,6 +1194,7 @@ export interface FileRoutesById {
   "/administration/graduation": typeof AdministrationGraduationRoute;
   "/administration/letters": typeof AdministrationLettersRoute;
   "/admissions/foundation-page": typeof AdmissionsFoundationPageRoute;
+  "/admissions/my-sessions": typeof AdmissionsMySessionsRoute;
   "/admissions/onward": typeof AdmissionsOnwardRoute;
   "/admissions/waves": typeof AdmissionsWavesRoute;
   "/assessment/gradebook": typeof AssessmentGradebookRoute;
@@ -1332,6 +1341,7 @@ export interface FileRouteTypes {
     | "/administration/graduation"
     | "/administration/letters"
     | "/admissions/foundation-page"
+    | "/admissions/my-sessions"
     | "/admissions/onward"
     | "/admissions/waves"
     | "/assessment/gradebook"
@@ -1476,6 +1486,7 @@ export interface FileRouteTypes {
     | "/administration/graduation"
     | "/administration/letters"
     | "/admissions/foundation-page"
+    | "/admissions/my-sessions"
     | "/admissions/onward"
     | "/admissions/waves"
     | "/assessment/gradebook"
@@ -1620,6 +1631,7 @@ export interface FileRouteTypes {
     | "/administration/graduation"
     | "/administration/letters"
     | "/admissions/foundation-page"
+    | "/admissions/my-sessions"
     | "/admissions/onward"
     | "/admissions/waves"
     | "/assessment/gradebook"
@@ -1765,6 +1777,7 @@ export interface RootRouteChildren {
   AdministrationGraduationRoute: typeof AdministrationGraduationRoute;
   AdministrationLettersRoute: typeof AdministrationLettersRoute;
   AdmissionsFoundationPageRoute: typeof AdmissionsFoundationPageRoute;
+  AdmissionsMySessionsRoute: typeof AdmissionsMySessionsRoute;
   AdmissionsOnwardRoute: typeof AdmissionsOnwardRoute;
   AdmissionsWavesRoute: typeof AdmissionsWavesRoute;
   AssessmentGradebookRoute: typeof AssessmentGradebookRoute;
@@ -2035,6 +2048,13 @@ declare module "@tanstack/react-router" {
       path: "/admissions/foundation-page";
       fullPath: "/admissions/foundation-page";
       preLoaderRoute: typeof AdmissionsFoundationPageRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/admissions/my-sessions": {
+      id: "/admissions/my-sessions";
+      path: "/admissions/my-sessions";
+      fullPath: "/admissions/my-sessions";
+      preLoaderRoute: typeof AdmissionsMySessionsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/admissions/onward": {
@@ -2909,6 +2929,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdministrationGraduationRoute: AdministrationGraduationRoute,
   AdministrationLettersRoute: AdministrationLettersRoute,
   AdmissionsFoundationPageRoute: AdmissionsFoundationPageRoute,
+  AdmissionsMySessionsRoute: AdmissionsMySessionsRoute,
   AdmissionsOnwardRoute: AdmissionsOnwardRoute,
   AdmissionsWavesRoute: AdmissionsWavesRoute,
   AssessmentGradebookRoute: AssessmentGradebookRoute,

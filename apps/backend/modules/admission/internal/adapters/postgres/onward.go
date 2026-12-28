@@ -78,24 +78,39 @@ func (s session) SaveCentralPage(ctx context.Context, p d.FoundationPage) error 
 	return err
 }
 
+func (s session) SharedForms(ctx context.Context) ([]value.ID, error) {
+	rows, err := s.tx.Query(ctx, `SELECT intake_id FROM admission.shared_form WHERE unit_id=tenancy.current_unit() ORDER BY shared_at DESC LIMIT 200`)
+	if err != nil {
+		return nil, failed("list shared forms", err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[value.ID])
+	return out, failed("list shared forms", err)
+}
+
+func (s session) ShareForm(ctx context.Context, school, intake value.ID, by d.Person, shared bool) error {
+	if !shared {
+		return s.exec(ctx, "stop sharing form", `DELETE FROM admission.shared_form WHERE unit_id=tenancy.current_unit() AND intake_id=$1`, intake)
+	}
+	return s.exec(ctx, "share form", `INSERT INTO admission.shared_form(school_id,intake_id,shared_by,shared_staff,shared_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`, school, intake, by.Account, by.Staff, by.At)
+}
+
 // Standings reads no name, phone or score of the other school (0057/BR-003).
 func (s Store) Standings(ctx context.Context, submissions []value.ID) (map[value.ID]d.Standing, error) {
 	out := make(map[value.ID]d.Standing, len(submissions))
 	err := db.InTenantBatch(ctx, s.Pool, func(b *pgx.Batch) {
-		b.Queue(`SELECT s.id,s.version,s.state,s.reason,s.erased_at IS NOT NULL,a.id,a.version,a.status,a.offer_until,a.reserve_place FROM admission.submission s
+		b.Queue(`SELECT s.id,s.state,s.reason,s.erased_at IS NOT NULL,a.id,a.status,a.offer_until,a.reserve_place FROM admission.submission s
  LEFT JOIN admission.application a ON (a.unit_id,a.id)=(s.unit_id,s.application_id) WHERE s.unit_id=`+readable+` AND s.id=ANY($1)`, submissions).Query(func(rows pgx.Rows) error {
 			for rows.Next() {
 				var id value.ID
 				var x d.Standing
 				var application *value.ID
-				var version *int32
 				var status *d.Status
 				var app d.Application
-				if err := rows.Scan(&id, &x.Version, &x.Submission, &x.Reason, &x.Erased, &application, &version, &status, &app.OfferUntil, &app.ReservePlace); err != nil {
+				if err := rows.Scan(&id, &x.Submission, &x.Reason, &x.Erased, &application, &status, &app.OfferUntil, &app.ReservePlace); err != nil {
 					return failed("scan standing", err)
 				}
-				if application != nil && version != nil && status != nil {
-					app.ID, app.Version, app.Status = *application, *version, *status
+				if application != nil && status != nil {
+					app.ID, app.Status = *application, *status
 					x.Application = &app
 				}
 				out[id] = x

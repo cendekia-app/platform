@@ -72,18 +72,26 @@ func (u *Biodata) Save(ctx context.Context, student value.ID, b BiodataAnswers) 
 	if err := u.ready(ctx); err != nil {
 		return BiodataAnswers{}, err
 	}
-	part, ok := domain.FindBiodataPart(b.Part)
-	if !ok {
-		return BiodataAnswers{}, domain.ErrNotFound
-	}
-	clean, err := domain.CleanBiodata(part, b.Answers)
+	b, permission, err := b.Checked()
 	if err != nil {
 		return BiodataAnswers{}, err
 	}
-	b.Answers = clean
-	permission := PermBiodataUpdate
-	if part.Sensitive {
-		permission = PermSensitiveBiodataUpdate
-	}
 	return u.Store.SaveBiodata(ctx, student, b, permission, u.Clock.Now())
+}
+
+// Checked returns the answers as they are kept, and the permission that saving them is audited under.
+func (b BiodataAnswers) Checked() (BiodataAnswers, string, error) {
+	part, ok := domain.FindBiodataPart(b.Part)
+	if !ok {
+		return BiodataAnswers{}, "", domain.ErrNotFound
+	}
+	clean, err := domain.CleanBiodata(part, b.Answers)
+	if err != nil {
+		return BiodataAnswers{}, "", err
+	}
+	b.Answers = clean
+	if part.Sensitive {
+		return b, PermSensitiveBiodataUpdate, nil
+	}
+	return b, PermBiodataUpdate, nil
 }
