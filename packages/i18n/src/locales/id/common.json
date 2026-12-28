@@ -1164,6 +1164,7 @@
   "presence_sakit": "Sakit",
   "presence_izin": "Izin",
   "presence_alpa": "Alpa",
+  "presence_unexcused": "Tanpa keterangan",
   "presence_empty": "Belum diisi",
   "presence_fill": "Tandai sisanya hadir",
   "presence_send": "Kirim presensi",

@@ -402,7 +402,7 @@
   "collector_today": "Today only",
   "collector_days": "Several days",
   "absent_title": "{name} was marked absent",
-  "absent_days": "on {days}. Tell the school why.",
+  "absent_days": "on {days}.",
   "absent_short": "Marked absent",
   "brd_title": "Boarding",
   "brd_bed": "{dormitory}, {room}",

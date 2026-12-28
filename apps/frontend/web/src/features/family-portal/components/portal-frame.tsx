@@ -19,9 +19,9 @@ import { InstallOffer } from "./install-offer";
 export function PortalFrame({ children }: { children: ReactNode }) {
   const { data } = useQuery(myChildrenQuery);
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas text-foreground">
+    <div className="group/portal flex min-h-dvh flex-col bg-canvas text-foreground">
       <header className="sticky top-0 z-10 border-b bg-canvas">
-        <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4">
+        <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4 group-has-[[data-guardian-page]]/portal:max-w-5xl">
           <a href={portalHome} className="flex min-h-11 items-center gap-2 font-semibold">
             <span className="text-primary">
               <BrandMark className="h-4.5" />
@@ -38,7 +38,7 @@ export function PortalFrame({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-4 sm:py-6">
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-4 group-has-[[data-guardian-page]]/portal:max-w-5xl sm:py-6">
         {children}
         <InstallOffer show={!!data?.length} />
       </main>

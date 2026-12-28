@@ -6,7 +6,7 @@ import { Card } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ErrorState } from "@cendekia/ui/components/error-state";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
-import { Tags } from "@cendekia/ui/components/tag";
+import { Tag } from "@cendekia/ui/components/tag";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -55,31 +55,38 @@ export function ChildrenPage({
       </>
     );
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
-      {children.data.map((item) => (
-        <li key={item.id}>
-          <ChildCard child={item} />
-        </li>
-      ))}
-    </ul>
+    <Card>
+      <ul className="divide-y">
+        {children.data.map((item) => (
+          <li key={item.id}>
+            <ChildRow child={item} />
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
-function ChildCard({ child }: { child: MyChild }) {
-  const { data } = useQuery(childAttendanceQuery(child.id));
-  const unexplained = !!data && "unexplained" in data && data.unexplained.length > 0;
+function ChildRow({ child }: { child: MyChild }) {
+  const { data, isError } = useQuery(childAttendanceQuery(child.id));
+  const unexplained = !isError && !!data && "unexplained" in data && data.unexplained.length > 0;
   return (
     <Link
       to="/my-children/$childId"
       params={{ childId: child.id }}
-      className="flex items-center gap-3 rounded-xl bg-card p-5 shadow-card outline-none hover:bg-subtle focus-visible:shadow-focus"
+      className="flex items-center gap-2 px-4 py-3 outline-none hover:bg-subtle focus-visible:bg-subtle focus-visible:shadow-focus sm:gap-3 sm:px-5"
     >
-      <Avatar name={child.fullName} size="lg" aria-hidden />
+      <Avatar name={child.fullName} aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold wrap-anywhere">{child.fullName}</span>
-        <Tags items={[child.className, child.unitName]} />
+        <span className="block font-medium wrap-anywhere">{child.fullName}</span>
+        <span className="mt-1 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+          <span className="text-sm wrap-anywhere text-muted-foreground">{child.unitName}</span>
+          <span className="flex min-h-5.5 flex-wrap items-center gap-2">
+            {child.className && <Tag>{child.className}</Tag>}
+            {unexplained && <Badge tone="danger">{m.absent_short()}</Badge>}
+          </span>
+        </span>
       </span>
-      {unexplained && <Badge tone="danger">{m.absent_short()}</Badge>}
       <CaretRightIcon aria-hidden className="shrink-0 text-muted-foreground" />
     </Link>
   );
