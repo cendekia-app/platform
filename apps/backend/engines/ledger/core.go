@@ -138,7 +138,7 @@ func checkDay(on, lockedThrough value.Date, locked bool, open value.Date) error 
 // Reversals use Reverse, which copies the original postings with opposite signs.
 func allowsSavingsSource(source Source) bool {
 	switch source {
-	case SourceFeeInvoice, SourceFeePayment, SourceFeeContribution, SourceFeeOpeningArrear, SourceInvoiceReduction, SourceFeeReallocation, SourceFeeRefund, SourceFeeHandover, SourceFeeDeposit, SourceHandover, SourceHandoverCorrection, SourceCashTransfer, SourceShortageSettlement, SourceDayCloseDifference, SourceReversal,
+	case SourceGatewayCapture, SourceGatewayApplication, SourceFeeInvoice, SourceFeePayment, SourceFeeContribution, SourceFeeOpeningArrear, SourceInvoiceReduction, SourceFeeReallocation, SourceFeeRefund, SourceFeeHandover, SourceFeeDeposit, SourceHandover, SourceHandoverCorrection, SourceCashTransfer, SourceShortageSettlement, SourceDayCloseDifference, SourceReversal,
 		SourcePocketDeposit, SourcePocketPayout, SourcePocketSale, SourcePocketRefund, SourceStallPayment, SourcePocketTransfer,
 		SourceCoopSaving, SourceCoopWithdrawal, SourceCoopLeaving, SourceCoopGoods, SourceCoopSale, SourceCoopReturn, SourceCoopCount, SourceCoopExpense, SourceCoopIncome,
 		SourceCoopProfit, SourceCoopFundUse, SourceCoopTransfer:

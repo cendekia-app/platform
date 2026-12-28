@@ -258,11 +258,15 @@ func (s FeeSources) ReceiptHeader(ctx context.Context, tx pgx.Tx, staff value.ID
 	if address := strings.Join(head.AddressLines, ", "); address != "" {
 		out.UnitAddress = &address
 	}
-	names, err := s.People.StaffNames(ctx, []value.ID{staff})
-	if err != nil {
-		return out, err
+	if actor, ok := tenancy.ActorFrom(ctx); staff == (value.ID{}) && ok && actor.Kind == tenancy.ActorSystem && actor.Subject == "finance.gateway" {
+		out.IssuedBy = "Layanan pembayaran sekolah"
+	} else {
+		names, err := s.People.StaffNames(ctx, []value.ID{staff})
+		if err != nil {
+			return out, err
+		}
+		out.IssuedBy = names[staff]
 	}
-	out.IssuedBy = names[staff]
 	if student == nil {
 		return out, nil
 	}

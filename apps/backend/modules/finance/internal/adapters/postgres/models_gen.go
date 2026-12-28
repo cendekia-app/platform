@@ -50,6 +50,29 @@ type CashTransfer struct {
 	CreatedAt     pgtype.Timestamptz
 }
 
+type CollectionInstruction struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	BindingID     uuid.UUID
+	BankAccountID uuid.UUID
+	Merchant      string
+	Amount        int64
+	ExpiresAt     pgtype.Timestamptz
+}
+
+type CollectionRequest struct {
+	ID          uuid.UUID
+	UnitID      uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+	GuardianID  uuid.UUID
+	StudentID   uuid.UUID
+	RequestKey  string
+	InvoiceID   uuid.UUID
+	BillVersion int32
+	Channel     string
+}
+
 type DayClose struct {
 	UnitID              uuid.UUID
 	ID                  uuid.UUID
@@ -605,6 +628,56 @@ type FeeReminder struct {
 	SchoolDay        pgtype.Date
 	RecipientStaffID uuid.UUID
 	InvoiceCount     int32
+}
+
+type FeeStatementClaim struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	LineID       uuid.UUID
+	BankCreditID uuid.UUID
+	Disagrees    bool
+}
+
+type FeeStatementLine struct {
+	ID              uuid.UUID
+	UnitID          uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+	BankAccountID   uuid.UUID
+	CreditDigest    []byte
+	ReferenceSuffix string
+	ReceivedOn      pgtype.Date
+	Amount          int64
+	ImporterSubject uuid.UUID
+}
+
+type GatewayCapture struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	InstructionID uuid.UUID
+	BindingID     uuid.UUID
+	PaymentID     uuid.UUID
+	NoticeID      uuid.UUID
+	JournalID     uuid.UUID
+	ReceiptID     pgtype.UUID
+	Gross         int64
+	Applied       int64
+	Reason        string
+}
+
+type GatewayNotice struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	BindingID     uuid.UUID
+	EventID       uuid.UUID
+	PaymentID     uuid.UUID
+	InstructionID uuid.UUID
+	Amount        int64
+	ReceivedAt    pgtype.Timestamptz
+	Fingerprint   []byte
+	Disputed      bool
 }
 
 type Handover struct {

@@ -28,6 +28,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/adapters/collectiontest"
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
 	"github.com/cendekia-app/platform/apps/backend/modules"
@@ -74,7 +75,8 @@ func TestLiveStack(t *testing.T) {
 	dist := buildWeb(t)
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL)
-	api := serveAPI(t, d, idp)
+	gateway := collectiontest.New()
+	api := serveAPI(t, d, idp, fx.Provide(func() finance.PaymentGateway { return gateway }))
 	school := seed(t, d, api, idp)
 	seeder{t, api, idp}.feeRule(school)
 	seedClosing(t, d, api, idp, &school)
@@ -90,9 +92,7 @@ func TestLiveStack(t *testing.T) {
 	seedVocationalSchool(t, d, api, idp, &school)
 	seedInternationalSchool(t, d, api, idp, &school)
 	seedOffice(t, d, api, idp, &school)
-	seedInclusiveSchool(t, d, api, idp, &school)
-	seedLearningCentre(t, d, api, idp, &school)
-	seedVocationalSchool(t, d, api, idp, &school)
+	api = collectionFixture(seeder{t, api, idp}, d, school, gateway)
 	roles := serveRoles(t, api, idp, school.accounts, dist)
 
 	if mode == "up" {
@@ -149,14 +149,14 @@ func migrate(t *testing.T, ownerURL string) {
 
 // serveAPI starts the api and the worker as cmd/api and cmd/worker compose
 // them, each on its own database login, and returns the api's handler.
-func serveAPI(t *testing.T, d *testpg.Database, idp identity) http.Handler {
+func serveAPI(t *testing.T, d *testpg.Database, idp identity, options ...fx.Option) http.Handler {
 	t.Helper()
 	cfg := settings(d.AppURL)
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
 	files := &browserFiles{data: map[string][]byte{}, links: map[string]fileLease{}}
 	provider := fx.Provide(func() auth.IdentityProvider { return idp.mail }, func() auth.SessionKeys { return idp.keys })
 	var h http.Handler
-	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, files.providers(), app.Handler(&h)))
+	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), cfg, logger()), modules.All, provider, files.providers(), fx.Options(options...), app.Handler(&h)))
 	start(t, fx.New(fx.NopLogger, app.Kernel(t.Context(), settings(d.WorkerURL), logger()), modules.All, provider,
 		auth.Worker, notify.Worker, finance.Worker, integration.Worker, app.Work))
 	return files.serve(h)

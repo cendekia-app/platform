@@ -7,6 +7,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -180,3 +181,13 @@ type Books interface {
 	// FirstUnlockedDay is the first day with postings up to through that no day close has locked, or nil.
 	FirstUnlockedDay(ctx context.Context, through value.Date) (*value.Date, error)
 }
+
+// PaymentGateway is the boundary with a school's own provider.
+type PaymentGateway = application.PaymentGateway
+type CollectionMerchant = application.Merchant
+type GatewayOrder = application.GatewayOrder
+type Instrument = application.Instrument
+type ProviderCredit = application.ProviderCredit
+
+// TrialSymbol renders a non-payable code for the local provider.
+func TrialSymbol(id value.ID) ([]byte, error) { return application.TrialSymbol(id) }
