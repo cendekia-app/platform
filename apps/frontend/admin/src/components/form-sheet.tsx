@@ -1,3 +1,4 @@
+import { ApiError } from "@cendekia/api-client";
 import { m } from "@cendekia/i18n/messages";
 import {
   AlertDialog,
@@ -75,8 +76,14 @@ export function FormSheet({
       await client.invalidateQueries();
     },
   });
+  // Someone else changed the record: the page behind the form shows their version once the form closes.
+  const close = () => {
+    onClose();
+    if (save.error instanceof ApiError && save.error.status === 412)
+      void client.invalidateQueries();
+  };
   return (
-    <Sheet open onOpenChange={(open) => !open && !save.isPending && onClose()}>
+    <Sheet open onOpenChange={(open) => !open && !save.isPending && close()}>
       <SheetContent {...(description ? {} : { "aria-describedby": undefined })}>
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
@@ -102,7 +109,7 @@ export function FormSheet({
           </form>
         </SheetBody>
         <SheetFooter>
-          <Button variant="ghost" disabled={save.isPending} onClick={onClose}>
+          <Button variant="ghost" disabled={save.isPending} onClick={close}>
             {m.console_cancel()}
           </Button>
           <Button type="submit" form={id} variant="primary" loading={save.isPending}>
