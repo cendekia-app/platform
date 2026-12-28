@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"go.uber.org/fx"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -317,4 +318,27 @@ func (d Desk) Seen(ctx context.Context, operation, target string, ids []value.ID
 // ClassCounter counts unarchived class groups and their current homeroom assignments.
 type ClassCounter interface {
 	ClassCounts(context.Context, SchoolYearID, value.Date) (groups, assigned int32, err error)
+}
+
+// CalendarSlot is the public schedule to which event permissions apply.
+type CalendarSlot struct {
+	Title      string
+	Start, End value.Date
+	Version    int32
+}
+
+// ReadCalendarSlot keeps the selected calendar version stable through the caller's transaction.
+func ReadCalendarSlot(ctx context.Context, tx pgx.Tx, id value.ID) (CalendarSlot, error) {
+	var slot CalendarSlot
+	var start, end time.Time
+	err := tx.QueryRow(ctx, `SELECT title,starts_on,ends_on,version FROM roster.school_event
+ WHERE unit_id=`+db.ReadableUnit+` AND id=$1 AND kind IN ('activity','meeting') AND removed_at IS NULL FOR SHARE`, id).Scan(&slot.Title, &start, &end, &slot.Version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return slot, ErrNotFound
+	}
+	if err != nil {
+		return slot, fmt.Errorf("read scheduled event: %w", err)
+	}
+	slot.Start, slot.End = value.DateFromUTC(start), value.DateFromUTC(end)
+	return slot, nil
 }

@@ -66,12 +66,14 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 	d.ClearSavings(t, unit)
 	entitle(t, d, foundation, []value.ID{unit})
 	gate := consent
+	programme := consent
 	ride := consent
 	fees := consent
 	// Seed all activations before roster calls populate the school calendar cache.
 	if p.module == "canteen" {
 		seedOperations(t, d, unit)
 		gate.purpose = seedGate(t, d, unit, foundation)
+		programme.purpose = seedEventPlans(t, d, unit, foundation)
 		ride.purpose = seedTransport(t, d, unit, foundation)
 		fees.purpose = seedShuttleFees(t, d, unit, foundation, start, end)
 	}
@@ -115,6 +117,7 @@ func seedPack(t *testing.T, d *testpg.Database, api http.Handler, idp identity, 
 			out.students[c.name] = append(out.students[c.name], seededStudent{Name: names[0], Guardian: names[1], ID: child, guardian: guardian})
 			if p.module == "canteen" && n == 1 {
 				gate.give(t, d, unit, child, guardian, authority)
+				programme.give(t, d, unit, child, guardian, authority)
 				fees.give(t, d, unit, child, guardian, authority)
 				consent.give(t, d, unit, child, guardian, authority)
 				ride.give(t, d, unit, child, guardian, authority)

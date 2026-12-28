@@ -26,6 +26,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/diniyah"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/modules/events"
 	"github.com/cendekia-app/platform/apps/backend/modules/exam"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 	"github.com/cendekia-app/platform/apps/backend/modules/grading"
@@ -100,6 +101,7 @@ var Catalog = []app.Unit{
 	transport.Module,
 	consolidation.Module,
 	security.Module,
+	events.Module,
 }
 
 // All is the whole catalog as one fx option.

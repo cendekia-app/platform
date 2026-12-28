@@ -78,6 +78,7 @@ import { Route as DataQualityExportsRouteImport } from "./routes/data-quality/ex
 import { Route as DataQualityImportRouteImport } from "./routes/data-quality/import";
 import { Route as DataQualityReadinessRouteImport } from "./routes/data-quality/readiness";
 import { Route as DataQualityTransfersRouteImport } from "./routes/data-quality/transfers";
+import { Route as EventsPlansRouteImport } from "./routes/events/plans";
 import { Route as FamilyFeesInvoicesRouteImport } from "./routes/family-fees/invoices";
 import { Route as FamilySavingsCardRouteImport } from "./routes/family-savings/card";
 import { Route as FamilySavingsChargesRouteImport } from "./routes/family-savings/charges";
@@ -522,6 +523,11 @@ const DataQualityReadinessRoute = DataQualityReadinessRouteImport.update({
 const DataQualityTransfersRoute = DataQualityTransfersRouteImport.update({
   id: "/data-quality/transfers",
   path: "/data-quality/transfers",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const EventsPlansRoute = EventsPlansRouteImport.update({
+  id: "/events/plans",
+  path: "/events/plans",
   getParentRoute: () => rootRouteImport,
 } as any);
 const FamilyFeesInvoicesRoute = FamilyFeesInvoicesRouteImport.update({
@@ -1084,6 +1090,7 @@ export interface FileRoutesByFullPath {
   "/data-quality/import": typeof DataQualityImportRoute;
   "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
+  "/events/plans": typeof EventsPlansRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
   "/family-savings/charges": typeof FamilySavingsChargesRoute;
@@ -1251,6 +1258,7 @@ export interface FileRoutesByTo {
   "/data-quality/import": typeof DataQualityImportRoute;
   "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
+  "/events/plans": typeof EventsPlansRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
   "/family-savings/charges": typeof FamilySavingsChargesRoute;
@@ -1419,6 +1427,7 @@ export interface FileRoutesById {
   "/data-quality/import": typeof DataQualityImportRoute;
   "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
+  "/events/plans": typeof EventsPlansRoute;
   "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
   "/family-savings/card": typeof FamilySavingsCardRoute;
   "/family-savings/charges": typeof FamilySavingsChargesRoute;
@@ -1588,6 +1597,7 @@ export interface FileRouteTypes {
     | "/data-quality/import"
     | "/data-quality/readiness"
     | "/data-quality/transfers"
+    | "/events/plans"
     | "/family-fees/invoices"
     | "/family-savings/card"
     | "/family-savings/charges"
@@ -1755,6 +1765,7 @@ export interface FileRouteTypes {
     | "/data-quality/import"
     | "/data-quality/readiness"
     | "/data-quality/transfers"
+    | "/events/plans"
     | "/family-fees/invoices"
     | "/family-savings/card"
     | "/family-savings/charges"
@@ -1922,6 +1933,7 @@ export interface FileRouteTypes {
     | "/data-quality/import"
     | "/data-quality/readiness"
     | "/data-quality/transfers"
+    | "/events/plans"
     | "/family-fees/invoices"
     | "/family-savings/card"
     | "/family-savings/charges"
@@ -2090,6 +2102,7 @@ export interface RootRouteChildren {
   DataQualityImportRoute: typeof DataQualityImportRoute;
   DataQualityReadinessRoute: typeof DataQualityReadinessRoute;
   DataQualityTransfersRoute: typeof DataQualityTransfersRoute;
+  EventsPlansRoute: typeof EventsPlansRoute;
   FamilyFeesInvoicesRoute: typeof FamilyFeesInvoicesRoute;
   FamilySavingsCardRoute: typeof FamilySavingsCardRoute;
   FamilySavingsChargesRoute: typeof FamilySavingsChargesRoute;
@@ -2671,6 +2684,13 @@ declare module "@tanstack/react-router" {
       path: "/data-quality/transfers";
       fullPath: "/data-quality/transfers";
       preLoaderRoute: typeof DataQualityTransfersRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/events/plans": {
+      id: "/events/plans";
+      path: "/events/plans";
+      fullPath: "/events/plans";
+      preLoaderRoute: typeof EventsPlansRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/family-fees/invoices": {
@@ -3418,6 +3438,7 @@ const rootRouteChildren: RootRouteChildren = {
   DataQualityImportRoute: DataQualityImportRoute,
   DataQualityReadinessRoute: DataQualityReadinessRoute,
   DataQualityTransfersRoute: DataQualityTransfersRoute,
+  EventsPlansRoute: EventsPlansRoute,
   FamilyFeesInvoicesRoute: FamilyFeesInvoicesRoute,
   FamilySavingsCardRoute: FamilySavingsCardRoute,
   FamilySavingsChargesRoute: FamilySavingsChargesRoute,

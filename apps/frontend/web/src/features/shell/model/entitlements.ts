@@ -16,6 +16,7 @@ type ModuleKey =
   | "consolidation"
   | "coop"
   | "course"
+  | "events"
   | "exam"
   | "finance"
   | "grading"

@@ -825,6 +825,17 @@ These grants activate only with the requesting release and its feature and scope
 | `security.leave.create` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
 | `security.leave.cancel` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
 | `security.leave.finish` | Release v1.0.0, for 0084 | own | — | — | own | own | — | — | — | Only on assigned duty |
+| `events.plan.read` | Release v1.0.0, for 0085 | Y | — | — | own | own | Y | — | — | Teachers see committee assignments only |
+| `events.plan.view` | Release v1.0.0, for 0085 | Y | — | — | own | own | Y | — | — | Committee members only outside the office |
+| `events.plan.create` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
+| `events.plan.update` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
+| `events.plan.approve` | Release v1.0.0, for 0085 | — | — | — | — | — | Y | — | — | |
+| `events.plan.cancel` | Release v1.0.0, for 0085 | Y | — | — | — | — | Y | — | — | |
+| `events.task.update` | Release v1.0.0, for 0085 | own | — | — | own | own | Y | — | — | An assigned staff member ticks their own tasks |
+| `events.seat.create` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
+| `events.seat.cancel` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
+| `events.roll.update` | Release v1.0.0, for 0085 | Y | — | — | own | own | Y | — | — | Only the committee and office take attendance |
+| `events.report.create` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |

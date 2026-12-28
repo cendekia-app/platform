@@ -313,6 +313,7 @@ export type GroupKey =
   | "cash"
   | "data"
   | "reports"
+  | "student-affairs"
   | "graduation"
   | "bos-fund"
   | "assets"
@@ -325,6 +326,7 @@ export const groupLabel: Record<GroupKey, () => string> = {
   cash: m.nav_cash,
   data: m.nav_data,
   reports: m.nav_reports,
+  "student-affairs": m.nav_student_development,
   graduation: m.nav_graduation,
   "bos-fund": m.nav_bos_fund,
   assets: m.nav_facilities,
@@ -1027,6 +1029,36 @@ export const sections: readonly Section[] = [
         route: "/cbt/tka",
         permission: "exam.tka",
         lenses: ["kelola"],
+      },
+    ],
+  },
+  {
+    id: "events",
+    label: m.evs_title,
+    system: "students",
+    module: "events",
+    features: [
+      {
+        key: "event-plans",
+        label: m.evs_title,
+        icon: CalendarDotsIcon,
+        place: { system: "students", group: "student-affairs" },
+        route: "/events/plans",
+        permission: "events.plan",
+        actions: [
+          "events.plan.create",
+          "events.plan.update",
+          "events.plan.approve",
+          "events.plan.cancel",
+          "events.task.update",
+          "events.seat.create",
+          "events.seat.cancel",
+          "events.roll.update",
+          "events.report.create",
+        ],
+        flag: "events.programme",
+        classScoped: false,
+        lenses: ["kelola", "pantau", "kelas"],
       },
     ],
   },
