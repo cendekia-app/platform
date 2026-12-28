@@ -28,11 +28,11 @@ type Tickets struct {
 }
 
 const ticketSelect = `SELECT id,foundation_id,unit_id,channel,category,reporter_role,summary,status,incident_id,received_at,
- responded_at,resolved_at,first_response_working_minutes,created_by,version FROM billing.support_ticket `
+ responded_at,resolved_at,first_response_working_minutes,created_by,version,coalesce(page,'') FROM billing.support_ticket `
 
 func scanTicket(row pgx.Row) (domain.SupportTicket, error) {
 	var r domain.SupportTicket
-	err := row.Scan(&r.ID, &r.FoundationID, &r.UnitID, &r.Channel, &r.Category, &r.ReporterRole, &r.Summary, &r.Status, &r.IncidentID, &r.ReceivedAt, &r.RespondedAt, &r.ResolvedAt, &r.FirstResponseWorkingMinutes, &r.CreatedBy, &r.Version)
+	err := row.Scan(&r.ID, &r.FoundationID, &r.UnitID, &r.Channel, &r.Category, &r.ReporterRole, &r.Summary, &r.Status, &r.IncidentID, &r.ReceivedAt, &r.RespondedAt, &r.ResolvedAt, &r.FirstResponseWorkingMinutes, &r.CreatedBy, &r.Version, &r.Page)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, domain.ErrTicketMissing
 	}
@@ -143,7 +143,7 @@ func (s *Tickets) Create(ctx context.Context, actor value.ID, key string, in dom
 		if e = in.Validate(now); e != nil {
 			return e
 		}
-		r = domain.SupportTicket{CreateSupportTicketRequest: in, ID: value.NewID(), CreatedBy: actor, Status: "open", Version: 1}
+		r = domain.SupportTicket{TicketContact: in.TicketContact, Channel: in.Channel, ID: value.NewID(), CreatedBy: actor, Status: "open", Version: 1}
 		if e = s.target(ctx, tx, r); e != nil {
 			return e
 		}
@@ -173,21 +173,34 @@ func (s *Tickets) Change(ctx context.Context, actor, id value.ID, version int32,
 			return domain.VersionConflictError{CurrentVersion: r.Version}
 		}
 		now := s.Clock.Now()
+		if c.Since, e = waitingSince(ctx, tx, r); e != nil {
+			return e
+		}
 		if e = r.Apply(c, now); e != nil {
 			return e
 		}
 		if e = s.target(ctx, tx, r); e != nil {
 			return e
 		}
-		_, e = tx.Exec(ctx, `UPDATE billing.support_ticket SET unit_id=$2,category=$3,summary=$4,incident_id=$5,status=$6,
- responded_at=$7,resolved_at=$8,first_response_working_minutes=$9,version=$10,
- resolution=CASE WHEN $6='resolved' THEN $11 ELSE NULL END WHERE id=$1`, id, r.UnitID, r.Category, r.Summary, r.IncidentID, r.Status, r.RespondedAt, r.ResolvedAt, r.FirstResponseWorkingMinutes, r.Version, c.Resolution)
-		if e != nil {
-			return fmt.Errorf("change support ticket: %w", e)
+		if e = s.save(ctx, tx, r, actor, c, now); e != nil {
+			return e
 		}
-		return s.record(ctx, tx, r, actor, c.Action, now)
+		if r.Channel != domain.ChannelApp || c.Action != "resolve" {
+			return nil
+		}
+		return s.tell(ctx, tx, r, actor, fmt.Sprintf("resolve-%d", r.Version), c.Resolution, now)
 	})
 	return r, err
+}
+
+func (s *Tickets) save(ctx context.Context, tx pgx.Tx, r domain.SupportTicket, actor value.ID, c domain.TicketChange, now time.Time) error {
+	_, err := tx.Exec(ctx, `UPDATE billing.support_ticket SET unit_id=$2,category=$3,summary=$4,incident_id=$5,status=$6,
+ responded_at=$7,resolved_at=$8,first_response_working_minutes=$9,version=$10,
+ resolution=CASE WHEN $6='resolved' THEN $11 ELSE NULL END WHERE id=$1`, r.ID, r.UnitID, r.Category, r.Summary, r.IncidentID, r.Status, r.RespondedAt, r.ResolvedAt, r.FirstResponseWorkingMinutes, r.Version, c.Resolution)
+	if err != nil {
+		return fmt.Errorf("change support ticket: %w", err)
+	}
+	return s.record(ctx, tx, r, actor, c.Action, now)
 }
 
 func (s *Tickets) record(ctx context.Context, tx pgx.Tx, r domain.SupportTicket, actor value.ID, action string, now time.Time) error {

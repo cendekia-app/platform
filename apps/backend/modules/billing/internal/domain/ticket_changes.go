@@ -47,6 +47,8 @@ type TicketChange struct {
 	Patch      UpdateSupportTicketRequest
 	At         time.Time
 	Resolution string
+	// Since is when the school started to wait. Zero means since the contact.
+	Since time.Time
 }
 
 func (r *SupportTicket) Apply(c TicketChange, now time.Time) error {
@@ -64,13 +66,16 @@ func (r *SupportTicket) Apply(c TicketChange, now time.Time) error {
 			return err
 		}
 	case "respond":
+		if r.Channel == ChannelApp {
+			return ErrAnswerInApp
+		}
 		if r.RespondedAt != nil {
 			return ErrAlreadyResponded
 		}
 		if c.At.After(now) || c.At.Before(r.ReceivedAt) {
 			return ErrTicketTime
 		}
-		if err := r.respond(c.At); err != nil {
+		if err := r.respond(r.ReceivedAt, c.At); err != nil {
 			return err
 		}
 	case "resolve":
@@ -83,8 +88,8 @@ func (r *SupportTicket) Apply(c TicketChange, now time.Time) error {
 	r.Version++
 	return nil
 }
-func (r *SupportTicket) respond(at time.Time) error {
-	minutes := value.WorkingMinutesBetween(r.ReceivedAt, at, 8*time.Hour, 16*time.Hour)
+func (r *SupportTicket) respond(since, at time.Time) error {
+	minutes := value.WorkingMinutesBetween(since, at, 8*time.Hour, 16*time.Hour)
 	if minutes < 0 {
 		return ErrCalendar
 	}
@@ -93,7 +98,8 @@ func (r *SupportTicket) respond(at time.Time) error {
 }
 
 func (r *SupportTicket) edit(p UpdateSupportTicketRequest) error {
-	if p == (UpdateSupportTicketRequest{}) {
+	// A question stays in the unit of the person who asked: only there they read it.
+	if p == (UpdateSupportTicketRequest{}) || p.UnitID != nil && r.Channel == ChannelApp {
 		return ErrTicketInvalid
 	}
 	if p.Summary != nil {
@@ -119,7 +125,11 @@ func (r *SupportTicket) resolve(c TicketChange, now time.Time) error {
 		return err
 	}
 	if r.RespondedAt == nil {
-		if err := r.respond(now); err != nil {
+		since := r.ReceivedAt
+		if !c.Since.IsZero() {
+			since = c.Since
+		}
+		if err := r.respond(since, now); err != nil {
 			return err
 		}
 	}

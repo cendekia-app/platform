@@ -36,7 +36,7 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0027   | [Search and task inbox](0027-search-and-task-inbox.md)                                         | v0.4.0         | EP-33                      | Adopted  |
 | 0028   | [Year rollover](0028-year-rollover.md)                                                         | v0.5.0         | EP-35                      | Adopted  |
 | 0029   | [Savings payout](0029-savings-payout.md)                                                       | v0.5.0         | EP-36                      | Adopted  |
-| 0030   | [Scale to 1,000 students and Help centre](0030-scale-and-help-centre.md)                       | v0.5.0         | EP-37, EP-23               | Draft    |
+| 0030   | [Scale to 1,000 students and Help centre](0030-scale-and-help-centre.md)                       | v0.5.0         | EP-37, EP-23               | Adopted  |
 | 0031   | [Web design system and app shell](0031-web-design-system-and-app-shell.md)                     | v0.1.0         | EP-73                      | Approved |
 | 0032   | [Plans and prepaid credits](0032-plans-and-prepaid-credits.md)                                 | v0.2.0         | EP-75                      | Approved |
 | 0033   | [Scores and report cards](0033-scores-and-report-cards.md)                                     | v0.6.0         | EP-39, EP-40, EP-41        | Adopted  |

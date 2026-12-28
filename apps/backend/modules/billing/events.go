@@ -11,7 +11,15 @@ const (
 	// CreditLow is published when available credit crosses below the alert
 	// threshold, once per crossing (FR-020).
 	CreditLow = "billing.credit_low"
+	// SupportAnswered is published when Cendekia writes in a question that came from the app (spec 0030, FR-014).
+	SupportAnswered = "billing.support_answered"
 )
+
+// SupportAnsweredV1 is version 1 of SupportAnswered's payload: who asked, and which question.
+type SupportAnsweredV1 struct {
+	AccountID  value.ID `json:"accountId"`
+	QuestionID value.ID `json:"questionId"`
+}
 
 // CreditToppedUpV1 is version 1 of CreditToppedUp's payload. Amounts are rupiah.
 type CreditToppedUpV1 struct {

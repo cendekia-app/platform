@@ -10,7 +10,7 @@ func TestTicketTransitions(t *testing.T) {
 	t.Parallel()
 	then := time.Date(2027, 1, 4, 2, 0, 0, 0, time.UTC)
 	now := then.Add(40 * time.Minute)
-	r := SupportTicket{CreateSupportTicketRequest: CreateSupportTicketRequest{ReceivedAt: then, Summary: "Import blocked"}, Status: "open", Version: 1}
+	r := SupportTicket{TicketContact: TicketContact{ReceivedAt: then, Summary: "Import blocked"}, Status: "open", Version: 1}
 	for _, tc := range []struct {
 		cmd  TicketChange
 		want string

@@ -19,6 +19,10 @@ type TicketStore interface {
 	Get(context.Context, value.ID) (domain.SupportTicket, error)
 	Create(context.Context, value.ID, string, domain.CreateSupportTicketRequest) (domain.SupportTicket, bool, error)
 	Change(context.Context, value.ID, value.ID, int32, domain.TicketChange) (domain.SupportTicket, error)
+	// Messages are the conversation of a question from the app. Other tickets have none.
+	Messages(ctx context.Context, id value.ID) ([]domain.SupportMessage, error)
+	// Answer writes to the person who asked, as actor. The key makes a retry return the ticket without writing again.
+	Answer(ctx context.Context, actor, id value.ID, key, text string) (ticket domain.SupportTicket, again bool, err error)
 }
 
 // TicketDates converts inclusive school dates to a half-open instant range.

@@ -99,6 +99,8 @@ func DefaultDefinitions() []Definition {
 		{Key: "integration.api", Module: "integration", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Keys for the open API and webhooks, after the privacy assessment"},
 		{Key: "billing.subscription_invoices", Module: "billing", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Cendekia bills the foundation for the months its units used"},
 		{Key: "billing.self_serve_signup", Module: "billing", Default: false, Client: false, RemoveBy: "v0.6.0", Description: "Schools see prices and ask to join"},
+		{Key: "billing.help_guides", Module: "billing", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Guides for the pages a person may open"},
+		{Key: "billing.support_questions", Module: "billing", Default: false, Client: true, RemoveBy: "v1.1.0", Description: "Staff ask Cendekia a question from the app"},
 		{Key: "access.student_accounts", Module: "access", Default: false, Client: true, RemoveBy: "v0.7.0", Description: "Students sign in and see their own record"},
 		{Key: "people.biodata", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "The long biodata of students"},
 		{Key: "people.cards", Module: "people", Default: false, Client: true, RemoveBy: "v0.6.0", Description: "Identity cards for students and staff"},

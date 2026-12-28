@@ -556,15 +556,8 @@ These grants activate only with the requesting release and its feature and scope
 | `roster.rollover.lock`                            | Release v0.5.0, for 0028 | —   | —   | —   | —   | —   | Y   | —   | —   | Current unit and plan scope                                                                                                            |
 | `roster.rollover.reconcile`                       | Release v0.5.0, for 0028 | Y   | —   | —   | —   | —   | —   | —   | —   | Current unit and plan scope                                                                                                            |
 | `roster.rollover_export.read`                     | Release v0.5.0, for 0028 | Y   | —   | —   | —   | —   | Y   | —   | —   | Explicit promotion export authority                                                                                                    |
-| `notify.help_article.read`                        | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | Y   | —   | All scoped school roles, including signed-in guardians                                                                                 |
-| `notify.support_ticket.read`                      | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                           |
-| `notify.support_ticket.create`                    | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                           |
-| `notify.support_ticket.reply`                     | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                           |
-| `notify.support_ticket.close`                     | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                           |
-| `notify.support_ticket.reopen`                    | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                           |
-| `notify.console_support_ticket.read`              | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
-| `notify.console_support_ticket.reply`             | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
-| `notify.console_support_ticket.resolve`           | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
+| `billing.support_question.read`                   | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Only the caller’s own questions, in this unit                                                                                          |
+| `billing.support_question.create`                 | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Only the caller’s own questions, in this unit                                                                                          |
 
 | `people.biodata.read` | Release v0.4.0, for 0059 | Y | — | — | own | — | Y | — | — | class |
 | `people.biodata.update` | Release v0.4.0, for 0059 | Y | — | — | — | — | Y | — | — | |
@@ -1297,7 +1290,8 @@ system actor carrying attribution, never a user session.
 
 #### Release v0.5.0, for 0030
 
-**Permission catalogue.** Apply the exact later-release permission matrix and its owner-specific authorisation rules.
+**Questions to Cendekia.** Every school role that writes may ask and read its own questions; nobody reads those of a colleague. The
+console answers with the ticket permissions of 0002. Guides need no permission: a person sees those of the pages in their menu.
 
 ## Data
 
