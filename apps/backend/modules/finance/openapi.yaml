@@ -1371,6 +1371,8 @@ components:
             - withdrawal_out
             - purpose_payment_out
             - payout_out
+            - deposit_correction_in
+            - deposit_correction_out
           type: string
       required:
         - kind

@@ -96,6 +96,8 @@ func TestCloseKind(t *testing.T) {
 		{"finance.shortage_settlement", true, "shortage_settlement_in", nil},
 		{"finance.cash_transfer", true, "bank_to_safe", nil},
 		{"finance.cash_transfer", false, "safe_to_bank", nil},
+		{"finance.deposit_correction", true, "deposit_correction_in", nil},
+		{"finance.deposit_correction", false, "deposit_correction_out", nil},
 		{"finance.withdrawal", false, "withdrawal_out", nil},
 		{"finance.payout", false, "purpose_payment_out", nil},
 		{"finance.savings_payout", false, "payout_out", nil},

@@ -703,6 +703,8 @@
   "cash_withdrawal_out": "سحوبات",
   "cash_purpose_payment_out": "مدفوعات الأغراض",
   "cash_payout_out": "مصروفات",
+  "cash_deposit_correction_in": "تصحيحات الإيداع، وارد",
+  "cash_deposit_correction_out": "تصحيحات الإيداع، صادر",
   "cash_title": "النقد والبنوك",
   "cash_tasks": "مهام الادخار",
   "cash_empty": "لا توجد مهام معلقة.",

@@ -465,6 +465,8 @@ components:
               withdrawal_out,
               purpose_payment_out,
               payout_out,
+              deposit_correction_in,
+              deposit_correction_out,
             ]
         amount: { $ref: "#/components/schemas/Rupiah" }
         count: { type: integer, format: int32, minimum: 0 }
@@ -1322,6 +1324,10 @@ recorded in the release notes for the threshold decision (no pass or fail until 
   another treasurer or the principal counts them; a unit with one treasurer and no counter keeps them `pending`.
 
 ## Changes
+
+- 29 December 2026: the BR-011 lines name an approved correction of a credited deposit (0001) as
+  `deposit_correction_in` or `deposit_correction_out`. The expected amount is unchanged: it is still the safe's ledger
+  balance. The printed closing report names every line, withdrawals and payouts included.
 
 - 24 December 2026: FR-006 lets a holder without cash hand over when deposits still wait to be credited, and FR-008
   credits every line even when the holder paid a withdrawal or a payout from that cash (0013, 0029). Before this a teller

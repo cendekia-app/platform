@@ -85,6 +85,12 @@ func CloseKind(source string, inflow bool) (string, error) {
 		}
 		return "safe_to_bank", nil
 	}
+	if source == "finance.deposit_correction" {
+		if inflow {
+			return "deposit_correction_in", nil
+		}
+		return "deposit_correction_out", nil
+	}
 	if source == "finance.shortage_settlement" && inflow {
 		return "shortage_settlement_in", nil
 	}
