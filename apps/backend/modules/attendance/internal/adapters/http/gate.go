@@ -142,6 +142,9 @@ func (h Handler) gateContracts(c app.Contracts) {
 
 	if c.Global != nil {
 		doc := c.Global.OpenAPI()
+		if doc.Components.SecuritySchemes == nil {
+			doc.Components.SecuritySchemes = map[string]*huma.SecurityScheme{}
+		}
 		doc.Components.SecuritySchemes["gateCredential"] = &huma.SecurityScheme{Type: "apiKey", In: "header", Name: "X-Gate-Credential", Description: "The one-time code of a kiosk, then its own token."}
 		doc.Components.SecuritySchemes["gateMachine"] = &huma.SecurityScheme{Type: "apiKey", In: "query", Name: "secret", Description: "The secret in the callback address of a machine, which cannot send a header."}
 		for _, item := range doc.Paths {

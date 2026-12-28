@@ -57,6 +57,7 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0048   | [The exam room and exam integrity](0048-exam-room-and-exam-integrity.md)                       | v0.7.0         | EP-45                      | Adopted  |
 | 0050   | [School data copy](0050-school-data-copy.md)                                                   | v0.3.0         | EP-34                      | Adopted  |
 | 0051   | [Subscription invoices](0051-subscription-invoices.md)                                         | v0.3.0         | EP-25                      | Adopted  |
+| 0052   | [A school signs up](0052-school-sign-up.md)                                                    | v0.3.0         | EP-24                      | Adopted  |
 | 0053   | [School accounting](0053-school-accounting.md)                                                 | v0.8.0         | EP-57                      | Adopted  |
 | 0054   | [Foundation view and finance](0054-foundation-view-and-finance.md)                             | v0.8.0         | EP-51, EP-60               | Adopted  |
 | 0055   | [Foundation governance](0055-foundation-governance.md)                                         | v0.8.0         | EP-51, EP-60               | Adopted  |
@@ -68,7 +69,6 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0061   | [Tahfizh: deposits, revision, learning to read and exams](0061-tahfizh-progress.md)            | v0.6.0         | EP-43                      | Adopted  |
 | 0062   | [Hijri dates, diniyah units and Arabic on report cards](0062-hijri-and-diniyah.md)             | v0.6.0         | EP-39, EP-43               | Adopted  |
 | 0063   | [Pesantren: dormitories, leave and the health post](0063-boarding.md)                          | v1.0.0         | EP-64                      | Adopted  |
-| 0052   | [A school signs up](0052-school-sign-up.md)                                                    | v0.3.0         | EP-24                      | Adopted  |
 | 0064   | [Inclusive education: learning plans and accommodations](0064-individual-learning-plans.md)    | v1.0.0         | EP-65                      | Adopted  |
 | 0065   | [Courses and equivalency programmes](0065-courses-and-equivalency.md)                          | v1.0.0         | EP-66, EP-67               | Adopted  |
 | 0066   | [Internships and competency tests](0066-internships-and-competency-tests.md)                   | v1.0.0         | EP-68                      | Adopted  |
@@ -76,10 +76,10 @@ See the [release briefs](briefs/README.md) for later releases and the [roadmap](
 | 0070   | [Pocket money and canteen](0070-pocket-money-and-canteen.md)                                   | v1.0.0         | EP-58                      | Adopted  |
 | 0071   | [Cooperative and shop](0071-cooperative-and-shop.md)                                           | v1.0.0         | EP-59                      | Adopted  |
 | 0072   | [School website](0072-school-website.md)                                                       | v1.0.0         | EP-54                      | Adopted  |
+| 0073   | [School gate arrivals](0073-school-gate-arrivals.md)                                           | v1.0.0         | EP-62                      | Adopted  |
 | 0080   | [Purchasing for a school](0080-purchasing.md)                                                  | v1.0.0         | EP-70                      | Adopted  |
 | 0081   | [Room inventory and consumables](0081-school-goods.md)                                         | v1.0.0         | EP-70                      | Adopted  |
 | 0082   | [Repairs and planned maintenance](0082-school-repairs.md)                                      | v1.0.0         | EP-70                      | Adopted  |
 | 0083   | [School transport](0083-school-transport.md)                                                   | v1.0.0         | EP-70                      | Adopted  |
 | 0084   | [Security and guests](0084-security-and-guests.md)                                             | v1.0.0         | EP-70                      | Adopted  |
 | 0085   | [School events](0085-school-events.md)                                                         | v1.0.0         | EP-70                      | Adopted  |
-| 0073   | [School gate arrivals](0073-school-gate-arrivals.md)                                           | v1.0.0         | EP-62                      | Adopted  |

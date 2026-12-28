@@ -782,6 +782,9 @@ These grants activate only with the requesting release and its feature and scope
 | `communication.site.update` | Release v1.0.0, for 0072 | Y | — | — | — | — | Y | — | — | Prepares pages and photos |
 | `communication.site.publish` | Release v1.0.0, for 0072 | — | — | — | — | — | Y | — | — | Only the principal shows something to visitors |
 | `communication.public_site.read` | Release v1.0.0, for 0072 | — | — | — | — | — | — | — | — | Any visitor, without an account |
+| `attendance.device.read` | Release v1.0.0, for 0073 | Y | — | — | — | — | Y | — | — | Gate desk |
+| `attendance.device.manage` | Release v1.0.0, for 0073 | Y | — | — | — | — | Y | — | — | Pair, revoke and link chips |
+| `attendance.device.connect` | Release v1.0.0, for 0073 | — | — | — | — | — | — | — | — | A device proves its own credential |
 | `procurement.request.read` | Release v1.0.0, for 0080 | Y | Y | — | own | own | Y | — | — | Teachers see only their requests |
 | `procurement.rules.update` | Release v1.0.0, for 0080 | — | — | — | — | — | Y | — | — | |
 | `procurement.request.create` | Release v1.0.0, for 0080 | Y | Y | — | Y | Y | — | — | — | |
@@ -836,9 +839,6 @@ These grants activate only with the requesting release and its feature and scope
 | `events.seat.cancel` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
 | `events.roll.update` | Release v1.0.0, for 0085 | Y | — | — | own | own | Y | — | — | Only the committee and office take attendance |
 | `events.report.create` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
-| `attendance.device.read` | Release v1.0.0, for 0073 | Y | — | — | — | — | Y | — | — | Gate desk |
-| `attendance.device.manage` | Release v1.0.0, for 0073 | Y | — | — | — | — | Y | — | — | Pair, revoke and link chips |
-| `attendance.device.connect` | Release v1.0.0, for 0073 | — | — | — | — | — | — | — | — | A device proves its own credential |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |
