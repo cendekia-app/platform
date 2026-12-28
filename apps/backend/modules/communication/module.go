@@ -38,6 +38,7 @@ const announcementsFlag = "communication.announcements"
 var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "people", "roster", "audit"}},
 	fx.Provide(fx.Private, newService, http.NewHandler),
 	app.ProvideRoutes(http.Handler.Routes),
+	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),
 )
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"encoding/base64"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -23,7 +24,9 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/authz"
 	"github.com/cendekia-app/platform/apps/backend/kernel/export"
+	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/job"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer/internal/adapters/http"
@@ -42,6 +45,9 @@ var migrations embed.FS
 type inputs struct {
 	fx.In
 	Sources  []export.Source        `group:"export.sources"`
+	Datasets []export.Dataset       `group:"export.datasets"`
+	Checks   []export.Check         `group:"export.checks"`
+	Flags    *flag.Store            `optional:"true"`
 	Auth     authz.Authorizer       `optional:"true"`
 	Accounts auth.Service           `optional:"true"`
 	Access   access.Service         `optional:"true"`
@@ -80,7 +86,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			h.Register()
 			if in.Auth != nil {
 				slices.SortFunc(in.Sources, func(a, b export.Source) int { return strings.Compare(a.Name(), b.Name()) })
-				h.Exports = &application.Exports{ExportStore: store, Auth: in.Auth, Sources: in.Sources, Queue: in.Queue}
+				h.Exports = &application.Exports{ExportStore: store, Auth: in.Auth, Sources: in.Sources, Queue: in.Queue, Copy: newSchoolCopy(in), JustVerified: auth.JustVerified}
 				h.Exports.Register()
 			}
 		}
@@ -91,6 +97,26 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 			Contracts:   h.RegisterContracts,
 		}
 	}))
+
+// copyFlag switches the school's own copy on for a unit (spec 0050).
+const copyFlag = "importer.school_copy"
+
+func newSchoolCopy(in inputs) *application.SchoolCopy {
+	return &application.SchoolCopy{
+		Records: postgres.Records{Pool: in.Pool}, Datasets: in.Datasets, Checks: in.Checks, Clock: in.Clock,
+		On: func(ctx context.Context) (bool, error) {
+			scope, ok := tenancy.From(ctx)
+			if !ok || in.Flags == nil {
+				return false, nil
+			}
+			on, err := in.Flags.Enabled(ctx, copyFlag, scope.Unit, false)
+			if err != nil {
+				return false, fmt.Errorf("read school copy flag: %w", err)
+			}
+			return on, nil
+		},
+	}
+}
 
 type retentionStore struct{ postgres.Store }
 

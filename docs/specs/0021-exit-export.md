@@ -7,7 +7,10 @@ Release: v0.3.0
 Epics: EP-34
 Modules: importer, access, auth, org, document, entitlement, people, roster, finance, audit, privacy, setting
 Depends on: 0003, 0004, 0005, 0006, 0007, 0008, 0009, 0010, 0011, 0012, 0013, 0014, 0019, 0020
-Updated: 5 December 2026
+Updated: 24 December 2026
+
+> The copy a school makes of its own data while it stays a customer moved to [0050](0050-school-data-copy.md) on
+> 24 December 2026. This spec keeps the end of a contract, retention, destruction, certificates and portability.
 
 ## Objective
 

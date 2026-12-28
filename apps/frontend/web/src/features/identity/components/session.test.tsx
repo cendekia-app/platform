@@ -18,6 +18,7 @@ const auth = vi.hoisted(() => ({
 vi.mock("@clerk/react", () => ({
   useAuth: () => auth,
   useClerk: () => ({}),
+  useReverification: (action: unknown) => action,
   SignIn: ({ forceRedirectUrl }: { forceRedirectUrl: string }) => <p>{forceRedirectUrl}</p>,
 }));
 vi.mock("@clerk/react/legacy", () => ({ useSignUp: () => ({}) }));
