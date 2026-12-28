@@ -99,6 +99,16 @@ export function Entry() {
 function problem(error: unknown) {
   return error instanceof ApiError ? error.type?.split("/problems/")[1] : undefined;
 }
+const invitedAs = {
+  operator: m.role_operator,
+  treasurer: m.role_treasurer,
+  teller: m.role_teller,
+  homeroom_teacher: m.role_homeroom_teacher,
+  teacher: m.role_teacher,
+  principal: m.role_principal,
+  foundation_board: m.role_foundation_board,
+  console_staff: m.role_console_staff,
+};
 const invalidInvitations = new Set([
   "invitation-expired",
   "invitation-revoked",
@@ -239,7 +249,7 @@ function InvitationAttempt({ retry }: { retry: () => void }) {
           <p>
             {preview.unitName ?? preview.foundationName} · {preview.maskedEmail}
           </p>
-          <p>{preview.roles.map((role) => m[`role_${role}` as const]()).join(", ")}</p>
+          <p>{preview.roles.map((role) => invitedAs[role]()).join(", ")}</p>
           <p>{m.entry_until({ date: formatDateTime(new Date(preview.expiresAt)) })}</p>
           {failed && <p role="alert">{m.entry_mismatch()}</p>}
           {isSignedIn || invitation.ticket ? (
