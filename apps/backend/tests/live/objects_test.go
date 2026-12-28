@@ -17,6 +17,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/admission"
+	"github.com/cendekia-app/platform/apps/backend/modules/communication"
 	"github.com/cendekia-app/platform/apps/backend/modules/document"
 	"github.com/cendekia-app/platform/apps/backend/modules/importer"
 )
@@ -39,7 +40,7 @@ type liveHost struct{}
 const fileRoute = "/api/live-files/"
 
 func (f *browserFiles) providers() fx.Option {
-	return fx.Provide(func() document.LogoObjects { return f }, func() importer.Objects { return f }, func() admission.Files { return f })
+	return fx.Provide(func() document.LogoObjects { return f }, func() importer.Objects { return f }, func() admission.Files { return f }, func() communication.Files { return f })
 }
 func (f *browserFiles) serve(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

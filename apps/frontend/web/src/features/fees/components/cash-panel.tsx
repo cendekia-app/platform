@@ -142,8 +142,8 @@ function Mine({
               {m.fee_cash_submit_ask({ amount: formatRupiah(asking?.balance ?? 0) })}
             </AlertDialogTitle>
             <AlertDialogDescription>{m.fee_cash_submit_note()}</AlertDialogDescription>
+            <Failure text={command.failure} />
           </AlertDialogHeader>
-          <Failure text={command.failure} />
           <AlertDialogFooter>
             <AlertDialogCancel asChild>
               <Button disabled={command.busy}>{m.period_cancel()}</Button>
