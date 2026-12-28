@@ -41,8 +41,8 @@ func (s Store) WithinFamily(ctx context.Context, fn func(a.FamilySession) error)
 	return db.InTenantTx(ctx, s.Pool, "family plan transaction", func(tx db.TenantTx) error { return fn(session{s, tx}) })
 }
 
-func (s session) Answer(ctx context.Context, plan value.ID, agreed bool, note string, by value.ID, at time.Time) error {
-	did, err := one(db.List(ctx, s.tx, "answer plan", `SELECT inclusive.family_answer($1,$2,$3,$4,$5)`, []any{plan, agreed, note, by, at}, pgx.RowTo[bool]))
+func (s session) Answer(ctx context.Context, plan value.ID, version int32, agreed bool, note string, by value.ID, at time.Time) error {
+	did, err := one(db.List(ctx, s.tx, "answer plan", `SELECT inclusive.family_answer($1,$2,$3,$4,$5,$6)`, []any{plan, agreed, note, by, at, version}, pgx.RowTo[bool]))
 	if err == nil && !did {
 		return d.ErrMovedOn
 	}

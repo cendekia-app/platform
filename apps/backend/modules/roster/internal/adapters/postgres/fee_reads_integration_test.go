@@ -4,6 +4,7 @@ package postgres_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -51,6 +52,9 @@ func TestFeePlacement(t *testing.T) {
 	place(fresh, first, a, "2026-08-15", nil)
 	place(left, first, a, "2026-07-13", "2026-10-01")
 	place(dropped, first, a, "2026-07-13", nil)
+	lastDay, breakStart := value.NewID(), value.NewID()
+	place(lastDay, first, a, "2026-07-13", "2026-12-18")
+	place(breakStart, first, a, "2026-07-13", "2026-12-19")
 
 	read := func(student value.ID, on string) (p application.FeePlacement, err error) {
 		t.Helper()
@@ -82,6 +86,9 @@ func TestFeePlacement(t *testing.T) {
 		{"day before leaving", left, "2026-09-30", true, "7A", "first_admission"},
 		{"day of leaving", left, "2026-10-01", false, "7A", "first_admission"},
 		{"left, during the break", left, "2027-01-01", false, "7A", "first_admission"},
+		{"left on final teaching day", lastDay, "2026-12-25", false, "7A", "first_admission"},
+		{"attended through final teaching day", breakStart, "2026-12-18", true, "7A", "first_admission"},
+		{"left as the break began", breakStart, "2026-12-25", false, "7A", "first_admission"},
 		{"not carried into the second semester", dropped, "2027-02-01", false, "7A", "first_admission"},
 	} {
 		p, err := read(c.student, c.on)
@@ -108,7 +115,7 @@ func TestFeePlacement(t *testing.T) {
 			return err
 		}
 		all, err := postgres.FeeCandidates(ctx, tx, year, nil, 10)
-		if err != nil || len(all) != 4 {
+		if err != nil || len(all) != 6 || !slices.Contains(all, lastDay) || !slices.Contains(all, breakStart) {
 			t.Errorf("all candidates: %d, %v", len(all), err)
 		}
 		only, err := postgres.FeeCandidates(ctx, tx, year, []value.ID{b}, 10)

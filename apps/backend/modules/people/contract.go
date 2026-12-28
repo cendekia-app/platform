@@ -106,6 +106,8 @@ type Service interface {
 	GuardianAuthority(ctx context.Context, student StudentID, guardian GuardianID, on value.Date) (authorityID value.ID, validFrom value.Date, validUntil *value.Date, err error)
 	// GuardianAuthorities answers GuardianAuthority for many pairs at once. A pair without authority on the day is left out.
 	GuardianAuthorities(ctx context.Context, pairs []ChildGuardian, on value.Date) (map[ChildGuardian]value.ID, error)
+	// GuardianAuthoritiesIn checks the links in the caller's transaction and holds them through a write.
+	GuardianAuthoritiesIn(ctx context.Context, tx pgx.Tx, pairs []ChildGuardian, on value.Date) (map[ChildGuardian]value.ID, error)
 	// ChildrenOf lists the students guardian is linked to in the scoped unit with authority in force on the day.
 	ChildrenOf(ctx context.Context, guardian GuardianID, on value.Date) ([]GuardedChild, error)
 	GuardiansOf(ctx context.Context, id StudentID) ([]GuardianInfo, error) // active links

@@ -107,7 +107,7 @@ func (h Handler) planContracts(c app.Contracts) {
 	}, h.plans)
 	app.Handle[draftInput, noContent](c, "unit", application.WritePlan, huma.Operation{
 		OperationID: "savePlanDraft", Method: "PUT", Path: "/students/{studentId}/draft", Summary: "Write or change the draft of a learning plan", DefaultStatus: 204, RequestBody: body("The whole draft."),
-		Description: "Version 0 begins one. A shared plan does not change." + plan + ", plan-moved-on, version-conflict.", Errors: []int{409, 412, 428},
+		Description: "Version 0 begins one. An edit identifies the planId and If-Match version read. A shared plan does not change." + plan + ", plan-moved-on, version-conflict.", Errors: []int{409, 412, 428},
 	}, h.saveDraft)
 }
 
@@ -118,7 +118,7 @@ func (h Handler) stepContracts(c app.Contracts) {
 	}, h.share)
 	app.Handle[answerInput, noContent](c, "unit", application.WritePlan, huma.Operation{
 		OperationID: "recordPlanAnswer", Method: "POST", Path: "/plans/{planId}/answer", Summary: "Record what a guardian answered in a talk", DefaultStatus: 204, RequestBody: body("Who answered and how."),
-		Description: "An agreement ends the plan before it." + plan + ", guardian-not-verified, plan-moved-on.", Errors: []int{409},
+		Description: "Answer the version read. An agreement ends the plan before it." + plan + ", guardian-not-verified, plan-moved-on.", Errors: []int{409},
 	}, h.answerPlan)
 	app.Handle[endInput, noContent](c, "unit", application.WritePlan, huma.Operation{
 		OperationID: "endPlan", Method: "POST", Path: "/plans/{planId}/end", Summary: "End a learning plan", DefaultStatus: 204, RequestBody: body("The reason."),
@@ -145,6 +145,6 @@ func (h Handler) familyContracts(c app.Contracts) {
 	}, h.childPlans)
 	app.Handle[childAnswerInput, noContent](c, app.ChildScope, application.AnswerPlan, huma.Operation{
 		OperationID: "answerChildPlan", Method: "POST", Path: "/family/plans/{planId}/answer", Summary: "Agree to a plan or ask to talk first", DefaultStatus: 204, RequestBody: body("The answer."),
-		Description: "A shared plan is answered once." + child + ", plan-moved-on.", Errors: []int{409},
+		Description: "Answer only the shared version read, once." + child + ", plan-moved-on.", Errors: []int{409},
 	}, h.answerChildPlan)
 }

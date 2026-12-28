@@ -357,6 +357,9 @@ func (s *service) Guardian(ctx context.Context, id GuardianID) (GuardianInfo, er
 	return GuardianInfo{ID: g.ID, PersonID: g.ID, FullName: g.Name, PINStatus: g.PINStatus}, nil
 }
 
+func (s *service) GuardianAuthoritiesIn(ctx context.Context, tx pgx.Tx, pairs []ChildGuardian, on value.Date) (map[ChildGuardian]value.ID, error) {
+	return s.store.GuardianAuthoritiesIn(ctx, tx, pairs, on)
+}
 func (s *service) GuardianAuthorities(ctx context.Context, pairs []ChildGuardian, on value.Date) (map[ChildGuardian]value.ID, error) {
 	return s.store.GuardianAuthorities(ctx, pairs, on)
 }

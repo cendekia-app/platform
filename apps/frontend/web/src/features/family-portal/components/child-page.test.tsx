@@ -632,13 +632,15 @@ it("shows what the health post did", async () => {
   expect(part("Pos kesehatan").getByText("Istirahat sampai 12 Jan 2027")).toBeVisible();
 });
 
-it("shows a learning plan and sends it back with what the guardian wants to talk about", async () => {
+/** Opens the shared plan, asks to talk first and sends the note. */
+async function talkFirst() {
   vi.mocked(listChildPlans).mockResolvedValue(
     ok({
       today: "2027-01-11",
       items: [
         {
           id: "p1",
+          version: 5,
           state: "shared" as const,
           assessedOn: "2027-01-04",
           strengths: "Lancar berhitung",
@@ -655,7 +657,6 @@ it("shows a learning plan and sends it back with what the guardian wants to talk
       ],
     }),
   );
-  vi.mocked(answerChildPlan).mockResolvedValue(done);
   open();
   expect(await screen.findByText("Menunggu Anda")).toBeVisible();
   fireEvent.click(part("Rencana belajar").getByRole("button", { name: /Membaca satu paragraf/ }));
@@ -668,10 +669,29 @@ it("shows a learning plan and sends it back with what the guardian wants to talk
   await waitFor(() =>
     expect(answerChildPlan).toHaveBeenCalledWith(
       "p1",
-      { agreed: false, note: "Boleh pakai kacamata?" },
+      { version: 5, agreed: false, note: "Boleh pakai kacamata?" },
       expect.anything(),
     ),
   );
+  return note;
+}
+
+it("sends a plan back with what the guardian wants to talk about", async () => {
+  vi.mocked(answerChildPlan).mockResolvedValue(done);
+  const note = await talkFirst();
+  await waitFor(() => expect(note).not.toBeInTheDocument());
+});
+
+it("keeps the note and reads again when the plan changed after the guardian read it", async () => {
+  vi.mocked(answerChildPlan).mockRejectedValue(
+    new ApiError(409, "Rencana berubah", undefined, "https://cendekia.app/problems/plan-moved-on"),
+  );
+  const note = await talkFirst();
+  expect(
+    await screen.findByText("Rencana sudah berubah. Buka lagi dan baca versi terbaru."),
+  ).toBeVisible();
+  expect(note).toHaveValue("Boleh pakai kacamata?");
+  await waitFor(() => expect(listChildPlans).toHaveBeenCalledTimes(2));
 });
 
 it("shows a learner the next session, attendance, scores and the certificate of a course", async () => {

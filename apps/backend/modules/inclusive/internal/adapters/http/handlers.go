@@ -19,7 +19,7 @@ var known = map[error]*app.ProblemDetails{
 	domain.ErrNotFound:     app.Refusal(404, "not-found", "Data tidak ditemukan"),
 	domain.ErrTeachersOnly: app.Refusal(403, "support-teachers-only", "Hanya guru pembimbing khusus yang bisa membuka data ini"),
 	domain.ErrIncomplete:   app.Refusal(409, "plan-incomplete", "Lengkapi dulu kemampuan, kebutuhan, tujuan, dan cara membantunya"),
-	domain.ErrMovedOn:      app.Refusal(409, "plan-moved-on", "Rencana ini sudah berubah. Muat ulang"),
+	domain.ErrMovedOn:      app.Refusal(409, "plan-moved-on", "Rencana sudah berubah. Buka lagi dan baca versi terbaru."),
 	domain.ErrUnverified:   app.Refusal(409, "guardian-not-verified", "Wali ini belum diverifikasi sekolah"),
 	domain.ErrVoided:       app.Refusal(409, "progress-voided", "Catatan ini sudah dibatalkan"),
 	domain.ErrKeyReused:    app.Refusal(422, "idempotency-key-reused", "Permintaan ini sudah dipakai untuk isian lain"),
@@ -33,7 +33,9 @@ func problem(err error) error {
 	case err == nil:
 		return nil
 	case errors.As(err, &version):
-		return app.StaleVersion(version.Current)
+		stale := app.StaleVersion(version.Current)
+		stale.Title = "Rencana sudah berubah. Buka lagi dan baca versi terbaru."
+		return stale
 	case errors.As(err, &field):
 		return app.FieldProblem(field.Field, field.Message)
 	}
@@ -132,7 +134,7 @@ func (h Handler) plans(ctx context.Context, in *StudentPath) (*app.PrivateBody[S
 	found, err := h.service.Plans(ctx, in.ID)
 	out := StudentPlans{StudentID: found.Student.ID, StudentName: found.Student.Name, Plans: make([]StudentPlan, len(found.Plans)), Guardians: make([]PlanGuardian, len(found.Guardians)), Today: found.Today}
 	for i, p := range found.Plans {
-		out.Plans[i] = StudentPlan{PlanRecord: planBody(p, found.Today), State: p.State, Version: p.Version, AnswerNote: p.Note, GuardianID: p.Guardian, Progress: []KeptProgress{}}
+		out.Plans[i] = StudentPlan{PlanRecord: planBody(p, found.Today), State: p.State, AnswerNote: p.Note, GuardianID: p.Guardian, Progress: []KeptProgress{}}
 		if p.Via != "" {
 			out.Plans[i].Via = &p.Via
 		}
@@ -149,7 +151,7 @@ func (h Handler) plans(ctx context.Context, in *StudentPath) (*app.PrivateBody[S
 }
 
 func planBody(p domain.Plan, today value.Date) PlanRecord {
-	out := PlanRecord{ID: p.ID, PlanText: PlanText{AssessedOn: p.AssessedOn, Strengths: p.Strengths, Barriers: p.Barriers, Needs: p.Needs, Begins: p.Begins, Review: p.Review, Accommodations: helpsBody(p.Accommodations)},
+	out := PlanRecord{ID: p.ID, Version: p.Version, PlanText: PlanText{AssessedOn: p.AssessedOn, Strengths: p.Strengths, Barriers: p.Barriers, Needs: p.Needs, Begins: p.Begins, Review: p.Review, Accommodations: helpsBody(p.Accommodations)},
 		Goals: make([]PlanGoal, len(p.Goals)), SharedAt: p.SharedAt, AgreedAt: p.AgreedAt, EndedAt: p.EndedAt, EndReason: p.EndReason, ReviewDue: p.Due(today)}
 	for i, g := range p.Goals {
 		out.Goals[i] = PlanGoal{ID: g.ID, PlanGoalText: PlanGoalText{Aim: g.Aim, Steps: g.Steps, Measure: g.Measure}}
@@ -188,7 +190,7 @@ func (h Handler) saveDraft(ctx context.Context, in *draftInput) (*noContent, err
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	return done(h.service.SaveDraft(ctx, in.ID, in.Version(), in.Body.content()))
+	return done(h.service.SaveDraft(ctx, in.ID, in.Body.PlanID, in.Version(), in.Body.content()))
 }
 
 func (h Handler) share(ctx context.Context, in *shareInput) (*noContent, error) {
@@ -202,7 +204,7 @@ func (h Handler) answerPlan(ctx context.Context, in *answerInput) (*noContent, e
 	if h.service == nil {
 		return nil, errNoDatabase
 	}
-	return done(h.service.RecordAnswer(ctx, in.ID, application.Answer{Guardian: in.Body.GuardianID, Agreed: in.Body.Agreed, Via: in.Body.Via, Note: in.Body.Note}))
+	return done(h.service.RecordAnswer(ctx, in.ID, application.Answer{Version: in.Body.Version, Guardian: in.Body.GuardianID, Agreed: in.Body.Agreed, Via: in.Body.Via, Note: in.Body.Note}))
 }
 
 func (h Handler) end(ctx context.Context, in *endInput) (*noContent, error) {
@@ -251,5 +253,5 @@ func (h Handler) answerChildPlan(ctx context.Context, in *childAnswerInput) (*no
 	if h.family == nil {
 		return nil, errNoDatabase
 	}
-	return done(h.family.Answer(ctx, in.ID, in.Body.Agreed, in.Body.Note))
+	return done(h.family.Answer(ctx, in.ID, in.Body.Version, in.Body.Agreed, in.Body.Note))
 }

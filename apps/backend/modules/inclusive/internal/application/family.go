@@ -35,7 +35,7 @@ type FamilyStore interface {
 type FamilySession interface {
 	Recorder
 	// Answer answers ErrMovedOn for a plan that is not waiting for the guardian.
-	Answer(ctx context.Context, plan value.ID, agreed bool, note string, by value.ID, at time.Time) error
+	Answer(ctx context.Context, plan value.ID, version int32, agreed bool, note string, by value.ID, at time.Time) error
 }
 
 // Family serves guardians.
@@ -63,7 +63,7 @@ func (f *Family) Plans(ctx context.Context) (ChildPlans, error) {
 }
 
 // Answer agrees to a shared plan, or sends it back with what the guardian wants to talk about (FR-006).
-func (f *Family) Answer(ctx context.Context, plan value.ID, agreed bool, note string) error {
+func (f *Family) Answer(ctx context.Context, plan value.ID, version int32, agreed bool, note string) error {
 	me, err := f.School.Open(ctx)
 	if err != nil {
 		return err
@@ -75,7 +75,7 @@ func (f *Family) Answer(ctx context.Context, plan value.ID, agreed bool, note st
 		}
 	}
 	return f.Store.WithinFamily(ctx, func(tx FamilySession) error {
-		if err := tx.Answer(ctx, plan, agreed, note, me.Account, me.At); err != nil {
+		if err := tx.Answer(ctx, plan, version, agreed, note, me.Account, me.At); err != nil {
 			return err
 		}
 		return tx.Record(ctx, stepped(plan, taken))

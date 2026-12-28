@@ -21,6 +21,10 @@ export function errorMessage(error: unknown): string {
   return m.error_unexpected();
 }
 
+/** The code of a refusal, the last part of its `type` (`https://cendekia.app/problems/<code>`). */
+export const problemCode = (error: unknown) =>
+  error instanceof ApiError ? error.type?.split("/").pop() : undefined;
+
 /**
  * Which status screen a failed route shows (spec 0031 FR-006): a module that is off or a missing permission is 403,
  * another unit's record or an unknown one is 404, and anything else is a crash (500). The code comes from the

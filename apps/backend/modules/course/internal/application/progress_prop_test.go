@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -9,6 +10,41 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	d "github.com/cendekia-app/platform/apps/backend/modules/course/internal/domain"
 )
+
+// AC-001. Compare a rolling intake with a head count on every affected day.
+func TestRollingIntakeRespectsPlaces(t *testing.T) {
+	t.Parallel()
+	monday := value.DayOf(time.Date(2027, time.February, 1, 5, 0, 0, 0, time.UTC))
+	rapid.Check(t, func(t *rapid.T) {
+		n := rapid.Int32Range(1, 5).Draw(t, "places")
+		c := d.Cohort{Starts: monday, Places: &n}
+		start := rapid.IntRange(0, 14).Draw(t, "start")
+		learners := make([]d.Learner, rapid.IntRange(1, 12).Draw(t, "size"))
+		for i := range learners {
+			in := rapid.IntRange(0, 14).Draw(t, "joined")
+			l := d.Learner{Joined: monday.AddDays(in)}
+			if rapid.Bool().Draw(t, "left") {
+				left := monday.AddDays(rapid.IntRange(in, 14).Draw(t, "until"))
+				l.Left = &left
+			}
+			learners[i] = l
+		}
+		full := false
+		for day := start; day <= 14; day++ {
+			var present int32
+			for _, l := range learners {
+				if l.In(monday.AddDays(day)) {
+					present++
+				}
+			}
+			full = full || present >= n
+		}
+		err := c.Admit(learners, value.NewID(), monday.AddDays(start))
+		if errors.Is(err, d.ErrFull) != full {
+			t.Fatalf("join on day %d with %d places, full = %v, got %v", start, n, full, err)
+		}
+	})
+}
 
 // A learner is measured only on the sessions held while they were in the group (AC-004, BR-001).
 func TestProgressCountsOnlyTheLearnersOwnDays(t *testing.T) {

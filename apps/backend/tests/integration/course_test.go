@@ -168,6 +168,9 @@ func TestLearnersJoinOnAnyDay(t *testing.T) {
 	}
 	wantProblem(t, leave("2027-02-13"), 422, "validation-failed")
 	w.must(leave("2027-02-12"), 204)
+	// A place that is free today was still occupied yesterday.
+	wantProblem(t, w.learns(small, "b1", "2027-02-11"), 409, "cohort-full")
+	w.must(w.learns(small, "b1", "2027-02-12"), 201)
 	wantProblem(t, leave("2027-02-12"), 409, "learner-left")
 	wantProblem(t, w.learns(other, in, "2027-02-11"), 409, "already-learning")
 	w.must(w.learns(other, in, "2027-02-12"), 201)

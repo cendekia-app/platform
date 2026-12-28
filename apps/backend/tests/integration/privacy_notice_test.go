@@ -224,3 +224,6 @@ func (p *privacyAuthority) Guardian(_ context.Context, id value.ID) (people.Guar
 func (p *privacyAuthority) GuardianAuthority(context.Context, value.ID, value.ID, value.Date) (value.ID, value.Date, *value.Date, error) {
 	return p.id, value.Date{}, nil, nil
 }
+func (p *privacyAuthority) GuardianAuthoritiesIn(_ context.Context, _ pgx.Tx, pairs []people.ChildGuardian, _ value.Date) (map[people.ChildGuardian]value.ID, error) {
+	return map[people.ChildGuardian]value.ID{pairs[0]: p.id}, nil
+}

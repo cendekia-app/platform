@@ -110,10 +110,13 @@ func idsOf(plans []d.Plan) []value.ID {
 }
 
 // SaveDraft writes a new draft at version 0, or changes the one at that version (FR-003).
-func (s *Service) SaveDraft(ctx context.Context, student value.ID, version int32, c d.Content) error {
+func (s *Service) SaveDraft(ctx context.Context, student value.ID, plan *value.ID, version int32, c d.Content) error {
 	me, err := s.School.Caller(ctx, WritePlan)
 	if err != nil {
 		return err
+	}
+	if (plan == nil) != (version == 0) {
+		return d.ErrMovedOn
 	}
 	if c, err = c.Clean(me.Today); err != nil {
 		return err
@@ -127,7 +130,7 @@ func (s *Service) SaveDraft(ctx context.Context, student value.ID, version int32
 			if err := tx.AddDraft(ctx, d.Plan{ID: value.NewID(), Student: student, Content: c}, me.Account, me.At); err != nil {
 				return err
 			}
-		} else if err := tx.SaveDraft(ctx, student, version, c, me.Account, me.At); err != nil {
+		} else if err := tx.SaveDraft(ctx, student, *plan, version, c, me.Account, me.At); err != nil {
 			return err
 		}
 		return tx.Record(ctx, Change{Action: "inclusive.plan.update", Target: "people.student", ID: student})
@@ -154,6 +157,7 @@ func (s *Service) Share(ctx context.Context, id value.ID, version int32) error {
 
 // Answer is what a guardian said in a talk with the school.
 type Answer struct {
+	Version  int32
 	Guardian value.ID
 	Agreed   bool
 	Via      string
@@ -170,6 +174,9 @@ func (s *Service) RecordAnswer(ctx context.Context, id value.ID, a Answer) error
 		p, err := tx.Plan(ctx, id)
 		if err != nil {
 			return err
+		}
+		if p.Version != a.Version {
+			return d.ErrMovedOn
 		}
 		if err := s.verified(ctx, p.Student, a.Guardian, me.Today); err != nil {
 			return err

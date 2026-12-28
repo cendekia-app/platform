@@ -809,7 +809,7 @@ components:
           enum: [read, write]
           description: Present when the caller is console staff acting under a support grant.
         permissions:
-          { type: array, maxItems: 300, items: { $ref: "#/components/schemas/HeldPermission" } }
+          { type: array, maxItems: 500, items: { $ref: "#/components/schemas/HeldPermission" } }
     Role:
       type: object
       additionalProperties: false
@@ -820,7 +820,7 @@ components:
         mfaRequired: { type: boolean }
         grantableBy: { type: array, maxItems: 8, items: { $ref: "#/components/schemas/RoleKey" } }
         permissions:
-          { type: array, maxItems: 300, items: { $ref: "#/components/schemas/HeldPermission" } }
+          { type: array, maxItems: 500, items: { $ref: "#/components/schemas/HeldPermission" } }
     RolePage:
       type: object
       additionalProperties: false
