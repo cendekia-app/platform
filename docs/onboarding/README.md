@@ -18,6 +18,7 @@ Jika perlu bantuan, sebutkan langkah, nomor baris, nama kolom, dan pesan kesalah
 Mulai dengan [cara mengisi templat](templat.md). Pilih tugas untuk latihan uji coba.
 
 - [Operator sekolah](operator.md)
+- [Kartu murid dan pegawai](identity-cards.md), untuk operator
 - [Bendahara](treasurer.md)
 - [Teller](teller.md)
 - [Wali kelas](homeroom_teacher.md)
