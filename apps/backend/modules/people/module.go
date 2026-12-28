@@ -57,7 +57,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 	}),
 	fx.Provide(fx.Private, postgres.NewVault, newStore, newStaffStore, newStudents, newCards, newHTTP),
 	fx.Provide(func(s *postgres.StudentStore) EvidenceRegistry { return s }),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Rollover)), fx.As(new(Admissions)), fx.As(new(Cards)), fx.As(new(Enrolment)), fx.As(new(Births)), fx.As(new(Identities)))),
 	fx.Invoke(subscribe),
 	app.ProvideOutbox(Name),
 	app.ProvideRoutes(func(h *http.Students) app.Routes {
@@ -303,6 +303,22 @@ func (s *service) BornOn(ctx context.Context, id StudentID) (value.Date, error) 
 		return value.Date{}, ErrNotFound
 	}
 	return db.ReadDate(rows[0].BirthDate), nil
+}
+
+// Identities implements the contract of the same name.
+func (s *service) Identities(ctx context.Context, ids []StudentID) ([]Identity, error) {
+	if len(ids) > 500 {
+		return nil, errors.New("people: at most 500 students")
+	}
+	rows, err := s.store.Directory(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Identity, len(rows))
+	for i, r := range rows {
+		out[i] = Identity{ID: r.ID, Name: r.FullName, NIS: r.Nis.String, NISN: r.Nisn.String, BirthPlace: r.BirthPlace.String, BornOn: db.ReadDate(r.BirthDate)}
+	}
+	return out, nil
 }
 
 func pending(story string) error { return fmt.Errorf("%s: %w", story, ErrNotImplemented) }

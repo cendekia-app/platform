@@ -77,7 +77,7 @@ SET request_hash = excluded.request_hash, status_code = excluded.status_code,
 WHERE idempotency.created_at <= now() - interval '7 days';
 
 -- name: StudentDirectory :many
-SELECT id, unit_id, foundation_id, full_name, nis, nisn, status, status_since, birth_date
+SELECT id, unit_id, foundation_id, full_name, nis, nisn, status, status_since, birth_date, birth_place
 FROM student WHERE unit_id = @unit_id AND id = ANY(@ids::uuid[])
 ORDER BY array_position(@ids::uuid[], id);
 
