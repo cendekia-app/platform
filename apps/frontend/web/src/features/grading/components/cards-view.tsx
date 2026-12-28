@@ -12,14 +12,14 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
+import type { Semester } from "~/api/semesters";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
 import { ListState } from "~/components/directory/directory-card";
 import { PaperPreview, PrintJob } from "~/components/documents/paper";
+import { BackTitle } from "~/components/page/back-title";
 
 import { gradingApi, keys } from "../hooks/grading-api";
 import { cardTable } from "../model/report";
-import type { Semester } from "../model/semester";
-import { BackTitle } from "./back-title";
 import { ReportPaper } from "./report-paper";
 
 /** The report cards of a class as they print, one pupil at a time. */

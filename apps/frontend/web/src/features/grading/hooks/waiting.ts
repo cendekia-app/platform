@@ -1,3 +1,5 @@
+import { readSemesters } from "~/hooks/use-semester";
+
 import { gradingApi } from "./grading-api";
 
 /** Reads one list of the current semester; between semesters nothing waits. */
@@ -6,7 +8,7 @@ async function thisSemester<Row>(
   read: (unit: string, semester: string) => Promise<Row[]>,
   waits: (row: Row) => boolean,
 ) {
-  const { current } = await gradingApi.semesters(unit);
+  const { current } = await readSemesters(unit);
   return { items: current ? (await read(unit, current)).filter(waits) : [] };
 }
 

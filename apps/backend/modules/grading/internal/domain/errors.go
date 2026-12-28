@@ -14,6 +14,8 @@ var (
 	ErrNotHandedIn  = errors.New("grading: subject is not handed in")
 	ErrReportLocked = errors.New("grading: class report is with the principal or published")
 	ErrReportState  = errors.New("grading: class report is in another state")
+	ErrNoScores     = errors.New("grading: subject is reported in words")
+	ErrBookFull     = errors.New("grading: book holds no more assessments")
 	ErrUnavailable  = errors.New("grading: source unavailable")
 )
 

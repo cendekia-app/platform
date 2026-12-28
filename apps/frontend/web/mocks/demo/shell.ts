@@ -338,6 +338,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "communication.announcements", enabled: true },
           { key: "people.cards", enabled: true },
           { key: "academic.timetable", enabled: true },
+          { key: "exam.paper_exams", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };

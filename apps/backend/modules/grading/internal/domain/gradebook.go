@@ -25,7 +25,12 @@ type Assessment struct {
 	ID                 value.ID
 	Title, Topic, Kind string
 	Weight             int32
+	// Source is what another module calls it, nil for one the teacher added.
+	Source *value.ID
 }
+
+// MostAssessments is how many one book holds.
+const MostAssessments = 40
 
 // Plan is what a teacher assesses in a semester. Passing is the score that counts as reached.
 type Plan struct {
@@ -45,7 +50,7 @@ func (p Plan) Clean() (Plan, error) {
 	if p.Passing < 1 || p.Passing > 100 {
 		return p, &FieldError{"body.passing", "Batas tercapai antara 1 dan 100"}
 	}
-	if len(p.Assessments) > 40 {
+	if len(p.Assessments) > MostAssessments {
 		return p, &FieldError{"body.assessments", "Paling banyak 40 penilaian"}
 	}
 	rows := make([]Assessment, len(p.Assessments))
