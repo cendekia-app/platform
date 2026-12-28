@@ -436,6 +436,10 @@ func TestGuardianAcrossUnits(t *testing.T) {
 	if s := w.sees("ibu"); !slices.Equal(s, []string{"Siswa a1", "Siswa kakak"}) || !w.resolves("ibu", "kakak") {
 		t.Errorf("sees %v, want both", s)
 	}
+	// 0005 AC-006: two children in two schools open no third one in either.
+	if w.resolves("ibu", "a2") || w.resolves("ibu", "b1") {
+		t.Error("a guardian of two children resolves a third")
+	}
 	w.exec(`UPDATE flag.feature_flags SET enabled=false WHERE key='access.family_portal' AND unit_id=$1`, second)
 	if s := w.sees("ibu"); !slices.Equal(s, []string{"Siswa a1"}) {
 		t.Error("closed portal still lists the child on the same server")

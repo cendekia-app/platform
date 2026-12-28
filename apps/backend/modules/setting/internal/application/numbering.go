@@ -40,6 +40,12 @@ func (n *Numbering) Update(ctx context.Context, id value.ID, version int32, chan
 	if change.Reset != nil && !change.Reset.Valid() {
 		return domain.Series{}, domain.Invalid("periode reset tidak dikenal")
 	}
+	if change.Format != nil {
+		// What no period allows is refused before the series is read.
+		if err := domain.ValidateFormat(*change.Format, domain.Never); err != nil {
+			return domain.Series{}, fmt.Errorf("update number series: %w", err)
+		}
+	}
 	s, err := n.Store.UpdateSeries(ctx, id, version, change, value.Today(n.Clock))
 	if err != nil {
 		return domain.Series{}, fmt.Errorf("update number series: %w", err)

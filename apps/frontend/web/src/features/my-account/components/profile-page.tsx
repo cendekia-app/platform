@@ -57,13 +57,18 @@ const activityLabels = {
   preferences: m.account_preferences,
 };
 function ActivityHistory({ history }: { history: Snapshot["history"] }) {
+  const latest = history.some((item) => item.action === "saved")
+    ? m.account_recent()
+    : m.account_updated();
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button type="button" className="hover:underline" aria-label={m.account_history()}>
-          {history.some((item) => item.action === "saved")
-            ? m.account_recent()
-            : m.account_updated()}
+        <button
+          type="button"
+          className="hover:underline"
+          aria-label={`${latest}: ${m.account_history()}`}
+        >
+          {latest}
         </button>
       </DialogTrigger>
       <DialogContent size="sm" aria-describedby={undefined}>

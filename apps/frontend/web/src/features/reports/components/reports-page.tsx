@@ -236,40 +236,40 @@ function DailyCashPreviewCard({ snapshot }: { snapshot: ReportsSnapshot }) {
         title={m.reports_daily_preview_title()}
         description={[snapshot.todayLabel]}
       />
-      <dl className="flex flex-col p-2 text-sm">
-        <div className="flex flex-wrap items-center gap-3 rounded-md px-2.5 py-2.5 hover:bg-subtle">
+      <ul className="flex flex-col p-2 text-sm">
+        <li className="flex flex-wrap items-center gap-3 rounded-md px-2.5 py-2.5 hover:bg-subtle">
           <div className="min-w-0 flex-1">
-            <dt className="font-medium">{m.reports_daily_opening()}</dt>
-            <dd className="text-xs text-muted-foreground">{snapshot.openingHint}</dd>
+            <p className="font-medium">{m.reports_daily_opening()}</p>
+            <p className="text-xs text-muted-foreground">{snapshot.openingHint}</p>
           </div>
           <span className="tabular">
             <Money value={snapshot.openingBalance} />
           </span>
-        </div>
+        </li>
         {snapshot.dailyLines.map((line) => (
-          <div
+          <li
             key={line.key}
             className="flex flex-wrap items-center gap-3 rounded-md px-2.5 py-2.5 hover:bg-subtle"
           >
             <div className="min-w-0 flex-1">
-              <dt className="font-medium">{line.label}</dt>
-              <dd className="text-xs text-muted-foreground">{line.hint}</dd>
+              <p className="font-medium">{line.label}</p>
+              <p className="text-xs text-muted-foreground">{line.hint}</p>
             </div>
             <span className={cn("tabular", line.amount < 0 && "text-muted-foreground")}>
               {formatSignedRupiah(line.amount)}
             </span>
-          </div>
+          </li>
         ))}
-        <div className="mt-1 flex flex-wrap items-center gap-3 rounded-lg bg-subtle px-2.5 py-3">
+        <li className="mt-1 flex flex-wrap items-center gap-3 rounded-lg bg-subtle px-2.5 py-3">
           <div className="min-w-0 flex-1">
-            <dt className="font-medium">{m.reports_daily_expected()}</dt>
-            <dd className="text-xs text-muted-foreground">{m.reports_daily_expected_hint()}</dd>
+            <p className="font-medium">{m.reports_daily_expected()}</p>
+            <p className="text-xs text-muted-foreground">{m.reports_daily_expected_hint()}</p>
           </div>
           <span className="text-base font-semibold tabular">
             <Money value={expected} />
           </span>
-        </div>
-      </dl>
+        </li>
+      </ul>
     </Card>
   );
 }
