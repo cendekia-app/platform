@@ -29,6 +29,7 @@ import { cashDifference } from "~/lib/cash-difference";
 
 import { useCloseChange, useLiveClose } from "../hooks/use-live-close";
 import { denominationKey, physicalCount } from "../model/live-count";
+import { type SafeStream, type StreamAmounts, StreamFields, StreamResults } from "./safe-streams";
 
 const labels: Record<DayCloseLineKind, () => string> = {
   handover_in: m.cash_handover_in,
@@ -62,7 +63,9 @@ type Snapshot = { date: string; row: DayClose | null; choices: Denomination[] };
 function ClosingDay(props: Access) {
   const [held, setHeld] = useState<Snapshot>();
   const day = useBusinessDay(props.unit);
-  const date = held?.date ?? day.data?.oldestUnlockedDate ?? day.data?.today;
+  // After today is locked, new money posts to a later day, and that day cannot be counted yet.
+  const { oldestUnlockedDate: oldest, today } = day.data ?? {};
+  const date = held?.date ?? (oldest && today && oldest < today ? oldest : today);
   const headerMeta = useMemo(
     () => (date ? [formatDate(new Date(date), { weekday: true })] : []),
     [date],
@@ -80,7 +83,14 @@ function ClosingDay(props: Access) {
           ) : !date ? (
             <Card className="p-5 text-sm text-muted-foreground">{m.closing_unavailable()}</Card>
           ) : (
-            <Daily held={held} setHeld={setHeld} key={date} date={date} {...props} />
+            <Daily
+              held={held}
+              setHeld={setHeld}
+              key={date}
+              date={date}
+              streams={day.data?.safeStreams ?? []}
+              {...props}
+            />
           )}
         </div>
       </Block>
@@ -101,9 +111,15 @@ function Daily({
   date,
   canCount,
   canLock,
+  streams,
   held,
   setHeld,
-}: Access & { date: string; held: Snapshot | undefined; setHeld: (held?: Snapshot) => void }) {
+}: Access & {
+  date: string;
+  streams: SafeStream[];
+  held: Snapshot | undefined;
+  setHeld: (held?: Snapshot) => void;
+}) {
   const { close, policy } = useLiveClose(unit, date, canCount);
   if (!held) {
     if (close.isPending) return <Skeleton className="h-40 rounded-xl" />;
@@ -127,6 +143,7 @@ function Daily({
         row={row}
         canLock={canLock}
         choices={choices}
+        streams={streams}
         onHold={(busy) => setHeld(busy ? { date, row, choices } : undefined)}
       />
     </>
@@ -147,8 +164,8 @@ function hasReconciliation(
   );
 }
 
-function needsNote(difference: number | null, note: string) {
-  return (difference === null || difference !== 0 || note.trim() !== "") && note.trim().length < 10;
+function needsNote(matches: boolean, note: string) {
+  return (!matches || note.trim() !== "") && note.trim().length < 10;
 }
 
 function CountForm({
@@ -157,6 +174,7 @@ function CountForm({
   row,
   canLock,
   choices,
+  streams,
   onHold,
 }: {
   unit: string;
@@ -164,6 +182,7 @@ function CountForm({
   row: DayClose | null;
   canLock: boolean;
   choices: Denomination[];
+  streams: SafeStream[];
   onHold: (busy: boolean) => void;
 }) {
   const [recount, setRecount] = useState(false);
@@ -174,6 +193,7 @@ function CountForm({
       {(!row || recount) && !locked && choices.length > 0 && (
         <BlindCount
           choices={choices}
+          streams={streams}
           write={write}
           recount={recount}
           onCancel={() => setRecount(false)}
@@ -239,7 +259,11 @@ function ReconciliationCard({
       ) : (
         canLock && (
           <LockDayForm
-            difference={hasReconciliation(row) ? row.differenceAmount : null}
+            matches={
+              hasReconciliation(row) &&
+              row.differenceAmount === 0 &&
+              !row.streams?.some((stream) => stream.differenceAmount !== 0)
+            }
             write={write}
           />
         )
@@ -258,6 +282,11 @@ function ReconciliationSummary({
 }) {
   return (
     <>
+      {row.streams && row.streams.length > 0 && (
+        <h3 className="-mb-1 text-sm font-semibold text-foreground">
+          {m.closing_stream_savings()}
+        </h3>
+      )}
       <dl className="grid gap-2 rounded-lg bg-subtle p-3.5 text-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <dt className="text-muted-foreground">{m.closing_recon_opening()}</dt>
@@ -293,6 +322,7 @@ function ReconciliationSummary({
       >
         <strong className="font-semibold">{cashDifference(row.differenceAmount)}</strong>
       </div>
+      {row.streams && row.streams.length > 0 && <StreamResults streams={row.streams} />}
     </>
   );
 }
@@ -316,10 +346,10 @@ function LockedResult({ reportNumber }: { reportNumber?: string }) {
 }
 
 function LockDayForm({
-  difference,
+  matches,
   write,
 }: {
-  difference: number | null;
+  matches: boolean;
   write: ReturnType<typeof useCloseChange>;
 }) {
   const [note, setNote] = useState("");
@@ -333,10 +363,10 @@ function LockDayForm({
     >
       <Field
         label={m.closing_review_note()}
-        hint={difference === 0 ? undefined : m.closing_lock_note_hint()}
+        hint={matches ? undefined : m.closing_lock_note_hint()}
       >
         <Input
-          required={difference === null || difference !== 0}
+          required={!matches}
           minLength={10}
           maxLength={500}
           disabled={write.busy}
@@ -349,7 +379,7 @@ function LockDayForm({
           variant="primary"
           type="submit"
           className="pointer-coarse:min-h-11"
-          disabled={write.busy || needsNote(difference, note)}
+          disabled={write.busy || needsNote(matches, note)}
         >
           <LockSimpleIcon aria-hidden />
           {m.closing_finish_lock()}
@@ -372,36 +402,43 @@ function CountRow({
       ? m.closing_count_label_note({ value: formatRupiah(d.value) })
       : m.closing_count_label_coin({ value: formatRupiah(d.value) });
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg px-2 py-2 text-sm hover:bg-subtle">
+    <div className="flex items-center gap-3 rounded-lg py-2 text-sm hover:bg-subtle sm:px-2">
       <span
         aria-hidden
         className={cn(
           "shadow-tile relative shrink-0 overflow-hidden",
-          d.form === "coin" ? "size-5 rounded-full" : "h-5 w-8 rounded-chip",
+          d.form === "coin" ? "mx-1.5 size-5 rounded-full" : "h-5 w-8 rounded-chip",
           DENOM_COLOR[d.value] ?? "bg-border-strong",
         )}
       >
         <span className="absolute inset-y-1 right-1 w-1.5 rounded-full bg-white/30" />
       </span>
       <label htmlFor={key} className="min-w-0 flex-1 font-medium text-foreground">
-        {label}
+        <span className="block whitespace-nowrap tabular">{formatRupiah(d.value)}</span>
+        <span className="block font-normal text-muted-foreground">
+          {d.form === "note" ? m.closing_count_unit_note() : m.closing_count_unit_coin()}
+          {d.quantity > 0 && (
+            <span className="tabular sm:hidden"> · {formatRupiah(d.subtotal)}</span>
+          )}
+        </span>
       </label>
       <Input
         id={key}
+        aria-label={label}
         type="number"
         inputMode="numeric"
         min={0}
         max={100000}
         step={1}
         placeholder="0"
-        className="w-24 text-right tabular pointer-coarse:min-h-11"
+        className="w-24 shrink-0 text-right tabular pointer-coarse:min-h-11"
         value={d.quantity || ""}
         onChange={(event) => {
           const n = Number(event.target.value);
           if (Number.isInteger(n) && n >= 0 && n <= 100000) onQuantity(n);
         }}
       />
-      <span className="w-28 text-right font-medium text-foreground tabular">
+      <span className="hidden w-28 text-right font-medium text-foreground tabular sm:block">
         {formatRupiah(d.subtotal)}
       </span>
     </div>
@@ -410,23 +447,31 @@ function CountRow({
 
 function BlindCount({
   choices,
+  streams,
   write,
   recount,
   onCancel,
 }: {
   choices: Denomination[];
+  streams: SafeStream[];
   write: ReturnType<typeof useCloseChange>;
   recount: boolean;
   onCancel: () => void;
 }) {
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [amounts, setAmounts] = useState<StreamAmounts>({});
   const count = physicalCount(choices, counts);
   return (
     <Card className="p-4 sm:p-5">
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          write.count(count.items.map(({ form, value, quantity }) => ({ form, value, quantity })));
+          write.count(
+            count.items.map(({ form, value, quantity }) => ({ form, value, quantity })),
+            streams.length > 0
+              ? streams.map((stream) => ({ stream, countedAmount: amounts[stream] ?? 0 }))
+              : undefined,
+          );
         }}
       >
         <fieldset disabled={write.busy} className="grid min-w-0 gap-3">
@@ -449,8 +494,12 @@ function BlindCount({
             ))}
           </div>
           <output className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-base font-semibold text-foreground tabular">
-            {m.closing_count_total()} <span>{formatRupiah(count.total)}</span>
+            {streams.length > 0 ? m.closing_count_savings() : m.closing_count_total()}{" "}
+            <span>{formatRupiah(count.total)}</span>
           </output>
+          {streams.length > 0 && (
+            <StreamFields streams={streams} amounts={amounts} onChange={setAmounts} />
+          )}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <Button type="submit" variant="primary" className="pointer-coarse:min-h-11">
               {recount ? <ArrowsCounterClockwiseIcon aria-hidden /> : <ScalesIcon aria-hidden />}

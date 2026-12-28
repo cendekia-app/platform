@@ -823,6 +823,9 @@ func TestRoutedNotices(t *testing.T) {
 	if len(f.deliveries(t, "queued")) != 4 {
 		t.Fatal("weekly or approval email count")
 	}
+	// The treasurer a reminder names, and nobody once they may no longer read the report.
+	check("finance.fees_overdue", "holder_staff_id", f.staff, f.staff)
+	check("finance.fees_overdue", "holder_staff_id", value.NewID())
 	check("importer.export_completed", "requestedBy", account, f.staff)
 	check("setting.policy_change_proposed", "proposed_by", account, other)
 	check("auth.account_deactivated", "accountId", account)
@@ -833,7 +836,7 @@ func TestRoutedNotices(t *testing.T) {
 	check("finance.withdrawal_paid", "requested_by", f.staff)
 	check("finance.handover_submitted", "holder_staff_id", value.NewID())
 	var outcomes int
-	if err := f.db.Owner.QueryRow(f.ctx, "SELECT count(*) FROM notify.inbox WHERE outcome='no_recipient'").Scan(&outcomes); err != nil || outcomes != 2 {
+	if err := f.db.Owner.QueryRow(f.ctx, "SELECT count(*) FROM notify.inbox WHERE outcome='no_recipient'").Scan(&outcomes); err != nil || outcomes != 3 {
 		t.Fatal(outcomes, err)
 	}
 	if !strings.Contains(log.String(), "notify-no-recipient") || !strings.Contains(log.String(), f.unit.String()) || !strings.Contains(log.String(), "verification_pending") || strings.Contains(log.String(), "@") {

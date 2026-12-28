@@ -25,8 +25,21 @@ import { StaffEditor, type Editor } from "./staff-editor";
 
 type Person = Awaited<ReturnType<StaffRepository["list"]>>[number];
 
-export function StaffPage({ unit, can }: { unit: string | null; can: StaffPermissions }) {
-  const [editor, setEditor] = useState<Editor>();
+export function StaffPage({
+  unit,
+  can,
+  opened,
+}: {
+  unit: string | null;
+  can: StaffPermissions;
+  /** The person to show on arrival, from the search box. */
+  opened?: { id?: string; name?: string };
+}) {
+  const [editor, setEditor] = useState<Editor | undefined>(
+    can.read && opened?.id
+      ? { kind: "detail", id: opened.id, fullName: opened.name ?? m.nav_staff() }
+      : undefined,
+  );
   if (!unit)
     return (
       <Page>
@@ -36,22 +49,7 @@ export function StaffPage({ unit, can }: { unit: string | null; can: StaffPermis
         </Block>
       </Page>
     );
-  const actions = (can.create || (can.match && can.assign)) && (
-    <>
-      {can.match && can.assign && (
-        <Button onClick={() => setEditor({ kind: "match" })}>
-          <MagnifyingGlassIcon aria-hidden />
-          {m.staff_find()}
-        </Button>
-      )}
-      {can.create && (
-        <Button variant="primary" onClick={() => setEditor({ kind: "create" })}>
-          <UserPlusIcon aria-hidden />
-          {m.staff_add()}
-        </Button>
-      )}
-    </>
-  );
+  const actions = actionsOf(can, setEditor);
   return (
     <Page>
       <PageHeader
@@ -78,6 +76,28 @@ export function StaffPage({ unit, can }: { unit: string | null; can: StaffPermis
         />
       )}
     </Page>
+  );
+}
+
+/** Finding somebody the foundation already knows, or adding a new person. */
+function actionsOf(can: StaffPermissions, open: (editor: Editor) => void) {
+  const find = can.match && can.assign;
+  if (!can.create && !find) return null;
+  return (
+    <>
+      {find && (
+        <Button onClick={() => open({ kind: "match" })}>
+          <MagnifyingGlassIcon aria-hidden />
+          {m.staff_find()}
+        </Button>
+      )}
+      {can.create && (
+        <Button variant="primary" onClick={() => open({ kind: "create" })}>
+          <UserPlusIcon aria-hidden />
+          {m.staff_add()}
+        </Button>
+      )}
+    </>
   );
 }
 

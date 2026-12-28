@@ -444,8 +444,26 @@ func (s *service) SeedRegionalCheck(ctx context.Context, unit value.ID) error {
 // sweeper hands the worker the module's private repository.
 type sweeper struct{ *postgres.SavingsRepository }
 
+// feeReminders sends overdue counts to the treasurers who may read the report (spec 0019, FR-017).
+func feeReminders(ent entitlement.Service, flags *flag.Store, staff access.Service) postgres.FeeReminders {
+	return postgres.FeeReminders{
+		Entitlement: ent,
+		Enabled: func(ctx context.Context, unit value.ID) (bool, error) {
+			return flags.Enabled(ctx, application.FeesFlag, unit, false)
+		},
+		Treasurers: func(ctx context.Context) ([]value.ID, error) {
+			members, err := staff.MembersWithRole(ctx, "treasurer")
+			if err != nil || len(members) == 0 {
+				return nil, err
+			}
+			holders, err := staff.HoldersOf(ctx, "finance.fee_aging.read", access.Target{})
+			return slices.DeleteFunc(members, func(id value.ID) bool { return !slices.Contains(holders, id) }), err
+		},
+	}
+}
+
 // Worker expires overdue requests independently of interactive traffic.
-var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s sweeper, ent entitlement.Service) {
+var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s sweeper, ent entitlement.Service, flags *flag.Store, staff access.Service) {
 	var cancel context.CancelFunc
 	done := make(chan struct{})
 	lc.Append(fx.Hook{OnStart: func(context.Context) error {
@@ -468,6 +486,9 @@ var Worker = fx.Invoke(func(lc fx.Lifecycle, log *slog.Logger, s sweeper, ent en
 					}
 					if err := s.SweepLeavers(run); err != nil {
 						log.ErrorContext(run, "leaver sweep failed", "err", err)
+					}
+					if err := s.SweepFeeReminders(run, feeReminders(ent, flags, staff)); err != nil {
+						log.ErrorContext(run, "fee reminder sweep failed", "err", err)
 					}
 				}
 			}
@@ -522,4 +543,9 @@ func policyKeys() fx.Option {
 		// Registered now, used from v0.5.0 (spec 0029): not listed until it does something.
 		setting.KeyDef{Key: "finance.payout_dates", Module: Name, Type: "dates", Default: []value.Date{}, MaxItems: 12, Money: true, Unlisted: true},
 	)
+}
+
+// ReconcileFees runs the nightly fee check of every unit under the reconcile login (spec 0019).
+func ReconcileFees(ctx context.Context, pool *pgxpool.Pool, clock value.Clock, log *slog.Logger) error {
+	return postgres.ReconcileFeesNightly(ctx, pool, clock, log)
 }

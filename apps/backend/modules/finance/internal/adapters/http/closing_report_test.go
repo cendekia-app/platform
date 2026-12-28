@@ -60,7 +60,7 @@ func closingAPI(t *testing.T) (humatest.TestAPI, *reportFixture, string) {
 	api.UseMiddleware(func(c huma.Context, next func(huma.Context)) {
 		next(huma.WithContext(c, tenancy.With(tenancy.WithSubject(c.Context(), "principal"), scope)))
 	})
-	f := &reportFixture{staff: value.NewID(), row: domain.DayClose{ID: value.NewID(), Date: value.Today(value.SystemClock{}), Status: "counted", Report: "BA/2027/1", Expected: 60000, Counted: 50000, Note: "Selisih kas", Lines: []domain.CloseLine{{Kind: "handover_in", Count: 60, Amount: 60000}}, Denominations: []domain.DenominationCount{{Denomination: domain.Denomination{Value: 10000, Form: "note"}, Quantity: 5}}, Custody: []domain.CustodyHeld{{Staff: value.NewID(), Amount: 12000}}}}
+	f := &reportFixture{staff: value.NewID(), row: domain.DayClose{ID: value.NewID(), Date: value.Today(value.SystemClock{}), Status: "counted", Report: "BA/2027/1", Expected: 60000, Counted: 50000, Note: "Selisih kas", Lines: []domain.CloseLine{{Kind: "handover_in", Count: 60, Amount: 60000}}, Denominations: []domain.DenominationCount{{Denomination: domain.Denomination{Value: 10000, Form: "note"}, Quantity: 5}}, Custody: []domain.CustodyHeld{{Staff: value.NewID(), Amount: 12000}}, Streams: []domain.StreamClose{{Stream: "fees", Expected: 90000, Counted: 88000}}}}
 	h := Savings{Org: f, DayCloses: application.DayCloses{Audit: f, Roles: f, Store: f}}
 	h.registerDayCloseContracts(app.Contracts{Unit: api, Allow: func(huma.Context, string) bool { return true }})
 	path := "/savings/day-closes/" + f.row.ID.String()
@@ -92,7 +92,7 @@ func TestClosingReportPDF(t *testing.T) {
 		if r.Code != 200 || r.Header().Get("Content-Type") != "application/pdf" {
 			t.Fatal(r.Code, r.Header())
 		}
-		for _, s := range []string{"%PDF-1.4", "Sekolah Contoh", "Jalan Contoh", "BA/2027/1", "Serah terima", "Kertas", "-Rp 10.000", "Selisih kas", "Rp 12.000", "Bendahara", "Kepala sekolah", "%%EOF"} {
+		for _, s := range []string{"%PDF-1.4", "Sekolah Contoh", "Jalan Contoh", "BA/2027/1", "Serah terima", "Kertas", "-Rp 10.000", "Selisih kas", "Rp 12.000", "Biaya sekolah di brankas", "-Rp 2.000", "Bendahara", "Kepala sekolah", "%%EOF"} {
 			if !strings.Contains(r.Body.String(), s) {
 				t.Fatal("missing", s)
 			}
@@ -122,7 +122,7 @@ func TestDayCloseBlindRecount(t *testing.T) {
 	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &fields) != nil {
 		t.Fatal(r.Code, r.Body.String())
 	}
-	for _, key := range []string{"openingAmount", "expectedAmount", "countedAmount", "differenceAmount", "lines", "denominations"} {
+	for _, key := range []string{"openingAmount", "expectedAmount", "countedAmount", "differenceAmount", "lines", "denominations", "streams"} {
 		if _, found := fields[key]; found {
 			t.Errorf("leaked %s", key)
 		}
