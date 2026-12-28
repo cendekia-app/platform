@@ -359,9 +359,11 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-headless-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Playwright browser and system dependencies
+      # The runner image already has the libraries Chromium needs. --with-deps only added CJK fonts through apt, whose
+      # mirror once held a shard for five minutes.
+      - name: Playwright browser
         if: steps.affected.outputs.e2e == 'true'
-        run: pnpm --filter @cendekia/web exec playwright install --with-deps --only-shell chromium
+        run: pnpm --filter @cendekia/web exec playwright install --only-shell chromium
       - name: Web E2E (Playwright)
         if: steps.affected.outputs.e2e == 'true'
         env:
