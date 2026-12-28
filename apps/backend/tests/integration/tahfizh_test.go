@@ -217,7 +217,7 @@ func TestFamilyReadsMemorisation(t *testing.T) {
 	w.must(w.recite("homeroom_b", "a1", "new", "fluent", "2027-02-12", 114, 1, 6), 201)
 	exam := fmt.Sprintf(`{"studentId":"%s","heldOn":"2027-02-12","firstJuz":30,"lastJuz":30,"mark":88,"passed":true,"note":"Lancar"}`, w.students["a1"])
 	w.must(w.teacher("homeroom_b", "POST", "/tahfizh/exams", exam), 201)
-	bad := w.must(w.teacher("homeroom_b", "POST", "/tahfizh/exams", strings.Replace(exam, "88", "8", 1)), 201)
+	bad := w.must(w.teacher("homeroom_b", "POST", "/tahfizh/exams", strings.Replace(exam, `"mark":88`, `"mark":8`, 1)), 201)
 	w.must(w.teacher("homeroom_b", "PUT", w.tahfizh("a1", "/goal"), `{"goal":{"juz":2,"by":"2027-06-20"}}`), 204)
 	void := func(kind string, record map[string]any) *httptest.ResponseRecorder {
 		return w.teacher("homeroom_b", "POST", fmt.Sprintf("/tahfizh/%s/%v/void", kind, record["id"]), `{"reason":"Salah murid"}`)

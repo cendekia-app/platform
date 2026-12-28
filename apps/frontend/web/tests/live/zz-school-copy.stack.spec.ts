@@ -29,7 +29,7 @@ for (const width of [360, 1280]) {
     const path = await file.path();
     const read = (name: string) => execFileSync("unzip", ["-p", path, name]).toString();
     expect(read("BACA-DULU.txt")).toContain("SALINAN DATA SEKOLAH");
-    const [ours] = Object.values(school().students).flat();
+    const ours = school().students["4A"]?.[0];
     expect(read("data/siswa.csv")).toContain(ours!.name);
     expect(read("data/wali.csv")).toMatch(/"08\d{8,11}"/);
     expect(read("data/profil-sekolah.csv")).toContain(school().units[0]);

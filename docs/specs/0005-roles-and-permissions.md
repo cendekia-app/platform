@@ -660,6 +660,25 @@ These grants activate only with the requesting release and its feature and scope
 | `boarding.health_keeper.update` | Release v0.6.0, for 0063 | — | — | — | — | — | Y | — | — | |
 | `boarding.health_record.read` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only; a guardian for their own child (0063) |
 | `boarding.health_record.update` | Release v0.6.0, for 0063 | — | — | — | own | own | — | — | — | Keepers of the health post only |
+| `inclusive.support_teacher.read` | Release v0.6.0, for 0064 | — | — | — | — | — | Y | — | — | |
+| `inclusive.support_teacher.update` | Release v0.6.0, for 0064 | — | — | — | — | — | Y | — | — | |
+| `inclusive.accommodation.read` | Release v0.6.0, for 0064 | — | — | — | own | own | Y | — | — | Pupils of the classes they lead or teach today |
+| `inclusive.plan.read` | Release v0.6.0, for 0064 | — | — | — | own | own | — | — | — | Special support teachers only; a guardian for their own child (0064) |
+| `inclusive.plan.update` | Release v0.6.0, for 0064 | — | — | — | own | own | — | — | — | Special support teachers only |
+| `inclusive.plan.approve` | Release v0.6.0, for 0064 | — | — | — | — | — | — | — | — | Guardian role only: own child (0064) |
+| `quality.evaluation.read` | Release v0.7.0, for 0056 | Y | Y | — | — | — | Y | Y | — | Levels, evidence and improvements |
+| `quality.evaluation.update` | Release v0.7.0, for 0056 | Y | — | — | — | — | Y | — | — | Until the principal finishes it |
+| `quality.evaluation.finish` | Release v0.7.0, for 0056 | — | — | — | — | — | Y | — | — | Finishes an evaluation or opens it again |
+| `quality.grant.read` | Release v0.7.0, for 0056 | — | Y | — | — | — | Y | Y | — | Plan, limits and cash book of the operational grant |
+| `quality.grant.update` | Release v0.7.0, for 0056 | — | Y | — | — | — | — | — | — | While the plan is a draft |
+| `quality.grant.approve` | Release v0.7.0, for 0056 | — | — | — | — | — | Y | — | — | Approves a plan or opens it again |
+| `quality.grant.record` | Release v0.7.0, for 0056 | — | Y | — | — | — | — | — | — | Records, cancels, and notes reports |
+| `admission.central_page.read` | Release v0.8.0, for 0057 | Y | — | — | — | — | — | — | — | Only in the office of a foundation |
+| `admission.central_page.update` | Release v0.8.0, for 0057 | Y | — | — | — | — | — | — | — | Only in the office of a foundation |
+| `admission.onward.read` | Release v0.8.0, for 0057 | Y | — | — | — | — | Y | — | — | Pupils this school sent; a guardian for their own child (0057) |
+| `admission.onward.create` | Release v0.8.0, for 0057 | Y | — | — | — | — | — | — | — | Pupils of this school; a guardian for their own child (0057) |
+| `admission.onward.respond` | Release v0.8.0, for 0057 | — | — | — | — | — | — | — | — | Guardian role only: own child (0057) |
+| `admission.central.read` | Release v0.8.0, for 0057 | — | — | — | — | — | — | Y | — | Foundation scope: numbers of every school |
 | `accounting.book.read` | Release v0.8.0, for 0053 | — | Y | — | — | — | Y | Y | — | Journal, ledgers, statements and budget |
 | `accounting.book.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Opens the books; accounts and funds |
 | `accounting.entry.create` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | Records and cancels entries |
@@ -667,6 +686,42 @@ These grants activate only with the requesting release and its feature and scope
 | `accounting.month.reopen` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | The last closed month, with a reason |
 | `accounting.budget.update` | Release v0.8.0, for 0053 | — | Y | — | — | — | — | — | — | While it is a draft |
 | `accounting.budget.approve` | Release v0.8.0, for 0053 | — | — | — | — | — | Y | — | — | Approves a budget or opens it again |
+| `consolidation.overview.read` | Release v0.8.0, for 0054 | — | — | — | — | — | — | Y | — | Foundation scope: totals of every unit |
+| `accounting.foundation_report.read` | Release v0.8.0, for 0054 | — | — | — | — | — | — | Y | — | Foundation scope: statements added up |
+| `consolidation.profile.read` | Release v0.8.0, for 0055 | Y | — | — | — | — | Y | Y | — | Only in the office of a foundation |
+| `consolidation.profile.update` | Release v0.8.0, for 0055 | Y | — | — | — | — | Y | — | — | Only in the office of a foundation |
+| `consolidation.policies.read` | Release v0.8.0, for 0055 | Y | Y | Y | Y | Y | Y | Y | — | A school reads what it received |
+| `consolidation.policies.create` | Release v0.8.0, for 0055 | Y | — | — | — | — | Y | — | — | Drafts, only in the office of a foundation |
+| `consolidation.policies.publish` | Release v0.8.0, for 0055 | — | — | — | — | — | Y | — | — | Issues and withdraws, only in the office of a foundation |
+| `consolidation.policies.confirm` | Release v0.8.0, for 0055 | — | — | — | — | — | Y | — | — | Says that the school has read a policy |
+| `consolidation.audit.read` | Release v0.8.0, for 0055 | Y | Y | — | — | — | Y | Y | — | A school reads what concerns it |
+| `consolidation.audit.create` | Release v0.8.0, for 0055 | Y | — | — | — | — | Y | — | — | Plans, writes findings and closes, only in the office of a foundation |
+| `consolidation.audit.answer` | Release v0.8.0, for 0055 | — | — | — | — | — | Y | — | — | Answers a finding about the school |
+| `consolidation.governance.read` | Release v0.8.0, for 0055 | — | — | — | — | — | — | Y | — | Foundation scope: profile, policies and audits |
+| `inclusive.support_teacher.read` | Release v0.6.0, for 0064 | — | — | — | — | — | Y | — | — | |
+| `inclusive.support_teacher.update` | Release v0.6.0, for 0064 | — | — | — | — | — | Y | — | — | |
+| `inclusive.accommodation.read` | Release v0.6.0, for 0064 | — | — | — | own | own | Y | — | — | Pupils of the classes they lead or teach today |
+| `inclusive.plan.read` | Release v0.6.0, for 0064 | — | — | — | own | own | — | — | — | Special support teachers only; a guardian for their own child (0064) |
+| `inclusive.plan.update` | Release v0.6.0, for 0064 | — | — | — | own | own | — | — | — | Special support teachers only |
+| `inclusive.plan.approve` | Release v0.6.0, for 0064 | — | — | — | — | — | — | — | — | Guardian role only: own child (0064) |
+| `course.programme.update` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
+| `course.accreditation.update` | Release v1.0.0, for 0065 | — | — | — | — | — | Y | — | — | |
+| `course.cohort.read` | Release v1.0.0, for 0065 | Y | — | — | own | own | Y | — | — | Groups in which they have a session |
+| `course.cohort.update` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
+| `course.attendance.update` | Release v1.0.0, for 0065 | Y | — | — | own | own | — | — | — | Sessions they teach |
+| `course.score.update` | Release v1.0.0, for 0065 | Y | — | — | own | own | — | — | — | Groups in which they have a session |
+| `course.certificate.create` | Release v1.0.0, for 0065 | Y | — | — | — | — | — | — | — | |
+| `course.certificate.cancel` | Release v1.0.0, for 0065 | — | — | — | — | — | Y | — | — | |
+| `course.progress.read` | Release v1.0.0, for 0065 | — | — | — | — | — | — | — | — | Guardian and student roles only: own child or oneself (0065) |
+| `vocational.partner.read` | Release v1.0.0, for 0066 | Y | — | — | — | — | Y | — | — | |
+| `vocational.partner.update` | Release v1.0.0, for 0066 | Y | — | — | — | — | — | — | — | Partners and vacancies |
+| `vocational.placement.read` | Release v1.0.0, for 0066 | Y | — | — | own | own | Y | — | — | Pupils they supervise |
+| `vocational.placement.update` | Release v1.0.0, for 0066 | Y | — | — | — | — | — | — | — | |
+| `vocational.supervision.update` | Release v1.0.0, for 0066 | Y | — | — | own | own | — | — | — | Pupils they supervise |
+| `vocational.competency.read` | Release v1.0.0, for 0066 | Y | — | — | — | — | Y | — | — | |
+| `vocational.competency.update` | Release v1.0.0, for 0066 | Y | — | — | — | — | — | — | — | |
+| `vocational.progress.read` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Guardian and student roles only: own child or oneself (0066) |
+| `vocational.journal.update` | Release v1.0.0, for 0066 | — | — | — | — | — | — | — | — | Student role only: oneself (0066) |
 
 ## Contract
 

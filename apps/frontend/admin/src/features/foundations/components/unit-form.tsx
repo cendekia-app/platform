@@ -54,7 +54,9 @@ export function UnitForm({
   const start = unit ?? draft;
   const [npsn, setNpsn] = useState(start?.npsn ?? "");
   const [nsm, setNsm] = useState(start?.nsm ?? "");
-  const changed = needsCheck({ npsn, nsm }, unit);
+  const [level, setLevel] = useState(start?.level ?? "");
+  const numbered = level !== "office";
+  const changed = numbered ? needsCheck({ npsn, nsm }, unit) : [];
   return (
     <FormDialog
       title={unit ? m.console_unit_edit() : m.console_unit_new()}
@@ -86,6 +88,7 @@ export function UnitForm({
           timeZone: text(form, "timeZone") as CreateUnitRequestTimeZone,
           identifierChecks,
         };
+        if (!numbered) return createUnit({ ...body, level: "office" }, writeOptions(key));
         return createUnit(
           npsn ? { ...body, npsn, nsm: nsm || undefined } : { ...body, nsm },
           writeOptions(key),
@@ -119,7 +122,8 @@ export function UnitForm({
                 <Select
                   name="level"
                   required
-                  defaultValue={draft?.level}
+                  value={level}
+                  onValueChange={setLevel}
                   placeholder={m.group_prompt()}
                   options={Object.entries(levels).map(([value, label]) => ({ value, label }))}
                 />
@@ -133,7 +137,11 @@ export function UnitForm({
               />
             </div>
           )}
-          <NumberFields npsn={npsn} nsm={nsm} onNpsn={setNpsn} onNsm={setNsm} errors={errors} />
+          {numbered ? (
+            <NumberFields npsn={npsn} nsm={nsm} onNpsn={setNpsn} onNsm={setNsm} errors={errors} />
+          ) : (
+            <Notice title={m.console_office_note()} />
+          )}
           {changed.length > 0 && <RegisterCheck errors={errors} />}
         </>
       )}
@@ -204,7 +212,9 @@ function RegisterCheck({ errors }: { errors: FormErrors }) {
             name="registryUnitType"
             required
             placeholder={m.group_prompt()}
-            options={Object.entries(levels).map(([value, label]) => ({ value, label }))}
+            options={Object.entries(levels)
+              .filter(([value]) => value !== "office")
+              .map(([value, label]) => ({ value, label }))}
           />
         </Field>
       </div>

@@ -92,8 +92,24 @@ export function useBoardFoundation() {
   return useShell().workspace?.foundationId ?? null;
 }
 
+/** The foundation whose units are read together, while no single unit is in view. */
+export function useScopeFoundation() {
+  const { scope, workspace } = useShell();
+  return scope?.kind === "foundation" ? (workspace?.foundationId ?? null) : null;
+}
+
 /** Resolved scope, including the default unit when the URL omitted it. */
 export function useScopeUnit() {
   const { scope } = useShell();
   return scope?.kind === "unit" ? scope.unit.id : null;
+}
+
+export function useDataReports() {
+  const { workspace, scope, context } = useShell();
+  return {
+    unit: scope?.kind === "unit" ? scope.unit.id : null,
+    units: workspace?.units ?? [],
+    foundation: workspace?.acrossUnits ? workspace.foundationId : undefined,
+    enabled: context?.flags.some((f) => f.key === "importer.reports" && f.enabled) ?? false,
+  };
 }

@@ -29,7 +29,8 @@ func TestDefaultGrades(t *testing.T) {
 		"sma": {"10", "11", "12"}, "ma": {"10", "11", "12"},
 		"smk":     {"10", "11", "12", "13"},
 		"mdt_ula": {"1", "2", "3", "4"}, "mdt_wustha": {"1", "2"}, "mdt_ulya": {"1", "2"},
-		"pesantren": nil, "unknown": nil,
+		"pkbm":      {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"},
+		"pesantren": nil, "lkp": nil, "unknown": nil,
 	}
 	for level, want := range cases {
 		if got := domain.DefaultGrades(level); !slices.Equal(got, want) {

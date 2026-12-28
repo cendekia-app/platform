@@ -25,6 +25,10 @@ var (
 	ErrBudgetApproved = errors.New("accounting: budget is approved")
 	ErrBudgetDraft    = errors.New("accounting: budget is a draft")
 	ErrKeyReused      = errors.New("accounting: key was used for something else")
+	ErrTransferMoved  = errors.New("accounting: transfer changed its state")
+	ErrTransferEntry  = errors.New("accounting: entry belongs to a transfer")
+	ErrNoUnitAccount  = errors.New("accounting: no account for other units")
+	ErrNotOffice      = errors.New("accounting: unit is not an office")
 	ErrUnavailable    = errors.New("accounting: source unavailable")
 )
 

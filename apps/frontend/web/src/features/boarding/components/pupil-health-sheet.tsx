@@ -18,7 +18,7 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { FormDialog } from "~/components/forms/form-sheet";
 import { ReasonDialog } from "~/components/forms/reason-dialog";
-import { momentText } from "~/lib/boarding-leave";
+import { momentText } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
 import { outcomeLine } from "~/lib/health-visit";
 

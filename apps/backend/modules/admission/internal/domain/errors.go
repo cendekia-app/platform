@@ -28,6 +28,8 @@ var (
 	ErrSubmission     = errors.New("admission: the submission does not allow this now")
 	ErrPhoto          = errors.New("admission: not a photo we keep")
 	ErrAddressTaken   = errors.New("admission: the address belongs to another unit")
+	ErrCentralOff     = errors.New("admission: central admissions are off for this unit")
+	ErrNotOffice      = errors.New("admission: only the office of the foundation does this")
 	ErrNoReserve      = errors.New("admission: no reserve waits")
 )
 

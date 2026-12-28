@@ -3,6 +3,7 @@ import { m } from "@cendekia/i18n/messages";
 import { cn } from "@cendekia/ui/lib/utils";
 
 import { useCellKeys } from "~/hooks/use-cell-keys";
+import { gradeOf } from "~/lib/grade-scales";
 
 import type { Scores } from "../hooks/use-scores";
 import { finalScore } from "../model/scores";
@@ -76,7 +77,7 @@ export function ScoreTable({ book, scores, editable, pupils, onPupil }: EntryPro
                       final !== undefined && final < book.passing && "text-warning-ink",
                     )}
                   >
-                    {final ?? "–"}
+                    <FinalScore book={book} score={final} />
                   </td>
                 </tr>
               );
@@ -87,6 +88,17 @@ export function ScoreTable({ book, scores, editable, pupils, onPupil }: EntryPro
       {editable && (
         <p className="border-t px-5 py-3 text-sm text-muted-foreground">{m.grd_table_hint()}</p>
       )}
+    </>
+  );
+}
+
+/** A final score, with its grade in a subject on a foreign scale. */
+export function FinalScore({ book, score }: { book: Gradebook; score: number | undefined }) {
+  const grade = gradeOf(book.grades, score);
+  return (
+    <>
+      {score ?? "–"}
+      {grade && <span className="ml-2 text-sm font-medium text-muted-foreground">{grade}</span>}
     </>
   );
 }

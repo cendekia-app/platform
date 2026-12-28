@@ -7,11 +7,13 @@ import { Select } from "@cendekia/ui/components/select";
 import { Switch } from "@cendekia/ui/components/switch";
 import { useId, useState } from "react";
 
-import { FormDialog } from "~/components/forms/form-sheet";
+import { FormDialog, type FormErrors } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
+import { isScale } from "~/lib/grade-scales";
 
 import { subjectsApi } from "../hooks/subjects-api";
 import { categories, reportings } from "../model/subject";
+import { limitsOf, ScaleFields } from "./scale-fields";
 
 /** One subject: its name, group, how a report shows it and where. */
 export function SubjectSheet({
@@ -29,6 +31,7 @@ export function SubjectSheet({
   onClose: () => void;
 }) {
   const [reporting, report] = useState<SubjectReporting>(subject?.reporting ?? "score");
+  const [scale, setScale] = useState<string>(subject?.scale ?? "");
   const [active, activate] = useState(!subject?.archived);
   return (
     <FormDialog
@@ -38,6 +41,9 @@ export function SubjectSheet({
         const body = {
           name: formText(form, "name"),
           nameArabic: formText(form, "nameArabic"),
+          nameEnglish: formText(form, "nameEnglish"),
+          ...(reporting === "score" &&
+            isScale(scale) && { scale, gradeLimits: limitsOf(form, scale) }),
           category: formText(form, "category") as SubjectCategory,
           reporting,
           position: Number(formText(form, "position")),
@@ -51,30 +57,7 @@ export function SubjectSheet({
     >
       {(errors, changed) => (
         <>
-          <Field label={m.sub_name()} error={errors.name}>
-            <Input
-              name="name"
-              required
-              minLength={2}
-              maxLength={100}
-              placeholder={m.sub_name_example()}
-              defaultValue={subject?.name}
-            />
-          </Field>
-          <Field
-            label={m.sub_name_arabic()}
-            hint={m.sub_name_arabic_hint()}
-            error={errors.nameArabic}
-            optional
-          >
-            <Input
-              name="nameArabic"
-              lang="ar"
-              dir="rtl"
-              maxLength={100}
-              defaultValue={subject?.nameArabic}
-            />
-          </Field>
+          <NameFields {...{ subject, errors }} />
           <div className="grid gap-5 sm:grid-cols-2">
             {!subject && (
               <Field label={m.sub_code()} error={errors.code}>
@@ -120,6 +103,15 @@ export function SubjectSheet({
               report(value);
             }}
           />
+          {reporting === "score" && (
+            <ScaleFields
+              {...{ subject, scale, errors }}
+              onScale={(next) => {
+                changed();
+                setScale(next);
+              }}
+            />
+          )}
           {subject && (
             <InUse
               active={active}
@@ -166,5 +158,44 @@ function InUse({ active, onChange }: { active: boolean; onChange: (on: boolean) 
       </label>
       <Switch id={inUse} checked={active} onCheckedChange={onChange} />
     </div>
+  );
+}
+
+function NameFields({ subject, errors }: { subject: Subject | undefined; errors: FormErrors }) {
+  return (
+    <>
+      <Field label={m.sub_name()} error={errors.name}>
+        <Input
+          name="name"
+          required
+          minLength={2}
+          maxLength={100}
+          placeholder={m.sub_name_example()}
+          defaultValue={subject?.name}
+        />
+      </Field>
+      <Field
+        label={m.sub_name_arabic()}
+        hint={m.sub_name_arabic_hint()}
+        error={errors.nameArabic}
+        optional
+      >
+        <Input
+          name="nameArabic"
+          lang="ar"
+          dir="rtl"
+          maxLength={100}
+          defaultValue={subject?.nameArabic}
+        />
+      </Field>
+      <Field
+        label={m.sub_name_english()}
+        hint={m.sub_name_english_hint()}
+        error={errors.nameEnglish}
+        optional
+      >
+        <Input name="nameEnglish" lang="en" maxLength={100} defaultValue={subject?.nameEnglish} />
+      </Field>
+    </>
   );
 }

@@ -1,0 +1,3200 @@
+# Generated from the Go code by `api openapi`. Do not edit.
+components:
+  schemas:
+    Evaluation:
+      additionalProperties: false
+      properties:
+        finishedOn:
+          description: Absent while the evaluation is open.
+          format: date
+          maxLength: 10
+          type: string
+        improvements:
+          items:
+            $ref: "#/components/schemas/Improvement"
+          maxItems: 1000000
+          type: array
+        items:
+          items:
+            $ref: "#/components/schemas/EvaluationTopic"
+          maxItems: 50
+          type: array
+        source:
+          description: The decree that lists the items.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        year:
+          format: int32
+          maximum: 9998
+          minimum: 2000
+          type: integer
+      required:
+        - year
+        - source
+        - items
+        - improvements
+        - version
+      type: object
+    EvaluationItem:
+      additionalProperties: false
+      properties:
+        evidence:
+          description: What shows it.
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        level:
+          description: 1 kurang, 2 cukup baik, 3 baik, 4 sangat baik. 0 while nobody chose.
+          format: int32
+          maximum: 4
+          minimum: 0
+          type: integer
+        number:
+          format: int32
+          maximum: 50
+          minimum: 1
+          type: integer
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - number
+        - version
+        - level
+        - evidence
+      type: object
+    EvaluationItemForm:
+      additionalProperties: false
+      properties:
+        evidence:
+          description: What shows it.
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        level:
+          description: 1 kurang, 2 cukup baik, 3 baik, 4 sangat baik. 0 while nobody chose.
+          format: int32
+          maximum: 4
+          minimum: 0
+          type: integer
+      required:
+        - level
+        - evidence
+      type: object
+    EvaluationTopic:
+      additionalProperties: false
+      properties:
+        component:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        evidence:
+          description: What shows it.
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        level:
+          description: 1 kurang, 2 cukup baik, 3 baik, 4 sangat baik. 0 while nobody chose.
+          format: int32
+          maximum: 4
+          minimum: 0
+          type: integer
+        number:
+          format: int32
+          maximum: 50
+          minimum: 1
+          type: integer
+        text:
+          description: The item as the decree says it.
+          maxLength: 1000
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+      required:
+        - component
+        - text
+        - number
+        - version
+        - level
+        - evidence
+      type: object
+    EvaluationYear:
+      additionalProperties: false
+      properties:
+        done:
+          format: int32
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        finishedOn:
+          description: Absent while the evaluation is open.
+          format: date
+          maxLength: 10
+          type: string
+        judged:
+          description: Items with a level.
+          format: int32
+          maximum: 50
+          minimum: 0
+          type: integer
+        open:
+          description: Improvements that are not done.
+          format: int32
+          maximum: 1000000
+          minimum: 0
+          type: integer
+        year:
+          format: int32
+          maximum: 9998
+          minimum: 2000
+          type: integer
+      required:
+        - year
+        - judged
+        - open
+        - done
+      type: object
+    EvaluationYearList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/EvaluationYear"
+          maxItems: 200
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+        total:
+          description: How many items an evaluation of this school has.
+          format: int32
+          maximum: 50
+          minimum: 1
+          type: integer
+      required:
+        - items
+        - total
+        - today
+      type: object
+    Grant:
+      additionalProperties: false
+      properties:
+        approved:
+          type: boolean
+        carried:
+          description: What was left of the year before.
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        components:
+          items:
+            $ref: "#/components/schemas/GrantComponent"
+          maxItems: 30
+          type: array
+        granted:
+          description: The grant of the whole year.
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        items:
+          items:
+            $ref: "#/components/schemas/GrantItem"
+          maxItems: 300
+          type: array
+        limits:
+          items:
+            $ref: "#/components/schemas/GrantLimit"
+          maxItems: 3
+          type: array
+        metOn:
+          description: When the school and its committee agreed on the plan.
+          format: date
+          maxLength: 10
+          type: string
+        programme:
+          enum:
+            - regular
+            - performance
+            - affirmation
+            - regional
+            - other
+          type: string
+        reason:
+          description: Why the plan is outside a limit. Empty otherwise.
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        records:
+          description: The oldest day first.
+          items:
+            $ref: "#/components/schemas/GrantRecord"
+          maxItems: 100000
+          type: array
+        reports:
+          description: Empty when the dates of the grant are not known here.
+          items:
+            $ref: "#/components/schemas/GrantReport"
+          maxItems: 2
+          type: array
+        source:
+          description: The regulation of the limits and dates. Empty when they are not known here.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        stateSchool:
+          description: The government runs the school. It lowers the limit for honor.
+          type: boolean
+        title:
+          description: What schools of this kind call the grant.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        today:
+          format: date
+          maxLength: 10
+          type: string
+        totals:
+          $ref: "#/components/schemas/GrantTotals"
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        year:
+          format: int32
+          maximum: 9998
+          minimum: 2000
+          type: integer
+      required:
+        - reason
+        - source
+        - components
+        - items
+        - limits
+        - records
+        - today
+        - id
+        - title
+        - approved
+        - totals
+        - reports
+        - version
+        - year
+        - programme
+        - stateSchool
+        - granted
+        - carried
+      type: object
+    GrantAmounts:
+      additionalProperties: false
+      properties:
+        carried:
+          description: What was left of the year before.
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        granted:
+          description: The grant of the whole year.
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        stateSchool:
+          description: The government runs the school. It lowers the limit for honor.
+          type: boolean
+      required:
+        - stateSchool
+        - granted
+        - carried
+      type: object
+    GrantApproval:
+      additionalProperties: false
+      properties:
+        metOn:
+          description: When the school and its committee agreed on the plan.
+          format: date
+          maxLength: 10
+          type: string
+        reason:
+          description: Required when the plan is outside a limit.
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - metOn
+      type: object
+    GrantComponent:
+      additionalProperties: false
+      properties:
+        code:
+          maxLength: 30
+          pattern: ^[a-z_]+$
+          type: string
+        example:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        name:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - code
+        - name
+        - example
+      type: object
+    GrantForm:
+      additionalProperties: false
+      properties:
+        carried:
+          description: What was left of the year before.
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        granted:
+          description: The grant of the whole year.
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        programme:
+          enum:
+            - regular
+            - performance
+            - affirmation
+            - regional
+            - other
+          type: string
+        stateSchool:
+          description: The government runs the school. It lowers the limit for honor.
+          type: boolean
+        year:
+          format: int32
+          maximum: 9998
+          minimum: 2000
+          type: integer
+      required:
+        - year
+        - programme
+        - stateSchool
+        - granted
+        - carried
+      type: object
+    GrantHead:
+      additionalProperties: false
+      properties:
+        approved:
+          type: boolean
+        carried:
+          description: What was left of the year before.
+          format: int64
+          maximum: 1000000000000
+          minimum: 0
+          type: integer
+        granted:
+          description: The grant of the whole year.
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        programme:
+          enum:
+            - regular
+            - performance
+            - affirmation
+            - regional
+            - other
+          type: string
+        reports:
+          description: Empty when the dates of the grant are not known here.
+          items:
+            $ref: "#/components/schemas/GrantReport"
+          maxItems: 2
+          type: array
+        stateSchool:
+          description: The government runs the school. It lowers the limit for honor.
+          type: boolean
+        title:
+          description: What schools of this kind call the grant.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        totals:
+          $ref: "#/components/schemas/GrantTotals"
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        year:
+          format: int32
+          maximum: 9998
+          minimum: 2000
+          type: integer
+      required:
+        - id
+        - title
+        - approved
+        - totals
+        - reports
+        - version
+        - year
+        - programme
+        - stateSchool
+        - granted
+        - carried
+      type: object
+    GrantItem:
+      additionalProperties: false
+      properties:
+        books:
+          description: Buys books. Only for the component library.
+          type: boolean
+        component:
+          maxLength: 30
+          minLength: 1
+          pattern: ^[a-z_]+$
+          type: string
+        firstMonth:
+          format: int32
+          maximum: 12
+          minimum: 1
+          type: integer
+        id:
+          description: Absent for a new item.
+          format: uuid
+          maxLength: 36
+          type: string
+        improvementId:
+          description: The improvement that asked for it.
+          format: uuid
+          maxLength: 36
+          type: string
+        lastMonth:
+          format: int32
+          maximum: 12
+          minimum: 1
+          type: integer
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        price:
+          format: int64
+          maximum: 10000000000
+          minimum: 1
+          type: integer
+        quantity:
+          description: For each month.
+          format: int64
+          maximum: 100000
+          minimum: 1
+          type: integer
+        spent:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        total:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        unit:
+          maxLength: 30
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        used:
+          description: Has a record, also a cancelled one, so it cannot leave the plan.
+          type: boolean
+      required:
+        - total
+        - spent
+        - used
+        - component
+        - name
+        - books
+        - quantity
+        - unit
+        - price
+        - firstMonth
+        - lastMonth
+      type: object
+    GrantItemForm:
+      additionalProperties: false
+      properties:
+        books:
+          description: Buys books. Only for the component library.
+          type: boolean
+        component:
+          maxLength: 30
+          minLength: 1
+          pattern: ^[a-z_]+$
+          type: string
+        firstMonth:
+          format: int32
+          maximum: 12
+          minimum: 1
+          type: integer
+        id:
+          description: Absent for a new item.
+          format: uuid
+          maxLength: 36
+          type: string
+        improvementId:
+          description: The improvement that asked for it.
+          format: uuid
+          maxLength: 36
+          type: string
+        lastMonth:
+          format: int32
+          maximum: 12
+          minimum: 1
+          type: integer
+        name:
+          maxLength: 200
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        price:
+          format: int64
+          maximum: 10000000000
+          minimum: 1
+          type: integer
+        quantity:
+          description: For each month.
+          format: int64
+          maximum: 100000
+          minimum: 1
+          type: integer
+        unit:
+          maxLength: 30
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - component
+        - name
+        - books
+        - quantity
+        - unit
+        - price
+        - firstMonth
+        - lastMonth
+      type: object
+    GrantItemsForm:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/GrantItemForm"
+          maxItems: 300
+          type: array
+      required:
+        - items
+      type: object
+    GrantLimit:
+      additionalProperties: false
+      properties:
+        atLeast:
+          description: The bound is the least, otherwise the most.
+          type: boolean
+        bound:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        broken:
+          description: The plan is outside the limit.
+          type: boolean
+        percent:
+          format: int64
+          maximum: 100
+          minimum: 0
+          type: integer
+        planned:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        spent:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        use:
+          enum:
+            - books
+            - upkeep
+            - honor
+          type: string
+      required:
+        - use
+        - atLeast
+        - percent
+        - bound
+        - planned
+        - spent
+        - broken
+      type: object
+    GrantList:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/GrantHead"
+          maxItems: 1000
+          type: array
+        programmes:
+          items:
+            $ref: "#/components/schemas/GrantProgramme"
+          maxItems: 5
+          type: array
+        today:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - items
+        - programmes
+        - today
+      type: object
+    GrantProgramme:
+      additionalProperties: false
+      properties:
+        programme:
+          enum:
+            - regular
+            - performance
+            - affirmation
+            - regional
+            - other
+          type: string
+        title:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - programme
+        - title
+      type: object
+    GrantReason:
+      additionalProperties: false
+      properties:
+        reason:
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - reason
+      type: object
+    GrantRecord:
+      additionalProperties: false
+      properties:
+        amount:
+          description: Negative when it cancels another record.
+          format: int64
+          maximum: 1000000000000
+          minimum: -1000000000000
+          type: integer
+        balance:
+          description: After this record, in the order of days.
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        cash:
+          type: boolean
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        itemId:
+          description: Absent when money came in.
+          format: uuid
+          maxLength: 36
+          type: string
+        party:
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        proof:
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        reason:
+          description: Why it was cancelled. Empty on other records.
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        reversedBy:
+          description: The record that cancels this one.
+          format: uuid
+          maxLength: 36
+          type: string
+        reverses:
+          description: The record this one cancels.
+          format: uuid
+          maxLength: 36
+          type: string
+        stage:
+          format: int32
+          maximum: 2
+          minimum: 0
+          type: integer
+      required:
+        - id
+        - day
+        - amount
+        - stage
+        - party
+        - proof
+        - cash
+        - reason
+        - balance
+      type: object
+    GrantRecordForm:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          maximum: 1000000000000
+          minimum: 1
+          type: integer
+        cash:
+          description: Paid from the cash box and not from the bank.
+          type: boolean
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        itemId:
+          description: What was bought. Absent when money came in.
+          format: uuid
+          maxLength: 36
+          type: string
+        party:
+          description: The shop or person that was paid.
+          maxLength: 150
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        proof:
+          description: Number of the receipt. Required for spending.
+          maxLength: 100
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        stage:
+          description: Which payment came in, or 0 when the grant comes at once.
+          format: int32
+          maximum: 2
+          minimum: 0
+          type: integer
+      required:
+        - day
+        - amount
+      type: object
+    GrantReport:
+      additionalProperties: false
+      properties:
+        cut:
+          description: Percent the next payment loses, for the day of sending or for today.
+          format: int64
+          maximum: 100
+          minimum: 0
+          type: integer
+        dueOn:
+          format: date
+          maxLength: 10
+          type: string
+        lost:
+          description: It is too late for the next payment.
+          type: boolean
+        sentOn:
+          description: Absent until the school says that it sent the report.
+          format: date
+          maxLength: 10
+          type: string
+        stage:
+          description: The report about the first payment, or about the whole year.
+          enum:
+            - half
+            - year
+          type: string
+        toSpend:
+          description: What has to be spent before the second payment comes.
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+      required:
+        - stage
+        - dueOn
+        - cut
+        - lost
+        - toSpend
+      type: object
+    GrantReportForm:
+      additionalProperties: false
+      properties:
+        sentOn:
+          description: Absent to take the note back.
+          format: date
+          maxLength: 10
+          type: string
+        stage:
+          enum:
+            - half
+            - year
+          type: string
+      required:
+        - stage
+      type: object
+    GrantTotals:
+      additionalProperties: false
+      properties:
+        left:
+          description: Money the grant still holds.
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        planned:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        received:
+          description: Without what was left of the year before.
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        spent:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+      required:
+        - planned
+        - received
+        - spent
+        - left
+      type: object
+    Improvement:
+      additionalProperties: false
+      properties:
+        cancelled:
+          type: boolean
+        doneNote:
+          description: Kept only once it is done.
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        doneOn:
+          format: date
+          maxLength: 10
+          type: string
+        dueOn:
+          format: date
+          maxLength: 10
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        item:
+          format: int32
+          maximum: 50
+          minimum: 1
+          type: integer
+        lead:
+          description: Who sees to it.
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        plan:
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        version:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        year:
+          format: int32
+          maximum: 9998
+          minimum: 2000
+          type: integer
+      required:
+        - id
+        - year
+        - version
+        - item
+        - plan
+        - lead
+        - dueOn
+      type: object
+    ImprovementForm:
+      additionalProperties: false
+      properties:
+        cancelled:
+          type: boolean
+        doneNote:
+          description: Kept only once it is done.
+          maxLength: 500
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+        doneOn:
+          format: date
+          maxLength: 10
+          type: string
+        dueOn:
+          format: date
+          maxLength: 10
+          type: string
+        item:
+          format: int32
+          maximum: 50
+          minimum: 1
+          type: integer
+        lead:
+          description: Who sees to it.
+          maxLength: 100
+          minLength: 1
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        plan:
+          maxLength: 500
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0b\x0c\x0e-\x1f]*$
+          type: string
+      required:
+        - item
+        - plan
+        - lead
+        - dueOn
+      type: object
+    ProblemDetail:
+      additionalProperties: false
+      description: Why one request field was rejected, and where it is.
+      properties:
+        location:
+          examples:
+            - body.lines[0].amount
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        message:
+          examples:
+            - expected number >= 1
+          maxLength: 500
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+      required:
+        - message
+      type: object
+    ProblemDetails:
+      additionalProperties: false
+      description: "An RFC 9457 problem: what went wrong, for the user (title) and for the developer (detail)."
+      properties:
+        detail:
+          examples:
+            - "finance: account not found"
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        errors:
+          description: One entry per invalid field.
+          items:
+            $ref: "#/components/schemas/ProblemDetail"
+          maxItems: 100
+          type: array
+        status:
+          examples:
+            - 404
+          format: int64
+          maximum: 599
+          minimum: 400
+          type: integer
+        title:
+          description: Shown to the user.
+          examples:
+            - Data tidak ditemukan
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          examples:
+            - about:blank
+          format: uri-reference
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+      type: object
+    VersionConflictProblem:
+      additionalProperties: false
+      description: An RFC 9457 version-conflict problem with the version now saved.
+      properties:
+        currentVersion:
+          format: int32
+          maximum: 2147483647
+          minimum: 1
+          type: integer
+        detail:
+          maxLength: 2000
+          pattern: ^[^\x00-\x08\x0e-\x1f]*$
+          type: string
+        status:
+          format: int32
+          maximum: 412
+          minimum: 412
+          type: integer
+        title:
+          maxLength: 200
+          pattern: ^[^\x00-\x1f]*$
+          type: string
+        type:
+          enum:
+            - https://cendekia.app/problems/version-conflict
+          maxLength: 200
+          type: string
+      required:
+        - type
+        - title
+        - status
+        - currentVersion
+      type: object
+  securitySchemes:
+    clerk:
+      bearerFormat: JWT
+      description: Clerk session token, a JWT verified against Clerk's JWKS following RFC8725.
+      scheme: bearer
+      type: http
+info:
+  description: How a school judges itself, and the plan and cash book of its operational grant.
+  title: Cendekia Quality API
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /evaluations:
+    get:
+      description: "Problems: quality-off, quality-unavailable."
+      operationId: listEvaluations
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationYearList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the years the school judged itself
+      tags:
+        - quality
+      x-permission: quality.evaluation.read
+      x-scope: unit
+  /evaluations/{year}:
+    get:
+      description: "A year nobody judged has every item without a level. Problems: quality-off, quality-unavailable."
+      operationId: getEvaluation
+      parameters:
+        - description: Calendar year.
+          in: path
+          name: year
+          required: true
+          schema:
+            description: Calendar year.
+            format: int32
+            maximum: 9998
+            minimum: 2000
+            type: integer
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the evaluation of a year
+      tags:
+        - quality
+      x-permission: quality.evaluation.read
+      x-scope: unit
+  /evaluations/{year}/finish:
+    post:
+      description: "Levels and evidence stay as they are, improvements go on. Problems: quality-off, quality-unavailable, version-conflict, evaluation-finished, evaluation-incomplete."
+      operationId: finishEvaluation
+      parameters:
+        - description: Calendar year.
+          in: path
+          name: year
+          required: true
+          schema:
+            description: Calendar year.
+            format: int32
+            maximum: 9998
+            minimum: 2000
+            type: integer
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Finish the evaluation of a year
+      tags:
+        - quality
+      x-permission: quality.evaluation.finish
+      x-scope: unit
+  /evaluations/{year}/improvements:
+    post:
+      description: "Problems: quality-off, quality-unavailable, idempotency-key-reused."
+      operationId: createImprovement
+      parameters:
+        - description: Calendar year.
+          in: path
+          name: year
+          required: true
+          schema:
+            description: Calendar year.
+            format: int32
+            maximum: 9998
+            minimum: 2000
+            type: integer
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImprovementForm"
+        description: What will be done, by whom and until when.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Improvement"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Add an improvement
+      tags:
+        - quality
+      x-permission: quality.evaluation.update
+      x-scope: unit
+  /evaluations/{year}/items/{number}:
+    put:
+      description: "Problems: quality-off, quality-unavailable, version-conflict, evaluation-finished."
+      operationId: saveEvaluationItem
+      parameters:
+        - description: Calendar year.
+          in: path
+          name: year
+          required: true
+          schema:
+            description: Calendar year.
+            format: int32
+            maximum: 9998
+            minimum: 2000
+            type: integer
+        - description: Number of the item in the decree.
+          in: path
+          name: number
+          required: true
+          schema:
+            description: Number of the item in the decree.
+            format: int32
+            maximum: 50
+            minimum: 1
+            type: integer
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvaluationItemForm"
+        description: The level and what shows it.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvaluationItem"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Judge one item
+      tags:
+        - quality
+      x-permission: quality.evaluation.update
+      x-scope: unit
+  /evaluations/{year}/reopen:
+    post:
+      description: "Problems: quality-off, quality-unavailable, version-conflict, evaluation-open."
+      operationId: reopenEvaluation
+      parameters:
+        - description: Calendar year.
+          in: path
+          name: year
+          required: true
+          schema:
+            description: Calendar year.
+            format: int32
+            maximum: 9998
+            minimum: 2000
+            type: integer
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Evaluation"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Open a finished evaluation again
+      tags:
+        - quality
+      x-permission: quality.evaluation.finish
+      x-scope: unit
+  /grants:
+    get:
+      description: "Problems: quality-off, quality-unavailable."
+      operationId: listGrants
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GrantList"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the grants of the school
+      tags:
+        - quality
+      x-permission: quality.grant.read
+      x-scope: unit
+    post:
+      description: "Problems: quality-off, quality-unavailable, idempotency-key-reused, grant-exists."
+      operationId: createGrant
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantForm"
+        description: The programme and its money.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Add the grant of a year
+      tags:
+        - quality
+      x-permission: quality.grant.update
+      x-scope: unit
+  /grants/{grantId}:
+    get:
+      description: "Problems: quality-off, quality-unavailable."
+      operationId: getGrant
+      parameters:
+        - description: Grant ID.
+          in: path
+          name: grantId
+          required: true
+          schema:
+            description: Grant ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read a plan with its limits and cash book
+      tags:
+        - quality
+      x-permission: quality.grant.read
+      x-scope: unit
+    put:
+      description: "Problems: quality-off, quality-unavailable, version-conflict, grant-approved, grant-short."
+      operationId: updateGrant
+      parameters:
+        - description: Grant ID.
+          in: path
+          name: grantId
+          required: true
+          schema:
+            description: Grant ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantAmounts"
+        description: The amounts.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Change the money of a draft
+      tags:
+        - quality
+      x-permission: quality.grant.update
+      x-scope: unit
+  /grants/{grantId}/approve:
+    post:
+      description: "Problems: quality-off, quality-unavailable, version-conflict, grant-approved, grant-over-money, grant-breaks-limit."
+      operationId: approveGrant
+      parameters:
+        - description: Grant ID.
+          in: path
+          name: grantId
+          required: true
+          schema:
+            description: Grant ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantApproval"
+        description: When the committee agreed, and why a limit is broken.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Approve a plan
+      tags:
+        - quality
+      x-permission: quality.grant.approve
+      x-scope: unit
+  /grants/{grantId}/items:
+    put:
+      description: "An item with a record stays and keeps enough for what was spent. Problems: quality-off, quality-unavailable, version-conflict, grant-approved, item-spent."
+      operationId: saveGrantItems
+      parameters:
+        - description: Grant ID.
+          in: path
+          name: grantId
+          required: true
+          schema:
+            description: Grant ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantItemsForm"
+        description: Every item in order.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Replace the items of a draft
+      tags:
+        - quality
+      x-permission: quality.grant.update
+      x-scope: unit
+  /grants/{grantId}/records:
+    post:
+      description: "Problems: quality-off, quality-unavailable, idempotency-key-reused, grant-draft, grant-short, item-over-plan."
+      operationId: createGrantRecord
+      parameters:
+        - description: Grant ID.
+          in: path
+          name: grantId
+          required: true
+          schema:
+            description: Grant ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantRecordForm"
+        description: One line of the cash book.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Record money that came in or was spent
+      tags:
+        - quality
+      x-permission: quality.grant.record
+      x-scope: unit
+  /grants/{grantId}/records/{recordId}/reverse:
+    post:
+      description: "Problems: quality-off, quality-unavailable, idempotency-key-reused, record-reversed, grant-short."
+      operationId: reverseGrantRecord
+      parameters:
+        - description: Grant ID.
+          in: path
+          name: grantId
+          required: true
+          schema:
+            description: Grant ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Record ID.
+          in: path
+          name: recordId
+          required: true
+          schema:
+            description: Record ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantReason"
+        description: Why it is cancelled.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              description: true when this is the stored first response to a retry with the same Idempotency-Key and body. Absent on the first success.
+              schema:
+                enum:
+                  - true
+                type: boolean
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Cancel a record with its mirror
+      tags:
+        - quality
+      x-permission: quality.grant.record
+      x-scope: unit
+  /grants/{grantId}/reopen:
+    post:
+      description: "Spending waits until the plan is approved again. Problems: quality-off, quality-unavailable, version-conflict, grant-draft."
+      operationId: reopenGrant
+      parameters:
+        - description: Grant ID.
+          in: path
+          name: grantId
+          required: true
+          schema:
+            description: Grant ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Open an approved plan to revise it
+      tags:
+        - quality
+      x-permission: quality.grant.approve
+      x-scope: unit
+  /grants/{grantId}/reports:
+    post:
+      description: "Problems: quality-off, quality-unavailable, version-conflict."
+      operationId: recordGrantReport
+      parameters:
+        - description: Grant ID.
+          in: path
+          name: grantId
+          required: true
+          schema:
+            description: Grant ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GrantReportForm"
+        description: The report and its day.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grant"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Note when a report was sent
+      tags:
+        - quality
+      x-permission: quality.grant.record
+      x-scope: unit
+  /improvements/{improvementId}:
+    put:
+      description: "Problems: quality-off, quality-unavailable, version-conflict."
+      operationId: updateImprovement
+      parameters:
+        - description: Improvement ID.
+          in: path
+          name: improvementId
+          required: true
+          schema:
+            description: Improvement ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ImprovementForm"
+        description: The whole improvement.
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Improvement"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflictProblem"
+          description: "version-conflict: the record changed since it was read. currentVersion is the version now saved."
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "428":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Precondition Required
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Change an improvement or mark it done
+      tags:
+        - quality
+      x-permission: quality.evaluation.update
+      x-scope: unit
+servers:
+  - url: /api/v1/quality
+tags:
+  - description: Self-evaluation and grants.
+    name: quality

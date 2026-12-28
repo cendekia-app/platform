@@ -312,7 +312,14 @@ function useShellState() {
 
   const context = useQuery({
     queryKey: [...shellQueryKey, "context", unit],
-    queryFn: () => shell.getContext(unit),
+    queryFn: async () => {
+      const { foundationId, units } = workspace.data ?? {};
+      const member = units?.[0]?.id;
+      if (scope?.kind === "foundation" && foundationId && member && shell.getFoundationContext)
+        return { ...(await shell.getFoundationContext(foundationId, member)), office: true };
+      const office = scope?.kind === "foundation" || scope?.unit.office === true;
+      return { ...(await shell.getContext(unit)), office };
+    },
     enabled: workspace.isSuccess,
   });
   const counts = useQuery({

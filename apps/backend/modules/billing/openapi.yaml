@@ -1690,6 +1690,11 @@ components:
             - ma
             - smk
             - pesantren
+            - mdt_ula
+            - mdt_wustha
+            - mdt_ulya
+            - pkbm
+            - lkp
           type: string
         name:
           maxLength: 200

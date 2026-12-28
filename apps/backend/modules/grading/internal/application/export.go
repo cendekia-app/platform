@@ -20,6 +20,7 @@ func (ScoreExport) Columns() []export.Column {
 		{Key: "nis", Header: "NIS", Kind: export.Text}, {Key: "nisn", Header: "NISN", Kind: export.Text},
 		{Key: "name", Header: "Nama", Kind: export.Text}, {Key: "class", Header: "Rombel", Kind: export.Text},
 		{Key: "subject", Header: "Mata pelajaran", Kind: export.Text}, {Key: "score", Header: "Nilai akhir", Kind: export.Number},
+		{Key: "grade", Header: "Predikat", Kind: export.Text},
 		{Key: "description", Header: "Uraian", Kind: export.Text}, {Key: "status", Header: "Status", Kind: export.Text},
 	}
 }
@@ -46,14 +47,18 @@ func (e ScoreExport) Rows(ctx context.Context, filters map[string]string, yield 
 			status = "Konsep"
 		}
 		for _, s := range c.Subjects {
-			var score any
-			if s.Score != nil {
-				score = int64(*s.Score)
-			}
-			if err := yield([]any{c.NIS, c.NISN, c.Name, c.ClassName, s.Name, score, s.Description, status}); err != nil {
+			if err := yield(scoreRow(c, s, status)); err != nil {
 				return err
 			}
 		}
 	}
 	return nil
+}
+
+func scoreRow(c d.CardContent, s d.CardSubject, status string) []any {
+	var score any
+	if s.Score != nil {
+		score = int64(*s.Score)
+	}
+	return []any{c.NIS, c.NISN, c.Name, c.ClassName, s.Name, score, s.Grade, s.Description, status}
 }

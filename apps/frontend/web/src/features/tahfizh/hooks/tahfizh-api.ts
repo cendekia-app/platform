@@ -39,8 +39,6 @@ export const keys = {
   group: (unit: string, group: string) => [...keys.progress(unit), "group", group],
   student: (unit: string, student: string) => [...keys.progress(unit), "student", student],
   staff: (unit: string) => ["tahfizh", unit, "staff"],
-  classes: (unit: string) => ["tahfizh", unit, "classes"],
-  members: (unit: string, group: string) => ["tahfizh", unit, "members", group],
 };
 
 export const tahfizhApi = {

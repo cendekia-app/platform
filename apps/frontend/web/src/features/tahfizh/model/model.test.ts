@@ -2,7 +2,7 @@ import type { Halaqah, PupilTahfizh } from "@cendekia/api-client/tahfizh";
 import { expect, test } from "vitest";
 
 import { groupsOf } from "./groups";
-import { circleOf, pickWithin } from "./membership";
+import { circleOf } from "./membership";
 import { isBackwards, startAt, startWith } from "./passage";
 import { agoText, waitedLongest } from "./standing";
 
@@ -84,8 +84,7 @@ test("closed circles are not offered, and classes follow the circles", () => {
   ]);
 });
 
-test("a choice in one class keeps the pupils picked in another", () => {
-  expect(pickWithin(["a", "b", "x"], ["a", "b", "c"], ["b", "c"])).toEqual(["x", "b", "c"]);
+test("a pupil belongs to the circle that lists them", () => {
   expect(circleOf([circle], "c1")?.name).toBe("Halaqah Contoh");
   expect(circleOf([circle], "c2")).toBeUndefined();
 });

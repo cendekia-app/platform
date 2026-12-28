@@ -14,6 +14,7 @@ import {
   BriefcaseIcon,
   BuildingsIcon,
   CalculatorIcon,
+  CalendarCheckIcon,
   CalendarDotsIcon,
   CalendarIcon,
   CardsIcon,
@@ -58,7 +59,10 @@ import {
   GraduationCapIcon,
   GridFourIcon,
   HandCoinsIcon,
+  HandHeartIcon,
   HandPalmIcon,
+  CertificateIcon,
+  HandshakeIcon,
   HardDrivesIcon,
   HashIcon,
   HeartbeatIcon,
@@ -81,6 +85,7 @@ import {
   NotePencilIcon,
   NotebookIcon,
   PaperPlaneTiltIcon,
+  GlobeSimpleIcon,
   PresentationChartIcon,
   PulseIcon,
   PuzzlePieceIcon,
@@ -308,7 +313,8 @@ export type GroupKey =
   | "reports"
   | "graduation"
   | "bos-fund"
-  | "health-services";
+  | "health-services"
+  | "foundation-org";
 
 export const groupLabel: Record<GroupKey, () => string> = {
   "child-school": m.nav_child_school,
@@ -319,6 +325,7 @@ export const groupLabel: Record<GroupKey, () => string> = {
   graduation: m.nav_graduation,
   "bos-fund": m.nav_bos_fund,
   "health-services": m.nav_health_services,
+  "foundation-org": m.nav_organisation,
 };
 
 /** A permission resource, `module.resource` (spec 0005 BR-001): holding any of its actions opens the feature. */
@@ -345,6 +352,8 @@ export type Feature = {
   classScoped?: boolean;
   /** The rollout flag that hides the page until its flow is released. */
   flag?: FlagKey;
+  /** True for a page of the foundation itself, which a school does not have. */
+  office?: boolean;
   /** Lists the page in another system's group; its module, access and flag stay with its section. */
   place?: { system: SystemKey; group: GroupKey };
 };
@@ -362,7 +371,17 @@ export type Section = ModuleRef & {
 
 /** Group order inside a system where the catalogue order is not the order people work in. */
 export const groupOrder: Partial<Record<SystemKey, readonly string[]>> = {
-  students: ["preschool", "tahfizh", "boarding", "student-affairs", "counseling", "graduation"],
+  students: [
+    "preschool",
+    "tahfizh",
+    "boarding",
+    "inclusive",
+    "course",
+    "vocational",
+    "student-affairs",
+    "counseling",
+    "graduation",
+  ],
   finance: ["billing", "bookkeeping", "accounting", "bos-fund"],
   savings: ["transactions", "cash", "data", "reports"],
 };
@@ -388,6 +407,7 @@ export const itemOrder: Partial<Record<SystemKey, readonly string[]>> = {
     "/teller-desk/mine",
     "/class-savings/recap",
   ],
+  foundation: ["/foundation-org/institutions", "/foundation-org/admissions"],
 };
 
 /** The catalogue (prototype catalogue v3, specs 0005 and 0006): every section and its features, in sidebar order. */
@@ -595,7 +615,8 @@ export const sections: readonly Section[] = [
         icon: UploadSimpleIcon,
         route: "/data-quality/import",
         permission: "importer.import",
-        lenses: ["kelola"],
+        flag: "importer.reports",
+        lenses: ["kelola", "pantau"],
       },
       {
         key: "sync",
@@ -614,11 +635,21 @@ export const sections: readonly Section[] = [
         lenses: ["kelola"],
       },
       {
+        key: "exports",
+        label: m.nav_exports,
+        icon: UploadSimpleIcon,
+        route: "/data-quality/exports",
+        permission: "importer.export",
+        lenses: ["kelola", "pantau", "kelas"],
+        flag: "importer.reports",
+      },
+      {
         key: "readiness",
         label: m.nav_cutoff_readiness,
         icon: ClipboardTextIcon,
         route: "/data-quality/readiness",
         permission: "importer.completeness",
+        flag: "importer.reports",
         lenses: ["kelola", "pantau"],
       },
       {
@@ -1191,6 +1222,126 @@ export const sections: readonly Section[] = [
     ],
   },
   {
+    id: "inclusive",
+    label: m.nav_inclusive,
+    system: "students",
+    module: "inclusive",
+    features: [
+      {
+        key: "plans",
+        label: m.nav_learning_plans,
+        icon: ClipboardTextIcon,
+        route: "/inclusive/plans",
+        permission: "inclusive.plan",
+        flag: "inclusive.learning_plans",
+        classScoped: false,
+        lenses: ["kelas"],
+      },
+      {
+        key: "accommodations",
+        label: m.nav_accommodations,
+        icon: HandHeartIcon,
+        route: "/inclusive/accommodations",
+        permission: "inclusive.accommodation",
+        flag: "inclusive.learning_plans",
+        classScoped: false,
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
+        key: "support-teachers",
+        label: m.nav_support_teachers,
+        icon: IdentificationBadgeIcon,
+        route: "/inclusive/support-teachers",
+        permission: "inclusive.support_teacher",
+        flag: "inclusive.learning_plans",
+        classScoped: false,
+        lenses: ["kelola", "pantau"],
+      },
+    ],
+  },
+  {
+    id: "course",
+    label: m.nav_course,
+    system: "students",
+    module: "course",
+    features: [
+      {
+        key: "cohorts",
+        label: m.nav_course_cohorts,
+        icon: UsersThreeIcon,
+        route: "/course/cohorts",
+        permission: "course.cohort",
+        actions: ["course.cohort.update", "course.score.update"],
+        flag: "course.programmes",
+        classScoped: false,
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
+        key: "sessions",
+        label: m.nav_course_sessions,
+        icon: CalendarCheckIcon,
+        route: "/course/sessions",
+        permission: "course.cohort",
+        actions: ["course.attendance.update"],
+        flag: "course.programmes",
+        classScoped: false,
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
+        key: "programmes",
+        label: m.nav_course_programmes,
+        icon: NotebookIcon,
+        route: "/course/programmes",
+        permission: "course.cohort",
+        actions: ["course.programme.update"],
+        flag: "course.programmes",
+        classScoped: false,
+        lenses: ["kelola", "pantau"],
+      },
+    ],
+  },
+  {
+    id: "vocational",
+    label: m.nav_vocational,
+    system: "students",
+    module: "vocational",
+    features: [
+      {
+        key: "placements",
+        label: m.nav_vocational_placements,
+        icon: BriefcaseIcon,
+        route: "/vocational/placements",
+        permission: "vocational.placement",
+        actions: ["vocational.placement.update", "vocational.supervision.update"],
+        flag: "vocational.internships",
+        classScoped: false,
+        lenses: ["kelola", "pantau", "kelas"],
+      },
+      {
+        key: "partners",
+        label: m.nav_vocational_partners,
+        icon: HandshakeIcon,
+        route: "/vocational/partners",
+        permission: "vocational.partner",
+        actions: ["vocational.partner.update"],
+        flag: "vocational.internships",
+        classScoped: false,
+        lenses: ["kelola", "pantau"],
+      },
+      {
+        key: "tests",
+        label: m.nav_vocational_tests,
+        icon: CertificateIcon,
+        route: "/vocational/tests",
+        permission: "vocational.competency",
+        actions: ["vocational.competency.update"],
+        flag: "vocational.internships",
+        classScoped: false,
+        lenses: ["kelola", "pantau"],
+      },
+    ],
+  },
+  {
     id: "counseling",
     label: m.nav_guidance,
     system: "students",
@@ -1619,6 +1770,16 @@ export const sections: readonly Section[] = [
         route: "/accounting/statements",
         permission: "accounting.book",
         flag: "accounting.books",
+        classScoped: false,
+        lenses: ["kelola", "pantau"],
+      },
+      {
+        key: "transfers",
+        label: m.nav_unit_transfers,
+        icon: ArrowsLeftRightIcon,
+        route: "/accounting/transfers",
+        permission: "accounting.book",
+        flag: "consolidation.foundation",
         classScoped: false,
         lenses: ["kelola", "pantau"],
       },
@@ -2131,6 +2292,36 @@ export const sections: readonly Section[] = [
         lenses: ["kelola", "pantau"],
       },
       {
+        key: "onward",
+        label: m.nav_onward,
+        icon: PaperPlaneTiltIcon,
+        route: "/admissions/onward",
+        permission: "admission.onward",
+        flag: "admission.central",
+        lenses: ["kelola", "pantau"],
+      },
+      {
+        key: "foundation-page",
+        label: m.nav_central_page,
+        icon: GlobeSimpleIcon,
+        route: "/admissions/foundation-page",
+        permission: "admission.central_page",
+        flag: "admission.central",
+        office: true,
+        lenses: ["kelola", "pantau"],
+      },
+      {
+        key: "all-schools",
+        label: m.nav_central_admissions,
+        icon: CalendarDotsIcon,
+        route: "/foundation-org/admissions",
+        permission: "admission.central",
+        flag: "admission.central",
+        office: true,
+        lenses: ["kelola", "pantau"],
+        place: { system: "foundation", group: "foundation-org" },
+      },
+      {
         key: "marketing",
         label: m.nav_marketing,
         icon: MegaphoneIcon,
@@ -2167,8 +2358,9 @@ export const sections: readonly Section[] = [
         label: m.nav_self_evaluation,
         icon: FileMagnifyingGlassIcon,
         route: "/quality/self-eval",
-        permission: "quality.self_eval",
-        lenses: ["kelola"],
+        permission: "quality.evaluation",
+        flag: "quality.leadership",
+        lenses: ["kelola", "pantau"],
       },
       {
         key: "supervision",
@@ -2199,7 +2391,8 @@ export const sections: readonly Section[] = [
         label: m.nav_school_budget_plan,
         icon: CalculatorIcon,
         route: "/quality/rkas",
-        permission: "quality.rkas",
+        permission: "quality.grant",
+        flag: "quality.leadership",
         lenses: ["kelola", "pantau"],
         place: { system: "finance", group: "bos-fund" },
       },
@@ -2208,7 +2401,8 @@ export const sections: readonly Section[] = [
         label: m.nav_bos_cash_book,
         icon: BookmarkSimpleIcon,
         route: "/quality/bku",
-        permission: "quality.bku",
+        permission: "quality.grant",
+        flag: "quality.leadership",
         lenses: ["kelola", "pantau"],
         place: { system: "finance", group: "bos-fund" },
       },
@@ -2257,7 +2451,8 @@ export const sections: readonly Section[] = [
         label: m.nav_institutions,
         icon: BuildingsIcon,
         route: "/foundation-org/institutions",
-        permission: "org.foundation_unit",
+        permission: "consolidation.overview",
+        flag: "consolidation.foundation",
         lenses: ["kelola", "pantau"],
       },
       {
@@ -2265,8 +2460,10 @@ export const sections: readonly Section[] = [
         label: m.nav_foundation_profile,
         icon: FileIcon,
         route: "/foundation-org/profile",
-        permission: "org.foundation",
-        lenses: ["kelola"],
+        permission: "consolidation.profile",
+        flag: "consolidation.governance",
+        office: true,
+        lenses: ["kelola", "pantau"],
       },
       {
         key: "policies",
@@ -2274,6 +2471,7 @@ export const sections: readonly Section[] = [
         icon: ScalesIcon,
         route: "/foundation-org/policies",
         permission: "consolidation.policies",
+        flag: "consolidation.governance",
         lenses: ["kelola", "pantau"],
       },
       {
@@ -2282,6 +2480,7 @@ export const sections: readonly Section[] = [
         icon: FileMagnifyingGlassIcon,
         route: "/foundation-org/audit",
         permission: "consolidation.audit",
+        flag: "consolidation.governance",
         lenses: ["kelola", "pantau"],
       },
     ],
@@ -2297,7 +2496,17 @@ export const sections: readonly Section[] = [
         label: m.nav_finance,
         icon: ChartPieIcon,
         route: "/foundation-finance/finance",
+        permission: "accounting.foundation_report",
+        flag: "consolidation.foundation",
+        lenses: ["kelola", "pantau"],
+      },
+      {
+        key: "savings",
+        label: m.nav_foundation_savings,
+        icon: HandCoinsIcon,
+        route: "/foundation-finance/savings",
         permission: "finance.foundation_report",
+        flag: "consolidation.foundation",
         lenses: ["kelola", "pantau"],
       },
       {

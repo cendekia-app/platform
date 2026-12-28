@@ -128,7 +128,7 @@ type JobPath struct {
 func (h Handler) RegisterContracts(c app.Contracts) {
 	h.registerTemplates(c)
 	h.registerImports(c)
-	registerCompleteness(c)
+	h.registerCompleteness(c)
 	h.registerExports(c)
 }
 
@@ -198,15 +198,15 @@ func (h Handler) registerImports(c app.Contracts) {
 	}, h.job)
 }
 
-func registerCompleteness(c app.Contracts) {
-	app.Stub[struct{}, result[CompletenessReport]](c, "unit", "importer.completeness.read", huma.Operation{
+func (h Handler) registerCompleteness(c app.Contracts) {
+	app.Handle[struct{}, result[CompletenessReport]](c, "unit", "importer.completeness.read", huma.Operation{
 		OperationID: "getCompletenessReport", Method: nethttp.MethodGet, Path: "/completeness",
 		Summary: "Kelengkapan data unit", Description: "Submitted against recorded rows per kind, and how complete the records are.",
-	})
-	app.Stub[foundationCompletenessInput, result[FoundationCompletenessReport]](c, "foundation", "importer.completeness.read", huma.Operation{
+	}, h.unitReport)
+	app.Handle[foundationCompletenessInput, result[FoundationCompletenessReport]](c, "foundation", "importer.completeness.read", huma.Operation{
 		OperationID: "getFoundationCompletenessReport", Method: nethttp.MethodGet, Path: "/foundation/completeness",
 		Summary: "Kelengkapan data yayasan", Description: "The report of each unit the caller may read, and the total.",
-	})
+	}, h.foundationReport)
 }
 
 func (h Handler) registerExports(c app.Contracts) {

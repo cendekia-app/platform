@@ -1,17 +1,23 @@
 /** Where a family follows its application. The code stands behind "#", so no server or log ever sees it. */
-const followPath = "/pendaftaran";
+export const followPage = "/pendaftaran";
 
-export type FamilyAdmission = { page: "apply"; address: string } | { page: "follow" };
+export type FamilyAdmission =
+  | { page: "apply"; address: string }
+  | { page: "schools"; address: string }
+  | { page: "follow" };
 
 /** The public admission page at `path`; undefined on every other page. Nobody signs in for these. */
 export function familyAdmission(path: string): FamilyAdmission | undefined {
-  if (path === followPath) return { page: "follow" };
-  const address = /^\/daftar\/([a-z0-9-]{1,40})\/?$/.exec(path)?.[1];
-  return address ? { page: "apply", address } : undefined;
+  if (path === followPage) return { page: "follow" };
+  const [, foundation, address] = /^\/daftar\/(yayasan\/)?([a-z0-9-]{1,40})\/?$/.exec(path) ?? [];
+  return address ? { page: foundation ? "schools" : "apply", address } : undefined;
 }
 
 export const applyLink = (origin: string, address: string) => `${origin}/daftar/${address}`;
-export const followLink = (code: string) => `${followPath}#${code}`;
+/** The page that shows every school of a foundation (spec 0057). */
+export const centralLink = (origin: string, address: string) =>
+  `${origin}/daftar/yayasan/${address}`;
+export const followLink = (code: string) => `${followPage}#${code}`;
 
 /** "abcd efgh..." as it is printed, "ABCD-EFGH-..."; undefined when it cannot be a code. */
 export function admissionCode(typed: string): string | undefined {

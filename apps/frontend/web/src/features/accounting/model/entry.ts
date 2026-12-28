@@ -4,7 +4,7 @@ import { m } from "@cendekia/i18n/messages";
 import { sumRupiah } from "~/lib/rupiah";
 
 type Rule = (account: BookAccount) => boolean;
-const cash: Rule = ({ line }) => line === "cash";
+export const cash: Rule = ({ line }) => line === "cash";
 const owed: Rule = ({ kind }) => kind === "liability";
 /** Things money buys: equipment, supplies, an investment. */
 const bought: Rule = ({ kind, line }) =>

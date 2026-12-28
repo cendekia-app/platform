@@ -14,16 +14,21 @@ import (
 // submissions reads what families sent. The office and the family use the same columns; the role and its policies
 // decide which rows answer.
 const submissions = `SELECT s.id,s.intake_id,s.state,coalesce(s.child_name,''),coalesce(s.gender,''),s.birth_date,coalesce(s.birth_place,''),coalesce(s.nisn,''),
- coalesce(s.previous_school,''),coalesce(s.guardian_name,''),coalesce(s.relationship,''),s.consent_at,s.sent_at,s.reason,s.application_id,s.version,s.erased_at IS NOT NULL,
+ coalesce(s.previous_school,''),coalesce(s.guardian_name,''),coalesce(s.relationship,''),s.consent_at,s.sent_at,s.reason,s.application_id,s.version,s.erased_at IS NOT NULL,s.from_unit_id,s.from_unit_name,
  ARRAY(SELECT p.document FROM admission.submission_document p WHERE (p.unit_id,p.submission_id)=(s.unit_id,s.id) ORDER BY p.document) FROM admission.submission s`
 
 func scanSubmission(row pgx.CollectableRow) (d.Submission, error) {
 	var x d.Submission
 	var born *value.Date
+	var from *value.ID
+	var fromName *string
 	err := row.Scan(&x.ID, &x.Intake, &x.State, &x.Child.Name, &x.Child.Gender, &born, &x.Child.BirthPlace, &x.Child.NISN,
-		&x.Child.From, &x.Guardian.Name, &x.Guardian.Relationship, &x.ConsentAt, &x.SentAt, &x.Reason, &x.Application, &x.Version, &x.Erased, &x.Photos)
+		&x.Child.From, &x.Guardian.Name, &x.Guardian.Relationship, &x.ConsentAt, &x.SentAt, &x.Reason, &x.Application, &x.Version, &x.Erased, &from, &fromName, &x.Photos)
 	if born != nil {
 		x.Child.BirthDate = *born
+	}
+	if from != nil && fromName != nil {
+		x.From = &d.Origin{Unit: *from, Name: *fromName}
 	}
 	return x, failed("scan submission", err)
 }
