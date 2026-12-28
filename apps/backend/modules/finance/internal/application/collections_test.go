@@ -17,6 +17,9 @@ type trialProvider struct {
 	issued int
 }
 
+func (g *trialProvider) Report(context.Context, value.ID, value.Date) (a.ProviderReport, error) {
+	return a.ProviderReport{}, a.GatewayUnavailable
+}
 func (g *trialProvider) Merchant(unit value.ID) (a.Merchant, bool) { return g.m, unit == g.m.Unit }
 func (g *trialProvider) Issue(context.Context, a.GatewayOrder) (a.Instrument, error) {
 	g.issued++
@@ -106,5 +109,47 @@ func TestCollectionAccess(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+type reportTrial struct {
+	*trialProvider
+	report a.ProviderReport
+}
+
+func (g reportTrial) Report(context.Context, value.ID, value.Date) (a.ProviderReport, error) {
+	return g.report, nil
+}
+
+func TestReportBinding(t *testing.T) {
+	m := a.Merchant{ID: value.NewID(), Bank: value.NewID(), Unit: value.NewID(), Foundation: value.NewID()}
+	day, _ := value.ParseDate("2026-12-10")
+	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: m.Unit, Foundation: m.Foundation, Write: true})
+	for _, change := range []string{"none", "bank", "binding", "currency", "day", "anotherUnit", "foundation", "reference", "lapsed"} {
+		r := a.ProviderReport{Bank: m.Bank, Binding: m.ID, Currency: "IDR", Day: day}
+		scope, _ := tenancy.From(ctx)
+		switch change {
+		case "bank":
+			r.Bank = value.NewID()
+		case "binding":
+			r.Binding = value.NewID()
+		case "currency":
+			r.Currency = "USD"
+		case "day":
+			r.Day = day.AddDays(1)
+		case "anotherUnit":
+			scope.Unit = value.NewID()
+		case "foundation":
+			scope.Units = []value.ID{m.Unit}
+		case "reference":
+			r.Batches = []a.ProviderBatch{{Reference: "!"}}
+		case "lapsed":
+			scope.Write = false
+		}
+		g := reportTrial{&trialProvider{m: m}, r}
+		_, err := a.ReadReport(tenancy.With(ctx, scope), g, day)
+		if (err == nil) != (change == "none") {
+			t.Fatal(change, err)
+		}
 	}
 }

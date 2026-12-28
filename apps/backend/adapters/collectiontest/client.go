@@ -28,6 +28,7 @@ type Client struct {
 	schools   map[value.ID]finance.CollectionMerchant
 	merchants map[value.ID]finance.CollectionMerchant
 	orders    map[value.ID]finance.GatewayOrder
+	reports   map[reportKey]finance.ProviderReport
 }
 
 var _ finance.PaymentGateway = (*Client)(nil)
@@ -129,4 +130,33 @@ func (c *Client) Verify(binding value.ID, raw []byte, signature string, now time
 
 func (n notice) invalid(binding value.ID, now time.Time) bool {
 	return n.Binding != binding || n.Currency != "IDR" || n.Status != "paid" || n.Amount < 1 || n.Amount > 100000000 || n.PaidAt.IsZero() || n.PaidAt.After(now) || n.Payment == (value.ID{}) || n.Event == (value.ID{})
+}
+
+type reportKey struct {
+	binding value.ID
+	day     value.Date
+}
+
+// Publish supplies the trial merchant's reporting channel. No staff API can submit a report.
+func (c *Client) Publish(r finance.ProviderReport) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m, ok := c.merchants[r.Binding]
+	if !ok || r.Bank != m.Bank || r.Day.IsZero() {
+		return errInvalid
+	}
+	if c.reports == nil {
+		c.reports = make(map[reportKey]finance.ProviderReport)
+	}
+	c.reports[reportKey{r.Binding, r.Day}] = r
+	return nil
+}
+func (c *Client) Report(_ context.Context, binding value.ID, day value.Date) (finance.ProviderReport, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	r, ok := c.reports[reportKey{binding, day}]
+	if !ok {
+		return finance.ProviderReport{}, errInvalid
+	}
+	return r, nil
 }

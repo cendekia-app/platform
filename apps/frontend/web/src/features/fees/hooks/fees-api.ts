@@ -4,6 +4,13 @@ import {
   importFeeStatement,
   listFeeStatementLines,
   listGatewayPayments,
+  listGatewayReconciliations,
+  listCollectionRefunds,
+  listGatewaySettlements,
+  createCollectionRefund,
+  decideCollectionRefund,
+  retryGatewayReconciliation,
+  type CollectionRefundCreate,
   type FeeStatementImport,
   type FeeStatementConfirmation,
   type ListFeeStatementLinesStatus,
@@ -171,10 +178,13 @@ export async function invoices(unit: string, params: ListFeeInvoicesParams) {
 }
 /** What a pupil still owes, the oldest due date first. */
 export async function owedBy(unit: string, studentId: string) {
-  const rows = await allPages((cursor) =>
-    invoices(unit, { studentId, owing: "any", cursor, limit: 100 }),
-  );
-  return rows.toSorted((a, b) => a.dueOn.localeCompare(b.dueOn));
+  let countPending = false;
+  const rows = await allPages(async (cursor) => {
+    const page = await invoices(unit, { studentId, owing: "any", cursor, limit: 100 });
+    countPending ||= !!page.countPending;
+    return page;
+  });
+  return { items: rows.toSorted((a, b) => a.dueOn.localeCompare(b.dueOn)), countPending };
 }
 export async function invoice(unit: string, id: string) {
   const [bill, payments] = await Promise.all([
@@ -238,10 +248,49 @@ export async function pupilsInClass(
   }));
 }
 
+export async function gatewayChecks(unit: string, history: boolean, cursor?: string) {
+  const response = await listGatewayReconciliations(
+    { cursor, limit: pageSize, history },
+    scope(unit),
+  );
+  if (response.status !== 200) throw new Error("listGatewayReconciliations");
+  return response.data;
+}
+
 export async function gatewayPayments(unit: string, held: boolean, cursor?: string) {
   const response = await listGatewayPayments({ cursor, limit: pageSize, held }, scope(unit));
   if (response.status !== 200) throw new Error("listGatewayPayments");
   return response.data;
+}
+
+export async function refundRequests(unit: string, cursor?: string, pending = false) {
+  const response = await listCollectionRefunds({ cursor, limit: pageSize, pending }, scope(unit));
+  if (response.status !== 200) throw new Error("listCollectionRefunds");
+  return response.data;
+}
+
+export async function settlements(unit: string, cursor?: string) {
+  const response = await listGatewaySettlements({ cursor, limit: pageSize }, scope(unit));
+  if (response.status !== 200) throw new Error("listGatewaySettlements");
+  return response.data;
+}
+
+export async function requestRefund(body: CollectionRefundCreate, headers: Record<string, string>) {
+  const res = await createCollectionRefund(body, { headers });
+  if (res.status !== 201) throw new Error("createCollectionRefund");
+  return res.data;
+}
+
+export async function decideRefund(id: string, body: FeeDecision, headers: Record<string, string>) {
+  const res = await decideCollectionRefund(id, body, { headers });
+  if (res.status !== 200) throw new Error("decideCollectionRefund");
+  return res.data;
+}
+
+export async function checkReport(day: string, headers: Record<string, string>) {
+  const res = await retryGatewayReconciliation({ day }, { headers });
+  if (res.status !== 200) throw new Error("retryGatewayReconciliation");
+  return res.data;
 }
 
 export async function statementLines(

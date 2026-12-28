@@ -13,7 +13,8 @@ func (f *feeTx) statementLines(ctx context.Context, q a.FeeStatementQuery) (any,
 		return nil, err
 	}
 	rows, err := f.tx.Query(ctx, `SELECT s.id,b.label,b.account_number_last4,s.received_on::text,s.reference_suffix,s.amount,
- CASE WHEN c.disagrees THEN 'conflict' WHEN c.id IS NULL THEN 'pending' ELSE 'claimed' END
+ CASE WHEN c.disagrees THEN 'conflict' WHEN c.id IS NULL AND EXISTS (SELECT FROM collection_instruction i WHERE i.unit_id=s.unit_id AND i.bank_account_id=s.bank_account_id) THEN 'gateway'
+ WHEN c.id IS NULL THEN 'pending' ELSE 'claimed' END
  FROM fee_statement_line s JOIN bank_account b ON (s.unit_id,s.bank_account_id)=(b.unit_id,b.id)
  LEFT JOIN fee_statement_claim c ON (c.unit_id,c.line_id)=(s.unit_id,s.id)
  WHERE ($1::uuid IS NULL OR s.id<$1) AND ($2='all' OR ($2='pending')=(c.id IS NULL OR c.disagrees))
@@ -50,8 +51,8 @@ func (f *feeTx) statementLines(ctx context.Context, q a.FeeStatementQuery) (any,
 }
 
 func (f *feeTx) suggestInvoices(ctx context.Context, lines []a.FeeStatementLine, amounts []int64) error {
-	rows, err := f.tx.Query(ctx, invoiceSelect+` WHERE b.balance IN (
- SELECT balance FROM fee_invoice_balance WHERE balance=ANY($1::bigint[]) GROUP BY balance HAVING count(*)=1)`, amounts)
+	rows, err := f.tx.Query(ctx, invoiceSelect+` WHERE i.id<>ALL(coalesce($2::uuid[],'{}')) AND b.balance IN (
+ SELECT balance FROM fee_invoice_balance WHERE invoice_id<>ALL(coalesce($2::uuid[],'{}')) AND balance=ANY($1::bigint[]) GROUP BY balance HAVING count(*)=1)`, amounts, f.hidden.invoices)
 	if err != nil {
 		return feeStorageError("suggest invoices", err)
 	}

@@ -57,6 +57,27 @@ func (f *directory) NextNumber(ctx context.Context, tx pgx.Tx, _ string, _ value
 	return fmt.Sprintf("R-%d", n), nil
 }
 
+func (f *directory) NextNumbers(ctx context.Context, tx pgx.Tx, _ string, _ value.Date, count int) ([]string, error) {
+	return testReceiptNumbers(ctx, tx, count, f.failAt)
+}
+
+// Every line has just posted. Derive the whole range from the last journal in this transaction.
+func testReceiptNumbers(ctx context.Context, tx pgx.Tx, count, failAt int) ([]string, error) {
+	var last int
+	if err := tx.QueryRow(ctx, "SELECT count(*) FROM ledger_journal").Scan(&last); err != nil {
+		return nil, err
+	}
+	numbers := make([]string, count)
+	for i := range numbers {
+		n := last - count + i + 1
+		if n == failAt {
+			return nil, domain.ErrUnavailable
+		}
+		numbers[i] = fmt.Sprintf("R-%d", n)
+	}
+	return numbers, nil
+}
+
 type channelSettings struct {
 	*directory
 	allowed []string
@@ -154,6 +175,51 @@ func TestDepositLineLimit(t *testing.T) {
 			t.Fatalf("%s replay after the limit was lowered: %v", c.name, err)
 		}
 		limited.limit = 100_000
+	}
+}
+
+func TestPendingReceiptNamesBeforeClearingLock(t *testing.T) {
+	t.Parallel()
+	ctx, repo, _, owner, accounts := setup(t, 1)
+	f := &directory{staff: value.NewID(), class: value.NewID()}
+	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: f}
+	d := domain.Submission{CollectiveDeposit: deposit("warm", accounts), Class: f.class}
+	if _, err := store.Submit(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	store.ReceiptNames = func(ctx context.Context, staff, class value.ID, on value.Date) (string, string, error) {
+		var id value.ID
+		if err := owner.QueryRow(ctx, `SELECT id FROM finance.ledger_account
+ WHERE kind='deposit_clearing' FOR NO KEY UPDATE NOWAIT`).Scan(&id); err != nil {
+			t.Fatalf("held the school clearing account during directory reads: %v", err)
+		}
+		return receiptNames(ctx, staff, class, on)
+	}
+	d.Key = "next"
+	if _, err := store.Submit(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestPendingDepositRoundTrips(t *testing.T) {
+	t.Parallel()
+	ctx, repo, trips, _, accounts := setup(t, 30)
+	f := &directory{staff: value.NewID(), class: value.NewID()}
+	store := postgres.PendingStore{ReceiptNames: receiptNames, Repo: repo, Directory: f, Numbers: f}
+	submit := func(key string, ids []value.ID) int64 {
+		t.Helper()
+		trips.n.Store(0)
+		got, err := store.Submit(ctx, domain.Submission{CollectiveDeposit: deposit(key, ids), Class: f.class})
+		if err != nil || len(got.Lines) != len(ids) || got.Replayed {
+			t.Fatalf("submit %d lines: got %d, replay %t, err %v", len(ids), len(got.Lines), got.Replayed, err)
+		}
+		return trips.n.Load()
+	}
+	submit("warm", accounts[:1]) // creates the custody and clearing accounts
+	one, class := submit("one", accounts[:1]), submit("class", accounts)
+	t.Logf("round trips for one line %d, for a class %d", one, class)
+	if class > one {
+		t.Fatal("round trips grow with class size")
 	}
 }
 

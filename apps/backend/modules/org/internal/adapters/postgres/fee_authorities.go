@@ -65,12 +65,12 @@ type newFeeAuthority struct {
 
 // ProposeFeeAuthority stores a rule that waits for another member of staff. It lets the unit collect nothing yet.
 func (s Structure) ProposeFeeAuthority(ctx context.Context, actor value.ID, key string, unit value.ID, rule domain.FeeRule) (domain.FeeAuthorityRecord, bool, error) {
-	rule, err := rule.Clean(value.Today(s.Clock))
-	if err != nil {
-		return domain.FeeAuthorityRecord{}, false, err
-	}
-	return createOnce(ctx, s, actor, key, newFeeAuthority{unit, rule}, func(tx pgx.Tx) (domain.FeeAuthorityRecord, error) {
+	return createOnce(ctx, s, actor, key, newFeeAuthority{unit, rule.Canonical()}, func(tx pgx.Tx) (domain.FeeAuthorityRecord, error) {
 		none := domain.FeeAuthorityRecord{}
+		rule, err := rule.Clean(value.Today(s.Clock))
+		if err != nil {
+			return none, err
+		}
 		if _, err := one[domain.Summary](ctx, tx, unitSelect+"WHERE u.id=$1", unit); err != nil {
 			return none, err
 		}

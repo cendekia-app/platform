@@ -41,6 +41,7 @@ func (h *Savings) registerCollections(c app.Contracts) {
 	})
 	feeOperation[a.GatewayQuery, a.GatewayPage](h, c, "finance.gateway_payment.read", huma.Operation{
 		OperationID: "listGatewayPayments", Method: "GET", Path: "/gateway-payments", Summary: "Lihat pembayaran daring", Description: "List verified receipts and unapplied amounts in this school, without payment credentials.", DefaultStatus: 200})
+	h.registerSettlements(c)
 	if c.Global != nil {
 		h.registerGatewayEvents(c.Global)
 	}

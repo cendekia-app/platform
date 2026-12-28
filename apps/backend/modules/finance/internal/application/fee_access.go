@@ -19,6 +19,7 @@ const FeesFlag = "finance.fees"
 
 type FeeAccess struct {
 	GuardianVerification bool
+	Gateway              PaymentGateway
 	Store                FeeStore
 	Access               access.Service
 	Entitlement          entitlement.Service
@@ -120,7 +121,7 @@ func (a FeeAccess) gatewayRollout(ctx context.Context, permission string, unit v
 	switch {
 	case strings.HasPrefix(permission, "finance.gateway_bank_import."):
 		switchKey = "finance.bank_statements"
-	case strings.HasPrefix(permission, "finance.gateway_payment."):
+	case strings.HasPrefix(permission, "finance.gateway_payment."), strings.HasPrefix(permission, "finance.collection_refund."), strings.HasPrefix(permission, "finance.gateway_settlement."), strings.HasPrefix(permission, "finance.gateway_reconciliation."):
 		switchKey = OnlineFlag
 	}
 	if switchKey != "" {

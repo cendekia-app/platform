@@ -7,7 +7,7 @@ Release: v0.3.0
 Epics: EP-27
 Modules: finance, importer, org, document, auth, access, privacy, entitlement, audit, notify, engines/ledger, apps/backend/adapters, apps/frontend/web
 Depends on: 0019 (fee charges, allocations, receipts and confirmed-payment port), 0003 (identity), 0004 (scope and upload), 0005 (permissions), 0006 (entitlement), 0007 (students), 0008 (proposed bank import), 0009 (audit and proposed child authority), 0011 (ledger and proposed kinds), 0012 (posting calendar and custody), 0015 (proposed staff notice), 0001 (optional savings top-up only)
-Updated: 2026-12-26
+Updated: 2026-12-27
 
 ## Objective
 
@@ -74,6 +74,9 @@ FR-022. Use an opaque instruction ID as the provider request key and one economi
 A VA permits a part payment. Apply at most the original unpaid amount and the current balance, whichever is lower.
 A fixed QR must pay its exact quoted amount. A second payment, an expired instruction at provider receipt time,
 changed QR balance, inactive entitlement, withdrawn authority or missing billing permission leaves money in suspense.
+Before applying even a partial VA payment, reserve the full amount of this pupil's receipts awaiting replacement
+after a billing error across all their bills. If the proposed allocation would leave too little due, record the
+entire new payment in gateway suspense as unavailable. Issue no receipt. A repeat uses the same capture.
 A delayed notification of an on-time credit can still pay. Use the first open posting day and keep the actual instant.
 On a verified credit debit fee clearing and credit gateway suspense. On application debit that suspense and credit
 the pupil receivable. Reuse 0019 for the receipt and allocations. A desk correction cannot reverse an online payment.
@@ -102,6 +105,116 @@ AC-024 supersedes AC-008 for per-invoice VA. A part payment issues a receipt for
 exact excess for review. A second event for the same payment cannot allocate it again. A conflicting signed event
 must leave the journal unchanged. A QR amount mismatch never creates a receipt. The no-network trial tests
 AC-001–007, AC-017–018 and AC-020–021 with this scope. External delivery and performance remain rollout gates.
+
+### School settlement and return of excess in the local trial
+
+The following trial contract takes precedence over draft payout and refund wire formats below. Checked on
+26 December 2026 for 2026/27. [Xendit transaction reports](https://docs.xendit.co/docs/transactions-report)
+show the gross amount, fees, taxes and net. [Stripe payout reconciliation](https://docs.stripe.com/reports/payout-reconciliation)
+and [Midtrans reports](https://docs.midtrans.com/docs/transactions-page-reporting-operations) distinguish a provider
+record from a bank deposit or a completed refund. The treasurer needs the specific line in the school's statement.
+The principal needs the reason, the original channel, the amount still available and who made the request.
+The school handles the actual refund with its provider. No Cendekia command instructs a transfer.
+
+FR-024. The trial provider supplies a verified report for its own binding, IDR and school day. An immutable
+batch names the provider payments, documented cost per payment including any tax, completed refunds withheld,
+net amount, school bank, date and bank reference. Only match a unique imported credit with the exact bank,
+reference digest, date and amount. Accept either arrival order. The first provider instruction dedicates its
+bank to settlement. Ordinary desk claims and invoice suggestions must then exclude it. Never adopt a previously
+claimed line. Keep missing lines, duplicate use, conflicting evidence, unsupported debits or channels, bad
+arithmetic and a cost outside the agreed schedule visible for review. The trial accepts one positive credit
+per batch and withheld refunds only. Compare education QRIS per payment under BR-002 using whole rupiah. Require
+exact divisibility until the provider confirms a rounding rule. For VA record the reported cost without
+inventing a tariff. Do not infer a successful settlement from a paid bill.
+
+FR-025. The treasurer selects one undisputed capture and enters a reason and an amount no greater than
+unallocated funds less outstanding reservations and completed returns. Keep the hold during review and after
+approval. A distinct principal decides against the version shown. On approval the school uses the request
+ID in the merchant console. Only original-channel returns supported by the binding are available. No bank
+details can be entered. Only a verified terminal failure or rejection releases a reservation. On confirmed
+success check the original payment, binding, amount and approval reference and book the payable once. Never
+put the money back on an invoice. Use the journals under "Journals, settlement and refunds". A withheld
+return clears that payable once in a matched settlement. Keep unexpected confirmations for review.
+
+| Operation                  | Method and path under finance                        | Access and result                                                 |
+| -------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| listCollectionRefunds      | GET /collection-refunds                              | Treasurer or principal, optional pending filter before pagination |
+| createCollectionRefund     | POST /collection-refunds                             | Treasurer, captureId, amount and reason, permanent key            |
+| decideCollectionRefund     | POST /collection-refunds/{collectionRefundId}/decide | Principal, version, decision, permanent key                       |
+| listGatewaySettlements     | GET /gateway-settlements                             | Treasurer or principal, gross, costs, returns, net and bank match |
+| retryGatewayReconciliation | POST /gateway-reconciliations/retry                  | Treasurer, report day and permanent key, verified evidence only   |
+
+Use the existing fee conflict, access, missing target and audit errors. Refuse a maker deciding with 403
+"Pengembalian dana perlu disetujui orang lain". Use 409 "Jumlah yang bisa dikembalikan sudah berubah"
+when the amount is no longer available. AC-010–014, AC-017–018 and AC-020 apply to this scope. In AC-014 a
+separate debit remains an exception even when it arrives first. A future provider needs its own verified
+funding method and documentation of the refund window before enabling it for schools.
+
+### Reconciliation evidence for 2026/27
+
+Checked on 27 December 2026. The guidance below describes processes and does not set tariffs for schools.
+
+- [An Indonesian madrasah, 10 October 2026](https://www.mimurnisundra.sch.id/pengumuman/mi-murni-permudah-sistem-pembayaran-digital-melalui-aplikasi-skoolink-dan-virtual-account/)
+  accepts cash, a manual transfer confirmed with pupil details and a VA with automatic processing. A parent needs the
+  actual receipt. A school needs to distinguish unmatched bank money from a completed bill without requesting another
+  chat message or disclosing a child's name in the review queue.
+- [A senior school's fee page](https://smahangtuah5.sch.id/keuangan/) separates the transfer instructions for one set
+  of bills from an app for SPP. The page includes 2025/26 materials and lacks a publication date. A treasurer needs
+  to separate manual and provider credits on the bank statement before trying to explain a difference.
+- [England's academy trust accounting guide, 23 October 2024](https://www.gov.uk/government/publications/academy-trust-management-accounting/academy-trust-management-accounting-good-practice-guide)
+  recommends independent review of reconciliations and retaining the evidence. Give the principal a dated read-only
+  result. A later retry must preserve what they saw the first time.
+- [Midtrans reporting](https://docs.midtrans.com/docs/transactions-page-reporting-operations) separates transaction,
+  settlement and refund dates. [Stripe's payout report](https://docs.stripe.com/reports/payout-reconciliation)
+  distinguishes the date a payout affects the merchant balance from receipt by the bank. Neither page states a school year.
+  [Xendit's transaction report, updated 18 December 2026](https://docs.xendit.co/docs/transactions-report)
+  distinguishes individual fees and refunds. Use dated evidence and check the batch against its actual bank credit.
+  A single daily net can hide unrelated differences.
+
+### Trial scope for nightly review (D94)
+
+For 1d this section takes precedence over the original FR-012, C8, C11 and corresponding examples. The job compares
+the evidence that the school has actually received. It runs with the existing restricted reconciliation login. That
+login cannot access a merchant account, accept a webhook, import a statement or post a journal. The trial has no live
+report source. Only an explicit authorised retry can read the stand-in and import verified evidence, through D93.
+Do not declare a day complete merely because the provider was unreachable or the cashbook balanced.
+
+- FR-012a. For each school with a collection instruction through the last complete school day, retain an immutable
+  check through that day. A new review may include a late receipt, a later import of the original bank credit or a
+  correction to the report. Retain the first version and its clock time. Use the provider payment day, report day and
+  statement day. Compare the journals linked to those facts even when their posting day had to move to an open day.
+  Compare each payment with its actual 0019 receipt and allocations. Compare each journal separately so that one
+  wrong leg cannot cancel an equal opposite error on another payment.
+- FR-012b. A verified report for a day is evidence even when it is empty. Without that evidence show an incomplete
+  day, never a zero difference. Identify the provider payment, refund, batch or bank line needing attention, the
+  expected amount and the observed amount where known. Distinguish missing evidence from conflicting evidence.
+  Payments held for the family and money in transit are separate from posted school receipts.
+- FR-012c. The treasurer opens the latest check, investigates the named reference and imports the missing statement
+  or retries a report day. Use the existing permanent key on an uncertain outcome. A successful retry records a new
+  check in the same transaction. A principal can read the same dated evidence without an import action. A day with
+  an outstanding exception appears once in the staff review list. A revision replaces that notice without erasing
+  earlier checks. No names, bank references, external alerts or family links. A guardian sees only 0019 receipts.
+- BR-008. Fees, withheld returns and school bank deposits must explain each settled gross amount. A disputed event,
+  a missing report, an unconfirmed refund or an unmatched statement must keep the review open regardless of totals.
+  A read, a download and the nightly job never create financial entries. Scope and audit staff reads as for D93.
+- NFR-003. Review one unit in a repeatable-read transaction on the existing bounded nightly schedule. One unit's
+  failure must not interrupt other units. Use integer rupiah throughout and reject totals outside the exact range.
+
+| Operation                  | Method under finance                | Result and authority                                                                                                                         |
+| -------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| listGatewayReconciliations | GET /gateway-reconciliations        | GatewayReconciliationPage under finance.gateway_reconciliation.read. Latest per day, or all versions with history=true. Standard fee cursor. |
+| retryGatewayReconciliation | POST /gateway-reconciliations/retry | Existing D93 day and permanent key, result after report import and a fresh comparison.                                                       |
+
+An inactive feature, missing permission or failed audit uses the same refusal as D93. Reviewers see the original
+reference, missing or conflicting amounts and a count for every check. Return at most the first 100 discrepancies in
+reference order per check, with a visible count for any overflow. The immutable finance.gateway_reconciliation
+row retains the day, source, time, evidence coverage and totals behind the same tenant policy. A job cannot
+assert provider coverage. No extra permission is granted to guardians. Export only these scoped facts.
+
+AC-015 and AC-016 apply as scoped here. Simulate missing evidence twice on the nightly login. Expect one dated
+staff notice, never a false match. Retry the provider, confirm the missing bank line and run again. Expect a
+matched net, one settlement journal and the original incomplete checks still available. A tampered bank amount
+must name its batch and the two amounts. Confirm denied family reads, school isolation and no guardian changes.
 
 ## Non-Goals
 

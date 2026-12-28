@@ -77,10 +77,14 @@ VALUES ($1, $2, $3, $4, 1) ON CONFLICT DO NOTHING`
 const shareSeriesSQL = `SELECT id, format, reset_period, start_at FROM setting.number_series
 WHERE unit_id = (SELECT tenancy.current_unit()) AND code = $1 FOR SHARE`
 
-const nextSeqSQL = `INSERT INTO setting.number_counter (series_id, period, last_seq) VALUES ($1, $2, $3)
-ON CONFLICT (series_id, period) DO UPDATE SET last_seq = setting.number_counter.last_seq + 1 RETURNING last_seq`
+const nextSeqSQL = `INSERT INTO setting.number_counter (series_id, period, last_seq)
+VALUES ($1, $2, $3::bigint + $4::bigint - 1)
+ON CONFLICT (series_id, period) DO UPDATE SET last_seq = setting.number_counter.last_seq + $4
+RETURNING last_seq`
 
-const insertIssuedSQL = `INSERT INTO setting.issued_number (id, series_id, period, seq, number, issued_on) VALUES ($1, $2, $3, $4, $5, $6)`
+const insertIssuedSQL = `INSERT INTO setting.issued_number (id, series_id, period, seq, number, issued_on)
+SELECT id, $2, $3, $4::bigint + position, number, $6
+FROM unnest($1::uuid[], $5::text[]) WITH ORDINALITY AS issued(id, number, position)`
 
 // NextNumber issues the series' next number inside tx, the caller's transaction with the unit scope already set
 // (FR-016..FR-018). The counter row stays locked until the caller commits or rolls back, so concurrent callers queue,
@@ -89,34 +93,55 @@ const insertIssuedSQL = `INSERT INTO setting.issued_number (id, series_id, perio
 // The lock lasts to the end of the caller's transaction. A caller that issues from two series in one transaction takes
 // them in a fixed order, series code ascending, so two such callers never wait on each other.
 func (n *Numbering) NextNumber(ctx context.Context, tx pgx.Tx, code string, on value.Date) (string, error) {
-	def, ok := n.defs[code]
-	if !ok {
-		return "", fmt.Errorf("next number of %q: %w", code, domain.ErrUnknownSeries)
-	}
-	unit, err := n.unit(ctx)
+	numbers, err := n.NextNumbers(ctx, tx, code, on, 1)
 	if err != nil {
 		return "", err
 	}
+	return numbers[0], nil
+}
+
+// NextNumbers locks the same series and period once for the whole batch, in the order used by NextNumber.
+func (n *Numbering) NextNumbers(ctx context.Context, tx pgx.Tx, code string, on value.Date, count int) ([]string, error) {
+	if count < 0 || count > 60 {
+		return nil, fmt.Errorf("invalid number count %d for %q", count, code)
+	}
+	if count == 0 {
+		return nil, nil
+	}
+	def, ok := n.defs[code]
+	if !ok {
+		return nil, fmt.Errorf("next number of %q: %w", code, domain.ErrUnknownSeries)
+	}
+	unit, err := n.unit(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if _, err = tx.Exec(ctx, ensureSeriesSQL, seriesID(unit, code), code, def.DefaultFormat, string(def.DefaultReset)); err != nil {
-		return "", fmt.Errorf("ensure series %q: %w", code, err)
+		return nil, fmt.Errorf("ensure series %q: %w", code, err)
 	}
 	var (
 		id            value.ID
 		format, reset string
-		startAt, seq  int64
+		startAt, last int64
 	)
 	if err = tx.QueryRow(ctx, shareSeriesSQL, code).Scan(&id, &format, &reset, &startAt); err != nil {
-		return "", fmt.Errorf("read series %q: %w", code, err)
+		return nil, fmt.Errorf("read series %q: %w", code, err)
 	}
 	period := domain.PeriodKey(domain.Reset(reset), on)
-	if err = tx.QueryRow(ctx, nextSeqSQL, id, period, startAt).Scan(&seq); err != nil {
-		return "", fmt.Errorf("next sequence of %q: %w", code, err)
+	if err = tx.QueryRow(ctx, nextSeqSQL, id, period, startAt, count).Scan(&last); err != nil {
+		return nil, fmt.Errorf("next sequence of %q: %w", code, err)
 	}
-	number := domain.Expand(format, seq, on)
-	if _, err = tx.Exec(ctx, insertIssuedSQL, value.NewID(), id, period, seq, number, on); err != nil {
-		return "", fmt.Errorf("record number of %q: %w", code, err)
+	before := last - int64(count)
+	ids := make([]value.ID, count)
+	numbers := make([]string, count)
+	for i := range numbers {
+		ids[i] = value.NewID()
+		numbers[i] = domain.Expand(format, before+int64(i+1), on)
 	}
-	return number, nil
+	if _, err = tx.Exec(ctx, insertIssuedSQL, ids, id, period, before, numbers, on); err != nil {
+		return nil, fmt.Errorf("record numbers of %q: %w", code, err)
+	}
+	return numbers, nil
 }
 
 type seriesRow struct {

@@ -33,7 +33,7 @@ type FeeStatementLine struct {
 	ReceivedOn      string       `json:"receivedOn" format:"date" maxLength:"10"`
 	ReferenceSuffix string       `json:"referenceSuffix" minLength:"4" maxLength:"4" pattern:"^[A-Za-z0-9_-]{4}$"`
 	Amount          value.Rupiah `json:"amount" minimum:"1" maximum:"100000000" format:"int64"`
-	Status          string       `json:"status" enum:"pending,claimed,conflict" maxLength:"8"`
+	Status          string       `json:"status" enum:"pending,claimed,conflict,gateway" maxLength:"8"`
 	Suggested       *FeeInvoice  `json:"suggested,omitempty" nullable:"false"`
 }
 

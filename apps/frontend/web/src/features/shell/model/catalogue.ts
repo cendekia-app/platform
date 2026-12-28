@@ -1642,6 +1642,11 @@ export const sections: readonly Section[] = [
         icon: QrCodeIcon,
         route: "/billing/online-payments",
         permission: "finance.gateway_payment",
+        actions: [
+          "finance.collection_refund.create",
+          "finance.collection_refund.decide",
+          "finance.gateway_reconciliation.retry",
+        ],
         flag: "finance.online_payments",
         lenses: ["kelola", "pantau"],
       },

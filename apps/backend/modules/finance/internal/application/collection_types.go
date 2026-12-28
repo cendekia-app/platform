@@ -46,6 +46,7 @@ type GatewayPayment struct {
 	ReceivedAt time.Time    `json:"receivedAt" format:"date-time" maxLength:"40"`
 	Amount     value.Rupiah `json:"amount" format:"int64" minimum:"1" maximum:"100000000"`
 	Applied    value.Rupiah `json:"applied" format:"int64" minimum:"0" maximum:"100000000"`
+	Available  value.Rupiah `json:"available" format:"int64" minimum:"0" maximum:"100000000"`
 	Held       value.Rupiah `json:"held" format:"int64" minimum:"0" maximum:"100000000"`
 	Reason     string       `json:"reason" enum:"applied,excess,unavailable,expired,duplicate,amount,settled,changed" maxLength:"11"`
 	Disputed   bool         `json:"disputed"`

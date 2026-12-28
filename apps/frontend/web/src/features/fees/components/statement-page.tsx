@@ -25,6 +25,7 @@ import { StatementImport } from "./statement-import";
 import { StatementReview } from "./statement-review";
 
 const states = {
+  gateway: m.fee_statement_gateway,
   pending: m.fee_statement_pending,
   claimed: m.fee_statement_claimed,
   conflict: m.fee_statement_conflict,

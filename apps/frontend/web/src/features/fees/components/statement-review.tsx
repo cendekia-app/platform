@@ -74,28 +74,26 @@ function SelectInvoice({ unit, onSelect }: { unit: string; onSelect: (bill: FeeI
       />
       {person && (
         <ListState query={bills} explain={errorMessage}>
-          {(rows) =>
-            rows.length === 0 ? (
-              <p className="text-sm">{m.fee_no_bills()}</p>
-            ) : (
-              <div className="grid gap-2">
-                {rows.map((bill) => (
-                  <button
-                    type="button"
-                    className="grid gap-1 rounded-lg bg-subtle p-3 text-left text-sm wrap-anywhere hover:bg-muted focus-visible:shadow-focus"
-                    key={bill.id}
-                    onClick={() => onSelect(bill)}
-                  >
-                    <strong>{bill.title}</strong>
-                    <span>{periodText(bill.occurrence)}</span>
-                    <span className="tabular-nums">
-                      {m.fee_left()} {formatRupiah(bill.balance)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )
-          }
+          {({ items: rows, countPending }) => (
+            <div className="grid gap-2">
+              {countPending && <output className="text-sm">{m.fee_count_pending()}</output>}
+              {rows.length === 0 && !countPending && <p className="text-sm">{m.fee_no_bills()}</p>}
+              {rows.map((bill) => (
+                <button
+                  type="button"
+                  className="grid gap-1 rounded-lg bg-subtle p-3 text-left text-sm wrap-anywhere hover:bg-muted focus-visible:shadow-focus"
+                  key={bill.id}
+                  onClick={() => onSelect(bill)}
+                >
+                  <strong>{bill.title}</strong>
+                  <span>{periodText(bill.occurrence)}</span>
+                  <span className="tabular-nums">
+                    {m.fee_left()} {formatRupiah(bill.balance)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </ListState>
       )}
       <p className="text-sm text-muted-foreground">{m.fee_statement_splits()}</p>

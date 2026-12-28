@@ -11,6 +11,7 @@ import (
 // and authenticates the provider before any tenant scope is opened.
 type PaymentGateway interface {
 	Merchant(unit value.ID) (Merchant, bool)
+	Report(context.Context, value.ID, value.Date) (ProviderReport, error)
 	Issue(context.Context, GatewayOrder) (Instrument, error)
 	Verify(binding value.ID, raw []byte, signature string, now time.Time) (ProviderCredit, error)
 }

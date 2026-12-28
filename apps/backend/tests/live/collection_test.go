@@ -5,10 +5,14 @@ package live
 import (
 	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/adapters/collectiontest"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
 
@@ -35,7 +39,8 @@ func collectionFixture(s seeder, d *testpg.Database, school school, gateway *col
 			return
 		}
 		now := value.SystemClock{}.Now()
-		binding, body, sig, err := gateway.Credit(in.Order, value.NewID(), value.NewID(), in.Amount, now, now)
+		payment := value.NewID()
+		binding, body, sig, err := gateway.Credit(in.Order, value.NewID(), payment, in.Amount, now, now)
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			return
@@ -47,7 +52,58 @@ func collectionFixture(s seeder, d *testpg.Database, school school, gateway *col
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Webhook-Signature", sig)
+		w.Header().Set("X-Live-Payment", payment.String())
 		s.api.ServeHTTP(w, req)
 	})
+	mux.HandleFunc("POST /api/_live/settlement", settlementFixture(gateway, unit))
+	mux.HandleFunc("POST /api/_live/reconcile", func(w http.ResponseWriter, r *http.Request) {
+		pool, err := db.OpenPool(r.Context(), d.ReconcileURL, "finance", 2)
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		defer pool.Close()
+		// Only the job's clock advances, so staff can still import the original
+		// day's statement in the same session.
+		morning := value.Today(value.SystemClock{}).AddDays(1).MidnightUTC().Add(time.Hour)
+		if err := finance.ReconcileFees(r.Context(), pool, value.FixedClock{T: morning}, slog.New(slog.DiscardHandler)); err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	return mux
+}
+
+// Only the loopback merchant can supply a report. Staff submit a day through
+// the real API and cannot choose the fees, the refund result or the bank.
+func settlementFixture(gateway *collectiontest.Client, unit value.ID) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Request, Payment, First value.ID
+			Cost, Amount            value.Rupiah
+			Reference               string
+		}
+		m, ok := gateway.Merchant(unit)
+		if !ok || json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		id := value.NewID()
+		batch := finance.Remittance{
+			ID: value.NewID(), Net: in.Amount - 2*in.Cost,
+			Payments: []finance.RemittedPayment{{Payment: in.Payment, Gross: in.Amount, Cost: in.Cost}, {Payment: in.First, Gross: in.Amount, Cost: in.Cost}},
+			Refunds:  []finance.WithheldRefund{{Refund: id, Amount: in.Amount}},
+		}
+		err := gateway.Publish(finance.ProviderReport{
+			Binding: m.ID, Bank: m.Bank, Day: value.Today(value.SystemClock{}), Currency: "IDR",
+			Refunds: []finance.RefundResult{{Request: in.Request, Payment: in.Payment, Refund: id, Amount: in.Amount, Status: "completed"}},
+			Batches: []finance.ProviderBatch{{Remittance: batch, Reference: in.Reference}},
+		})
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
 }

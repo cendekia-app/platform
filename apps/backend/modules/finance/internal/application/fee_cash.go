@@ -9,6 +9,8 @@ import (
 )
 
 const (
+	// FeeCountPending protects a cash count from direct and indirect disclosure.
+	FeeCountPending FeeError = "fee-count-pending"
 	// FeeHandoverOpen refuses a second handover of cash that is still waiting to be counted.
 	FeeHandoverOpen FeeError = "fee-handover-open"
 	// FeePaymentHeld means the money of a corrected payment on the bill still has to be recorded again.
@@ -58,6 +60,7 @@ type FeeHandoverResolve struct {
 
 // FeeHandover is one desk's cash on its way to the safe.
 type FeeHandover struct {
+	CountExcluded  bool          `json:"countExcluded,omitempty" doc:"This staff member has already seen the expected amount."`
 	ID             value.ID      `json:"id" maxLength:"36" format:"uuid"`
 	Stream         string        `json:"stream" maxLength:"13" enum:"fees,contributions"`
 	HolderStaffID  value.ID      `json:"holderStaffId" maxLength:"36" format:"uuid"`
@@ -125,6 +128,9 @@ func (h FeeHandover) check(staff value.ID, version int32) error {
 func (h *FeeHandover) Count(staff value.ID, version int32, amount value.Rupiah) error {
 	if err := h.check(staff, version); err != nil {
 		return err
+	}
+	if h.CountExcluded {
+		return FeeMaker
 	}
 	h.CountedAmount, h.CountedBy = &amount, &staff
 	h.Version++

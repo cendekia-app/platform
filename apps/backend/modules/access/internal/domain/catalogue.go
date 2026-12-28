@@ -178,6 +178,8 @@ var builtSpecs = []string{"0019", "0024", "0026", "0028", "0029", "0033", "0034"
 // rest of attendance (0022).
 var builtRows = []string{
 	"finance.gateway_bank_import.create", "finance.gateway_bank_import.read", "finance.gateway_payment.read",
+	"finance.collection_refund.read", "finance.collection_refund.create", "finance.collection_refund.decide",
+	"finance.gateway_settlement.read", "finance.gateway_reconciliation.read", "finance.gateway_reconciliation.retry",
 	"finance.collection_instruction.create", "finance.collection_instruction.read", "finance.gateway_event.receive",
 	"auth.guardian_pairing.confirm", "auth.guardian_account_link.read", "auth.guardian_account_link.revoke",
 	"communication.thread.read", "communication.thread.create", "communication.message.read", "communication.message.create",

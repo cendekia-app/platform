@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -63,6 +64,17 @@ func TestFeeStatementLineIsolation(t *testing.T) {
 	if _, err := asUnit(unitB, `INSERT INTO finance.fee_statement_line (id,bank_account_id,credit_digest,reference_suffix,received_on,amount,importer_subject,unit_id) VALUES ($1,$1,decode(repeat('01',32),'hex'),'A123',current_date,1200,$1,$2)`, value.NewID(), unitA); err == nil {
 		t.Fatal("unit B wrote a row into unit A")
 	}
+	if _, err := asUnit(unitA, `WITH credit AS (
+   INSERT INTO finance.fee_bank_credit(id,bank_account_id,credit_digest,verified_amount,verified_on,evidence_reference,verifier_subject,claim_owner)
+   SELECT $1,bank_account_id,credit_digest,amount,received_on,'A123',importer_subject,'fees' FROM finance.fee_statement_line RETURNING id
+ ) INSERT INTO finance.fee_statement_claim(id,line_id,bank_credit_id,disagrees)
+ SELECT $2,l.id,c.id,false FROM finance.fee_statement_line l CROSS JOIN credit c`, value.NewID(), value.NewID()); err != nil {
+		t.Fatal(err)
+	}
+	keptApart(t, d, unitA,
+		pgx.Identifier{"finance", "fee_statement_line"},
+		pgx.Identifier{"finance", "fee_statement_claim"},
+	)
 }
 
 func TestStatementRolloutAndLapse(t *testing.T) {

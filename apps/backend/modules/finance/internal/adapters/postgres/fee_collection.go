@@ -211,6 +211,13 @@ func (f *feeTx) custody(ctx context.Context, m *collection, stream string) error
 	return e
 }
 func (f *feeTx) reserveCredit(ctx context.Context, m *collection, stream string) error {
+	var dedicated bool
+	if err := f.tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM collection_instruction WHERE bank_account_id=$1)", *m.bank).Scan(&dedicated); err != nil {
+		return feeStorageError("check merchant account", err)
+	}
+	if dedicated {
+		return a.FeeError("bank-for-settlement")
+	}
 	digest, err := f.Desk.BankDigest(ctx, f.tx, *m.bank, *m.reference)
 	if err != nil || len(digest) != 32 {
 		return a.FeeError("bank-credit-unverified")

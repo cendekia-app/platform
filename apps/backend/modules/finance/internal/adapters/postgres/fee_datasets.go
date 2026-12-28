@@ -43,7 +43,7 @@ FROM finance.fee_adjustment WHERE unit_id = tenancy.current_unit() ORDER BY crea
 
 // FeePaymentDatasets are the money received for fees and what happened to it.
 func FeePaymentDatasets() []export.Dataset {
-	return []export.Dataset{
+	return append([]export.Dataset{
 		{
 			Name: "pembayaran-iuran", Title: "Pembayaran iuran", Tables: []string{"finance.fee_payment"},
 			SQL: `SELECT id AS "ID pembayaran", session_id AS "ID sesi", student_id AS "ID siswa", channel AS "Cara bayar", received_on AS "Diterima", posted_on AS "Tanggal buku", amount AS "Nominal (Rp)", journal_id AS "ID jurnal", replaces_payment_id AS "Mengganti ID pembayaran", origin AS "Asal", recorder_staff AS "ID pencatat"
@@ -75,16 +75,6 @@ FROM finance.fee_applied_refund WHERE unit_id = tenancy.current_unit() ORDER BY 
 FROM finance.fee_receipt WHERE unit_id = tenancy.current_unit() ORDER BY created_at, id`,
 		},
 		{
-			Name: "permintaan-pembayaran", Title: "Permintaan pembayaran daring", Tables: []string{"finance.collection_request", "finance.collection_instruction"},
-			SQL: `SELECT q.id AS "ID permintaan",q.student_id AS "ID murid",q.invoice_id AS "ID tagihan",q.channel AS "Cara",q.created_at AS "Diminta",i.amount AS "Jumlah (Rp)",i.expires_at AS "Berlaku hingga",i.bank_account_id AS "ID rekening"
-FROM finance.collection_request q LEFT JOIN finance.collection_instruction i USING(unit_id,id)
-WHERE q.unit_id=tenancy.current_unit() ORDER BY q.id`,
-		}, {
-			Name: "pembayaran-daring", Title: "Pembayaran daring", Tables: []string{"finance.gateway_notice", "finance.gateway_capture"},
-			SQL: `SELECT n.id AS "ID pemberitahuan",n.instruction_id AS "ID permintaan",n.received_at AS "Diterima",n.amount AS "Dilaporkan (Rp)",n.disputed AS "Perlu diperiksa",c.id AS "ID dana masuk",c.journal_id AS "ID jurnal",c.gross AS "Diterima (Rp)",c.applied AS "Dicatat (Rp)",c.receipt_id AS "ID kuitansi",c.reason AS "Hasil"
-FROM finance.gateway_notice n LEFT JOIN finance.gateway_capture c ON (c.unit_id,c.notice_id)=(n.unit_id,n.id)
-WHERE n.unit_id=tenancy.current_unit() ORDER BY n.id`,
-		}, {
 			Name: "mutasi-iuran", Title: "Mutasi bank untuk iuran", Tables: []string{"finance.fee_statement_line", "finance.fee_statement_claim"},
 			SQL: `SELECT s.id AS "ID mutasi", s.bank_account_id AS "ID rekening", s.received_on AS "Tanggal", s.reference_suffix AS "Akhir referensi", s.amount AS "Nominal (Rp)", s.importer_subject AS "ID pengimpor", c.bank_credit_id AS "ID uang masuk", c.disagrees AS "Tanggal atau jumlah berbeda"
 FROM finance.fee_statement_line s LEFT JOIN finance.fee_statement_claim c ON (c.unit_id,c.line_id)=(s.unit_id,s.id)
@@ -110,5 +100,46 @@ FROM finance.fee_handover_count WHERE unit_id = tenancy.current_unit() ORDER BY 
 			SQL: `SELECT id AS "ID", stream AS "Jenis uang", bank_account_id AS "ID rekening", amount AS "Nominal (Rp)", reference AS "Referensi", business_date AS "Tanggal", journal_id AS "ID jurnal", recorded_by AS "ID pencatat"
 FROM finance.fee_deposit WHERE unit_id = tenancy.current_unit() ORDER BY recorded_at, id`,
 		},
-	}
+	}, gatewayDatasets()...)
+}
+
+func gatewayDatasets() []export.Dataset {
+	return []export.Dataset{
+		{
+			Name: "pemeriksaan-pembayaran-daring", Title: "Pemeriksaan pembayaran daring", Tables: []string{"finance.gateway_reconciliation"},
+			SQL: `SELECT id AS "ID pemeriksaan", through_on AS "Sampai tanggal", created_at AS "Diperiksa", proof::text AS "Hasil pemeriksaan" FROM finance.gateway_reconciliation WHERE unit_id=tenancy.current_unit() ORDER BY id`,
+		},
+		{
+			Name: "permintaan-pembayaran", Title: "Permintaan pembayaran daring", Tables: []string{"finance.collection_request", "finance.collection_instruction"},
+			SQL: `SELECT q.id AS "ID permintaan",q.student_id AS "ID murid",q.invoice_id AS "ID tagihan",q.channel AS "Cara",q.created_at AS "Diminta",i.amount AS "Jumlah (Rp)",i.expires_at AS "Berlaku hingga",i.bank_account_id AS "ID rekening"
+FROM finance.collection_request q LEFT JOIN finance.collection_instruction i USING(unit_id,id)
+WHERE q.unit_id=tenancy.current_unit() ORDER BY q.id`,
+		}, {
+			Name: "pembayaran-daring", Title: "Pembayaran daring", Tables: []string{"finance.gateway_notice", "finance.gateway_capture"},
+			SQL: `SELECT n.id AS "ID pemberitahuan",n.instruction_id AS "ID permintaan",n.received_at AS "Diterima",n.amount AS "Dilaporkan (Rp)",n.disputed AS "Perlu diperiksa",c.id AS "ID dana masuk",c.journal_id AS "ID jurnal",c.gross AS "Diterima (Rp)",c.applied AS "Dicatat (Rp)",c.receipt_id AS "ID kuitansi",c.reason AS "Hasil"
+FROM finance.gateway_notice n LEFT JOIN finance.gateway_capture c ON (c.unit_id,c.notice_id)=(n.unit_id,n.id)
+WHERE n.unit_id=tenancy.current_unit() ORDER BY n.id`,
+		}, {
+			Name: "pengembalian-daring", Title: "Pengembalian dana daring", Tables: []string{"finance.collection_refund", "finance.collection_decision"},
+			SQL: `SELECT q.id AS "ID",q.capture_id AS "ID dana masuk",q.amount AS "Jumlah (Rp)",q.reason AS "Alasan",q.maker_staff AS "ID pengaju",q.created_at AS "Diajukan",d.checker_staff AS "ID pemutus",d.created_at AS "Diputuskan",d.approved AS "Disetujui",d.reason AS "Alasan keputusan"
+FROM finance.collection_refund q LEFT JOIN finance.collection_decision d USING(unit_id,id)
+WHERE q.unit_id=tenancy.current_unit() ORDER BY q.id`,
+		}, {
+			Name: "hasil-pengembalian", Title: "Hasil pengembalian dana", Tables: []string{"finance.gateway_refund"},
+			SQL: `SELECT id AS "ID pengajuan",refund_id AS "ID pengembalian",confirmed_on AS "Tanggal",completed AS "Berhasil",journal_id AS "ID jurnal"
+FROM finance.gateway_refund WHERE unit_id=tenancy.current_unit() ORDER BY id`,
+		}, {
+			Name: "pencairan-daring", Title: "Dana dari penyedia pembayaran", Tables: []string{"finance.gateway_batch", "finance.gateway_settlement"},
+			SQL: `SELECT b.id AS "ID",b.batch_id AS "ID pencairan",b.reported_on AS "Tanggal",b.bank_account_id AS "ID rekening",b.gross AS "Bruto (Rp)",b.cost AS "Biaya (Rp)",b.withheld AS "Pengembalian (Rp)",b.net AS "Masuk (Rp)",s.line_id AS "ID mutasi",s.journal_id AS "ID jurnal"
+FROM finance.gateway_batch b LEFT JOIN finance.gateway_settlement s USING (unit_id,id)
+WHERE b.unit_id=tenancy.current_unit() ORDER BY b.id`,
+		}, {
+			Name: "rincian-pencairan", Title: "Rincian pencairan dana", Tables: []string{"finance.gateway_batch_item"},
+			SQL: `SELECT batch_id AS "ID pencairan",capture_id AS "ID pembayaran",request_id AS "ID pengembalian"
+FROM finance.gateway_batch_item WHERE unit_id=tenancy.current_unit() ORDER BY batch_id,id`,
+		}, {
+			Name: "selisih-daring", Title: "Selisih pembayaran daring", Tables: []string{"finance.gateway_exception"},
+			SQL: `SELECT id AS "ID",provider_id AS "ID penyedia",reported_on AS "Tanggal",issue AS "Masalah"
+FROM finance.gateway_exception WHERE unit_id=tenancy.current_unit() ORDER BY id`,
+		}}
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -57,6 +58,7 @@ type feeTx struct {
 	c       a.FeeCommand
 	today   value.Date
 	targets []value.ID
+	hidden  blindFees
 }
 
 func (r *FeeRepository) ExecuteFee(ctx context.Context, c a.FeeCommand) (json.RawMessage, error) {
@@ -73,7 +75,8 @@ func (r *FeeRepository) ExecuteFee(ctx context.Context, c a.FeeCommand) (json.Ra
 	f := feeTx{FeeRepository: r, c: c, today: value.Today(r.clock)}
 	var result json.RawMessage
 	transaction := r.write
-	if c.Read {
+	// Showing a principal the expected amount records their exclusion from a recount.
+	if c.Read && (!s.Write || c.Operation != "listFeeHandovers") {
 		transaction = r.read
 	}
 	i := strings.LastIndexByte(c.Permission, '.')
@@ -104,16 +107,24 @@ func validFeeScope(c a.FeeCommand, s tenancy.Scope) bool {
 }
 func (f *feeTx) prepare(ctx context.Context, s tenancy.Scope) error {
 	c, tx := f.c, f.tx
-	if !guardianRequest(c) && (strings.Contains(c.Operation, "Statement") || strings.HasPrefix(c.Operation, "recordFee") || strings.Contains(c.Operation, "Correction") || strings.Contains(c.Operation, "Receipt") || strings.Contains(c.Operation, "Payment")) {
-		if e := f.visible(ctx); e != nil {
-			return e
-		}
+	if guardianRequest(c) {
+		return nil
 	}
-	// Serialise plan overlap, relief decisions and invoice issuance per unit, including absent rows.
-	if !c.Read {
-		if _, e := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "finance.fees/"+s.Unit.String()); e != nil {
-			return feeStorageError("prepare", e)
-		}
+	// A read must see the same cash trail as the records it filters. Writers also serialize absent rows (e.g. competing plans).
+	lock := "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))"
+	if c.Read {
+		lock = "SELECT pg_advisory_xact_lock_shared(hashtextextended($1, 0))"
+	}
+	if _, e := tx.Exec(ctx, lock, "finance.fees/"+s.Unit.String()); e != nil {
+		return feeStorageError("prepare", e)
+	}
+	switch c.Operation {
+	case "listFeeInvoices", "getFeeInvoice", "listFeeReceipts", "getFeeReceipt", "listFeePayments",
+		"recordFeePayment", "recordFeePaymentSession", "recordFeeContribution", "recordFeeDeposit",
+		"listFeeCorrections", "decideFeeCorrection", "proposeFeeCorrection", "getFeeAging", "getFeeMonthlySummary",
+		"importFeeStatement", "confirmFeeStatementLine", "listFeeStatementLines", "listGatewayPayments",
+		"listCollectionRefunds", "createCollectionRefund", "decideCollectionRefund", "listGatewaySettlements", "listGatewayReconciliations", "retryGatewayReconciliation":
+		return f.visible(ctx)
 	}
 	return nil
 }
@@ -130,6 +141,9 @@ func (f *feeTx) run(ctx context.Context, target string, result *json.RawMessage)
 		if e == nil {
 			if !bytes.Equal(digest[:], old) {
 				return a.FeeError("idempotency-conflict")
+			}
+			if slices.Contains(f.hidden.corrections, c.Target) {
+				return a.FeeCountPending
 			}
 			if c.Replayed != nil {
 				*c.Replayed = true
@@ -170,8 +184,8 @@ func (f *feeTx) apply(ctx context.Context, target string, result *json.RawMessag
 }
 func (f *feeTx) dispatch(ctx context.Context) (any, error) {
 	switch f.c.Operation {
-	case "listGatewayPayments":
-		return f.gatewayPayments(ctx, f.c.Input.(a.GatewayQuery))
+	case "listCollectionRefunds", "createCollectionRefund", "decideCollectionRefund", "listGatewayPayments", "listGatewaySettlements", "listGatewayReconciliations", "retryGatewayReconciliation":
+		return f.gateway(ctx)
 	case "importFeeStatement":
 		return f.importStatement(ctx, f.c.Input.(a.FeeStatementImport))
 	case "listFeeStatementLines":
@@ -242,4 +256,24 @@ func feeStorageError(operation string, err error) error {
 		return nil
 	}
 	return fmt.Errorf("fees %s: %w", operation, err)
+}
+
+func (f *feeTx) gateway(ctx context.Context) (any, error) {
+	switch f.c.Operation {
+	case "listGatewayReconciliations":
+		return f.gatewayChecks(ctx, f.c.Input.(a.GatewayReconciliationQuery))
+	case "listGatewaySettlements":
+		return f.settlements(ctx, f.c.Input.(a.GatewayHistoryQuery))
+	case "retryGatewayReconciliation":
+		return f.retryReport(ctx, f.c.Input.(a.GatewayReportRequest))
+	case "listCollectionRefunds":
+		return f.refunds(ctx, f.c.Input.(a.CollectionRefundQuery))
+	case "createCollectionRefund":
+		return f.requestRefund(ctx, f.c.Input.(a.CollectionRefundCreate))
+	case "decideCollectionRefund":
+		return f.decideRefund(ctx, f.c.Input.(a.FeeDecision))
+	case "listGatewayPayments":
+		return f.gatewayPayments(ctx, f.c.Input.(a.GatewayQuery))
+	}
+	return nil, a.FeeInvalid
 }

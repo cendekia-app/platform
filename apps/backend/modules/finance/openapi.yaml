@@ -530,6 +530,125 @@ components:
         - expiresAt
         - status
       type: object
+    CollectionRefund:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        available:
+          format: int64
+          maximum: 100000000
+          minimum: 0
+          type: integer
+        canDecide:
+          type: boolean
+        captureId:
+          format: uuid
+          maxLength: 36
+          type: string
+        channel:
+          enum:
+            - va
+            - qris
+          maxLength: 4
+          type: string
+        disputed:
+          type: boolean
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        paymentId:
+          format: uuid
+          maxLength: 36
+          type: string
+        reason:
+          enum:
+            - excess
+            - duplicate
+            - unallocated
+          maxLength: 11
+          type: string
+        requestedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        requestedBy:
+          format: uuid
+          maxLength: 36
+          type: string
+        requestedByName:
+          maxLength: 200
+          type: string
+        status:
+          enum:
+            - pending
+            - approved
+            - rejected
+            - completed
+            - failed
+          maxLength: 9
+          type: string
+        version:
+          format: int32
+          minimum: 1
+          type: integer
+      required:
+        - id
+        - paymentId
+        - requestedBy
+        - requestedAt
+        - channel
+        - status
+        - version
+        - available
+        - canDecide
+        - disputed
+        - captureId
+        - amount
+        - reason
+      type: object
+    CollectionRefundCreate:
+      additionalProperties: false
+      properties:
+        amount:
+          format: int64
+          maximum: 100000000
+          minimum: 1
+          type: integer
+        captureId:
+          format: uuid
+          maxLength: 36
+          type: string
+        reason:
+          enum:
+            - excess
+            - duplicate
+            - unallocated
+          maxLength: 11
+          type: string
+      required:
+        - captureId
+        - amount
+        - reason
+      type: object
+    CollectionRefundPage:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/CollectionRefund"
+          maxItems: 100
+          type: array
+        nextCursor:
+          maxLength: 36
+          type: string
+      required:
+        - items
+      type: object
     CollectionRequest:
       additionalProperties: false
       properties:
@@ -2750,6 +2869,9 @@ components:
     FeeCorrectionPage:
       additionalProperties: false
       properties:
+        countPending:
+          description: Some records are hidden until another desk’s cash has been counted.
+          type: boolean
         items:
           items:
             $ref: "#/components/schemas/FeeCorrection"
@@ -2951,6 +3073,9 @@ components:
         closedAt:
           format: date-time
           type: string
+        countExcluded:
+          description: This staff member has already seen the expected amount.
+          type: boolean
         countedAmount:
           format: int64
           maximum: 1000000000000
@@ -3251,6 +3376,9 @@ components:
     FeeInvoicePage:
       additionalProperties: false
       properties:
+        countPending:
+          description: Some records are hidden until another desk’s cash has been counted.
+          type: boolean
         items:
           items:
             $ref: "#/components/schemas/FeeInvoice"
@@ -3824,6 +3952,9 @@ components:
     FeePaymentPage:
       additionalProperties: false
       properties:
+        countPending:
+          description: Some records are hidden until another desk’s cash has been counted.
+          type: boolean
         items:
           items:
             $ref: "#/components/schemas/FeePayment"
@@ -4291,6 +4422,9 @@ components:
     FeeReceiptPage:
       additionalProperties: false
       properties:
+        countPending:
+          description: Some records are hidden until another desk’s cash has been counted.
+          type: boolean
         items:
           items:
             $ref: "#/components/schemas/FeeReceipt"
@@ -4660,6 +4794,7 @@ components:
             - pending
             - claimed
             - conflict
+            - gateway
           maxLength: 8
           type: string
         suggested:
@@ -4765,6 +4900,44 @@ components:
       required:
         - reason
       type: object
+    GatewayIssue:
+      additionalProperties: false
+      properties:
+        kind:
+          enum:
+            - journal
+            - receipt
+            - payment
+            - unbatched
+            - withholding
+            - unconfirmed
+            - bank
+            - statement
+            - disputed
+            - conflict
+            - refund
+            - fee
+            - net
+          maxLength: 12
+          type: string
+        observed:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        reference:
+          format: uuid
+          maxLength: 36
+          type: string
+        wanted:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+      required:
+        - kind
+        - reference
+      type: object
     GatewayPage:
       additionalProperties: false
       properties:
@@ -4788,6 +4961,11 @@ components:
           minimum: 1
           type: integer
         applied:
+          format: int64
+          maximum: 100000000
+          minimum: 0
+          type: integer
+        available:
           format: int64
           maximum: 100000000
           minimum: 0
@@ -4835,9 +5013,222 @@ components:
         - receivedAt
         - amount
         - applied
+        - available
         - held
         - reason
         - disputed
+      type: object
+    GatewayReconciliation:
+      additionalProperties: false
+      properties:
+        applied:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        bank:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        captured:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        checkedAt:
+          format: date-time
+          maxLength: 40
+          type: string
+        cost:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        gross:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        issueCount:
+          format: int32
+          minimum: 0
+          type: integer
+        issues:
+          items:
+            $ref: "#/components/schemas/GatewayIssue"
+          maxItems: 100
+          type: array
+        refunded:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        source:
+          enum:
+            - nightly
+            - retry
+          maxLength: 7
+          type: string
+        status:
+          enum:
+            - matched
+            - review
+            - incomplete
+          maxLength: 10
+          type: string
+        throughOn:
+          format: date
+          maxLength: 10
+          type: string
+        withheld:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+      required:
+        - id
+        - throughOn
+        - checkedAt
+        - source
+        - status
+        - captured
+        - applied
+        - refunded
+        - gross
+        - cost
+        - withheld
+        - bank
+        - issueCount
+        - issues
+      type: object
+    GatewayReconciliationPage:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/GatewayReconciliation"
+          maxItems: 100
+          type: array
+        nextCursor:
+          maxLength: 36
+          type: string
+      required:
+        - items
+      type: object
+    GatewayReportRequest:
+      additionalProperties: false
+      properties:
+        day:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - day
+      type: object
+    GatewayReportResult:
+      additionalProperties: false
+      properties:
+        day:
+          format: date
+          maxLength: 10
+          type: string
+        exceptions:
+          format: int32
+          minimum: 0
+          type: integer
+        refunds:
+          format: int32
+          minimum: 0
+          type: integer
+        settlements:
+          format: int32
+          minimum: 0
+          type: integer
+      required:
+        - day
+        - settlements
+        - refunds
+        - exceptions
+      type: object
+    GatewaySettlement:
+      additionalProperties: false
+      properties:
+        cost:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        date:
+          format: date
+          maxLength: 10
+          type: string
+        gross:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        lineId:
+          format: uuid
+          maxLength: 36
+          type: string
+        net:
+          format: int64
+          maximum: 9007199254740991
+          minimum: -9007199254740991
+          type: integer
+        providerId:
+          format: uuid
+          maxLength: 36
+          type: string
+        status:
+          enum:
+            - matched
+            - waiting
+            - bank
+            - conflict
+            - payment
+            - refund
+            - fee
+            - net
+          maxLength: 8
+          type: string
+        withheld:
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+      required:
+        - providerId
+        - id
+        - date
+        - gross
+        - cost
+        - withheld
+        - net
+        - status
+      type: object
+    GatewaySettlementPage:
+      additionalProperties: false
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/GatewaySettlement"
+          maxItems: 100
+          type: array
+        nextCursor:
+          maxLength: 36
+          type: string
+      required:
+        - items
       type: object
     GuardianFeeInvoice:
       additionalProperties: false
@@ -7626,6 +8017,338 @@ paths:
         - finance
       x-permission: finance.collection_instruction.read
       x-scope: child
+  /collection-refunds:
+    get:
+      description: Read original payments, reservations and verified outcomes at this school.
+      operationId: listCollectionRefunds
+      parameters:
+        - explode: false
+          in: query
+          name: cursor
+          schema:
+            maxLength: 36
+            pattern: ^[A-Fa-f0-9-]+$
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int32
+            maximum: 100
+            minimum: 1
+            type: integer
+        - explode: false
+          in: query
+          name: pending
+          schema:
+            type: boolean
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionRefundPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Periksa pengembalian dana
+      tags:
+        - finance
+      x-permission: finance.collection_refund.read
+      x-scope: unit
+    post:
+      description: "Reserve available excess for a return through the original channel. Problems: refund-unavailable, idempotency-conflict."
+      operationId: createCollectionRefund
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CollectionRefundCreate"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionRefund"
+          description: Created
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ajukan pengembalian dana
+      tags:
+        - finance
+      x-permission: finance.collection_refund.create
+      x-scope: unit
+  /collection-refunds/{collectionRefundId}/decide:
+    post:
+      description: "Approve or reject the version shown. Approval never sends funds. Problems: refund-maker, idempotency-conflict."
+      operationId: decideCollectionRefund
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: Quoted record version. Missing values return 428.
+          in: header
+          name: If-Match
+          schema:
+            description: Quoted record version. Missing values return 428.
+            maxLength: 12
+            minLength: 3
+            pattern: ^"[1-9][0-9]{0,9}"$
+            type: string
+        - in: path
+          name: collectionRefundId
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeeDecision"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CollectionRefund"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "412":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/VersionConflict"
+          description: Precondition Failed
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Putuskan pengembalian dana
+      tags:
+        - finance
+      x-permission: finance.collection_refund.decide
+      x-scope: unit
   /console/ledger/reconciliation-runs:
     get:
       description: "Lists nightly ledger reconciliation runs across all units newest first, optionally filtered by unit and status. Problems: invalid-cursor."
@@ -13610,6 +14333,311 @@ paths:
       tags:
         - finance
       x-permission: finance.gateway_payment.read
+      x-scope: unit
+  /gateway-reconciliations:
+    get:
+      description: Read dated comparisons of merchant evidence, school receipts, journal entries and statement credits.
+      operationId: listGatewayReconciliations
+      parameters:
+        - explode: false
+          in: query
+          name: cursor
+          schema:
+            maxLength: 36
+            pattern: ^[A-Fa-f0-9-]+$
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int32
+            maximum: 100
+            minimum: 1
+            type: integer
+        - explode: false
+          in: query
+          name: history
+          schema:
+            type: boolean
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewayReconciliationPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Periksa selisih pembayaran daring
+      tags:
+        - finance
+      x-permission: finance.gateway_reconciliation.read
+      x-scope: unit
+  /gateway-reconciliations/retry:
+    post:
+      description: "Read a verified merchant report and compare with school records. Problems: gateway-unavailable, idempotency-conflict."
+      operationId: retryGatewayReconciliation
+      parameters:
+        - description: Reuse this key only for retries of the same submission.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: Reuse this key only for retries of the same submission.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GatewayReportRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewayReportResult"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Periksa ulang laporan penyedia pembayaran
+      tags:
+        - finance
+      x-permission: finance.gateway_reconciliation.retry
+      x-scope: unit
+  /gateway-settlements:
+    get:
+      description: List gross amounts, costs, withheld returns and matching bank credits.
+      operationId: listGatewaySettlements
+      parameters:
+        - explode: false
+          in: query
+          name: cursor
+          schema:
+            maxLength: 36
+            pattern: ^[A-Fa-f0-9-]+$
+            type: string
+        - explode: false
+          in: query
+          name: limit
+          schema:
+            default: 50
+            format: int32
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewaySettlementPage"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Periksa dana masuk dari penyedia pembayaran
+      tags:
+        - finance
+      x-permission: finance.gateway_settlement.read
       x-scope: unit
   /gateway-webhooks/{collectionBindingId}:
     post:

@@ -275,7 +275,7 @@ func newHTTP(in accountInputs) *http.Savings {
 		if in.Flags != nil {
 			h.Collections = &application.Collections{Store: fees, Gateway: in.Gateway, Flags: in.Flags, Entitlement: in.Entitlement, Audit: in.Audit, Clock: in.Clock}
 		}
-		h.Fees = &application.FeeAccess{Store: fees, Access: in.Access, Entitlement: in.Entitlement, Flags: in.Flags}
+		h.Fees = &application.FeeAccess{Gateway: in.Gateway, Store: fees, Access: in.Access, Entitlement: in.Entitlement, Flags: in.Flags}
 	}
 	h.Reports = application.Reports{Org: in.Org, Origin: config.SchoolOrigin(in.Config), Setting: in.Setting, Store: in.Repo, Placements: in.Placements, Roster: in.Roster, People: in.People, Access: in.Access, Roles: in.Access, Audit: in.Audit, Entitlement: in.Entitlement, Clock: in.Clock}
 	if in.Audit != nil {

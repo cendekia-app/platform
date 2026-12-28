@@ -53,13 +53,8 @@ func (s *school) StudentsByIDs(_ context.Context, ids []value.ID) ([]people.Stud
 	return out, nil
 }
 
-// NextNumber runs after the directory locked the accounts, inside the deposit's transaction.
-func (s *school) NextNumber(ctx context.Context, tx pgx.Tx, _ string, _ value.Date) (string, error) {
-	var n int
-	if err := tx.QueryRow(ctx, "SELECT count(*) FROM ledger_journal").Scan(&n); err != nil {
-		return "", fmt.Errorf("count journals: %w", err)
-	}
-	return fmt.Sprintf("R-%d", n), nil
+func (s *school) NextNumbers(ctx context.Context, tx pgx.Tx, _ string, _ value.Date, count int) ([]string, error) {
+	return testReceiptNumbers(ctx, tx, count, 0)
 }
 
 // seed opens one savings account per student through the repository and returns the school and the accounts.

@@ -5,7 +5,7 @@ export async function capture(page: Page, width: number, state: string) {
   const before = page.viewportSize();
   if (!dir || !before) return;
   const steps = [false, true].flatMap((dark) =>
-    (width === 360 ? [360] : [1440, 1024, 768, 390, 320]).map((size) => ({ size, dark })),
+    (width === 360 ? [360] : [1440, 1280, 1024, 768, 390, 320]).map((size) => ({ size, dark })),
   );
   await steps.reduce(async (prior, { size, dark }) => {
     await prior;

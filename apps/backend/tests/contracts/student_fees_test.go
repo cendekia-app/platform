@@ -52,3 +52,13 @@ func feeStubs() []savingsStub {
 		{"getGuardianFeeReceipt", "GET", "finance/guardian-fee-receipts/0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69", "unit", "finance.guardian_fee_receipt.read", ``},
 	}, feeStatementStubs()...)
 }
+
+func TestGatewaySettlementContracts(t *testing.T) {
+	checkSavingsStubs(t, []savingsStub{
+		{"listCollectionRefunds", "GET", "finance/collection-refunds", "unit", "finance.collection_refund.read", ""},
+		{"createCollectionRefund", "POST", "finance/collection-refunds", "unit", "finance.collection_refund.create", `{"captureId":"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69","amount":20000,"reason":"excess"}`},
+		{"decideCollectionRefund", "POST", "finance/collection-refunds/0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69/decide", "unit", "finance.collection_refund.decide", `{"decision":"approve","decisionReason":"evidence_confirmed"}`},
+		{"listGatewaySettlements", "GET", "finance/gateway-settlements", "unit", "finance.gateway_settlement.read", ""},
+		{"retryGatewayReconciliation", "POST", "finance/gateway-reconciliations/retry", "unit", "finance.gateway_reconciliation.retry", `{"day":"2026-12-10"}`},
+	})
+}

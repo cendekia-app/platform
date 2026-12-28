@@ -2,6 +2,7 @@ import { expect, test, type Browser } from "@playwright/test";
 
 import { openMail, recordConsent } from "./family";
 import { bill, capture, headers } from "./fee-fixture";
+import { settlement } from "./settlement";
 import { asRole, school } from "./stack";
 
 async function family(
@@ -143,6 +144,16 @@ for (const width of [360, 1280]) {
     const download = treasurer.waitForEvent("download");
     await main.getByRole("button", { name: "Unduh kuitansi" }).first().click();
     expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
+    await settlement({
+      treasurer,
+      principal,
+      guardian,
+      width,
+      unit,
+      order: order.id,
+      amount,
+      first: received.headers()["x-live-payment"]!,
+    });
     await revoke();
     const former = await guardian.request.get(
       `/api/v1/finance/collection-instructions/${order.id}`,

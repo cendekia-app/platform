@@ -14,10 +14,8 @@ func allowsFeeAccount(src Source, k Kind) bool {
 		return slices.Contains([]Kind{KindFeeReceivable, KindOpeningBalance}, k)
 	case SourceInvoiceReduction:
 		return slices.Contains([]Kind{KindFeeReceivable, KindFeeIncome, KindOpeningBalance}, k)
-	case SourceGatewayCapture:
-		return k == KindFeeClearing || k == KindGatewaySuspense
-	case SourceGatewayApplication:
-		return k == KindGatewaySuspense || k == KindFeeReceivable
+	case SourceGatewayCapture, SourceGatewayApplication, SourceGatewayRefund, SourceGatewaySettlement:
+		return slices.Contains(gatewayAccounts[src], k)
 	case SourceFeePayment:
 		return slices.Contains([]Kind{KindFeeReceivable, KindFeeCash, KindFeeBank}, k)
 	case SourceFeeReallocation:
@@ -44,7 +42,7 @@ func nonFeeAccount(k Kind) bool {
 	switch k {
 	case KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient:
 		return true
-	case KindFeeClearing, KindGatewaySuspense, KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindContributionIncome, KindContributionCash, KindContributionBank, KindOpeningBalance, KindFeeUnallocated, KindPocketMoney,
+	case KindGatewayExpense, KindRefundPayable, KindFeeClearing, KindGatewaySuspense, KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindContributionIncome, KindContributionCash, KindContributionBank, KindOpeningBalance, KindFeeUnallocated, KindPocketMoney,
 		KindCoopEntry, KindCoopRegular, KindCoopVoluntary, KindCoopFund, KindCoopStock, KindCoopResult:
 		return false
 	}
@@ -64,8 +62,15 @@ func allowedAccounts(src Source, states map[AccountID]accountState) bool {
 func oneStream(states map[AccountID]accountState) bool {
 	var fees, contributions bool
 	for _, account := range states {
-		fees = fees || slices.Contains([]Kind{KindFeeClearing, KindGatewaySuspense, KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindFeeUnallocated}, account.Kind)
+		fees = fees || slices.Contains([]Kind{KindGatewayExpense, KindRefundPayable, KindFeeClearing, KindGatewaySuspense, KindFeeReceivable, KindFeeIncome, KindFeeCash, KindFeeBank, KindFeeUnallocated}, account.Kind)
 		contributions = contributions || slices.Contains([]Kind{KindContributionIncome, KindContributionCash, KindContributionBank}, account.Kind)
 	}
 	return !fees || !contributions
+}
+
+var gatewayAccounts = map[Source][]Kind{
+	SourceGatewayCapture:     {KindFeeClearing, KindGatewaySuspense},
+	SourceGatewayApplication: {KindGatewaySuspense, KindFeeReceivable},
+	SourceGatewayRefund:      {KindGatewaySuspense, KindRefundPayable},
+	SourceGatewaySettlement:  {KindFeeClearing, KindFeeBank, KindGatewayExpense, KindRefundPayable},
 }

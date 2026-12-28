@@ -75,3 +75,24 @@ func TestGatewayAccounts(t *testing.T) {
 		t.Fatal("invalid online account side")
 	}
 }
+
+func TestSettlementBook(t *testing.T) {
+	for _, k := range []Kind{KindGatewayExpense, KindRefundPayable} {
+		if !(AccountSpec{Kind: k, Holder: HolderUnit}).Valid() || k.AllowsNegative() || (k.NormalSide() == Debit) != (k == KindGatewayExpense) {
+			t.Fatal(k)
+		}
+		for _, s := range []Source{SourceFeeDeposit, SourceFeeInvoice, SourceTellerDeposit, SourceFeePayment, SourceGatewayCapture, SourceGatewayApplication, SourcePocketSale, SourceCoopExpense} {
+			if allowsFeeAccount(s, k) {
+				t.Fatal("unexpected source", s, k)
+			}
+		}
+	}
+	for _, k := range []Kind{KindGatewayExpense, KindRefundPayable, KindFeeBank, KindFeeClearing, KindGatewaySuspense, KindFeeCash, KindStudentSavings, KindFeeReceivable, KindContributionBank, KindBank, KindCoopStock} {
+		if allowsFeeAccount(SourceGatewaySettlement, k) != (k == KindFeeBank || k == KindFeeClearing || k == KindGatewayExpense || k == KindRefundPayable) {
+			t.Fatal("settlement", k)
+		}
+		if allowsFeeAccount(SourceGatewayRefund, k) != (k == KindGatewaySuspense || k == KindRefundPayable) {
+			t.Fatal("refund", k)
+		}
+	}
+}

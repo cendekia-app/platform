@@ -50,6 +50,18 @@ type CashTransfer struct {
 	CreatedAt     pgtype.Timestamptz
 }
 
+type CollectionDecision struct {
+	ID             uuid.UUID
+	UnitID         uuid.UUID
+	CreatedAt      pgtype.Timestamptz
+	MakerStaff     uuid.UUID
+	MakerSubject   uuid.UUID
+	CheckerStaff   uuid.UUID
+	CheckerSubject uuid.UUID
+	Approved       bool
+	Reason         string
+}
+
 type CollectionInstruction struct {
 	ID            uuid.UUID
 	UnitID        uuid.UUID
@@ -59,6 +71,17 @@ type CollectionInstruction struct {
 	Merchant      string
 	Amount        int64
 	ExpiresAt     pgtype.Timestamptz
+}
+
+type CollectionRefund struct {
+	ID           uuid.UUID
+	UnitID       uuid.UUID
+	CreatedAt    pgtype.Timestamptz
+	CaptureID    uuid.UUID
+	Amount       int64
+	Reason       string
+	MakerStaff   uuid.UUID
+	MakerSubject uuid.UUID
 }
 
 type CollectionRequest struct {
@@ -393,6 +416,8 @@ type FeeHandover struct {
 	ClosedBy         pgtype.UUID
 	ClosedAt         pgtype.Timestamptz
 	JournalID        pgtype.UUID
+	ThroughPostingID pgtype.UUID
+	ReviewedBy       []uuid.UUID
 }
 
 type FeeHandoverCount struct {
@@ -651,6 +676,31 @@ type FeeStatementLine struct {
 	ImporterSubject uuid.UUID
 }
 
+type GatewayBatch struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	CreatedAt     pgtype.Timestamptz
+	BindingID     uuid.UUID
+	BatchID       uuid.UUID
+	BankAccountID uuid.UUID
+	CreditDigest  []byte
+	ReportedOn    pgtype.Date
+	Gross         int64
+	Cost          int64
+	Withheld      int64
+	Net           int64
+	Details       []byte
+}
+
+type GatewayBatchItem struct {
+	ID        uuid.UUID
+	UnitID    uuid.UUID
+	CreatedAt pgtype.Timestamptz
+	BatchID   uuid.UUID
+	CaptureID pgtype.UUID
+	RequestID pgtype.UUID
+}
+
 type GatewayCapture struct {
 	ID            uuid.UUID
 	UnitID        uuid.UUID
@@ -666,6 +716,17 @@ type GatewayCapture struct {
 	Reason        string
 }
 
+type GatewayException struct {
+	ID          uuid.UUID
+	UnitID      uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+	BindingID   uuid.UUID
+	ProviderID  uuid.UUID
+	ReportedOn  pgtype.Date
+	Issue       string
+	Fingerprint []byte
+}
+
 type GatewayNotice struct {
 	ID            uuid.UUID
 	UnitID        uuid.UUID
@@ -678,6 +739,35 @@ type GatewayNotice struct {
 	ReceivedAt    pgtype.Timestamptz
 	Fingerprint   []byte
 	Disputed      bool
+}
+
+type GatewayReconciliation struct {
+	ID              uuid.UUID
+	UnitID          uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+	ThroughOn       pgtype.Date
+	VerifiedBinding pgtype.UUID
+	Proof           []byte
+}
+
+type GatewayRefund struct {
+	ID          uuid.UUID
+	UnitID      uuid.UUID
+	CreatedAt   pgtype.Timestamptz
+	Approved    bool
+	BindingID   uuid.UUID
+	RefundID    uuid.UUID
+	ConfirmedOn pgtype.Date
+	Completed   bool
+	JournalID   pgtype.UUID
+}
+
+type GatewaySettlement struct {
+	ID        uuid.UUID
+	UnitID    uuid.UUID
+	CreatedAt pgtype.Timestamptz
+	LineID    uuid.UUID
+	JournalID uuid.UUID
 }
 
 type Handover struct {

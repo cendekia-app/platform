@@ -50,7 +50,7 @@ func TestFeeAuthority(t *testing.T) {
 
 	cfg := testConfig(d.AppURL)
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
-	clock := value.FixedClock{T: time.Date(2027, 1, 4, 3, 0, 0, 0, time.UTC)}
+	clock := value.FixedClock{T: time.Date(2027, 6, 30, 3, 0, 0, 0, time.UTC)}
 	var h http.Handler
 	var rules org.FeeAuthorityReader
 	auth := server.Middleware(func(next http.Handler) http.Handler {
@@ -60,7 +60,7 @@ func TestFeeAuthority(t *testing.T) {
 	})
 	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, app.Handler(&h), fx.Populate(&rules),
 		fx.Supply(fx.Annotated{Group: "api_middleware", Target: auth}),
-		fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
+		fx.Replace(fx.Annotate(&clock, fx.As(new(value.Clock)))))
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -171,6 +171,11 @@ func TestFeeAuthority(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "permission denied") {
 		t.Errorf("school changed its own rule: %v", err)
 	}
+	clock.T = time.Date(2027, 7, 1, 3, 0, 0, 0, time.UTC)
+	if replay := send(maker, "", "first", "", decree, 201, ""); replay.ID != p.ID {
+		t.Fatal("proposal retry changed after its valid-through day")
+	}
+	send(maker, "", "expired", "", decree, 422, "validThrough")
 	var trail int
 	if err := d.Owner.QueryRow(ctx, "SELECT count(*) FROM audit.entry WHERE unit_id=$1 AND action LIKE 'org.fee_authority.%'", unit).Scan(&trail); err != nil || trail != 5 {
 		t.Errorf("audit entries: %d, %v", trail, err)

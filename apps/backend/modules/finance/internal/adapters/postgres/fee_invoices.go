@@ -28,7 +28,7 @@ func (f *feeTx) visible(ctx context.Context) error {
 	if !allowed {
 		return a.FeeForbidden
 	}
-	return nil
+	return f.hideUncounted(ctx)
 }
 
 const invoiceSelect = `SELECT i.id,i.student_id,i.school_year_id,i.plan_id,i.opening_batch_id,i.legacy_reference,i.fee_code,i.title,i.kind,i.occurrence,i.eligible_on::text,i.issued_on::text,i.posted_on::text,i.due_on::text,i.early_issued,i.gross_amount,i.relief_amount,b.credit_amount,b.paid_amount,b.balance,b.version
@@ -65,9 +65,6 @@ func scanInvoice(row pgx.Row, asOf value.Date) (a.FeeInvoice, error) {
 	return i, nil
 }
 func (f *feeTx) invoices(ctx context.Context) (any, error) {
-	if e := f.visible(ctx); e != nil {
-		return nil, e
-	}
 	q, _ := f.c.Input.(a.FeeInvoiceQuery)
 	on := f.today
 	query := invoiceSelect
@@ -90,12 +87,12 @@ func (f *feeTx) invoices(ctx context.Context) (any, error) {
 	if e != nil {
 		return nil, e
 	}
-	rows, e := f.tx.Query(ctx, query+` WHERE ($9::date IS NULL OR i.posted_on<=$9) AND ($1::uuid IS NULL OR i.id=$1) AND ($2::uuid IS NULL OR i.student_id=$2) AND ($3::uuid IS NULL OR i.school_year_id=$3) AND ($4::uuid IS NULL OR i.run_id=$4) AND ($5::text='' OR i.kind=$5) AND ($6::text='' OR CASE WHEN b.balance=0 AND b.paid_amount=0 THEN 'waived' WHEN b.balance=0 THEN 'paid' WHEN b.paid_amount>0 THEN 'partial' ELSE 'open' END=$6) AND ($7::uuid IS NULL OR i.id<$7) AND ($10::text='' OR b.balance>0 AND ($10='any' OR i.due_on<$11)) ORDER BY i.id DESC LIMIT $8`, optionalFeeID(f.c.Target), optionalFeeID(q.StudentID), optionalFeeID(q.SchoolYearID), optionalFeeID(q.BillRunID), q.Kind, q.Status, optionalFeeID(before), q.Limit+1, at, q.Owing, on)
+	rows, e := f.tx.Query(ctx, query+` WHERE i.id<>ALL(coalesce($12::uuid[],'{}')) AND ($9::date IS NULL OR i.posted_on<=$9) AND ($1::uuid IS NULL OR i.id=$1) AND ($2::uuid IS NULL OR i.student_id=$2) AND ($3::uuid IS NULL OR i.school_year_id=$3) AND ($4::uuid IS NULL OR i.run_id=$4) AND ($5::text='' OR i.kind=$5) AND ($6::text='' OR CASE WHEN b.balance=0 AND b.paid_amount=0 THEN 'waived' WHEN b.balance=0 THEN 'paid' WHEN b.paid_amount>0 THEN 'partial' ELSE 'open' END=$6) AND ($7::uuid IS NULL OR i.id<$7) AND ($10::text='' OR b.balance>0 AND ($10='any' OR i.due_on<$11)) ORDER BY i.id DESC LIMIT $8`, optionalFeeID(f.c.Target), optionalFeeID(q.StudentID), optionalFeeID(q.SchoolYearID), optionalFeeID(q.BillRunID), q.Kind, q.Status, optionalFeeID(before), q.Limit+1, at, q.Owing, on, f.hidden.invoices)
 	if e != nil {
 		return nil, feeStorageError("invoices", e)
 	}
 	defer rows.Close()
-	page := a.FeeInvoicePage{Items: []a.FeeInvoice{}}
+	page := a.FeeInvoicePage{CountPending: len(f.hidden.invoices) > 0, Items: []a.FeeInvoice{}}
 	for rows.Next() {
 		i, err := scanInvoice(rows, on)
 		if err != nil {

@@ -80,7 +80,12 @@ func (f *feeTx) importCredit(ctx context.Context, bank value.ID, line a.FeeState
 	if tag.RowsAffected() == 0 {
 		return false, nil
 	}
-	return true, f.linkStatement(ctx, bank, digest)
+	if err = f.linkStatement(ctx, bank, digest); err != nil {
+		return false, err
+	}
+	// A mismatch remains visible on the batch. It cannot prevent the school importing other lines.
+	_, err = f.matchBatch(ctx, bank, digest)
+	return true, err
 }
 
 // An independently verified counter entry can precede or follow the import.

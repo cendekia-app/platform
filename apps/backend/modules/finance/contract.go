@@ -8,6 +8,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
+	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -188,6 +189,12 @@ type CollectionMerchant = application.Merchant
 type GatewayOrder = application.GatewayOrder
 type Instrument = application.Instrument
 type ProviderCredit = application.ProviderCredit
+type ProviderReport = application.ProviderReport
+type ProviderBatch = application.ProviderBatch
+type RefundResult = application.RefundResult
+type Remittance = domain.Remittance
+type RemittedPayment = domain.RemittedPayment
+type WithheldRefund = domain.WithheldRefund
 
 // TrialSymbol renders a non-payable code for the local provider.
 func TrialSymbol(id value.ID) ([]byte, error) { return application.TrialSymbol(id) }

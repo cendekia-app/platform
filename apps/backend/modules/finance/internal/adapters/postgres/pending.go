@@ -33,7 +33,7 @@ type Directory interface {
 // Numbering is the transaction-bound subset of setting.Service.
 type Numbering interface {
 	Policy(context.Context, string, value.Date, any) error
-	NextNumber(context.Context, pgx.Tx, string, value.Date) (string, error)
+	NextNumbers(context.Context, pgx.Tx, string, value.Date, int) ([]string, error)
 }
 
 // CardLocker reads the named card under a share lock until posting commits.
@@ -290,6 +290,11 @@ func (x session) lock(ctx context.Context) (value.ID, value.ID, error) {
 }
 
 func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, out *domain.RecordedDeposit) error {
+	// Resolve the two directory labels before taking the school-wide clearing lock.
+	staffName, className, err := s.snapshotNames(ctx, out)
+	if err != nil {
+		return err
+	}
 	cash, clearing, err := x.lock(ctx)
 	if err != nil {
 		return err
@@ -320,23 +325,13 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 	if err != nil {
 		return err
 	}
-	staffName, className, err := s.snapshotNames(ctx, out)
-	if err != nil {
-		return err
-	}
 	scope, _ := tenancy.From(ctx)
 	event := domain.DepositCreatedV1{SchemaVersion: 1, UnitID: &scope.Unit, BatchID: out.ID, Channel: &out.Channel, PostedOn: &out.On, RecordedBy: &out.Staff, ClassGroupID: &out.Class, Total: d.Total(), Count: len(d.Lines)}
+	if err := s.postLines(ctx, x, d, cash, clearing, out); err != nil {
+		return err
+	}
 	batch := &pgx.Batch{}
-	for i, line := range d.Lines {
-		l := domain.RecordedLine{DepositLine: line, ID: value.NewID(), Receipt: value.NewID()}
-		l.Journal, err = x.book.Post(ctx, x.tx, application.PendingJournal(*out, l, cash, clearing))
-		if err != nil {
-			return err
-		}
-		l.Number, err = s.Numbers.NextNumber(ctx, x.tx, "finance.receipt", x.on)
-		if err != nil {
-			return err
-		}
+	for i, l := range out.Lines {
 		a := accounts[l.AccountID]
 		if a.Name == "" {
 			return domain.ErrUnavailable
@@ -346,12 +341,36 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
  receipt_id,receipt_number,balance_after,pending_amount,actor_role,basis,suggestion,student_name,staff_name,class_name)
  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,NULLIF($14::bigint,0),$15,$16,$17)`,
 			l.ID, out.ID, i+1, l.AccountID, a.Student, l.Journal, l.Amount, l.Receipt, l.Number, a.Balance, a.Pending+l.Amount, x.access.Role, suggestion.Basis, suggestion.Amount, a.Name, staffName, className)
-		out.Lines = append(out.Lines, l)
 		event.Lines = append(event.Lines, domain.DepositEventLine{LineID: l.ID, AccountID: l.AccountID, StudentID: a.Student, Amount: l.Amount, ReceiptID: l.Receipt})
 	}
 	batch.Queue("INSERT INTO outbox(id,name,occurred_at,payload) VALUES ($1,$2,$3,$4)", value.NewID(), domain.DepositCreated, s.Repo.clock.Now(), event)
 	if err := x.tx.SendBatch(ctx, batch).Close(); err != nil {
 		return fmt.Errorf("issue receipts: %w", err)
+	}
+	return nil
+}
+
+func (s PendingStore) postLines(ctx context.Context, x session, d domain.Submission, cash, clearing value.ID, out *domain.RecordedDeposit) error {
+	// claim has already returned any replay. Each new line has its own source and journal.
+	out.Lines = make([]domain.RecordedLine, len(d.Lines))
+	journals := make([]ledger.Journal, len(d.Lines))
+	for i, line := range d.Lines {
+		out.Lines[i] = domain.RecordedLine{DepositLine: line, ID: value.NewID(), Receipt: value.NewID()}
+		journals[i] = application.PendingJournal(*out, out.Lines[i], cash, clearing)
+	}
+	posted, err := x.book.PostAll(ctx, x.tx, journals)
+	if err != nil {
+		return err
+	}
+	numbers, err := s.Numbers.NextNumbers(ctx, x.tx, "finance.receipt", x.on, len(out.Lines))
+	if err != nil {
+		return err
+	}
+	if len(numbers) != len(out.Lines) {
+		return domain.ErrUnavailable
+	}
+	for i := range out.Lines {
+		out.Lines[i].Journal, out.Lines[i].Number = posted[i], numbers[i]
 	}
 	return nil
 }

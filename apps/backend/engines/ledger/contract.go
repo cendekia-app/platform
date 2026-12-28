@@ -46,6 +46,8 @@ const (
 	KindFeeUnallocated  Kind = "fee_unallocated"
 	KindFeeClearing     Kind = "fee_clearing"
 	KindGatewaySuspense Kind = "fee_gateway_suspense"
+	KindGatewayExpense  Kind = "fee_gateway_expense"
+	KindRefundPayable   Kind = "fee_refund_payable"
 	KindDepositClearing Kind = "deposit_clearing"
 	// KindStaffReceivable is an asset: a shortage a staff member owes.
 	KindStaffReceivable Kind = "staff_receivable"
@@ -78,7 +80,7 @@ const (
 // Valid reports whether k is one of the defined account kinds.
 func (k Kind) Valid() bool {
 	switch k {
-	case KindFeeClearing, KindGatewaySuspense, KindFeeReceivable, KindFeeIncome, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindContributionIncome, KindOpeningBalance, KindFeeUnallocated, KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient, KindPocketMoney,
+	case KindGatewayExpense, KindRefundPayable, KindFeeClearing, KindGatewaySuspense, KindFeeReceivable, KindFeeIncome, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindContributionIncome, KindOpeningBalance, KindFeeUnallocated, KindStudentSavings, KindCustodyCash, KindBank, KindSuspense, KindDepositClearing, KindStaffReceivable, KindPayableRecipient, KindPocketMoney,
 		KindCoopEntry, KindCoopRegular, KindCoopVoluntary, KindCoopFund, KindCoopStock, KindCoopResult:
 		return true
 	default:
@@ -89,9 +91,9 @@ func (k Kind) Valid() bool {
 // NormalSide returns Debit for asset kinds, Credit for liability kinds, and "" for unknown kinds.
 func (k Kind) NormalSide() Side {
 	switch k {
-	case KindFeeClearing, KindFeeReceivable, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindCustodyCash, KindBank, KindStaffReceivable, KindCoopStock:
+	case KindGatewayExpense, KindFeeClearing, KindFeeReceivable, KindFeeBank, KindFeeCash, KindContributionBank, KindContributionCash, KindCustodyCash, KindBank, KindStaffReceivable, KindCoopStock:
 		return Debit
-	case KindGatewaySuspense, KindFeeIncome, KindOpeningBalance, KindFeeUnallocated, KindContributionIncome, KindStudentSavings, KindSuspense, KindDepositClearing, KindPayableRecipient, KindPocketMoney, KindCoopEntry, KindCoopRegular, KindCoopVoluntary,
+	case KindRefundPayable, KindGatewaySuspense, KindFeeIncome, KindOpeningBalance, KindFeeUnallocated, KindContributionIncome, KindStudentSavings, KindSuspense, KindDepositClearing, KindPayableRecipient, KindPocketMoney, KindCoopEntry, KindCoopRegular, KindCoopVoluntary,
 		KindCoopFund, KindCoopResult:
 		return Credit
 	default:
@@ -146,7 +148,7 @@ func (s AccountSpec) Valid() bool {
 		return s.Holder == HolderBankAccount
 	case KindCoopEntry, KindCoopRegular, KindCoopVoluntary:
 		return s.Holder == HolderMember
-	case KindFeeClearing, KindGatewaySuspense, KindOpeningBalance, KindFeeIncome, KindFeeUnallocated, KindContributionIncome, KindSuspense, KindDepositClearing, KindCoopStock, KindCoopResult:
+	case KindGatewayExpense, KindRefundPayable, KindFeeClearing, KindGatewaySuspense, KindOpeningBalance, KindFeeIncome, KindFeeUnallocated, KindContributionIncome, KindSuspense, KindDepositClearing, KindCoopStock, KindCoopResult:
 		return s.Holder == HolderUnit
 	case KindStaffReceivable:
 		return s.Holder == HolderStaff
@@ -200,6 +202,8 @@ const (
 	SourceFeeRefund          Source = "finance.fee_refund"
 	SourceGatewayCapture     Source = "finance.gateway_capture"
 	SourceGatewayApplication Source = "finance.gateway_application"
+	SourceGatewayRefund      Source = "finance.gateway_refund"
+	SourceGatewaySettlement  Source = "finance.gateway_settlement"
 	SourceFeeHandover        Source = "finance.fee_handover"       // 0019: desk to safe, one stream
 	SourceFeeDeposit         Source = "finance.fee_deposit"        // 0019: safe to bank, one stream
 	SourceCollectiveDeposit  Source = "finance.collective_deposit" // 0001

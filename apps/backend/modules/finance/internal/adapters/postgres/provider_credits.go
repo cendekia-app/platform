@@ -130,12 +130,11 @@ func (f *feeTx) gatewayPayments(ctx context.Context, q a.GatewayQuery) (any, err
 	if err != nil {
 		return nil, err
 	}
-	rows, err := f.tx.Query(ctx, `SELECT c.id,r.channel,n.received_at,c.gross,c.applied,c.gross-c.applied,c.reason,c.receipt_id,
- EXISTS (SELECT 1 FROM gateway_notice x WHERE x.binding_id=n.binding_id AND x.disputed AND (x.payment_id=c.payment_id OR x.event_id=n.event_id))
+	rows, err := f.tx.Query(ctx, `SELECT c.id,r.channel,n.received_at,c.gross,c.applied,r.held,r.available,c.reason,c.receipt_id,r.disputed
  FROM gateway_capture c JOIN gateway_notice n ON (n.unit_id,n.id)=(c.unit_id,c.notice_id)
- JOIN collection_request r ON (r.unit_id,r.id)=(c.unit_id,c.instruction_id)
- WHERE ($1::uuid IS NULL OR c.id<$1) AND (NOT $2::boolean OR c.gross>c.applied)
- ORDER BY c.id DESC LIMIT $3`, optionalFeeID(before), q.Held, q.Limit+1)
+ JOIN (`+captureBalance+`) r ON (r.unit_id,r.id)=(c.unit_id,c.id)
+ WHERE r.invoice_id<>ALL(coalesce($4::uuid[],'{}')) AND ($1::uuid IS NULL OR c.id<$1) AND (NOT $2::boolean OR r.held>0)
+ ORDER BY c.id DESC LIMIT $3`, optionalFeeID(before), q.Held, q.Limit+1, f.hidden.invoices)
 	if err != nil {
 		return nil, feeStorageError("list gateway payments", err)
 	}
@@ -143,7 +142,7 @@ func (f *feeTx) gatewayPayments(ctx context.Context, q a.GatewayQuery) (any, err
 	page := a.GatewayPage{Items: []a.GatewayPayment{}}
 	for rows.Next() {
 		var e a.GatewayPayment
-		if err := rows.Scan(&e.ID, &e.Channel, &e.ReceivedAt, &e.Amount, &e.Applied, &e.Held, &e.Reason, &e.ReceiptID, &e.Disputed); err != nil {
+		if err := rows.Scan(&e.ID, &e.Channel, &e.ReceivedAt, &e.Amount, &e.Applied, &e.Held, &e.Available, &e.Reason, &e.ReceiptID, &e.Disputed); err != nil {
 			return nil, feeStorageError("scan gateway credit", err)
 		}
 		if f.page(e.ID, q.Limit, &page.NextCursor) {
