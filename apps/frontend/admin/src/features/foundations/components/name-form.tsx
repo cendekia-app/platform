@@ -11,7 +11,7 @@ import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { useNavigate } from "@tanstack/react-router";
 
-import { FormSheet, text } from "~/components/form-sheet";
+import { FormDialog, text } from "~/components/form-dialog";
 import { matchOptions, ok, writeOptions } from "~/lib/console-api";
 
 type NameFormProps = {
@@ -26,7 +26,7 @@ type NameFormProps = {
 
 function NameForm({ title, description, label, example, value, send, onClose }: NameFormProps) {
   return (
-    <FormSheet
+    <FormDialog
       title={title}
       description={description}
       onClose={onClose}
@@ -37,7 +37,7 @@ function NameForm({ title, description, label, example, value, send, onClose }: 
           <Input name="name" required maxLength={200} defaultValue={value} placeholder={example} />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

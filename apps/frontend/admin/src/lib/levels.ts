@@ -12,4 +12,7 @@ export const levels: Record<UnitSummaryLevel, string> = {
   ma: "MA",
   smk: "SMK",
   pesantren: "Pesantren",
+  mdt_ula: "MDT Ula",
+  mdt_wustha: "MDT Wustha",
+  mdt_ulya: "MDT Ulya",
 };

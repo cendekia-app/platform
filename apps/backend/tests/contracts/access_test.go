@@ -137,6 +137,7 @@ var accessCalls = []accessCall{
 		body: `{"access":"read","hours":24,"reason":"Memeriksa laporan setoran"}`, headers: idem,
 	},
 	{op: "revokeSupportGrant", method: http.MethodPost, path: "support-grants/" + testGrant + "/revoke", unit: testUnit, permission: "access.support_grant.revoke"},
+	{op: "getUnitOnboarding", method: http.MethodGet, path: "console/units/" + testUnit + "/onboarding", permission: "access.onboarding.read"},
 	{
 		op: "createOnboardingGrant", method: http.MethodPost, path: "console/units/" + testUnit + "/onboarding-grants", permission: "access.onboarding_grant.create",
 		body: `{"days":7,"reason":"Menyiapkan data awal unit baru"}`, headers: idem,

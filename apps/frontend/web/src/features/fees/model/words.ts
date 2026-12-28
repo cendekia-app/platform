@@ -62,16 +62,20 @@ const correctionReasons: Words<FeeCorrection["reason"]> = {
   wrong_custody: m.fee_reason_wrong_custody,
 };
 export const reasonWords = correctionReasons;
-/**
- * The reasons that fit what is being corrected, so nobody picks one the approver has to refuse. A payment on the wrong
- * bill is not offered: its money then waits to be recorded again, and the desk cannot do that yet.
- */
+/** The reasons that fit what is being corrected, so nobody picks one the approver has to refuse. */
 export const reasonsFor: Record<FeeCorrection["kind"], FeeCorrection["reason"][]> = {
   invoice_credit: ["billing_error", "authorised_relief", "pupil_withdrawn"],
-  payment_reversal: ["duplicate_record", "wrong_custody"],
-  payment_session_reversal: ["duplicate_record", "wrong_custody"],
+  payment_reversal: ["wrong_allocation", "duplicate_record", "billing_error", "wrong_custody"],
+  payment_session_reversal: [
+    "wrong_allocation",
+    "duplicate_record",
+    "billing_error",
+    "wrong_custody",
+  ],
   contribution_reversal: ["duplicate_record", "wrong_custody"],
 };
+/** After these the money stays with the school and waits to be recorded on the right bill. */
+export const recordedAgain: FeeCorrection["reason"][] = ["wrong_allocation", "billing_error"];
 export const proposalStates: Record<FeeCorrection["status"], State> = {
   proposed: { label: m.fee_proposal_proposed, tone: "warning" },
   approved: { label: m.fee_proposal_approved, tone: "success" },

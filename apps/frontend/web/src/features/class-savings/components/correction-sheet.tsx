@@ -4,13 +4,13 @@ import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
 import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { XIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
@@ -49,16 +49,16 @@ export function CorrectionSheet(props: Props) {
     );
   };
   return (
-    <Sheet open onOpenChange={(open) => !open && !write.busy && onClose()}>
-      <SheetContent width="lg">
-        <SheetHeader>
-          <SheetTitle>
+    <Dialog open onOpenChange={(open) => !open && !write.busy && onClose()}>
+      <DialogContent size="lg">
+        <DialogHeader>
+          <DialogTitle>
             {correction.student
               ? m.approval_correction_title({ student: correction.student })
               : m.approval_correction_untitled()}
-          </SheetTitle>
-        </SheetHeader>
-        <SheetBody className="@container flex flex-col gap-4">
+          </DialogTitle>
+        </DialogHeader>
+        <DialogBody className="@container flex flex-col gap-4">
           <Badge tone={meta.tone} className="self-start">
             {meta.label()}
           </Badge>
@@ -69,9 +69,9 @@ export function CorrectionSheet(props: Props) {
           )}
           <FlowTrail done={meta.label()} next={nextText(correction)} />
           <CashWriteState write={write} />
-        </SheetBody>
+        </DialogBody>
         {own && (
-          <SheetFooter>
+          <DialogFooter>
             {confirming && (
               <Button variant="ghost" disabled={write.busy} onClick={() => setConfirming(false)}>
                 {m.correction_keep()}
@@ -86,10 +86,10 @@ export function CorrectionSheet(props: Props) {
               <XIcon aria-hidden />
               {confirming ? m.correction_cancel_confirm() : m.correction_cancel()}
             </Button>
-          </SheetFooter>
+          </DialogFooter>
         )}
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }
 

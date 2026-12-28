@@ -595,6 +595,7 @@ beyond the API above.
 | `contribution_income`    | `unit`            | credit      | Release v0.3.0, for 0019 |
 | `contribution_cash`      | `staff` or `safe` | debit       | Release v0.3.0, for 0019 |
 | `contribution_bank`      | `bank_account`    | debit       | Release v0.3.0, for 0019 |
+| `fee_unallocated`        | `unit`            | credit      | Release v0.3.0, for 0019 |
 | `fee_clearing`           | `unit`            | debit       | Release v0.3.0, for 0020 |
 | `fee_gateway_suspense`   | `unit`            | credit      | Release v0.3.0, for 0020 |
 | `fee_refund_payable`     | `unit`            | credit      | Release v0.3.0, for 0020 |
@@ -604,7 +605,7 @@ All added kinds disallow negative normal balances and use integer rupiah. If the
 
 | Release                  | Journal sources                                                                                                                                  |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Release v0.3.0, for 0019 | `finance.fee_invoice`, `finance.fee_payment`, `finance.fee_credit`, `finance.fee_contribution`, `finance.fee_refund`                             |
+| Release v0.3.0, for 0019 | `finance.fee_invoice`, `finance.fee_payment`, `finance.fee_credit`, `finance.fee_contribution`, `finance.fee_refund`, `finance.fee_reallocation` |
 | Release v0.3.0, for 0020 | `finance.gateway_capture`, `finance.gateway_application`, `finance.gateway_settlement`, `finance.gateway_refund`, `finance.gateway_refund_debit` |
 
 Use the existing `ledger.reversal` for reversals. These names identify journal sources.
@@ -1167,3 +1168,5 @@ ST-11.7 changes infrastructure and a database role; Fariz approves and applies i
 - 15 December 2026: a last `balance_after` that differs from the account's balance is one `balance_mismatch`, not also a broken chain, so AC-016 reports one difference.
 
 - 15 December 2026: `ledger_posting.prev_posting_id` links each posting to the account's previous one under the account lock, and `balance_chain_broken` follows those links instead of `created_at` order; the final write is bounded by `statement_timeout` too, so a journal insert that waits twice stays within the 5-second budget; the restore of the caller's settings has its own short deadline. Direct writers are held to what Book writes: a posting carries its journal's day (foreign key), a journal day stays within what `value.Date` reads, and `ledger_posting_applied` refuses at commit a journal whose postings did not move the account balances.
+
+- 25 December 2026: added the kind `fee_unallocated` and the source `finance.fee_reallocation`, which hold fee money between a corrected and a right bill (0019/FR-012).

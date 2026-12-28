@@ -6,7 +6,9 @@ package auth
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -92,7 +94,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Platform, Requires: [
 		}
 		return &application.StaffInvitations{Store: store, Lifecycle: lifecycle, Permissions: in, Identity: identity, Units: in, Names: in, Clock: clock, WebOrigin: origin}
 	}),
-	fx.Provide(newGuardianAccess, newStudentAccess, func(pool *pgxpool.Pool) FamilyLinks { return postgres.Accounts{Pool: pool} }),
+	fx.Provide(newCaller, newGuardianAccess, newStudentAccess, func(pool *pgxpool.Pool) FamilyLinks { return postgres.Accounts{Pool: pool} }),
 	app.ProvideRoutes(func(invitations *application.StaffInvitations, guardians *application.GuardianAccess, students *application.StudentAccess, limits *http.InvitationLimits) app.Routes {
 		return app.Routes{Module: Name, Title: "Cendekia Auth API",
 			Description: "Sign-in, invitations and accounts. Staff get into Cendekia from an emailed invitation; " +
@@ -348,4 +350,25 @@ func (r studentRecords) Standing(ctx context.Context, student value.ID) (string,
 
 func (r studentRecords) BornOn(ctx context.Context, student value.ID) (value.Date, error) {
 	return r.Births.BornOn(ctx, student)
+}
+
+type caller struct{ identity IdentityProvider }
+
+func newCaller(in identityOnly) Caller { return caller{identity: in.Provider} }
+
+func (caller) Key(ctx context.Context) string {
+	user := http.SignedInUser(ctx)
+	if user == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte("cendekia.caller:" + user))
+	return hex.EncodeToString(sum[:])
+}
+
+func (c caller) VerifiedEmail(ctx context.Context) (string, error) {
+	user := http.SignedInUser(ctx)
+	if user == "" || c.identity == nil {
+		return "", application.ErrIdentityUnavailable
+	}
+	return c.identity.PrimaryVerifiedEmail(ctx, user) //nolint:wrapcheck // Callers compare auth's own errors.
 }

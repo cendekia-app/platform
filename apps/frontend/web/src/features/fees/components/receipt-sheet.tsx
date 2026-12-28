@@ -16,6 +16,7 @@ import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 
 import { receipt } from "../hooks/fees-api";
+import { useRecordAgain } from "../hooks/use-record-again";
 import type { Access } from "../model/access";
 import { CorrectionSheet, type CorrectionTarget } from "./correction-sheet";
 import { useRefresh } from "./fee-list";
@@ -26,7 +27,13 @@ import { ReceiptView } from "./receipt-view";
 function reversalOf(row: FeeReceipt): CorrectionTarget | undefined {
   if (row.reversed) return undefined;
   const label = row.number;
-  if (row.sessionId) return { kind: "payment_session_reversal", id: row.sessionId, label };
+  if (row.sessionId)
+    return {
+      kind: "payment_session_reversal",
+      id: row.sessionId,
+      paymentId: row.paymentId,
+      label,
+    };
   if (row.kind === "payment" && row.paymentId)
     return { kind: "payment_reversal", id: row.paymentId, label };
   if (row.kind === "contribution" && row.contributionId)
@@ -46,6 +53,7 @@ export function ReceiptSheet({
   onClose: () => void;
 }) {
   const refresh = useRefresh(unit);
+  const again = useRecordAgain();
   const [correcting, setCorrecting] = useState<CorrectionTarget>();
   const query = useQuery({
     queryKey: ["fees", unit, "receipt", id],
@@ -53,6 +61,7 @@ export function ReceiptSheet({
     gcTime: 0,
   });
   const reversal = can.correct && query.data ? reversalOf(query.data) : undefined;
+  const held = can.pay && query.data?.awaitsReplacement;
   if (correcting)
     return (
       <CorrectionSheet
@@ -80,12 +89,15 @@ export function ReceiptSheet({
           <SheetFooter>
             {reversal && (
               <Button variant="ghost" onClick={() => setCorrecting(reversal)}>
-                {reversal.kind === "payment_session_reversal"
-                  ? m.fee_correct_session()
-                  : m.fee_correct_payment()}
+                {m.fee_correct_payment()}
               </Button>
             )}
-            <PrintButton unit={unit} id={id} number={query.data.number} primary />
+            <PrintButton unit={unit} id={id} number={query.data.number} primary={!held} />
+            {held && (
+              <Button variant="primary" onClick={() => again(id)}>
+                {m.fee_again()}
+              </Button>
+            )}
           </SheetFooter>
         )}
       </SheetContent>

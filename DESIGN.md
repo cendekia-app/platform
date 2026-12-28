@@ -328,8 +328,11 @@ writing and accessibility; Base button and content heuristics.
 4. **Ask for less.** Prefill what the system knows, offer choices before typing, use the right phone keyboard, and check
    each value as soon as it is entered. The submit button stays enabled: pressing it moves focus to the first problem and
    says how to fix it. HIG would keep it disabled, but a disabled button does not tell a treasurer what is missing.
-5. **One sheet at a time for one short task.** It always has a way out without saving. With unsaved input, closing it
-   asks first. Work of several steps, or work that needs comparison, gets a page.
+5. **Pick the window from the task.** One small choice opens a popover. A decision, a reason or a form of up to about six
+   fields opens a dialog. Creating something whose steps depend on each other opens a dialog with two to four named steps
+   that ends in a review. Reading a record, or editing it while the list behind it still matters, opens a side sheet.
+   Long, table-like or repeated entry, and work a person leaves and returns to, gets a page. One window at a time: only a
+   short form or a question may open over a sheet. Each has a way out without saving, and closing it with unsaved input asks first.
 6. **Put status beside the thing it describes.** Match the interruption to the stakes: inline for progress, a toast for
    a small success, a dialog only for a loss that cannot be undone. Confirm a money action with a full result screen:
    the amount, the receipt number, who acts next and the next action.
@@ -507,8 +510,8 @@ its look and its states; pages compose primitives and never restyle them.
   tables offer Impor and an Ekspor menu (CSV, Excel, PDF).
 - **Badge and chips:** `rounded-full`, `label-sm`, soft status fill with ink text.
 - **Overlays:** dialog, sheet (a drawer on phones), popover, menu, tooltip and toast (sonner) use `rounded-md` or
-  `rounded-2xl` and `shadow-pop`, and return focus to the trigger on close. Short create forms and delete
-  confirmations open in a dialog.
+  `rounded-2xl` and `shadow-pop`, and return focus to the trigger on close. Which one to open is rule 5 of
+  [Interaction principles](#interaction-principles).
 - **Feedback:** an action button turns into a done state with undo; effects in other modules are listed in the toast
   ("Juga masuk ke …") and undo reverts all of them. A toast is never the only place an error appears.
 - **States:** every data view has loading (skeleton), empty, error and success states. Error routes use one status

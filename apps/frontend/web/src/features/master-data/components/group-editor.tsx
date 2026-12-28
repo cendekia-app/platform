@@ -3,18 +3,18 @@ import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@cendekia/ui/components/dialog";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Notice } from "@cendekia/ui/components/notice";
 import { Select } from "@cendekia/ui/components/select";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@cendekia/ui/components/sheet";
 import { Trail } from "@cendekia/ui/components/timeline-trail";
 import { useFormCheck } from "@cendekia/ui/lib/use-form-check";
 import { useQuery } from "@tanstack/react-query";
@@ -54,12 +54,12 @@ export function GroupEditor(props: GroupEditorProps) {
   });
   const form = !group || (props.canAssign && history.isSuccess);
   return (
-    <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent aria-describedby={undefined}>
-        <SheetHeader>
-          <SheetTitle>{group ? m.cs_class({ group: group.name }) : m.group_add()}</SheetTitle>
-        </SheetHeader>
-        <SheetBody className="flex flex-col gap-6">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent aria-describedby={undefined}>
+        <DialogHeader>
+          <DialogTitle>{group ? m.cs_class({ group: group.name }) : m.group_add()}</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="flex flex-col gap-6">
           {group && (
             <section className="flex flex-col gap-4">
               <h3 className="text-md font-semibold">{m.group_teachers()}</h3>
@@ -87,8 +87,8 @@ export function GroupEditor(props: GroupEditorProps) {
             </section>
           )}
           {form && <GroupForm key={history.data?.length} {...props} />}
-        </SheetBody>
-        <SheetFooter>
+        </DialogBody>
+        <DialogFooter>
           <Button variant="ghost" disabled={pending} onClick={onClose}>
             {form ? m.period_cancel() : m.dialog_close()}
           </Button>
@@ -103,9 +103,9 @@ export function GroupEditor(props: GroupEditorProps) {
               {group ? m.group_assign() : m.period_save()}
             </Button>
           )}
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

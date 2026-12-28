@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { invoiceGroups, invoiceMonths } from "./subscription-invoice";
+import { estimateMonth, invoiceGroups, invoiceMonths } from "./subscription-invoice";
 
 const plain = (text: string | undefined) => text?.replaceAll("\u00A0", " ");
 
@@ -46,4 +46,15 @@ it("adds each school up and shows how every amount came about", () => {
     ["Desember 2026", "Rata-rata 100,5 murid × Rp 2.500 × 1,3 (14 dari 31 hari)"],
     ["Biaya minimum Desember 2026", "Selisih sampai batas minimum per unit"],
   ]);
+});
+
+it("estimates a whole month by the rule of an invoice", () => {
+  const plan = { ratePerStudentMonth: 2500, termMultiplierBp: 13_000, unitFloorMonth: 150_000 };
+  expect(estimateMonth(plan, 60)).toBe(195_000);
+  expect(estimateMonth(plan, 20)).toBe(150_000);
+  // Half a rupiah rounds up, as billing does.
+  expect(estimateMonth({ ...plan, termMultiplierBp: 5000, unitFloorMonth: 0 }, 1)).toBe(1250);
+  expect(
+    estimateMonth({ ratePerStudentMonth: 1, termMultiplierBp: 5000, unitFloorMonth: 0 }, 1),
+  ).toBe(1);
 });

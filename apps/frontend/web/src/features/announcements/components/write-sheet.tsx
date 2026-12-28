@@ -10,7 +10,7 @@ import { useState } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { announcementsApi, keys } from "../hooks/announcements-api";
@@ -40,7 +40,7 @@ export function WriteSheet({
     enabled: audience === "class",
   });
   return (
-    <FormSheet
+    <FormDialog
       wide
       title={draft ? m.ann_edit() : m.ann_write()}
       submit={m.ann_save_draft()}
@@ -127,6 +127,6 @@ export function WriteSheet({
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

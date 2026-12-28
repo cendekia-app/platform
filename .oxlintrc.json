@@ -134,7 +134,12 @@
       "rules": { "shadcn/no-restyle": "off", "shadcn/no-arbitrary-values": "off" }
     },
     {
-      "files": ["**/*-paper{,s}.tsx", "**/document-parts.tsx", "**/card-face.tsx"],
+      "files": [
+        "**/*-paper{,s}.tsx",
+        "**/{document,paper}-parts.tsx",
+        "**/diniyah-scores.tsx",
+        "**/card-face.tsx"
+      ],
       "rules": {
         "shadcn/no-arbitrary-values": "off",
         "shadcn/no-inline-styles": "off",

@@ -3,6 +3,7 @@ import {
   updateUnitIdentity,
   type CreateUnitRequestLevel,
   type CreateUnitRequestTimeZone,
+  type Institution,
   type UnitIdentifierCheck,
   type UnitSummary,
 } from "@cendekia/api-client/org";
@@ -16,7 +17,7 @@ import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
 import { EvidenceField } from "~/components/evidence-field";
-import { type FormErrors, FormSheet, text } from "~/components/form-sheet";
+import { type FormErrors, FormDialog, text } from "~/components/form-dialog";
 import { ChoiceField } from "~/components/record-fields";
 import { matchOptions, writeOptions } from "~/lib/console-api";
 import { levels } from "~/lib/levels";
@@ -29,6 +30,9 @@ const zones: Record<CreateUnitRequestTimeZone, () => string> = {
   "Asia/Jayapura": m.console_zone_wit,
 };
 
+/** What a school said about itself, to start the form with; its numbers are still looked up in the register. */
+export type UnitDraft = Pick<UnitSummary, "name" | "level" | "npsn" | "nsm">;
+
 /**
  * Adds a school or corrects its name and official numbers. A new or changed number needs a look in the official
  * register (0004 FR-027), so the check appears only when a number changed.
@@ -36,17 +40,23 @@ const zones: Record<CreateUnitRequestTimeZone, () => string> = {
 export function UnitForm({
   institution,
   unit,
+  draft,
+  institutions,
   onClose,
 }: {
   institution: string;
   unit?: UnitSummary;
+  draft?: UnitDraft;
+  /** Lets the person choose, starting with `institution`, when the foundation has more than one. */
+  institutions?: Institution[];
   onClose: () => void;
 }) {
-  const [npsn, setNpsn] = useState(unit?.npsn ?? "");
-  const [nsm, setNsm] = useState(unit?.nsm ?? "");
+  const start = unit ?? draft;
+  const [npsn, setNpsn] = useState(start?.npsn ?? "");
+  const [nsm, setNsm] = useState(start?.nsm ?? "");
   const changed = needsCheck({ npsn, nsm }, unit);
   return (
-    <FormSheet
+    <FormDialog
       title={unit ? m.console_unit_edit() : m.console_unit_new()}
       onClose={onClose}
       send={(form, key) => {
@@ -70,7 +80,7 @@ export function UnitForm({
             matchOptions(unit.version),
           );
         const body = {
-          institutionId: institution,
+          institutionId: text(form, "institutionId") ?? institution,
           name,
           level: text(form, "level") as CreateUnitRequestLevel,
           timeZone: text(form, "timeZone") as CreateUnitRequestTimeZone,
@@ -89,16 +99,27 @@ export function UnitForm({
               name="name"
               required
               maxLength={200}
-              defaultValue={unit?.name}
+              defaultValue={start?.name}
               placeholder={m.console_unit_example()}
             />
           </Field>
+          {institutions && institutions.length > 1 && (
+            <Field label={m.console_institution()} error={errors.institutionId}>
+              <Select
+                name="institutionId"
+                required
+                defaultValue={institution}
+                options={institutions.map(({ id, name }) => ({ value: id, label: name }))}
+              />
+            </Field>
+          )}
           {!unit && (
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <Field label={m.console_unit_level()} error={errors.level}>
                 <Select
                   name="level"
                   required
+                  defaultValue={draft?.level}
                   placeholder={m.group_prompt()}
                   options={Object.entries(levels).map(([value, label]) => ({ value, label }))}
                 />
@@ -112,35 +133,54 @@ export function UnitForm({
               />
             </div>
           )}
-          <div className="grid items-start gap-4 sm:grid-cols-2">
-            <Field label="NPSN" hint={m.console_npsn_hint()} error={errors.npsn}>
-              <Input
-                name="npsn"
-                value={npsn}
-                onChange={(event) => setNpsn(event.target.value.trim().toUpperCase())}
-                required={!nsm}
-                pattern="[0-9A-Z]{8}"
-                title={m.console_npsn_hint()}
-                className="tabular"
-              />
-            </Field>
-            <Field label="NSM" hint={m.console_nsm_hint()} error={errors.nsm}>
-              <Input
-                name="nsm"
-                value={nsm}
-                onChange={(event) => setNsm(event.target.value.trim())}
-                required={!npsn}
-                inputMode="numeric"
-                pattern="[0-9]{12}"
-                title={m.console_nsm_hint()}
-                className="tabular"
-              />
-            </Field>
-          </div>
+          <NumberFields npsn={npsn} nsm={nsm} onNpsn={setNpsn} onNsm={setNsm} errors={errors} />
           {changed.length > 0 && <RegisterCheck errors={errors} />}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
+  );
+}
+
+/** The two official numbers; a school needs at least one. */
+function NumberFields({
+  npsn,
+  nsm,
+  onNpsn,
+  onNsm,
+  errors,
+}: {
+  npsn: string;
+  nsm: string;
+  onNpsn: (value: string) => void;
+  onNsm: (value: string) => void;
+  errors: FormErrors;
+}) {
+  return (
+    <div className="grid items-start gap-4 sm:grid-cols-2">
+      <Field label="NPSN" hint={m.console_npsn_hint()} error={errors.npsn}>
+        <Input
+          name="npsn"
+          value={npsn}
+          onChange={(event) => onNpsn(event.target.value.trim().toUpperCase())}
+          required={!nsm}
+          pattern="[0-9A-Z]{8}"
+          title={m.console_npsn_hint()}
+          className="tabular"
+        />
+      </Field>
+      <Field label="NSM" hint={m.console_nsm_hint()} error={errors.nsm}>
+        <Input
+          name="nsm"
+          value={nsm}
+          onChange={(event) => onNsm(event.target.value.trim())}
+          required={!npsn}
+          inputMode="numeric"
+          pattern="[0-9]{12}"
+          title={m.console_nsm_hint()}
+          className="tabular"
+        />
+      </Field>
+    </div>
   );
 }
 

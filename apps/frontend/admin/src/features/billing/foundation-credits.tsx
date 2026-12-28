@@ -21,7 +21,7 @@ import { ChevronDownIcon } from "@heroicons/react/20/solid";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { FormSheet } from "~/components/form-sheet";
+import { FormDialog } from "~/components/form-dialog";
 import { RecordList } from "~/components/record-list";
 import { TwoLine } from "~/components/two-line";
 import { consoleError, matchOptions, ok, readOptions } from "~/lib/console-api";
@@ -150,7 +150,7 @@ function AlertForm({
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={m.console_credit_alert()}
       description={m.console_credit_alert_hint()}
       onClose={onClose}
@@ -174,6 +174,6 @@ function AlertForm({
           />
         </Field>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }

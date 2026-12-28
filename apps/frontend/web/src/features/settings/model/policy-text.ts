@@ -7,7 +7,14 @@ import { weekdaysText } from "~/lib/weekdays";
 import type { Policy, PolicyValue } from "./settings-repository";
 
 type Key = Policy["key"];
-export type Group = "deposit" | "debit" | "close" | "attendance" | "messages" | "student";
+export type Group =
+  | "deposit"
+  | "debit"
+  | "close"
+  | "attendance"
+  | "messages"
+  | "student"
+  | "calendar";
 
 const catalogue: Record<Key, { group: Group; label: () => string }> = {
   "finance.collection_channels": { group: "deposit", label: m.policy_collection_channels },
@@ -33,6 +40,7 @@ const catalogue: Record<Key, { group: Group; label: () => string }> = {
   "communication.service_open": { group: "messages", label: m.policy_service_open },
   "communication.service_close": { group: "messages", label: m.policy_service_close },
   "communication.service_closed_dates": { group: "messages", label: m.policy_service_closed },
+  "roster.hijri_calendar": { group: "calendar", label: m.policy_hijri },
   "people.nis_auto_number": { group: "student", label: m.policy_nis_auto },
 };
 
@@ -43,6 +51,7 @@ export const groups: { key: Group; label: () => string }[] = [
   { key: "attendance", label: m.policy_group_attendance },
   { key: "messages", label: m.policy_group_messages },
   { key: "student", label: m.policy_group_student },
+  { key: "calendar", label: m.policy_group_calendar },
 ];
 
 /** A key the screen does not know yet still shows, under its own name. */
@@ -54,6 +63,10 @@ const options: Record<string, () => string> = {
   teller: m.policy_option_teller,
   print: m.policy_option_print,
   email: m.policy_option_email,
+  hidden: m.policy_hijri_hidden,
+  official: m.policy_hijri_official,
+  earlier: m.policy_hijri_earlier,
+  later: m.policy_hijri_later,
 };
 export const optionLabel = (option: string) => options[option]?.() ?? option;
 

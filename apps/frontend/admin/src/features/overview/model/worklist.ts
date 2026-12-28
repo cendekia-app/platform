@@ -1,5 +1,5 @@
 import type { ChainBreak } from "@cendekia/api-client/audit";
-import type { ConsoleTopUpRequest, SupportTicket } from "@cendekia/api-client/billing";
+import type { ConsoleTopUpRequest, Signup, SupportTicket } from "@cendekia/api-client/billing";
 import type { Agreement } from "@cendekia/api-client/entitlement";
 import type { ReconciliationRun } from "@cendekia/api-client/finance";
 import type { Incident } from "@cendekia/api-client/privacy";
@@ -12,6 +12,7 @@ export type Sources = {
   incidents: Incident[];
   runs: ReconciliationRun[];
   topUps: ConsoleTopUpRequest[];
+  signUps: Signup[];
   tickets: SupportTicket[];
   agreements: Agreement[];
 };
@@ -21,6 +22,8 @@ export type Task =
   | { kind: "notice"; id: string; about: string; at: string }
   | { kind: "difference"; id: string; about: string; at: string }
   | { kind: "top-up"; id: string; about: string; at: string; amount: number }
+  /** Not a customer yet, so it carries the name itself instead of the id of a foundation. */
+  | { kind: "sign-up"; id: string; name: string; at: string }
   | { kind: "ticket"; id: string; about: string; at: string }
   | { kind: "renewal"; id: string; about: string; at: string };
 
@@ -47,7 +50,8 @@ function renewals(agreements: Agreement[], today: string) {
 
 /**
  * What needs a person today, the most serious kind first and the oldest first within a kind: a broken record,
- * a legal deadline, money that does not add up, a payment to check, a school waiting, then a licence running out.
+ * a legal deadline, money that does not add up, a payment to check, a school that
+ * wants to join, a school waiting for help, then a licence running out.
  */
 export function worklist(from: Sources, today: string): Task[] {
   const oldest = (tasks: Task[]) => tasks.toSorted((a, b) => a.at.localeCompare(b.at));
@@ -84,6 +88,14 @@ export function worklist(from: Sources, today: string): Task[] {
         about: item.foundationId,
         at: item.requestedAt,
         amount: item.amount,
+      })),
+    ),
+    ...oldest(
+      from.signUps.map((item) => ({
+        kind: "sign-up",
+        id: item.id,
+        name: item.foundationName,
+        at: item.submittedAt,
       })),
     ),
     ...oldest(

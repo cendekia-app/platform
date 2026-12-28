@@ -15,7 +15,7 @@ import { toast } from "sonner";
 import { FormError } from "~/api/errors";
 import { readSchoolYears } from "~/api/school-years";
 import { PersonPicker, type Found } from "~/components/directory/person-picker";
-import { Failure, FormSheet } from "~/components/forms/form-sheet";
+import { Failure, FormDialog } from "~/components/forms/form-sheet";
 
 import { findStudents, proposeArrears } from "../hooks/fees-api";
 import { arrearKinds, mostArrears, type ArrearKind } from "../model/arrear-sheet";
@@ -62,7 +62,7 @@ export function ArrearsForm({
   });
   const year = years.data?.find(({ status }) => status === "active");
   return (
-    <FormSheet
+    <FormDialog
       title={m.fee_arrear_new()}
       description={m.fee_arrear_note()}
       submit={m.fee_send()}
@@ -154,7 +154,7 @@ export function ArrearsForm({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 

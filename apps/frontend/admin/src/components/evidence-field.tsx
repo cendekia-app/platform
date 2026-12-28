@@ -4,7 +4,7 @@ import { Input } from "@cendekia/ui/components/input";
 import { useState } from "react";
 
 import { CheckField } from "./check-field";
-import type { FormErrors } from "./form-sheet";
+import type { FormErrors } from "./form-dialog";
 
 /**
  * The reference that ties a record to its proof in the evidence folder. The console makes the number and the person

@@ -34,11 +34,13 @@ test("the overview puts legal deadlines and money before a waiting ticket", asyn
   await serveConsole(page);
   await page.goto("/");
   const work = page.locator("section").filter({ hasText: "Perlu ditindak" }).getByRole("listitem");
+  await page.getByRole("button", { name: /7/ }).click(); // the seventh waits behind "show all"
   await expect(work).toContainText([
     "Pemberitahuan insiden belum dikirim",
     "Saldo tidak cocok",
     "Cek transfer Rp 500.000",
     "Cek transfer Rp 2.000.000",
+    "Sekolah ingin bergabung",
     "Tiket belum dibalas",
     "Langganan segera habis",
   ]);
@@ -278,6 +280,117 @@ for (const width of [360, 1280])
       openingApproved: false,
       validFrom: "2026-07-01",
       validThrough: "2027-06-30",
+    });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+
+for (const width of [360, 1280])
+  test(`a school that wants to join is accepted and prepared at ${width}`, async ({ page }) => {
+    const shot = async (name: string) => {
+      const dir = process.env.SHOTS;
+      if (!dir) return;
+      await page.waitForTimeout(400); // the sheet has settled
+      await page.screenshot({ path: `${dir}/pendaftaran-${name}-${width}.png` });
+    };
+    await page.setViewportSize({ width, height: 900 });
+    const sent = await serveConsole(page);
+    await page.goto("/sign-ups");
+    const row = page.getByRole("button", { name: /Yayasan Tunas Harapan/ });
+    await expect(row).toBeVisible();
+    await expect(page.getByText("Yayasan Mentari")).toHaveCount(0);
+    await shot("daftar");
+    await row.click();
+    const sheet = page.getByRole("dialog");
+    // The second school's number belongs to a customer already; staff read that before they accept.
+    await expect(
+      sheet.getByText("Nomor ini sudah dipakai RA Al-Hikmah di Yayasan Al-Hikmah."),
+    ).toBeVisible();
+    // 180 students at Rp 3.000; 40 students fall under the floor of Rp 250.000.
+    await expect(sheet.getByText(/790\.000/)).toBeVisible();
+    await shot("permohonan");
+
+    await sheet.getByRole("button", { name: "Tolak" }).click();
+    const form = sheet.last();
+    await form.getByRole("button", { name: "Tolak" }).click();
+    expect(sent).toHaveLength(0);
+    await form.getByRole("button", { name: "Batal" }).click();
+
+    await sheet.getByRole("button", { name: "Terima" }).click();
+    await expect(form.getByText("Buat baru: Yayasan Tunas Harapan")).toBeVisible();
+    await shot("terima");
+    await form.getByRole("button", { name: "Terima" }).click();
+    await expect.poll(() => sent.length).toBe(3);
+    expect(
+      sent.map((request) => new URL(request.url()).pathname.replace(/^.*console/, "")),
+    ).toEqual(["/foundations", "/institutions", `/signups/${id(20, 0)}/accept`]);
+    expect(sent[2]?.headers()["if-match"]).toBe('"1"');
+    expect(sent[2]?.postDataJSON()).toEqual({ foundationId: id(1, 0) });
+    await expect(sheet).toHaveCount(1);
+    await sheet.getByRole("button", { name: "Tutup" }).click();
+    await expect(sheet).toHaveCount(0);
+  });
+
+for (const width of [360, 1280])
+  test(`an accepted school shows what is left and fills the forms at ${width}`, async ({
+    page,
+  }) => {
+    const shot = async (name: string) => {
+      const dir = process.env.SHOTS;
+      if (!dir) return;
+      await page.waitForTimeout(400); // the sheet has settled
+      await page.screenshot({ path: `${dir}/pendaftaran-${name}-${width}.png` });
+    };
+    await page.setViewportSize({ width, height: 900 });
+    const sent = await serveConsole(page);
+    await page.goto("/sign-ups");
+    await page
+      .getByRole("tab", { name: "Diterima" })
+      .or(page.getByRole("radio", { name: "Diterima" }))
+      .first()
+      .click();
+    const sheet = page.getByRole("dialog");
+    const form = sheet.last();
+
+    // The licence comes first and starts with the plan and the students the school asked for.
+    await page.getByRole("button", { name: /Yayasan Harapan Bangsa/ }).click();
+    await expect(sheet.getByText("Catat langganannya dulu")).toBeVisible();
+    await sheet.getByRole("button", { name: "Catat langganan" }).click();
+    await expect(form.getByLabel("Kuota murid")).toHaveValue("310");
+    await shot("langganan");
+    await form.getByRole("button", { name: "Batal" }).click();
+    await sheet.getByRole("button", { name: "Tutup" }).click();
+
+    await page.getByRole("button", { name: /Yayasan Bina Insani/ }).click();
+    await expect(sheet.getByText("Belum ada undangan yang berlaku")).toBeVisible();
+    await shot("persiapan");
+    // Without its basic data nobody can be recorded in a school.
+    await sheet.getByRole("button", { name: "Nyalakan data dasar" }).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Nyalakan", exact: true })
+      .click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]?.postDataJSON()).toMatchObject({ module: "core", unitId: id(3, 3) });
+
+    // A school starts with its own words, but its number is still looked up in the register.
+    await sheet.getByRole("button", { name: "Tambah sekolah" }).click();
+    await expect(form.locator('input[name="npsn"]')).toHaveValue("20101091");
+    await expect(form.getByText(/^Cocokkan nomor dengan data resmi/)).toBeVisible();
+    await shot("sekolah");
+    await form.getByRole("button", { name: "Batal" }).click();
+
+    await sheet.getByRole("button", { name: "Undang operator" }).click();
+    await expect(form.getByLabel("Nama lengkap")).toHaveValue("Rahmat Hidayat");
+    await form.getByRole("combobox", { name: "Jenis kelamin" }).click();
+    await page.getByRole("option", { name: "Laki-laki" }).click();
+    await shot("operator");
+    await form.getByRole("button", { name: "Kirim undangan" }).click();
+    await expect.poll(() => sent.length).toBe(4);
+    expect(sent[1]?.url()).toContain(`/units/${id(3, 2)}/onboarding-grants`);
+    for (const request of sent.slice(2)) expect(request.headers()["x-unit-id"]).toBe(id(3, 2));
+    expect(sent[3]?.postDataJSON()).toMatchObject({
+      email: "rahmat@example.test",
+      roles: ["operator"],
     });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   });

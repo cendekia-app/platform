@@ -174,6 +174,9 @@ var registeredNames = map[string]string{
 	"sekolahmenengahpertama": "smp", "madrasahtsanawiyah": "mts",
 	"sekolahmenengahatas": "sma", "madrasahaliyah": "ma",
 	"sekolahmenengahkejuruan": "smk", "pondokpesantren": "pesantren",
+	"madrasahdiniyahtakmiliyahula": "mdt_ula", "mdtula": "mdt_ula",
+	"madrasahdiniyahtakmiliyahwustha": "mdt_wustha", "mdtwustha": "mdt_wustha",
+	"madrasahdiniyahtakmiliyahulya": "mdt_ulya", "mdtulya": "mdt_ulya",
 }
 
 // registeredLevel reads the unit type as the registers write it: a short label or the full name. Empty means unknown.

@@ -43,7 +43,7 @@ func TestReconciliationConsoleAccess(t *testing.T) {
 			next.ServeHTTP(w, r.WithContext(c))
 		})
 	})
-	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, app.Handler(&h),
+	a := fx.New(fx.NopLogger, app.Kernel(ctx, cfg, slog.New(slog.DiscardHandler)), mods, app.OnFirstUse, app.Handler(&h),
 		fx.Supply(fx.Annotated{Group: "api_middleware", Target: auth}))
 	if err := a.Start(ctx); err != nil {
 		t.Fatal(err)

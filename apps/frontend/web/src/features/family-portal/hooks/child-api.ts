@@ -6,6 +6,14 @@ import {
   type NewLeaveNotice,
 } from "@cendekia/api-client/attendance";
 import {
+  askChildLeave,
+  cancelChildLeave,
+  getChildBoarding,
+  type LeavePlan,
+  listChildHealthVisits,
+  listChildLeaves,
+} from "@cendekia/api-client/boarding";
+import {
   listChildAnnouncements,
   listTeacherMessages,
   markTeacherMessagesSeen,
@@ -14,6 +22,14 @@ import {
 } from "@cendekia/api-client/communication";
 import { getChildSavings } from "@cendekia/api-client/finance";
 import { listChildReportCards } from "@cendekia/api-client/grading";
+import {
+  createChildCollector,
+  getChildPickup,
+  listChildDiary,
+  type PermitDays,
+  withdrawChildCollector,
+} from "@cendekia/api-client/preschool";
+import { getChildTahfizh } from "@cendekia/api-client/tahfizh";
 import { infiniteQueryOptions, type QueryClient, queryOptions } from "@tanstack/react-query";
 
 import { ok } from "~/api/desk-requests";
@@ -99,6 +115,92 @@ export const leaveChanged = (client: QueryClient, child: string) =>
       client.invalidateQueries({ queryKey }),
     ),
   );
+
+export const childPickupQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "pickup"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildPickup(about(child));
+        if (result.status !== 200) throw new Error("getChildPickup");
+        return result.data;
+      }),
+  });
+
+export const allowCollector = (child: string, idempotencyKey: string, permit: PermitDays) =>
+  ok<{ name: string }>(
+    createChildCollector(permit, {
+      headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey },
+    }),
+  );
+
+export const stopCollector = (child: string, permit: string) =>
+  withdrawChildCollector(permit, about(child));
+
+export const childDiaryQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "diary"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildDiary(about(child));
+        if (result.status !== 200) throw new Error("listChildDiary");
+        return result.data;
+      }),
+  });
+
+export const childMemorisationQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "memorisation"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildTahfizh(about(child));
+        if (result.status !== 200) throw new Error("getChildTahfizh");
+        return result.data;
+      }),
+  });
+
+/** A child who does not live in a dormitory has nothing here, like a school without one. */
+export const childBedQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "bed"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await getChildBoarding(about(child));
+        if (result.status !== 200) throw new Error("getChildBoarding");
+        return result.data.bed ?? { absent: "" };
+      }),
+  });
+
+export const childStayLeavesQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "stay-leaves"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildLeaves(about(child));
+        if (result.status !== 200) throw new Error("listChildLeaves");
+        return result.data;
+      }),
+  });
+
+export const askStayLeave = (child: string, idempotencyKey: string, plan: LeavePlan) =>
+  ok(
+    askChildLeave(plan, {
+      headers: { "X-Child-ID": child, "Idempotency-Key": idempotencyKey },
+    }),
+  );
+
+export const cancelStayLeave = (child: string, id: string) => cancelChildLeave(id, about(child));
+
+export const childHealthQuery = (child: string) =>
+  queryOptions({
+    queryKey: key(child, "health"),
+    queryFn: () =>
+      orAbsent(async () => {
+        const result = await listChildHealthVisits(about(child));
+        if (result.status !== 200) throw new Error("listChildHealthVisits");
+        return result.data.items.length > 0 ? result.data : { absent: "" };
+      }),
+  });
 
 export const childReportCardsQuery = (child: string) =>
   queryOptions({

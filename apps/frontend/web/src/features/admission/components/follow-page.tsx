@@ -11,7 +11,7 @@ import { toast } from "sonner";
 
 import { errorMessage, refusalOf } from "~/api/errors";
 import { Facts } from "~/components/display/fact-list";
-import { Failure, FormSheet } from "~/components/forms/form-sheet";
+import { Failure, FormDialog } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 import { admissionCode, followLink } from "~/lib/admission-paths";
 
@@ -167,7 +167,7 @@ function Followed({ code, own, onChanged, onLeave }: Followable & { onLeave: () 
         )}
       </div>
       {asking === "correct" && (
-        <FormSheet
+        <FormDialog
           wide
           title={m.adm_edit()}
           submit={own.state === "returned" ? m.apply_send_again() : m.adm_save()}
@@ -176,7 +176,7 @@ function Followed({ code, own, onChanged, onLeave }: Followable & { onLeave: () 
           onClose={() => ask(undefined)}
         >
           {(errors, changed) => <FamilyFields family={own} errors={errors} changed={changed} />}
-        </FormSheet>
+        </FormDialog>
       )}
       {asking === "withdraw" && (
         <WithdrawDialog

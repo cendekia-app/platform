@@ -20,7 +20,7 @@ import { toast } from "sonner";
 import { errorMessage } from "~/api/errors";
 import { ListState } from "~/components/directory/directory-card";
 import { AskDialog } from "~/components/forms/ask-dialog";
-import { ReasonSheet } from "~/components/forms/reason-sheet";
+import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { announcementsApi, keys } from "../hooks/announcements-api";
@@ -57,7 +57,7 @@ export function AnnouncementSheet({
   const row = query.data;
   if (row && asking === "withdraw")
     return (
-      <ReasonSheet
+      <ReasonDialog
         title={m.ann_withdraw_title()}
         about={m.ann_withdraw_about()}
         action={m.ann_withdraw()}

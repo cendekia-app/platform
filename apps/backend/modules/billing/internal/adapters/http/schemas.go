@@ -19,6 +19,7 @@ type Plan struct {
 	UnitFloorMonth      int64    `json:"unitFloorMonth" minimum:"0" maximum:"1000000000" doc:"Rupiah per unit per month at least."`
 	OnboardingFee       int64    `json:"onboardingFee" minimum:"0" maximum:"1000000000" doc:"Rupiah, once."`
 	Active              bool     `json:"active"`
+	Published           bool     `json:"published" doc:"Shown on the public price page while active."`
 	Version             int32    `json:"version" minimum:"1" maximum:"2147483647"`
 }
 
@@ -43,6 +44,7 @@ type CreatePlan struct {
 	UnitFloorMonth      int64  `json:"unitFloorMonth" minimum:"0" maximum:"1000000000"`
 	OnboardingFee       int64  `json:"onboardingFee" minimum:"0" maximum:"1000000000"`
 	Active              *bool  `json:"active,omitempty" nullable:"false" default:"true" doc:"Defaults to true; an explicit false creates an inactive plan."`
+	Published           bool   `json:"published,omitempty" doc:"Shown on the public price page while active."`
 }
 
 func (CreatePlan) SchemaDescription() string {
@@ -53,6 +55,7 @@ func (CreatePlan) SchemaDescription() string {
 type UpdatePlan struct {
 	Name                *string `json:"name,omitempty" minLength:"1" maxLength:"100" pattern:"^[^\\x00-\\x1f]*$" nullable:"false"`
 	Active              *bool   `json:"active,omitempty" nullable:"false"`
+	Published           *bool   `json:"published,omitempty" nullable:"false"`
 	Term                *string `json:"term,omitempty" enum:"pilot,semester,one_year,two_years" nullable:"false"`
 	RatePerStudentMonth *int64  `json:"ratePerStudentMonth,omitempty" minimum:"0" maximum:"100000000" nullable:"false"`
 	TermMultiplierBP    *int32  `json:"termMultiplierBp,omitempty" minimum:"1" maximum:"100000" nullable:"false"`

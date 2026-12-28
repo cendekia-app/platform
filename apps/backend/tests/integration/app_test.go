@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"testing"
@@ -47,10 +48,11 @@ var testAuth = fx.Supply(fx.Annotated{Group: "api_middleware", Target: server.Mi
 func handler(t *testing.T, appURL string, modules ...fx.Option) http.Handler {
 	t.Helper()
 	var h http.Handler
-	a := fx.New(app.Kernel(t.Context(), testConfig(appURL), slog.New(slog.DiscardHandler)), testAuth, fx.Options(modules...), app.Handler(&h))
+	a := fx.New(app.Kernel(t.Context(), testConfig(appURL), slog.New(slog.DiscardHandler)), app.OnFirstUse, testAuth, fx.Options(modules...), app.Handler(&h))
 	if err := a.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = a.Stop(t.Context()) })
+	// nil: the testing package holds finished cleanups, and so the whole application, until the last parallel test ends.
+	t.Cleanup(func() { _, a = a.Stop(context.WithoutCancel(t.Context())), nil })
 	return h
 }

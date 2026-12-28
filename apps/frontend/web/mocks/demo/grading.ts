@@ -175,6 +175,7 @@ function seed(): State {
       status: "draft" as const,
       returnReason: "",
       mine: index === 0,
+      diniyah: false,
       version: 1,
       items: pupilsOf(index).map((p, n): ReportPupil =>
         Object.assign({}, p, n < 2 ? { sick: n, excused: 1, unexcused: 0 } : {}, {

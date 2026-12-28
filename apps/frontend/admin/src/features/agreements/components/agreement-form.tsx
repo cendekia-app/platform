@@ -7,23 +7,28 @@ import { Select } from "@cendekia/ui/components/select";
 import { Textarea } from "@cendekia/ui/components/textarea";
 import { useState } from "react";
 
-import { type FormErrors, FormSheet, text } from "~/components/form-sheet";
+import { type FormErrors, FormDialog, text } from "~/components/form-dialog";
 import { FoundationField } from "~/components/record-fields";
 import { matchOptions, writeOptions } from "~/lib/console-api";
 import { usePlans } from "~/lib/use-plans";
+
+type AgreementDraft = Pick<Agreement, "planCode" | "studentQuota">;
 
 /** Records a foundation's licence as signed, or corrects one: its plan, student quota and dates. */
 export function AgreementForm({
   agreement,
   foundation,
+  draft,
   onClose,
 }: {
   agreement?: Agreement;
   foundation?: string;
+  /** What the foundation asked for, to start a new licence with. */
+  draft?: AgreementDraft;
   onClose: () => void;
 }) {
   return (
-    <FormSheet
+    <FormDialog
       title={agreement ? m.console_agreement_edit() : m.console_agreement_new()}
       description={agreement ? undefined : m.console_agreement_new_hint()}
       onClose={onClose}
@@ -56,21 +61,29 @@ export function AgreementForm({
               placeholder={m.console_reference_example()}
             />
           </Field>
-          <Terms agreement={agreement} errors={errors} />
+          <Terms agreement={agreement} draft={draft} errors={errors} />
           <Field label={m.console_note()} optional hint={m.console_note_hint()}>
             <Textarea name="note" maxLength={500} defaultValue={agreement?.note} />
           </Field>
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 
-function Terms({ agreement, errors }: { agreement?: Agreement; errors: FormErrors }) {
+function Terms({
+  agreement,
+  draft = agreement,
+  errors,
+}: {
+  agreement?: Agreement;
+  draft?: AgreementDraft;
+  errors: FormErrors;
+}) {
   const [start, setStart] = useState(agreement?.startsOn ?? "");
   const { plans } = usePlans();
   const choices = plans
-    .filter((plan) => plan.active || plan.code === agreement?.planCode)
+    .filter((plan) => plan.active || plan.code === draft?.planCode)
     .map((plan) => ({ value: plan.code, label: plan.name }));
   return (
     <>
@@ -80,7 +93,7 @@ function Terms({ agreement, errors }: { agreement?: Agreement; errors: FormError
             key={choices.length}
             name="planCode"
             required
-            defaultValue={agreement?.planCode}
+            defaultValue={draft?.planCode}
             placeholder={m.group_prompt()}
             options={choices}
           />
@@ -92,7 +105,7 @@ function Terms({ agreement, errors }: { agreement?: Agreement; errors: FormError
             inputMode="numeric"
             pattern="[1-9][0-9]{0,5}"
             title={m.console_quota_format()}
-            defaultValue={agreement?.studentQuota}
+            defaultValue={draft?.studentQuota}
           />
         </Field>
       </div>

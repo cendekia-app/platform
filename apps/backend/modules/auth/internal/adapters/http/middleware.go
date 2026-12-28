@@ -73,6 +73,12 @@ type callerKey struct{}
 // needs to accept an invitation. It is never serialised.
 type clerkUserKey struct{}
 
+// SignedInUser is the verified Clerk user ID of the request, empty when nobody signed in. It stays inside auth.
+func SignedInUser(ctx context.Context) string {
+	user, _ := ctx.Value(clerkUserKey{}).(string)
+	return user
+}
+
 func (l *InvitationLimits) serveVerified(w nethttp.ResponseWriter, r *nethttp.Request, next nethttp.Handler, sessions *application.Sessions, claims *clerk.SessionClaims) {
 	verified := claims.FactorVerificationAge[1] >= 0
 	ctx := application.WithProofAge(r.Context(), claims.FactorVerificationAge[0], claims.FactorVerificationAge[1])

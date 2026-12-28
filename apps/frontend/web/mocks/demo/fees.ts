@@ -326,6 +326,7 @@ function receipt(
     amountInWords: words.get(patch.amount) ?? "sesuai jumlah yang tertera",
     lines: [],
     reversed: false,
+    awaitsReplacement: false,
     stampReviewRequired: patch.amount > 5_000_000,
     ...patch,
   };
@@ -595,6 +596,28 @@ const billHandlers = [
   }),
 ];
 
+/** A reversed payment leaves its bills unpaid. Put on the wrong bill, its money waits to be recorded again. */
+function takeBack(store: Store, paper: FeeReceipt, row: FeeCorrection) {
+  for (const { invoiceId, amount } of paper.lines) {
+    const owed = store.invoices.find(({ id }) => id === invoiceId);
+    if (!owed) continue;
+    owed.paidAmount -= amount;
+    owed.balance += amount;
+    owed.status = owed.paidAmount ? "partial" : "open";
+  }
+  paper.reversed = true;
+  if (row.reason !== "wrong_allocation" && row.reason !== "billing_error") return;
+  paper.awaitsReplacement = true;
+  row.replaceReceiptId = paper.id;
+}
+function recordedAgain(store: Store, paymentId: string) {
+  const paper = store.receipts.find((row) => row.paymentId === paymentId);
+  if (!paper) return;
+  paper.awaitsReplacement = false;
+  for (const row of store.corrections)
+    if (row.replaceReceiptId === paper.id) row.replaceReceiptId = undefined;
+}
+
 const paymentHandlers = [
   http.get(`${base}/fee-payments`, ({ request }) => {
     const id = query(request).get("feeInvoiceId");
@@ -606,11 +629,13 @@ const paymentHandlers = [
   }),
   http.post(`${base}/fee-payments`, async ({ request }) => {
     const store = storeOf(request);
-    const { allocations, channel, receivedOn, amount } = (await request.json()) as FeePaymentCreate;
+    const { allocations, channel, receivedOn, amount, replacesPaymentId } =
+      (await request.json()) as FeePaymentCreate;
     const owner = store.invoices.find(({ id }) => id === allocations[0]?.feeInvoiceId);
     if (!owner || !settle(store, allocations))
       return refuse("allocation-invalid", "Periksa jumlah pembayaran dan sisa tagihan", 422);
-    if (channel === "cash") store.mine.fees += amount;
+    if (replacesPaymentId) recordedAgain(store, replacesPaymentId);
+    else if (channel === "cash") store.mine.fees += amount;
     return HttpResponse.json(take(store, owner.studentId, allocations, channel, receivedOn), {
       status: 201,
     });
@@ -660,7 +685,12 @@ const paymentHandlers = [
 const proposalHandlers = [
   http.get(`${base}/fee-corrections`, ({ request }) => {
     const status = query(request).get("status");
-    return page(storeOf(request).corrections.filter((row) => !status || row.status === status));
+    const held = status === "awaiting_replacement";
+    return page(
+      storeOf(request).corrections.filter((row) =>
+        held ? row.replaceReceiptId : !status || row.status === status,
+      ),
+    );
   }),
   http.post(`${base}/fee-corrections`, async ({ request }) => {
     const store = storeOf(request);
@@ -697,6 +727,8 @@ const proposalHandlers = [
       billed.balance -= row.amount;
       if (!billed.balance) Object.assign(billed, { status: "waived", overdueDays: 0 });
     }
+    const paper = store.receipts.find(({ paymentId }) => paymentId === row.targetId);
+    if (decision === "approve" && paper) takeBack(store, paper, row);
     return HttpResponse.json(row);
   }),
   http.get(`${base}/fee-opening-arrears`, ({ request }) => {

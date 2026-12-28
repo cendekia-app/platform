@@ -79,6 +79,10 @@ func TestLiveStack(t *testing.T) {
 	school := seed(t, d, api, idp)
 	seeder{t, api, idp}.feeRule(school)
 	seedClosing(t, d, api, idp, &school)
+	seedPreschool(t, d, api, idp, &school)
+	seedMadrasah(t, d, api, idp, &school)
+	seedDiniyah(t, d, api, idp, &school)
+	seedPesantren(t, d, api, idp, &school)
 	roles := serveRoles(t, api, idp, school.accounts, dist)
 
 	if mode == "up" {

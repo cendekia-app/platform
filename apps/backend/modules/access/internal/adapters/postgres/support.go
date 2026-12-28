@@ -2,8 +2,10 @@ package postgres
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -118,6 +120,38 @@ func (r *Administration) CreateGrant(ctx context.Context, unit value.ID, g appli
 		})
 	})
 	return out, replay, err
+}
+
+// Onboarding reports on one unit without opening any of its records to the console.
+func (r *Administration) Onboarding(ctx context.Context, unit value.ID) (domain.Onboarding, error) {
+	out := domain.Onboarding{State: "none"}
+	subject, _ := tenancy.SubjectFrom(ctx)
+	ctx, err := r.onboardingScope(ctx, subject, unit)
+	if err != nil {
+		return out, err
+	}
+	err = r.transaction(ctx, false, func(tx pgx.Tx) error {
+		staffed, err := r.staffed(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if staffed {
+			out.State = "staffed"
+			return nil
+		}
+		var until time.Time
+		err = tx.QueryRow(ctx, `SELECT expires_at FROM access.support_grant
+WHERE kind = 'onboarding' AND revoked_at IS NULL AND expires_at > $1 LIMIT 1`, r.Clock.Now()).Scan(&until)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("read onboarding: %w", err)
+		}
+		out = domain.Onboarding{State: "open", ExpiresAt: &until}
+		return nil
+	})
+	return out, err
 }
 
 // announceGrant tells other modules that support access began.

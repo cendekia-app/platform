@@ -92,10 +92,19 @@ for (const width of [360, 1280]) {
     const dialog = page.getByRole("dialog");
     await button(page, "Buat gelombang").click();
     await expect(dialog.getByRole("textbox", { name: "Nama gelombang" })).toBeVisible();
-    await dialog.getByRole("button", { name: "Simpan gelombang" }).click();
+    await dialog.getByRole("button", { name: "Lanjut" }).click();
     await expect(dialog.getByText("Wajib diisi.").first()).toBeVisible();
     await shoot(page, "13-buat-" + width);
-    await dialog.getByRole("button", { name: "Batal" }).click();
+    await dialog.getByRole("textbox", { name: "Nama gelombang" }).fill("Gelombang 3");
+    await dialog.getByRole("combobox", { name: "Masuk ke kelas" }).click();
+    await page.getByRole("option").first().click();
+    await dialog.getByRole("button", { name: "Lanjut" }).click();
+    await shoot(page, "13-kursi-" + width);
+    // The cross asks before it throws the answers away.
+    await page.keyboard.press("Escape");
+    await shoot(page, "13-buang-" + width);
+    await page.getByRole("button", { name: "Buang isian" }).click();
+    await expect(dialog).toHaveCount(0);
 
     await main.getByRole("button", { name: /Gelombang 2/ }).click();
     await expect(main.getByText("Ketentuan gelombang")).toBeVisible();

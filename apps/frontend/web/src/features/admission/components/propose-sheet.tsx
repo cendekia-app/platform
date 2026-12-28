@@ -13,7 +13,7 @@ import { useState } from "react";
 
 import { FormError } from "~/api/errors";
 import { Facts } from "~/components/display/fact-list";
-import { FormSheet } from "~/components/forms/form-sheet";
+import { FormDialog } from "~/components/forms/form-sheet";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi } from "../hooks/admission-api";
@@ -35,7 +35,7 @@ export function ProposeSheet({
   const [tied, setTied] = useState<ApplicationRow[]>([]);
   const next = forecast(wave);
   return (
-    <FormSheet
+    <FormDialog
       title={m.adm_propose()}
       description={m.adm_propose_about()}
       submit={m.adm_propose_submit()}
@@ -98,7 +98,7 @@ export function ProposeSheet({
           )}
         </>
       )}
-    </FormSheet>
+    </FormDialog>
   );
 }
 
