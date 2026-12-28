@@ -56,8 +56,9 @@ func FeeYear(ctx context.Context, tx pgx.Tx, year value.ID) (application.FeeYear
 const feePlacements = `SELECT wanted.student,p.known,p.active,p.grade_level_id,p.class,p.revision,p.since,p.admission,p.unknown
 FROM unnest($2::uuid[]) AS wanted(student) CROSS JOIN LATERAL (
 WITH spans AS (
- SELECT p.class_group_id,p.effective_from,p.through_day,p.revision,s.number,s.ends_on
+ SELECT p.class_group_id,p.effective_from,p.through_day,p.revision,s.number,s.ends_on,e.ended_on
  FROM roster.placement_span p JOIN roster.semester s ON (s.unit_id,s.id)=(p.unit_id,p.semester_id)
+ JOIN roster.enrolment e ON (e.unit_id,e.id)=(p.unit_id,p.enrolment_id)
  WHERE p.unit_id=(SELECT tenancy.current_unit()) AND p.student_id=wanted.student AND s.school_year_id=$1 AND p.through_day>=p.effective_from
 ), latest AS (
  SELECT * FROM spans WHERE effective_from<=$3 ORDER BY number DESC,effective_from DESC,revision DESC LIMIT 1
@@ -73,7 +74,7 @@ WITH spans AS (
  FROM years ORDER BY starts_on LIMIT 1
 )
 SELECT EXISTS(SELECT FROM years) AS known,
- coalesce(l.through_day>=$3 OR (l.through_day=l.ends_on AND $3<=y.ends_on AND NOT EXISTS(
+ coalesce(l.through_day>=$3 OR (l.through_day=l.ends_on AND (l.ended_on IS NULL OR $3<l.ended_on) AND $3<=y.ends_on AND NOT EXISTS(
   SELECT FROM roster.semester n WHERE n.unit_id=y.unit_id AND n.school_year_id=y.id AND n.number>l.number AND n.starts_on<=$3)),false) AS active,
  g.grade_level_id,coalesce(g.name,'') AS class,coalesce(l.revision,0) AS revision,(SELECT min(effective_from) FROM spans) AS since,
  a.id AS admission,coalesce(a.unknown,true) AS unknown
