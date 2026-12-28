@@ -8,7 +8,7 @@ import { admissionApi } from "../hooks/admission-api";
 import { applicantFacts, deskApplicant } from "../model/applicant-facts";
 import { wantedSections } from "../model/form-plan";
 import { day, waveName } from "../model/intake";
-import { FormPaper } from "./form-paper";
+import { formPaper } from "./form-paper";
 import { PrintSheet } from "./print-sheet";
 
 /** The form of a wave without answers, for a family that writes on paper (0059 FR-013). */
@@ -33,13 +33,11 @@ export function PrintEmptyForm({ unit, wave }: { unit: string; wave: Intake }) {
             { label: m.adm_year(), value: wave.schoolYearName },
             { label: m.adm_sheet_until(), value: day(wave.endsOn) },
           ],
-          body: (
-            <FormPaper
-              school={school?.name ?? ""}
-              wave={wave}
-              sections={wantedSections(wave, catalogue)}
-            />
-          ),
+          body: formPaper({
+            school: school?.name ?? "",
+            wave,
+            sections: wantedSections(wave, catalogue),
+          }),
         }))
       }
     />
@@ -71,12 +69,12 @@ export function PrintFilledForm({
           facts: applicantFacts(deskApplicant(row, wave)),
           body: (
             <>
-              <FormPaper
-                school={school?.name ?? ""}
-                wave={wave}
-                sections={answers.sections.filter(({ sensitive }) => !sensitive)}
-                row={row}
-              />
+              {formPaper({
+                school: school?.name ?? "",
+                wave,
+                sections: answers.sections.filter(({ sensitive }) => !sensitive),
+                row,
+              })}
               {answers.sections.some(({ sensitive }) => sensitive) && (
                 <p className="doc-text-small mt-6">{m.adm_sheet_private()}</p>
               )}

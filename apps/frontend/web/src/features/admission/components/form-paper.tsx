@@ -159,7 +159,7 @@ const guardianLines = (guardian: Written["guardian"] | undefined): Line[] => [
 ];
 
 /** What a family writes once the child has the seat. */
-function LaterPart({ wave, sections, row }: FormPaperProps) {
+function laterPart({ wave, sections, row }: Form) {
   const statements = wave.form?.statements ?? [];
   const asked =
     sections.some(({ fields }) => fields.some((field) => field.later)) ||
@@ -198,7 +198,7 @@ function LaterPart({ wave, sections, row }: FormPaperProps) {
   );
 }
 
-type FormPaperProps = {
+type Form = {
   school: string;
   wave: Asked;
   sections: readonly FormSection[];
@@ -206,8 +206,11 @@ type FormPaperProps = {
   row?: Written;
 };
 
-/** The whole form of a wave on paper: what a family writes now, then what it writes once the child has the seat. */
-export function FormPaper({ school, wave, sections, row }: FormPaperProps) {
+/**
+ * The whole form of a wave on paper: what a family writes now, then what it writes once the child has the seat. No
+ * component: `PrintSheet` calls it in the language of the wave, and a component would render after that.
+ */
+export function formPaper({ school, wave, sections, row }: Form) {
   const filled = !!row;
   return (
     <>
@@ -222,7 +225,7 @@ export function FormPaper({ school, wave, sections, row }: FormPaperProps) {
         {m.apply_consent({ school })}
       </p>
       {signature()}
-      <LaterPart {...{ school, wave, sections, row }} />
+      {laterPart({ school, wave, sections, row })}
     </>
   );
 }
