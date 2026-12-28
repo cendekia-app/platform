@@ -340,6 +340,7 @@ components:
           description: Capitals, digits, / . - and the parts {YYYY}, {YY}, {MM}, {ROM} and one {SEQ:n}. A format outside this grammar is refused with the rule it breaks.
           maxLength: 60
           minLength: 6
+          pattern: ^[^\x00-\x1f]*$
           type: string
         resetPeriod:
           enum:
