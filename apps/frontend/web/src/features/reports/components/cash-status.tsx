@@ -199,7 +199,7 @@ function Balance({ status, children }: { status: ReconciliationSummary; children
                 ? m.reconciliation_balanced()
                 : m.reconciliation_mismatch({ amount: money(Math.abs(difference)) })}
             </span>
-            <span className="block text-sm opacity-80">
+            <span className="block text-sm">
               {m.reconciliation_basis({ date: day(status.asOfDate) })}
             </span>
           </span>

@@ -182,6 +182,7 @@ func TestLeaveFromWordToReturn(t *testing.T) {
 		t.Error("a retry made a second leave")
 	}
 	wantProblem(t, w.askFor("operator", "a1", leavePlan("home", "2027-02-13", "2027-02-14T12:00:00+07:00", "alone"), mother, "Idempotency-Key", "satu"), 422, "idempotency-key-reused")
+	wantProblem(t, w.askFor("operator", "a1", strings.Replace(trip, "Paman Joko", "Paman Budi", 1), mother, "Idempotency-Key", "satu"), 422, "idempotency-key-reused")
 	wantProblem(t, w.askFor("operator", "a1", trip, mother), 409, "leave-open")
 	wantProblem(t, w.sleep("operator", "a1", ""), 409, "leave-open")
 
@@ -270,6 +271,7 @@ func TestHealthRecordsBelongToKeepers(t *testing.T) {
 	if again := w.must(w.visit("homeroom_a", "a1", restsUntilSunday, "Idempotency-Key", "satu"), 201)["id"]; again != first {
 		t.Error("a retry made a second visit")
 	}
+	wantProblem(t, w.visit("homeroom_a", "a1", strings.Replace(restsUntilSunday, "2027-02-14", "2027-02-15", 1), "Idempotency-Key", "satu"), 422, "idempotency-key-reused")
 	got := w.must(w.teacher("homeroom_a", "GET", pupil, ""), 200)
 	if got["note"] != "Alergi penisilin" || len(rows(got, "visits")) != 1 || rows(got, "visits")[0]["mine"] != true {
 		t.Errorf("the keeper reads %v", got)

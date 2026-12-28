@@ -97,6 +97,17 @@ func (l Leave) Accompanied() (Leave, error) {
 	return l, nil
 }
 
+// SameAs reports whether a repeated request asks for the same leave. The companion counts: the gate hands the pupil to
+// whoever is written down.
+func (l Leave) SameAs(o Leave) bool {
+	return l.Kind == o.Kind && l.Reason == o.Reason && l.Begins == o.Begins && l.Due.Equal(o.Due) && l.Company == o.Company &&
+		l.Companion == o.Companion && same(l.Guardian, o.Guardian) && l.Via == o.Via && same(l.Holiday, o.Holiday)
+}
+
+func same[T comparable](a, b *T) bool {
+	return a == nil && b == nil || a != nil && b != nil && *a == *b
+}
+
 // MayGo decides whether the pupil may leave now (FR-008, FR-009). A holiday needs no approval (FR-020). verified says
 // whether the guardian who agreed has verified authority today; checked, whether staff compared the companion with an
 // identity card.
