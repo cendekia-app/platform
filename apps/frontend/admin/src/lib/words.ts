@@ -27,17 +27,23 @@ export const ticketCategories: Words<SupportTicketCategory> = {
   privacy: m.console_ticket_privacy,
   other: m.console_other,
 };
-export const ticketChannels: Words<SupportTicketChannel> = {
+/** Ways staff record by hand; a question from the app files itself. */
+export const enteredChannels = {
   whatsapp: m.console_channel_whatsapp,
   email: m.console_channel_email,
   phone: m.console_channel_phone,
   in_person: m.console_channel_in_person,
+};
+export const ticketChannels: Words<SupportTicketChannel> = {
+  ...enteredChannels,
+  app: m.console_channel_app,
 };
 export const reporterRoles: Words<SupportTicketReporterRole> = {
   operator: m.access_role_operator,
   treasurer: m.access_role_treasurer,
   teller: m.access_role_teller,
   homeroom_teacher: m.access_role_homeroom_teacher,
+  teacher: m.access_role_teacher,
   principal: m.access_role_principal,
   foundation_board: m.access_role_foundation_board,
   guardian: m.access_role_guardian,

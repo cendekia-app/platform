@@ -14,11 +14,13 @@ import { MoreButton } from "./more-button";
 import { PartCard, PartNote } from "./part-card";
 import { ReaderRow } from "./reader-row";
 
+const icon = <ChatsCircleIcon />;
+
 /** The conversation with the teacher who leads the child's class (0037). */
 export function ChildMessages({ child }: { child: string }) {
   const query = useInfiniteQuery(childMessagesQuery(child));
   return (
-    <PartCard title={m.nav_messages()} icon={<ChatsCircleIcon />} query={query}>
+    <PartCard title={m.nav_messages()} icon={icon} query={query}>
       {(inbox) =>
         inbox.teacherName && inbox.serviceHours && inbox.conversation ? (
           <Teacher

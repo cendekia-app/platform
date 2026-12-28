@@ -4,7 +4,15 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { isClientError } from "~/api/errors";
 
-import { draftOf, isChanged, marksOf, proposedBy, type Draft } from "../model/marks";
+import {
+  draftOf,
+  fillPresent,
+  isChanged,
+  marksOf,
+  proposedBy,
+  type Choice,
+  type Draft,
+} from "../model/marks";
 import { send, type Command } from "./attendance-api";
 
 export type Problem = "missing" | "reason" | "unchanged";
@@ -57,7 +65,10 @@ export function useRegister(
   }, []);
 
   const editing = data.editable && (!data.accepted || correcting);
-  const shown: Draft = { ...(data.accepted ? accepted : proposedBy(data.pupils)), ...draft };
+  // Everyone starts present unless a guardian wrote. A correction assumes nothing about a pupil without a mark.
+  const start = data.accepted ? accepted : fillPresent(data.pupils, proposedBy(data.pupils));
+  const shown: Draft = { ...start, ...draft };
+  const changed = isChanged(data.pupils, draft, start);
 
   function edit(next: Draft) {
     if (locked) return;
@@ -72,7 +83,7 @@ export function useRegister(
     const body = { classGroupId: classGroup, day, basis: data.basis, marks };
     const key = crypto.randomUUID();
     if (!data.accepted) return submission.mutate({ key, body });
-    if (!isChanged(data.pupils, draft, accepted)) return setProblem("unchanged");
+    if (!changed) return setProblem("unchanged");
     if (!reason) return setProblem("reason");
     const { id, version } = data.accepted;
     submission.mutate({ key, body, register: { id, version }, reason });
@@ -84,11 +95,14 @@ export function useRegister(
     locked,
     problem,
     reason,
-    dirty: locked || isChanged(data.pupils, draft, accepted),
+    changed,
+    dirty: locked || changed,
     sending: submission.isPending,
     unanswered,
     refusal: unanswered ? null : submission.error,
-    edit,
+    pick: (id: string, choice: Choice) => edit({ ...draft, [id]: choice }),
+    /** Everyone back to present; what guardians wrote stays. */
+    reset: () => edit({}),
     submit,
     resend,
     pickReason: (next: Correction["reason"]) => {

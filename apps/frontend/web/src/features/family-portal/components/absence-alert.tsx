@@ -1,46 +1,110 @@
+import type { ChildAttendance, ChildDay } from "@cendekia/api-client/attendance";
 import { m } from "@cendekia/i18n/messages";
+import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Notice } from "@cendekia/ui/components/notice";
+import { PaperPlaneRightIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { dateRanges } from "~/lib/day-ranges";
 import { daySpan } from "~/lib/week";
 
-import { childAttendanceQuery, childLeaveQuery } from "../hooks/child-api";
+import { childLeaveQuery } from "../hooks/child-api";
+import { letterDays } from "../model/attendance-book";
+import { AttendanceLeaves } from "./attendance-leaves";
 import { LeaveSheet } from "./leave-sheet";
 
-/** Days the school recorded without a reason, until the guardian gives one or the teacher corrects them (0037 UX-005). */
-export function AbsenceAlert({ child, name }: { child: string; name: string }) {
-  const attendance = useQuery(childAttendanceQuery(child)).data;
-  const leave = useQuery(childLeaveQuery(child)).data;
+type Range = { from: string; through: string };
+
+const dates = (ranges: Range[]) =>
+  ranges.map(({ from, through }) => daySpan(from, through)).join(", ");
+
+/** A letter and a correction are different events. Keep the teacher's marks in view for both. */
+export function GuardianDays({
+  days,
+  child,
+  name,
+  attendance,
+}: {
+  child: string;
+  name: string;
+  attendance: ChildAttendance;
+  days: ChildDay[];
+}) {
+  const { data, isError } = useQuery(childLeaveQuery(child));
+  const leave = !isError && data && "items" in data ? data : undefined;
   const [open, setOpen] = useState(false);
-  const ranges = dateRanges(
-    attendance && "unexplained" in attendance ? attendance.unexplained : [],
-  );
-  const [first] = ranges;
-  if (!first) return null;
-  const takesNotices = !!leave && "items" in leave;
+  const { pending, sent } = letterDays(attendance, leave?.items ?? []);
+  const [first] = pending;
+  const onlyPending = isOnlyMark(days, pending);
   return (
     <>
-      <Notice
-        tone="warning"
-        title={m.absent_title({ name })}
-        action={
-          takesNotices && (
-            <Button className="min-h-11" onClick={() => setOpen(true)}>
-              {m.leave_send()}
-            </Button>
-          )
-        }
-      >
-        {m.absent_days({
-          days: ranges.map(({ from, through }) => daySpan(from, through)).join(", "),
-        })}
-      </Notice>
-      {takesNotices && open && (
+      {!onlyPending && <AttendanceLeaves days={days} />}
+      {first && (
+        <AbsenceAlert
+          name={name}
+          pending={pending}
+          only={onlyPending}
+          send={leave ? () => setOpen(true) : undefined}
+        />
+      )}
+      {sent.length > 0 && (
+        <output className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+          <Badge tone="success">{m.leave_sent()}</Badge>
+          {days.length > 1 && <span className="text-muted-foreground">{dates(sent)}</span>}
+        </output>
+      )}
+      {first && open && leave && (
         <LeaveSheet child={child} reach={leave} days={first} onClose={() => setOpen(false)} />
       )}
     </>
+  );
+}
+
+// With only one unexplained mark, the dated sentence is the entry itself.
+function isOnlyMark(days: ChildDay[], pending: Range[]) {
+  const [mark] = days;
+  const [range] = pending;
+  return (
+    days.length === 1 &&
+    pending.length === 1 &&
+    mark?.status === "alpa" &&
+    range?.from === mark.day &&
+    range.through === mark.day
+  );
+}
+
+function AbsenceAlert({
+  name,
+  pending,
+  only,
+  send,
+}: {
+  name: string;
+  pending: Range[];
+  only: boolean;
+  send: (() => void) | undefined;
+}) {
+  const message = (
+    <p className="min-w-0 flex-1 text-sm wrap-anywhere">
+      <strong className="font-medium text-destructive-ink">{m.absent_title({ name })}</strong>{" "}
+      {m.absent_days({ days: dates(pending) })}
+    </p>
+  );
+  return (
+    <div role="alert" className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      {only ? (
+        <ol className="flex-1">
+          <li>{message}</li>
+        </ol>
+      ) : (
+        message
+      )}
+      {send && (
+        <Button variant="primary" onClick={send}>
+          <PaperPlaneRightIcon aria-hidden />
+          {m.leave_send()}
+        </Button>
+      )}
+    </div>
   );
 }

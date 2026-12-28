@@ -402,7 +402,7 @@
   "collector_today": "اليوم فقط",
   "collector_days": "عدة أيام",
   "absent_title": "سُجل غياب {name} دون عذر",
-  "absent_days": "في {days}. أخبر المدرسة بالسبب.",
+  "absent_days": "في {days}.",
   "absent_short": "غياب دون عذر",
   "brd_title": "السكن الداخلي",
   "brd_bed": "{dormitory}، {room}",

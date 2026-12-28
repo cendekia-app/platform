@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+	"github.com/cendekia-app/platform/apps/backend/kernel/event"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	a "github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/application"
@@ -137,6 +138,14 @@ func (s session) Append(ctx context.Context, e a.Entry) error {
 	if err != nil {
 		return fmt.Errorf("append attendance revision: %w", err)
 	}
+	scope, _ := tenancy.From(ctx)
+	saved, err := event.New(d.RegisterSaved, scope.Unit, r.At, d.RegisterSavedV1{Version: 1, Class: e.Class, Day: e.Day})
+	if err != nil {
+		return fmt.Errorf("encode saved register: %w", err)
+	}
+	if err = event.Publish(ctx, s.tx, "attendance", saved); err != nil {
+		return fmt.Errorf("publish saved register: %w", err)
+	}
 	action := "attendance.register.create"
 	if r.Version > 1 {
 		action = "attendance.correction.create"
@@ -156,4 +165,19 @@ func (s session) Append(ctx context.Context, e a.Entry) error {
 		Action: action, TargetType: "attendance.register", TargetID: r.ID, Note: note,
 		Changes: []audit.Change{{Field: "marks", Secret: true}},
 	})
+}
+
+// DailyMarks projects only the latest revision, before filtering for a pupil.
+// Nil filters are for a principal's preview of the school's registers.
+func DailyMarks(ctx context.Context, tx db.TenantTx, first, last value.Date, class, student *value.ID) ([]d.DailyMark, error) {
+	return db.List(ctx, tx, "read accepted marks", `WITH current_days AS (
+ SELECT DISTINCT ON (class_group_id, school_day) class_group_id,school_day,marks
+ FROM attendance.register_revision WHERE unit_id=`+db.ReadableUnit+` AND school_day BETWEEN $1 AND $2
+ AND ($3::uuid IS NULL OR class_group_id=$3)
+ ORDER BY class_group_id,school_day,revision DESC
+ )
+ SELECT class_group_id,(mark->>'studentId')::uuid,school_day,mark->>'status',coalesce((mark->>'late')::boolean,false)
+ FROM current_days CROSS JOIN LATERAL jsonb_array_elements(marks) mark
+ WHERE ($4::uuid IS NULL OR (mark->>'studentId')::uuid=$4)
+ ORDER BY school_day,class_group_id,mark->>'studentId'`, []any{first, last, class, student}, pgx.RowToStructByPos[d.DailyMark])
 }

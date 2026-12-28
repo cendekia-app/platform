@@ -83,7 +83,7 @@ func (s *Signups) Mine(ctx context.Context) (domain.Signup, error) {
 }
 
 // Send files or changes the caller's request (FR-003).
-func (s *Signups) Send(ctx context.Context, version int32, content domain.SignupContent) (domain.Signup, error) {
+func (s *Signups) Send(ctx context.Context, id *value.ID, version int32, content domain.SignupContent) (domain.Signup, error) {
 	if err := s.open(ctx); err != nil {
 		return domain.Signup{}, err
 	}
@@ -106,6 +106,12 @@ func (s *Signups) Send(ctx context.Context, version int32, content domain.Signup
 		return domain.Signup{}, err
 	}
 	in := domain.Signup{SignupContent: content, ID: value.NewID(), State: domain.SignupSubmitted, SubmittedAt: s.Clock.Now()}
+	if (version == 0) != (id == nil) {
+		return domain.Signup{}, domain.ErrSignupDecided
+	}
+	if id != nil {
+		in.ID = *id
+	}
 	if err := s.Store.Send(ctx, key, version, in); err != nil {
 		return domain.Signup{}, err
 	}

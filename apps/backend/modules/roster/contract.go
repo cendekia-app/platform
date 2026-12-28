@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster/internal/domain"
 
@@ -317,4 +319,36 @@ func (d Desk) Seen(ctx context.Context, operation, target string, ids []value.ID
 // ClassCounter counts unarchived class groups and their current homeroom assignments.
 type ClassCounter interface {
 	ClassCounts(context.Context, SchoolYearID, value.Date) (groups, assigned int32, err error)
+}
+
+// CalendarSlot is the public schedule to which event permissions apply.
+type CalendarSlot struct {
+	Title      string
+	Start, End value.Date
+	Version    int32
+}
+
+// ReadCalendarSlot keeps the selected calendar version stable through the caller's transaction.
+func ReadCalendarSlot(ctx context.Context, tx pgx.Tx, id value.ID) (CalendarSlot, error) {
+	var slot CalendarSlot
+	var start, end time.Time
+	err := tx.QueryRow(ctx, `SELECT title,starts_on,ends_on,version FROM roster.school_event
+ WHERE unit_id=`+db.ReadableUnit+` AND id=$1 AND kind IN ('activity','meeting') AND removed_at IS NULL FOR SHARE`, id).Scan(&slot.Title, &start, &end, &slot.Version)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return slot, ErrNotFound
+	}
+	if err != nil {
+		return slot, fmt.Errorf("read scheduled event: %w", err)
+	}
+	slot.Start, slot.End = value.DateFromUTC(start), value.DateFromUTC(end)
+	return slot, nil
+}
+
+// HomeroomDays limits a current teacher's register history to days they led
+// that class. Ties match the order used by Assignments and ClassGroup.Homeroom.
+func HomeroomDays(ctx context.Context, tx db.TenantTx, staff, class value.ID, first, last value.Date) ([]value.Date, error) {
+	return db.List(ctx, tx, "read dated homeroom assignments", `SELECT $3::date + day FROM generate_series(0,$4::date-$3::date) day
+ WHERE (SELECT staff_id FROM roster.homeroom_assignment WHERE unit_id=tenancy.current_unit()
+ AND class_group_id=$2 AND effective_from<=$3::date+day ORDER BY effective_from DESC,created_at DESC,id LIMIT 1)=$1`,
+		[]any{staff, class, first, last}, pgx.RowTo[value.Date])
 }

@@ -21,6 +21,7 @@ func (ChildDay) SchemaDescription() string { return "The child's mark on one sch
 
 // ChildAttendance is what a guardian sees of the daily register.
 type ChildAttendance struct {
+	Arrival     *GateArrival `json:"arrival,omitempty"`
 	Present     int          `json:"hadir" minimum:"0" maximum:"200"`
 	Sick        int          `json:"sakit" minimum:"0" maximum:"200"`
 	Excused     int          `json:"izin" minimum:"0" maximum:"200"`
@@ -50,6 +51,13 @@ func (h Handler) childAttendance(ctx context.Context, _ *struct{}) (*Result[Chil
 		return nil, problem(err)
 	}
 	body := ChildAttendance{Days: make([]ChildDay, len(days)), Unexplained: append([]value.Date{}, unexplained...)}
+	arrival, err := h.gate.Family(ctx)
+	if err != nil {
+		return nil, problem(err)
+	}
+	if arrival != nil {
+		body.Arrival = arrivalView(*arrival)
+	}
 	marks := make([]domain.Mark, len(days))
 	for i, day := range days {
 		body.Days[i] = ChildDay{Day: day.On, Status: day.Status, Late: day.Late}

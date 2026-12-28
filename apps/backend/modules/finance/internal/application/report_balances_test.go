@@ -62,6 +62,27 @@ func TestReportLedgerEquation(t *testing.T) {
 	}
 }
 
+func TestReportCloseSkipsSeparateLedgers(t *testing.T) {
+	for _, kind := range []ledger.Kind{
+		ledger.KindPocketMoney, ledger.KindCoopEntry, ledger.KindCoopRegular, ledger.KindCoopVoluntary,
+		ledger.KindCoopFund, ledger.KindCoopStock, ledger.KindCoopResult,
+	} {
+		t.Run(string(kind), func(t *testing.T) {
+			var c ReportClose
+			amount := value.Rupiah(-1000)
+			if kind == ledger.KindCoopStock {
+				amount = 1000
+			}
+			if err := c.Add(kind, "", ReportBank{Balance: amount}); err != nil {
+				t.Fatal(err)
+			}
+			if c.Difference != 0 || c.Savings != 0 || c.Payable != 0 || c.Suspense != 0 || c.Cash != 0 || c.Safe != 0 || c.Receivable != 0 || len(c.Banks) != 0 {
+				t.Fatalf("separate ledger changed savings reconciliation: %+v", c)
+			}
+		})
+	}
+}
+
 func TestReportStatementTotals(t *testing.T) {
 	a := ReportAccount{Totals: ReportAmounts{Opening: 50000, Closing: 50000}}
 	for _, p := range []ReportPosting{{Source: ledger.SourceCollectiveDeposit, Change: 30000}, {Source: "finance.deduction", Change: -25000}, {Source: "finance.withdrawal", Change: -10000}, {Source: ledger.SourceDepositCorrection, Change: -5000}} {

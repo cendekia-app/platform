@@ -214,10 +214,14 @@ for (const { width, office, head, unit: key, group, address, name } of journeys)
     await agree(principal, "Tampilkan");
     await done(principal, "Prestasi tampil di situs");
     await principal.keyboard.press("Escape");
+    const drafts = (await (await principal.request.get(`${api}/site`, { headers })).json()) as {
+      pages: { slug: string; pageId: string; version: number }[];
+    };
     for (const slug of ["visi-misi", "pendaftaran", "jam-sekolah", "ekstrakurikuler"]) {
+      const draft = drafts.pages.find((page) => page.slug === slug);
       const shown = await principal.request.post(`${api}/site/pages/${slug}/state`, {
         headers,
-        data: { state: "live" },
+        data: { state: "live", pageId: draft?.pageId, version: draft?.version },
       });
       expect(shown.ok(), await shown.text()).toBe(true);
     }

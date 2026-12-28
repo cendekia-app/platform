@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/flag"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/domain"
 )
@@ -102,4 +104,13 @@ func (a absences) ClassAbsences(ctx context.Context, class value.ID, first, last
 		return nil, fmt.Errorf("count absences: %w", err)
 	}
 	return out, nil
+}
+
+// DailyMark is an accepted attendance fact, without the reason for a correction.
+type DailyMark = domain.DailyMark
+
+// DailyMarks returns corrected marks in day order. The caller checks the pupil,
+// register permission and class assignment. Only a school preview reads all classes.
+func DailyMarks(ctx context.Context, tx db.TenantTx, first, last value.Date, class, student *value.ID) ([]DailyMark, error) {
+	return postgres.DailyMarks(ctx, tx, first, last, class, student)
 }

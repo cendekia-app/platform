@@ -27,6 +27,9 @@ const InvoicesFlag = "billing.subscription_invoices"
 // SignupFlag opens the public price page and sign-up (spec 0052). It is global.
 const SignupFlag = "billing.self_serve_signup"
 
+// QuestionsFlag lets staff of a unit send questions to Cendekia from the app (spec 0030).
+const QuestionsFlag = "billing.support_questions"
+
 // Errors returned through Plans and Credits.
 var (
 	ErrPlanNotFound        = domain.ErrPlanNotFound

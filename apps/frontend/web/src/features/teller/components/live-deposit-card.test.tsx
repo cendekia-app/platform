@@ -180,7 +180,7 @@ describe("live teller desk", () => {
     await pickStudent();
     fireEvent.click(recordButton());
     const print = await screen.findByRole("button", { name: m.teller_print() });
-    expect(print).toHaveFocus();
+    expect(screen.getByRole("button", { name: m.teller_next() })).toHaveFocus();
     fireEvent.click(print);
     expect(await screen.findByText(m.savings_accounts_print_failed())).toBeVisible();
     fireEvent.click(print);
@@ -289,6 +289,52 @@ describe("live teller desk", () => {
     expect(await screen.findByLabelText(m.teller_find())).toBeVisible();
   });
 
+  it("waits for the roster before explaining an empty desk", async () => {
+    const { promise, release } = deferred();
+    server.use(
+      ...roster(),
+      http.get("*/savings/accounts", async () => {
+        await promise;
+        return HttpResponse.json({ items: [] });
+      }),
+    );
+    renderCard();
+    expect(screen.getByRole("status", { name: m.cs_loading() })).toBeVisible();
+    expect(screen.queryByText(m.teller_no_accounts())).toBeNull();
+    release();
+    expect(await screen.findByText(m.teller_no_accounts())).toBeVisible();
+    expect(screen.queryByLabelText(m.teller_find())).toBeNull();
+  });
+
+  it("keeps a typed amount when the suggestion arrives later, including an explicit zero", async () => {
+    const { promise, release } = deferred();
+    server.use(
+      ...roster(account),
+      http.get("*/savings/deposit-suggestions", async () => {
+        await promise;
+        return HttpResponse.json({
+          postedOn: "2026-12-20",
+          items: [{ ...aisyah, depositedTodayAmount: 3000 }],
+        });
+      }),
+    );
+    renderCard();
+    const find = await screen.findByLabelText(m.teller_find());
+    fireEvent.change(find, { target: { value: "aisy" } });
+    fireEvent.submit(find.closest("form")!);
+    const field = screen.getByLabelText(m.teller_amount());
+    fireEvent.change(field, { target: { value: "8000" } });
+    fireEvent.change(field, { target: { value: "" } });
+    release();
+    expect(await screen.findByText(formatRupiah(3000))).toBeVisible();
+    expect(field).toHaveValue("");
+    expect(recordButton()).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(m.cash_need_amount());
+    fireEvent.click(screen.getByRole("button", { name: /20[.]000/ }));
+    expect(field).toHaveValue("20.000");
+    expect(recordButton()).toBeEnabled();
+  });
+
   it("does not open a closed account", async () => {
     server.use(...roster({ ...account, status: "closed" }));
     renderCard();
@@ -297,6 +343,50 @@ describe("live teller desk", () => {
     expect(screen.getByRole("button", { name: /Aisyah Putri/ })).toBeDisabled();
     fireEvent.submit(field.closest("form")!);
     expect(screen.queryByLabelText(m.teller_amount())).toBeNull();
+  });
+
+  it("omits a known zero pending amount and shows the posted balance", async () => {
+    server.use(...roster({ ...account, pendingAmount: 0 }), usual());
+    renderCard();
+    await pickStudent();
+    expect(screen.getByText(formatRupiah(account.balance), { selector: "dd" })).toBeVisible();
+    expect(screen.queryByText(m.teller_waiting())).toBeNull();
+    expect(screen.queryByText(m.teller_waiting_withheld())).toBeNull();
+  });
+
+  it("ignores a held Enter key and keeps the amount fixed until the receipt arrives", async () => {
+    const { promise, release } = deferred();
+    let count = 0;
+    server.use(
+      ...roster(account),
+      usual(),
+      http.post("*/savings/deposits/teller", async () => {
+        count++;
+        await promise;
+        return created();
+      }),
+    );
+    renderCard();
+    await pickStudent();
+    const field = screen.getByLabelText(m.teller_amount());
+    expect(field).toHaveFocus();
+    expect(fireEvent.keyDown(recordButton(), { key: "Enter", repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(field, { key: "Enter", repeat: true })).toBe(false);
+    expect(count).toBe(0);
+    const form = field.closest("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(count).toBe(1));
+    expect(field).toBeDisabled();
+    expect(screen.getByRole("button", { name: /20[.]000/ })).toBeDisabled();
+    release();
+    expect(await screen.findByText("RC-0042")).toBeVisible();
+    expect(screen.getByText("4A")).toBeVisible();
+    const next = screen.getByRole("button", { name: m.teller_next() });
+    expect(next).toHaveFocus();
+    fireEvent.click(next);
+    expect(await screen.findByLabelText(m.teller_find())).toHaveFocus();
+    expect(count).toBe(1);
   });
 
   it("opens the only match on Enter and never writes withheld cash as zero", async () => {

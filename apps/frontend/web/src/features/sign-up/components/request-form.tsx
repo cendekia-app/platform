@@ -18,7 +18,7 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { FormError } from "~/api/errors";
+import { FormError, problemCode } from "~/api/errors";
 import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 
@@ -49,6 +49,8 @@ export function RequestForm({
   onChange,
   onBack,
   onSent,
+  onStale,
+  onReview,
 }: {
   plan: PublishedPlan;
   draft: Draft;
@@ -56,6 +58,8 @@ export function RequestForm({
   request?: Signup | undefined;
   onChange: (draft: Draft) => void;
   onBack: () => void;
+  onStale: () => void;
+  onReview: (() => void) | undefined;
   onSent: (request: Signup) => void;
 }) {
   const { errors, check, clear } = useFormCheck();
@@ -68,7 +72,13 @@ export function RequestForm({
         role: typed(form, "contactRole"),
         phone: typed(form, "phone"),
       };
-      return signUpApi.send(requestOf({ ...draft, plan: plan.code }, contact, request?.version));
+      return signUpApi
+        .send(requestOf({ ...draft, plan: plan.code }, contact, request))
+        .catch((error: unknown) => {
+          if (problemCode(error) !== "signup-decided") throw error;
+          onStale();
+          throw new FormError(m.signup_stale());
+        });
     },
     done: (sent) => {
       if (request) toast.success(m.signup_saved());
@@ -129,6 +139,11 @@ export function RequestForm({
           {m.signup_back()}
         </Button>
         <Failure text={command.failure} />
+        {onReview && (
+          <Button type="button" variant="ghost" onClick={onReview}>
+            {m.signup_review_new()}
+          </Button>
+        )}
       </EstimateCard>
     </form>
   );

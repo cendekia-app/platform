@@ -168,7 +168,7 @@ for (const width of [360, 1280]) {
     await head.dialog.getByLabel("Alasannya").fill("Buku sudah dibantu dinas");
     await head.shot("10-setujui");
     await head.send("Setujui rencana");
-    await expect(head.main).toContainText("Disepakati rapat 15 Januari");
+    await expect(head.main).toContainText(`Disepakati rapat 15 Jan ${new Date().getFullYear()}`);
 
     const id = new URL(money.page.url()).searchParams.get("dana") ?? "";
     await money.open(`/quality/bku?dana=${id}`);

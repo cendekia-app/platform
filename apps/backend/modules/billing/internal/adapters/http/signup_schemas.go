@@ -58,6 +58,7 @@ func (SignupContact) SchemaDescription() string { return "Who sent the request."
 
 // SignupRequest is the whole form; sending it again replaces it.
 type SignupRequest struct {
+	SignupID       *value.ID          `json:"signupId,omitempty" format:"uuid" maxLength:"36" doc:"Required with a nonzero version to edit the request read."`
 	Version        int32              `json:"version,omitempty" minimum:"0" maximum:"2147483647" doc:"The version being changed; leave out for a new request."`
 	FoundationName string             `json:"foundationName" minLength:"1" maxLength:"200" pattern:"^[^\\x00-\\x1f]*$"`
 	PlanCode       string             `json:"planCode" pattern:"^[a-z0-9_]{2,40}$" maxLength:"40"`

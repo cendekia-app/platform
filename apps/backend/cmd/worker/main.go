@@ -25,6 +25,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/integration"
 
 	"github.com/cendekia-app/platform/apps/backend/modules/notify"
+	"github.com/cendekia-app/platform/apps/backend/modules/security"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/config"
@@ -73,6 +74,6 @@ func work(cfg config.Config) fx.Option {
 		fx.Provide(func() app.Invoker {
 			return &cloudtasks.Identity{Audience: cfg.RelayURL, Invoker: cfg.RelayInvoker, Clock: value.SystemClock{}}
 		}),
-		storage, importer.Worker, auth.Worker, notify.Worker, finance.Worker, integration.Worker, app.Work,
+		storage, importer.Worker, security.Worker, auth.Worker, notify.Worker, finance.Worker, integration.Worker, app.Work,
 	)
 }

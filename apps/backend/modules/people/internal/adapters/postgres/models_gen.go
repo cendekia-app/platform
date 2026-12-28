@@ -29,6 +29,15 @@ type Card struct {
 	Version       int32
 }
 
+type CardChip struct {
+	ID            uuid.UUID
+	UnitID        uuid.UUID
+	CardID        uuid.UUID
+	ChipDigest    []byte
+	SubmissionKey string
+	LinkedAt      pgtype.Timestamptz
+}
+
 type Guardian struct {
 	ID              uuid.UUID
 	UnitID          uuid.UUID

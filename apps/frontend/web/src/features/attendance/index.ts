@@ -1,3 +1,5 @@
+export { GatePage } from "./components/gate-page";
+export { KioskPage } from "./components/kiosk-page";
 export { AttendancePage } from "./components/attendance-page";
 export { LeavePage } from "./components/leave-page";
 export { openRegisters } from "./hooks/attendance-api";

@@ -19,7 +19,7 @@ import type { Found } from "~/components/directory/person-picker";
 export type Talk = Pick<
   GuardianThread,
   "studentId" | "studentName" | "guardianId" | "guardianName"
->;
+> & { classGroupName?: string };
 
 const between = ({ studentId, guardianId }: Talk) => ({ studentId, guardianId });
 

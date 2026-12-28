@@ -16,6 +16,7 @@ type ModuleKey =
   | "consolidation"
   | "coop"
   | "course"
+  | "events"
   | "exam"
   | "finance"
   | "grading"
@@ -23,10 +24,14 @@ type ModuleKey =
   | "inclusive"
   | "learning"
   | "library"
+  | "meals"
   | "payroll"
   | "preschool"
+  | "procurement"
   | "quality"
+  | "security"
   | "tahfizh"
+  | "transport"
   | "vocational";
 
 /** A module's state for the unit on the school day (spec 0006 FR-008). */

@@ -6,19 +6,26 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
-type CreateSupportTicketRequest struct {
+// TicketContact is what every support ticket tells about the contact.
+type TicketContact struct {
 	FoundationID value.ID  `json:"foundationId" format:"uuid" maxLength:"36"`
 	UnitID       *value.ID `json:"unitId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
-	Channel      string    `json:"channel" enum:"whatsapp,email,phone,in_person"`
 	Category     string    `json:"category" enum:"sign_in,data_import,savings_flow,report,bug,question,privacy,other"`
-	ReporterRole string    `json:"reporterRole" enum:"operator,treasurer,teller,homeroom_teacher,principal,foundation_board,guardian,other"`
+	ReporterRole string    `json:"reporterRole" enum:"operator,treasurer,teller,homeroom_teacher,teacher,principal,foundation_board,guardian,other"`
 	Summary      string    `json:"summary" minLength:"5" maxLength:"500" pattern:"^[^\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]*$" doc:"Describe the contact without personal data."`
 	IncidentID   *value.ID `json:"incidentId,omitempty" format:"uuid" maxLength:"36" nullable:"false"`
 	ReceivedAt   time.Time `json:"receivedAt" doc:"Time of contact within the last seven days." maxLength:"35"`
 }
 
+type CreateSupportTicketRequest struct {
+	TicketContact
+	Channel string `json:"channel" enum:"whatsapp,email,phone,in_person"`
+}
+
 type SupportTicket struct {
-	CreateSupportTicketRequest
+	TicketContact
+	Channel                     string     `json:"channel" enum:"whatsapp,email,phone,in_person,app" doc:"app is a question somebody sent from the app."`
+	Page                        string     `json:"page,omitempty" maxLength:"100" pattern:"^/[a-z/-]*$" doc:"The page a question from the app is about."`
 	ID                          value.ID   `json:"id" format:"uuid" maxLength:"36"`
 	Status                      string     `json:"status" enum:"open,responded,resolved"`
 	RespondedAt                 *time.Time `json:"respondedAt,omitempty" maxLength:"35" nullable:"false"`

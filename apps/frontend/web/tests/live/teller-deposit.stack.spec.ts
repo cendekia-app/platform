@@ -65,6 +65,11 @@ for (const [index, width] of [360, 1280].entries()) {
         width,
       );
 
+    const path = "/savings/deposits/teller";
+    let submissions = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith(path)) submissions++;
+    });
     await showCard(page, `CDK1:${"A".repeat(26)}`);
     await page.goto(`/teller-desk/deposit?unit=${units[0]}`);
     const find = page.getByLabel(msg("teller_find"));
@@ -81,6 +86,10 @@ for (const [index, width] of [360, 1280].entries()) {
     // Keyboard only: type the name, open the only match, type the amount, record.
     await find.fill(student.name);
     await expect(page.locator("form").getByRole("button", { name: student.name })).toBeVisible();
+    await find.press("ArrowDown");
+    await expect(page.locator("form").getByRole("button", { name: student.name })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(find).toBeFocused();
     await shot("03-match");
     await find.press("Enter");
     const amount = page.getByLabel(msg("teller_amount"));
@@ -88,18 +97,35 @@ for (const [index, width] of [360, 1280].entries()) {
     await amount.fill("12000");
     await fits();
     await shot("04-amount");
-    await amount.press("Enter");
+    const saved = page.waitForResponse(
+      (response) => response.request().method() === "POST" && response.url().endsWith(path),
+    );
+    await page.keyboard.down("Enter");
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    const reply = await saved;
+    expect(reply.ok()).toBe(true);
+    expect(reply.request().headers()["idempotency-key"]).toBeTruthy();
+    const { lines } = (await reply.json()) as { lines: { receiptNumber: string }[] };
+    const number = lines[0]!.receiptNumber;
+    expect(number).toBeTruthy();
+    const result = page.locator("output").filter({ hasText: msg("teller_recorded") });
+    await expect(result).toContainText(number);
+    await expect(result).toContainText(student.name);
+    await expect(result).toContainText(msg("teller_status_waiting"));
+    expect(submissions).toBe(1);
 
     await expect(page.getByText(msg("teller_recorded"))).toBeVisible();
     const print = page.getByRole("button", { name: msg("teller_print") });
-    await expect(print).toBeFocused();
+    const next = page.getByRole("button", { name: msg("teller_next") });
+    await expect(next).toBeFocused();
     await fits();
     await shot("05-recorded");
     const [slip] = await Promise.all([page.waitForEvent("download"), print.press("Enter")]);
     expect(slip.suggestedFilename()).toBe("struk.pdf");
 
     // The next student starts at the search field, and the waiting cash is remembered.
-    await page.getByRole("button", { name: msg("teller_next") }).click();
+    await next.press("Enter");
     await expect(find).toBeFocused();
     await find.fill(student.name);
     await find.press("Enter");
@@ -107,10 +133,13 @@ for (const [index, width] of [360, 1280].entries()) {
     await shot("06-again");
 
     await page.goto(`/teller-desk/mine?unit=${units[0]}`);
-    await expect(page.getByRole("button", { name: student.name }).first()).toBeVisible();
+    const entry = page.getByRole("button", { name: student.name }).filter({ hasText: number });
+    await expect(entry.getByText(number, { exact: true })).toBeVisible();
     await shot("07-history");
-    await page.getByRole("button", { name: student.name }).first().click();
+    await entry.click();
     const sheet = page.getByRole("dialog");
+    await expect(sheet).toContainText(number);
+    expect(submissions).toBe(1);
     await expect(sheet).toContainText(/Rp\s*12\.000/);
     await expect(sheet.getByRole("button", { name: msg("teller_print") })).toBeVisible();
     await fits();

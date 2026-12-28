@@ -556,15 +556,8 @@ These grants activate only with the requesting release and its feature and scope
 | `roster.rollover.lock`                            | Release v0.5.0, for 0028 | —   | —   | —   | —   | —   | Y   | —   | —   | Current unit and plan scope                                                                                                            |
 | `roster.rollover.reconcile`                       | Release v0.5.0, for 0028 | Y   | —   | —   | —   | —   | —   | —   | —   | Current unit and plan scope                                                                                                            |
 | `roster.rollover_export.read`                     | Release v0.5.0, for 0028 | Y   | —   | —   | —   | —   | Y   | —   | —   | Explicit promotion export authority                                                                                                    |
-| `notify.help_article.read`                        | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | Y   | —   | All scoped school roles, including signed-in guardians                                                                                 |
-| `notify.support_ticket.read`                      | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                           |
-| `notify.support_ticket.create`                    | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                           |
-| `notify.support_ticket.reply`                     | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                           |
-| `notify.support_ticket.close`                     | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                           |
-| `notify.support_ticket.reopen`                    | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Writable school staff membership; own ticket                                                                                           |
-| `notify.console_support_ticket.read`              | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
-| `notify.console_support_ticket.reply`             | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
-| `notify.console_support_ticket.resolve`           | Release v0.5.0, for 0030 | —   | —   | —   | —   | —   | —   | —   | C   | Explicit console role and case scope                                                                                                   |
+| `billing.support_question.read`                   | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Only the caller’s own questions, in this unit                                                                                          |
+| `billing.support_question.create`                 | Release v0.5.0, for 0030 | Y   | Y   | Y   | Y   | Y   | Y   | —   | —   | Only the caller’s own questions, in this unit                                                                                          |
 
 | `people.biodata.read` | Release v0.4.0, for 0059 | Y | — | — | own | — | Y | — | — | class |
 | `people.biodata.update` | Release v0.4.0, for 0059 | Y | — | — | — | — | Y | — | — | |
@@ -782,6 +775,74 @@ These grants activate only with the requesting release and its feature and scope
 | `communication.site.update` | Release v1.0.0, for 0072 | Y | — | — | — | — | Y | — | — | Prepares pages and photos |
 | `communication.site.publish` | Release v1.0.0, for 0072 | — | — | — | — | — | Y | — | — | Only the principal shows something to visitors |
 | `communication.public_site.read` | Release v1.0.0, for 0072 | — | — | — | — | — | — | — | — | Any visitor, without an account |
+| `attendance.device.read` | Release v1.0.0, for 0073 | Y | — | — | — | — | Y | — | — | Gate desk |
+| `attendance.device.manage` | Release v1.0.0, for 0073 | Y | — | — | — | — | Y | — | — | Pair, revoke and link chips |
+| `attendance.device.connect` | Release v1.0.0, for 0073 | — | — | — | — | — | — | — | — | A device proves its own credential |
+| `procurement.request.read` | Release v1.0.0, for 0080 | Y | Y | — | own | own | Y | — | — | Teachers see only their requests |
+| `procurement.rules.update` | Release v1.0.0, for 0080 | — | — | — | — | — | Y | — | — | |
+| `procurement.request.create` | Release v1.0.0, for 0080 | Y | Y | — | Y | Y | — | — | — | |
+| `procurement.request.approve` | Release v1.0.0, for 0080 | — | — | — | — | — | Y | — | — | |
+| `procurement.foundation.record` | Release v1.0.0, for 0080 | Y | — | — | — | — | — | — | — | |
+| `procurement.order.create` | Release v1.0.0, for 0080 | Y | — | — | — | — | — | — | — | |
+| `procurement.delivery.create` | Release v1.0.0, for 0080 | Y | — | — | — | — | — | — | — | |
+| `procurement.invoice.create` | Release v1.0.0, for 0080 | Y | — | — | — | — | — | — | — | |
+| `procurement.payment.create` | Release v1.0.0, for 0080 | — | Y | — | — | — | — | — | — | |
+| `procurement.payment.correct` | Release v1.0.0, for 0080 | — | Y | — | — | — | — | — | — | |
+| `procurement.payment.approve` | Release v1.0.0, for 0080 | — | — | — | — | — | Y | — | — | |
+| `procurement.goods.read` | Release v1.0.0, for 0081 | Y | Y | — | — | — | Y | — | — | |
+| `procurement.goods.create` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.goods.update` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.loan.create` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.loan.return` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.count.create` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.supply.update` | Release v1.0.0, for 0081 | Y | — | — | — | — | — | — | — | |
+| `procurement.goods.retire` | Release v1.0.0, for 0081 | — | — | — | — | — | Y | — | — | |
+| `procurement.repair.read` | Release v1.0.0, for 0082 | Y | own | own | own | own | Y | — | — | Reports made by or assigned to this staff member |
+| `procurement.repair.create` | Release v1.0.0, for 0082 | Y | Y | Y | Y | Y | Y | — | — | |
+| `procurement.maintenance.create` | Release v1.0.0, for 0082 | Y | — | — | — | — | — | — | — | |
+| `procurement.repair.assign` | Release v1.0.0, for 0082 | Y | — | — | — | — | — | — | — | |
+| `procurement.repair.order` | Release v1.0.0, for 0082 | Y | — | — | — | — | — | — | — | |
+| `procurement.repair.close` | Release v1.0.0, for 0082 | Y | — | — | — | — | — | — | — | |
+| `transport.shuttle.read` | Release v1.0.0, for 0083 | Y | — | — | own | own | Y | — | — | Only the current attendant handles this route |
+| `transport.rider.read` | Release v1.0.0, for 0083 | — | Y | — | — | — | — | — | — | |
+| `transport.ride.read` | Release v1.0.0, for 0083 | — | — | — | — | — | — | — | — | A guardian reads only their own child’s journeys |
+| `transport.shuttle.create` | Release v1.0.0, for 0083 | Y | — | — | — | — | — | — | — | |
+| `transport.shuttle.update` | Release v1.0.0, for 0083 | Y | — | — | — | — | — | — | — | |
+| `transport.trip.start` | Release v1.0.0, for 0083 | own | — | — | own | own | — | — | — | Only the current attendant handles this route |
+| `transport.trip.mark` | Release v1.0.0, for 0083 | own | — | — | own | own | — | — | — | Only the current attendant handles this route |
+| `transport.trip.finish` | Release v1.0.0, for 0083 | own | — | — | own | own | — | — | — | Only the current attendant handles this route |
+| `security.book.read` | Release v1.0.0, for 0084 | Y | — | — | own | own | Y | — | — | Duty staff see only their shifts and the live gate while on duty |
+| `security.duty.create` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
+| `security.duty.cancel` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
+| `security.visit.create` | Release v1.0.0, for 0084 | own | — | — | own | own | — | — | — | Only on assigned duty |
+| `security.visit.finish` | Release v1.0.0, for 0084 | own | — | — | own | own | — | — | — | Only on assigned duty |
+| `security.incident.create` | Release v1.0.0, for 0084 | own | — | — | own | own | — | — | — | Only on assigned duty |
+| `security.incident.resolve` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
+| `security.leave.create` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
+| `security.leave.cancel` | Release v1.0.0, for 0084 | Y | — | — | — | — | Y | — | — | |
+| `security.leave.finish` | Release v1.0.0, for 0084 | own | — | — | own | own | — | — | — | Only on assigned duty |
+| `events.plan.read` | Release v1.0.0, for 0085 | Y | — | — | own | own | Y | — | — | Teachers see committee assignments only |
+| `events.plan.view` | Release v1.0.0, for 0085 | Y | — | — | own | own | Y | — | — | Committee members only outside the office |
+| `events.plan.create` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
+| `events.plan.update` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
+| `events.plan.approve` | Release v1.0.0, for 0085 | — | — | — | — | — | Y | — | — | |
+| `events.plan.cancel` | Release v1.0.0, for 0085 | Y | — | — | — | — | Y | — | — | |
+| `events.task.update` | Release v1.0.0, for 0085 | own | — | — | own | own | Y | — | — | An assigned staff member ticks their own tasks |
+| `events.seat.create` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
+| `events.seat.cancel` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
+| `events.roll.update` | Release v1.0.0, for 0085 | Y | — | — | own | own | Y | — | — | Only the committee and office take attendance |
+| `events.report.create` | Release v1.0.0, for 0085 | Y | — | — | — | — | — | — | — | |
+| `search.timeline.read` | Release v1.0.0, for 0074 | — | — | — | Y | Y | Y | — | — | Current class, active counsellor or principal |
+| `search.automation.manage` | Release v1.0.0, for 0074 | — | — | — | — | — | Y | — | — | Preview, set rules and review the log |
+| `search.follow_up.manage` | Release v1.0.0, for 0074 | — | — | — | Y | — | — | — | — | Current pupils in classes led today |
+| `meals.service.read` | Release v1.0.0, for 0086 | Y | — | — | — | — | Y | — | — | The operator and principal review class totals |
+| `meals.allergy.read` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | Duty operator, sensitive biodata permission and child consent |
+| `meals.service.create` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | The planner handles the service |
+| `meals.service.update` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | |
+| `meals.service.cancel` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | |
+| `meals.receipt.create` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | |
+| `meals.handoff.update` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | |
+| `meals.service.close` | Release v1.0.0, for 0086 | Y | — | — | — | — | — | — | — | |
 | `integration.key.read` | Release v0.8.0, for 0058 | Y | — | — | — | — | Y | — | — | Keys and what they read |
 | `integration.key.create` | Release v0.8.0, for 0058 | Y | — | — | — | — | — | — | — | maker |
 | `integration.key.approve` | Release v0.8.0, for 0058 | — | — | — | — | — | Y | — | — | holder-not (checker) |
@@ -1229,7 +1290,8 @@ system actor carrying attribution, never a user session.
 
 #### Release v0.5.0, for 0030
 
-**Permission catalogue.** Apply the exact later-release permission matrix and its owner-specific authorisation rules.
+**Questions to Cendekia.** Every school role that writes may ask and read its own questions; nobody reads those of a colleague. The
+console answers with the ticket permissions of 0002. Guides need no permission: a person sees those of the pages in their menu.
 
 ## Data
 

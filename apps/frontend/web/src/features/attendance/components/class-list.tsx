@@ -66,13 +66,20 @@ export function ClassList({
             { label: m.presence_alpa(), width: "w-16", align: "right", hide: "@xl" },
             { label: m.cs_status(), width: "w-36", align: "right", strong: true },
           ]}
-          rows={openFirst(data.items).map(({ id, name, register: r }) => {
+          rows={openFirst(data.items).map(({ id, name, arrived, register: r }) => {
             const time = r && formatTime(new Date(r.submittedAt));
             return {
               key: id,
               onClick: () => onOpen(id),
               cells: [
-                name,
+                <div key="group">
+                  {name}
+                  {arrived !== undefined && (
+                    <span className="block text-sm text-muted-foreground tabular-nums">
+                      {m.gate_count({ count: formatNumber(arrived) })}
+                    </span>
+                  )}
+                </div>,
                 r ? `${r.hadir} / ${r.hadir + r.sakit + r.izin + r.alpa}` : "–",
                 r?.late ?? "–",
                 r?.sakit ?? "–",
