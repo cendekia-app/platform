@@ -123,6 +123,24 @@ func TestUpdateNumberSeriesProblems(t *testing.T) {
 	}
 }
 
+// TestUpdateNumberSeriesNamesTheRule: a refused format says which rule it breaks (0010 AC-017).
+func TestUpdateNumberSeriesNamesTheRule(t *testing.T) {
+	for format, rule := range map[string]string{
+		"KW/{YYYY}/{SEQ:6}/{SEQ:2}": "tepat satu",
+		"kw/{YYYY}/{SEQ:6}":         "huruf besar",
+		"{YYYY}-{SEQ:12}":           "1 sampai 9",
+	} {
+		t.Run(format, func(t *testing.T) {
+			api := newAPI(t, fakeStore{series: []domain.Series{sample("A")}}, true)
+			res := api.Patch("/number-series/"+value.NewID().String(), "If-Match: \"1\"", "Content-Type: application/json", strings.NewReader(`{"format":"`+format+`"}`))
+			var p app.ProblemDetails
+			if err := json.Unmarshal(res.Body.Bytes(), &p); err != nil || res.Code != nethttp.StatusUnprocessableEntity || !strings.HasSuffix(p.Type, "/invalid-number-format") || !strings.Contains(p.Title, rule) {
+				t.Fatal(res.Code, res.Body.String(), err)
+			}
+		})
+	}
+}
+
 func TestUpdateNumberSeriesReturnsSeries(t *testing.T) {
 	s := sample("KW")
 	api := newAPI(t, fakeStore{series: []domain.Series{s}}, true)

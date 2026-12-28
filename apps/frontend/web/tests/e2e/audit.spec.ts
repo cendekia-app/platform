@@ -42,7 +42,7 @@ for (const width of [360, 1280]) {
     await expect(page.getByRole("main").getByRole("listitem").first()).not.toHaveText(first);
     await page.getByRole("button", { name: "Sebelumnya" }).click();
 
-    await page.getByRole("button", { name: "Kegiatan", exact: true }).click();
+    await page.getByRole("button", { name: /^Kegiatan: / }).click();
     await page.getByRole("option", { name: "Mengunci tutup kas" }).click();
     await expect(row(/Mengunci tutup kas/).first()).toBeVisible();
     await expect(row(/Membuat setoran/)).toHaveCount(0);
