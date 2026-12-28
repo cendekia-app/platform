@@ -72,6 +72,7 @@ func (c *relationClock) Now() time.Time { return c.now }
 
 // The real class group route and a custody consumer share the normal permission middleware.
 func TestHTTPRelations(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, access.Module, auth.Module, org.Module, roster.Module)
 	unit, foundation := value.NewID(), value.NewID()

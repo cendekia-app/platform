@@ -106,6 +106,7 @@ func (f *creditFixture) check(t *testing.T, ctx context.Context, balance, reserv
 
 // AC-005
 func TestCreditConcurrentReservations(t *testing.T) {
+	t.Parallel()
 	f := newCredits(t)
 	ctx := creditScope(t.Context(), value.NewID())
 	f.wallet(t, ctx)
@@ -136,6 +137,7 @@ func TestCreditConcurrentReservations(t *testing.T) {
 
 // AC-007 and AC-008
 func TestCreditSettlementAndReplay(t *testing.T) {
+	t.Parallel()
 	f := newCredits(t)
 	ctx := creditScope(t.Context(), value.NewID())
 	reserve := func(q int32) (billing.Reservation, error) {
@@ -195,6 +197,7 @@ func TestCreditSettlementAndReplay(t *testing.T) {
 
 // AC-008: every writer must see the winning IDs, even on a lost response.
 func TestCreditConcurrentRetries(t *testing.T) {
+	t.Parallel()
 	f := newCredits(t)
 	ctx := creditScope(t.Context(), value.NewID())
 	f.wallet(t, ctx)
@@ -233,6 +236,7 @@ func TestCreditConcurrentRetries(t *testing.T) {
 // AC-004, AC-008 and AC-016: siblings share the wallet and funding history,
 // but can neither inspect nor settle one another's reservations.
 func TestCreditTenantIsolation(t *testing.T) {
+	t.Parallel()
 	f := newCredits(t)
 	foundation := value.NewID()
 	a, b, other := creditScope(t.Context(), foundation), creditScope(t.Context(), foundation), creditScope(t.Context(), value.NewID())
@@ -320,6 +324,7 @@ func requireCreditRefusal(t *testing.T, err error, code string) {
 
 // Invalid direct SQL must not be able to bypass the application rules.
 func TestCreditEntryGuards(t *testing.T) {
+	t.Parallel()
 	f := newCredits(t)
 	ctx := creditScope(t.Context(), value.NewID())
 	wallet := f.wallet(t, ctx)
@@ -350,6 +355,7 @@ func TestCreditEntryGuards(t *testing.T) {
 // An entire multi-row statement succeeds or rolls back. The trigger owner
 // can update totals, but cannot log in or bypass row security.
 func TestCreditStatementAtomicity(t *testing.T) {
+	t.Parallel()
 	f := newCredits(t)
 	ctx := creditScope(t.Context(), value.NewID())
 	wallet := f.wallet(t, ctx)

@@ -19,6 +19,7 @@ import (
 )
 
 func TestRelayCommitAndSweep(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, finance.Module)
 	var calls int
@@ -83,6 +84,7 @@ func TestRelayCommitAndSweep(t *testing.T) {
 }
 
 func TestRelayAfterRelease(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, finance.Module)
 	blocked := make(chan struct{}, 4)

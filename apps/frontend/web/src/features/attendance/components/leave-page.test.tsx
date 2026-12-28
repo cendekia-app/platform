@@ -53,10 +53,12 @@ it("leads from a notice to the register that still disagrees with it", async () 
   open();
   const first = await screen.findByRole("button", { name: /Murid Satu/ });
   expect(first).toHaveTextContent("Perlu dicek");
+  expect(first).not.toHaveTextContent("Demam tinggi");
   expect(screen.getByRole("button", { name: /Murid Dua/ })).not.toHaveTextContent("Perlu dicek");
   fireEvent.click(first);
   const sheet = within(await screen.findByRole("dialog"));
   expect(sheet.getByText("Demam tinggi")).toBeVisible();
+  expect(await screen.findByRole("dialog")).toHaveTextContent("4A");
   expect(sheet.getByRole("link", { name: "Buka presensi Senin, 11 Jan 2027" })).toHaveAttribute(
     "href",
     "/attendance/students?unit=u1&tanggal=2027-01-11&kelas=k1",

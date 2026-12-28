@@ -1030,7 +1030,7 @@ paths:
       x-scope: unit
   /custom-fields/{fieldId}:
     patch:
-      description: "Problems: field-change-not-allowed."
+      description: "Problems: field-change-not-allowed, already-archived."
       operationId: updateCustomField
       parameters:
         - description: Custom field ID.
@@ -1098,6 +1098,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
           description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
         "412":
           content:
             application/problem+json:

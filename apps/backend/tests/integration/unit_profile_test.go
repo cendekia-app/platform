@@ -62,6 +62,7 @@ func (o logoObjects) SignUpload(_ context.Context, key, kind string, size int32,
 	return "https://example.org/" + key, nil
 }
 func TestUnitProfileLetterhead(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, org.Module, audit.Module, document.Module)
 	ctx := t.Context()

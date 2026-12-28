@@ -7,7 +7,7 @@ Release: v0.1.0
 Epics: EP-09
 Modules: setting, apps/frontend/web
 Depends on: 0005 (roles), 0006 (entitlement), 0009 (audit), 0015 (notify)
-Updated: 2026-12-05
+Updated: 2026-12-28
 
 ## Objective
 
@@ -674,9 +674,6 @@ type SeriesDef struct {
 	DefaultReset               string // "yearly", "monthly", "never"
 }
 
-type CustomError struct{ Key, Message string } // Message in Indonesian, no personal data
-type CustomErrors []CustomError               // implements error
-
 type Service interface {
 	// Policy fills out (*string, *[]string, *AmountLimit, *TimeOfDay, *[]value.Date, *[]Denomination, *[]int32, *int32 or *bool) with the value in force on
 	// day on for the ctx unit (FR-002). A type mismatch or unknown key is an error, never a default.
@@ -684,28 +681,15 @@ type Service interface {
 	// NextNumber runs in tx, the caller's transaction that stores the document (FR-016–FR-018). on is the
 	// document's school day (BR-005).
 	NextNumber(ctx context.Context, tx pgx.Tx, series string, on value.Date) (string, error)
-	// CustomFields returns the unit's fields for entity ("student", "guardian", "staff"), active first.
-	CustomFields(ctx context.Context, entity string, includeArchived bool) ([]CustomField, error)
-	// ValidateCustomValues checks values (key → JSON value) and returns them normalized, or CustomErrors (FR-013).
-	ValidateCustomValues(ctx context.Context, entity string, values map[string]json.RawMessage) (map[string]json.RawMessage, error)
+	// CustomForm returns the questions the unit added to entity ("student", "guardian", "staff"), in the order of its
+	// form. The owner checks answers with form.Part (FR-013) and keeps those of an archived field (FR-015).
+	CustomForm(ctx context.Context, entity string, archived bool) ([]form.Field, error)
 }
-
-type CustomField struct {
-	ID       value.ID
-	Key      string
-	Label    string
-	Type     string
-	Required bool
-	Active   bool
-	Options  []CustomFieldOption
-	MaxLen   int
-}
-
-type CustomFieldOption struct{ Value, Label string }
 ```
 
-Owner modules store custom values in their own records (`custom_fields`, a JSON object keyed by field key) after
-`ValidateCustomValues`; `importer` (0008) reads `CustomFields` for templates and exports. Consumed:
+`people` keeps the answers of a record sealed in `people.custom_answers`, one row per record and unit, and serves them
+with the questions at `/students|guardians|staff/{id}/custom-fields` (0007). Text and choices are answers as people
+write them, so a value is a string for every type. The school's own copy holds them under their labels. Consumed:
 `audit.Record` (0009). Manifest: `Requires: [audit]`.
 
 ### Later-release module contracts
@@ -779,10 +763,10 @@ CREATE TABLE setting.custom_field (
     active boolean NOT NULL DEFAULT true,
     version integer NOT NULL DEFAULT 1 CHECK (version > 0),
     UNIQUE (unit_id, entity, key),
-    CHECK (type = 'text' OR max_length IS NULL),
-    CHECK (type = 'choice' OR options IS NULL)
+    CHECK ((type = 'text') = (max_length IS NOT NULL)),
+    CHECK ((type = 'choice') = (options IS NOT NULL))
 );
-CREATE INDEX custom_field_listing ON setting.custom_field (unit_id, entity, active, position);
+CREATE INDEX custom_field_listing ON setting.custom_field (unit_id, entity, position, id);
 CREATE TABLE setting.number_series (
     id uuid PRIMARY KEY,
     unit_id uuid NOT NULL DEFAULT tenancy.current_unit(),
@@ -947,7 +931,7 @@ reads no TK `policy_change` rows.
 
 Covers: FR-012, FR-013
 Given an operator creates student field `ukuran_seragam` (choice S, M, L, required), when `people` validates
-`{ "ukuran_seragam": "XL" }` or no value, then `CustomErrors` with location `body.customFields.ukuran_seragam`; "M"
+`{ "ukuran_seragam": "XL" }` or no value, then 422 with location `body.customFields.ukuran_seragam`; "M"
 passes; a 31st active field is 422 `field-limit-reached`; a reused key, also archived, is 409 `field-key-taken`.
 
 ### AC-013: C2 validation: field edits never break stored values
@@ -1023,7 +1007,7 @@ field offers "Tanpa batas" only where allowed, and the custom field form shows t
 | ST-09.4 | Web: settings screen and principal approval                      | AC-005, AC-022 (web parts)            | ST-09.0               | M    |
 | ST-09.2 | Backend: gap-free numbering, series registry and issued list     | AC-015–AC-019                         | ST-09.0               | M    |
 | ST-09.5 | Web: numbering screen with live example                          | AC-017 (web part)                     | ST-09.0               | S    |
-| ST-09.6 | Backend: custom fields and `ValidateCustomValues`                | AC-012–AC-014                         | ST-09.0               | M    |
+| ST-09.6 | Backend: custom fields and `CustomForm`                          | AC-012–AC-014                         | ST-09.0               | M    |
 | ST-09.7 | Web: custom field management                                     | AC-022 (custom fields)                | ST-09.0               | S    |
 
 ## Rollout
@@ -1061,3 +1045,6 @@ field offers "Tanpa batas" only where allowed, and the custom field form shows t
 - 6 December 2026: declared contracts requested by later specs (0018, 0021, 0022, 0023).
 
 - 6 December 2026: declared contracts requested by later specs (0029).
+
+- 28 December 2026: custom fields as built: one shared form engine checks the answers and `people` keeps them sealed.
+  Adopted for build under Fariz's delegation, 2026-12-28; awaiting his review.

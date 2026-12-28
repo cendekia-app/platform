@@ -1,10 +1,14 @@
 import {
   approvePolicyChange,
+  archiveCustomField,
+  createCustomField,
   createPolicyChange,
+  listCustomFields,
   listNumberSeries,
   listPolicies,
   listPolicyChanges,
   rejectPolicyChange,
+  updateCustomField,
   updateNumberSeries,
   withdrawPolicyChange,
   type ListPolicyChangesParams,
@@ -76,6 +80,31 @@ export const settingsApi: SettingsRepository = {
       headers: { ...headers, "If-Match": `"${series.version}"` },
     });
     if (response.status !== 200) throw new Error("Number series not saved");
+    return response.data;
+  },
+  async fields(unit, entity) {
+    // shortcut: the first 200 fields; 30 may be in use, page further once a school has archived 170.
+    const response = await listCustomFields({ entity, limit: 200 }, options(unit));
+    if (response.status !== 200) throw new Error("Custom fields unavailable");
+    return response.data.items;
+  },
+  async addField(unit, body, key) {
+    const response = await createCustomField(body, options(unit, key));
+    if (response.status !== 201) throw new Error("Custom field not added");
+    return response.data;
+  },
+  async editField(unit, field, body) {
+    const { headers, ...rest } = options(unit);
+    const response = await updateCustomField(field.id, body, {
+      ...rest,
+      headers: { ...headers, "If-Match": `"${field.version}"` },
+    });
+    if (response.status !== 200) throw new Error("Custom field not saved");
+    return response.data;
+  },
+  async archiveField(unit, field) {
+    const response = await archiveCustomField(field.id, options(unit));
+    if (response.status !== 200) throw new Error("Custom field not archived");
     return response.data;
   },
 };

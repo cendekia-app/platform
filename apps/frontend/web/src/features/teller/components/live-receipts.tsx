@@ -5,7 +5,7 @@ import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardFooter, CardHeader } from "@cendekia/ui/components/card";
-import { DataList, NameCell, type DataColumn } from "@cendekia/ui/components/data-list";
+import { DataList, type DataColumn } from "@cendekia/ui/components/data-list";
 import { DetailHeader, FactGrid } from "@cendekia/ui/components/detail-header";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { ErrorState } from "@cendekia/ui/components/error-state";
@@ -64,6 +64,26 @@ function Loading() {
   );
 }
 
+/** Two identical deposits can belong to the same pupil. Keep the number visible even on a phone. */
+function SlipName({ receipt }: { receipt: Receipt }) {
+  return (
+    <span className="flex min-w-0 flex-col gap-1 wrap-anywhere">
+      {receipt.studentName}
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal text-muted-foreground">
+        {receipt.className && (
+          <span>
+            {m.teller_group()} {receipt.className}
+          </span>
+        )}
+        <span>
+          <span className="sr-only">{m.teller_receipt_number()} </span>
+          <span>{receipt.number}</span>
+        </span>
+      </span>
+    </span>
+  );
+}
+
 /** The last deposits beside the desk, so the teller can check the one just recorded. */
 export function RecentReceipts({ canMine }: { canMine: boolean }) {
   const receipts = useMyReceipts();
@@ -80,21 +100,13 @@ export function RecentReceipts({ canMine }: { canMine: boolean }) {
         <DataList
           columns={[
             { label: m.teller_student(), main: true },
-            { label: m.teller_value(), width: "w-24", align: "right", strong: true },
+            { label: m.teller_value(), width: "w-32", align: "right", strong: true },
           ]}
           empty={m.savings_accounts_no_receipts()}
           rows={rows.map((receipt) => ({
             key: receipt.id,
             onClick: () => setOpen(receipt),
-            cells: [
-              <NameCell
-                key="student"
-                size="sm"
-                name={receipt.studentName}
-                tags={receipt.className ? [receipt.className] : []}
-              />,
-              formatRupiah(receipt.amount),
-            ],
+            cells: [<SlipName key="student" receipt={receipt} />, formatRupiah(receipt.amount)],
           }))}
         />
       )}
@@ -123,11 +135,9 @@ export function LiveHistory({ canHand }: { canHand?: boolean }) {
   const rows = receipts.data?.pages.flatMap((page) => page.items) ?? [];
   const columns: DataColumn[] = [
     { label: m.teller_student(), main: true },
-    { label: m.teller_group(), width: "w-16", hide: "@lg" },
-    { label: m.teller_date(), width: "w-36", hide: "@xl" },
-    { label: m.teller_receipt_number(), width: "w-36", hide: "@3xl" },
-    { label: m.teller_status(), width: "w-40", hide: "@2xl" },
-    { label: m.teller_value(), width: "w-28", align: "right", strong: true },
+    { label: m.teller_date(), width: "w-36", hide: "@2xl" },
+    { label: m.teller_status(), width: "w-40", hide: "@lg" },
+    { label: m.teller_value(), width: "w-32", align: "right", strong: true },
   ];
   return (
     <DeskLayout title={m.teller_mine()} actions={canHand && handoverLink}>
@@ -144,12 +154,16 @@ export function LiveHistory({ canHand }: { canHand?: boolean }) {
                 key: receipt.id,
                 onClick: () => setOpen(receipt),
                 cells: [
-                  <NameCell key="student" size="sm" name={receipt.studentName} />,
-                  receipt.className,
+                  <SlipName key="student" receipt={receipt} />,
                   day(receipt.issuedOn),
-                  receipt.number,
                   <StatusBadge key="status" receipt={receipt} />,
-                  formatRupiah(receipt.amount),
+                  <span key="amount">
+                    {formatRupiah(receipt.amount)}
+                    <span className="mt-1 block text-xs font-normal text-muted-foreground @2xl:hidden">
+                      <span className="sr-only">{m.teller_date()} </span>
+                      {day(receipt.issuedOn)}
+                    </span>
+                  </span>,
                 ],
               }))}
             />

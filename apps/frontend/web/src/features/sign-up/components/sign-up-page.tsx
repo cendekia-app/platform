@@ -64,7 +64,6 @@ export function SignUpPage({ signIn, exit }: Entry) {
     );
   return (
     <Journey
-      key={mine.data?.id}
       plans={closed ? [] : (plans.data?.items ?? [])}
       request={mine.data ?? undefined}
       signIn={signIn}
@@ -90,6 +89,7 @@ function Journey({
 }) {
   const client = useQueryClient();
   const shown = request && request.state !== "cancelled" ? request : undefined;
+  const [editing, setEditing] = useState<Signup>();
   const [draft, setDraft] = useState<Draft>(() =>
     shown?.state === "submitted" ? draftOf(shown) : readDraft(),
   );
@@ -105,11 +105,16 @@ function Journey({
     window.scrollTo({ top: 0 });
   };
   useEffect(() => {
-    if (shown?.state !== "submitted") keepDraft(draft);
-  }, [draft, shown?.state]);
+    if (!editing && shown?.state !== "submitted") keepDraft(draft);
+  }, [draft, shown?.state, editing]);
   const plan = plans.find(({ code }) => code === draft.plan) ?? plans[0];
   const settle = (next: Signup | null) => {
     forgetDraft();
+    setEditing(undefined);
+    if (!next) {
+      setDraft(readDraft());
+      go("estimate");
+    }
     client.setQueryData(mineKey, next);
   };
 
@@ -120,7 +125,12 @@ function Journey({
           request={shown}
           plan={plans.find(({ code }) => code === shown.planCode)}
           open={!!plan}
-          onGo={go}
+          onEdit={() => {
+            setEditing(shown);
+            setDraft(draftOf(shown));
+            go("form");
+          }}
+          onAgain={() => go("estimate")}
           onCancelled={() => settle(null)}
         />
       </SignUpFrame>
@@ -150,9 +160,15 @@ function Journey({
         <RequestForm
           plan={plan}
           draft={draft}
-          request={shown?.state === "submitted" ? shown : undefined}
+          request={editing}
+          onStale={() => void client.invalidateQueries({ queryKey: mineKey })}
           onChange={setDraft}
           onBack={() => go("estimate")}
+          onReview={
+            editing && shown && (editing.id !== shown.id || editing.version !== shown.version)
+              ? () => go("status")
+              : undefined
+          }
           onSent={(sent) => {
             go("status");
             settle(sent);
@@ -172,13 +188,15 @@ function Standing({
   request,
   plan,
   open,
-  onGo,
+  onEdit,
+  onAgain,
   onCancelled,
 }: {
   request: Signup;
   plan: PublishedPlan | undefined;
   open: boolean;
-  onGo: (next: Stage) => void;
+  onEdit: () => void;
+  onAgain: () => void;
   onCancelled: () => void;
 }) {
   if (request.state !== "declined")
@@ -186,13 +204,13 @@ function Standing({
       <RequestStatus
         request={request}
         plan={plan}
-        onEdit={open ? () => onGo("form") : undefined}
+        onEdit={open ? onEdit : undefined}
         onCancelled={onCancelled}
       />
     );
   return (
     open && (
-      <Button variant="primary" className="self-start" onClick={() => onGo("estimate")}>
+      <Button variant="primary" className="self-start" onClick={onAgain}>
         {m.signup_again()}
       </Button>
     )

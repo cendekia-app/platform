@@ -420,5 +420,9 @@
   "bio_no_answer": "لم تُملأ بعد",
   "bio_number": "أدخل رقمًا من {min} إلى {max}",
   "bio_digits": "أدخل {count} رقمًا",
-  "bio_digits_range": "أدخل من {min} إلى {max} أرقام"
+  "bio_digits_range": "أدخل من {min} إلى {max} أرقام",
+  "conv_draft": "مسودة",
+  "inbox_pupil_class": "{name}، الصف {group}",
+  "abs_check_hint": "لا يزال الغياب بلا عذر مسجلاً في التواريخ التالية.",
+  "signup_review_new": "اقرأ أحدث طلب"
 }

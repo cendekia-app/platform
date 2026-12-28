@@ -1,3 +1,4 @@
+import type { ChildAttendance } from "@cendekia/api-client/attendance";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -5,6 +6,7 @@ import { expect, it, vi } from "vitest";
 
 import { myChildrenQuery } from "~/api/my-children";
 
+import { childAttendanceQuery } from "../hooks/child-api";
 import { ChildrenPage } from "./children-page";
 
 vi.mock("./child-page", () => ({
@@ -36,6 +38,19 @@ const younger = named("c2", "Adik Contoh");
 const open = (children: (typeof elder)[], childId?: string) => {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
   client.setQueryData(myChildrenQuery.queryKey, children);
+  for (const item of children) {
+    const absent = item.id === elder.id;
+    const roll: ChildAttendance = {
+      hadir: 0,
+      sakit: 0,
+      izin: 0,
+      alpa: absent ? 1 : 0,
+      late: 0,
+      days: absent ? [{ day: "2027-01-04", status: "alpa", late: false }] : [],
+      unexplained: absent ? ["2027-01-04"] : [],
+    };
+    client.setQueryData(childAttendanceQuery(item.id).queryKey, roll);
+  }
   render(
     <QueryClientProvider client={client}>
       <ChildrenPage childId={childId} />
@@ -51,6 +66,10 @@ it("opens an only child without asking", () => {
 
 it("lets a guardian of two choose and come back", () => {
   open([elder, younger]);
+  expect(screen.getByRole("link", { name: /Kakak Contoh/ })).toHaveTextContent("Tanpa keterangan");
+  expect(screen.getByRole("link", { name: /Adik Contoh/ })).not.toHaveTextContent(
+    "Tanpa keterangan",
+  );
   expect(screen.getByRole("link", { name: /Adik Contoh/ })).toHaveAttribute(
     "href",
     "/my-children/c2",

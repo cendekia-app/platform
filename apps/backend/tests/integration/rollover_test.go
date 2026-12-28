@@ -268,6 +268,7 @@ func (f *rolloverFixture) classOn(student value.ID, on string) value.ID {
 }
 
 func TestRolloverOpensTheNextYear(t *testing.T) {
+	t.Parallel()
 	f := newRolloverFixture(t)
 	four, repeater, six := f.pupils(f.fourA, f.second, 2), f.pupils(f.fourB, f.second, 1)[0], f.pupils(f.sixA, f.second, 2)
 	loose := f.pupils(value.ID{}, f.second, 1)[0]
@@ -396,6 +397,7 @@ func TestRolloverOpensTheNextYear(t *testing.T) {
 
 // BR-005: the history contains only the pupils the principal actually approved.
 func TestRolloverLeavesOutWithdrawnPupils(t *testing.T) {
+	t.Parallel()
 	f := newRolloverFixture(t)
 	four := f.pupils(f.fourA, f.second, 2)
 	f.pupils(f.sixA, f.second, 1)
@@ -416,6 +418,7 @@ func TestRolloverLeavesOutWithdrawnPupils(t *testing.T) {
 
 // AC-005: the audit log refusing the last record undoes everything.
 func TestRolloverFailureLeavesTheOldYear(t *testing.T) {
+	t.Parallel()
 	f := newRolloverFixture(t)
 	f.pupils(f.fourA, f.second, 3)
 	six := f.pupils(f.sixA, f.second, 1)
@@ -438,6 +441,7 @@ func TestRolloverFailureLeavesTheOldYear(t *testing.T) {
 
 // AC-008: semester 2 continues semester 1, once.
 func TestContinueSemester(t *testing.T) {
+	t.Parallel()
 	f := newRolloverFixture(t)
 	f.clock.now = time.Date(2027, 1, 4, 1, 0, 0, 0, time.UTC)
 	four := f.pupils(f.fourA, f.first, 2)
@@ -459,6 +463,7 @@ func TestContinueSemester(t *testing.T) {
 
 // AC-009: another unit sees nothing and can change nothing.
 func TestRolloverIsolation(t *testing.T) {
+	t.Parallel()
 	f := newRolloverFixture(t)
 	mine := f.pupils(f.fourA, f.second, 1)[0]
 	v := f.start()
@@ -487,6 +492,7 @@ func TestRolloverIsolation(t *testing.T) {
 
 // The rollout switch hides the plan from a unit that is not part of it.
 func TestRolloverIsOffByDefault(t *testing.T) {
+	t.Parallel()
 	f := newRolloverFixture(t)
 	f.exec("DELETE FROM flag.feature_flags WHERE unit_id=$1", f.unit)
 	if w := f.send(f.as("operator"), "GET", "/year-rollovers", "", ""); w.Code != 404 {
@@ -496,6 +502,7 @@ func TestRolloverIsOffByDefault(t *testing.T) {
 
 // AC-010: 1,000 pupils in under a minute.
 func TestRolloverOfAThousandPupils(t *testing.T) {
+	t.Parallel()
 	f := newRolloverFixture(t)
 	for _, class := range []value.ID{f.fourA, f.fourB, f.fiveA} {
 		f.pupils(class, f.second, 250)

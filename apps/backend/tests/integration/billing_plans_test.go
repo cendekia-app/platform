@@ -149,6 +149,7 @@ func (f *planFixture) do(t *testing.T, method, path, body string, headers map[st
 // AC-009, AC-011, FR-001..FR-005: plans CRUD, pagination, Plans.Plan contract,
 // platform-chain audit atomicity, and cendekia_app write refusal.
 func TestBillingPlansAndContract(t *testing.T) {
+	t.Parallel()
 	f := newPlanFixture(t)
 
 	// Create two plans
@@ -270,6 +271,7 @@ func TestBillingPlansAndContract(t *testing.T) {
 
 // AC-009 & AC-011: credit tariffs date guard (Asia/Jakarta), uniqueness, history ordering, pagination, and audit.
 func TestBillingTariffsIntegration(t *testing.T) {
+	t.Parallel()
 	f := newPlanFixture(t)
 
 	// Today in Jakarta (2027-01-02) -> 422 effective-date-passed

@@ -24,6 +24,7 @@ import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
 import { ListState } from "~/components/directory/directory-card";
+import { CustomFieldsCard } from "~/components/forms/custom-fields-card";
 
 import { read } from "../hooks/student-api";
 import { classHistory, revealNik, statusHistory } from "../hooks/student-status-api";
@@ -127,6 +128,12 @@ export function StudentDetail({ unit, id, can, guardians, more, back }: Props) {
               </CardBody>
             </Card>
             {can.biodata && <StudentBiodata unit={unit} student={student} can={can.biodata} />}
+            <CustomFieldsCard
+              unit={unit}
+              entity="student"
+              id={student.id}
+              canEdit={can.edit && student.status === "active"}
+            />
             {guardians.read && (
               <StudentGuardians
                 unit={unit}

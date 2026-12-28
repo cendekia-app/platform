@@ -2173,3 +2173,8 @@ Given an operator who writes an exam week from 30 November to 4 December, when a
 - 5 December 2026: declared full data layouts (candidate and verification storage, unit-qualified guardian authority and explicit PIN timestamp).
 
 - 6 December 2026: declared contracts requested by later specs (0017, 0018, 0019, 0021, 0022, 0023, 0024, 0025, 0027, 0028).
+
+- 28 December 2026: `GET` and `PUT /students|guardians|staff/{id}/custom-fields` read and save what a school asks beyond
+  the standard form (0010 FR-013, FR-015), with the read and update permissions of the record. Reads are audited, saves
+  name the changed fields without their answers. Adopted for build under Fariz's delegation, 2026-12-28; awaiting his
+  review.

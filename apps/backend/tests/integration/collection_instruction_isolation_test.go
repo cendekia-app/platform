@@ -179,6 +179,7 @@ func TestGatewaySettlementAccounts(t *testing.T) {
 }
 
 func TestSettlementRolloutAndLapse(t *testing.T) {
+	t.Parallel()
 	const requests = "/finance/collection-refunds"
 	const retry = "/finance/gateway-reconciliations/retry"
 	const ask = `{"captureId":"0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69","reason":"excess","amount":20000}`

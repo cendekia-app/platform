@@ -10,6 +10,7 @@ import (
 )
 
 func TestSavingsCardsByRole(t *testing.T) {
+	t.Parallel()
 	w := newSavingsWorld(t)
 	treasurer, teller, teacher := w.subjects["treasurer"], w.subjects["teller"], w.subjects["homeroom_a"]
 	issue := func(student, key string) map[string]any {
@@ -63,6 +64,7 @@ func TestSavingsCardsByRole(t *testing.T) {
 }
 
 func TestFreezeCloseDepositRace(t *testing.T) {
+	t.Parallel()
 	w := newSavingsWorld(t)
 	w.enableTeller()
 	w.exec(`INSERT INTO flag.feature_flags(key,unit_id,enabled) VALUES ('finance.teller_deposit',$1,true)`, w.unit)
@@ -122,6 +124,7 @@ func TestFreezeCloseDepositRace(t *testing.T) {
 }
 
 func TestCardLookupIsolationAndLimits(t *testing.T) {
+	t.Parallel()
 	a := newSavingsWorld(t)
 	b := savingsWorldOn(t, a.db)
 	issued := b.must(b.call(b.subjects["treasurer"], "POST", "/finance/savings/accounts/"+b.accounts["desk"].String()+"/cards", ""), 201)

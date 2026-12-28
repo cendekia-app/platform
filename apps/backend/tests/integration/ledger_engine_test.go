@@ -995,6 +995,7 @@ func TestLedgerPostReplaysAfterDayLock(t *testing.T) {
 }
 
 func TestLedgerSavingsSources(t *testing.T) {
+	t.Parallel()
 	l := newLedgerDB(t)
 	unit := value.NewID()
 	cash, student := accounts(t, l, unit)

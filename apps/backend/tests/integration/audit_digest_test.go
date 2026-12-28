@@ -34,6 +34,7 @@ func (b digestBucket) ReadDigest(_ context.Context, k string) ([]byte, error) {
 }
 
 func TestAuditNightly(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, audit.Module)

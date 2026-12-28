@@ -19,6 +19,7 @@ import (
 )
 
 func TestAuditGrantEvidence(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, audit.Module)

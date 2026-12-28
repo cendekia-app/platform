@@ -369,4 +369,5 @@ func (h *Students) registerStaff(c app.Contracts) {
 	}, h.endStaffAssignment)
 	h.registerCards(c)
 	h.registerBiodata(c)
+	h.registerCustomFields(c)
 }

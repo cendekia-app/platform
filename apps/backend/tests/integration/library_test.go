@@ -46,6 +46,7 @@ func (w libraryWorld) takeBack(code string) *httptest.ResponseRecorder {
 
 // AC-001 and AC-002: titles, codes, search and import.
 func TestLibraryCatalogue(t *testing.T) {
+	t.Parallel()
 	w := newLibraryWorld(t)
 	const books = "/library/books"
 	w.refused(w.call(w.post(w.maths, books, "x", bookBody("Laskar Pelangi", `"count":1`))), 403, "library-librarians-only")
@@ -118,6 +119,7 @@ func TestLibraryCatalogue(t *testing.T) {
 
 // The same key refers to the original request, even after editing a title or extending a loan.
 func TestLibraryRetries(t *testing.T) {
+	t.Parallel()
 	w := newLibraryWorld(t)
 	add := func(count string) *httptest.ResponseRecorder {
 		return w.call(w.post(w.librarian, "/library/books", "book", bookBody("Bumi", `"count":`+count)))
@@ -152,6 +154,7 @@ func TestLibraryRetries(t *testing.T) {
 
 // AC-003 to AC-005: a card, a book, every reason to refuse, and the way back.
 func TestLibraryLending(t *testing.T) {
+	t.Parallel()
 	w := newLibraryWorld(t)
 	w.must(w.call(w.post(w.operator, "/library/books", "one", bookBody("Laskar Pelangi", `"count":6`))), 201)
 	reference := strings.Replace(bookBody("Kamus", `"codes":["KAMUS"]`), `"lendable":true`, `"lendable":false`, 1)
@@ -252,6 +255,7 @@ func TestLibraryLending(t *testing.T) {
 
 // AC-004: two desks lend the same copy, and one pupil takes the last allowed book at two desks.
 func TestLibraryRaces(t *testing.T) {
+	t.Parallel()
 	w := newLibraryWorld(t)
 	w.must(w.call(w.post(w.operator, "/library/books", "one", bookBody("Laskar Pelangi", `"count":6`))), 201)
 	w.must(w.call(w.put(w.librarian, "/library/lending-rules", 1, `{"pupils":{"books":1,"days":7,"renewals":1},"staff":{"books":5,"days":14,"renewals":1}}`)), 200)

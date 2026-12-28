@@ -143,7 +143,8 @@ func (h *Numbering) issued(ctx context.Context, in *listIssuedInput) (*result[Is
 	return &result[IssuedNumberList]{Body: out}, nil
 }
 
-func (h *Numbering) registerNumberSeries(c app.Contracts) {
+// Register serves the number series operations (ST-09.2).
+func (h *Numbering) Register(c app.Contracts) {
 	app.Handle(c, "unit", "setting.numbering.read", huma.Operation{
 		OperationID: "listNumberSeries", Method: "GET", Path: "/number-series",
 		Summary: "Daftar seri penomoran", Description: "Ordered by code.",

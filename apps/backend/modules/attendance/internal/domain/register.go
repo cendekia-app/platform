@@ -243,3 +243,20 @@ func CountDay(day value.Date, registers map[value.ID]*Revision) DayCount {
 	}
 	return out
 }
+
+const RegisterSaved = "attendance.register_saved"
+
+// RegisterSavedV1 identifies the changed register without copying its marks.
+type RegisterSavedV1 struct {
+	Version int        `json:"v"`
+	Class   value.ID   `json:"classId"`
+	Day     value.Date `json:"day"`
+}
+
+// DailyMark is one pupil's latest mark for a class day.
+type DailyMark struct {
+	Class, Student value.ID
+	Day            value.Date
+	Status         string
+	Late           bool
+}

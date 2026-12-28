@@ -196,6 +196,7 @@ func (f *activationFixture) body(unit value.ID, extra string) string {
 }
 
 func TestActivationEvidence(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	actor, body := f.actor.String(), f.body(f.unit, "")
 	for _, role := range []string{"principal", "foundation_board"} {
@@ -240,6 +241,7 @@ func TestActivationEvidence(t *testing.T) {
 }
 
 func TestActivationHistory(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	actor, body := f.actor.String(), f.body(f.unit, "")
 	original := f.request(t, actor, "create", body, "", 201, "9740")
@@ -296,6 +298,7 @@ func TestActivationHistory(t *testing.T) {
 }
 
 func TestActivationAtomicity(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	actor, body := f.actor.String(), f.body(f.unit, "")
 	// Force the final step of the transaction to fail after insert and pointer advancement.
@@ -314,6 +317,7 @@ func TestActivationAtomicity(t *testing.T) {
 }
 
 func TestActivationRejectsAnotherUnitsUpload(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	f.request(t, f.actor.String(), "foreign-first", f.body(f.second, ""), "", 422, "upload-not-found")
 	var clean bool
@@ -328,6 +332,7 @@ func TestActivationRejectsAnotherUnitsUpload(t *testing.T) {
 }
 
 func TestActivationRejectsAnotherFoundationsApproval(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	f.deployment = value.NewID()
 	_, err := f.owner.Exec(t.Context(), `INSERT INTO billing.deployment_evidence VALUES ($1,$2,'development',1,'private','C','P',NULL,'registered','R','A','{}','[]','{}',decode(repeat('00',32),'hex'),'2027-12-31','approved',$3,$4,now())`, f.deployment, value.NewID(), f.upload, f.actor)
@@ -339,6 +344,7 @@ func TestActivationRejectsAnotherFoundationsApproval(t *testing.T) {
 }
 
 func TestActivationRejectsAnotherUnitsRegionalCheck(t *testing.T) {
+	t.Parallel()
 	f := activationWithRegion(t, true)
 	f.uploadFor(t, f.second)
 	f.request(t, f.actor.String(), "foreign-region", f.body(f.second, ""), "", 409, "savings-not-cleared")
@@ -348,6 +354,7 @@ func TestActivationRejectsAnotherUnitsRegionalCheck(t *testing.T) {
 }
 
 func TestActivationReplayHeader(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	body := f.body(f.unit, "")
 	for _, want := range []string{"", "true"} {
@@ -359,6 +366,7 @@ func TestActivationReplayHeader(t *testing.T) {
 }
 
 func TestActivationDeploymentEnvironment(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	f.deployment = value.NewID()
 	_, err := f.owner.Exec(t.Context(), `INSERT INTO billing.deployment_evidence VALUES ($1,$2,'staging',1,'private','C','P',NULL,'registered','R','A','{}','[]','{}',decode(repeat('00',32),'hex'),'2027-12-31','approved',$3,$4,now())`, f.deployment, f.foundation, f.upload, f.actor)
@@ -369,6 +377,7 @@ func TestActivationDeploymentEnvironment(t *testing.T) {
 }
 
 func TestActivationCorrectionRequiresEvidence(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	actor := f.actor.String()
 	f.request(t, actor, "original", f.body(f.unit, ""), "", 201, "9740")
@@ -387,6 +396,7 @@ func TestActivationCorrectionRequiresEvidence(t *testing.T) {
 }
 
 func TestActivationPublicationLock(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	ctx := t.Context()
 	activation, err := f.owner.Begin(ctx)
@@ -413,6 +423,7 @@ func TestActivationPublicationLock(t *testing.T) {
 }
 
 func TestActivationConcurrentCorrections(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	var prior struct{ ID string }
 	if err := json.Unmarshal([]byte(f.request(t, f.actor.String(), "first", f.body(f.unit, ""), "", 201, "9740")), &prior); err != nil {
@@ -441,6 +452,7 @@ func TestActivationConcurrentCorrections(t *testing.T) {
 }
 
 func TestActivationConcurrentClaims(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	ctx := tenancy.WithConsole(tenancy.WithSubject(t.Context(), f.actor.String()))
 	pool, err := pgxpool.New(ctx, f.consoleURL)
@@ -473,6 +485,7 @@ func TestActivationConcurrentClaims(t *testing.T) {
 }
 
 func TestActivationConsoleUploadIsolation(t *testing.T) {
+	t.Parallel()
 	f := newActivationFixture(t)
 	ctx := tenancy.With(t.Context(), tenancy.Scope{Unit: f.unit, Subject: f.actor.String(), Write: true})
 	conn, err := pgx.Connect(ctx, f.tenantURL)

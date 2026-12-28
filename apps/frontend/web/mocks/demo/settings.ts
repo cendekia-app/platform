@@ -1,6 +1,12 @@
 import { ApiError } from "@cendekia/api-client";
 
-import type { NumberSeries, Policy, PolicyChange, SettingsRepository } from "~/features/settings";
+import type {
+  CustomField,
+  NumberSeries,
+  Policy,
+  PolicyChange,
+  SettingsRepository,
+} from "~/features/settings";
 import { sampleNumber } from "~/features/settings/model/number-format";
 
 // Synthetic school rules: the registry's launch defaults, one change in force and one waiting for the principal.
@@ -34,6 +40,34 @@ const numbered: readonly NumberSeries[] = [
   ),
   series("finance.receipt", "Kuitansi", "KW/{YYYY}/{SEQ:6}", "KW/2026/004813", "yearly"),
   series("people.nis", "NIS", "{YYYY}-{SEQ:4}", "2026-0129", "yearly"),
+];
+
+const added = (
+  key: string,
+  label: string,
+  position: number,
+  rest: Partial<CustomField>,
+): CustomField => ({
+  id: key,
+  entity: "student",
+  key,
+  label,
+  type: "text",
+  required: false,
+  position,
+  active: true,
+  version: 1,
+  ...rest,
+});
+
+/** What the demo school asks about its pupils beyond the standard form. */
+export const demoFields: readonly CustomField[] = [
+  added("ukuran_seragam", "Ukuran seragam", 0, {
+    type: "choice",
+    required: true,
+    options: ["S", "M", "L"].map((label) => ({ value: label.toLowerCase(), label })),
+  }),
+  added("nomor_loker", "Nomor loker", 1, { maxLength: 10 }),
 ];
 
 const paper = (value: number) => ({ value, form: "note" as const });
@@ -272,6 +306,13 @@ export function demoSettings(
 ): SettingsRepository {
   const units = new Map<string, ReturnType<typeof unitRules>>();
   let held = numbered;
+  let fields = demoFields;
+  const put = (next: CustomField) => {
+    fields = [...fields.filter(({ id }) => id !== next.id), next].toSorted(
+      (a, b) => a.position - b.position,
+    );
+    return next;
+  };
   function rules(unit: string) {
     const kept = units.get(unit) ?? unitRules(now, newId);
     units.set(unit, kept);
@@ -294,5 +335,12 @@ export function demoSettings(
       held = held.map((item) => (item.id === one.id ? next : item));
       return next;
     },
+    fields: async (_unit, entity) => fields.filter((field) => field.entity === entity),
+    addField: async (_unit, body) =>
+      put({ position: 0, required: false, ...body, id: newId(), active: true, version: 1 }),
+    editField: async (_unit, field, change) =>
+      put({ ...field, ...change, version: field.version + 1 }),
+    archiveField: async (_unit, field) =>
+      put({ ...field, active: false, version: field.version + 1 }),
   };
 }

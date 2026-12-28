@@ -7,10 +7,10 @@ import {
   SheetBody,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
+import { ArrowRightIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 
 import { daySpan } from "~/lib/week";
@@ -34,32 +34,38 @@ export function LeaveDetail({
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle className="wrap-anywhere">{notice.studentName}</SheetTitle>
+          <SheetTitle className="wrap-anywhere">
+            {m.inbox_pupil_class({ name: notice.studentName, group: notice.classGroupName })}
+          </SheetTitle>
           <SheetDescription>{m.leave_line({ kind, days })}</SheetDescription>
         </SheetHeader>
-        <SheetBody className="flex flex-col gap-2">
+        <SheetBody className="flex flex-col gap-3">
           <p className="wrap-anywhere whitespace-pre-line">{notice.reason}</p>
           <p className="text-sm text-muted-foreground">
             {m.abs_sent({ time: formatDateTime(new Date(notice.sentAt)) })}
           </p>
-        </SheetBody>
-        {notice.daysToCheck.length > 0 && (
-          <SheetFooter>
+          {notice.daysToCheck.length > 0 && (
             <div className="flex w-full flex-col gap-3">
               <p className="text-sm text-muted-foreground">{m.abs_check_hint()}</p>
               {notice.daysToCheck.map((day) => (
-                <Button key={day} asChild className="pointer-coarse:min-h-11">
+                <Button
+                  key={day}
+                  variant={notice.daysToCheck.length === 1 ? "primary" : "secondary"}
+                  asChild
+                  className="min-h-11"
+                >
                   <Link
                     to="/attendance/students"
                     search={{ unit, tanggal: day, kelas: notice.classGroupId }}
                   >
                     {m.abs_open_day({ day: shortDay(day) })}
+                    <ArrowRightIcon aria-hidden />
                   </Link>
                 </Button>
               ))}
             </div>
-          </SheetFooter>
-        )}
+          )}
+        </SheetBody>
       </SheetContent>
     </Sheet>
   );

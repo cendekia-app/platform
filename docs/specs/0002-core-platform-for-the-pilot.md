@@ -632,6 +632,7 @@ CREATE POLICY console_idempotency_console ON console_idempotency
 GRANT SELECT, INSERT, DELETE ON console_idempotency TO cendekia_console;
 ```
 
+A person of a school reaches the tickets they sent from the app themself, through grants on named columns (0030).
 No `DELETE` grant on `support_ticket`. Keep tickets for the Pilot evaluation (OQ-8). Unit scope
 returns no rows from the console tables and refuses inserts. Run the isolation test with the actual
 `cendekia_console` role and no tenant unit. For tenant tables, require empty results or SQL privilege refusal except
@@ -645,6 +646,7 @@ for the following owner-approved reads:
 | `audit.entry`, `audit.read_entry`, `audit.daily_digest` and `audit.chain_break` (0009) | Console audit metadata under the owner’s role policies. Entry and read-entry queries cannot select source IP or user agent. |
 | `finance.regional_check` (0001)                                                        | Regional check rows for validated targets                                                                                   |
 | `finance.pilot_usage_week` (0016)                                                      | Aggregate unit snapshots. Console writes are refused.                                                                       |
+| `billing.support_message` (0030)                                                       | Messages of questions sent from the app. The console adds its own answers and changes nothing.                              |
 
 Seed positive and negative rows for each exception, including tenant-only uploads. Separately verify the owner’s
 console-only or foundation-wide tables under their own policies. Test that a console session cannot use forged unit

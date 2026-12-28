@@ -10,6 +10,7 @@ import {
   SheetTitle,
 } from "@cendekia/ui/components/sheet";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { errorMessage } from "~/api/errors";
 import { MessageForm } from "~/components/conversation/message-form";
@@ -49,12 +50,32 @@ export function ConversationSheet({
     mutationFn: (until: string) => conversationsApi.showed(unit, talk, until),
     onSuccess: () => client.invalidateQueries({ queryKey: keys.list(unit) }),
   });
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const older = useMemo(
+    () =>
+      hasNextPage && (
+        <Button
+          className="mb-4 pointer-coarse:min-h-11"
+          loading={isFetchingNextPage}
+          onClick={() => void fetchNextPage()}
+        >
+          {m.msg_older()}
+        </Button>
+      ),
+    [hasNextPage, isFetchingNextPage, fetchNextPage],
+  );
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent width="lg">
         <SheetHeader>
           <SheetTitle className="wrap-anywhere">{talk.guardianName}</SheetTitle>
-          <SheetDescription>{m.conv_about({ name: talk.studentName })}</SheetDescription>
+          <SheetDescription className="wrap-anywhere">
+            {m.conv_about({
+              name: talk.classGroupName
+                ? m.inbox_pupil_class({ name: talk.studentName, group: talk.classGroupName })
+                : talk.studentName,
+            })}
+          </SheetDescription>
         </SheetHeader>
         <SheetBody>
           <ListState query={query} explain={errorMessage}>
@@ -66,17 +87,7 @@ export function ConversationSheet({
                 readAt={query.dataUpdatedAt}
                 timeZone={zone}
                 onShown={shown}
-                older={
-                  query.hasNextPage && (
-                    <Button
-                      className="mb-4 pointer-coarse:min-h-11"
-                      loading={query.isFetchingNextPage}
-                      onClick={() => void query.fetchNextPage()}
-                    >
-                      {m.msg_older()}
-                    </Button>
-                  )
-                }
+                older={older}
               />
             )}
           </ListState>

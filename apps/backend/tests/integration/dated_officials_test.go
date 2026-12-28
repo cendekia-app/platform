@@ -34,6 +34,7 @@ type appointmentResult struct {
 }
 
 func TestDatedOfficials(t *testing.T) {
+	t.Parallel()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, org.Module, audit.Module)
 	ctx := t.Context()

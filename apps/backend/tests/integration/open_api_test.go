@@ -62,6 +62,7 @@ func (w integrationWorld) program(path, secret string) *httptest.ResponseRecorde
 
 // AC-001: two people decide on a key, and nobody finds it in the database.
 func TestAKeyNeedsTwoPeople(t *testing.T) {
+	t.Parallel()
 	w := newIntegrationWorld(t)
 	form := keyForm("Perpustakaan Digital", "2027-06-30", false, "students", "classes")
 	first := w.call(w.operator, "POST", keysPath, form, "Idempotency-Key", "one")
@@ -113,6 +114,7 @@ func TestAKeyNeedsTwoPeople(t *testing.T) {
 
 // AC-002: every key that does not work gets one answer.
 func TestEveryWrongKeyGetsOneAnswer(t *testing.T) {
+	t.Parallel()
 	w := newIntegrationWorld(t)
 	path, secret := w.key("classes")
 	want := w.program("/school", "")
@@ -143,6 +145,7 @@ func TestEveryWrongKeyGetsOneAnswer(t *testing.T) {
 
 // BR-005: staff of a school without the flag get no further.
 func TestIntegrationsAreOffByDefault(t *testing.T) {
+	t.Parallel()
 	w := newAttendanceWorld(t)
 	for _, path := range []string{keysPath, hooksPath} {
 		w.refused(w.call(w.subjects["operator"], "GET", path, ""), 409, "integration-off")
@@ -152,6 +155,7 @@ func TestIntegrationsAreOffByDefault(t *testing.T) {
 
 // AC-003, AC-004 and AC-006: a key reads its own school, only what it was given for, and the school sees that it did.
 func TestAKeyReadsItsOwnSchool(t *testing.T) {
+	t.Parallel()
 	w := newIntegrationWorld(t)
 	w.policy("calendar_confirmed", `{"boolean":true}`, "2027-01-04")
 	path, secret := w.key("classes", "students", "attendance")
@@ -220,6 +224,7 @@ func TestAKeyReadsItsOwnSchool(t *testing.T) {
 
 // AC-005 and NFR-002: a test key reads the sample and nothing of the school. Wrong keys and a runaway program are slowed down.
 func TestATestKeyAndTheLimits(t *testing.T) {
+	t.Parallel()
 	w := newIntegrationWorld(t)
 	secret := w.must(w.call(w.operator, "POST", keysPath, keyForm("Pengembang", "2027-06-30", true, "classes", "students")), 201)["secret"].(string)
 	if school := w.must(w.program("/school", secret), 200); school["id"] == w.unit.String() || school["name"] != "SD Contoh Cendekia" {
@@ -275,6 +280,7 @@ func (w integrationWorld) deliver() {
 
 // AC-007: what happens to a student waits for each address that asked for it, with IDs only.
 func TestStudentEventsWaitForTheirWebhooks(t *testing.T) {
+	t.Parallel()
 	w := newIntegrationWorld(t)
 	w.deliver() // what happened before anybody listened
 	w.refused(w.call(w.operator, "POST", hooksPath, `{"address":"https://localhost/x","events":["student.created"]}`), 422, "address-forbidden")

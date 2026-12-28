@@ -21,7 +21,9 @@ until the school confirms its calendar and the access and offline checks pass.
   and a bounded month. Show expected, recorded, missing and stale coverage. Late counts only with presence.
 - Homeroom teachers need the same class assignment today and on the recorded day. Principals may inspect and
   correct within their own school. No other role sees pupil marks or this recap. Recheck before replay.
-- On a 360 px phone allow an explicit fill of unmarked rows, one-tap exceptions and a totals check. Measure 40
+- On a 360 px phone a class not sent yet starts present, except for pupils a guardian wrote about. One tap on a
+  pupil goes to the next letter (H, S, I, A, T), and who is not present is named above the button that sends. A
+  correction assumes nothing about a pupil without a mark. Measure 40
   pupils in under one minute including a network interruption after preview. Keep the draft in the open tab only.
   Warn before leaving. Do not persist a roster or a mark on disk. Retain one immutable command while disconnected,
   retry it on reconnection and show success only after acknowledgement. Conflicts require a refreshed comparison.
@@ -73,7 +75,7 @@ A _wali kelas_ (homeroom teacher) records daily attendance for a whole class on 
 
 ### User experience
 
-- UX-001: When marking, the system shall initially show `Belum diisi`, offer deliberate `Tandai sisanya hadir`, label every choice, disable late for absences, and show unresolved rows and totals before `Kirim presensi`.
+- UX-001: When marking a class not sent yet, the system shall start every pupil at `Hadir` except those a guardian wrote about, change a mark with one tap on the pupil, name every letter beside its total, keep late apart from absences, and name who is not present before the class is sent. A correction shall show a pupil without a mark as open and refuse to save until one is chosen.
 - UX-002: While queuing or syncing, the system shall distinguish `Draf di perangkat`, `Menunggu koneksi`, `Terkirim` and `Periksa perubahan`. Conflicts shall show saved and pending selections side by side. The commit time appears after server acknowledgement.
 - UX-003: When previewing a report or export, the system shall show unit, covered dates, scope, as-of day, withheld/missing counts and source version. The workbook for manually entering e-Rapor counts shall be labelled `Salin rekap ke e-Rapor`.
 - UX-004: When an absence notice is delivered, the system shall use neutral Indonesian and an authenticated destination. It shall omit the pupil's name, class, illness and absence category from email, push and lock-screen copy.
@@ -1235,6 +1237,8 @@ The contract story publishes 501 stubs and shared client/interface types so web 
 - [NON-BLOCKING] Confirm unit controller retention schedules, readiness of the report recipient role and whether the proposed board suppression thresholds and publication delay fit foundation reporting. Default assumed: no widening or publication until approved.
 
 ## Changes
+
+- 2026-12-27: Adopted for build at Fariz's request: the register is a grid of pupils with a round one-letter button. It starts present instead of empty, "Hadir semua" brings it back to that start, and _alpa_ reads "Tanpa keterangan", the e-Rapor term.
 
 - 2026-12-24: The daily screens say _presensi_, _rombel_ and _murid_, the words e-Rapor and the current curriculum use, and error titles follow. Late is a fifth one-tap choice stored as present with a late flag, so the row needs no second control. The day, class and view live in the URL; changing them, or the class in the header, asks before unsent marks are dropped. The four attendance settings follow maker and checker: an operator proposes, the principal approves.
 

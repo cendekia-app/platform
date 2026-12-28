@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
+
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
@@ -181,6 +183,19 @@ type Books interface {
 	PostedSums(ctx context.Context, from, to value.Date) ([]PostedSum, error)
 	// FirstUnlockedDay is the first day with postings up to through that no day close has locked, or nil.
 	FirstUnlockedDay(ctx context.Context, through value.Date) (*value.Date, error)
+}
+
+// OutstandingFee contains the balance still due, without payer or receipt details.
+type OutstandingFee struct {
+	Due     value.Date
+	Title   string
+	Balance value.Rupiah
+}
+
+func OutstandingFees(ctx context.Context, tx db.TenantTx, student value.ID) ([]OutstandingFee, error) {
+	return db.List(ctx, tx, "read outstanding fees", `SELECT i.due_on,i.title,b.balance FROM finance.fee_invoice i
+ JOIN finance.fee_invoice_balance b ON (b.unit_id,b.invoice_id)=(i.unit_id,i.id)
+ WHERE i.unit_id=tenancy.current_unit() AND i.student_id=$1 AND b.balance>0`, []any{student}, pgx.RowToStructByPos[OutstandingFee])
 }
 
 // PaymentGateway is the boundary with a school's own provider.

@@ -25,6 +25,10 @@ var problems = []struct {
 	status      int
 	kind, title string
 }{
+	{domain.ErrGateOff, 403, "gate-off", "Gerbang belum dibuka"},
+	{domain.ErrGateMissing, 404, "gate-missing", "Perangkat tidak ditemukan"},
+	{domain.ErrGateConflict, 409, "gate-conflict", "Periksa kartu atau pengaturan gerbang"},
+	{domain.ErrGateDenied, 401, "gate-denied", "Hubungkan kembali perangkat"},
 	{domain.ErrOff, 403, "attendance-off", "Presensi harian belum dibuka untuk sekolah ini"},
 	{domain.ErrDenied, 404, "attendance-class-unknown", "Rombel tidak ditemukan"},
 	{domain.ErrNoStaff, 409, "attendance-no-staff-record", "Akun Anda belum terhubung ke data guru"},
@@ -83,9 +87,24 @@ func (h Handler) classes(ctx context.Context, in *DayQuery) (*Result[Classes], e
 	if err != nil {
 		return nil, problem(err)
 	}
+	ids := make([]value.ID, len(seen.Classes))
+	for i, c := range seen.Classes {
+		ids[i] = c.ID
+	}
+	arrivals, err := h.gate.Arrivals(ctx, on, ids, false)
+	if err != nil {
+		return nil, problem(err)
+	}
 	body := Classes{Items: make([]Class, 0, len(seen.Classes)), Today: h.service.Today(), Calendar: string(seen.Day)}
 	for _, c := range seen.Classes {
 		item := Class{ID: c.ID, Name: c.Name}
+		if group, ok := arrivals[c.ID]; ok {
+			count := len(group)
+			if count > 200 {
+				return nil, problem(domain.ErrUnavailable)
+			}
+			item.Arrived = new(int32(count))
+		}
 		if r := c.Accepted; r != nil {
 			var t domain.Totals
 			t.Add(r.Marks)
@@ -112,12 +131,16 @@ func (h Handler) preview(ctx context.Context, in *previewInput) (*Result[Registe
 	if err != nil {
 		return nil, problem(err)
 	}
+	arrivals, err := h.gate.Arrivals(ctx, day, []value.ID{in.ID}, true)
+	if err != nil {
+		return nil, problem(err)
+	}
 	body := RegisterPreview{
 		Semester: p.Facts.Semester, Basis: p.Facts.Basis(), Eligible: p.Facts.Open,
 		Stale: p.Stale, Editable: p.Editable, Through: p.Through, Pupils: make([]Pupil, 0, len(p.Names)),
 	}
 	for _, n := range p.Names {
-		body.Pupils = append(body.Pupils, Pupil{ID: n.ID, Name: n.Name, Leave: pupilLeave(p.Leaves, n.ID)})
+		body.Pupils = append(body.Pupils, Pupil{ID: n.ID, Arrival: arrivalView(arrivals[in.ID][n.ID]), Name: n.Name, Leave: pupilLeave(p.Leaves, n.ID)})
 	}
 	if p.Accepted != nil {
 		r := register(*p.Accepted)

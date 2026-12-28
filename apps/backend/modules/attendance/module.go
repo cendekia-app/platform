@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"go.uber.org/fx"
@@ -23,6 +24,8 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/attendance/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 	"github.com/cendekia-app/platform/apps/backend/modules/people"
 	"github.com/cendekia-app/platform/apps/backend/modules/roster"
 	"github.com/cendekia-app/platform/apps/backend/modules/setting"
@@ -42,8 +45,8 @@ const leaveNotices = "attendance.leave_notices"
 
 // Module is the attendance module. pnpm new:resource adds its layers and routes,
 // pnpm new:migration its tables.
-var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "people", "roster", "setting", "audit", "entitlement"}},
-	fx.Provide(fx.Private, newService, newFamily, newFamilyLeave, http.NewHandler),
+var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []string{"access", "people", "roster", "setting", "audit", "entitlement", "org"}},
+	fx.Provide(fx.Private, newGate, newService, newFamily, newFamilyLeave, http.NewHandler),
 	fx.Provide(fx.Annotate(func(s *application.Service, in sources) absences { return absences{s, in.Flags} }, fx.As(new(Absences)), fx.As(new(LatestDays)))),
 	fx.Provide(fx.Annotate(func(in sources) schoolDays { return schoolDays{in} }, fx.As(new(SchoolDays)))),
 	// A changed school day changes who counts as absent, so a second person approves each of these.
@@ -56,6 +59,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	app.ProvideRoutes(http.Handler.Routes),
 	fx.Provide(fx.Annotate(postgres.Datasets, fx.ResultTags(`group:"export.datasets,flatten"`))),
 	app.ProvideMigrations(Name, migrations),
+	app.ProvideOutbox(Name),
 )
 
 type storage struct {
@@ -75,13 +79,17 @@ func newService(in storage, school sources, clock value.Clock) *application.Serv
 // sources are the modules that own the facts. Each is optional, so the contract builds without them.
 type sources struct {
 	fx.In
-	Access   access.Service      `optional:"true"`
-	People   people.Service      `optional:"true"`
-	Roster   roster.Service      `optional:"true"`
-	Groups   roster.DailyClasses `optional:"true"`
-	Settings setting.Service     `optional:"true"`
-	Flags    *flag.Store         `optional:"true"`
-	Audit    audit.Service       `optional:"true"`
+	GateCards   people.GateCards    `optional:"true"`
+	ClassNames  roster.ClassNames   `optional:"true"`
+	Org         org.Service         `optional:"true"`
+	Entitlement entitlement.Service `optional:"true"`
+	Access      access.Service      `optional:"true"`
+	People      people.Service      `optional:"true"`
+	Roster      roster.Service      `optional:"true"`
+	Groups      roster.DailyClasses `optional:"true"`
+	Settings    setting.Service     `optional:"true"`
+	Flags       *flag.Store         `optional:"true"`
+	Audit       audit.Service       `optional:"true"`
 }
 
 // Viewer returns the signed-in person as attendance sees them: the principal, or a homeroom teacher with a staff recordomain.
@@ -290,4 +298,117 @@ func (f familySchool) Seen(ctx context.Context, operation string) error {
 		return fmt.Errorf("record attendance read: %w", err)
 	}
 	return nil
+}
+
+func newGate(in storage, school sources, clock value.Clock) *application.Gate {
+	if in.Pool == nil {
+		return nil
+	}
+	return &application.Gate{School: school, Store: postgres.Store{Pool: in.Pool, Audit: in.Audit}, Clock: clock}
+}
+
+func (s sources) Enabled(ctx context.Context) (bool, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || s.Flags == nil {
+		return false, nil
+	}
+	for _, key := range []string{"attendance.devices", dailyRegister} {
+		on, err := s.Flags.Enabled(ctx, key, scope.Unit, false)
+		if err != nil || !on {
+			return false, err
+		}
+	}
+	return true, nil
+}
+
+// Device requests have no user session, so check the unit's agreement here.
+func (s sources) DeviceZone(ctx context.Context) (*time.Location, error) {
+	scope, ok := tenancy.From(ctx)
+	if !ok || s.Org == nil || s.Entitlement == nil {
+		return nil, domain.ErrUnavailable
+	}
+	if err := s.Entitlement.Check(ctx, Name, true); err != nil {
+		if errors.Is(err, entitlement.ErrModuleNotActive) || errors.Is(err, entitlement.ErrModuleReadOnly) {
+			return nil, domain.ErrGateDenied
+		}
+		return nil, err
+	}
+	school, err := s.Org.Unit(ctx, scope.Unit)
+	if err != nil {
+		return nil, err
+	}
+	zone, err := time.LoadLocation(school.TimeZone)
+	if err != nil {
+		return nil, fmt.Errorf("load gate time zone: %w", err)
+	}
+	return zone, nil
+}
+
+func (s sources) Identify(ctx context.Context, code string, on value.Date) (application.Visitor, error) {
+	var v application.Visitor
+	if s.GateCards == nil || s.Roster == nil || s.People == nil || s.ClassNames == nil {
+		return v, domain.ErrUnavailable
+	}
+	owner, err := s.GateCards.GateCard(ctx, code)
+	if errors.Is(err, people.ErrNotFound) || owner.Blocked {
+		return v, domain.ErrUnreadable
+	}
+	if err != nil {
+		return v, err
+	}
+	v.Card, v.Student = owner.Card, owner.Student
+	return s.locatePupil(ctx, v, on)
+}
+
+func (s sources) locatePupil(ctx context.Context, v application.Visitor, on value.Date) (application.Visitor, error) {
+	var err error
+	v.Class, err = s.Roster.ClassGroupOf(ctx, v.Student, on)
+	if errors.Is(err, roster.ErrNotFound) || errors.Is(err, roster.ErrNoCurrentSemester) {
+		return v, domain.ErrUnreadable
+	}
+	if err != nil {
+		return v, err
+	}
+	if v.Class == (value.ID{}) {
+		return v, domain.ErrUnreadable
+	}
+	v.ClassName, err = s.ClassNames.ClassName(ctx, v.Class)
+	if err != nil {
+		return v, err
+	}
+	pupil, err := s.People.Student(ctx, v.Student)
+	if errors.Is(err, people.ErrNotFound) {
+		return v, domain.ErrUnreadable
+	}
+	if err != nil {
+		return v, err
+	}
+	fields := strings.Fields(pupil.FullName)
+	if len(fields) == 0 {
+		return v, domain.ErrUnreadable
+	}
+	v.FirstName = fields[0]
+	return v, nil
+}
+
+func (s sources) Link(ctx context.Context, id value.ID, chip, key string) (bool, error) {
+	if s.GateCards == nil {
+		return false, domain.ErrUnavailable
+	}
+	replay, err := s.GateCards.LinkChip(ctx, id, chip, key)
+	switch {
+	case errors.Is(err, people.ErrChipReused):
+		return false, domain.ErrReused
+	case errors.Is(err, people.ErrNotFound), errors.Is(err, people.ErrChipTaken):
+		return false, domain.ErrGateConflict
+	default:
+		return replay, err
+	}
+}
+
+func (s sources) ArrivalRead(ctx context.Context, ids []value.ID) error {
+	if s.Audit == nil {
+		return domain.ErrUnavailable
+	}
+	return s.Audit.RecordRead(ctx, audit.Read{Operation: "getAttendanceRegisterPreview", Purpose: "view", TargetType: "people.student", TargetIDs: ids, TargetCount: int32(len(ids))}) //nolint:gosec // one class, at most 200
 }

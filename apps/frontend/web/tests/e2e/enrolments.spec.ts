@@ -85,6 +85,7 @@ for (const width of [360, 1280]) {
     await dialog.getByRole("radio", { name: /Murid Contoh/ }).click();
     await dialog.getByRole("button", { name: "Simpan" }).click();
     await expect(main.getByRole("listitem").filter({ hasText: "Murid Contoh" })).toHaveCount(1);
+    await expect(dialog).toHaveCount(0); // a closing dialog takes the focus back and would shut the next list
 
     await pick(main, "Semester", "2026/2027 · Semester 2");
     await expect(main.getByText("Murid Contoh")).toHaveCount(0);

@@ -57,6 +57,8 @@ const ownView = (id: string) => id.startsWith("family-") || id.startsWith("stude
 const unitActions = [
   "document.upload.create",
   "setting.numbering.update",
+  "setting.custom_field.create",
+  "setting.custom_field.update",
   "setting.policy.propose",
   "setting.policy.approve",
   "people.staff.list",

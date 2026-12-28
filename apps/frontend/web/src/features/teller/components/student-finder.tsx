@@ -1,5 +1,6 @@
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
+import { Avatar } from "@cendekia/ui/components/avatar";
 import { Tag } from "@cendekia/ui/components/tag";
 import { useEffect, useRef } from "react";
 
@@ -12,6 +13,23 @@ import { tellerProblemOf } from "../model/teller-problem";
 
 /** Who the desk serves: a student found by name, or the owner of a scanned card (with the card's UUID). */
 export type DeskPick = DeskStudent & { cardId?: string };
+
+/** Keep the full name and class visible before and after the cash is recorded. */
+export function DepositStudent({ student }: { student: DeskPick }) {
+  return (
+    <span className="flex min-w-0 items-center gap-3">
+      <Avatar aria-hidden name={student.studentName} size="lg" />
+      <span className="flex min-w-0 flex-col items-start gap-1">
+        <strong className="text-md font-semibold wrap-anywhere">{student.studentName}</strong>
+        {student.className && (
+          <Tag>
+            {m.teller_group()} <span>{student.className}</span>
+          </Tag>
+        )}
+      </span>
+    </span>
+  );
+}
 
 const asideOf = ({ status, balance }: DeskStudent) =>
   status === "active" ? (

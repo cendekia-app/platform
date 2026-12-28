@@ -40,7 +40,7 @@ stays a draft.
   foundation, 1 to 10 units with level, NPSN or NSM and number of students, the modules they want, a plan, and their name,
   role and phone number.
   A unit has any level of 0004 except the office of a foundation, so MDT, PKBM and LKP may ask too.
-- FR-004: While a request is open, its sender may change or cancel it. Nobody else outside the console may read it.
+- FR-004: While a request is open, its sender may change or cancel it. An edit names the request ID and version the sender read. Nobody else outside the console may read it.
 - FR-005: Console staff shall see the requests, oldest open first, and accept one for a foundation that exists, or decline it
   with a reason the sender reads.
 - FR-006: When a request is declined or cancelled, billing shall erase the name, role, phone number and email address in the
@@ -75,17 +75,17 @@ stays a draft.
 
 ## Contract
 
-| Operation            | Method and path                          | Permission                          | Problems                                                                                 |
-| -------------------- | ---------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------- |
-| `listPublishedPlans` | GET /signup/plans                        | public                              | `signup-closed`                                                                          |
-| `getMySignup`        | GET /signup                              | `billing.signup_application.read`   | `not-found`                                                                              |
-| `sendSignup`         | PUT /signup                              | `billing.signup_application.submit` | `signup-closed`, `signup-accepted`, `signup-limit`, `email-unverified`, `plan-not-found` |
-| `cancelMySignup`     | POST /signup/cancel                      | `billing.signup_application.cancel` | `not-found`, `signup-decided`                                                            |
-| `listSignups`        | GET /console/signups                     | `billing.signup_review.read`        |                                                                                          |
-| `getSignup`          | GET /console/signups/{signupId}          | `billing.signup_review.read`        | `not-found`                                                                              |
-| `acceptSignup`       | POST /console/signups/{signupId}/accept  | `billing.signup_review.decide`      | `signup-decided`, `foundation-not-found`                                                 |
-| `declineSignup`      | POST /console/signups/{signupId}/decline | `billing.signup_review.decide`      | `signup-decided`                                                                         |
-| `getUnitOnboarding`  | GET /console/units/{unitId}/onboarding   | `access.onboarding.read`            | `not-found`                                                                              |
+| Operation            | Method and path                          | Permission                          | Problems                                                                                                   |
+| -------------------- | ---------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `listPublishedPlans` | GET /signup/plans                        | public                              | `signup-closed`                                                                                            |
+| `getMySignup`        | GET /signup                              | `billing.signup_application.read`   | `not-found`                                                                                                |
+| `sendSignup`         | PUT /signup                              | `billing.signup_application.submit` | `signup-closed`, `signup-accepted`, `signup-decided`, `signup-limit`, `email-unverified`, `plan-not-found` |
+| `cancelMySignup`     | POST /signup/cancel                      | `billing.signup_application.cancel` | `not-found`, `signup-decided`                                                                              |
+| `listSignups`        | GET /console/signups                     | `billing.signup_review.read`        |                                                                                                            |
+| `getSignup`          | GET /console/signups/{signupId}          | `billing.signup_review.read`        | `not-found`                                                                                                |
+| `acceptSignup`       | POST /console/signups/{signupId}/accept  | `billing.signup_review.decide`      | `signup-decided`, `foundation-not-found`                                                                   |
+| `declineSignup`      | POST /console/signups/{signupId}/decline | `billing.signup_review.decide`      | `signup-decided`                                                                                           |
+| `getUnitOnboarding`  | GET /console/units/{unitId}/onboarding   | `access.onboarding.read`            | `not-found`                                                                                                |
 
 The three `billing.signup_application.*` permissions belong to every signed-in person, with or without a Cendekia account.
 

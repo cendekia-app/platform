@@ -486,6 +486,7 @@ components:
             - treasurer
             - teller
             - homeroom_teacher
+            - teacher
             - principal
             - foundation_board
             - guardian
@@ -502,8 +503,8 @@ components:
           maxLength: 36
           type: string
       required:
-        - foundationId
         - channel
+        - foundationId
         - category
         - reporterRole
         - summary
@@ -1655,6 +1656,11 @@ components:
           maxLength: 40
           pattern: ^[a-z0-9_]{2,40}$
           type: string
+        signupId:
+          description: Required with a nonzero version to edit the request read.
+          format: uuid
+          maxLength: 36
+          type: string
         units:
           items:
             $ref: "#/components/schemas/SignupUnit"
@@ -1722,6 +1728,171 @@ components:
         - level
         - students
       type: object
+    SupportMessage:
+      additionalProperties: false
+      description: A message in a question.
+      properties:
+        fromSchool:
+          description: True for the person who asks, false for Cendekia.
+          type: boolean
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        sentAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        text:
+          maxLength: 2000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F]*$
+          type: string
+      required:
+        - id
+        - fromSchool
+        - text
+        - sentAt
+      type: object
+    SupportMessageForm:
+      additionalProperties: false
+      description: A message in a question.
+      properties:
+        text:
+          description: The message, without personal data.
+          maxLength: 2000
+          minLength: 1
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F]*$
+          type: string
+      required:
+        - text
+      type: object
+    SupportMessages:
+      additionalProperties: false
+      description: The newest messages, oldest first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/SupportMessage"
+          maxItems: 200
+          type: array
+      required:
+        - items
+      type: object
+    SupportQuestion:
+      additionalProperties: false
+      description: A question of the caller with its messages.
+      properties:
+        askedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        messages:
+          description: Oldest first.
+          items:
+            $ref: "#/components/schemas/SupportMessage"
+          maxItems: 200
+          type: array
+        page:
+          description: The page it is about.
+          maxLength: 100
+          pattern: ^/[a-z/-]*$
+          type: string
+        status:
+          description: open waits for Cendekia.
+          enum:
+            - open
+            - responded
+            - resolved
+          type: string
+        subject:
+          maxLength: 500
+          minLength: 5
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F]*$
+          type: string
+      required:
+        - messages
+        - id
+        - subject
+        - status
+        - askedAt
+      type: object
+    SupportQuestionForm:
+      additionalProperties: false
+      description: A question to Cendekia.
+      properties:
+        page:
+          description: The page the person came from.
+          maxLength: 100
+          pattern: ^(/[a-z/-]*)?$
+          type: string
+        subject:
+          description: What it is about, without personal data.
+          maxLength: 150
+          minLength: 5
+          pattern: ^[^\x00-\x1F]*$
+          type: string
+        text:
+          description: The question, without personal data.
+          maxLength: 2000
+          minLength: 10
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F]*$
+          type: string
+      required:
+        - subject
+        - text
+      type: object
+    SupportQuestionSummary:
+      additionalProperties: false
+      description: A question of the caller.
+      properties:
+        askedAt:
+          format: date-time
+          maxLength: 35
+          type: string
+        id:
+          format: uuid
+          maxLength: 36
+          type: string
+        page:
+          description: The page it is about.
+          maxLength: 100
+          pattern: ^/[a-z/-]*$
+          type: string
+        status:
+          description: open waits for Cendekia.
+          enum:
+            - open
+            - responded
+            - resolved
+          type: string
+        subject:
+          maxLength: 500
+          minLength: 5
+          pattern: ^[^\x00-\x08\x0B\x0C\x0E-\x1F]*$
+          type: string
+      required:
+        - id
+        - subject
+        - status
+        - askedAt
+      type: object
+    SupportQuestions:
+      additionalProperties: false
+      description: The caller's newest questions first.
+      properties:
+        items:
+          items:
+            $ref: "#/components/schemas/SupportQuestionSummary"
+          maxItems: 100
+          type: array
+      required:
+        - items
+      type: object
     SupportTicket:
       additionalProperties: false
       properties:
@@ -1737,11 +1908,13 @@ components:
             - other
           type: string
         channel:
+          description: app is a question somebody sent from the app.
           enum:
             - whatsapp
             - email
             - phone
             - in_person
+            - app
           type: string
         createdBy:
           format: uuid
@@ -1764,6 +1937,11 @@ components:
           format: uuid
           maxLength: 36
           type: string
+        page:
+          description: The page a question from the app is about.
+          maxLength: 100
+          pattern: ^/[a-z/-]*$
+          type: string
         receivedAt:
           description: Time of contact within the last seven days.
           format: date-time
@@ -1775,6 +1953,7 @@ components:
             - treasurer
             - teller
             - homeroom_teacher
+            - teacher
             - principal
             - foundation_board
             - guardian
@@ -1810,12 +1989,12 @@ components:
           minimum: 1
           type: integer
       required:
+        - channel
         - id
         - status
         - createdBy
         - version
         - foundationId
-        - channel
         - category
         - reporterRole
         - summary
@@ -4710,6 +4889,214 @@ paths:
         - billing
       x-permission: billing.support_ticket.update
       x-scope: console
+  /console/support-tickets/{ticketId}/messages:
+    get:
+      description: Only a question from the app has messages.
+      operationId: listTicketMessages
+      parameters:
+        - description: Support ticket ID.
+          in: path
+          name: ticketId
+          required: true
+          schema:
+            description: Support ticket ID.
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportMessages"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read the messages of a ticket
+      tags:
+        - billing
+      x-permission: billing.support_ticket.read
+      x-scope: console
+    post:
+      description: "The first answer is the first response. The person who asked gets a notice. Problems: personal-data-in-text, not-from-the-app, ticket-resolved, idempotency-key-reused."
+      operationId: answerSupportTicket
+      parameters:
+        - description: Support ticket ID.
+          in: path
+          name: ticketId
+          required: true
+          schema:
+            description: Support ticket ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportMessageForm"
+        description: The answer.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportTicket"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Answer a question from the app
+      tags:
+        - billing
+      x-permission: billing.support_ticket.update
+      x-scope: console
   /console/support-tickets/{ticketId}/reopen:
     post:
       description: "Begin a new response cycle while retaining history. Problem: ticket-open."
@@ -4821,7 +5208,7 @@ paths:
       x-scope: console
   /console/support-tickets/{ticketId}/resolve:
     post:
-      description: "Resolution counts as a response if none was recorded. Problems: personal-data-in-summary, ticket-resolved."
+      description: "Resolution counts as a response if none was recorded, and is the last message of a question from the app. Problems: personal-data-in-summary, ticket-resolved."
       operationId: resolveSupportTicket
       parameters:
         - description: Support ticket ID.
@@ -4937,7 +5324,7 @@ paths:
       x-scope: console
   /console/support-tickets/{ticketId}/respond:
     post:
-      description: "Measure working minutes since contact. Problems: already-responded, ticket-resolved."
+      description: "Measure working minutes since contact. Problems: already-responded, ticket-resolved, answer-in-the-app."
       operationId: respondSupportTicket
       parameters:
         - description: Support ticket ID.
@@ -6857,6 +7244,441 @@ paths:
         - billing
       x-permission: billing.plan.read
       x-scope: unit
+  /questions:
+    get:
+      description: Of this unit, newest first. Nobody else at the school sees them.
+      operationId: listMyQuestions
+      parameters:
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportQuestions"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: List the caller's questions to Cendekia
+      tags:
+        - billing
+      x-permission: billing.support_question.read
+      x-scope: unit
+    post:
+      description: "Gives Cendekia no access to the school's data. Problems: support-questions-off, personal-data-in-text, too-many-questions, rate-limited, idempotency-key-reused."
+      operationId: askQuestion
+      parameters:
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportQuestionForm"
+        description: The question.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportQuestion"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Ask Cendekia
+      tags:
+        - billing
+      x-permission: billing.support_question.create
+      x-scope: unit
+  /questions/{questionId}:
+    get:
+      description: Somebody else's question does not exist for the caller.
+      operationId: getMyQuestion
+      parameters:
+        - description: Question ID.
+          in: path
+          name: questionId
+          required: true
+          schema:
+            description: Question ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportQuestion"
+          description: OK
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Read a question to Cendekia
+      tags:
+        - billing
+      x-permission: billing.support_question.read
+      x-scope: unit
+  /questions/{questionId}/messages:
+    post:
+      description: "Opens a solved question again. Problems: support-questions-off, personal-data-in-text, rate-limited, idempotency-key-reused."
+      operationId: addToQuestion
+      parameters:
+        - description: Question ID.
+          in: path
+          name: questionId
+          required: true
+          schema:
+            description: Question ID.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: One key per submission, reused for retries.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            description: One key per submission, reused for retries.
+            maxLength: 64
+            minLength: 1
+            pattern: ^[A-Za-z0-9_-]+$
+            type: string
+        - description: The unit (tenant) the request acts on. The caller must be allowed to act on it.
+          example: 0193f1c2-7d1e-7a42-9b1e-6f2d3c4b5a69
+          in: header
+          name: X-Unit-ID
+          required: true
+          schema:
+            format: uuid
+            maxLength: 36
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportMessageForm"
+        description: The message.
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupportQuestion"
+          description: Created
+          headers:
+            Cache-Control:
+              schema:
+                description: Personal data cannot be cached.
+                enum:
+                  - private
+                  - " no-store"
+                type: string
+            Idempotent-Replayed:
+              schema:
+                description: True for an accepted retry.
+                enum:
+                  - "true"
+                type: string
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Conflict
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Write in a question again
+      tags:
+        - billing
+      x-permission: billing.support_question.create
+      x-scope: unit
   /signup:
     get:
       description: The newest one. Needs a session but no account.
@@ -6931,7 +7753,7 @@ paths:
       x-permission: billing.signup_application.read
       x-scope: global
     put:
-      description: "Files the caller's request or replaces the open one, so repeating it is safe. Problems: signup-closed, signup-accepted, signup-decided, signup-limit, email-unverified, plan-not-found."
+      description: "Files the caller's request or replaces the open one. Edits require the signupId and version read. Problems: signup-closed, signup-accepted, signup-decided, signup-limit, email-unverified, plan-not-found."
       operationId: sendSignup
       requestBody:
         content:

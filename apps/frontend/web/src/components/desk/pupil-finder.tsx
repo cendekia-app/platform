@@ -1,18 +1,25 @@
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Card, CardBody } from "@cendekia/ui/components/card";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
 import { Tags } from "@cendekia/ui/components/tag";
-import { cn } from "@cendekia/ui/lib/utils";
-import { QrCodeIcon, UserIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import { type ReactNode, type Ref, useImperativeHandle, useRef, useState } from "react";
+import { QrCodeIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 
 import { CodeCamera } from "~/components/desk/code-camera";
 import { scannedCode } from "~/lib/card-code";
 
-const userIcon = <UserIcon />;
+import { pupilMatches } from "./pupil-matches";
+
 const shown = 8;
 
 type Findable = {
@@ -36,12 +43,27 @@ type FinderProps = {
 /** Finding a pupil as a card of its own, for a desk that starts with it. */
 export const PupilFinder = (props: FinderProps) => (
   <Card>
-    <CardHeader icon={userIcon} title={m.teller_student()} />
-    <div className="p-5">
+    <CardBody>
       <PupilSearch {...props} />
-    </div>
+    </CardBody>
   </Card>
 );
+
+/** Move from the search field through the visible choices without selecting a pupil. */
+function moveFocus(event: KeyboardEvent<HTMLInputElement | HTMLButtonElement>) {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const { form } = event.currentTarget;
+  if (!form) return;
+  const targets = Array.from(
+    form.querySelectorAll<HTMLElement>('input[type="search"], [data-match]:not(:disabled)'),
+  );
+  const current = targets.findIndex((target) => target === event.target);
+  if (current < 0) return;
+  const next = targets[current + (event.key === "ArrowDown" ? 1 : -1)];
+  if (!next) return;
+  event.preventDefault();
+  next.focus();
+}
 
 /** One field finds a pupil by name or by card; a USB card reader types into the same field. */
 export function PupilSearch({
@@ -63,25 +85,20 @@ export function PupilSearch({
   const [note, setNote] = useState<string>();
   const [reading, setReading] = useState(false);
 
-  const query = text.trim().toLowerCase();
-  const matches =
-    query.length < 2 || reading
-      ? []
-      : pupils.filter((one) => `${one.name} ${one.className ?? ""}`.toLowerCase().includes(query));
-  const open = matches.filter(({ closed }) => !closed);
-
+  const code = scannedCode(text.trim().toUpperCase());
+  const { matches, single, searching } = pupilMatches(pupils, reading || code ? "" : text);
   function refuse(message: string) {
     setNote(message);
     setCamera(false);
     input.current?.focus();
   }
 
-  async function lookup(code: string) {
+  async function lookup(card: string) {
     if (reading || !onCard) return;
     setCamera(false);
     setNote(undefined);
     setReading(true);
-    const problem = await onCard(code);
+    const problem = await onCard(card);
     setReading(false);
     setText("");
     if (problem) refuse(problem);
@@ -92,20 +109,19 @@ export function PupilSearch({
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        const code = scannedCode(text.trim().toUpperCase());
         if (code) void lookup(code);
-        else if (open.length === 1 && open[0]) onPick(open[0].key);
+        else if (single) onPick(single.key);
       }}
     >
       <div
-        className={cn(
-          "flex gap-3",
-          compact ? "items-end gap-2" : "flex-col sm:flex-row sm:items-end",
-        )}
+        className={
+          compact ? "flex items-end gap-2" : "flex flex-col gap-3 @md:flex-row @md:items-end"
+        }
       >
         <Field label={label} className="min-w-0 flex-1">
           <Input
             ref={input}
+            onKeyDown={moveFocus}
             type="search"
             autoComplete="off"
             spellCheck={false}
@@ -119,9 +135,9 @@ export function PupilSearch({
         {!camera && (
           <Button
             type="button"
-            variant={compact ? "secondary" : "primary"}
+            variant="secondary"
             size={compact ? "icon" : undefined}
-            className={cn(compact && "shrink-0 pointer-coarse:size-11")}
+            className={compact ? "shrink-0 pointer-coarse:size-11" : undefined}
             aria-label={m.teller_scan_card()}
             loading={reading}
             onClick={() => {
@@ -144,14 +160,12 @@ export function PupilSearch({
         <CodeCamera
           label={m.teller_scan()}
           accept={scannedCode}
-          onRead={(code) => void lookup(code)}
+          onRead={(card) => void lookup(card)}
           onDenied={() => refuse(m.teller_camera_denied())}
           onClose={() => setCamera(false)}
         />
       )}
-      {query.length >= 2 && !scannedCode(text.trim().toUpperCase()) && (
-        <Matches matches={matches} onPick={onPick} />
-      )}
+      {searching && <Matches matches={matches} onPick={onPick} />}
     </form>
   );
 }
@@ -167,18 +181,20 @@ function Matches({
     return <output className="text-sm text-muted-foreground">{m.teller_not_found()}</output>;
   return (
     <div className="flex flex-col gap-2">
-      <ul className="divide-y rounded-lg border">
+      <ul className="divide-y border-t">
         {matches.slice(0, shown).map(({ key, name, className, closed, aside }) => (
           <li key={key}>
             <button
               type="button"
+              data-match
+              onKeyDown={moveFocus}
               disabled={closed}
               onClick={() => onPick(key)}
-              className="flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left outline-none hover:bg-subtle focus-visible:shadow-focus disabled:opacity-60"
+              className="flex min-h-14 w-full items-center gap-2 py-2 text-left outline-none hover:bg-subtle focus-visible:bg-primary-soft focus-visible:shadow-focus disabled:opacity-60"
             >
               <Avatar aria-hidden="true" name={name} size="sm" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{name}</span>
+                <span className="block font-medium wrap-anywhere">{name}</span>
                 <Tags items={[className]} />
               </span>
               {aside}

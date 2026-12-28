@@ -27,8 +27,7 @@ export function LiveDepositCard() {
     setPick(undefined);
   }, []);
 
-  if (receipt && pick)
-    return <DepositReceipt deposit={receipt} studentName={pick.studentName} onNext={next} />;
+  if (receipt && pick) return <DepositReceipt deposit={receipt} student={pick} onNext={next} />;
   if (pick)
     return (
       <DepositForm

@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  choiceByLetter,
   choiceOf,
+  choices,
   draftOf,
   exceptionsFirst,
   fillPresent,
   isChanged,
   marksOf,
+  nextChoice,
   openPupils,
   proposedBy,
   tally,
@@ -32,10 +35,31 @@ describe("class marks", () => {
     ]);
     expect(choiceOf({ status: "hadir", late: true })).toBe("telat");
   });
+  it("prefers a gate time over a leave suggestion and leaves a missing tap undecided", () => {
+    const arrival = { day: "2027-01-11", localTime: "06.55 WIB", late: false };
+    const leave = { kind: "izin" as const, firstDay: arrival.day, lastDay: arrival.day };
+    const draft = proposedBy([
+      { id: "a", name: "A", arrival, leave },
+      { id: "b", name: "B", arrival: { ...arrival, late: true } },
+      { id: "c", name: "C" },
+    ]);
+    expect(draft).toEqual({ a: "hadir", b: "telat" });
+    expect(marksOf(pupils, draft)).toBeNull();
+    expect(marksOf(pupils, { ...draft, b: "izin", c: "sakit" })?.[1]).toEqual({
+      studentId: "b",
+      status: "izin",
+      late: false,
+    });
+  });
   it("fills the rest without touching a mark already set", () => {
     const draft = fillPresent(pupils, { b: "sakit" });
     expect(draft).toEqual({ a: "hadir", b: "sakit", c: "hadir" });
     expect(tally(pupils, draft)).toEqual({ hadir: 2, telat: 0, sakit: 1, izin: 0, alpa: 0 });
+  });
+  it("goes round every mark and back, and reads the letter keys", () => {
+    const round = [undefined, ...choices].map(nextChoice);
+    expect(round).toEqual(["hadir", "sakit", "izin", "alpa", "telat", "hadir"]);
+    expect(["h", "S", "i", "A", "t", "x"].map(choiceByLetter)).toEqual([...choices, undefined]);
   });
   it("starts from what guardians said, and the teacher's own mark wins", () => {
     const said = { kind: "sakit" as const, firstDay: "2027-01-11", lastDay: "2027-01-12" };

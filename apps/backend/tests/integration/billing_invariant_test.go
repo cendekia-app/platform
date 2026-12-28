@@ -20,6 +20,7 @@ import (
 // AC-006: replay the immutable history independently of the trigger after
 // each operation. Failed attempts must leave the entry count unchanged.
 func TestCreditBalanceEqualsEntries(t *testing.T) {
+	t.Parallel()
 	f := newCredits(t)
 	root := t.Context()
 	rapid.Check(t, func(t *rapid.T) {

@@ -23,6 +23,7 @@ import (
 )
 
 func TestStaffAccessBoundaries(t *testing.T) {
+	t.Parallel()
 	ctx := t.Context()
 	d := pg.NewDatabase(t)
 	migrate(t, d.OwnerURL, modules.All)

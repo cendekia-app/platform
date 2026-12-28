@@ -14,7 +14,7 @@ import { FormDialog, text } from "~/components/form-dialog";
 import { moment, MomentField } from "~/components/moment-field";
 import { ChoiceField, FoundationField } from "~/components/record-fields";
 import { writeOptions } from "~/lib/console-api";
-import { reporterRoles, ticketCategories, ticketChannels } from "~/lib/words";
+import { enteredChannels, reporterRoles, ticketCategories } from "~/lib/words";
 
 /** Records a contact from a school. Only the reporter's role is kept, never who they are (0002 UX-003). */
 export function TicketForm({ foundation, onClose }: { foundation?: string; onClose: () => void }) {
@@ -51,7 +51,7 @@ export function TicketForm({ foundation, onClose }: { foundation?: string; onClo
             <ChoiceField
               label={m.console_ticket_channel()}
               name="channel"
-              words={ticketChannels}
+              words={enteredChannels}
               error={errors.channel}
             />
             <ChoiceField

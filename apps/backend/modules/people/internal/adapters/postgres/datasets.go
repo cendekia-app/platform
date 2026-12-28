@@ -15,6 +15,7 @@ import (
 // school's own records and the next system needs them.
 func Datasets(v *Vault) []export.Dataset {
 	return []export.Dataset{
+		{Name: "cip-kartu", Title: "Cip kartu", Tables: []string{"people.card_chip"}, SQL: `SELECT card_id AS "ID kartu",linked_at AS "Didaftarkan pada" FROM people.card_chip WHERE unit_id=tenancy.current_unit() ORDER BY linked_at,id`},
 		{
 			Name: "siswa", Title: "Siswa", Tables: []string{"people.student"},
 			SQL: `SELECT id AS "ID siswa", full_name AS "Nama lengkap", gender AS "Jenis kelamin", birth_place AS "Tempat lahir", birth_date AS "Tanggal lahir", nis AS "NIS", nisn AS "NISN",
@@ -26,6 +27,12 @@ FROM people.student WHERE unit_id = tenancy.current_unit() ORDER BY name_key, id
 			Open: v.openBiodataRow,
 			SQL: `SELECT student_id AS "ID siswa", part AS "Bagian", int2send(key_version) || ciphertext AS "Isi", saved_at AS "Disimpan pada", unit_id AS "ID sekolah"
 FROM people.student_biodata WHERE unit_id = tenancy.current_unit() ORDER BY student_id, part`,
+		},
+		{
+			Name: "isi-kolom-tambahan", Title: "Isi kolom tambahan", Tables: []string{"people.custom_answers"},
+			Open: v.openCustomRow,
+			SQL: `SELECT entity AS "Untuk", record_id AS "ID siswa, wali, atau pegawai", int2send(key_version) || ciphertext AS "Isi", saved_at AS "Disimpan pada", unit_id AS "ID sekolah"
+FROM people.custom_answers WHERE unit_id = tenancy.current_unit() ORDER BY entity, record_id`,
 		},
 		{
 			Name: "riwayat-status-siswa", Title: "Riwayat status siswa", Tables: []string{"people.student_status_entry"},
