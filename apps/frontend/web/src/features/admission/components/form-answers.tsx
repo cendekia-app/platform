@@ -22,13 +22,16 @@ type Props = {
   onSaved?: () => void;
 };
 
+/** The answers of an application, without health, income and document numbers. */
+export const answersQuery = (
+  unit: string,
+  id: string,
+  read = () => admissionApi.answers(unit, id),
+) => ({ queryKey: ["admission", unit, "answers", id], queryFn: read, gcTime: 0 });
+
 /** What the family wrote beside the child and the guardian. Nothing shows when the wave asks no more. */
 export function FormAnswersList({ unit, id, can, read, writable = false, onSaved }: Props) {
-  const query = useQuery({
-    queryKey: ["admission", unit, "answers", id],
-    queryFn: () => read(false),
-    gcTime: 0,
-  });
+  const query = useQuery(answersQuery(unit, id, () => read(false)));
   if (query.data?.sections.length === 0) return null;
   const writes = (part: FormSection) => writable && (!part.sensitive || can.sensitive.write);
   return (

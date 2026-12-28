@@ -40,10 +40,12 @@ for (const { width, group, guardian: role } of [
     await form.getByRole("radio", { name: /Khusus murid yayasan/ }).click();
     await shot(operator, width, "01-gelombang-khusus");
     await next.click();
+    await next.click();
     await pickDate(form, "Hari pertama", today);
     await pickDate(form, "Hari terakhir", today);
     await form.getByLabel("Jumlah kursi").fill("5");
-    await next.click();
+    for (const step of ["Observasi", "Wawancara orang tua"])
+      await form.getByRole("checkbox", { name: step }).click();
     await next.click();
     await expect(form).toContainText("Khusus murid yayasan");
     await form.getByRole("button", { name: "Simpan gelombang" }).click();
@@ -66,6 +68,30 @@ for (const { width, group, guardian: role } of [
     await expect(visitor.getByRole("heading", { level: 2, name: "SD Contoh Tunas" })).toBeVisible();
     await expect(visitor.getByText(wave)).toHaveCount(0);
     await shot(visitor, width, "03-halaman-keluarga", true);
+
+    // The office shares the form of the primary school, and the kindergarten starts a wave from it (0059 FR-008).
+    const share = main(operator).getByRole("switch", {
+      name: `Bagikan formulir ${wave} dari SD Contoh Tunas`,
+    });
+    await share.click();
+    await expect(share).toBeChecked();
+    await share.scrollIntoViewIfNeeded();
+    await shot(operator, width, "03b-formulir-bersama");
+    await gallery(operator, width, "formulir-bersama", true);
+    await operator.goto(`/admissions/waves?unit=${preschool}`);
+    await operator.getByRole("button", { name: "Buat gelombang" }).first().click();
+    await form.getByLabel("Nama gelombang").fill("Dari yayasan");
+    await form.getByRole("combobox", { name: "Masuk ke kelas" }).click();
+    await operator.getByRole("option", { name: group }).click();
+    await next.click();
+    const start = form.getByRole("combobox", { name: "Mulai dari" });
+    await expect(start).toContainText("TK atau RA");
+    await start.click();
+    await operator
+      .getByRole("option", { name: `Formulir bersama SD Contoh Tunas: ${wave}` })
+      .click();
+    await expect(start).toContainText(wave);
+    await shot(operator, width, "03c-mulai-dari-bersama");
 
     // The kindergarten sends the class, without the child whose guardian does it alone.
     await operator.goto(`/admissions/onward?unit=${preschool}`);

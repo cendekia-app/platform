@@ -25,9 +25,12 @@ func (f Form) apply(a *d.Application, i d.Intake) error {
 			return &d.FieldError{Field: "body.documentsSeen", Message: "Gelombang ini tidak meminta dokumen itu"}
 		}
 	}
-	a.Score = f.Score
-	if f.Score != nil && i.Order != d.ByScore {
+	switch {
+	case i.ScoredBySteps(): // the marks of the steps make the score
+	case f.Score != nil && i.Order != d.ByScore:
 		return &d.FieldError{Field: "body.score", Message: "Gelombang ini tidak memakai nilai"}
+	default:
+		a.Score = f.Score
 	}
 	return nil
 }
@@ -45,8 +48,10 @@ func (s *Service) Applications(ctx context.Context, f Filter) ([]d.Application, 
 		if i, err = one(q.Intakes(ctx, f.Intake, f.Today)); err != nil {
 			return err
 		}
-		out, err = q.Applications(ctx, f)
-		return err
+		if out, err = q.Applications(ctx, f); err != nil {
+			return err
+		}
+		return s.countOpen(ctx, q, i, out)
 	})
 	if err != nil {
 		return nil, i, err
@@ -77,7 +82,10 @@ func (s *Service) Application(ctx context.Context, id value.ID) (d.Application, 
 		if a, err = q.Application(ctx, id); err != nil {
 			return err
 		}
-		i, err = one(q.Intakes(ctx, a.Intake, s.today()))
+		if i, err = one(q.Intakes(ctx, a.Intake, s.today())); err != nil {
+			return err
+		}
+		a, err = s.withOpen(ctx, q, i, a)
 		return err
 	})
 	if err != nil {
@@ -170,6 +178,9 @@ func (s *Service) edit(ctx context.Context, id value.ID, version int32, fn func(
 	return s.editAs(ctx, by, id, version, fn)
 }
 
+// anyVersion edits an application as it stands: who records one result or picks one session does not hold the whole form.
+const anyVersion = 0
+
 func (s *Service) editAs(ctx context.Context, by d.Person, id value.ID, version int32, fn func(q Session, i d.Intake, a *d.Application, by d.Person) error) (d.Application, d.Intake, error) {
 	var a d.Application
 	var i d.Intake
@@ -185,7 +196,7 @@ func (s *Service) editAs(ctx context.Context, by d.Person, id value.ID, version 
 		if a, err = q.Application(ctx, id); err != nil {
 			return err
 		}
-		if a.Version != version {
+		if version != anyVersion && a.Version != version {
 			return &d.VersionError{Current: a.Version}
 		}
 		if err := fn(q, i, &a, by); err != nil {
@@ -194,7 +205,10 @@ func (s *Service) editAs(ctx context.Context, by d.Person, id value.ID, version 
 		if i, err = one(q.Intakes(ctx, a.Intake, s.today())); err != nil {
 			return err
 		}
-		a, err = q.Application(ctx, id)
+		if a, err = q.Application(ctx, id); err != nil {
+			return err
+		}
+		a, err = s.withOpen(ctx, q, i, a)
 		return err
 	})
 	return a, i, err
@@ -217,6 +231,16 @@ func (s *Service) UpdateApplication(ctx context.Context, id value.ID, version in
 }
 
 func move(ctx context.Context, q Session, action string, a d.Application, e d.Event) error {
+	if e.To == d.Withdrawn || e.To == d.Declined { // somebody else can have the place
+		for _, x := range a.Sittings {
+			if r := a.Result(x.Step); r != nil && r.Settles() {
+				continue
+			}
+			if err := q.Seat(ctx, a.ID, x.Step, nil); err != nil {
+				return err
+			}
+		}
+	}
 	if err := q.Move(ctx, a, e); err != nil {
 		return err
 	}

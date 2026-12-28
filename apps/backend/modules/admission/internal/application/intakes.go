@@ -25,6 +25,7 @@ type Plan struct {
 	Form            d.Form
 	Language        string
 	Information     string
+	Steps           []d.Step
 }
 
 func fingerprint(v any) (string, error) {
@@ -39,6 +40,7 @@ func fingerprint(v any) (string, error) {
 func (p Plan) apply(i *d.Intake, year d.Year) {
 	i.Name, i.Year, i.OpensOn, i.EndsOn, i.Seats, i.Order, i.Audience, i.Documents = p.Name, year, p.OpensOn, p.EndsOn, p.Seats, p.Order, p.Audience, p.Documents
 	i.LaterDocuments, i.Track, i.Form, i.Language, i.Information = p.Later, p.Track, p.Form, p.Language, p.Information
+	i.Steps = p.Steps
 }
 
 // Intakes lists the unit's waves, newest first. A zero ID lists them all.

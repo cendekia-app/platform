@@ -817,5 +817,6 @@
   "withdrawal_open_request": "Open the request",
   "withdrawal_new": "Record another withdrawal",
   "withdrawal_done_close": "Done",
-  "withdrawal_limit_none": "No limit"
+  "withdrawal_limit_none": "No limit",
+  "fee_unconfirmed": "No answer yet. Please try again."
 }

@@ -47,6 +47,10 @@ export function progress({ fields, answers }: Pick<AnswerPart, "fields" | "answe
     : m.bio_filled({ count: answers.length, total: fields.length });
 }
 
+/** Why the school asks a part that needs the agreement of the guardian. */
+export const agreementOf = (part: string) =>
+  part === "support" ? m.adm_agree_support() : m.adm_agree_health();
+
 /** Select keeps "" for itself, so an answer taken back has a value of its own. */
 export const noAnswer = "-";
 

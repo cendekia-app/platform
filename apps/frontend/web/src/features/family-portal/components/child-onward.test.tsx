@@ -24,6 +24,8 @@ const wave: OnwardWave = {
   endsOn: "2027-02-28",
   ownPupils: true,
   documents: ["family_card"],
+  laterDocuments: [],
+  steps: [],
   ownPapers: [],
   language: "id",
 };

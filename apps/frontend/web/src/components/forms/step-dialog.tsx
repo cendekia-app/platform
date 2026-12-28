@@ -47,16 +47,10 @@ export function StepDialog<T>({
   const [answers, setAnswers] = useState<ComponentProps<typeof ReviewList>["items"]>([]);
   const [touched, touch] = useState(false);
   const [gap, setGap] = useState<string>();
-  const parts = useRef<(HTMLFieldSetElement | null)[]>([]);
+  const parts = useStepParts(at);
   const { errors, check, clear } = useFormCheck();
   const command = useCommand<FormData, T>({ send, done: onSaved });
   const last = steps.length;
-  const opened = useRef(at);
-  useEffect(() => {
-    if (opened.current === at) return;
-    opened.current = at;
-    parts.current[at]?.focus();
-  }, [at]);
   const changed = () => {
     touch(true);
     setGap(undefined);
@@ -140,6 +134,22 @@ export function StepDialog<T>({
       />
     </FormFrame>
   );
+}
+
+/** The parts of the form. The one that opens takes the focus and starts at its top. */
+function useStepParts(at: number) {
+  const parts = useRef<(HTMLFieldSetElement | null)[]>([]);
+  const opened = useRef(at);
+  useEffect(() => {
+    if (opened.current === at) return;
+    opened.current = at;
+    const part = parts.current[at];
+    part?.focus({ preventScroll: true });
+    // Every step shares one scroll area as tall as the longest step.
+    const body = part?.closest('[data-slot="dialog-body"]');
+    if (body) body.scrollTop = 0;
+  }, [at]);
+  return parts;
 }
 
 function StepFooter({

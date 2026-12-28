@@ -6,7 +6,7 @@ import type { BadgeTone } from "@cendekia/ui/components/badge";
 const day = (iso: string) => formatDate(new Date(iso));
 
 type Standing = { title: string; text?: string | undefined; tone: BadgeTone };
-type Own = Pick<OwnApplication, "state" | "reason" | "offerUntil" | "reservePlace">;
+type Own = Pick<OwnApplication, "state" | "reason" | "offerUntil" | "reservePlace" | "later">;
 
 const standings: Record<OwnApplication["state"], (own: Own) => Standing> = {
   draft: () => ({ title: m.apply_draft(), text: m.apply_draft_about(), tone: "warning" }),
@@ -28,7 +28,16 @@ const standings: Record<OwnApplication["state"], (own: Own) => Standing> = {
     text: m.apply_reserve_about(),
     tone: "neutral",
   }),
-  accepted: () => ({ title: m.apply_accepted(), text: m.apply_accepted_about(), tone: "success" }),
+  accepted: ({ later }) => ({
+    title: m.apply_accepted(),
+    // The list of schools in the portal does not know what is still asked; the page behind the code does.
+    text: later
+      ? owes(later)
+        ? m.apply_accepted_todo()
+        : m.apply_accepted_about()
+      : m.apply_accepted_code(),
+    tone: "success",
+  }),
   enrolled: () => ({ title: m.apply_enrolled(), text: m.apply_enrolled_about(), tone: "success" }),
   declined: () => ({ title: m.apply_refused(), text: m.apply_ask_school(), tone: "neutral" }),
   withdrawn: () => ({ title: m.apply_withdrawn(), text: m.apply_again(), tone: "neutral" }),
@@ -51,5 +60,10 @@ export function ownMoves({ state }: Pick<OwnApplication, "state">) {
   };
 }
 
-export const missingPhotos = ({ wave, photos }: Pick<OwnApplication, "wave" | "photos">) =>
-  wave.documents.filter((document) => !photos.includes(document)).length;
+const owes = ({ missing, statements }: NonNullable<OwnApplication["later"]>) =>
+  missing.length > 0 || statements.some(({ agreedAt }) => !agreedAt);
+
+export const missingPhotos = (
+  documents: readonly OwnApplication["photos"][number][],
+  photos: readonly OwnApplication["photos"][number][],
+) => documents.filter((document) => !photos.includes(document)).length;

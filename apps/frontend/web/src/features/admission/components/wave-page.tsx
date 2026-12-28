@@ -26,20 +26,36 @@ import { errorMessage } from "~/api/errors";
 import { asTimeZone, unitZoneQuery } from "~/lib/pin-lock";
 
 import { admissionApi, keys } from "../hooks/admission-api";
-import { askedNames, paperNames } from "../model/form-plan";
-import { day, orders, tasksOf, waveName, waveState, type Access, type Move } from "../model/intake";
+import { askedNames, paperNames, statementTitles } from "../model/form-plan";
+import {
+  day,
+  languages,
+  orders,
+  seatsToMove,
+  tasksOf,
+  tracksBeside,
+  waveName,
+  waveState,
+  type Access,
+  type Move,
+} from "../model/intake";
+import { stepNames } from "../model/steps";
 import { ApplicantsCard } from "./applicants-card";
 import { ApplicationSheet } from "./application-sheet";
 import { DecisionSheet } from "./decision-sheet";
 import { EnrolSheet } from "./enrol-sheet";
 import { IntakeSheet } from "./intake-sheet";
+import { MoveSeatsDialog } from "./move-seats-dialog";
 import { OfferSheet } from "./offer-sheet";
 import { OnlineCard } from "./online-card";
+import { PrintEmptyForm } from "./print-form";
 import { ProposeSheet } from "./propose-sheet";
 import { RegisterSheet } from "./register-sheet";
+import { SeatMovesCard } from "./seat-moves-card";
+import { SessionsCard } from "./sessions-card";
 import { WaveDialog } from "./wave-dialog";
 
-type Asking = Move | "register" | "edit" | "close" | { application: string };
+type Asking = Move | "register" | "edit" | "close" | "seats" | { application: string };
 
 /** One wave: seats left, what it waits for, and every family in it. */
 export function WavePage({
@@ -57,6 +73,12 @@ export function WavePage({
   const wave = useQuery({
     queryKey: keys.wave(unit, id),
     queryFn: () => admissionApi.wave(unit, id),
+  });
+  // Only the principal moves seats, and only between tracks.
+  const waves = useQuery({
+    queryKey: keys.waves(unit),
+    queryFn: () => admissionApi.waves(unit),
+    enabled: can.publish && !!wave.data?.track,
   });
   const [asking, ask] = useState<Asking>();
   const [now] = useState(() => new Date());
@@ -113,7 +135,7 @@ export function WavePage({
       {m.adm_register()}
     </Button>
   );
-  const draft = data.status === "draft";
+  const tracks = tracksBeside(data, waves.data);
   return (
     <Page className="wrap-anywhere">
       <PageHeader
@@ -125,8 +147,31 @@ export function WavePage({
           m.adm_grade_year({ grade: data.gradeLevelName, year: data.schoolYearName }),
           m.adm_range({ from: day(data.opensOn), to: day(data.endsOn) }),
         ]}
-        actions={<WaveActions {...{ can, data, ask, register }} />}
+        actions={<WaveActions {...{ unit, can, data, ask, register, tracks }} />}
       />
+      <WaveBody {...{ unit, can, data, ask }} refresh={() => refresh()} />
+      {register && <ActionDock>{register}</ActionDock>}
+
+      <WaveSheets {...{ unit, can, asking, done, close, refresh, data, tracks }} />
+    </Page>
+  );
+}
+function WaveBody({
+  unit,
+  can,
+  data,
+  ask,
+  refresh,
+}: {
+  unit: string;
+  can: Access;
+  data: Intake;
+  ask: (next: Asking) => void;
+  refresh: () => void;
+}) {
+  const draft = data.status === "draft";
+  return (
+    <>
       {draft ? (
         <Tasks wave={data} can={can} onMove={ask} />
       ) : (
@@ -145,9 +190,19 @@ export function WavePage({
             unit={unit}
             wave={data}
             can={can}
-            onChanged={() => refresh()}
+            onChanged={refresh}
             onTaken={(application) => ask({ application })}
           />
+        </Block>
+      )}
+      {!draft && !!data.steps?.length && (
+        <Block>
+          <SessionsCard unit={unit} wave={data} can={can} onChanged={refresh} />
+        </Block>
+      )}
+      {!!data.seatMoves?.length && (
+        <Block>
+          <SeatMovesCard moves={data.seatMoves} />
         </Block>
       )}
       <Block>
@@ -157,18 +212,20 @@ export function WavePage({
           <ApplicantsCard unit={unit} wave={data} onOpen={(application) => ask({ application })} />
         )}
       </Block>
-      {register && <ActionDock>{register}</ActionDock>}
-
-      <WaveSheets {...{ unit, can, asking, done, close, refresh, data }} />
-    </Page>
+    </>
   );
 }
+
 function WaveActions({
+  unit,
   can,
   data,
   ask,
   register,
+  tracks,
 }: {
+  unit: string;
+  tracks: Intake[];
   can: Access;
   data: Intake;
   ask: (next: Asking) => void;
@@ -177,6 +234,10 @@ function WaveActions({
   const draft = data.status === "draft";
   return (
     <>
+      <PrintEmptyForm unit={unit} wave={data} />
+      {can.publish && tracks.length > 0 && seatsToMove(data) > 0 && (
+        <Button onClick={() => ask("seats")}>{m.adm_seats_move()}</Button>
+      )}
       {can.prepare && draft && (
         <Button onClick={() => ask("edit")}>
           <PencilSimpleIcon aria-hidden />
@@ -198,8 +259,10 @@ function WaveSheets({
   close,
   refresh,
   data,
+  tracks,
 }: {
   unit: string;
+  tracks: Intake[];
   can: Access;
   asking: Asking | undefined;
   done: (message: string) => (next?: Intake) => void;
@@ -209,13 +272,21 @@ function WaveSheets({
 }) {
   return (
     <>
-      {" "}
       {(asking === "open" || asking === "close") && (
         <WaveDialog
           unit={unit}
           wave={data}
           kind={asking}
           onSaved={done(asking === "open" ? m.adm_opened() : m.adm_closed())}
+          onClose={close}
+        />
+      )}
+      {asking === "seats" && (
+        <MoveSeatsDialog
+          unit={unit}
+          wave={data}
+          tracks={tracks}
+          onSaved={done(m.adm_seats_move_done())}
           onClose={close}
         />
       )}
@@ -359,6 +430,7 @@ function Rules({ unit, wave }: { unit: string; wave: Intake }) {
   const facts: { label: string; value: string; note?: string }[] = [
     { label: m.adm_seats(), value: formatNumber(wave.seats) },
     { label: m.adm_order(), value: orders[wave.order].label(), note: orders[wave.order].hint() },
+    { label: m.adm_steps(), value: stepNames(wave.steps) },
     {
       label: m.adm_documents(),
       value: paperNames(wave.documents, own) || m.adm_no_documents(),
@@ -367,12 +439,14 @@ function Rules({ unit, wave }: { unit: string; wave: Intake }) {
       label: m.adm_documents_later(),
       value: paperNames(wave.laterDocuments ?? [], own) || m.adm_no_documents(),
     },
+    { label: m.adm_statements(), value: statementTitles(wave.form?.statements) },
     ...(names
       ? [
           { label: m.adm_form_asked_now(), value: list(names.now) },
           { label: m.adm_form_asked_later(), value: list(names.later) },
         ]
       : []),
+    { label: m.adm_language(), value: languages[wave.language ?? "id"]() },
     ...(wave.information ? [{ label: m.adm_information(), value: wave.information }] : []),
     { label: m.adm_prepared_by(), value: wave.made.name ?? "-" },
   ];

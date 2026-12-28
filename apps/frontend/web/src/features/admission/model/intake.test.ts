@@ -5,7 +5,16 @@ import { describe, expect, it } from "vitest";
 import { FormError } from "~/api/errors";
 
 import { applicationForm } from "./form";
-import { forecast, movesOf, shifted, tasksOf, waveState, type Access } from "./intake";
+import {
+  forecast,
+  movesOf,
+  seatsToMove,
+  shifted,
+  tasksOf,
+  tracksBeside,
+  waveState,
+  type Access,
+} from "./intake";
 
 const counts = {
   registered: 0,
@@ -47,6 +56,7 @@ const operator: Access = {
   propose: true,
   decide: false,
   enrol: true,
+  record: true,
   online: true,
   page: true,
   sensitive: { read: false, write: false },
@@ -59,6 +69,7 @@ const principal: Access = {
   propose: false,
   decide: true,
   enrol: false,
+  record: false,
   online: true,
   page: false,
   sensitive: { read: false, write: false },
@@ -119,7 +130,15 @@ describe("a wave", () => {
 
 describe("an application", () => {
   it("offers nothing once the details are erased", () => {
-    const none = { edit: false, answers: false, accept: false, withdraw: false, decline: false };
+    const none = {
+      edit: false,
+      answers: false,
+      accept: false,
+      reRegister: false,
+      withdraw: false,
+      decline: false,
+    };
+    expect(movesOf({ status: "accepted", erased: false }, operator).reRegister).toBe(true);
     expect(movesOf({ status: "registered", erased: true }, operator)).toEqual(none);
     expect(movesOf({ status: "enrolled", erased: false }, operator)).toEqual(none);
     expect(movesOf({ status: "offered", erased: false }, operator)).toEqual({
@@ -180,4 +199,20 @@ describe("the counter form", () => {
     );
     expect(() => applicationForm(form({ phone: "0812" }), [], wave())).toThrow(m.adm_bad_phone());
   });
+});
+
+it("moves seats only between open tracks of one wave, and leaves the last one", () => {
+  const zoned = wave({ track: "Zonasi" });
+  const merit = wave({ id: "m", track: "Prestasi" });
+  const others = [
+    zoned,
+    merit,
+    wave({ id: "d", status: "draft" }),
+    wave({ id: "n", name: "Gelombang 2" }),
+    wave({ id: "y", schoolYearId: "y2" }),
+  ];
+  expect(tracksBeside(zoned, others)).toEqual([merit]);
+  expect(seatsToMove(zoned)).toBe(9);
+  expect(seatsToMove(wave({ freeSeats: 3 }))).toBe(3);
+  expect(seatsToMove(wave({ status: "draft" }))).toBe(0);
 });

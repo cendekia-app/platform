@@ -1,4 +1,9 @@
-import type { AdmittedResult, AdmittedRow, Intake } from "@cendekia/api-client/admission";
+import type {
+  AdmittedResult,
+  AdmittedRow,
+  ApplicationRow,
+  Intake,
+} from "@cendekia/api-client/admission";
 import { formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Checkbox } from "@cendekia/ui/components/checkbox";
@@ -99,44 +104,73 @@ export function EnrolSheet({
           >
             {(all) => (
               <ul className="divide-y rounded-lg border text-sm">
-                {all.map((row) => {
-                  const problem = refused.get(row.id);
-                  const twin = problem?.problem === "possible-duplicate";
-                  return (
-                    <li key={row.id} className="px-4 py-1">
-                      <label className="flex min-h-11 cursor-pointer items-center gap-3">
-                        <Checkbox
-                          checked={!left.has(row.id)}
-                          disabled={twin && !sure.has(row.id)}
-                          onCheckedChange={(on) => toggle(row.id, on === true)}
-                        />
-                        <span className="min-w-0 flex-1 truncate font-medium">{row.name}</span>
-                        <span className="shrink-0 text-muted-foreground tabular">
-                          {row.birthDate && day(row.birthDate)}
-                        </span>
-                      </label>
-                      {problem && (
-                        <p role="alert" className="pb-2.5 pl-7.5 text-destructive-ink">
-                          {problem.message ?? m.error_unexpected()}
-                        </p>
-                      )}
-                      {twin && (
-                        <label className="mb-2 ml-7.5 flex min-h-11 cursor-pointer items-center gap-3">
-                          <Checkbox
-                            checked={sure.has(row.id)}
-                            onCheckedChange={(on) => confirm(row.id, on === true)}
-                          />
-                          {m.adm_enrol_other_child()}
-                        </label>
-                      )}
-                    </li>
-                  );
-                })}
+                {all.map((row) => (
+                  <EnrolRow
+                    key={row.id}
+                    row={row}
+                    problem={refused.get(row.id)}
+                    chosen={!left.has(row.id)}
+                    sure={sure.has(row.id)}
+                    onToggle={(on) => toggle(row.id, on)}
+                    onConfirm={(on) => confirm(row.id, on)}
+                  />
+                ))}
               </ul>
             )}
           </ListState>
         );
       }}
     </FormDialog>
+  );
+}
+
+function EnrolRow({
+  row,
+  problem,
+  chosen,
+  sure,
+  onToggle,
+  onConfirm,
+}: {
+  row: ApplicationRow;
+  problem: AdmittedRow | undefined;
+  chosen: boolean;
+  sure: boolean;
+  onToggle: (on: boolean) => void;
+  onConfirm: (on: boolean) => void;
+}) {
+  const twin = problem?.problem === "possible-duplicate";
+  return (
+    <li className="px-4 py-1">
+      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+        <Checkbox
+          checked={chosen}
+          disabled={twin && !sure}
+          onCheckedChange={(on) => onToggle(on === true)}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{row.name}</span>
+          {!!row.unfinished && (
+            <span className="block text-warning-ink">
+              {m.adm_reregister_open({ count: row.unfinished })}
+            </span>
+          )}
+        </span>
+        <span className="shrink-0 text-muted-foreground tabular">
+          {row.birthDate && day(row.birthDate)}
+        </span>
+      </label>
+      {problem && (
+        <p role="alert" className="pb-2.5 pl-7.5 text-destructive-ink">
+          {problem.message ?? m.error_unexpected()}
+        </p>
+      )}
+      {twin && (
+        <label className="mb-2 ml-7.5 flex min-h-11 cursor-pointer items-center gap-3">
+          <Checkbox checked={sure} onCheckedChange={(on) => onConfirm(on === true)} />
+          {m.adm_enrol_other_child()}
+        </label>
+      )}
+    </li>
   );
 }
