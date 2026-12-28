@@ -26,15 +26,15 @@ func timelineRecords(w reportWorld) {
 	kid, staff := w.students["a1"], w.staff["homeroom_a"]
 	w.exec(`INSERT INTO grading.report_card(id,unit_id,student_id,semester_id,class_group_id,revision,issued_on,issued_by,issued_at,content)
  VALUES ($1,$2,$3,$4,$5,1,'2027-02-09',$1,now(),'{"note":"private","subjects":[{"name":"IPA","score":83,"description":"private"}]}')`, value.NewID(), w.unit, kid, w.semester, w.classA)
-	w.exec(`INSERT INTO administration.letter(id,unit_id,student_id,kind,subject,body,state,number,issued_on,head,created_by,submission_key)
- VALUES ($1,$2,$3,'letter','private','private','issued','SK-1','2027-02-01','{}',$1,'one')`, value.NewID(), w.unit, kid)
+	w.exec(`INSERT INTO administration.letter(id,unit_id,student_id,kind,subject,body,state,number,issued_on,head,created_by)
+ VALUES ($1,$2,$3,'letter','private','private','issued','SK-1','2027-02-01','{}',$1)`, value.NewID(), w.unit, kid)
 	award := value.NewID()
-	w.exec(`INSERT INTO affairs.achievement(id,unit_id,title,level,field,achieved_on,recorded_by,submission_key,created_at)
- VALUES ($1,$2,'Paduan suara','school','art','2027-02-02',$1,'a',now())`, award, w.unit)
+	w.exec(`INSERT INTO affairs.achievement(id,unit_id,title,level,field,achieved_on,recorded_by,submission_key,request_hash,created_at)
+ VALUES ($1,$2,'Paduan suara','school','art','2027-02-02',$1,'a','',now())`, award, w.unit)
 	w.exec(`INSERT INTO affairs.achievement_pupil(unit_id,achievement_id,student_id,class_name) VALUES ($1,$2,$3,'7A')`, w.unit, award, kid)
 	for _, outcome := range []string{"confirmed", "unfounded"} {
-		w.exec(`INSERT INTO affairs.incident(id,unit_id,student_id,class_group_id,class_name,school_year_id,happened_on,rule_id,rule_title,points,note,recorded_by,submission_key,created_at,outcome,guidance,concluded_by,concluded_at)
- VALUES ($1,$2,$3,$4,'7A',$5,'2027-02-03',$1,'Terlambat',1,'private',$1,'a',now(),$6,'private',$1,now())`, value.NewID(), w.unit, kid, w.classA, w.year, outcome)
+		w.exec(`INSERT INTO affairs.incident(id,unit_id,student_id,class_group_id,class_name,school_year_id,happened_on,rule_id,rule_title,points,note,recorded_by,submission_key,request_hash,created_at,outcome,guidance,concluded_by,concluded_at)
+ VALUES ($1,$2,$3,$4,'7A',$5,'2027-02-03',$1,'Terlambat',1,'private',$1,'a','',now(),$6,'private',$1,now())`, value.NewID(), w.unit, kid, w.classA, w.year, outcome)
 	}
 	w.exec(`INSERT INTO boarding.health_keeper(id,unit_id,staff_id,since,since_by) VALUES ($1,$2,$3,now(),$1)`, value.NewID(), w.unit, staff)
 	w.exec(`INSERT INTO boarding.health_visit(id,unit_id,student_id,staff_id,visited_at,complaint,care,outcome,submission_key,recorded_by,recorded_at)
