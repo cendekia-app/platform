@@ -7,7 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { useActiveUnit } from "~/hooks";
-import { env } from "~/lib/env";
+import { useRepositories } from "~/providers/repositories";
 
 import { useMembers, useMembershipChanges } from "../hooks/use-members";
 import type { Member } from "../model/access-repository";
@@ -35,14 +35,8 @@ type Open = { kind: "roles"; accountId: string } | { kind: "revoke"; accountId: 
 function StaffPanel({ rights, callerRoles }: Pick<Props, "rights" | "callerRoles">) {
   const members = useMembers();
   const [unit] = useActiveUnit();
-  if (
-    !rights ||
-    !unit ||
-    !members.isSuccess ||
-    // Accounts live with the identity provider; the demo keeps synthetic ones.
-    !(env.VITE_CLERK_PUBLISHABLE_KEY || env.VITE_API_MOCK)
-  )
-    return null;
+  const { staffAccounts } = useRepositories();
+  if (!rights || !unit || !members.isSuccess || !staffAccounts) return null;
   return (
     <StaffAccounts
       rights={rights}

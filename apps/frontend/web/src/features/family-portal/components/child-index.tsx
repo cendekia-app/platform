@@ -3,8 +3,8 @@ import {
   CalendarCheckIcon,
   ChatsCircleIcon,
   ExamIcon,
-  PiggyBankIcon,
   ReceiptIcon,
+  WalletIcon,
 } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 
@@ -19,7 +19,7 @@ export function ChildIndex({ name, bills }: { name: string; bills: boolean }) {
       className="sticky bottom-0 z-10 order-last -mx-4 flex border-t bg-card px-1 pt-1 pb-safe md:static md:mx-0 md:flex-col md:border-none md:bg-transparent md:p-0"
     >
       <a href="#child-savings" className={`flex ${destination}`}>
-        <PiggyBankIcon aria-hidden className="size-5" />
+        <WalletIcon aria-hidden className="size-5" />
         {m.portal_balance()}
       </a>
       {bills && (

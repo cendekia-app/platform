@@ -38,24 +38,15 @@ describe("export menu names", () => {
     expect(table).not.toHaveBeenCalled();
   });
 
-  it.each([
-    {
-      kind: "data",
-      filtered: false,
-      formats: [/^CSV\s*\.csv$/, /^Excel\s*\.xlsx$/, /^PDF\s*\.pdf$/],
-    },
-    { kind: "document", filtered: true, formats: [/^Word\s*\.doc$/, /^PDF\s*\.pdf$/] },
-  ] as const)(
-    "keeps the original names for $kind without two scopes",
-    async ({ kind, filtered, formats }) => {
-      render(<ExportMenu subject="contoh" kind={kind} filtered={filtered} />);
-      const { menu } = await openMenu();
-      expect(menu.getAllByRole("menuitem")).toHaveLength(formats.length);
-      for (const name of formats) {
-        expect(menu.getByRole("menuitem", { name })).not.toHaveAttribute("aria-label");
-      }
-    },
-  );
+  it("keeps the original names without two scopes", async () => {
+    render(<ExportMenu subject="contoh" />);
+    const { menu } = await openMenu();
+    const formats = [/^CSV\s*\.csv$/, /^Excel\s*\.xlsx$/, /^PDF\s*\.pdf$/];
+    expect(menu.getAllByRole("menuitem")).toHaveLength(formats.length);
+    for (const name of formats) {
+      expect(menu.getByRole("menuitem", { name })).not.toHaveAttribute("aria-label");
+    }
+  });
 
   it.each([
     ["id", "CSV, Tampilan ini", "CSV, Semua data"],

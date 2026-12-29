@@ -11,7 +11,6 @@ function CashClosingRoute() {
       readHandovers={useCustodyAccess().readHandovers}
       canCount={useCanAct(route, "finance.day_close.create")}
       canLock={useCanAct(route, "finance.day_close.lock")}
-      canDemoWrite={useCanAct(route, "finance.day_close.create")}
     />
   );
 }

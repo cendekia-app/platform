@@ -65,11 +65,9 @@ for (const keepPageFocus of [true, false]) {
     await page.goto("/");
     const url = page.url();
     // The modal hides main from role queries until its paused exit animation finishes.
-    const mainControl = page
-      .locator('main a[href="/foundation-org/institutions"]')
-      .filter({ hasText: /^Lembaga$/ });
+    const mainControl = page.locator("main button").filter({ hasText: "SD Bina Bangsa" });
     await expect(mainControl).toBeVisible();
-    await expect(mainControl).toHaveAccessibleName("Lembaga");
+    await expect(mainControl).toHaveAccessibleName(/SD Bina Bangsa/);
     const profile = page
       .getByRole("complementary")
       .getByRole("button", { name: /Hana Prameswari/ });
@@ -93,3 +91,18 @@ for (const keepPageFocus of [true, false]) {
     await expect(page).toHaveURL(url);
   });
 }
+
+test("a staff member who is a parent opens the family portal without a staff workspace", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/tasks");
+  await page
+    .getByRole("complementary")
+    .getByRole("button", { name: /Hana Prameswari/ })
+    .press("Enter");
+  await page.getByRole("menuitem", { name: "Anak saya" }).click();
+  await expect(page).toHaveURL(/\/my-children$/);
+  await expect(page.getByRole("complementary")).toHaveCount(0);
+  await expect(page.locator("#child-savings")).toBeVisible();
+});

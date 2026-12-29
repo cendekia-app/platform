@@ -13,11 +13,9 @@ import { Route as IndexRouteImport } from "./routes/index";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as CalendarRouteImport } from "./routes/calendar";
 import { Route as DeliveriesRouteImport } from "./routes/deliveries";
-import { Route as GuardianRouteImport } from "./routes/guardian";
 import { Route as HelpRouteImport } from "./routes/help";
 import { Route as MyChildrenRouteImport } from "./routes/my-children";
 import { Route as NotificationsRouteImport } from "./routes/notifications";
-import { Route as StudentRouteImport } from "./routes/student";
 import { Route as TasksRouteImport } from "./routes/tasks";
 import { Route as AccessAuditRouteImport } from "./routes/access/audit";
 import { Route as AccessSupportRouteImport } from "./routes/access/support";
@@ -82,14 +80,6 @@ import { Route as DataQualityImportRouteImport } from "./routes/data-quality/imp
 import { Route as DataQualityReadinessRouteImport } from "./routes/data-quality/readiness";
 import { Route as DataQualityTransfersRouteImport } from "./routes/data-quality/transfers";
 import { Route as EventsPlansRouteImport } from "./routes/events/plans";
-import { Route as FamilyFeesInvoicesRouteImport } from "./routes/family-fees/invoices";
-import { Route as FamilySavingsCardRouteImport } from "./routes/family-savings/card";
-import { Route as FamilySavingsChargesRouteImport } from "./routes/family-savings/charges";
-import { Route as FamilySavingsPassbookRouteImport } from "./routes/family-savings/passbook";
-import { Route as FamilySchoolAnnouncementsRouteImport } from "./routes/family-school/announcements";
-import { Route as FamilySchoolAttendanceRouteImport } from "./routes/family-school/attendance";
-import { Route as FamilySchoolReportCardRouteImport } from "./routes/family-school/report-card";
-import { Route as FamilySchoolScheduleRouteImport } from "./routes/family-school/schedule";
 import { Route as FinanceSavingsRouteImport } from "./routes/finance/savings";
 import { Route as FoundationFinanceFinanceRouteImport } from "./routes/foundation-finance/finance";
 import { Route as FoundationFinanceSavingsRouteImport } from "./routes/foundation-finance/savings";
@@ -161,12 +151,6 @@ import { Route as StudentAffairsAchievementsRouteImport } from "./routes/student
 import { Route as StudentAffairsConductRouteImport } from "./routes/student-affairs/conduct";
 import { Route as StudentAffairsExtracurricularRouteImport } from "./routes/student-affairs/extracurricular";
 import { Route as StudentAffairsRulesRouteImport } from "./routes/student-affairs/rules";
-import { Route as StudentLearningExamsRouteImport } from "./routes/student-learning/exams";
-import { Route as StudentLearningGradesRouteImport } from "./routes/student-learning/grades";
-import { Route as StudentLearningScheduleRouteImport } from "./routes/student-learning/schedule";
-import { Route as StudentLearningTasksRouteImport } from "./routes/student-learning/tasks";
-import { Route as StudentSavingsCardRouteImport } from "./routes/student-savings/card";
-import { Route as StudentSavingsHistoryRouteImport } from "./routes/student-savings/history";
 import { Route as SubscriptionInvoicesRouteImport } from "./routes/subscription/invoices";
 import { Route as TahfizhCirclesRouteImport } from "./routes/tahfizh/circles";
 import { Route as TahfizhMemorisationRouteImport } from "./routes/tahfizh/memorisation";
@@ -201,11 +185,6 @@ const DeliveriesRoute = DeliveriesRouteImport.update({
   path: "/deliveries",
   getParentRoute: () => rootRouteImport,
 } as any);
-const GuardianRoute = GuardianRouteImport.update({
-  id: "/guardian",
-  path: "/guardian",
-  getParentRoute: () => rootRouteImport,
-} as any);
 const HelpRoute = HelpRouteImport.update({
   id: "/help",
   path: "/help",
@@ -219,11 +198,6 @@ const MyChildrenRoute = MyChildrenRouteImport.update({
 const NotificationsRoute = NotificationsRouteImport.update({
   id: "/notifications",
   path: "/notifications",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const StudentRoute = StudentRouteImport.update({
-  id: "/student",
-  path: "/student",
   getParentRoute: () => rootRouteImport,
 } as any);
 const TasksRoute = TasksRouteImport.update({
@@ -549,47 +523,6 @@ const DataQualityTransfersRoute = DataQualityTransfersRouteImport.update({
 const EventsPlansRoute = EventsPlansRouteImport.update({
   id: "/events/plans",
   path: "/events/plans",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const FamilyFeesInvoicesRoute = FamilyFeesInvoicesRouteImport.update({
-  id: "/family-fees/invoices",
-  path: "/family-fees/invoices",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const FamilySavingsCardRoute = FamilySavingsCardRouteImport.update({
-  id: "/family-savings/card",
-  path: "/family-savings/card",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const FamilySavingsChargesRoute = FamilySavingsChargesRouteImport.update({
-  id: "/family-savings/charges",
-  path: "/family-savings/charges",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const FamilySavingsPassbookRoute = FamilySavingsPassbookRouteImport.update({
-  id: "/family-savings/passbook",
-  path: "/family-savings/passbook",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const FamilySchoolAnnouncementsRoute =
-  FamilySchoolAnnouncementsRouteImport.update({
-    id: "/family-school/announcements",
-    path: "/family-school/announcements",
-    getParentRoute: () => rootRouteImport,
-  } as any);
-const FamilySchoolAttendanceRoute = FamilySchoolAttendanceRouteImport.update({
-  id: "/family-school/attendance",
-  path: "/family-school/attendance",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const FamilySchoolReportCardRoute = FamilySchoolReportCardRouteImport.update({
-  id: "/family-school/report-card",
-  path: "/family-school/report-card",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const FamilySchoolScheduleRoute = FamilySchoolScheduleRouteImport.update({
-  id: "/family-school/schedule",
-  path: "/family-school/schedule",
   getParentRoute: () => rootRouteImport,
 } as any);
 const FinanceSavingsRoute = FinanceSavingsRouteImport.update({
@@ -954,36 +887,6 @@ const StudentAffairsRulesRoute = StudentAffairsRulesRouteImport.update({
   path: "/student-affairs/rules",
   getParentRoute: () => rootRouteImport,
 } as any);
-const StudentLearningExamsRoute = StudentLearningExamsRouteImport.update({
-  id: "/student-learning/exams",
-  path: "/student-learning/exams",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const StudentLearningGradesRoute = StudentLearningGradesRouteImport.update({
-  id: "/student-learning/grades",
-  path: "/student-learning/grades",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const StudentLearningScheduleRoute = StudentLearningScheduleRouteImport.update({
-  id: "/student-learning/schedule",
-  path: "/student-learning/schedule",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const StudentLearningTasksRoute = StudentLearningTasksRouteImport.update({
-  id: "/student-learning/tasks",
-  path: "/student-learning/tasks",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const StudentSavingsCardRoute = StudentSavingsCardRouteImport.update({
-  id: "/student-savings/card",
-  path: "/student-savings/card",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const StudentSavingsHistoryRoute = StudentSavingsHistoryRouteImport.update({
-  id: "/student-savings/history",
-  path: "/student-savings/history",
-  getParentRoute: () => rootRouteImport,
-} as any);
 const SubscriptionInvoicesRoute = SubscriptionInvoicesRouteImport.update({
   id: "/subscription/invoices",
   path: "/subscription/invoices",
@@ -1056,11 +959,9 @@ export interface FileRoutesByFullPath {
   "/approvals": typeof ApprovalsRoute;
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
-  "/guardian": typeof GuardianRoute;
   "/help": typeof HelpRoute;
   "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
-  "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
@@ -1125,14 +1026,6 @@ export interface FileRoutesByFullPath {
   "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/events/plans": typeof EventsPlansRoute;
-  "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
-  "/family-savings/card": typeof FamilySavingsCardRoute;
-  "/family-savings/charges": typeof FamilySavingsChargesRoute;
-  "/family-savings/passbook": typeof FamilySavingsPassbookRoute;
-  "/family-school/announcements": typeof FamilySchoolAnnouncementsRoute;
-  "/family-school/attendance": typeof FamilySchoolAttendanceRoute;
-  "/family-school/report-card": typeof FamilySchoolReportCardRoute;
-  "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
@@ -1204,12 +1097,6 @@ export interface FileRoutesByFullPath {
   "/student-affairs/conduct": typeof StudentAffairsConductRoute;
   "/student-affairs/extracurricular": typeof StudentAffairsExtracurricularRoute;
   "/student-affairs/rules": typeof StudentAffairsRulesRoute;
-  "/student-learning/exams": typeof StudentLearningExamsRoute;
-  "/student-learning/grades": typeof StudentLearningGradesRoute;
-  "/student-learning/schedule": typeof StudentLearningScheduleRoute;
-  "/student-learning/tasks": typeof StudentLearningTasksRoute;
-  "/student-savings/card": typeof StudentSavingsCardRoute;
-  "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
   "/tahfizh/circles": typeof TahfizhCirclesRoute;
   "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
@@ -1229,11 +1116,9 @@ export interface FileRoutesByTo {
   "/approvals": typeof ApprovalsRoute;
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
-  "/guardian": typeof GuardianRoute;
   "/help": typeof HelpRoute;
   "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
-  "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
@@ -1298,14 +1183,6 @@ export interface FileRoutesByTo {
   "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/events/plans": typeof EventsPlansRoute;
-  "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
-  "/family-savings/card": typeof FamilySavingsCardRoute;
-  "/family-savings/charges": typeof FamilySavingsChargesRoute;
-  "/family-savings/passbook": typeof FamilySavingsPassbookRoute;
-  "/family-school/announcements": typeof FamilySchoolAnnouncementsRoute;
-  "/family-school/attendance": typeof FamilySchoolAttendanceRoute;
-  "/family-school/report-card": typeof FamilySchoolReportCardRoute;
-  "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
@@ -1377,12 +1254,6 @@ export interface FileRoutesByTo {
   "/student-affairs/conduct": typeof StudentAffairsConductRoute;
   "/student-affairs/extracurricular": typeof StudentAffairsExtracurricularRoute;
   "/student-affairs/rules": typeof StudentAffairsRulesRoute;
-  "/student-learning/exams": typeof StudentLearningExamsRoute;
-  "/student-learning/grades": typeof StudentLearningGradesRoute;
-  "/student-learning/schedule": typeof StudentLearningScheduleRoute;
-  "/student-learning/tasks": typeof StudentLearningTasksRoute;
-  "/student-savings/card": typeof StudentSavingsCardRoute;
-  "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
   "/tahfizh/circles": typeof TahfizhCirclesRoute;
   "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
@@ -1403,11 +1274,9 @@ export interface FileRoutesById {
   "/approvals": typeof ApprovalsRoute;
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
-  "/guardian": typeof GuardianRoute;
   "/help": typeof HelpRoute;
   "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
-  "/student": typeof StudentRoute;
   "/tasks": typeof TasksRoute;
   "/access/audit": typeof AccessAuditRoute;
   "/access/support": typeof AccessSupportRoute;
@@ -1472,14 +1341,6 @@ export interface FileRoutesById {
   "/data-quality/readiness": typeof DataQualityReadinessRoute;
   "/data-quality/transfers": typeof DataQualityTransfersRoute;
   "/events/plans": typeof EventsPlansRoute;
-  "/family-fees/invoices": typeof FamilyFeesInvoicesRoute;
-  "/family-savings/card": typeof FamilySavingsCardRoute;
-  "/family-savings/charges": typeof FamilySavingsChargesRoute;
-  "/family-savings/passbook": typeof FamilySavingsPassbookRoute;
-  "/family-school/announcements": typeof FamilySchoolAnnouncementsRoute;
-  "/family-school/attendance": typeof FamilySchoolAttendanceRoute;
-  "/family-school/report-card": typeof FamilySchoolReportCardRoute;
-  "/family-school/schedule": typeof FamilySchoolScheduleRoute;
   "/finance/savings": typeof FinanceSavingsRoute;
   "/foundation-finance/finance": typeof FoundationFinanceFinanceRoute;
   "/foundation-finance/savings": typeof FoundationFinanceSavingsRoute;
@@ -1551,12 +1412,6 @@ export interface FileRoutesById {
   "/student-affairs/conduct": typeof StudentAffairsConductRoute;
   "/student-affairs/extracurricular": typeof StudentAffairsExtracurricularRoute;
   "/student-affairs/rules": typeof StudentAffairsRulesRoute;
-  "/student-learning/exams": typeof StudentLearningExamsRoute;
-  "/student-learning/grades": typeof StudentLearningGradesRoute;
-  "/student-learning/schedule": typeof StudentLearningScheduleRoute;
-  "/student-learning/tasks": typeof StudentLearningTasksRoute;
-  "/student-savings/card": typeof StudentSavingsCardRoute;
-  "/student-savings/history": typeof StudentSavingsHistoryRoute;
   "/subscription/invoices": typeof SubscriptionInvoicesRoute;
   "/tahfizh/circles": typeof TahfizhCirclesRoute;
   "/tahfizh/memorisation": typeof TahfizhMemorisationRoute;
@@ -1578,11 +1433,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/calendar"
     | "/deliveries"
-    | "/guardian"
     | "/help"
     | "/my-children"
     | "/notifications"
-    | "/student"
     | "/tasks"
     | "/access/audit"
     | "/access/support"
@@ -1647,14 +1500,6 @@ export interface FileRouteTypes {
     | "/data-quality/readiness"
     | "/data-quality/transfers"
     | "/events/plans"
-    | "/family-fees/invoices"
-    | "/family-savings/card"
-    | "/family-savings/charges"
-    | "/family-savings/passbook"
-    | "/family-school/announcements"
-    | "/family-school/attendance"
-    | "/family-school/report-card"
-    | "/family-school/schedule"
     | "/finance/savings"
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
@@ -1726,12 +1571,6 @@ export interface FileRouteTypes {
     | "/student-affairs/conduct"
     | "/student-affairs/extracurricular"
     | "/student-affairs/rules"
-    | "/student-learning/exams"
-    | "/student-learning/grades"
-    | "/student-learning/schedule"
-    | "/student-learning/tasks"
-    | "/student-savings/card"
-    | "/student-savings/history"
     | "/subscription/invoices"
     | "/tahfizh/circles"
     | "/tahfizh/memorisation"
@@ -1751,11 +1590,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/calendar"
     | "/deliveries"
-    | "/guardian"
     | "/help"
     | "/my-children"
     | "/notifications"
-    | "/student"
     | "/tasks"
     | "/access/audit"
     | "/access/support"
@@ -1820,14 +1657,6 @@ export interface FileRouteTypes {
     | "/data-quality/readiness"
     | "/data-quality/transfers"
     | "/events/plans"
-    | "/family-fees/invoices"
-    | "/family-savings/card"
-    | "/family-savings/charges"
-    | "/family-savings/passbook"
-    | "/family-school/announcements"
-    | "/family-school/attendance"
-    | "/family-school/report-card"
-    | "/family-school/schedule"
     | "/finance/savings"
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
@@ -1899,12 +1728,6 @@ export interface FileRouteTypes {
     | "/student-affairs/conduct"
     | "/student-affairs/extracurricular"
     | "/student-affairs/rules"
-    | "/student-learning/exams"
-    | "/student-learning/grades"
-    | "/student-learning/schedule"
-    | "/student-learning/tasks"
-    | "/student-savings/card"
-    | "/student-savings/history"
     | "/subscription/invoices"
     | "/tahfizh/circles"
     | "/tahfizh/memorisation"
@@ -1924,11 +1747,9 @@ export interface FileRouteTypes {
     | "/approvals"
     | "/calendar"
     | "/deliveries"
-    | "/guardian"
     | "/help"
     | "/my-children"
     | "/notifications"
-    | "/student"
     | "/tasks"
     | "/access/audit"
     | "/access/support"
@@ -1993,14 +1814,6 @@ export interface FileRouteTypes {
     | "/data-quality/readiness"
     | "/data-quality/transfers"
     | "/events/plans"
-    | "/family-fees/invoices"
-    | "/family-savings/card"
-    | "/family-savings/charges"
-    | "/family-savings/passbook"
-    | "/family-school/announcements"
-    | "/family-school/attendance"
-    | "/family-school/report-card"
-    | "/family-school/schedule"
     | "/finance/savings"
     | "/foundation-finance/finance"
     | "/foundation-finance/savings"
@@ -2072,12 +1885,6 @@ export interface FileRouteTypes {
     | "/student-affairs/conduct"
     | "/student-affairs/extracurricular"
     | "/student-affairs/rules"
-    | "/student-learning/exams"
-    | "/student-learning/grades"
-    | "/student-learning/schedule"
-    | "/student-learning/tasks"
-    | "/student-savings/card"
-    | "/student-savings/history"
     | "/subscription/invoices"
     | "/tahfizh/circles"
     | "/tahfizh/memorisation"
@@ -2098,11 +1905,9 @@ export interface RootRouteChildren {
   ApprovalsRoute: typeof ApprovalsRoute;
   CalendarRoute: typeof CalendarRoute;
   DeliveriesRoute: typeof DeliveriesRoute;
-  GuardianRoute: typeof GuardianRoute;
   HelpRoute: typeof HelpRoute;
   MyChildrenRoute: typeof MyChildrenRoute;
   NotificationsRoute: typeof NotificationsRoute;
-  StudentRoute: typeof StudentRoute;
   TasksRoute: typeof TasksRoute;
   AccessAuditRoute: typeof AccessAuditRoute;
   AccessSupportRoute: typeof AccessSupportRoute;
@@ -2167,14 +1972,6 @@ export interface RootRouteChildren {
   DataQualityReadinessRoute: typeof DataQualityReadinessRoute;
   DataQualityTransfersRoute: typeof DataQualityTransfersRoute;
   EventsPlansRoute: typeof EventsPlansRoute;
-  FamilyFeesInvoicesRoute: typeof FamilyFeesInvoicesRoute;
-  FamilySavingsCardRoute: typeof FamilySavingsCardRoute;
-  FamilySavingsChargesRoute: typeof FamilySavingsChargesRoute;
-  FamilySavingsPassbookRoute: typeof FamilySavingsPassbookRoute;
-  FamilySchoolAnnouncementsRoute: typeof FamilySchoolAnnouncementsRoute;
-  FamilySchoolAttendanceRoute: typeof FamilySchoolAttendanceRoute;
-  FamilySchoolReportCardRoute: typeof FamilySchoolReportCardRoute;
-  FamilySchoolScheduleRoute: typeof FamilySchoolScheduleRoute;
   FinanceSavingsRoute: typeof FinanceSavingsRoute;
   FoundationFinanceFinanceRoute: typeof FoundationFinanceFinanceRoute;
   FoundationFinanceSavingsRoute: typeof FoundationFinanceSavingsRoute;
@@ -2246,12 +2043,6 @@ export interface RootRouteChildren {
   StudentAffairsConductRoute: typeof StudentAffairsConductRoute;
   StudentAffairsExtracurricularRoute: typeof StudentAffairsExtracurricularRoute;
   StudentAffairsRulesRoute: typeof StudentAffairsRulesRoute;
-  StudentLearningExamsRoute: typeof StudentLearningExamsRoute;
-  StudentLearningGradesRoute: typeof StudentLearningGradesRoute;
-  StudentLearningScheduleRoute: typeof StudentLearningScheduleRoute;
-  StudentLearningTasksRoute: typeof StudentLearningTasksRoute;
-  StudentSavingsCardRoute: typeof StudentSavingsCardRoute;
-  StudentSavingsHistoryRoute: typeof StudentSavingsHistoryRoute;
   SubscriptionInvoicesRoute: typeof SubscriptionInvoicesRoute;
   TahfizhCirclesRoute: typeof TahfizhCirclesRoute;
   TahfizhMemorisationRoute: typeof TahfizhMemorisationRoute;
@@ -2297,13 +2088,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof DeliveriesRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    "/guardian": {
-      id: "/guardian";
-      path: "/guardian";
-      fullPath: "/guardian";
-      preLoaderRoute: typeof GuardianRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
     "/help": {
       id: "/help";
       path: "/help";
@@ -2323,13 +2107,6 @@ declare module "@tanstack/react-router" {
       path: "/notifications";
       fullPath: "/notifications";
       preLoaderRoute: typeof NotificationsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/student": {
-      id: "/student";
-      path: "/student";
-      fullPath: "/student";
-      preLoaderRoute: typeof StudentRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/tasks": {
@@ -2778,62 +2555,6 @@ declare module "@tanstack/react-router" {
       path: "/events/plans";
       fullPath: "/events/plans";
       preLoaderRoute: typeof EventsPlansRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/family-fees/invoices": {
-      id: "/family-fees/invoices";
-      path: "/family-fees/invoices";
-      fullPath: "/family-fees/invoices";
-      preLoaderRoute: typeof FamilyFeesInvoicesRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/family-savings/card": {
-      id: "/family-savings/card";
-      path: "/family-savings/card";
-      fullPath: "/family-savings/card";
-      preLoaderRoute: typeof FamilySavingsCardRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/family-savings/charges": {
-      id: "/family-savings/charges";
-      path: "/family-savings/charges";
-      fullPath: "/family-savings/charges";
-      preLoaderRoute: typeof FamilySavingsChargesRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/family-savings/passbook": {
-      id: "/family-savings/passbook";
-      path: "/family-savings/passbook";
-      fullPath: "/family-savings/passbook";
-      preLoaderRoute: typeof FamilySavingsPassbookRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/family-school/announcements": {
-      id: "/family-school/announcements";
-      path: "/family-school/announcements";
-      fullPath: "/family-school/announcements";
-      preLoaderRoute: typeof FamilySchoolAnnouncementsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/family-school/attendance": {
-      id: "/family-school/attendance";
-      path: "/family-school/attendance";
-      fullPath: "/family-school/attendance";
-      preLoaderRoute: typeof FamilySchoolAttendanceRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/family-school/report-card": {
-      id: "/family-school/report-card";
-      path: "/family-school/report-card";
-      fullPath: "/family-school/report-card";
-      preLoaderRoute: typeof FamilySchoolReportCardRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/family-school/schedule": {
-      id: "/family-school/schedule";
-      path: "/family-school/schedule";
-      fullPath: "/family-school/schedule";
-      preLoaderRoute: typeof FamilySchoolScheduleRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/finance/savings": {
@@ -3333,48 +3054,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof StudentAffairsRulesRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    "/student-learning/exams": {
-      id: "/student-learning/exams";
-      path: "/student-learning/exams";
-      fullPath: "/student-learning/exams";
-      preLoaderRoute: typeof StudentLearningExamsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/student-learning/grades": {
-      id: "/student-learning/grades";
-      path: "/student-learning/grades";
-      fullPath: "/student-learning/grades";
-      preLoaderRoute: typeof StudentLearningGradesRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/student-learning/schedule": {
-      id: "/student-learning/schedule";
-      path: "/student-learning/schedule";
-      fullPath: "/student-learning/schedule";
-      preLoaderRoute: typeof StudentLearningScheduleRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/student-learning/tasks": {
-      id: "/student-learning/tasks";
-      path: "/student-learning/tasks";
-      fullPath: "/student-learning/tasks";
-      preLoaderRoute: typeof StudentLearningTasksRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/student-savings/card": {
-      id: "/student-savings/card";
-      path: "/student-savings/card";
-      fullPath: "/student-savings/card";
-      preLoaderRoute: typeof StudentSavingsCardRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/student-savings/history": {
-      id: "/student-savings/history";
-      path: "/student-savings/history";
-      fullPath: "/student-savings/history";
-      preLoaderRoute: typeof StudentSavingsHistoryRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
     "/subscription/invoices": {
       id: "/subscription/invoices";
       path: "/subscription/invoices";
@@ -3474,11 +3153,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApprovalsRoute: ApprovalsRoute,
   CalendarRoute: CalendarRoute,
   DeliveriesRoute: DeliveriesRoute,
-  GuardianRoute: GuardianRoute,
   HelpRoute: HelpRoute,
   MyChildrenRoute: MyChildrenRoute,
   NotificationsRoute: NotificationsRoute,
-  StudentRoute: StudentRoute,
   TasksRoute: TasksRoute,
   AccessAuditRoute: AccessAuditRoute,
   AccessSupportRoute: AccessSupportRoute,
@@ -3543,14 +3220,6 @@ const rootRouteChildren: RootRouteChildren = {
   DataQualityReadinessRoute: DataQualityReadinessRoute,
   DataQualityTransfersRoute: DataQualityTransfersRoute,
   EventsPlansRoute: EventsPlansRoute,
-  FamilyFeesInvoicesRoute: FamilyFeesInvoicesRoute,
-  FamilySavingsCardRoute: FamilySavingsCardRoute,
-  FamilySavingsChargesRoute: FamilySavingsChargesRoute,
-  FamilySavingsPassbookRoute: FamilySavingsPassbookRoute,
-  FamilySchoolAnnouncementsRoute: FamilySchoolAnnouncementsRoute,
-  FamilySchoolAttendanceRoute: FamilySchoolAttendanceRoute,
-  FamilySchoolReportCardRoute: FamilySchoolReportCardRoute,
-  FamilySchoolScheduleRoute: FamilySchoolScheduleRoute,
   FinanceSavingsRoute: FinanceSavingsRoute,
   FoundationFinanceFinanceRoute: FoundationFinanceFinanceRoute,
   FoundationFinanceSavingsRoute: FoundationFinanceSavingsRoute,
@@ -3622,12 +3291,6 @@ const rootRouteChildren: RootRouteChildren = {
   StudentAffairsConductRoute: StudentAffairsConductRoute,
   StudentAffairsExtracurricularRoute: StudentAffairsExtracurricularRoute,
   StudentAffairsRulesRoute: StudentAffairsRulesRoute,
-  StudentLearningExamsRoute: StudentLearningExamsRoute,
-  StudentLearningGradesRoute: StudentLearningGradesRoute,
-  StudentLearningScheduleRoute: StudentLearningScheduleRoute,
-  StudentLearningTasksRoute: StudentLearningTasksRoute,
-  StudentSavingsCardRoute: StudentSavingsCardRoute,
-  StudentSavingsHistoryRoute: StudentSavingsHistoryRoute,
   SubscriptionInvoicesRoute: SubscriptionInvoicesRoute,
   TahfizhCirclesRoute: TahfizhCirclesRoute,
   TahfizhMemorisationRoute: TahfizhMemorisationRoute,

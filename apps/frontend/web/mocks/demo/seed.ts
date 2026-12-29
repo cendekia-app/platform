@@ -1,3 +1,5 @@
+import type { CollectiveDeposit, DayClose, Handover } from "@cendekia/api-client/finance";
+
 import { familyNames, femaleNames, maleNames } from "./names";
 import { createRandom, type Random } from "./random";
 import { appendToLedger } from "./savings";
@@ -45,7 +47,7 @@ export type DemoLedgerEntry = {
   reverses: string | null;
 };
 /** A recorded collective deposit, kept so a retry with the same key returns it instead of recording twice. */
-type DemoDeposit = {
+type DemoDeposit = CollectiveDeposit & {
   id: string;
   unitId: string;
   idempotencyKey: string;
@@ -70,6 +72,8 @@ export type DemoData = {
   /** Frozen: lines are only ever appended (appendToLedger). */
   ledger: readonly DemoLedgerEntry[];
   deposits: DemoDeposit[];
+  closes?: (DayClose & { unitId: string; key: string })[];
+  handovers?: (Handover & { unitId: string; key: string })[];
 };
 
 /** Roughly one pupil in ten has a sibling in the same unit and shares their guardian. */

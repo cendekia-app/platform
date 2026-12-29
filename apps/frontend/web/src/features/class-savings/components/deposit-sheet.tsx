@@ -25,6 +25,8 @@ import {
   type DepositEntry,
   type DepositHistoryRepository,
   type DepositLine,
+  standingOf,
+  worthOf,
 } from "../model/deposit-history";
 import { CorrectionForm, useCorrectionForm } from "./correction-form";
 import { channelText, lineMeta } from "./correction-status";
@@ -149,7 +151,9 @@ function Lines({
     <>
       <p className="flex items-baseline justify-between gap-3 rounded-lg bg-subtle p-4 text-sm">
         <span className="text-muted-foreground">{m.cs_savers({ count: deposit.savers })}</span>
-        <span className="text-lg font-semibold tabular">{formatRupiah(deposit.standing)}</span>
+        <span className="text-lg font-semibold tabular">
+          {formatRupiah(standingOf(lines.data).standing)}
+        </span>
       </p>
       <ul className="mt-2 divide-y text-sm">
         {lines.data.map((line) => (
@@ -161,7 +165,15 @@ function Lines({
                 <Badge tone={lineMeta[line.status].tone}>{lineMeta[line.status].label()}</Badge>
               </span>
             </span>
-            <span className="shrink-0 font-semibold tabular">{formatRupiah(line.amount)}</span>
+            <span className="flex shrink-0 flex-col items-end gap-1">
+              {worthOf(line) !== line.amount && (
+                <span className="text-xs text-muted-foreground tabular line-through">
+                  <span className="sr-only">{m.approval_before()} </span>
+                  {formatRupiah(line.amount)}
+                </span>
+              )}
+              <span className="font-semibold tabular">{formatRupiah(worthOf(line))}</span>
+            </span>
             {canCorrect && correctable(line) && (
               <Button
                 size="sm"

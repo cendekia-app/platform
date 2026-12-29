@@ -113,7 +113,7 @@ export function CardHeader({
           {title}
         </h3>
         {description && (
-          <div className="truncate text-sm text-muted-foreground">
+          <div className="text-sm text-pretty text-muted-foreground">
             <Facts className="mt-0.5">{description}</Facts>
           </div>
         )}

@@ -11,7 +11,6 @@ function TellerPageRoute() {
     <TellerPage
       canHand={open("/teller-desk/handover")}
       canMine={open("/teller-desk/mine")}
-      canWithdraw={open("/savings/withdrawals")}
       canWrite={useCanAct("/teller-desk/deposit", "finance.deposit.create")}
     />
   );

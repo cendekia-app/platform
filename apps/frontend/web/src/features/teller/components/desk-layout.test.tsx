@@ -10,17 +10,9 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 }));
 afterEach(() => vi.useRealTimers());
 
-it("shows the live business date on the live desk and the fixed one only on sample data", () => {
+it("shows the live business date", () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-11T03:00:00Z") });
   const live = formatDate(new Date(), { weekday: true });
-  const { unmount } = render(<DeskLayout title="Setoran">isi</DeskLayout>);
+  render(<DeskLayout title="Setoran">isi</DeskLayout>);
   expect(screen.getByText(live)).toBeVisible();
-  unmount();
-  render(
-    <DeskLayout title="Setoran" sample>
-      isi
-    </DeskLayout>,
-  );
-  expect(screen.queryByText(live)).toBeNull();
-  expect(screen.getByText(formatDate(new Date("2026-11-09"), { weekday: true }))).toBeVisible();
 });

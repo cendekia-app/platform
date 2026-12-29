@@ -62,3 +62,5 @@ const blankToUndefined = (env: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(env).map(([k, v]) => [k, v === "" ? undefined : v]));
 
 export const env = schema.parse(blankToUndefined(import.meta.env));
+
+export const clerkKey = env.VITE_API_MOCK ? undefined : env.VITE_CLERK_PUBLISHABLE_KEY;

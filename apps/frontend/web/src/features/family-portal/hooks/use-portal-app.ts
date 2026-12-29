@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { env } from "~/lib/env";
+import { registerPortalWorker } from "~/providers/portal-worker";
 
 import { installOf } from "../model/install";
 
@@ -50,10 +50,7 @@ export function usePortalApp() {
     const added = links.map((link) => Object.assign(document.createElement("link"), link));
     document.head.append(...added);
     // Without the worker the portal still works; it only loses its offline page.
-    if (!env.VITE_API_MOCK)
-      void navigator.serviceWorker
-        ?.register("/portal-worker.js", { scope: "/my-children" })
-        .catch(() => undefined);
+    registerPortalWorker();
     return () => {
       window.removeEventListener("beforeinstallprompt", keep);
       window.removeEventListener("appinstalled", done);

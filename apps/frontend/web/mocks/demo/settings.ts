@@ -1,4 +1,5 @@
 import { ApiError } from "@cendekia/api-client";
+import { http, HttpResponse } from "msw";
 
 import type {
   CustomField,
@@ -94,6 +95,30 @@ const attendance = (...args: Parameters<typeof money>): Policy => ({
   ...money(...args),
   module: "attendance",
 });
+
+/** SchoolToday reads the same attendance calendar that the policy editor changes. */
+export function calendarPolicyHandlers(settings?: SettingsRepository) {
+  return [
+    http.get("*/api/v1/setting/policies", async ({ request }) => {
+      const unit = request.headers.get("X-Unit-ID");
+      if (!unit || new URL(request.url).searchParams.get("module") !== "attendance")
+        return undefined;
+      const policies = settings ? await settings.policies(unit) : seed();
+      return HttpResponse.json({ items: policies.filter((p) => p.module === "attendance") });
+    }),
+    http.get("*/api/v1/setting/policy-changes", async ({ request }) => {
+      const unit = request.headers.get("X-Unit-ID");
+      const query = new URL(request.url).searchParams;
+      const key = query.get("key");
+      if (!unit || !key?.startsWith("attendance.") || query.get("status") !== "approved")
+        return undefined;
+      const changes = settings ? await settings.changes(unit) : [];
+      return HttpResponse.json({
+        items: changes.filter((c) => c.key === key && c.status === "approved"),
+      });
+    }),
+  ];
+}
 
 function seed(): Policy[] {
   return [

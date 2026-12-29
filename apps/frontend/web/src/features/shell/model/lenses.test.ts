@@ -11,7 +11,7 @@ const feature = (route: string) => {
 const accounts = feature("/savings/accounts"); // finance.account, Kelola and Pantau
 const classDeposits = feature("/finance/savings"); // finance.deposit, Kelola and Kelas
 const privacy = feature("/integration/privacy"); // privacy.notice, read by every role
-const passbook = feature("/family-savings/passbook"); // finance.passbook, Pribadi
+const inbox = feature("/messaging/inbox"); // communication.thread, Pribadi
 
 const treasurer: Access = {
   roles: ["treasurer"],
@@ -50,7 +50,7 @@ const homeroom: Access = {
 const guardian: Access = {
   roles: ["guardian"],
   readOnly: false,
-  permissions: [{ key: "finance.passbook.read", relation: "own" }],
+  permissions: [{ key: "communication.thread.read", relation: "own" }],
 };
 const teller: Access = {
   roles: ["teller"],
@@ -70,7 +70,7 @@ describe("lensesFor", () => {
     ["the board only oversees, whatever its roles hold", accounts, board, ["pantau"]],
     ["a homeroom teacher deposits for their class", classDeposits, homeroom, ["kelas"]],
     ["a teller deposits for any student", classDeposits, teller, ["kelola"]],
-    ["a guardian reads their own child's passbook", passbook, guardian, ["pribadi"]],
+    ["a guardian reads their own messages", inbox, guardian, ["pribadi"]],
     ["a lens the feature does not offer is dropped", accounts, guardian, []],
     [
       "a teacher reads the privacy notice, whose writes are other permissions",
@@ -78,7 +78,7 @@ describe("lensesFor", () => {
       homeroom,
       ["pantau"],
     ],
-    ["a person without the resource gets no lens", passbook, treasurer, []],
+    ["a person without the resource gets no lens", inbox, treasurer, []],
   ])("%s", (_, f, access, lenses) => {
     expect(lensesFor(f, access)).toEqual(lenses);
   });

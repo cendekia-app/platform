@@ -99,15 +99,3 @@ export function downloadPdf(title: string, t: ExportTable, base: string) {
     `${base}.pdf`,
   );
 }
-
-const esc = (s: string) =>
-  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
-
-/** A Word document (HTML that Word opens natively, saved as .doc). */
-export function downloadDoc(title: string, t: ExportTable, base: string) {
-  const rows = t.rows
-    .map((r) => `<tr>${r.map((c) => `<td>${esc(String(c))}</td>`).join("")}</tr>`)
-    .join("");
-  const html = `<html><head><meta charset="utf-8"><title>${esc(title)}</title></head><body style="font-family:Calibri,sans-serif"><h1 style="font-size:16pt">${esc(title)}</h1><table border="1" cellpadding="4" style="border-collapse:collapse;font-size:10pt"><thead><tr>${t.header.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></body></html>`;
-  saveFile(new Blob(["﻿", html], { type: "application/msword" }), `${base}.doc`);
-}

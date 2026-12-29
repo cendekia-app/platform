@@ -116,33 +116,3 @@ test("Ekspor keeps its usual minimum width at normal desktop text", async ({ pag
   await expect(filter).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveURL(unitRoute);
 });
-
-test("the foundation document menu uses the same responsive width without changing formats", async ({
-  page,
-}) => {
-  let downloads = 0;
-  page.on("download", () => {
-    downloads++;
-  });
-  await page.setViewportSize({ width: 320, height: 900 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  const button = page.getByRole("button", { name: "Unduh", exact: true });
-  await expect(button).toBeVisible();
-  await page.locator("html").evaluate((root) => {
-    root.style.fontSize = "200%";
-  });
-  await button.focus();
-  await page.keyboard.press("Enter");
-  const menu = page.getByRole("menu");
-  await expect(menu.getByText("Format dokumen", { exact: true })).toBeVisible();
-  await expect(menu.getByRole("menuitem")).toHaveCount(2);
-  await expect.poll(() => geometry(menu)).toMatchObject({ inViewport: true, contentFits: true });
-  await page.keyboard.press("Home");
-  await expect(menu.getByRole("menuitem", { name: /^Word/ })).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(menu.getByRole("menuitem", { name: /^PDF/ })).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(button).toBeFocused();
-  expect(downloads).toBe(0);
-});

@@ -107,17 +107,20 @@ function Day({
     <button
       type="button"
       data-day={date}
-      aria-label={entries.length ? m.cal_day_label({ date: name, count: entries.length }) : name}
       aria-current={today ? "date" : undefined}
       aria-pressed={picked}
       className={cn(
-        "flex min-h-13 w-full flex-col items-center gap-1 p-1 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @lg:min-h-24 @lg:items-stretch @lg:p-1.5",
+        "relative flex min-h-13 w-full flex-col items-center gap-1 p-1 text-left transition-colors outline-none hover:bg-subtle focus-visible:shadow-focus @lg:min-h-24 @lg:items-stretch @lg:p-1.5",
         !schoolDay && "bg-subtle/60",
         picked && "bg-primary-soft hover:bg-primary-soft",
       )}
       {...button}
     >
+      <span className="sr-only">
+        {entries.length ? m.cal_day_label({ date: name, count: entries.length }) : name}
+      </span>
       <span
+        aria-hidden
         className={cn("flex items-center justify-between gap-1 @max-lg:flex-col @max-lg:gap-0")}
       >
         <span
@@ -165,7 +168,7 @@ function Day({
   );
 }
 
-/** The day of the Hijri month, small beside the day people plan by. */
+/** The day of the Hijri month, small beside the day people plan by. The hidden name of the button says it in full. */
 const HijriDay = ({ day }: { day: number }) => (
   <span className="text-xs leading-none text-muted-foreground tabular">{day}</span>
 );

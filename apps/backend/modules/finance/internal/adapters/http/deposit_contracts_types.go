@@ -47,14 +47,15 @@ func (TellerDepositRequest) SchemaDescription() string { return "Teller deposit 
 
 // DepositLineRecord describes deposit line record.
 type DepositLineRecord struct {
-	DepositLineID value.ID     `json:"depositLineId" format:"uuid" maxLength:"36"`
-	AccountID     value.ID     `json:"accountId" format:"uuid" maxLength:"36"`
-	Amount        value.Rupiah `json:"amount" format:"int64" minimum:"1" maximum:"100000000"`
-	JournalID     value.ID     `json:"journalId" format:"uuid" maxLength:"36"`
-	ReceiptID     value.ID     `json:"receiptId" format:"uuid" maxLength:"36"`
-	ReceiptNumber string       `json:"receiptNumber" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$"`
-	Status        string       `json:"status" enum:"pending,credited,voided,corrected"`
-	Reversed      *bool        `json:"reversed,omitempty" nullable:"false"`
+	DepositLineID   value.ID      `json:"depositLineId" format:"uuid" maxLength:"36"`
+	AccountID       value.ID      `json:"accountId" format:"uuid" maxLength:"36"`
+	Amount          value.Rupiah  `json:"amount" format:"int64" minimum:"1" maximum:"100000000"`
+	JournalID       value.ID      `json:"journalId" format:"uuid" maxLength:"36"`
+	ReceiptID       value.ID      `json:"receiptId" format:"uuid" maxLength:"36"`
+	ReceiptNumber   string        `json:"receiptNumber" maxLength:"40" pattern:"^[^\\x00-\\x1f]*$"`
+	Status          string        `json:"status" enum:"pending,credited,voided,corrected"`
+	CorrectedAmount *value.Rupiah `json:"correctedAmount,omitempty" format:"int64" minimum:"0" maximum:"100000000" nullable:"false" doc:"What a corrected line is worth now, 0 when it was cancelled. Only a corrected line has it; the replacement of a voided line is a deposit of its own."`
+	Reversed        *bool         `json:"reversed,omitempty" nullable:"false"`
 }
 
 // SchemaDescription describes DepositLineRecord in the OpenAPI document.
