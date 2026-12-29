@@ -2,7 +2,7 @@ import { formatDateTime } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card, CardHeader } from "@cendekia/ui/components/card";
+import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { ListError, ListLoading } from "@cendekia/ui/components/list-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { useState } from "react";
@@ -62,7 +62,7 @@ export function SupportAccessPage({ canWrite }: { canWrite: boolean }) {
         ) : current ? (
           <Card>
             <CardHeader title={m.access_support_active_title()} />
-            <div className="flex flex-col gap-2 text-sm">
+            <CardBody className="gap-2 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="warning">{remainingText(current.expiresAt, now)}</Badge>
                 <Badge>
@@ -88,17 +88,19 @@ export function SupportAccessPage({ canWrite }: { canWrite: boolean }) {
                   </Button>
                 </div>
               )}
-            </div>
+            </CardBody>
           </Card>
         ) : (
-          <Card>
+          <Card pad>
             <p className="text-sm text-muted-foreground">{m.access_support_none()}</p>
           </Card>
         )}
         {canWrite && !current && grants.isSuccess && (
           <Card>
             <CardHeader title={m.access_support_form_title()} />
-            <SupportGrantFormFields saving={grant.isPending} refusal={refusal} onSubmit={give} />
+            <CardBody>
+              <SupportGrantFormFields saving={grant.isPending} refusal={refusal} onSubmit={give} />
+            </CardBody>
           </Card>
         )}
       </Block>

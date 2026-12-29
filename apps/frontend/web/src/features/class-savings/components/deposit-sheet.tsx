@@ -25,6 +25,7 @@ import {
   type DepositEntry,
   type DepositHistoryRepository,
   type DepositLine,
+  worthOf,
 } from "../model/deposit-history";
 import { CorrectionForm, useCorrectionForm } from "./correction-form";
 import { channelText, lineMeta } from "./correction-status";
@@ -161,7 +162,15 @@ function Lines({
                 <Badge tone={lineMeta[line.status].tone}>{lineMeta[line.status].label()}</Badge>
               </span>
             </span>
-            <span className="shrink-0 font-semibold tabular">{formatRupiah(line.amount)}</span>
+            <span className="flex shrink-0 flex-col items-end gap-1">
+              {worthOf(line) !== line.amount && (
+                <span className="text-xs text-muted-foreground tabular line-through">
+                  <span className="sr-only">{m.approval_before()} </span>
+                  {formatRupiah(line.amount)}
+                </span>
+              )}
+              <span className="font-semibold tabular">{formatRupiah(worthOf(line))}</span>
+            </span>
             {canCorrect && correctable(line) && (
               <Button
                 size="sm"

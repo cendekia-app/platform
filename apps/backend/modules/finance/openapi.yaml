@@ -1915,6 +1915,12 @@ components:
           maximum: 100000000
           minimum: 1
           type: integer
+        correctedAmount:
+          description: What a corrected line is worth now, 0 when it was cancelled. Only a corrected line has it; the replacement of a voided line is a deposit of its own.
+          format: int64
+          maximum: 100000000
+          minimum: 0
+          type: integer
         depositLineId:
           format: uuid
           maxLength: 36

@@ -60,7 +60,13 @@ export const depositHistoryApi: DepositHistoryRepository = {
         savers: row.count,
         total: row.total,
         ...(row.lines
-          ? standingOf(row.lines.map((line) => ({ amount: line.amount, status: statusOf(line) })))
+          ? standingOf(
+              row.lines.map((line) => ({
+                amount: line.amount,
+                corrected: line.correctedAmount,
+                status: statusOf(line),
+              })),
+            )
           : { standing: row.total, corrected: 0 }),
       })),
       nextCursor: page.nextCursor,
@@ -77,6 +83,7 @@ export const depositHistoryApi: DepositHistoryRepository = {
       receiptNumber: line.receiptNumber,
       student: names.get(line.accountId) ?? null,
       amount: line.amount,
+      corrected: line.correctedAmount,
       status: statusOf(line),
     }));
   },

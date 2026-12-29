@@ -11,7 +11,7 @@ export type DepositEntry = {
   savers: number;
   /** Whole rupiah as recorded. */
   total: number;
-  /** Whole rupiah of the lines no correction replaced or voided. */
+  /** Whole rupiah the deposit is worth now, after its corrections. */
   standing: number;
   /** Lines a correction replaced or voided. */
   corrected: number;
@@ -23,8 +23,10 @@ export type DepositLine = {
   id: string;
   receiptNumber: string;
   student: string | null;
-  /** Whole rupiah. */
+  /** Whole rupiah on the receipt. */
   amount: number;
+  /** Whole rupiah a corrected line is worth now. */
+  corrected?: number;
   status: LineStatus;
 };
 
@@ -72,12 +74,21 @@ export const maxLine = 100_000_000;
 export const canCorrect = (line: DepositLine) =>
   line.status === "pending" || line.status === "credited";
 
-/** What still counts of a deposit; a corrected line's new amount is a deposit of its own (FR-019). */
-export function standingOf(lines: readonly Pick<DepositLine, "amount" | "status">[]) {
-  const counted = lines.filter((line) => line.status === "pending" || line.status === "credited");
+type Worth = Pick<DepositLine, "amount" | "corrected" | "status">;
+
+/**
+ * What a line is worth now. A line corrected after the count keeps its place with the new amount (FR-027); one voided
+ * before the count is worth nothing, since its replacement is a deposit of its own (FR-026).
+ */
+export function worthOf(line: Worth): number {
+  if (line.status === "voided") return 0;
+  return line.status === "corrected" ? (line.corrected ?? 0) : line.amount;
+}
+
+export function standingOf(lines: readonly Worth[]) {
   return {
-    standing: counted.reduce((sum, line) => sum + line.amount, 0),
-    corrected: lines.length - counted.length,
+    standing: lines.reduce((sum, line) => sum + worthOf(line), 0),
+    corrected: lines.filter(({ status }) => status === "voided" || status === "corrected").length,
   };
 }
 
