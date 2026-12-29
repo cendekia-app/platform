@@ -71,6 +71,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 	}),
 	fx.Provide(func(r *postgres.SavingsRepository) sweeper { return sweeper{r} }),
 	fx.Provide(newUsageStep),
+	fx.Provide(func(h *http.Savings) UsageMetrics { return h.Metrics }),
 	fx.Invoke(subscribeEnrolments),
 	fx.Provide(fx.Annotate(func(h *http.Savings) []export.Source {
 		return []export.Source{application.FeeExport{Fees: h.Fees}, application.FeeExport{Fees: h.Fees, Monthly: true}}

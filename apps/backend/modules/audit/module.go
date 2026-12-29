@@ -118,13 +118,15 @@ func peopleFields(fields map[string][]string) {
 // fields remain redacted by default (0009 FR-005).
 func NewService(pool *pgxpool.Pool) Service {
 	fields := map[string][]string{
-		"org.institution.create":    {"foundationId"},
-		"org.unit.create":           {"institutionId", "level", "npsn", "nsm"},
-		"org.unit.move":             {"institutionId"},
-		"org.fee_authority.propose": {"authorityId", "revision", "status", "ownership", "allowedFeeKinds", "validFrom", "validThrough"},
-		"org.fee_authority.decide":  {"authorityId", "revision", "status", "ownership", "allowedFeeKinds", "validFrom", "validThrough"},
-		"org.unit.update":           {"timeZone", "level", "npsn", "nsm"},
-		"org.unit_identity.update":  {"npsn", "nsm"},
+		"org.institution.create":       {"foundationId"},
+		"org.unit.create":              {"institutionId", "level", "npsn", "nsm"},
+		"org.unit.move":                {"institutionId"},
+		"org.fee_authority.propose":    {"authorityId", "revision", "status", "ownership", "allowedFeeKinds", "validFrom", "validThrough"},
+		"org.fee_authority.decide":     {"authorityId", "revision", "status", "ownership", "allowedFeeKinds", "validFrom", "validThrough"},
+		"org.unit.update":              {"timeZone", "level", "npsn", "nsm"},
+		"org.unit_identity.update":     {"npsn", "nsm"},
+		"billing.client_report.create": {"foundationId", "month", "availability", "backupDaysSucceeded", "restoreDrillOutcome", "version"},
+		"billing.client_report.update": {"sentAt", "sentChannel", "version"},
 		"billing.activation_record.create": {
 			"id", "unitId", "foundationId", "activatedOn", "studentsSubmitted", "studentsRecorded",
 			"classGroupsSubmitted", "classGroupsRecorded", "studentCompleteness", "classGroupCompleteness",
