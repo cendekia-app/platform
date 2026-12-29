@@ -20,7 +20,7 @@ var invitedRoles = []string{"guardian", "second_guardian", "pay_guardian", "pay_
 const mailboxPath = "/_live/invitation"
 
 // mailbox plays Clerk's part in an invitation: it keeps the link a person would receive and knows whose address each
-// signed-in guardian or student verified. Everything else stays with the wrapped provider.
+// signed-in guardian or student verified, and it closes and opens sign-ins. Everything else stays with the wrapped provider.
 type mailbox struct {
 	auth.IdentityProvider
 	mu     sync.Mutex
@@ -52,6 +52,15 @@ func (m *mailbox) PrimaryVerifiedEmail(ctx context.Context, user string) (string
 	}
 	return email, nil
 }
+
+// HasSecondFactor says no for everyone: nobody here enrolled one, and the account list asks.
+func (*mailbox) HasSecondFactor(context.Context, string) (bool, error) { return false, nil }
+
+// Clerk accepts closing and opening a sign-in. The tokens it signed before stay valid here, so what refuses a closed
+// account in a journey is Cendekia itself.
+func (*mailbox) BanUser(context.Context, string) error        { return nil }
+func (*mailbox) UnbanUser(context.Context, string) error      { return nil }
+func (*mailbox) RevokeSessions(context.Context, string) error { return nil }
 
 // open answers a browser with the newest link sent to ?email=.
 func (m *mailbox) open(w http.ResponseWriter, r *http.Request) {

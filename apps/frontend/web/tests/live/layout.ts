@@ -42,6 +42,9 @@ function inspect() {
   const boxes = '[data-slot="card"], [role="dialog"], [role="alertdialog"]';
   const name = (el: Element) =>
     `${el.tagName.toLowerCase()}.${(el.getAttribute("class") ?? "").split(/\s+/).slice(0, 6).join(".")}`;
+  /** The box and its place on the page, so the same defect in two cards is two reports and in fifty rows is one. */
+  const place = (box: Element | null) =>
+    box ? `${name(box)} ${[...document.querySelectorAll(boxes)].indexOf(box) + 1}` : "page";
   const shown = (el: Element) =>
     el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
     !el.closest('[aria-hidden="true"], [inert], .sr-only');
@@ -103,7 +106,7 @@ function inspect() {
       defects.push({
         kind,
         text: text.slice(0, 60),
-        at: `${name(el)} in ${box ? name(box) : "page"}`,
+        at: `${name(el)} in ${place(box)}`,
       });
     const words = read(add);
     words.forEach((word, i) => {
@@ -138,6 +141,8 @@ function inspect() {
       subtree: true,
       childList: true,
       characterData: true,
+      attributes: true,
+      attributeFilter: ["class", "style", "hidden"],
     });
     settle();
   });

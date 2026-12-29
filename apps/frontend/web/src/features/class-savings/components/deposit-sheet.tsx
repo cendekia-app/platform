@@ -25,6 +25,7 @@ import {
   type DepositEntry,
   type DepositHistoryRepository,
   type DepositLine,
+  standingOf,
   worthOf,
 } from "../model/deposit-history";
 import { CorrectionForm, useCorrectionForm } from "./correction-form";
@@ -150,7 +151,9 @@ function Lines({
     <>
       <p className="flex items-baseline justify-between gap-3 rounded-lg bg-subtle p-4 text-sm">
         <span className="text-muted-foreground">{m.cs_savers({ count: deposit.savers })}</span>
-        <span className="text-lg font-semibold tabular">{formatRupiah(deposit.standing)}</span>
+        <span className="text-lg font-semibold tabular">
+          {formatRupiah(standingOf(lines.data).standing)}
+        </span>
       </p>
       <ul className="mt-2 divide-y text-sm">
         {lines.data.map((line) => (

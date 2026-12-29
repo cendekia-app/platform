@@ -10,9 +10,8 @@ type Movement = { kind: string; amount: number; balanceAfter: number };
 const shot = async (page: Page, name: string) => {
   const dir = process.env.CDK_LIVE_SHOTS;
   if (!dir) return;
-  await page.waitForTimeout(350);
   await page.screenshot({
-    path: `${dir}/${page.viewportSize()!.width}-koreksi-saldo-${name}.png`,
+    path: `${dir}/${page.viewportSize()?.width}-koreksi-saldo-${name}.png`,
     animations: "disabled",
   });
 };
@@ -29,7 +28,8 @@ for (const [width, row, wrong, right] of [
     const { units, students } = school();
     const unit = units[0];
     const headers = { "X-Unit-ID": unit };
-    const student = students["4A"]![row]!;
+    const student = students["4A"]?.[row];
+    if (!student) throw new Error(`4A has no pupil at index ${row}`);
     const as = async (role: Role, path: string) => {
       const page = await asRole(browser, role, { width });
       page.setDefaultTimeout(15_000);

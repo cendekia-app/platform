@@ -7,7 +7,6 @@ for (const [index, width] of [360, 1280].entries()) {
   const shot = async (page: Page, name: string) => {
     const dir = process.env.CDK_LIVE_SHOTS;
     if (!dir) return;
-    await page.waitForTimeout(350);
     await page.screenshot({ path: `${dir}/${width}-tolak-${name}.png`, animations: "disabled" });
   };
 
@@ -17,7 +16,8 @@ for (const [index, width] of [360, 1280].entries()) {
     test.setTimeout(180_000);
     const { units, students, guardianPin } = school();
     const unit = units[0];
-    const student = students["4B"]![index + 1]!;
+    const student = students["4B"]?.[index + 1];
+    if (!student) throw new Error(`4B has no pupil at index ${index + 1}`);
     const named = new RegExp(student.name);
     const as = async (role: Role) => {
       const page = await asRole(browser, role, { width });
@@ -165,5 +165,40 @@ for (const [index, width] of [360, 1280].entries()) {
     ).toBeVisible();
     expect(await pupils()).toBe(403);
     await Promise.all([principal, support].map((page) => page.context().close()));
+  });
+
+  // The card that does this on /access/users needs Clerk; staff-accounts.spec.ts covers it. Here the server is what counts.
+  test(`a colleague whose account is closed reads nothing until it opens again at ${width} px`, async ({
+    browser,
+  }) => {
+    // A session is read again after at most a minute, once for closing and once for opening.
+    test.setTimeout(240_000);
+    const { units, accounts } = school();
+    const headers = { "X-Unit-ID": units[0] };
+    const operator = await asRole(browser, "operator", { width });
+    const colleague = await asRole(browser, "librarian", { width });
+    const read = () => colleague.request.get("/api/v1/org/unit", { headers });
+    const change = async (id: string, action: "deactivate" | "reactivate") => {
+      const answer = await operator.request.get("/api/v1/auth/accounts?limit=100", { headers });
+      const { items } = (await answer.json()) as { items: { id: string; version: number }[] };
+      const { version } = items.find((account) => account.id === id) ?? { version: 0 };
+      return operator.request.post(`/api/v1/auth/accounts/${id}/${action}`, {
+        headers: {
+          ...headers,
+          "If-Match": `"${version}"`,
+          "Idempotency-Key": crypto.randomUUID(),
+        },
+      });
+    };
+    expect((await read()).status()).toBe(200);
+    // Nobody closes their own account.
+    expect((await change(accounts.operator, "deactivate")).ok()).toBe(false);
+
+    expect((await change(accounts.librarian, "deactivate")).ok()).toBe(true);
+    await expect.poll(async () => (await read()).status(), { timeout: 90_000 }).not.toBe(200);
+    expect(await (await read()).text()).toContain("account-deactivated");
+    expect((await change(accounts.librarian, "reactivate")).ok()).toBe(true);
+    await expect.poll(async () => (await read()).status(), { timeout: 90_000 }).toBe(200);
+    await Promise.all([operator, colleague].map((page) => page.context().close()));
   });
 }
