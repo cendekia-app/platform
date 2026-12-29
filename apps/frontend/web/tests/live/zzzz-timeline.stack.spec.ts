@@ -242,7 +242,13 @@ for (const [width, index] of [
     await bk.context().close();
     const ordinary = await asRole(browser, "teacher", { width });
     await ordinary.goto("/people-data/timeline?unit=" + unit);
-    await expect(ordinary.getByText("Halaman tidak ditemukan")).toBeVisible();
+    await expect(
+      ordinary.getByText("Catatan murid belum bisa dibuka dengan akun ini"),
+    ).toBeVisible();
+    const refused = await ordinary.request.get("/api/v1/search/timeline", {
+      headers: headers(unit),
+    });
+    expect(refused.status()).toBe(403);
     await ordinary.context().close();
   });
 }
