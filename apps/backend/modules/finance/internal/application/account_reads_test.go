@@ -30,8 +30,8 @@ type groups struct {
 	byID map[value.ID]value.ID
 }
 
-func (g groups) ClassGroupOf(_ context.Context, id value.ID, _ value.Date) (value.ID, error) {
-	return g.byID[id], nil
+func (g groups) ClassGroupsOf(context.Context, []value.ID, value.Date) (map[value.ID]value.ID, error) {
+	return g.byID, nil
 }
 
 func (g groups) StudentsIn(_ context.Context, group value.ID, _ value.Date) ([]value.ID, error) {
@@ -169,12 +169,12 @@ func TestBoardCannotChangeAccounts(t *testing.T) {
 type batchGroups struct {
 	roster.Service
 	students      []value.ID
-	single, batch int
+	labels, batch int
 }
 
-func (g *batchGroups) ClassGroupOf(context.Context, value.ID, value.Date) (value.ID, error) {
-	g.single++
-	return value.ID{}, nil
+func (g *batchGroups) ClassGroupsOf(context.Context, []value.ID, value.Date) (map[value.ID]value.ID, error) {
+	g.labels++
+	return nil, nil
 }
 
 func (g *batchGroups) StudentsIn(context.Context, value.ID, value.Date) ([]value.ID, error) {
@@ -195,17 +195,17 @@ func TestBatchClassAndMissingNames(t *testing.T) {
 	policy := &readPolicy{filter: access.Filter{ClassGroups: []value.ID{group}}}
 	s := application.AccountReads{Store: readAccounts{rows: rows}, Access: policy, Roster: g, People: names{byID: map[value.ID]string{second: "B", outside: "C"}}, Clock: value.SystemClock{}}
 	got, err := s.Visible(ctx, application.AccountFilter{}, "finance.account.read")
-	if err != nil || len(got) != 1 || got[0].StudentID != second || got[0].Class != group || g.single != 0 || g.batch != 1 {
-		t.Errorf("class rows=%d single=%d batch=%d err=%v", len(got), g.single, g.batch, err)
+	if err != nil || len(got) != 1 || got[0].StudentID != second || got[0].Class != group || g.labels != 0 || g.batch != 1 {
+		t.Errorf("class rows=%d labels=%d batch=%d err=%v", len(got), g.labels, g.batch, err)
 	}
 	policy.filter = access.Filter{All: true}
 	got, err = s.Visible(ctx, application.AccountFilter{}, "finance.account.read")
-	if err != nil || len(got) != 2 || g.single != 0 {
-		t.Errorf("unit rows=%d single=%d err=%v", len(got), g.single, err)
+	if err != nil || len(got) != 2 || g.labels != 0 {
+		t.Errorf("unit rows=%d labels=%d err=%v", len(got), g.labels, err)
 	}
-	page, next, err := s.Page(ctx, application.AccountFilter{}, 1, "")
-	if err != nil || len(page) != 1 || next == "" || g.single != 1 {
-		t.Fatalf("page rows=%d single=%d err=%v", len(page), g.single, err)
+	page, next, err := s.Page(ctx, application.AccountFilter{}, 2, "")
+	if err != nil || len(page) != 2 || next != "" || g.labels != 1 {
+		t.Fatalf("page rows=%d labels=%d err=%v", len(page), g.labels, err)
 	}
 }
 

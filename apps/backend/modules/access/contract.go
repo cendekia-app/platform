@@ -60,6 +60,9 @@ var (
 type Service interface {
 	// CurrentStaff is the caller's staff record in the scoped unit.
 	CurrentStaff(ctx context.Context) (value.ID, error)
+	// CurrentRoles lists the roles the caller holds in the scoped unit, read from the database every time, so a role
+	// taken away stops counting at once. Ask this instead of looking for the caller among MembersWithRole.
+	CurrentRoles(ctx context.Context) ([]string, error)
 	// MembersWithRole lists the active staff holding role in the scoped unit.
 	MembersWithRole(ctx context.Context, role string) ([]value.ID, error)
 	// HoldersOf lists only the staff who can act on target under permission in

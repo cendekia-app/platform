@@ -5,7 +5,6 @@ package live
 import (
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -17,8 +16,9 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/tests/testpg"
 )
 
-// A single school with 40 registers, class collections and a cash close (0030).
-// Run with -parallel=20. Each teacher handles just their own class.
+// TestLiveSchoolDay plays the morning of a school of 1,000 pupils: 40 classes take attendance and collect savings while
+// a teller takes fees and the office reads lists and reports. It then closes the day, compares the books with the cash and
+// opens the figures of a foundation of 20 such schools. It fails over a budget of spec 0030. Run with -parallel=20.
 func TestLiveSchoolDay(t *testing.T) {
 	if os.Getenv(modeEnv) == "" {
 		t.Skip("set CDK_LIVE=test")
@@ -32,12 +32,14 @@ func TestLiveSchoolDay(t *testing.T) {
 	}
 	clock := &yearClock{}
 	clock.move(day)
+	counted := countStatements(t)
 	idp := newIdentity(t)
 	api := serveAPI(t, d, idp, fx.Replace(fx.Annotate(clock, fx.As(new(value.Clock)))))
 	out := school{accounts: make(map[string]value.ID)}
 	p := packSchool{calendar: term, foundation: "Yayasan Contoh", institution: "Perguruan Contoh", name: "SD Contoh", level: "sd",
-		flags: []string{"attendance.daily_register", "finance.cash_custody", "finance.day_close"},
-		staff: []packStaff{{"office", "Rani Operator", "operator", "operator"}, {"treasurer", "Dewi Bendahara", "treasurer", "treasurer"}}}
+		flags: []string{"attendance.daily_register", "finance.cash_custody", "finance.day_close", "finance.fees", "org.fee_authority_approval"},
+		staff: []packStaff{{"office", "Rani Operator", "operator", "operator"}, {"office_2", "Rudi Operator", "operator", "operator"}, {"treasurer", "Dewi Bendahara", "treasurer", "treasurer"},
+			{"teller", "Tono Teller", "administration", "teller"}, {"principal", "Sri Kepala", "principal", "principal"}}}
 	for i := range 58 {
 		role := "teacher"
 		if i < 40 {
@@ -47,12 +49,40 @@ func TestLiveSchoolDay(t *testing.T) {
 	}
 	s := seedPack(t, d, api, idp, &out, p)
 	classes := seedSchoolDay(t, d, s, out, day)
-	t.Run("attendance", func(t *testing.T) {
-		registers(t, d, s, out, day, classes)
+	openSavings(t, d, s, out.accounts["treasurer"])
+	bills := billFirstPupils(t, d, s, out, day)
+	t.Logf("machine: %s", machine())
+	var slips [40]map[string]any
+	t.Run("morning", func(t *testing.T) {
+		t.Run("attendance", func(t *testing.T) {
+			t.Parallel()
+			registers(t, d, s, out, day, classes)
+		})
+		t.Run("collections", func(t *testing.T) {
+			t.Parallel()
+			slips = collections(t, s, out, classes)
+		})
+		t.Run("fees", func(t *testing.T) {
+			t.Parallel()
+			feeDesk(t, s, out, day, bills)
+		})
+		t.Run("office", func(t *testing.T) {
+			t.Parallel()
+			officeMorning(t, s, out, day, classes)
+		})
 	})
-	t.Run("collections", func(t *testing.T) {
+	if slips[len(slips)-1] == nil {
+		return // a desk did not finish, so there is nothing to count
+	}
+	t.Run("close", func(t *testing.T) {
 		s.t = t
-		collections(t, d, s, out, day, classes)
+		closeCollections(t, d, s, out, day, slips, monthlyFee*len(bills))
+		booksAgree(t, d, s, out, day, monthlyFee*len(bills))
+	})
+	t.Run("lists", func(t *testing.T) { longLists(t, s, out, counted) })
+	t.Run("foundation", func(t *testing.T) {
+		s.t = t
+		foundationMorning(t, d, s, out, day)
 	})
 }
 
@@ -109,9 +139,9 @@ func registers(t *testing.T, d *testpg.Database, s packed, out school, day value
 		posts = append(posts, e.submit)
 		retries = append(retries, e.retry)
 	}
-	latencies(t, "preview", reads)
-	latencies(t, "submit", posts)
-	latencies(t, "replay", retries)
+	latencies(t, "preview", reads, ordinaryRead)
+	latencies(t, "submit", posts, noBudget)
+	latencies(t, "replay", retries, noBudget)
 	var revisions, pupils int
 	if err := d.Owner.QueryRow(t.Context(), `SELECT count(*),coalesce(sum(jsonb_array_length(marks)),0)
  FROM attendance.register_revision WHERE unit_id=$1 AND school_day=$2`, s.unit, day).Scan(&revisions, &pupils); err != nil {
@@ -120,13 +150,6 @@ func registers(t *testing.T, d *testpg.Database, s packed, out school, day value
 	if revisions != 40 || pupils != 1000 {
 		t.Fatalf("recorded %d revisions and %d marks", revisions, pupils)
 	}
-}
-
-func latencies(t *testing.T, op string, samples []time.Duration) {
-	t.Helper()
-	slices.Sort(samples)
-	at := func(p int) time.Duration { return samples[(len(samples)*p+99)/100-1] }
-	t.Logf("%s n=%d p50=%s p95=%s p99=%s", op, len(samples), at(50), at(95), at(99))
 }
 
 func seedSchoolDay(t *testing.T, d *testpg.Database, s packed, out school, day value.Date) [40]value.ID {

@@ -131,14 +131,12 @@ func accountStudent(ctx context.Context, tx pgx.Tx, account value.ID) (value.ID,
 	return student, nil
 }
 
-// Members lists the accounts of the selected class or desk account that
-// are placed there on day, ordered by student name then account ID. A write
+// Members lists the accounts of the placed students, ordered by student name then account ID. A write
 // takes FOR SHARE on every account row in ascending ID so a concurrent close
 // waits for the deposit (FR-003); a read pages by offset.
-func (d ClassDirectory) Members(ctx context.Context, tx pgx.Tx, day value.Date, q domain.Selection, write bool) ([]domain.Candidate, string, error) {
-	students, class, err := d.placed(ctx, tx, day, q)
-	if err != nil || len(students) == 0 {
-		return nil, "", err
+func (d ClassDirectory) Members(ctx context.Context, tx pgx.Tx, placed domain.Placed, q domain.Selection, write bool) ([]domain.Candidate, string, error) {
+	if len(placed.Students) == 0 {
+		return nil, "", nil
 	}
 	// A write also sees closed accounts so ValidateLines can refuse them; a read lists only open ones.
 	lock := ""
@@ -149,12 +147,12 @@ func (d ClassDirectory) Members(ctx context.Context, tx pgx.Tx, day value.Date, 
  (SELECT coalesce(sum(dl.amount),0)::bigint FROM deposit_line dl WHERE dl.account_id=a.id AND dl.status='pending')
  FROM savings_account a JOIN ledger_account l ON (l.unit_id,l.id)=(a.unit_id,a.ledger_account_id)
  WHERE a.student_id = ANY($1) AND ($2::uuid IS NULL OR a.id=$2) AND (a.status IN ('active','frozen') OR ($3 AND a.status='closed'))
- ORDER BY a.id`+lock, students, optionalID(q.Account), write)
+ ORDER BY a.id`+lock, placed.Students, optionalID(q.Account), write)
 	if err != nil {
 		return nil, "", fmt.Errorf("list class accounts: %w", err)
 	}
 	members, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Candidate, error) {
-		m := domain.Candidate{Class: class}
+		m := domain.Candidate{Class: placed.Class}
 		if err := r.Scan(&m.Account, &m.Student, &m.Status, &m.Balance, &m.Pending); err != nil {
 			return m, fmt.Errorf("scan class member: %w", err)
 		}
@@ -167,8 +165,8 @@ func (d ClassDirectory) Members(ctx context.Context, tx pgx.Tx, day value.Date, 
 	if err != nil {
 		return nil, "", fmt.Errorf("scan class accounts: %w", err)
 	}
-	if err := d.name(ctx, members); err != nil {
-		return nil, "", err
+	for i := range members {
+		members[i].Name = placed.Names[members[i].Student]
 	}
 	if write {
 		return members, "", nil
@@ -176,45 +174,39 @@ func (d ClassDirectory) Members(ctx context.Context, tx pgx.Tx, day value.Date, 
 	return page(members, q)
 }
 
-// placed returns the students whose placement matches the selection and the
-// class they share.
-func (d ClassDirectory) placed(ctx context.Context, tx pgx.Tx, day value.Date, q domain.Selection) ([]value.ID, value.ID, error) {
+// Placed returns the students whose placement on day matches the selection, the class they share and their names.
+// It asks other modules, so a deposit calls it before it takes the school's locks.
+func (d ClassDirectory) Placed(ctx context.Context, tx pgx.Tx, day value.Date, q domain.Selection) (domain.Placed, error) {
+	placed := domain.Placed{Class: q.Class}
+	var err error
 	if q.Account != (value.ID{}) {
-		student, err := accountStudent(ctx, tx, q.Account)
-		if err != nil {
-			return nil, value.ID{}, err
+		var student value.ID
+		if student, err = accountStudent(ctx, tx, q.Account); err != nil {
+			return domain.Placed{}, err
 		}
-		class, err := d.Roster.ClassGroupOf(ctx, student, day)
-		if errors.Is(err, roster.ErrNotFound) || errors.Is(err, roster.ErrNoCurrentSemester) {
-			return nil, value.ID{}, nil
-		}
-		if err != nil {
-			return nil, value.ID{}, fmt.Errorf("find placement: %w", err)
-		}
-		return []value.ID{student}, class, nil
+		placed.Students = []value.ID{student}
+		placed.Class, err = d.Roster.ClassGroupOf(ctx, student, day)
+	} else {
+		placed.Students, err = d.Roster.StudentsIn(ctx, q.Class, day)
 	}
-	students, err := d.Roster.StudentsIn(ctx, q.Class, day)
 	if errors.Is(err, roster.ErrNotFound) || errors.Is(err, roster.ErrNoCurrentSemester) {
-		return nil, value.ID{}, nil
+		return domain.Placed{}, nil
 	}
 	if err != nil {
-		return nil, value.ID{}, fmt.Errorf("list class students: %w", err)
+		return domain.Placed{}, fmt.Errorf("find placed students: %w", err)
 	}
-	return students, q.Class, nil
+	placed.Names, err = d.names(ctx, placed.Students)
+	return placed, err
 }
 
-// name fills in student names and drops accounts of students outside the unit.
-func (d ClassDirectory) name(ctx context.Context, members []domain.Candidate) error {
+// names finds the students' names and leaves out students outside the unit.
+func (d ClassDirectory) names(ctx context.Context, ids []value.ID) (map[value.ID]string, error) {
 	scope, _ := tenancy.From(ctx)
-	names := make(map[value.ID]string, len(members))
-	for chunk := range slices.Chunk(members, 500) {
-		ids := make([]value.ID, len(chunk))
-		for i, m := range chunk {
-			ids[i] = m.Student
-		}
-		students, err := d.People.StudentsByIDs(ctx, ids)
+	names := make(map[value.ID]string, len(ids))
+	for chunk := range slices.Chunk(ids, 500) {
+		students, err := d.People.StudentsByIDs(ctx, chunk)
 		if err != nil {
-			return fmt.Errorf("find student names: %w", err)
+			return nil, fmt.Errorf("find student names: %w", err)
 		}
 		for _, s := range students {
 			if s.UnitID == scope.Unit {
@@ -222,10 +214,7 @@ func (d ClassDirectory) name(ctx context.Context, members []domain.Candidate) er
 			}
 		}
 	}
-	for i := range members {
-		members[i].Name = names[members[i].Student]
-	}
-	return nil
+	return names, nil
 }
 
 func page(members []domain.Candidate, q domain.Selection) ([]domain.Candidate, string, error) {

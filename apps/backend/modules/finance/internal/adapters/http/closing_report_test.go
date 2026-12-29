@@ -44,6 +44,12 @@ func (f *reportFixture) LetterheadOn(context.Context, value.ID, value.Date) (org
 	return org.Letterhead{Unit: org.UnitInfo{Name: "Sekolah Contoh"}, AddressLines: []string{"Jalan Contoh"}}, nil
 }
 func (f *reportFixture) CurrentStaff(context.Context) (value.ID, error) { return f.staff, nil }
+func (f *reportFixture) CurrentRoles(context.Context) ([]string, error) {
+	if f.treasurer {
+		return []string{"treasurer"}, nil
+	}
+	return []string{"principal"}, nil
+}
 func (f *reportFixture) MembersWithRole(_ context.Context, role string) ([]value.ID, error) {
 	if role == "principal" && !f.treasurer || role == "treasurer" && f.treasurer {
 		return []value.ID{f.staff}, nil

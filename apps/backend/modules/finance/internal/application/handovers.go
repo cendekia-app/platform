@@ -65,18 +65,18 @@ func CashCaller(ctx context.Context, roles AccountRoles, write bool) (domain.Cas
 }
 
 func cashRoles(ctx context.Context, roles AccountRoles, staff value.ID) (domain.CashActor, error) {
-	a := domain.CashActor{Staff: staff}
-	for role, flag := range map[string]*bool{"homeroom_teacher": &a.Collector, "teller": &a.Collector, "treasurer": &a.Treasurer, "principal": &a.Principal, "foundation_board": &a.Board} {
-		ids, err := roles.MembersWithRole(ctx, role)
-		if err != nil {
-			return a, err
-		}
-		if role == "teller" {
-			a.Teller = slices.Contains(ids, staff)
-		}
-		*flag = *flag || slices.Contains(ids, staff)
+	held, err := roles.CurrentRoles(ctx)
+	if errors.Is(err, access.ErrForbidden) {
+		return domain.CashActor{}, domain.ErrForbidden
 	}
-	return a, nil
+	if err != nil {
+		return domain.CashActor{}, err
+	}
+	has := func(role string) bool { return slices.Contains(held, role) }
+	return domain.CashActor{
+		Staff: staff, Teller: has("teller"), Collector: has("teller") || has("homeroom_teacher"),
+		Treasurer: has("treasurer"), Principal: has("principal"), Board: has("foundation_board"),
+	}, nil
 }
 
 func (s Handovers) Change(ctx context.Context, c domain.HandoverCommand) (domain.Handover, domain.CashActor, bool, error) {

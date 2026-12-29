@@ -28,6 +28,8 @@ type ReportStore interface {
 	LatestReconciliation(context.Context) (domain.Reconciliation, error)
 	DormantAccounts(context.Context, value.Date, int32) ([]DormantRow, error)
 	ReportAccounts(context.Context, ReportPeriod, value.ID, []value.ID) ([]ReportAccount, error)
+	// ReportTotals adds up what ReportAccounts lists for the whole unit, and counts its accounts.
+	ReportTotals(context.Context, ReportPeriod) (ReportAmounts, int32, error)
 }
 
 type Reports struct {

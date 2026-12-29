@@ -15,7 +15,11 @@ func (s PendingStore) Suggestions(ctx context.Context, q domain.Selection) (doma
 	var form domain.Form
 	err := s.scoped(ctx, q, false, func(x session) error {
 		q.Class = x.class
-		members, next, err := s.Directory.Members(ctx, x.tx, x.on, q, false)
+		placed, err := s.Directory.Placed(ctx, x.tx, x.on, q)
+		if err != nil {
+			return err
+		}
+		members, next, err := s.Directory.Members(ctx, x.tx, placed, q, false)
 		if err != nil {
 			return err
 		}

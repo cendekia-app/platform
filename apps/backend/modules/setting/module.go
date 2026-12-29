@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -394,6 +395,23 @@ func (s *service) Policy(ctx context.Context, key string, on value.Date, out any
 	}
 	if err := decodeInto(v, out); err != nil {
 		return fmt.Errorf("policy %q: %w", key, err)
+	}
+	return nil
+}
+
+// Policies fills out with the values in force on day on for the ctx unit, in one query.
+func (s *service) Policies(ctx context.Context, on value.Date, out map[string]any) error {
+	held, err := s.policies.Values(ctx, slices.Sorted(maps.Keys(out)), on)
+	if errors.Is(err, domain.ErrUnknownPolicy) {
+		return fmt.Errorf("%w: %w", ErrUnknownKey, err)
+	}
+	if err != nil {
+		return err
+	}
+	for key, v := range held {
+		if err := decodeInto(v, out[key]); err != nil {
+			return fmt.Errorf("policy %q: %w", key, err)
+		}
 	}
 	return nil
 }

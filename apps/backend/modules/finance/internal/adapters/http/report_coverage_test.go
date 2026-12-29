@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
@@ -23,12 +24,12 @@ func (c coverageStore) ReportClose(ctx context.Context, _ value.Date, _ value.ID
 	}
 	return application.ReportClose{Date: d, Expected: 200, Counted: 190}, nil
 }
-func (c coverageStore) ReportAccounts(ctx context.Context, p application.ReportPeriod, _ value.ID, _ []value.ID) ([]application.ReportAccount, error) {
+func (c coverageStore) ReportTotals(ctx context.Context, p application.ReportPeriod) (application.ReportAmounts, int32, error) {
 	s, _ := tenancy.From(ctx)
 	if c.locks[s.Unit] != p.To {
-		return nil, application.ErrReportPeriod
+		return application.ReportAmounts{}, 0, application.ErrReportPeriod
 	}
-	return []application.ReportAccount{{Totals: application.ReportAmounts{Closing: 100}}}, nil
+	return application.ReportAmounts{Closing: 100}, 1, nil
 }
 func TestReportFoundationCoverage(t *testing.T) {
 	today := value.Today(value.SystemClock{})
@@ -51,6 +52,28 @@ func TestReportFoundationCoverage(t *testing.T) {
 		if err != nil || len(body) < 100 {
 			t.Fatalf("render %s: %v", format, err)
 		}
+	}
+}
+
+// One school that cannot be read refuses the whole report instead of leaving that school out.
+func TestReportFoundationUnitFails(t *testing.T) {
+	today := value.Today(value.SystemClock{})
+	scope := tenancy.Scope{Foundation: value.NewID()}
+	store := coverageStore{locks: map[value.ID]value.Date{}}
+	units := make([]org.UnitInfo, 0, 5)
+	for i := range 5 {
+		id := value.NewID()
+		scope.Units = append(scope.Units, id)
+		units = append(units, org.UnitInfo{ID: id, FoundationID: scope.Foundation})
+		store.locks[id] = today
+		if i == 3 {
+			store.locks[id] = today.AddDays(1)
+		}
+	}
+	h := Savings{Reports: application.Reports{Store: store}}
+	out, err := h.coverage(t.Context(), scope, application.ReportPeriod{From: today, To: today}, today, units)
+	if !errors.Is(err, application.ErrReportPeriod) || out.Totals != nil {
+		t.Fatalf("report %+v: %v", out.Totals, err)
 	}
 }
 func TestReportCursorAndParameters(t *testing.T) {
