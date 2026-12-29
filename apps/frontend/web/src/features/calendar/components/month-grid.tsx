@@ -165,7 +165,9 @@ function Day({
   );
 }
 
-/** The day of the Hijri month, small beside the day people plan by. */
+/** The day of the Hijri month, small beside the day people plan by. The name of the button says it in full. */
 const HijriDay = ({ day }: { day: number }) => (
-  <span className="text-xs leading-none text-muted-foreground tabular">{day}</span>
+  <span aria-hidden className="text-xs leading-none text-muted-foreground tabular">
+    {day}
+  </span>
 );

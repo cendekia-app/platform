@@ -14,24 +14,16 @@ import { ArrowDownTrayIcon, ChevronDownIcon } from "@heroicons/react/20/solid";
 import { useRef } from "react";
 import { toast } from "sonner";
 
-import { downloadDoc, downloadPdf, scrapeTable } from "~/lib/document-export";
+import { downloadPdf, scrapeTable } from "~/lib/document-export";
 import { downloadTable, type ExportTable } from "~/lib/spreadsheet";
 
-export type ExportKind = "data" | "document";
-type Format = { key: "csv" | "xlsx" | "pdf" | "doc"; label: string; ext: string };
+type Format = { key: "csv" | "xlsx" | "pdf"; label: string; ext: string };
 
-/** Data exports support CSV, Excel, and PDF. Document exports support Word and PDF. */
-const FORMATS: Record<ExportKind, readonly Format[]> = {
-  data: [
-    { key: "csv", label: "CSV", ext: ".csv" },
-    { key: "xlsx", label: "Excel", ext: ".xlsx" },
-    { key: "pdf", label: "PDF", ext: ".pdf" },
-  ],
-  document: [
-    { key: "doc", label: "Word", ext: ".doc" },
-    { key: "pdf", label: "PDF", ext: ".pdf" },
-  ],
-};
+const FORMATS: readonly Format[] = [
+  { key: "csv", label: "CSV", ext: ".csv" },
+  { key: "xlsx", label: "Excel", ext: ".xlsx" },
+  { key: "pdf", label: "PDF", ext: ".pdf" },
+];
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -77,8 +69,8 @@ function download(f: Format, t: ExportTable, subject: string, name: string) {
       description: `${name}${f.ext}`,
     });
   if (f.key === "pdf" && getLocale() === "ar") return printTable(cap(subject), t);
-  if (f.key === "pdf" || f.key === "doc") {
-    (f.key === "pdf" ? downloadPdf : downloadDoc)(cap(subject), t, name);
+  if (f.key === "pdf") {
+    downloadPdf(cap(subject), t, name);
     saved();
     return;
   }
@@ -98,7 +90,6 @@ function download(f: Format, t: ExportTable, subject: string, name: string) {
  */
 export function ExportMenu({
   subject,
-  kind = "data",
   label = m.kit_export(),
   filtered,
   compact = false,
@@ -106,7 +97,6 @@ export function ExportMenu({
 }: {
   /** What is exported, for the file name and the toast ("rekap presensi"). */
   subject: string;
-  kind?: ExportKind;
   label?: string;
   /** Offer "Tampilan ini" next to "Semua data" when the page has filters. */
   filtered?: boolean;
@@ -128,7 +118,7 @@ export function ExportMenu({
     );
   };
   const items = (shown: boolean, scope?: string) =>
-    FORMATS[kind].map((f) => (
+    FORMATS.map((f) => (
       <MenuItem
         key={`${shown}${f.key}`}
         aria-label={scope ? m.kit_export_scoped_format({ format: f.label, scope }) : undefined}
@@ -156,7 +146,7 @@ export function ExportMenu({
         align="end"
         className="w-56 max-w-(--radix-dropdown-menu-content-available-width) min-w-0"
       >
-        {kind === "data" && filtered ? (
+        {filtered ? (
           <>
             <MenuLabel>{m.kit_export_view()}</MenuLabel>
             {items(true, m.kit_export_view())}
@@ -166,9 +156,7 @@ export function ExportMenu({
           </>
         ) : (
           <>
-            <MenuLabel>
-              {kind === "data" ? m.kit_export_data_formats() : m.kit_export_document_formats()}
-            </MenuLabel>
+            <MenuLabel>{m.kit_export_data_formats()}</MenuLabel>
             {items(false)}
           </>
         )}

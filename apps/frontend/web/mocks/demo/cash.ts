@@ -60,6 +60,28 @@ function canCount(request: Request, body: CreateDayCloseRequest, close?: DayClos
   return close.id === id && close.status !== "locked" && matches(request, close);
 }
 
+function countedClose(
+  { denominations }: CreateDayCloseRequest,
+  countedAmount: number,
+  safe: number,
+  createdBy: string,
+  close?: DayClose,
+): DayClose {
+  return {
+    id: close?.id ?? crypto.randomUUID(),
+    createdBy,
+    createdAt: new Date().toISOString(),
+    status: "counted",
+    businessDate: today(),
+    version: (close?.version ?? 0) + 1,
+    countAttempts: (close?.countAttempts ?? 0) + 1,
+    denominations,
+    countedAmount,
+    expectedAmount: safe,
+    differenceAmount: countedAmount - safe,
+  };
+}
+
 function closingHandlers(store: DemoStore, settings: Repositories["settings"]) {
   const count = async (request: Request, id?: string) => {
     const body = (await request.json()) as CreateDayCloseRequest;
@@ -74,19 +96,7 @@ function closingHandlers(store: DemoStore, settings: Repositories["settings"]) {
     if (!canCount(request, body, close, id)) return refusal();
     const countedAmount = countTotal(body);
     if (countedAmount === null) return refusal();
-    const row: DayClose = {
-      id: close?.id ?? crypto.randomUUID(),
-      createdBy: staff.id,
-      createdAt: new Date().toISOString(),
-      status: "counted",
-      businessDate: today(),
-      version: (close?.version ?? 0) + 1,
-      countAttempts: (close?.countAttempts ?? 0) + 1,
-      denominations: body.denominations,
-      countedAmount,
-      expectedAmount: safe,
-      differenceAmount: countedAmount - safe,
-    };
+    const row = countedClose(body, countedAmount, safe, staff.id, close);
     store.write({
       ...data,
       closes: [...(data.closes ?? []).filter((c) => c.id !== row.id), { ...row, unitId, key }],
