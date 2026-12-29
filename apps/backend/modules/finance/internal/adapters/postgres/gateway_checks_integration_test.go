@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -103,6 +105,56 @@ func TestNightlyGatewayEvidence(t *testing.T) {
 	var posted int
 	if err = f.owner.QueryRow(f.ctx, "SELECT count(*) FROM finance.gateway_settlement").Scan(&posted); err != nil || posted != 1 {
 		t.Fatal("settlement repeated", posted, err)
+	}
+}
+
+func gatewayExport(t *testing.T, ctx context.Context, f *feeFixture, yield func([]any) error) error {
+	t.Helper()
+	for _, dataset := range pgfees.FeePaymentDatasets() {
+		if dataset.Name == "pemeriksaan-pembayaran-daring" {
+			return db.InTenantTx(ctx, f.app, "export gateway checks", func(tx db.TenantTx) error {
+				return dataset.Read(ctx, tx, func([]string) error { return nil }, yield)
+			})
+		}
+	}
+	t.Fatal("missing gateway reconciliation dataset")
+	return nil
+}
+
+func TestGatewayExportMatchesReport(t *testing.T) {
+	t.Parallel()
+	f, n, _ := excessFixture(t)
+	r := providerEvidence(n)
+	f.retryReport(t, r, "missing-bank")
+	f.call(t, f.maker, "importFeeStatement", value.ID{}, 0, statementInput(n.Merchant.Bank, "trial1829", r.Batches[0].Net), nil, nil)
+	f.retryReport(t, r, "matched")
+	history := f.reconciliations(t, true)
+	if len(history) != 2 || history[0].Status != "matched" || history[1].Status != "review" {
+		t.Fatal("expected matched and earlier review", history)
+	}
+	before := f.gatewayBooks(t).Journals
+	var rows []a.GatewayReconciliation
+	err := gatewayExport(t, f.ctx, f, func(row []any) error {
+		var check a.GatewayReconciliation
+		if err := json.Unmarshal([]byte(row[3].(string)), &check); err != nil {
+			return err
+		}
+		if row[0] != check.ID.String() || row[1] != check.ThroughOn {
+			t.Error("export identifies the wrong check or school day")
+		}
+		rows = append(rows, check)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The school copy orders by ascending ID, the review list by descending ID.
+	slices.Reverse(rows)
+	if !reflect.DeepEqual(rows, history) {
+		t.Fatal("export differs from the scoped reconciliation history", rows, history)
+	}
+	if after := f.gatewayBooks(t).Journals; after != before {
+		t.Fatalf("export changed journal count from %d to %d", before, after)
 	}
 }
 
