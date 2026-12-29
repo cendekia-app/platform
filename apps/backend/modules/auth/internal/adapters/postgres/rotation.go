@@ -238,15 +238,8 @@ func (r Invitations) Resend(ctx context.Context, id value.ID, key string) (domai
 		var token string
 		next, token = domain.NewInvitation(r.Clock.Now(), s.Unit, old.StaffID, actor, old.Email, old.Roles)
 		next.AccountID, next.Purpose, next.Replaces = old.AccountID, old.Purpose, &old.ID
-		if next.Purpose == "relink" {
-			// Another move may have been accepted since: tell the address in use now.
-			user, err := Accounts{Pool: r.Pool}.Identity(ctx, *next.AccountID)
-			if err != nil {
-				return err
-			}
-			if next.PreviousEmail, err = r.Identity.PrimaryVerifiedEmail(ctx, user); err != nil {
-				return application.ErrIdentityUnavailable
-			}
+		if next.PreviousEmail, err = r.leaves(ctx, next); err != nil {
+			return err
 		}
 		replay, err = r.issue(ctx, tx, key, &next, token)
 		return err
@@ -261,6 +254,23 @@ func (r Invitations) Resend(ctx context.Context, id value.ID, key string) (domai
 		err = r.retry(ctx, id)
 	}
 	return next, replay, err
+}
+
+// leaves returns the address a relink takes the account away from, as it is now: another move may have been accepted
+// since the first link. It is empty for a new account.
+func (r Invitations) leaves(ctx context.Context, i domain.Invitation) (string, error) {
+	if i.Purpose != "relink" {
+		return "", nil
+	}
+	user, err := Accounts{Pool: r.Pool}.Identity(ctx, *i.AccountID)
+	if err != nil {
+		return "", err
+	}
+	email, err := r.Identity.PrimaryVerifiedEmail(ctx, user)
+	if err != nil {
+		return "", application.ErrIdentityUnavailable
+	}
+	return email, nil
 }
 
 func (r Invitations) allowResend(ctx context.Context, actor value.ID, old domain.Invitation) error {
