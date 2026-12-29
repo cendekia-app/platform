@@ -113,7 +113,7 @@ Cross-cutting
 - BR-008: A unit has at most one day close per business date, and business dates with postings are locked in date order.
 - BR-009: Counts, corrections, transfers, settlements, cash differences and day close snapshots are append-only; only the state of a handover, a day close and the unit's lock pointer change, each through its own operation.
 - BR-010: A homeroom teacher or teller sees only their own custody account and its handovers.
-- BR-011: The expected amount of a day close equals the safe's ledger balance at the end of the business date: opening amount (the safe's balance at the end of the previous locked date, or zero) plus handovers received, shortage settlements and transfers from banks, minus transfers to banks and every outflow from the safe recorded by spec 0013 (withdrawals and purpose payments) and, from v0.5.0, spec 0029 (payouts).
+- BR-011: The expected amount of a day close equals the safe's ledger balance at the end of the business date: opening amount (the safe's balance at the end of the previous locked date, or zero) plus handovers received, shortage settlements, transfers from banks and approved corrections that raise a credited deposit (0001), minus transfers to banks, approved corrections that lower one and every outflow from the safe recorded by spec 0013 (withdrawals and purpose payments) and, from v0.5.0, spec 0029 (payouts).
 - BR-012: Every journal of this spec balances (sum of postings is zero) and is posted through `engines/ledger` (was 0001/R12).
 
 ## Quality Requirements
