@@ -25,9 +25,18 @@ const postedFees = `WITH movements AS (
  FROM movements m JOIN fee_invoice i ON i.id=m.invoice
 ) `
 
+// recordedThrough is today, or the last day the books already hold: once a day is closed, new bills
+// and payments carry the next school day's date, and a report that stopped at today would hide them.
+func (f *feeTx) recordedThrough(ctx context.Context) (value.Date, error) {
+	last := f.today
+	err := f.tx.QueryRow(ctx, `SELECT greatest($1::date,max(posted_on)) FROM ledger_journal WHERE unit_id=tenancy.current_unit() AND posted_on>$1`, f.today).Scan(&last)
+	return last, feeStorageError("last recorded day", err)
+}
+
+// aging counts what is recorded through on. A bill is never late before its day has come.
 func (f *feeTx) aging(ctx context.Context, on value.Date, year value.ID) (a.FeeAging, error) {
 	out := a.NewFeeAging(on, optionalFeeID(year))
-	rows, e := f.tx.Query(ctx, postedFees+`SELECT $1::date-due_on,kind='opening_arrear',sum(delta)::bigint FROM history WHERE posted_on<=$1 AND ($2::uuid IS NULL OR school_year_id=$2) GROUP BY invoice,due_on,kind HAVING sum(delta)>0`, on, out.SchoolYearID)
+	rows, e := f.tx.Query(ctx, postedFees+`SELECT least($1,$3::date)-due_on,kind='opening_arrear',sum(delta)::bigint FROM history WHERE posted_on<=$1 AND ($2::uuid IS NULL OR school_year_id=$2) GROUP BY invoice,due_on,kind HAVING sum(delta)>0`, on, out.SchoolYearID, f.today)
 	if e != nil {
 		return out, feeStorageError("aging", e)
 	}
@@ -72,8 +81,12 @@ func (f *feeTx) lastReconciled(ctx context.Context, out *a.FeeAging, on value.Da
 	return nil
 }
 func (f *feeTx) reports(ctx context.Context) (any, error) {
+	last, err := f.recordedThrough(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if q, ok := f.c.Input.(a.FeeAgingQuery); ok {
-		day := f.today
+		day := last
 		if q.AsOf != "" {
 			v, e := value.ParseDate(q.AsOf)
 			if e != nil || v.After(day) {
@@ -88,12 +101,12 @@ func (f *feeTx) reports(ctx context.Context) (any, error) {
 	}
 	q := f.c.Input.(a.FeeMonthlySummaryQuery)
 	start, e := value.ParseDate(q.Month + "-01")
-	if e != nil || start.After(f.today) {
+	if e != nil || start.After(last) {
 		return nil, a.FeeInvalid
 	}
 	end := value.DateFromUTC(start.MidnightUTC().AddDate(0, 1, -1))
-	if end.After(f.today) {
-		end = f.today
+	if end.After(last) {
+		end = last
 	}
 	// The monthly control includes the whole unit's ledger balance even for a single school year.
 	if err := f.checkReport(ctx, value.ID{}, &start, end); err != nil {
@@ -193,6 +206,9 @@ func (f *feeTx) controlTotal(ctx context.Context, out *a.FeeMonthlySummary, star
 }
 func (f *feeTx) unclosed(ctx context.Context, out *a.FeeMonthlySummary, start, end value.Date) error {
 	var e error
+	if end.After(f.today) {
+		end = f.today // a day that has not come is not left open
+	}
 	for day := start; !day.After(end); day = day.AddDays(1) {
 		if f.Week == nil {
 			return a.FeeDependency

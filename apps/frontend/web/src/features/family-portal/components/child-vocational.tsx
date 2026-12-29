@@ -9,7 +9,7 @@ import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
 import { BriefcaseIcon, NotePencilIcon } from "@phosphor-icons/react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
 
@@ -33,7 +33,6 @@ import { ReaderRow } from "./reader-row";
 
 /** The pupil's internship, competency tests and the vacancies of partners (0066 FR-014). */
 export function ChildVocational({ child }: { child: string }) {
-  const client = useQueryClient();
   const query = useQuery(childVocationalQuery(child));
   const [writing, write] = useState<ChildInternship>();
   return (
@@ -46,7 +45,6 @@ export function ChildVocational({ child }: { child: string }) {
           child={child}
           internship={writing}
           onSaved={() => {
-            void client.invalidateQueries({ queryKey: childVocationalQuery(child).queryKey });
             toast.success(m.pkl_journal_saved());
             write(undefined);
           }}

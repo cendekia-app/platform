@@ -513,7 +513,10 @@ function Register({ unit, can, data }: { data: GoodsRegister } & Props) {
           can={can}
           data={data}
           close={() => show(undefined)}
-          open={open}
+          open={(which) => {
+            show(current); // the form acts on the row its person read
+            open(which);
+          }}
         />
       )}
       {action === "import" && <RoomImport {...props} />}

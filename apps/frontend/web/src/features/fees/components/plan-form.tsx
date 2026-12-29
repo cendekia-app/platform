@@ -66,6 +66,7 @@ export function PlanForm({
     {
       key: "what",
       label: m.fee_step_what(),
+      loading: lists.isPending,
       missing: () => (year ? undefined : m.search_select_prompt()),
       fields: (errors, changed) => (
         <WhatFields

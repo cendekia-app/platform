@@ -237,7 +237,8 @@ All GET requests have no body. Path IDs are FeeID. Both receipt reads accept `ap
 
 Every list uses the limit and cursor fields in its query component. Date filters and sorting use scoped
 school days. Cursor tokens are opaque and bound to unit, caller, normalized filters and a fixed last key. They expire
-after 15 minutes. Staff invoice/aging `asOf` defaults to today and cannot be in the future.
+after 15 minutes. Staff invoice `asOf` defaults to today and cannot be in the future. Aging `asOf` defaults to the last
+recorded day (see Reads and reconciliation) and cannot be after it.
 
 | Operation group   | Extra query                                                                                                                                                | Sort keys                           |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
@@ -2077,7 +2078,10 @@ invoice but cannot create a refund or a credit held on behalf of the payer.
 Explicit staff `asOf` and all aging exports use posted dates up to and including that day. An invoice that has not
 posted by `asOf` is omitted. The live staff and guardian invoice views use all committed movements and show
 the difference between received, issued and posting dates where relevant. Their `asOf` is today and their overdue
-calculation uses today's date. `getFeeAging` defaults to the posted history as of today. Its fixed bucket order is
+calculation uses today's date. The last recorded day is today, or the latest posting day when that is later: once a day
+is closed, new bills and payments carry the next school day. `getFeeAging` defaults to the posted history as of the last
+recorded day and names it. Days late never count past today, so a bill is not late before its day. The uncounted-cash
+refusal covers every posting day a report reads, including a later one. Its fixed bucket order is
 current, 1–30, 31–60, 61–90, over 90 days. Due day itself is current. Credit, refund and reversal histories are evaluated
 as of the report date, not using today's balance. `getFeeAging` always returns combined `buckets`/`total` plus
 separate `currentBills` and `openingArrears` summaries so prior-book arrears never obscure current-year collection
@@ -2095,7 +2099,7 @@ and bucket label. Fail closed if permissions change before the job reads. The ex
 
 `getFeeMonthlySummary` (`GET /fee-monthly-summary?month=YYYY-MM&schoolYearId=...`) and its registered 0008 export
 source `finance.fee_monthly_summary` evaluate posted history from the start of `month` through `throughOn` (the
-lesser of month-end and today in Asia/Jakarta) and compute the exact receivable roll-forward:
+lesser of month-end and the last recorded day) and compute the exact receivable roll-forward:
 `closingReceivable = openingReceivable + newBillsNet + openingArrearsAdded + reversalsAndRefunds - collectionsTotal - creditsTotal`.
 It compares `closingReceivable` directly against the 0011 `student_fee_receivable` ledger sum as of `throughOn`
 (`reconciliationDifference = closingReceivable - ledgerReceivable`), reports `byChannel` (`cash`, `bank_transfer`,
@@ -2431,3 +2435,7 @@ new approvals without erasing posted or pending verified refund evidence.
   review found handovers nobody could finish and held money no bill could take). Awaiting Fariz's review.
 - 2026-12-26: Apply BR-009 across the fee desk. Tellers' receipts could be summed before a count. Protect affected
   records and keep a reviewer who learned the amount out of a recount. Awaiting Fariz's review.
+- 2026-12-29: The arrears report, the monthly summary and their exports read through the last recorded day instead of
+  stopping at today (reason: after the day's cash is closed, new bills and payments carry the next school day, so the
+  treasurer saw Rp 0 owed until that day came). Uncounted cash is still refused for that later day. No request or
+  response field changes. Awaiting Fariz's review.

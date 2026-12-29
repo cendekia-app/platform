@@ -27,7 +27,9 @@ In a spec, `asRole(browser, "treasurer", { width: 360 })` from `./stack` returns
 `?unit=` to deep links, as the app's own links do.
 
 `guardian`, `second_guardian`, `student` and `second_student` have a verified address (`<role>@example.test`) and no account until a school invites
-them. `GET /_live/invitation?email=` on any origin returns the newest invitation link sent to that address.
+them. `GET /_live/invitation?email=` on any origin returns the newest invitation link sent to that address. `asRole` gives
+every family, student, applicant and visitor page an internet address of its own, since the limit on opening invitations counts
+per address.
 
 Not included: notification delivery and file storage.
 

@@ -87,7 +87,8 @@ export async function fillRegister(browser: Browser, unit: string) {
 export async function recordConsent(page: Page, child: string, purpose: string) {
   await page.getByRole("tab", { name: "Persetujuan" }).click();
   await page.getByRole("searchbox", { name: "Murid" }).fill(child);
-  await page.getByRole("button", { name: new RegExp(child) }).click();
+  // The pupil with a student number: an admission journey registers a namesake without one.
+  await page.getByRole("button", { name: new RegExp(`${child}.*\\d`) }).click();
   // Each guardian has a row; the one the school checked comes first.
   const row = page.getByRole("main").getByRole("listitem").filter({ hasText: purpose }).first();
   await row.getByRole("button").click();

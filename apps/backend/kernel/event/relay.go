@@ -98,16 +98,21 @@ func (r *Relay) maxAttempts() int {
 // events it finished: delivered to every handler, or left with dead letters
 // for the handlers that cannot take them. A transient failure stops that
 // outbox's batch; the event stays unpublished and is retried on the next pass.
+// An outbox that cannot be drained is reported once the others have had their turn.
 func (r *Relay) RunOnce(ctx context.Context) (int, error) {
 	total := 0
+	var failures []error
 	for _, schema := range r.Schemas {
 		n, err := r.drain(ctx, schema)
 		total += n
 		if err != nil {
-			return total, err
+			failures = append(failures, err)
+		}
+		if ctx.Err() != nil {
+			break
 		}
 	}
-	return total, nil
+	return total, errors.Join(failures...)
 }
 
 func (r *Relay) drain(ctx context.Context, schema string) (int, error) {

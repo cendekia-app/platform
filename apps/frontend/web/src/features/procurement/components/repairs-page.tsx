@@ -132,10 +132,14 @@ function toolsFor(can: Grants, has: boolean, add: React.ReactNode, open: (which:
     </>
   );
 }
+const latest = (jobs: RepairJob[], shown?: RepairJob) =>
+  jobs.find(({ id }) => id === shown?.id) ?? shown;
 function Queue({ data, can, unit }: Props & { data: RepairRegister }) {
   const client = useQueryClient();
-  const [job, show] = useState<RepairJob>();
+  const [shown, show] = useState<RepairJob>();
   const [action, open] = useState<Action>();
+  // An open job follows the register; a form keeps the version its person read.
+  const job = action ? shown : latest(data.items, shown);
   const props = {
     today: data.today,
     api: schoolRegister(unit),
@@ -179,7 +183,10 @@ function Queue({ data, can, unit }: Props & { data: RepairRegister }) {
           can={can}
           unit={unit}
           today={data.today}
-          open={open}
+          open={(which) => {
+            show(job);
+            open(which);
+          }}
           close={() => show(undefined)}
         />
       )}

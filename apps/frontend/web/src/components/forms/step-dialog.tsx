@@ -17,6 +17,8 @@ export type FormStep = {
   fields: (errors: FormErrors, changed: () => void) => ReactNode;
   /** What only the app can check, in words the person can act on. */
   missing?: () => string | undefined;
+  /** What the step needs is still being fetched: going on waits, instead of calling it missing. */
+  loading?: boolean;
 };
 
 /**
@@ -128,6 +130,7 @@ export function StepDialog<T>({
       <StepFooter
         form={id}
         busy={command.busy}
+        loading={command.busy || !!steps[at]?.loading}
         submit={at === last ? submit : m.wizard_next()}
         back={at ? m.wizard_back() : m.period_cancel()}
         onBack={() => (at ? open(at - 1) : onClose())}
@@ -155,12 +158,14 @@ function useStepParts(at: number) {
 function StepFooter({
   form,
   busy,
+  loading,
   submit,
   back,
   onBack,
 }: {
   form: string;
   busy: boolean;
+  loading: boolean;
   submit: string;
   back: string;
   onBack: () => void;
@@ -175,7 +180,7 @@ function StepFooter({
         variant="primary"
         type="submit"
         form={form}
-        loading={busy}
+        loading={loading}
         onClick={(event) => {
           // The second press of a double click must not run past the review.
           if (event.detail > 1) event.preventDefault();
