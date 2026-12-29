@@ -84,6 +84,9 @@ type Service interface {
 	// *int32 or *bool) with the value in force on day on for the ctx unit (FR-002). A type mismatch or unknown key
 	// is an error, never a default.
 	Policy(ctx context.Context, key string, on value.Date, out any) error
+	// Policies fills several values in force on the same day in one query: out holds a pointer for each key, as Policy
+	// takes it.
+	Policies(ctx context.Context, on value.Date, out map[string]any) error
 	// NextNumber runs in tx, the caller's transaction that stores the document (FR-016–FR-018). on is the
 	// document's school day (BR-005).
 	NextNumber(ctx context.Context, tx pgx.Tx, series string, on value.Date) (string, error)

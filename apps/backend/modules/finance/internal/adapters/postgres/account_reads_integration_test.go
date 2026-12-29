@@ -3,6 +3,7 @@
 package postgres_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -96,6 +97,24 @@ func TestAccountHistory(t *testing.T) {
 	if reported.Totals != (application.ReportAmounts{Deposits: 15000, Corrections: -5000, Closing: 10000}) || len(reported.Postings) != 4 || reported.Postings[3].Balance != 10000 {
 		t.Fatalf("statement including reversal: %+v", reported)
 	}
+	tomorrow := day.AddDays(1)
+	for _, tc := range []struct {
+		name  string
+		scope context.Context
+		on    value.Date
+		want  application.ReportAmounts
+		count int32
+	}{
+		{"the day of the movements", ctx, day, reported.Totals, 1},
+		{"a later day", ctx, tomorrow, application.ReportAmounts{Opening: 10000, Closing: 10000}, 1},
+		{"before the account opened", ctx, day.AddDays(-1), application.ReportAmounts{}, 0},
+		{"another unit", other, day, application.ReportAmounts{}, 0},
+	} {
+		got, count, err := r.ReportTotals(tc.scope, application.ReportPeriod{From: tc.on, To: tc.on})
+		if err != nil || got != tc.want || count != tc.count {
+			t.Fatalf("totals on %s: %+v of %d accounts: %v", tc.name, got, count, err)
+		}
+	}
 	dormant, err := r.DormantAccounts(ctx, day.AddDays(180), 180)
 	if err != nil || len(dormant) != 1 || dormant[0].Days != 180 || dormant[0].Totals.Closing != 10000 {
 		t.Fatalf("dormant: %v %v", dormant, err)
@@ -113,7 +132,6 @@ func TestAccountHistory(t *testing.T) {
 			t.Fatalf("threshold %d: %+v %v", tc.days, rows, err)
 		}
 	}
-	tomorrow := day.AddDays(1)
 	opening, err := r.ReportAccounts(ctx, application.ReportPeriod{From: tomorrow, To: tomorrow}, a.ID, nil)
 	if err != nil || len(opening) != 1 || opening[0].Totals.Opening != 10000 || opening[0].Totals.Closing != 10000 || len(opening[0].Postings) != 0 {
 		t.Fatalf("opening: %v %v", opening, err)

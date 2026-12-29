@@ -37,6 +37,14 @@ type Selection struct {
 	Limit          int32
 }
 
+// Placed is who a selection covers on a day: the students, the class they share and their names.
+// A student without a name does not belong to the unit.
+type Placed struct {
+	Class    value.ID
+	Students []value.ID
+	Names    map[value.ID]string
+}
+
 // Submission keeps the requested class distinct from the class inferred on the open day.
 type Submission struct {
 	CollectiveDeposit

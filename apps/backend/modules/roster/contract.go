@@ -64,6 +64,8 @@ type Homerooms interface {
 
 type Service interface {
 	ClassGroupOf(ctx context.Context, s people.StudentID, on value.Date) (ClassGroupID, error)
+	// ClassGroupsOf is ClassGroupOf for a list, in one query. A student without a class that day is left out.
+	ClassGroupsOf(ctx context.Context, students []people.StudentID, on value.Date) (map[people.StudentID]ClassGroupID, error)
 	StudentsIn(ctx context.Context, c ClassGroupID, on value.Date) ([]people.StudentID, error)
 	HomeroomOf(ctx context.Context, c ClassGroupID, on value.Date) (people.StaffID, error)
 	CurrentSemester(ctx context.Context, on value.Date) (SemesterInfo, error)

@@ -216,6 +216,10 @@ func (s *service) ClassGroupOf(ctx context.Context, student value.ID, on value.D
 	return id, err
 }
 
+func (s *service) ClassGroupsOf(ctx context.Context, students []value.ID, on value.Date) (map[value.ID]value.ID, error) {
+	return s.store.ClassGroupsOf(ctx, students, on)
+}
+
 func (s *service) HomeroomOf(ctx context.Context, id value.ID, on value.Date) (value.ID, error) {
 	g, err := s.groups.Get(ctx, id)
 	if errors.Is(err, domain.ErrNotFound) {

@@ -28,6 +28,7 @@ type staffRoles struct {
 }
 
 func (r staffRoles) CurrentStaff(context.Context) (value.ID, error) { return r.staff, nil }
+func (staffRoles) CurrentRoles(context.Context) ([]string, error)   { return nil, nil }
 func (staffRoles) MembersWithRole(context.Context, string) ([]value.ID, error) {
 	return nil, nil
 }
@@ -78,9 +79,12 @@ func TestWithdrawalsNameStudentAndRequester(t *testing.T) {
 	}
 }
 
-// brokenRoles knows who is signed in but cannot list role members.
+// brokenRoles knows who is signed in but cannot read roles.
 type brokenRoles struct{ staffRoles }
 
+func (brokenRoles) CurrentRoles(context.Context) ([]string, error) {
+	return nil, errors.New("directory down")
+}
 func (brokenRoles) MembersWithRole(context.Context, string) ([]value.ID, error) {
 	return nil, errors.New("directory down")
 }
@@ -140,6 +144,7 @@ type deskAccess struct {
 }
 
 func (r deskAccess) CurrentStaff(context.Context) (value.ID, error) { return r.staff, nil }
+func (deskAccess) CurrentRoles(context.Context) ([]string, error)   { return nil, nil }
 func (deskAccess) MembersWithRole(context.Context, string) ([]value.ID, error) {
 	return nil, nil
 }
