@@ -40,10 +40,20 @@ it("corrects a line once", () => {
 });
 
 describe("standingOf", () => {
-  it("leaves out what a correction replaced or voided", () => {
+  it("counts a corrected line at its new amount and leaves out a cancelled one", () => {
     expect(
       standingOf([
-        { amount: 50_000, status: "corrected" },
+        { amount: 73_000, corrected: 37_000, status: "corrected" },
+        { amount: 20_000, corrected: 0, status: "corrected" },
+        { amount: 10_000, status: "credited" },
+      ]),
+    ).toEqual({ standing: 47_000, corrected: 2 });
+  });
+
+  it("leaves out what a correction voided", () => {
+    expect(
+      standingOf([
+        { amount: 50_000, corrected: 0, status: "corrected" },
         { amount: 15_000, status: "voided" },
         { amount: 10_000, status: "credited" },
         { amount: 5_000, status: "pending" },

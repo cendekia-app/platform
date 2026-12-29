@@ -61,7 +61,7 @@
   "settings_reset": "Resets",
   "access_users_title": "Users and roles",
   "access_hierarchy_title": "Roles, highest first",
-  "access_hierarchy_note": "Highest first. One person can hold more than one role.",
+  "access_hierarchy_note": "One person can hold more than one role.",
   "access_read_only": "View only",
   "access_role_foundation_board": "Foundation",
   "access_role_foundation_board_summary": "Sees data and reports without changing them.",

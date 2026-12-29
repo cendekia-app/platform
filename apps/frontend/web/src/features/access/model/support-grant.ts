@@ -43,8 +43,10 @@ export function activeGrant(grants: readonly SupportGrant[], now: Date): Support
 
 /** "Sisa 2 jam 5 menit", rounded up to the minute so a grant never reads as ended while it still holds. */
 export function remainingText(expiresAt: Date, now: Date): string {
-  const minutes = Math.ceil((expiresAt.getTime() - now.getTime()) / 60_000);
-  if (minutes <= 0) return m.access_support_ended();
+  const left = expiresAt.getTime() - now.getTime();
+  if (left <= 0) return m.access_support_ended();
+  // Whole minutes still left: the page's clock lags, so rounding up would show more than was given.
+  const minutes = Math.max(1, Math.floor(left / 60_000));
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (hours === 0) return m.access_support_left_minutes({ minutes: rest });

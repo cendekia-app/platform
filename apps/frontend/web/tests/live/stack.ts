@@ -1,5 +1,7 @@
 import { type Browser, devices } from "@playwright/test";
 
+import { watchLayout } from "./layout";
+
 /** The school TestLiveStack seeded (apps/backend/tests/live/seed_test.go). */
 export interface School {
   foundation: string;
@@ -164,5 +166,7 @@ export async function asRole(browser: Browser, role: Role, { width }: { width: n
       extraHTTPHeaders: { "X-Live-Address": familyAddress() },
     }),
   });
-  return context.newPage();
+  const page = await context.newPage();
+  await watchLayout(page, `${width}-${role}`);
+  return page;
 }

@@ -83,7 +83,7 @@
   "settings_reset": "Diulang",
   "access_users_title": "Pengguna dan peran",
   "access_hierarchy_title": "Peran, dari yang tertinggi",
-  "access_hierarchy_note": "Urut dari yang tertinggi. Satu orang bisa memegang lebih dari satu peran.",
+  "access_hierarchy_note": "Satu orang bisa memegang lebih dari satu peran.",
   "access_read_only": "Hanya lihat",
   "access_role_foundation_board": "Yayasan",
   "access_role_foundation_board_summary": "Melihat data dan laporan tanpa mengubahnya.",

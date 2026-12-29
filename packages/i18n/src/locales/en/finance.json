@@ -191,7 +191,7 @@
   "savings_accounts_withdrawal": "Withdrawal",
   "savings_accounts_payout": "Payout",
   "savings_accounts_correction_reversal": "Reversal",
-  "savings_accounts_correction_replacement": "Replacement",
+  "savings_accounts_correction_replacement": "Deposit correction",
   "savings_accounts_migration": "Opening balance",
   "savings_accounts_other": "Other",
   "savings_accounts_reason_live": "Enter 10–500 characters.",

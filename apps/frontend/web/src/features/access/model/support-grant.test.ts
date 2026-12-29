@@ -50,6 +50,8 @@ describe("remainingText", () => {
   it.each([
     ["2027-01-04T02:05:00Z", "Sisa 2 jam 5 menit"],
     ["2027-01-04T03:00:00Z", "Sisa 3 jam"],
+    // Read by a clock that is half a minute behind: never more than was given.
+    ["2027-01-04T04:00:30Z", "Sisa 4 jam"],
     ["2027-01-04T00:45:00Z", "Sisa 45 menit"],
     ["2027-01-04T00:00:10Z", "Sisa 1 menit"],
     ["2027-01-04T00:00:00Z", "Sudah berakhir"],

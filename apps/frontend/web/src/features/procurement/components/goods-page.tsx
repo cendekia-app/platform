@@ -4,7 +4,7 @@ import { m } from "@cendekia/i18n/messages";
 import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
-import { Card } from "@cendekia/ui/components/card";
+import { Card, CardBody } from "@cendekia/ui/components/card";
 import { DataList } from "@cendekia/ui/components/data-list";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
@@ -485,21 +485,23 @@ function Register({ unit, can, data }: { data: GoodsRegister } & Props) {
           ) : (
             <>
               {scan && (
-                <CodeCamera
-                  label={m.prc_scan()}
-                  accept={labelCode}
-                  onClose={() => camera(false)}
-                  onDenied={() => {
-                    camera(false);
-                    toast.error(m.prc_camera_denied());
-                  }}
-                  onRead={(code) => {
-                    camera(false);
-                    const row = data.items.find((g) => g.registration.code === code);
-                    if (row) show(row);
-                    else toast.error(m.prc_unknown_code());
-                  }}
-                />
+                <CardBody>
+                  <CodeCamera
+                    label={m.prc_scan()}
+                    accept={labelCode}
+                    onClose={() => camera(false)}
+                    onDenied={() => {
+                      camera(false);
+                      toast.error(m.prc_camera_denied());
+                    }}
+                    onRead={(code) => {
+                      camera(false);
+                      const row = data.items.find((g) => g.registration.code === code);
+                      if (row) show(row);
+                      else toast.error(m.prc_unknown_code());
+                    }}
+                  />
+                </CardBody>
               )}
               <Items data={data} show={show} />
             </>

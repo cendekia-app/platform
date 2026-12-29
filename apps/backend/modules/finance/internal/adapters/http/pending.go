@@ -67,7 +67,7 @@ func depositBody(r domain.RecordedDeposit) CollectiveDeposit {
 		if l.Status == "" {
 			l.Status = "pending"
 		}
-		out.Lines[i] = DepositLineRecord{AccountID: l.AccountID, DepositLineID: l.ID, JournalID: l.Journal, ReceiptID: l.Receipt, ReceiptNumber: l.Number, Amount: l.Amount, Status: l.Status}
+		out.Lines[i] = DepositLineRecord{AccountID: l.AccountID, DepositLineID: l.ID, JournalID: l.Journal, ReceiptID: l.Receipt, ReceiptNumber: l.Number, Amount: l.Amount, Status: l.Status, CorrectedAmount: l.Corrected}
 		out.Count++
 		out.Total += int64(l.Amount)
 	}
