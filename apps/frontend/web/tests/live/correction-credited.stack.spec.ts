@@ -7,6 +7,16 @@ const rupiah = (value: number) =>
 
 type Movement = { kind: string; amount: number; balanceAfter: number };
 
+const shot = async (page: Page, name: string) => {
+  const dir = process.env.CDK_LIVE_SHOTS;
+  if (!dir) return;
+  await page.waitForTimeout(350);
+  await page.screenshot({
+    path: `${dir}/${page.viewportSize()!.width}-koreksi-saldo-${name}.png`,
+    animations: "disabled",
+  });
+};
+
 // Each width corrects the deposit of another pupil, so the two runs do not share a balance.
 for (const [width, row, wrong, right] of [
   [360, 0, 73_000, 37_000],
@@ -25,15 +35,6 @@ for (const [width, row, wrong, right] of [
       page.setDefaultTimeout(15_000);
       await page.goto(`${path}?unit=${unit}`);
       return page;
-    };
-    const shot = async (page: Page, name: string) => {
-      const dir = process.env.CDK_LIVE_SHOTS;
-      if (!dir) return;
-      await page.waitForTimeout(350);
-      await page.screenshot({
-        path: `${dir}/${width}-koreksi-saldo-${name}.png`,
-        animations: "disabled",
-      });
     };
 
     // The teacher records too much, and the treasurer counts it into the balance.

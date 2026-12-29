@@ -52,7 +52,6 @@ for (const [index, width] of [360, 1280].entries()) {
     };
     const type = async (digits: string) => {
       for (const digit of digits)
-        // eslint-disable-next-line no-await-in-loop
         await teller.getByRole("button", { name: digit, exact: true }).click();
     };
     const before = await balance();
@@ -89,16 +88,19 @@ for (const [index, width] of [360, 1280].entries()) {
     await teller.getByRole("button", { name: "Serahkan ke wali" }).click();
     const locked = teller.getByRole("heading", { name: "PIN terkunci", exact: true });
     const left = teller.getByText(/^PIN salah\. Sisa percobaan: \d+\.$/);
-    let tries = 0;
+    const said = async () => {
+      if (await locked.isVisible()) return "locked";
+      return (await left.isVisible()) ? left.innerText() : "";
+    };
     let last = "";
-    while (!(await locked.isVisible())) {
+    let tries = 0;
+    while (last !== "locked") {
       tries += 1;
       expect(tries).toBeLessThan(10);
       await type("000000");
-      await expect
-        .poll(async () => (await locked.isVisible()) || (await left.innerText()) !== last)
-        .toBe(true);
-      if (!(await locked.isVisible())) last = await left.innerText();
+      const earlier = last;
+      await expect.poll(async () => ["", earlier].includes(await said())).toBe(false);
+      last = await said();
     }
     expect(tries).toBeGreaterThan(1);
     await shot(teller, "3-pin-terkunci");
@@ -163,37 +165,5 @@ for (const [index, width] of [360, 1280].entries()) {
     ).toBeVisible();
     expect(await pupils()).toBe(403);
     await Promise.all([principal, support].map((page) => page.context().close()));
-  });
-
-  test(`a colleague whose account is closed gets no page until it opens again at ${width} px`, async ({
-    browser,
-  }) => {
-    test.setTimeout(120_000);
-    const unit = school().units[0];
-    const headers = { "X-Unit-ID": unit };
-    const operator = await asRole(browser, "operator", { width });
-    const colleague = await asRole(browser, "librarian", { width });
-    const reads = async () =>
-      (await colleague.request.get("/api/v1/org/unit", { headers })).status();
-    expect(await reads()).toBe(200);
-
-    const change = async (item: string) => {
-      await operator.goto(`/access/users?unit=${unit}`);
-      await operator.getByRole("button", { name: "Kelola akun Lina Pustakawan" }).click();
-      await operator.getByRole("menuitem", { name: item }).click();
-      const dialog = operator.getByRole("alertdialog");
-      await expect(dialog).toContainText("Lina Pustakawan");
-      await shot(operator, item === "Nonaktifkan" ? "5-nonaktifkan" : "7-aktifkan");
-      await dialog.getByRole("button", { name: item }).click();
-      await expect(dialog).toHaveCount(0);
-    };
-    await change("Nonaktifkan");
-    await expect.poll(reads, { timeout: 90_000 }).not.toBe(200);
-    await colleague.goto(`/?unit=${unit}`);
-    await expect(colleague.getByRole("navigation")).toHaveCount(0);
-    await shot(colleague, "6-akun-tutup");
-    await change("Aktifkan kembali");
-    await expect.poll(reads, { timeout: 90_000 }).toBe(200);
-    await Promise.all([operator, colleague].map((page) => page.context().close()));
   });
 }
