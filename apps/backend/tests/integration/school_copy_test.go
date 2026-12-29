@@ -52,6 +52,7 @@ var leftOut = map[string]string{
 	"finance.ledger_reconciliation":      "Cendekia's own nightly check",
 	"finance.payout_pin_failure":         "sign-in evidence, kept with the audit trail",
 	"finance.pin_failure":                "sign-in evidence, kept with the audit trail",
+	"finance.pilot_usage_week":           "weekly totals derived from the copied savings",
 	"finance.receipt_print":              "a print counter",
 	"finance.report_export":              "finished downloads",
 	"finance.weekly_report":              "derived from the copied savings",

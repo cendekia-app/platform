@@ -775,6 +775,13 @@ var classifiedFinanceReads = []blindReadCase{
 			return "GET", "/finance/family/savings", "", []string{"X-Child-ID", "00112233-4455-4677-8899-aabbccddeeff"}
 		}, allowedStatuses: []int{404},
 	},
+	{
+		// Cendekia's console reads weekly totals of finished weeks; no one at a school can open it.
+		opID: "getPilotMetrics", counterRole: "treasurer",
+		request: func(*blindCountFixture) (string, string, string, []string) {
+			return "GET", "/finance/console/pilot-metrics", "", nil
+		}, allowedStatuses: []int{403},
+	},
 }
 
 // TestFinanceReadOperationsClassified fails if any GET operation (or BodyRead /
