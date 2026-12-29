@@ -445,7 +445,7 @@ components:
           description: The announcements for the whole school, newest first.
           items:
             $ref: "#/components/schemas/SiteNewsOffer"
-          maxItems: 100
+          maxItems: 200
           type: array
         pages:
           items:
@@ -456,7 +456,7 @@ components:
           description: Newest first.
           items:
             $ref: "#/components/schemas/SitePhoto"
-          maxItems: 100
+          maxItems: 200
           type: array
         settings:
           $ref: "#/components/schemas/SiteSettings"

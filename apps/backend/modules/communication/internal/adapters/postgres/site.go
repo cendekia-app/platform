@@ -140,10 +140,15 @@ func (s siteSession) RemovePage(ctx context.Context, slug string) error {
 	return err
 }
 
+// Offers and Photos read the newest 100 on the site and the newest 100 off it: what visitors see can always be taken down.
 func (s siteSession) Offers(ctx context.Context) ([]a.Offered, error) {
-	return db.List(ctx, s.tx, "read news", `SELECT a.id,a.title,a.body,a.published_at,n.announcement_id IS NOT NULL FROM communication.announcement a
- LEFT JOIN communication.site_news n ON (n.unit_id,n.announcement_id)=(a.unit_id,a.id)
- WHERE a.unit_id=tenancy.current_unit() AND a.status='published' AND a.audience='school' ORDER BY a.published_at DESC,a.id DESC LIMIT 100`, nil, func(row pgx.CollectableRow) (a.Offered, error) {
+	return db.List(ctx, s.tx, "read news", `SELECT id,title,body,published_at,shown FROM (
+  SELECT a.id,a.title,a.body,a.published_at,n.announcement_id IS NOT NULL AS shown,
+   row_number() OVER (PARTITION BY n.announcement_id IS NOT NULL ORDER BY a.published_at DESC,a.id DESC) AS place
+  FROM communication.announcement a
+  LEFT JOIN communication.site_news n ON (n.unit_id,n.announcement_id)=(a.unit_id,a.id)
+  WHERE a.unit_id=tenancy.current_unit() AND a.status='published' AND a.audience='school') x
+ WHERE place<=100 ORDER BY published_at DESC,id DESC`, nil, func(row pgx.CollectableRow) (a.Offered, error) {
 		var o a.Offered
 		return o, failed("scan news", row.Scan(&o.ID, &o.Title, &o.Body, &o.At, &o.On))
 	})
@@ -159,7 +164,10 @@ func (s siteSession) SetNews(ctx context.Context, id value.ID, on bool, at time.
 }
 
 func (s siteSession) Photos(ctx context.Context) ([]d.SitePhoto, error) {
-	out, err := db.List(ctx, s.tx, "read photos", `SELECT id,caption,width,height,live,added_at FROM communication.site_photo WHERE unit_id=tenancy.current_unit() ORDER BY added_at DESC,id DESC LIMIT 100`, nil, scanSitePhoto)
+	out, err := db.List(ctx, s.tx, "read photos", `SELECT id,caption,width,height,live,added_at FROM (
+  SELECT *,row_number() OVER (PARTITION BY live ORDER BY added_at DESC,id DESC) AS place
+  FROM communication.site_photo WHERE unit_id=tenancy.current_unit()) x
+ WHERE place<=100 ORDER BY added_at DESC,id DESC`, nil, scanSitePhoto)
 	if err != nil {
 		return nil, err
 	}
