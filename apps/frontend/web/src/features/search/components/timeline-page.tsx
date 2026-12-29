@@ -1,3 +1,4 @@
+import { ApiError } from "@cendekia/api-client";
 import type { TimelineChoice, TimelineEntry } from "@cendekia/api-client/search";
 import { formatDate, formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
@@ -9,7 +10,7 @@ import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { SearchSelect } from "@cendekia/ui/components/search-select";
 import { Select } from "@cendekia/ui/components/select";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
-import { CalendarDotsIcon, StudentIcon } from "@phosphor-icons/react";
+import { CalendarDotsIcon, LockIcon, StudentIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -35,6 +36,10 @@ const pupilIcon = <StudentIcon />;
 const datesIcon = <CalendarDotsIcon />;
 const option = ({ id, name }: TimelineChoice) => ({ value: id, label: name });
 
+/** Often a teacher without a class of their own (spec 0074 FR-001), but a read-only membership is refused alike. */
+const isClosed = (error: unknown) =>
+  error instanceof ApiError && error.type?.endsWith("/problems/history-denied");
+
 export function TimelinePage({ unit }: { unit: string }) {
   const { search } = useRepositories();
   const classes = useQuery({
@@ -43,6 +48,21 @@ export function TimelinePage({ unit }: { unit: string }) {
     gcTime: 0,
     retry: false,
   });
+  if (isClosed(classes.error))
+    return (
+      <Page>
+        <PageHeader title={m.search_timeline()} />
+        <Block>
+          <Card>
+            <EmptyState
+              icon={<LockIcon />}
+              title={m.search_timeline_closed()}
+              description={m.search_timeline_closed_hint()}
+            />
+          </Card>
+        </Block>
+      </Page>
+    );
   if (classes.isError) return <ReadError error={classes.error} refetch={classes.refetch} />;
   return (
     <Page className="wrap-anywhere">

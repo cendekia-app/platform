@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Access } from "../model/lenses";
-import { useCanDecide } from "./use-can-act";
+import { useCanDecide, useCanWrite } from "./use-can-act";
 
 const shell = vi.hoisted(() => ({ context: null as unknown }));
 vi.mock("./use-shell", () => ({ useShell: () => shell }));
@@ -21,6 +21,21 @@ const decide = (access: Access | null, state = "active") => {
   return renderHook(() => useCanDecide("/class-savings/history", correction)).result.current;
 };
 
+/** Whether the person may decide and write, with the page released or not. */
+const at = (enabled: boolean) => {
+  shell.context = {
+    access: {
+      ...principal,
+      permissions: [{ key: "finance.purpose.approve", relation: "all" }],
+    },
+    entitlements: [{ module: "finance", state: "active" }],
+    flags: [{ key: "finance.deduction", enabled }],
+  };
+  return [useCanDecide, useCanWrite].map(
+    (use) => renderHook(() => use("/savings/purposes", "finance.purpose.approve")).result.current,
+  );
+};
+
 describe("useCanDecide", () => {
   beforeEach(() => {
     shell.context = null;
@@ -33,5 +48,9 @@ describe("useCanDecide", () => {
     expect(decide({ ...principal, readOnly: true })).toBe(false);
     expect(decide({ ...principal, permissions: [] })).toBe(false);
     expect(decide(principal, "read_only")).toBe(false);
+  });
+  it("refuses until the page is released for the unit", () => {
+    expect(at(true)).toEqual([true, true]);
+    expect(at(false)).toEqual([false, false]);
   });
 });

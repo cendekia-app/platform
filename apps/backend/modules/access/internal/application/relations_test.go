@@ -522,3 +522,24 @@ func TestStaffReadAtDateBoundary(t *testing.T) {
 		t.Fatal("yesterday's staff assignment still authorizes a read")
 	}
 }
+
+type brokenStaff struct{}
+
+var errDirectory = errors.New("directory down")
+
+func (brokenStaff) StaffOf(context.Context, string) (value.ID, bool, error) {
+	return value.ID{}, false, errDirectory
+}
+
+// "No staff record" and "could not look" are different answers: an inbox may be empty only for the first.
+func TestCurrentStaffTellsAFailureFromAMissingRecord(t *testing.T) {
+	t.Parallel()
+	s := newSchool(t, testClock)
+	if _, err := s.relations.CurrentStaff(s.as("treasurer")); !errors.Is(err, authz.ErrForbidden) {
+		t.Errorf("no record = %v, want forbidden", err)
+	}
+	r := application.NewRelations(s.authorizer, brokenStaff{}, s.roster, time.Minute, testClock)
+	if _, err := r.CurrentStaff(s.as("teacher-a")); !errors.Is(err, errDirectory) || errors.Is(err, authz.ErrForbidden) {
+		t.Errorf("failed lookup = %v, want the failure", err)
+	}
+}

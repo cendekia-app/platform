@@ -16,27 +16,27 @@ describe("localized page names", () => {
   it.each<{ locale: Locale; query: string; label: string; route: string }>([
     {
       locale: "en",
-      query: "my notifications",
-      label: "My Notifications",
-      route: "/my-account/notifications",
+      query: "calendar",
+      label: "Calendar",
+      route: "/calendar",
     },
     {
       locale: "en",
-      query: "student affairs",
-      label: "Student Affairs",
-      route: "/dashboards/students",
+      query: "tasks",
+      label: "Tasks",
+      route: "/tasks",
     },
     {
       locale: "id",
-      query: "notifikasi saya",
-      label: "Notifikasi Saya",
-      route: "/my-account/notifications",
+      query: "kalender",
+      label: "Kalender",
+      route: "/calendar",
     },
     {
       locale: "id",
-      query: "kesiswaan",
-      label: "Kesiswaan",
-      route: "/dashboards/students",
+      query: "tugas",
+      label: "Tugas",
+      route: "/tasks",
     },
   ])('shows "$label" in $locale search and opens the same-named page', async (test) => {
     await setLocale(test.locale, { reload: false });

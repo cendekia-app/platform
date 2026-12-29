@@ -113,7 +113,9 @@ const unitActions = [
   "finance.fee_deposit.read",
   "finance.fee_contribution.record",
   "finance.fee_handover.resolve",
+  "org.official.read",
   "notify.delivery.retry",
+  "notify.notification.read",
   "notify.notification.update",
   "billing.support_question.read",
   "billing.support_question.create",
@@ -128,6 +130,9 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
       permissions: [
         { key: "org.unit.read", relation: "all" },
         { key: "org.official.read", relation: "all" },
+        { key: "notify.notification.read", relation: "own" },
+        { key: "notify.notification.update", relation: "own" },
+        { key: "roster.class_group.read", relation: "own" },
         { key: "attendance.register.read", relation: "all" },
         { key: "attendance.register.create", relation: "all" },
         { key: "attendance.correction.create", relation: "all" },
@@ -336,6 +341,10 @@ export function createDemoShell(store: DemoStore): ShellRepository {
         entitlements: [...entitlementsOf(units), ...own],
         flags: [
           { key: "finance.teller_deposit", enabled: true },
+          { key: "finance.cash_custody", enabled: true },
+          { key: "finance.day_close", enabled: true },
+          { key: "finance.deduction", enabled: true },
+          { key: "finance.withdrawal", enabled: true },
           { key: "attendance.daily_register", enabled: true },
           { key: "finance.fees", enabled: true },
           { key: "roster.rollover", enabled: true },
@@ -360,6 +369,7 @@ export function createDemoShell(store: DemoStore): ShellRepository {
           { key: "consolidation.governance", enabled: true },
           { key: "billing.help_guides", enabled: true },
           { key: "billing.support_questions", enabled: true },
+          { key: "importer.school_copy", enabled: true },
         ],
         access: accessOf(unitId, persona),
       };

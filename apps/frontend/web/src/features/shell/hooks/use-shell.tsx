@@ -29,6 +29,7 @@ import { useRepositories } from "~/providers/repositories";
 
 import type { SystemKey } from "../model/catalogue";
 import { homeGroups, isFamilyOnly } from "../model/home-navigation";
+import type { Access } from "../model/lenses";
 import { type LockReason, lockedSystems } from "../model/locked-systems";
 import { type NavigationContext, navigationFor } from "../model/navigation";
 import type { Notice } from "../model/shell-repository";
@@ -41,8 +42,7 @@ import { useWorkspaceSwitch } from "./use-workspace-switch";
 export const shellQueryKey = ["shell"] as const;
 
 /**
- * The rail, Beranda and the panels for the loaded context. Every page the person may open is listed, built or not,
- * as in the prototype; one not built yet opens a page that says so. The foundation overview (no unit) is the
+ * The rail, Beranda and the panels for the loaded context. Every page the person may open is listed. The foundation overview (no unit) is the
  * foundation tier, where Yayasan sits in the rail.
  */
 function useNavigation(context: NavigationContext | undefined, unit: string | null) {
@@ -53,7 +53,7 @@ function useNavigation(context: NavigationContext | undefined, unit: string | nu
     const listed = navigationFor(context);
     return {
       navigation: listed,
-      home: homeGroups(access.roles, entitlements, foundationTier),
+      home: homeGroups(access.roles),
       locked: isFamilyOnly(access.roles) ? [] : lockedSystems(entitlements, listed, foundationTier),
     };
   }, [context, unit]);
@@ -186,17 +186,23 @@ type InboxContext = {
   workspaceReady: boolean;
   authorized: boolean;
   scopeIsUnit: boolean;
+  /** Whether the person has an inbox in the scope; undefined until their access is known. */
+  hasInbox: boolean | undefined;
   contextFailed: boolean;
   contextFetching: boolean;
   switchRouteState: ReturnType<typeof useWorkspaceSwitch>["switchRouteState"];
   retry: () => void;
 };
 
+const reachesInbox = ({ permissions }: Access) =>
+  permissions.some(({ key }) => key === "notify.notification.read");
+
 function useInbox({
   unit,
   workspaceReady,
   authorized,
   scopeIsUnit,
+  hasInbox,
   contextFailed,
   contextFetching,
   switchRouteState,
@@ -227,7 +233,7 @@ function useInbox({
         throw error;
       }
     },
-    enabled: workspaceReady,
+    enabled: workspaceReady && hasInbox !== false,
   });
   // The unit rides with the mutation, so a call paused offline still marks the unit it started in after a switch.
   const { mutate: markRead } = useMutation({
@@ -267,11 +273,12 @@ function useInbox({
         (noticeStatus === "success" || noticeStatus === "stale") && data?.kind === "available"
           ? data.unread
           : 0,
+      hasInbox: hasInbox !== false,
       noticesStatus: noticeStatus,
       retryNotices: retryContext ? retry : () => void refetch(),
       markNoticesRead,
     }),
-    [data, markNoticesRead, noticeStatus, refetch, retry, retryContext],
+    [data, hasInbox, markNoticesRead, noticeStatus, refetch, retry, retryContext],
   );
 }
 
@@ -344,11 +351,14 @@ function useShellState() {
   });
   // An explicit switch begins before the URL update commits. Hide the old module context even during that gap.
   const activeContext = switchRouteState ? undefined : context.data;
+  const access = context.data?.access;
+  const hasInbox = unit === null || (access && reachesInbox(access));
   const inbox = useInbox({
     unit,
     workspaceReady: workspace.isSuccess,
     authorized: workspace.isSuccess && context.isSuccess,
     scopeIsUnit: unit !== null,
+    hasInbox,
     contextFailed: workspaceFailed || context.isError,
     contextFetching: context.isFetching,
     switchRouteState,

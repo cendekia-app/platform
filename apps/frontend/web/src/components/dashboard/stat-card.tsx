@@ -4,6 +4,8 @@ import { TrendPill } from "@cendekia/ui/components/trend-pill";
 import { cn } from "@cendekia/ui/lib/utils";
 import { ArrowRightIcon } from "@heroicons/react/20/solid";
 
+import type { PagePath } from "~/lib/page-path";
+
 import type { Icon } from "./icon";
 import { Money } from "./money";
 import { RouteLink } from "./route-link";
@@ -24,7 +26,7 @@ export type StatCardProps = {
   note?: string;
   facts?: Fact[];
   /** The page the card opens. */
-  route?: string;
+  route?: PagePath;
   meter?: number;
 };
 

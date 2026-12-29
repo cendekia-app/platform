@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 
 import { RouteLink } from "~/components/dashboard/route-link";
 import { ExportMenu } from "~/components/data-transfer/export-menu";
+import type { PagePath } from "~/lib/page-path";
 
 import { useFoundationOverview, useSchoolOverview } from "../hooks/use-overview";
 import type { FoundationOverview } from "../model/dashboard-repository";
@@ -17,7 +18,7 @@ import { FoundationDashboard, INSTITUTIONS_ROUTE } from "./foundation-dashboard"
 import { OverviewState } from "./overview-state";
 import { PrincipalDashboard } from "./principal-dashboard";
 
-export function ApprovalsLink({ route }: { route: string }) {
+export function ApprovalsLink({ route }: { route: PagePath }) {
   return (
     <RouteLink route={route} className={buttonVariants({ variant: "primary" })}>
       <CheckBadgeIcon />
@@ -35,7 +36,7 @@ export function SchoolHome({
 }: {
   person: string | null;
   isOn: IsOn;
-  approvalsRoute: string | null;
+  approvalsRoute: PagePath | null;
   /** What needs attention today, between the greeting and the figures. */
   children?: ReactNode;
 }) {

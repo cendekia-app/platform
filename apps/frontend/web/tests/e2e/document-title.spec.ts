@@ -8,7 +8,7 @@ test("the tab uses a short page title as workspace navigation changes", async ({
 }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  await expect(page).toHaveTitle("Ringkasan | Cendekia");
+  await expect(page).toHaveTitle("Dasbor | Cendekia");
   const documentStartedAt = await page.evaluate(() => performance.timeOrigin);
 
   await openSavings(page, isMobile);
@@ -17,7 +17,7 @@ test("the tab uses a short page title as workspace navigation changes", async ({
   // This is a same-document SPA back step, not a second page load.
   await page.evaluate(() => window.history.back());
   await expect(page).toHaveURL(/\/\?unit=/);
-  await expect(page).toHaveTitle("Ringkasan | Cendekia");
+  await expect(page).toHaveTitle("Dasbor | Cendekia");
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStartedAt);
 });
 

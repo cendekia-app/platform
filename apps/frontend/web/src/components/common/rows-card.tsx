@@ -4,6 +4,7 @@ import { ArrowRightIcon } from "@heroicons/react/20/solid";
 import { useMemo, type ReactNode } from "react";
 
 import { RouteLink } from "~/components/dashboard/route-link";
+import type { PagePath } from "~/lib/page-path";
 
 export type RowItem = {
   key?: string;
@@ -12,7 +13,7 @@ export type RowItem = {
   title: ReactNode;
   meta?: ReactNode;
   value?: ReactNode;
-  route?: string;
+  route?: PagePath;
   onClick?: () => void;
 };
 
@@ -56,7 +57,7 @@ export function RowsCard({
 }: {
   icon?: ReactNode | false;
   title: string;
-  all?: string;
+  all?: PagePath;
   onAll?: () => void;
   rows: RowItem[];
   className?: string;

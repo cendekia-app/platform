@@ -1,9 +1,11 @@
 import { HouseIcon } from "@phosphor-icons/react";
 import { describe, expect, it } from "vitest";
 
+import type { PagePath } from "~/lib/page-path";
+
 import { matchesQuery, searchFeatures } from "./feature-search";
 
-const item = (route: string, label: string) => ({
+const item = (route: PagePath, label: string) => ({
   route,
   label: () => label,
   icon: HouseIcon,
@@ -14,19 +16,26 @@ const system = (label: string, items: ReturnType<typeof item>[]) => ({
   groups: [{ items }],
 });
 const nav = [
-  system("Tabungan", [item("/a", "Setoran Kelas"), item("/b", "Rekening")]),
-  system("Data Induk", [item("/c", "Peserta Didik")]),
+  system("Tabungan", [
+    item("/savings/withdrawals", "Setoran Kelas"),
+    item("/savings/accounts", "Rekening"),
+  ]),
+  system("Data Induk", [item("/people-data/students", "Peserta Didik")]),
 ];
 const routes = (query: string) => searchFeatures(nav, query).map((m) => m.route);
 
 describe("searchFeatures", () => {
   it.each([
-    ["every page for an empty query", "", ["/a", "/b", "/c"]],
-    ["a label", "rekening", ["/b"]],
-    ["any case", "SETORAN", ["/a"]],
-    ["the system name", "tabungan", ["/a", "/b"]],
-    ["every word, in any order", "kelas setoran", ["/a"]],
-    ["accents ignored", "pésérta", ["/c"]],
+    [
+      "every page for an empty query",
+      "",
+      ["/savings/withdrawals", "/savings/accounts", "/people-data/students"],
+    ],
+    ["a label", "rekening", ["/savings/accounts"]],
+    ["any case", "SETORAN", ["/savings/withdrawals"]],
+    ["the system name", "tabungan", ["/savings/withdrawals", "/savings/accounts"]],
+    ["every word, in any order", "kelas setoran", ["/savings/withdrawals"]],
+    ["accents ignored", "pésérta", ["/people-data/students"]],
     ["nothing for a word no page has", "gaji", []],
   ])("finds %s", (_, query, expected) => {
     expect(routes(query)).toEqual(expected);
@@ -37,21 +46,27 @@ describe("searchFeatures", () => {
       {
         label: () => "Tabungan",
         groups: [
-          { label: () => "Tabungan Anak", items: [item("/family", "Buku Tabungan")] },
-          { label: () => "Tabungan Saya", items: [item("/student", "Buku Tabungan")] },
+          {
+            label: () => "Tabungan Anak",
+            items: [item("/family-savings/passbook", "Buku Tabungan")],
+          },
+          {
+            label: () => "Tabungan Saya",
+            items: [item("/student-savings/history", "Buku Tabungan")],
+          },
         ],
       },
     ];
     expect(searchFeatures(savings, "buku").map(({ route, group }) => [route, group])).toEqual([
-      ["/family", "Tabungan Anak"],
-      ["/student", "Tabungan Saya"],
+      ["/family-savings/passbook", "Tabungan Anak"],
+      ["/student-savings/history", "Tabungan Saya"],
     ]);
     expect(searchFeatures(savings, "buku anak").map(({ route, group }) => [route, group])).toEqual([
-      ["/family", "Tabungan Anak"],
+      ["/family-savings/passbook", "Tabungan Anak"],
     ]);
     expect(searchFeatures(savings, "tabungan").map(({ route }) => route)).toEqual([
-      "/family",
-      "/student",
+      "/family-savings/passbook",
+      "/student-savings/history",
     ]);
   });
 
@@ -59,7 +74,7 @@ describe("searchFeatures", () => {
     const savings = [
       {
         label: () => "Tabungan",
-        groups: [{ label: () => "Kas", items: [item("/class", "Setoran Kelas")] }],
+        groups: [{ label: () => "Kas", items: [item("/savings/withdrawals", "Setoran Kelas")] }],
       },
     ];
     expect(searchFeatures(savings, "kas")).toEqual([]);
@@ -68,7 +83,12 @@ describe("searchFeatures", () => {
 
   it("names each page's system", () => {
     expect(searchFeatures(nav, "peserta")).toEqual([
-      { route: "/c", label: "Peserta Didik", icon: HouseIcon, system: "Data Induk" },
+      {
+        route: "/people-data/students",
+        label: "Peserta Didik",
+        icon: HouseIcon,
+        system: "Data Induk",
+      },
     ]);
   });
 });

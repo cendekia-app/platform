@@ -1,3 +1,5 @@
+import type { PagePath } from "~/lib/page-path";
+
 import type { Period } from "./period";
 
 /** What a dashboard block depends on: a module key, and optionally one part of it sold on its own. */
@@ -13,7 +15,7 @@ type QueueItem = BlockModule & {
   title: string;
   /** Who passed it on. */
   meta: string;
-  route: string;
+  route: PagePath;
   count: number;
 };
 

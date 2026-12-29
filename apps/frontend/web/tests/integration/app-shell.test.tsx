@@ -80,7 +80,7 @@ describe("app shell", () => {
       within(account)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual([m.nav_profile(), m.nav_security(), m.nav_my_notifications(), m.nav_appearance()]);
+    ).toEqual([m.nav_profile(), m.nav_security(), m.nav_appearance()]);
     expect(
       within(screen.getByRole("navigation", { name: m.shell_systems() })).getByRole("button", {
         name: m.nav_settings(),

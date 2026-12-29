@@ -10,7 +10,6 @@
 
 import { Route as rootRouteImport } from "./routes/__root";
 import { Route as IndexRouteImport } from "./routes/index";
-import { Route as SplatRouteImport } from "./routes/$";
 import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as CalendarRouteImport } from "./routes/calendar";
 import { Route as DeliveriesRouteImport } from "./routes/deliveries";
@@ -53,7 +52,6 @@ import { Route as BoardingDormitoriesRouteImport } from "./routes/boarding/dormi
 import { Route as BoardingHealthRouteImport } from "./routes/boarding/health";
 import { Route as BoardingHealthKeepersRouteImport } from "./routes/boarding/health-keepers";
 import { Route as BoardingLeaveRouteImport } from "./routes/boarding/leave";
-import { Route as BookkeepingLedgerRouteImport } from "./routes/bookkeeping/ledger";
 import { Route as BookkeepingReconciliationRouteImport } from "./routes/bookkeeping/reconciliation";
 import { Route as BookkeepingReportsRouteImport } from "./routes/bookkeeping/reports";
 import { Route as BookkeepingWeeklyRouteImport } from "./routes/bookkeeping/weekly";
@@ -123,7 +121,6 @@ import { Route as MealsServingsRouteImport } from "./routes/meals/servings";
 import { Route as MessagingAnnouncementsRouteImport } from "./routes/messaging/announcements";
 import { Route as MessagingInboxRouteImport } from "./routes/messaging/inbox";
 import { Route as MyAccountAppearanceRouteImport } from "./routes/my-account/appearance";
-import { Route as MyAccountNotificationsRouteImport } from "./routes/my-account/notifications";
 import { Route as MyAccountProfileRouteImport } from "./routes/my-account/profile";
 import { Route as MyAccountSecurityRouteImport } from "./routes/my-account/security";
 import { Route as MyChildrenChildIdRouteImport } from "./routes/my-children_.$childId";
@@ -187,11 +184,6 @@ import { Route as MyChildrenChildIdExamsExamIdRouteImport } from "./routes/my-ch
 const IndexRoute = IndexRouteImport.update({
   id: "/",
   path: "/",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const SplatRoute = SplatRouteImport.update({
-  id: "/$",
-  path: "/$",
   getParentRoute: () => rootRouteImport,
 } as any);
 const ApprovalsRoute = ApprovalsRouteImport.update({
@@ -404,11 +396,6 @@ const BoardingHealthKeepersRoute = BoardingHealthKeepersRouteImport.update({
 const BoardingLeaveRoute = BoardingLeaveRouteImport.update({
   id: "/boarding/leave",
   path: "/boarding/leave",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const BookkeepingLedgerRoute = BookkeepingLedgerRouteImport.update({
-  id: "/bookkeeping/ledger",
-  path: "/bookkeeping/ledger",
   getParentRoute: () => rootRouteImport,
 } as any);
 const BookkeepingReconciliationRoute =
@@ -765,11 +752,6 @@ const MyAccountAppearanceRoute = MyAccountAppearanceRouteImport.update({
   path: "/my-account/appearance",
   getParentRoute: () => rootRouteImport,
 } as any);
-const MyAccountNotificationsRoute = MyAccountNotificationsRouteImport.update({
-  id: "/my-account/notifications",
-  path: "/my-account/notifications",
-  getParentRoute: () => rootRouteImport,
-} as any);
 const MyAccountProfileRoute = MyAccountProfileRouteImport.update({
   id: "/my-account/profile",
   path: "/my-account/profile",
@@ -1071,7 +1053,6 @@ const MyChildrenChildIdExamsExamIdRoute =
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
-  "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
@@ -1114,7 +1095,6 @@ export interface FileRoutesByFullPath {
   "/boarding/health": typeof BoardingHealthRoute;
   "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
   "/boarding/leave": typeof BoardingLeaveRoute;
-  "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
@@ -1184,7 +1164,6 @@ export interface FileRoutesByFullPath {
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
-  "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children/$childId": typeof MyChildrenChildIdRoute;
@@ -1247,7 +1226,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
-  "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
@@ -1290,7 +1268,6 @@ export interface FileRoutesByTo {
   "/boarding/health": typeof BoardingHealthRoute;
   "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
   "/boarding/leave": typeof BoardingLeaveRoute;
-  "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
@@ -1360,7 +1337,6 @@ export interface FileRoutesByTo {
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
-  "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children/$childId": typeof MyChildrenChildIdRoute;
@@ -1424,7 +1400,6 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   "/": typeof IndexRoute;
-  "/$": typeof SplatRoute;
   "/approvals": typeof ApprovalsRoute;
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
@@ -1467,7 +1442,6 @@ export interface FileRoutesById {
   "/boarding/health": typeof BoardingHealthRoute;
   "/boarding/health-keepers": typeof BoardingHealthKeepersRoute;
   "/boarding/leave": typeof BoardingLeaveRoute;
-  "/bookkeeping/ledger": typeof BookkeepingLedgerRoute;
   "/bookkeeping/reconciliation": typeof BookkeepingReconciliationRoute;
   "/bookkeeping/reports": typeof BookkeepingReportsRoute;
   "/bookkeeping/weekly": typeof BookkeepingWeeklyRoute;
@@ -1537,7 +1511,6 @@ export interface FileRoutesById {
   "/messaging/announcements": typeof MessagingAnnouncementsRoute;
   "/messaging/inbox": typeof MessagingInboxRoute;
   "/my-account/appearance": typeof MyAccountAppearanceRoute;
-  "/my-account/notifications": typeof MyAccountNotificationsRoute;
   "/my-account/profile": typeof MyAccountProfileRoute;
   "/my-account/security": typeof MyAccountSecurityRoute;
   "/my-children_/$childId": typeof MyChildrenChildIdRoute;
@@ -1602,7 +1575,6 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | "/"
-    | "/$"
     | "/approvals"
     | "/calendar"
     | "/deliveries"
@@ -1645,7 +1617,6 @@ export interface FileRouteTypes {
     | "/boarding/health"
     | "/boarding/health-keepers"
     | "/boarding/leave"
-    | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
@@ -1715,7 +1686,6 @@ export interface FileRouteTypes {
     | "/messaging/announcements"
     | "/messaging/inbox"
     | "/my-account/appearance"
-    | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children/$childId"
@@ -1778,7 +1748,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
-    | "/$"
     | "/approvals"
     | "/calendar"
     | "/deliveries"
@@ -1821,7 +1790,6 @@ export interface FileRouteTypes {
     | "/boarding/health"
     | "/boarding/health-keepers"
     | "/boarding/leave"
-    | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
@@ -1891,7 +1859,6 @@ export interface FileRouteTypes {
     | "/messaging/announcements"
     | "/messaging/inbox"
     | "/my-account/appearance"
-    | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children/$childId"
@@ -1954,7 +1921,6 @@ export interface FileRouteTypes {
   id:
     | "__root__"
     | "/"
-    | "/$"
     | "/approvals"
     | "/calendar"
     | "/deliveries"
@@ -1997,7 +1963,6 @@ export interface FileRouteTypes {
     | "/boarding/health"
     | "/boarding/health-keepers"
     | "/boarding/leave"
-    | "/bookkeeping/ledger"
     | "/bookkeeping/reconciliation"
     | "/bookkeeping/reports"
     | "/bookkeeping/weekly"
@@ -2067,7 +2032,6 @@ export interface FileRouteTypes {
     | "/messaging/announcements"
     | "/messaging/inbox"
     | "/my-account/appearance"
-    | "/my-account/notifications"
     | "/my-account/profile"
     | "/my-account/security"
     | "/my-children_/$childId"
@@ -2131,7 +2095,6 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute;
-  SplatRoute: typeof SplatRoute;
   ApprovalsRoute: typeof ApprovalsRoute;
   CalendarRoute: typeof CalendarRoute;
   DeliveriesRoute: typeof DeliveriesRoute;
@@ -2174,7 +2137,6 @@ export interface RootRouteChildren {
   BoardingHealthRoute: typeof BoardingHealthRoute;
   BoardingHealthKeepersRoute: typeof BoardingHealthKeepersRoute;
   BoardingLeaveRoute: typeof BoardingLeaveRoute;
-  BookkeepingLedgerRoute: typeof BookkeepingLedgerRoute;
   BookkeepingReconciliationRoute: typeof BookkeepingReconciliationRoute;
   BookkeepingReportsRoute: typeof BookkeepingReportsRoute;
   BookkeepingWeeklyRoute: typeof BookkeepingWeeklyRoute;
@@ -2244,7 +2206,6 @@ export interface RootRouteChildren {
   MessagingAnnouncementsRoute: typeof MessagingAnnouncementsRoute;
   MessagingInboxRoute: typeof MessagingInboxRoute;
   MyAccountAppearanceRoute: typeof MyAccountAppearanceRoute;
-  MyAccountNotificationsRoute: typeof MyAccountNotificationsRoute;
   MyAccountProfileRoute: typeof MyAccountProfileRoute;
   MyAccountSecurityRoute: typeof MyAccountSecurityRoute;
   MyChildrenChildIdRoute: typeof MyChildrenChildIdRoute;
@@ -2313,13 +2274,6 @@ declare module "@tanstack/react-router" {
       path: "/";
       fullPath: "/";
       preLoaderRoute: typeof IndexRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/$": {
-      id: "/$";
-      path: "/$";
-      fullPath: "/$";
-      preLoaderRoute: typeof SplatRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/approvals": {
@@ -2614,13 +2568,6 @@ declare module "@tanstack/react-router" {
       path: "/boarding/leave";
       fullPath: "/boarding/leave";
       preLoaderRoute: typeof BoardingLeaveRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/bookkeeping/ledger": {
-      id: "/bookkeeping/ledger";
-      path: "/bookkeeping/ledger";
-      fullPath: "/bookkeeping/ledger";
-      preLoaderRoute: typeof BookkeepingLedgerRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/bookkeeping/reconciliation": {
@@ -3106,13 +3053,6 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof MyAccountAppearanceRouteImport;
       parentRoute: typeof rootRouteImport;
     };
-    "/my-account/notifications": {
-      id: "/my-account/notifications";
-      path: "/my-account/notifications";
-      fullPath: "/my-account/notifications";
-      preLoaderRoute: typeof MyAccountNotificationsRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
     "/my-account/profile": {
       id: "/my-account/profile";
       path: "/my-account/profile";
@@ -3531,7 +3471,6 @@ declare module "@tanstack/react-router" {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  SplatRoute: SplatRoute,
   ApprovalsRoute: ApprovalsRoute,
   CalendarRoute: CalendarRoute,
   DeliveriesRoute: DeliveriesRoute,
@@ -3574,7 +3513,6 @@ const rootRouteChildren: RootRouteChildren = {
   BoardingHealthRoute: BoardingHealthRoute,
   BoardingHealthKeepersRoute: BoardingHealthKeepersRoute,
   BoardingLeaveRoute: BoardingLeaveRoute,
-  BookkeepingLedgerRoute: BookkeepingLedgerRoute,
   BookkeepingReconciliationRoute: BookkeepingReconciliationRoute,
   BookkeepingReportsRoute: BookkeepingReportsRoute,
   BookkeepingWeeklyRoute: BookkeepingWeeklyRoute,
@@ -3644,7 +3582,6 @@ const rootRouteChildren: RootRouteChildren = {
   MessagingAnnouncementsRoute: MessagingAnnouncementsRoute,
   MessagingInboxRoute: MessagingInboxRoute,
   MyAccountAppearanceRoute: MyAccountAppearanceRoute,
-  MyAccountNotificationsRoute: MyAccountNotificationsRoute,
   MyAccountProfileRoute: MyAccountProfileRoute,
   MyAccountSecurityRoute: MyAccountSecurityRoute,
   MyChildrenChildIdRoute: MyChildrenChildIdRoute,

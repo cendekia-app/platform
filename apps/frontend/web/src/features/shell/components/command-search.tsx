@@ -15,7 +15,8 @@ import { useDebouncedValue } from "@tanstack/react-pacer";
 import { useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 
-import { openRecord, usePageDestination } from "~/hooks";
+import { openRecord } from "~/hooks";
+import { pageDestination, type PagePath } from "~/lib/page-path";
 
 import { usePeopleSearch } from "../hooks/use-people-search";
 import { useShell } from "../hooks/use-shell";
@@ -33,7 +34,6 @@ function MatchStatus({ query, filter, count }: { query: string; filter: string; 
 export function CommandSearch({ onDone }: { onDone: () => void }) {
   const { navigation, home } = useShell();
   const navigate = useNavigate();
-  const destination = usePageDestination();
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   // Matching waits for a pause in typing, so a slow phone does not redraw the list on every key.
@@ -106,7 +106,7 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
                 matches={matches}
                 onOpen={(route) => {
                   onDone();
-                  void navigate(destination(route));
+                  void navigate(pageDestination(route));
                 }}
               />
             )}
@@ -117,7 +117,7 @@ export function CommandSearch({ onDone }: { onDone: () => void }) {
                 items={items}
                 onOpen={(person) => {
                   onDone();
-                  void navigate({ ...destination(route), state: openRecord(person) });
+                  void navigate({ ...pageDestination(route), state: openRecord(person) });
                 }}
               />
             ))}
@@ -162,7 +162,7 @@ function Pages({
   onOpen,
 }: {
   matches: ReturnType<typeof searchFeatures>;
-  onOpen: (route: string) => void;
+  onOpen: (route: PagePath) => void;
 }) {
   return (
     <CommandGroup heading={m.shell_search_pages()}>

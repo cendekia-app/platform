@@ -3371,6 +3371,8 @@
   "gate_rejected": "Ada pemindaian yang tidak tercatat. Minta guru piket memeriksa presensi.",
   "search_timeline_nav": "Catatan Murid",
   "search_timeline": "Catatan murid",
+  "search_timeline_closed": "Catatan murid belum bisa dibuka dengan akun ini",
+  "search_timeline_closed_hint": "Halaman ini untuk wali kelas, guru BK, dan kepala sekolah. Jika Anda salah satunya, hubungi tata usaha.",
   "search_pupil": "Murid",
   "search_class": "Kelas",
   "search_pick_class": "Pilih kelas",

@@ -1,8 +1,10 @@
+import type { PagePath } from "~/lib/page-path";
+
 import type { NavGlyph, NavItem } from "./navigation";
 
 /** One page the command palette offers: its label, its icon and the place (Beranda or a system) it sits in. */
 type FeatureMatch = {
-  route: string;
+  route: PagePath;
   label: string;
   icon: NavGlyph;
   system: string;

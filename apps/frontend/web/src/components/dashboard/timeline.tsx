@@ -1,6 +1,8 @@
 import { m } from "@cendekia/i18n/messages";
 import { cn } from "@cendekia/ui/lib/utils";
 
+import type { PagePath } from "~/lib/page-path";
+
 import { RouteLink } from "./route-link";
 
 export type TimelineItem = {
@@ -8,7 +10,7 @@ export type TimelineItem = {
   time: string;
   title: string;
   meta?: string;
-  route: string;
+  route: PagePath;
   count?: number;
 };
 

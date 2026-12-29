@@ -25,7 +25,7 @@ it("keeps the home tab brand-only until its navigation is ready", async () => {
   expect(document.title).toBe("Cendekia");
 
   fireEvent.click(retry);
-  await waitFor(() => expect(document.title).toBe("Ringkasan | Cendekia"));
+  await waitFor(() => expect(document.title).toBe("Dasbor | Cendekia"));
   expect(getContext).toHaveBeenCalledTimes(2);
 });
 
@@ -43,6 +43,6 @@ it("keeps the home tab brand-only when workspace discovery fails before navigati
   expect(document.title).toBe("Cendekia");
 
   fireEvent.click(retry);
-  await waitFor(() => expect(document.title).toBe("Ringkasan | Cendekia"));
+  await waitFor(() => expect(document.title).toBe("Dasbor | Cendekia"));
   expect(getContext).toHaveBeenCalledWith(null);
 });
