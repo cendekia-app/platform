@@ -5,11 +5,11 @@ import type {
   IntakeDocumentsItem,
   OwnDetails,
 } from "@cendekia/api-client/admission";
+import { phoneNumber } from "@cendekia/core/identity";
 import { m } from "@cendekia/i18n/messages";
 import { isDate, typedDate } from "@cendekia/ui/lib/calendar";
 
 import { FormError } from "~/api/errors";
-import { phoneNumber } from "~/lib/phone";
 
 export function text(form: FormData, key: string): string {
   const value = form.get(key);

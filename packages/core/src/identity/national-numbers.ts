@@ -7,8 +7,12 @@ import { digits } from "../validation/digits";
  * returns the bare value. These values are personal data: never log them (AGENTS.md).
  */
 
+const nisnLength = 10;
+/** Native form constraints for an unformatted NISN. */
+export const nisnInput = { maxLength: nisnLength, pattern: `[0-9]{${nisnLength}}` } as const;
+
 /** Nomor Induk Siswa Nasional (student number): 10 digits. */
-export const nisn = digits(10, "NISN");
+export const nisn = digits(nisnLength, "NISN");
 
 /** Nomor Induk Kependudukan (population number on the KTP and KK): 16 digits. */
 export const nik = digits(16, "NIK");

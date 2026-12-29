@@ -1,5 +1,6 @@
 import type { Graduate } from "@cendekia/api-client/administration";
 import type { StudentIdentityCheck } from "@cendekia/api-client/people";
+import { nisnInput } from "@cendekia/core/identity";
 import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
@@ -82,8 +83,7 @@ export function PupilDataSheet({
                   name="nisn"
                   required
                   inputMode="numeric"
-                  maxLength={10}
-                  pattern="[0-9]{10}"
+                  {...nisnInput}
                   title={m.ofc_nisn_invalid()}
                 />
               </Field>

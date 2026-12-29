@@ -1,4 +1,5 @@
 import { getSignup, type Signup, type SignupUnit } from "@cendekia/api-client/billing";
+import { levelInfo } from "@cendekia/core/organization";
 import { formatDate, formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
@@ -13,7 +14,6 @@ import { type ReactNode, useState } from "react";
 import { DetailSheet, Section } from "~/components/detail-sheet";
 import { consoleError, ok, readOptions } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
-import { levels } from "~/lib/levels";
 import { useModules } from "~/lib/use-modules";
 import { usePlans } from "~/lib/use-plans";
 
@@ -179,7 +179,11 @@ function AskedSchool({ unit, undecided }: { unit: SignupUnit; undecided: boolean
         </span>
       </span>
       <span className="text-muted-foreground tabular">
-        {[levels[unit.level], unit.npsn && `NPSN ${unit.npsn}`, unit.nsm && `NSM ${unit.nsm}`]
+        {[
+          levelInfo(unit.level).label,
+          unit.npsn && `NPSN ${unit.npsn}`,
+          unit.nsm && `NSM ${unit.nsm}`,
+        ]
           .filter(Boolean)
           .join(", ")}
       </span>

@@ -1,9 +1,10 @@
 import { z } from "zod";
 
 import { digits } from "../validation/digits";
+import { npsnPattern, nsmLength } from "./registry-fields";
 
 /** Nomor Statistik Madrasah: 12 digits. */
-export const nsm = digits(12, "NSM");
+export const nsm = digits(nsmLength, "NSM");
 
 /**
  * Nomor Pokok Sekolah Nasional: 8 characters, digits or capital letters (non-formal units start with a letter).
@@ -12,4 +13,4 @@ export const nsm = digits(12, "NSM");
 export const npsn = z
   .string()
   .transform((s) => s.trim().toUpperCase())
-  .pipe(z.string().regex(/^[0-9A-Z]{8}$/, "NPSN harus 8 karakter huruf atau angka"));
+  .pipe(z.string().regex(new RegExp(`^${npsnPattern}$`), "NPSN harus 8 karakter huruf atau angka"));

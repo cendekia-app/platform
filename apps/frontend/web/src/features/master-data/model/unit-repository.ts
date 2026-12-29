@@ -1,4 +1,5 @@
 import type { UnitSummary } from "@cendekia/api-client/org";
+import { npsnPattern, nsmPattern } from "@cendekia/core/organization";
 
 export type Profile = Pick<UnitSummary, "id" | "name" | "npsn" | "nsm" | "version"> & {
   archived: boolean;
@@ -25,12 +26,16 @@ export interface UnitRepository {
   blank(): Profile;
   save(profile: Profile): Profile[];
 }
+
+const registeredNpsn = new RegExp(`^${npsnPattern}$`);
+const registeredNsm = new RegExp(`^${nsmPattern}$`);
+
 export function validProfile(p: Profile) {
   return (
     !!p.name.trim() &&
     p.name.length <= 200 &&
-    (!p.npsn || /^[0-9A-Z]{8}$/.test(p.npsn)) &&
-    (!p.nsm || /^\d{12}$/.test(p.nsm)) &&
+    (!p.npsn || registeredNpsn.test(p.npsn)) &&
+    (!p.nsm || registeredNsm.test(p.nsm)) &&
     (!p.founded || /^\d{4}$/.test(p.founded))
   );
 }

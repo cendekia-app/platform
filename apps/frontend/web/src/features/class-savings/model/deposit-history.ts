@@ -1,3 +1,5 @@
+import { isRupiah } from "@cendekia/core/finance";
+
 import type { WriteHeaders } from "~/components/desk/desk-request";
 
 export type DepositEntry = {
@@ -92,8 +94,7 @@ export function correctionProblem(
   before: number,
 ): { field: CorrectionField; code: "missing" | "same" | "exceeds" | "short" } | null {
   if (draft.kind === "amount") {
-    if (!Number.isSafeInteger(draft.amount) || draft.amount <= 0)
-      return { field: "amount", code: "missing" };
+    if (!isRupiah(draft.amount) || draft.amount <= 0) return { field: "amount", code: "missing" };
     if (draft.amount > maxLine) return { field: "amount", code: "exceeds" };
     if (draft.amount === before) return { field: "amount", code: "same" };
   }

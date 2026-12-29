@@ -1,4 +1,5 @@
 import type { Foundation } from "@cendekia/api-client/org";
+import { levelInfo } from "@cendekia/core/organization";
 import { formatDate, formatIsoDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
@@ -12,7 +13,6 @@ import { useState } from "react";
 import { AgreementBadge } from "~/components/agreement-badge";
 import { agreementState, currentAgreement, daysBetween } from "~/lib/agreement-state";
 import { useDirectory } from "~/lib/directory";
-import { levels } from "~/lib/levels";
 import { useAgreements } from "~/lib/use-agreements";
 import { usePlans } from "~/lib/use-plans";
 import { useTickets } from "~/lib/use-tickets";
@@ -31,7 +31,7 @@ export function Summary({ foundation }: { foundation: Foundation }) {
   );
   const state = agreement && agreementState(agreement, today);
   const left = agreement ? daysBetween(today, agreement.endsOn) : 0;
-  const kinds = [...new Set(own.map((unit) => levels[unit.level]))].join(", ");
+  const kinds = [...new Set(own.map((unit) => levelInfo(unit.level).label))].join(", ");
   return (
     <>
       {agreements.data && !agreement && (

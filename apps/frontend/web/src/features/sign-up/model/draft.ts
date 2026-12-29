@@ -4,9 +4,8 @@ import {
   type SignupRequestModulesItem,
   SignupUnitLevel,
 } from "@cendekia/api-client/billing";
+import { phoneNumber } from "@cendekia/core/identity";
 import { levelInfo } from "@cendekia/core/organization";
-
-import { phoneNumber } from "~/lib/phone";
 
 export type DraftUnit = {
   /** Keeps a row's fields in place while others are added or removed. */

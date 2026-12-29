@@ -1,4 +1,5 @@
 import type { Application } from "@cendekia/api-client/admission";
+import { nisnInput } from "@cendekia/core/identity";
 import { m } from "@cendekia/i18n/messages";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { DateInput } from "@cendekia/ui/components/date-input";
@@ -75,8 +76,7 @@ function ChildFields({
         <Input
           name="nisn"
           inputMode="numeric"
-          maxLength={10}
-          pattern="[0-9]{10}"
+          {...nisnInput}
           title={m.pupil_bad_nisn()}
           defaultValue={child?.nisn}
         />

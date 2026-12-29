@@ -11,10 +11,10 @@ import {
   createGuardianBodyNikRegExp,
   createGuardianBodyPhoneRegExp,
 } from "@cendekia/contracts/people";
+import { phoneNumber } from "@cendekia/core/identity";
 import { m } from "@cendekia/i18n/messages";
 
 import { problemCode } from "~/api/errors";
-import { phoneNumber } from "~/lib/phone";
 
 import { studentProblem } from "./student-status";
 
