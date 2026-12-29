@@ -8,8 +8,7 @@ function HandoversRoute() {
   const [unit] = useActiveUnit();
   const canCorrect = useCanAct("/savings/handovers", "finance.handover.correct");
   const canResolve = useCanAct("/savings/handovers", "finance.handover.resolve");
-  const canActLive = useCanAct("/savings/handovers", "finance.handover.count");
-  const canAct = import.meta.env.VITE_API_MOCK === "true" || canActLive;
+  const canAct = useCanAct("/savings/handovers", "finance.handover.count");
   return (
     <HandoversPage
       canCorrect={canCorrect}

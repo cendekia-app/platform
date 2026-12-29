@@ -3,6 +3,7 @@ import { setupWorker } from "msw/browser";
 
 import type { Repositories } from "~/api/repositories";
 
+import { cashHandlers } from "./demo/cash";
 import { demoAccountHandler } from "./demo/fees";
 import { portalHandlers } from "./demo/portal";
 import { savingsHandlers } from "./demo/savings-handlers";
@@ -24,6 +25,7 @@ export const worker = setupWorker(
 );
 
 export const scenarioHandlers = (store: DemoStore, settings: Repositories["settings"]) => [
+  ...cashHandlers(store, settings),
   ...calendarPolicyHandlers(settings),
   ...portalHandlers(store),
   ...savingsHandlers(store),

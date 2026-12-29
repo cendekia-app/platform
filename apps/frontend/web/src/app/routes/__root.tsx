@@ -15,9 +15,7 @@ import { Devtools } from "../devtools";
 function SavingsBanner() {
   const path = useRouterState({ select: (state) => state.location.pathname });
   const closes = useIsReleased("finance.day_close");
-  return closes &&
-    import.meta.env.VITE_API_MOCK !== "true" &&
-    /^\/(?:finance\/savings|(?:family-|student-|class-)?savings|teller-desk)(?:\/|$)/.test(path) ? (
+  return closes && /^\/(?:finance\/savings|(?:class-)?savings|teller-desk)(?:\/|$)/.test(path) ? (
     <LockedBanner />
   ) : null;
 }

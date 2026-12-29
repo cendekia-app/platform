@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 export function useBusinessDay(unit: string | null) {
   return useQuery({
     queryKey: ["cash", unit, "business-day"],
-    enabled: !!unit && import.meta.env.VITE_API_MOCK !== "true",
+    enabled: !!unit,
     retry: false,
     staleTime: 30000,
     refetchInterval: 60000,
