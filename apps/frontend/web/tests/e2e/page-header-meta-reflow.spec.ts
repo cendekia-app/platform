@@ -25,12 +25,11 @@ for (const [scope, theme] of [
     }
 
     const header = page.getByRole("heading", { level: 1 }).locator("..");
-    await expect(
-      header.getByRole("link", {
-        name: scope === "school" ? "Persetujuan" : "Lembaga",
-        exact: true,
-      }),
-    ).toBeVisible();
+    const action =
+      scope === "school"
+        ? header.getByRole("link", { name: "Persetujuan", exact: true })
+        : page.getByRole("main").getByRole("button", { name: /^TK Bina Bangsa/ });
+    await expect(action).toBeVisible();
     const date = header.getByText("Rabu, 16 Desember 2026", { exact: true });
     await expect(date).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -43,11 +42,11 @@ for (const [scope, theme] of [
       await document.fonts.ready;
     });
     await expect
-      .poll(() =>
-        date.evaluate((node) => {
+      .poll(async () => {
+        const actionBox = await action.boundingBox();
+        if (!actionBox) return null;
+        return date.evaluate((node, top) => {
           const chip = node.parentElement!.getBoundingClientRect();
-          const pageBar = node.closest("main")!.querySelector("h1")!.parentElement!;
-          const firstAction = pageBar.querySelector("button, a")!.getBoundingClientRect();
           const range = document.createRange();
           range.selectNodeContents(node);
           const text = range.getBoundingClientRect();
@@ -57,10 +56,10 @@ for (const [scope, theme] of [
               text.bottom <= chip.bottom &&
               text.left >= chip.left &&
               text.right <= chip.right,
-            clearsAction: text.bottom <= firstAction.top,
+            clearsAction: text.bottom <= top,
           };
-        }),
-      )
+        }, actionBox.y);
+      })
       .toEqual({ fitsChip: true, clearsAction: true });
   });
 }

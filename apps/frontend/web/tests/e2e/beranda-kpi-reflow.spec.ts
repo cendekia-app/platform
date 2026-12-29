@@ -13,6 +13,7 @@ for (const { width, fontSize, theme } of cases) {
   }) => {
     await page.addInitScript((value) => localStorage.setItem("cendekia-theme", value), theme);
     await page.setViewportSize({ width, height: 900 });
+    await page.clock.setFixedTime(new Date("2026-12-16T12:00:00+07:00"));
     await page.goto("/");
     await page
       .getByRole("button", { name: /Semua lembaga/ })
@@ -21,7 +22,7 @@ for (const { width, fontSize, theme } of cases) {
       .click();
     await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
     await expect(page).toHaveURL(/unit=/);
-    const card = page.getByRole("main").getByRole("link", { name: /Kehadiran murid.+hari ini/i });
+    const card = page.getByRole("main").getByRole("link", { name: /Hadir hari ini/i });
     await expect(card).toBeVisible();
     await page.evaluate((size) => {
       document.documentElement.style.fontSize = size;
@@ -29,9 +30,9 @@ for (const { width, fontSize, theme } of cases) {
     }, fontSize);
 
     const fields = [
-      card.getByText("Kehadiran murid", { exact: true }),
+      card.getByText("Hadir hari ini", { exact: true }),
       card.getByText(/^[0-9,.]+%$/),
-      card.getByText("hari ini", { exact: true }),
+      card.getByText(/\d+ dari \d+ rombel/),
       card.getByText("Sakit, izin", { exact: true }),
       card.getByText("Alpa", { exact: true }),
     ];

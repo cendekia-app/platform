@@ -35,8 +35,8 @@ describe("Beranda work links in a school unit", () => {
       });
 
       const main = within(await screen.findByRole("main"));
-      expect(await main.findByText(m.dashboard_waiting_decision())).toBeVisible();
-      expect(main.getByRole("button", { name: /^Periode(?: kehadiran)?:/ })).toBeVisible();
+      expect(await main.findByRole("heading", { level: 1 })).toBeVisible();
+      expect(main.queryByText(m.dashboard_present_today())).toBeNull();
       expect(screen.getAllByRole("link", { name: /^Tugas/ })[0]).toHaveAttribute(
         "href",
         `/tasks?unit=${unit}`,

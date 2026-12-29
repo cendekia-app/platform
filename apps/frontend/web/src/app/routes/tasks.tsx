@@ -1,13 +1,10 @@
 import { m } from "@cendekia/i18n/messages";
+import { Block, Page, PageHeader } from "@cendekia/ui/components/page";
 import { CheckCircleIcon } from "@phosphor-icons/react";
-import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 
 import { PageMessage } from "~/components/states/page-message";
-import { shellQueryKey, useScopeUnit } from "~/features/shell";
-import { TasksPage } from "~/features/tasks";
-import { useActiveUnit } from "~/hooks";
-import { useRepositories } from "~/providers/repositories";
+import { useScopeUnit } from "~/features/shell";
 
 import { Waiting } from "./-waiting";
 import { useApprovalTopics } from "./-waiting-topics";
@@ -26,28 +23,13 @@ function WaitingForMe() {
 }
 
 function TasksRoute() {
-  const [unit] = useActiveUnit();
-  const navigate = useNavigate();
-  const { shell } = useRepositories();
-  const isDemo = import.meta.env.VITE_API_MOCK === "true";
-  const { data } = useQuery({
-    queryKey: [...shellQueryKey, "workspace"],
-    queryFn: () => shell.getWorkspace(),
-    enabled: isDemo,
-  });
-  const activeUnitName = data?.units.find((item) => item.id === unit)?.name ?? null;
-
   return (
-    <TasksPage
-      key={`${unit ?? "none"}:${activeUnitName ?? ""}`}
-      unitName={activeUnitName}
-      viewerName={data?.person ?? null}
-      waiting={<WaitingForMe />}
-      onNavigate={(route) => {
-        void navigate({ to: route as never });
-      }}
-    />
+    <Page>
+      <PageHeader title={m.nav_tasks()} />
+      <Block>
+        <WaitingForMe />
+      </Block>
+    </Page>
   );
 }
-
 export const Route = createFileRoute("/tasks")({ component: TasksRoute });

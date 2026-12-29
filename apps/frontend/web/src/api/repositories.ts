@@ -12,7 +12,6 @@ import {
   type DepositHistoryRepository,
   type ClassSavingsRepository,
 } from "~/features/class-savings";
-import { dashboardsApi, type DashboardRepository } from "~/features/dashboards";
 import { deductionApi, type DeductionRepository } from "~/features/deductions";
 import { identityApi } from "~/features/identity";
 import { reportApi } from "~/features/importer/hooks/report-api";
@@ -69,7 +68,6 @@ export type Repositories = {
   people?: PeopleFinder;
   savings: SavingsRepository;
   tellerDeposits: TellerDepositRepository;
-  dashboards: DashboardRepository;
   withdrawals: WithdrawalRepository;
   ledger: LedgerRepository;
 };
@@ -93,7 +91,6 @@ export const apiRepositories: Repositories = {
   people: peopleFinderApi,
   savings: savingsApi,
   tellerDeposits: tellerApi,
-  dashboards: dashboardsApi,
   withdrawals: withdrawalApi,
   deductions: deductionApi,
   purposes: purposeApi,

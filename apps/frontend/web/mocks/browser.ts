@@ -5,6 +5,7 @@ import type { Repositories } from "~/api/repositories";
 
 import { demoAccountHandler } from "./demo/fees";
 import { portalHandlers } from "./demo/portal";
+import { calendarPolicyHandlers } from "./demo/settings";
 import type { DemoStore } from "./demo/store";
 import { handlers } from "./handlers";
 
@@ -21,6 +22,7 @@ export const worker = setupWorker(
   ...handlers,
 );
 
-export const scenarioHandlers = (store: DemoStore, _settings: Repositories["settings"]) => [
+export const scenarioHandlers = (store: DemoStore, settings: Repositories["settings"]) => [
+  ...calendarPolicyHandlers(settings),
   ...portalHandlers(store),
 ];

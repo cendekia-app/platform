@@ -6,7 +6,6 @@ import { createDemoAccess } from "./access";
 import { createDemoAccount } from "./account";
 import { demoBilling } from "./billing";
 import { classSavingsOf } from "./class-savings";
-import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
 import { demoPeriods } from "./periods";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
 import { demoSavingsRequests } from "./savings-requests";
@@ -70,11 +69,6 @@ export function createDemoRepositories(
     account: createDemoAccount(now),
     classSavings: {
       snapshot: (unitId, className) => classSavingsOf(store.read(), unitId, className),
-    },
-    dashboards: {
-      getSchoolOverview: async (unitId, period) =>
-        schoolOverviewOf(store.read(), unit(unitId), now(), period),
-      getFoundationOverview: async () => foundationOverviewOf(store.read(), now()),
     },
     savings: {
       listAccounts: async (unitId) => accountsOf(store.read(), unit(unitId)),
