@@ -17,6 +17,25 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement/internal/domain"
 )
 
+type ActiveUnit struct {
+	Unit, Foundation value.ID
+}
+
+func ActiveUnits(ctx context.Context, pool db.ConsolePool, module string, on value.Date) ([]ActiveUnit, error) {
+	var units []ActiveUnit
+	err := db.InConsoleBatch(tenancy.WithConsole(ctx), pool.Pool, func(b *pgx.Batch) {
+		b.Queue(`SELECT DISTINCT a.unit_id,g.foundation_id
+ FROM entitlement.activation a JOIN entitlement.agreement g ON g.id=a.agreement_id
+ WHERE a.module=$1 AND $2 BETWEEN a.starts_on AND a.ends_on
+ AND a.starts_on>=g.starts_on AND a.ends_on<=g.ends_on ORDER BY a.unit_id`, module, on).Query(func(rows pgx.Rows) error {
+			var err error
+			units, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ActiveUnit])
+			return db.Doing("read active units", err)
+		})
+	})
+	return units, db.Doing("list active units", err)
+}
+
 type Store struct {
 	pool  *pgxpool.Pool
 	flags *flag.Store

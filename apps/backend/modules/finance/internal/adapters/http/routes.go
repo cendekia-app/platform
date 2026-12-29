@@ -65,6 +65,7 @@ type Savings struct {
 	cardLimits      cardWindow
 	StudentCards    people.Cards
 	Reconciliations ReconciliationStore
+	Metrics         application.Metrics
 	Checks          CheckStore
 	Documents       *application.Documents
 	Custody         application.Custody
@@ -99,6 +100,7 @@ func RegisterContracts(c app.Contracts) { (&Savings{}).RegisterContracts(c) }
 func (h *Savings) RegisterContracts(c app.Contracts) {
 	h.registerFeeContracts(c)
 	h.registerReconciliationContracts(c)
+	h.registerMetrics(c)
 	h.registerAccountContracts(c)
 	h.registerCardContracts(c)
 	h.registerReportContracts(c)

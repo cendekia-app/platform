@@ -5657,6 +5657,34 @@ components:
       required:
         - cardCode
       type: object
+    MonthIncidents:
+      additionalProperties: false
+      properties:
+        criticalOpened:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        criticalOverThreeWorkingDays:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        maxCriticalAgeWorkingDays:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        month:
+          maxLength: 7
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          type: string
+      required:
+        - month
+        - criticalOpened
+        - criticalOverThreeWorkingDays
+        - maxCriticalAgeWorkingDays
+      type: object
     MovementTotals:
       additionalProperties: false
       description: closing = opening + deposits − deductions − withdrawals + net corrections (BR-002).
@@ -6008,6 +6036,38 @@ components:
       required:
         - from
         - to
+      type: object
+    PilotMetrics:
+      additionalProperties: false
+      properties:
+        foundationId:
+          format: uuid
+          maxLength: 36
+          type: string
+        from:
+          format: date
+          maxLength: 10
+          type: string
+        months:
+          items:
+            $ref: "#/components/schemas/MonthIncidents"
+          maxItems: 7
+          type: array
+        to:
+          format: date
+          maxLength: 10
+          type: string
+        weeks:
+          items:
+            $ref: "#/components/schemas/UnitWeek"
+          maxItems: 78
+          type: array
+      required:
+        - foundationId
+        - from
+        - to
+        - weeks
+        - months
       type: object
     ProblemDetail:
       additionalProperties: false
@@ -7563,6 +7623,93 @@ components:
         - unitName
         - coverage
       type: object
+    UnitWeek:
+      additionalProperties: false
+      properties:
+        activeShare:
+          description: Basis points, excluded for no_school.
+          format: int32
+          maximum: 10000
+          minimum: 0
+          type: integer
+        cleanWeek:
+          type: boolean
+        dailyCloses:
+          format: int32
+          maximum: 7
+          minimum: 0
+          type: integer
+        depositsCount:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        depositsTotal:
+          description: Rupiah.
+          format: int64
+          maximum: 9007199254740991
+          minimum: 0
+          type: integer
+        homeroomActive:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        homeroomTotal:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        openDays:
+          format: int32
+          maximum: 7
+          minimum: 0
+          type: integer
+        state:
+          enum:
+            - on_target
+            - below_target
+            - no_school
+          type: string
+        treasurersActive:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        treasurersTotal:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        unexplainedDifferences:
+          format: int32
+          maximum: 2147483647
+          minimum: 0
+          type: integer
+        unitId:
+          format: uuid
+          maxLength: 36
+          type: string
+        weekStart:
+          format: date
+          maxLength: 10
+          type: string
+      required:
+        - unitId
+        - weekStart
+        - state
+        - openDays
+        - treasurersTotal
+        - treasurersActive
+        - homeroomTotal
+        - homeroomActive
+        - activeShare
+        - depositsCount
+        - depositsTotal
+        - dailyCloses
+        - unexplainedDifferences
+        - cleanWeek
+      type: object
     VersionConflict:
       additionalProperties: false
       description: An RFC 9457 version-conflict problem with the resource's current version.
@@ -8480,6 +8627,109 @@ paths:
       tags:
         - finance
       x-permission: finance.reconciliation_run.read
+      x-scope: console
+  /console/pilot-metrics:
+    get:
+      description: "Weekly savings use and monthly critical incidents for one foundation, up to 26 weeks. Problems: range-too-long."
+      operationId: getPilotMetrics
+      parameters:
+        - description: Foundation to measure.
+          explode: false
+          in: query
+          name: foundationId
+          required: true
+          schema:
+            description: Foundation to measure.
+            format: uuid
+            maxLength: 36
+            type: string
+        - description: First Monday, inclusive.
+          explode: false
+          in: query
+          name: from
+          required: true
+          schema:
+            description: First Monday, inclusive.
+            format: date
+            maxLength: 10
+            type: string
+        - description: Following Monday, exclusive.
+          explode: false
+          in: query
+          name: to
+          required: true
+          schema:
+            description: Following Monday, exclusive.
+            format: date
+            maxLength: 10
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PilotMetrics"
+          description: OK
+        "400":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Bad Request
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unauthorized
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Forbidden
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Found
+        "422":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Unprocessable Entity
+        "429":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Too Many Requests
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Internal Server Error
+        "501":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Not Implemented
+        "503":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+          description: Service Unavailable
+      security:
+        - clerk: []
+      summary: Penggunaan tabungan per minggu
+      tags:
+        - finance
+      x-permission: finance.pilot_metrics.read
       x-scope: console
   /console/units/{unitId}/savings-regional-checks:
     get:

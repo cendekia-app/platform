@@ -979,6 +979,21 @@ type PayoutPinFailure struct {
 	At          pgtype.Timestamptz
 }
 
+type PilotUsageWeek struct {
+	UnitID                 uuid.UUID
+	WeekStart              pgtype.Date
+	OpenDays               int32
+	TreasurersTotal        int32
+	TreasurersActive       int32
+	HomeroomTotal          int32
+	HomeroomActive         int32
+	DepositsCount          int32
+	DepositsTotal          int64
+	DailyCloses            int32
+	UnexplainedDifferences int32
+	ComputedAt             pgtype.Timestamptz
+}
+
 type PinFailure struct {
 	UnitID      uuid.UUID
 	ID          uuid.UUID
