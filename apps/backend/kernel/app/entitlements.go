@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -64,8 +63,7 @@ func entitled(api huma.API, g EntitlementGuard, key string, unit bool, log *slog
 		case errors.Is(err, ErrModuleReadOnly):
 			_ = huma.WriteErr(api, ctx, 403, "", &ProblemDetails{Status: 403, Title: "Masa aktif modul ini sudah berakhir; data hanya bisa dilihat", Type: "https://cendekia.app/problems/module-read-only"})
 		default:
-			log.ErrorContext(ctx.Context(), "entitlement check failed", "error_type", fmt.Sprintf("%T", err))
-			_ = huma.WriteErr(api, ctx, 503, "Layanan sedang sibuk, coba lagi sebentar")
+			writeUnavailable(api, ctx, log, "entitlement check failed", err)
 		}
 	}
 }

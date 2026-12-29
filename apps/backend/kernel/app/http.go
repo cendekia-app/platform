@@ -413,8 +413,7 @@ func tenant(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "", &ProblemDetails{Status: 403, Title: "Anda tidak memiliki akses ke unit ini", Type: "https://cendekia.app/problems/no-membership"})
 				return
 			case err != nil:
-				log.ErrorContext(ctx.Context(), "resolve tenancy scope", "error_type", fmt.Sprintf("%T", err))
-				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
+				writeUnavailable(api, ctx, log, "resolve tenancy scope", err)
 				return
 			case !scope.Write && writesData(ctx.Method(), ctx.Operation()):
 				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "Anda hanya dapat melihat data unit ini")
@@ -461,8 +460,7 @@ func permit(az authz.Authorizer, cat authz.Catalogue, log *slog.Logger, localDev
 				writeForbidden(api, ctx)
 				return
 			case err != nil:
-				log.ErrorContext(ctx.Context(), "authorize", "permission", permission, "error_type", fmt.Sprintf("%T", err))
-				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
+				writeUnavailable(api, ctx, log, "authorize", err, "permission", permission)
 				return
 			}
 			next(actingAs(ctx, subject, role))
@@ -587,8 +585,7 @@ func foundation(r tenancy.Resolver, log *slog.Logger) groupMiddleware {
 			s, err := r.ResolveFoundation(ctx.Context(), subject, f)
 			switch {
 			case err != nil && !errors.Is(err, tenancy.ErrForbidden):
-				log.ErrorContext(ctx.Context(), "resolve foundation", "error_type", fmt.Sprintf("%T", err))
-				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
+				writeUnavailable(api, ctx, log, "resolve foundation", err)
 			case err != nil || s.Write || s.Unit != (value.ID{}) || s.Subject != subject || s.Foundation != f || len(s.Units) == 0:
 				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "", &ProblemDetails{Status: http.StatusForbidden, Title: "Anda tidak memiliki akses ke yayasan ini", Type: "https://cendekia.app/problems/no-membership"})
 			default:

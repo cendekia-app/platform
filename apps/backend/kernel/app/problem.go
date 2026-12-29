@@ -146,11 +146,24 @@ func init() {
 	}
 }
 
+// left reports whether the caller went away before the request finished, as a browser does when a person opens
+// another page. Such a request did not fail, so nobody has to be told about it.
+func left(ctx huma.Context, err error) bool {
+	return errors.Is(ctx.Context().Err(), context.Canceled) && errors.Is(err, context.Canceled)
+}
+
+// writeUnavailable answers 503 when a check that guards the request could not be made, and records which one.
+func writeUnavailable(api huma.API, ctx huma.Context, log *slog.Logger, check string, err error, attrs ...any) {
+	if !left(ctx, err) {
+		log.ErrorContext(ctx.Context(), check, append(attrs, "error_type", fmt.Sprintf("%T", err))...)
+	}
+	_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
+}
+
 // logUnexpected records what kind of failure an operation hit. The error's text
-// may quote a row, so only its type and SQLSTATE are kept. A request the caller
-// left before it finished did not fail.
+// may quote a row, so only its type and SQLSTATE are kept.
 func logUnexpected(ctx huma.Context, errs []error) {
-	if errors.Is(ctx.Context().Err(), context.Canceled) && errors.Is(errors.Join(errs...), context.Canceled) {
+	if left(ctx, errors.Join(errs...)) {
 		return
 	}
 	attrs := []any{}

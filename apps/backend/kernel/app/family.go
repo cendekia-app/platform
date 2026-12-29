@@ -2,7 +2,6 @@ package app
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -48,8 +47,7 @@ func child(r tenancy.FamilyResolver, log *slog.Logger) groupMiddleware {
 			s, err := r.ResolveChild(tenancy.WithFresh(ctx.Context()), subject, id)
 			switch {
 			case err != nil && !errors.Is(err, tenancy.ErrForbidden):
-				log.ErrorContext(ctx.Context(), "resolve family scope", "error_type", fmt.Sprintf("%T", err))
-				_ = huma.WriteErr(api, ctx, http.StatusServiceUnavailable, "Layanan sedang sibuk, coba lagi sebentar")
+				writeUnavailable(api, ctx, log, "resolve family scope", err)
 			case err != nil || s.Child != id || s.Subject != subject || s.Unit == (value.ID{}) || s.Foundation == (value.ID{}) || (s.Guardian == (value.ID{})) != s.Self || len(s.Units) > 0:
 				_ = huma.WriteErr(api, ctx, http.StatusNotFound, "", &ProblemDetails{Status: http.StatusNotFound, Title: "Data anak ini tidak bisa ditampilkan", Type: "https://cendekia.app/problems/child-not-found"})
 			default:
