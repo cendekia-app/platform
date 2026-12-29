@@ -23,11 +23,13 @@ import (
 )
 
 // Directory checks entitlement, clearance, channel policy, staff permission
-// and dated roster relations. Members returns only enrolled accounts and
-// locks the account snapshots for a write, including their pending totals.
+// and dated roster relations. Placed finds the enrolled students; Members
+// returns their accounts and locks the snapshots for a write, including
+// their pending totals.
 type Directory interface {
 	Authorize(context.Context, pgx.Tx, value.Date, domain.Selection, bool) (application.Access, error)
-	Members(context.Context, pgx.Tx, value.Date, domain.Selection, bool) ([]domain.Candidate, string, error)
+	Placed(context.Context, pgx.Tx, value.Date, domain.Selection) (domain.Placed, error)
+	Members(context.Context, pgx.Tx, domain.Placed, domain.Selection, bool) ([]domain.Candidate, string, error)
 }
 
 // Numbering is the transaction-bound subset of setting.Service.
@@ -290,12 +292,8 @@ func (x session) lock(ctx context.Context) (value.ID, value.ID, error) {
 }
 
 func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, out *domain.RecordedDeposit) error {
-	// Resolve the two directory labels before taking the school-wide clearing lock.
+	// Ask the other modules before taking the clearing lock, which every deposit of the school waits for.
 	staffName, className, err := s.snapshotNames(ctx, out)
-	if err != nil {
-		return err
-	}
-	cash, clearing, err := x.lock(ctx)
 	if err != nil {
 		return err
 	}
@@ -303,7 +301,15 @@ func (s PendingStore) post(ctx context.Context, x session, d domain.Submission, 
 	if d.Teller {
 		q.Account = d.Lines[0].AccountID
 	}
-	members, _, err := s.Directory.Members(ctx, x.tx, x.on, q, true)
+	placed, err := s.Directory.Placed(ctx, x.tx, x.on, q)
+	if err != nil {
+		return err
+	}
+	cash, clearing, err := x.lock(ctx)
+	if err != nil {
+		return err
+	}
+	members, _, err := s.Directory.Members(ctx, x.tx, placed, q, true)
 	if err != nil {
 		return err
 	}
