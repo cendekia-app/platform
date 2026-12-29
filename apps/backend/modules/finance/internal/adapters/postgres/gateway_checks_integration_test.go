@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/cendekia-app/platform/apps/backend/engines/ledger"
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	pgfees "github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
@@ -102,6 +103,64 @@ func TestNightlyGatewayEvidence(t *testing.T) {
 	var posted int
 	if err = f.owner.QueryRow(f.ctx, "SELECT count(*) FROM finance.gateway_settlement").Scan(&posted); err != nil || posted != 1 {
 		t.Fatal("settlement repeated", posted, err)
+	}
+}
+
+func TestGatewayEvidenceAfterClose(t *testing.T) {
+	t.Parallel()
+	f, n, _ := onlineFixture(t)
+	n.Amount = n.Quoted
+	r := providerEvidence(n)
+	// Thursday closes before the callback arrives. This school reopens on Monday.
+	clock := value.FixedClock{T: n.PaidAt.Add(6 * time.Hour)}
+	book := ledger.NewBook(f.app, clock)
+	if err := db.InTenantTx(f.ctx, f.app, "close receipt day", func(tx db.TenantTx) error {
+		return book.LockThrough(f.ctx, tx, r.Day)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.repo.SavingsRepository = pgfees.NewSavingsRepository(f.app, clock)
+	f.repo.Audit = feeAudit{}
+	f.repo.Week = func(context.Context, value.Date) ([]int32, error) { return []int32{1, 2, 3, 4}, nil }
+	lockedFigures := func() string {
+		t.Helper()
+		var figures string
+		if err := f.owner.QueryRow(f.ctx, `SELECT jsonb_object_agg(account_id, total)::text FROM
+ (SELECT account_id, sum(amount) AS total FROM finance.ledger_posting WHERE posted_on=$1 GROUP BY account_id) balances`, r.Day).Scan(&figures); err != nil {
+			t.Fatal(err)
+		}
+		return figures
+	}
+	before := lockedFigures()
+	initial := f.gatewayBooks(t)
+	f.call(t, f.maker, "importFeeStatement", value.ID{}, 0, statementInput(n.Merchant.Bank, "trial1829", r.Batches[0].Net), nil, nil)
+	for _, key := range []string{"report", "refresh"} {
+		if err := f.repo.Capture(t.Context(), n, true); err != nil {
+			t.Fatal(err)
+		}
+		f.retryReport(t, r, key)
+		checks := f.reconciliations(t, false)
+		if len(checks) != 1 || checks[0].Status != "matched" || checks[0].Captured != n.Amount || checks[0].Applied != n.Amount {
+			t.Fatal(key, checks)
+		}
+		if got := lockedFigures(); got != before {
+			t.Fatalf("%s changed locked figures from %s to %s", key, before, got)
+		}
+		// Capture, invoice payment and settlement each post exactly once.
+		var monday int
+		if err := f.owner.QueryRow(f.ctx, "SELECT count(*) FROM finance.ledger_journal WHERE posted_on=$1", r.Day.AddDays(4)).Scan(&monday); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.gatewayBooks(t); monday != 3 || got.Journals != initial.Journals+3 || got.Captures != 1 || got.Receipts != 1 || got.Settlements != 1 {
+			t.Fatalf("%s left %d Monday journals and %+v", key, monday, got)
+		}
+	}
+	var page a.GatewayPage
+	c := f.checker
+	c.Read = true
+	f.call(t, c, "listGatewayPayments", value.ID{}, 0, a.GatewayQuery{Limit: 50}, &page, nil)
+	if len(page.Items) != 1 || !page.Items[0].ReceivedAt.Equal(n.PaidAt) {
+		t.Fatalf("want original received instant %v, got %+v", n.PaidAt, page.Items)
 	}
 }
 
