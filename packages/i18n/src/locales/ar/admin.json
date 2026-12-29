@@ -16,6 +16,7 @@
   "console_usage_books": "الدفاتر",
   "console_usage_closed": "الإقفال / أيام العمل",
   "console_usage_differences": "فروق غير مبررة",
+  "console_usage_deposits": "{count} إيداعات",
   "console_usage_amount": "إجمالي الإيداعات",
   "console_usage_incidents": "الحوادث الحرجة شهريًا",
   "console_usage_month": "الشهر",

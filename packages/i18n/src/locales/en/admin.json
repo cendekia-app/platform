@@ -16,6 +16,7 @@
   "console_usage_books": "Books",
   "console_usage_closed": "Closes / open days",
   "console_usage_differences": "Unexplained differences",
+  "console_usage_deposits": "{count} deposits",
   "console_usage_amount": "Total deposits",
   "console_usage_incidents": "Critical incidents by month",
   "console_usage_month": "Month",

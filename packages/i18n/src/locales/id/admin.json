@@ -16,6 +16,7 @@
   "console_usage_books": "Pembukuan",
   "console_usage_closed": "Tutup kas / hari buka",
   "console_usage_differences": "Selisih tanpa penjelasan",
+  "console_usage_deposits": "{count} setoran",
   "console_usage_amount": "Total setoran",
   "console_usage_incidents": "Insiden kritis per bulan",
   "console_usage_month": "Bulan",

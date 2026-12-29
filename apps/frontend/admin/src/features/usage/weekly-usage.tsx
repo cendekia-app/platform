@@ -65,7 +65,7 @@ export function WeeklyUsage({ foundationId }: { foundationId: string }) {
           <>
             <Table
               caption={m.console_usage_title()}
-              minWidth="min-w-5xl"
+              minWidth="min-w-4xl"
               columns={[
                 { label: m.console_unit() },
                 { label: m.console_usage_week() },
@@ -73,9 +73,6 @@ export function WeeklyUsage({ foundationId }: { foundationId: string }) {
                 { label: m.console_usage_books() },
                 { label: m.console_usage_differences(), align: "right" },
                 { label: m.console_usage_closed(), align: "right" },
-                { label: m.access_role_treasurer(), align: "right" },
-                { label: m.access_role_homeroom_teacher(), align: "right" },
-                { label: m.policy_group_deposit(), align: "right" },
                 { label: m.console_usage_amount(), align: "right" },
               ]}
             >
@@ -91,6 +88,14 @@ export function WeeklyUsage({ foundationId }: { foundationId: string }) {
                           <strong>{formatNumber(w.activeShare / 100)}%</strong>
                         )}
                         <Badge tone={state.tone}>{state.label()}</Badge>
+                        <span className="text-xs text-muted-foreground tabular">
+                          {m.access_role_treasurer()} {formatNumber(w.treasurersActive)} /{" "}
+                          {formatNumber(w.treasurersTotal)}
+                        </span>
+                        <span className="text-xs text-muted-foreground tabular">
+                          {m.access_role_homeroom_teacher()} {formatNumber(w.homeroomActive)} /{" "}
+                          {formatNumber(w.homeroomTotal)}
+                        </span>
                       </div>
                     </Cell>
                     <Cell>
@@ -107,13 +112,13 @@ export function WeeklyUsage({ foundationId }: { foundationId: string }) {
                       {w.dailyCloses} / {w.openDays}
                     </Cell>
                     <Cell align="right">
-                      {formatNumber(w.treasurersActive)} / {formatNumber(w.treasurersTotal)}
+                      <div className="grid justify-items-end gap-1">
+                        <span className="whitespace-nowrap">{formatRupiah(w.depositsTotal)}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {m.console_usage_deposits({ count: formatNumber(w.depositsCount) })}
+                        </span>
+                      </div>
                     </Cell>
-                    <Cell align="right">
-                      {formatNumber(w.homeroomActive)} / {formatNumber(w.homeroomTotal)}
-                    </Cell>
-                    <Cell align="right">{formatNumber(w.depositsCount)}</Cell>
-                    <Cell align="right">{formatRupiah(w.depositsTotal)}</Cell>
                   </tr>
                 );
               })}
