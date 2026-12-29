@@ -97,7 +97,7 @@
   description: Needs an answer before work can start
 - name: pilot
   color: 0e8a16
-  description: Change asked for by the Pilot foundation, planned for this sprint
+  description: Change asked for by a Pilot school; new, or planned for this sprint
 - name: "pilot:next"
   color: c2e0c6
   description: Pilot change planned for the next release

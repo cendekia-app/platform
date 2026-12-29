@@ -30,8 +30,8 @@ password, PIN or one-time code.
    Follow [Respond to an incident](respond-to-an-incident.md#steps). Confirm the restricted incident record
    shows the detection time, severity and lead before continuing. Never wait for GitHub or Monday.
 
-3. Open the existing ticket or choose **Catat tiket**. Record foundation, unit, channel, category, reporter's
-   role, time received, and a summary. Write the role, never a name, NISN, NIK, phone number or email.
+3. Open the existing ticket or choose **Catat tiket**. Record foundation, channel, category, reporter's role,
+   time received, and a summary. The console has no unit field yet: write the unit in the restricted support log. Write the role, never a name, NISN, NIK, phone number or email.
 
    Check: the summary makes sense to a colleague and identifies nobody.
 
@@ -79,7 +79,7 @@ comment on the issue. Remove `needs-triage` and check the issue against the deci
 
 | Decision     | Action on the GitHub issue                                                                                                               |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| This sprint  | Keep `pilot` and set **Iteration** to this week in **Cendekia delivery → All items**.                                                    |
+| This sprint  | Keep `pilot`, remove `pilot:next` if the issue had it, and set **Iteration** to this week in **Cendekia delivery → All items**.          |
 | Next release | Replace `pilot` with `pilot:next`. Leave it out of this week's iteration.                                                                |
 | Declined     | Remove `pilot`, explain why in the comment, apply `wontfix` and close the issue. Mark it due in the foundation's next report in the log. |
 
@@ -111,7 +111,8 @@ No ticket from today lacks a first response, and every open one has a next date.
 Reopen a ticket closed too early; its history stays. If personal data was written in a summary, correct it at once and
 tell the incident lead: a summary is the wrong place for it.
 
-For a wrong decision, have Fariz correct the issue comment, labels, iteration and log, then recheck the reserve
+For a wrong decision, have Fariz correct the issue comment, labels, iteration and log. Reopen the issue if it was
+closed as declined, and check that its status in the project matches. Then recheck the reserve
 and pending report notes. If personal data reached GitHub, start the incident procedure immediately.
 
 ## Escalation
