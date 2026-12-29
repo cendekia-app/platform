@@ -13,9 +13,33 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/domain"
 )
+
+// mayMove answers whether actor may move the sign-in of account to another address: an active account that may grant
+// everything account can do. Nobody grants a link to a child, which the guardian proves with the desk PIN (0036), so an
+// account that holds one is refused.
+func (r Invitations) mayMove(ctx context.Context, actor, account value.ID) error {
+	accounts := Accounts{Pool: r.Pool}
+	if _, err := accounts.Identity(ctx, actor); errors.Is(err, pgx.ErrNoRows) {
+		return access.ErrRoleNotGrantable
+	} else if err != nil {
+		return err
+	}
+	if err := r.Roles.CanMoveSignIn(ctx, actor, account); err != nil {
+		return err
+	}
+	links, err := accounts.FamilyLinks(ctx, account)
+	if err != nil {
+		return err
+	}
+	if len(links) > 0 {
+		return access.ErrRoleNotGrantable
+	}
+	return nil
+}
 
 func resetReplay(ctx context.Context, tx pgx.Tx, actor, id value.ID, key string, email *string, retryID *value.ID) (*domain.Invitation, bool, error) {
 	var previous value.ID
@@ -55,6 +79,9 @@ func (r Invitations) Reset(ctx context.Context, id value.ID, key string, email *
 	}
 	var pre preparedReset
 	if email != nil {
+		if err = r.mayMove(ctx, actor, id); err != nil {
+			return a.Account, nil, false, err
+		}
 		pre, err = r.prepareReset(ctx, id, actor, s.Unit, key, *email)
 		if err != nil {
 			return a.Account, nil, false, err
@@ -120,6 +147,13 @@ func (r Invitations) relink(ctx context.Context, tx pgx.Tx, i domain.Invitation,
 	}
 	if a.Status != "active" || *a.StaffID != i.StaffID || *a.FoundationID != f || a.user == user {
 		return a.Account, application.ErrInactive
+	}
+	// Roles may have changed on either side since the link was sent.
+	if err := r.mayMove(ctx, i.InvitedBy, a.ID); err != nil {
+		if errors.Is(err, access.ErrRoleNotGrantable) {
+			err = access.ErrInvitationInvalid
+		}
+		return a.Account, err
 	}
 	ctx = tenancy.WithSubject(ctx, a.ID.String())
 	ctx = tenancy.With(ctx, tenancy.Scope{Subject: a.ID.String(), Foundation: f, Unit: i.UnitID, Write: true})
@@ -198,7 +232,7 @@ func (r Invitations) prepareReset(ctx context.Context, id, actor, unit value.ID,
 		return pre, err
 	}
 	i, token := domain.NewInvitation(r.Clock.Now(), unit, *pre.account.StaffID, actor, email, roles)
-	i.AccountID, i.Purpose = &id, "relink"
+	i.AccountID, i.Purpose, i.PreviousEmail = &id, "relink", current
 	pre.link = i
 	pre.ticket, err = r.ticket(ctx, email, token)
 	return pre, err

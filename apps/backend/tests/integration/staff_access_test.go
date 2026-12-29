@@ -129,6 +129,24 @@ VALUES($1,$2,$3,'core','2026-12-15','2027-06-30','test')`, value.NewID(), ag, u)
 		call(t, op, "GET", "auth/accounts/"+outside.String(), "", 404, "not-found")
 		call(t, principal, "POST", account+"/deactivate", "{}", 422, "last-operator")
 		call(t, principal, "POST", account+"/reset-sign-in", `{"newEmail":"invalid"}`, 422, "")
+		call(t, op, "POST", "auth/accounts/"+principal.String()+"/reset-sign-in", `{"newEmail":"other@example.invalid"}`, 422, "role-not-grantable")
+		// A move that is allowed gets as far as the sign-in provider, which this test does not have.
+		call(t, op, "POST", "auth/accounts/"+teacher.String()+"/reset-sign-in", `{"newEmail":"other@example.invalid"}`, 503, "identity-provider-unavailable")
+		call(t, principal, "POST", account+"/reset-sign-in", `{"newEmail":"other@example.invalid"}`, 503, "identity-provider-unavailable")
+		// The same teacher leads another school of the foundation, where this operator grants nothing.
+		if _, err := d.Owner.Exec(ctx, "INSERT INTO access.membership(unit_id,account_id,foundation_id) VALUES($1,$2,$3)", other, teacher, f); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Owner.Exec(ctx, "INSERT INTO access.membership_role(unit_id,account_id,role) VALUES($1,$2,'principal')", other, teacher); err != nil {
+			t.Fatal(err)
+		}
+		call(t, op, "POST", "auth/accounts/"+teacher.String()+"/reset-sign-in", `{"newEmail":"other@example.invalid"}`, 422, "role-not-grantable")
+		if _, err := d.Owner.Exec(ctx, "DELETE FROM access.membership_role WHERE unit_id=$1 AND account_id=$2", other, teacher); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := d.Owner.Exec(ctx, "DELETE FROM access.membership WHERE unit_id=$1 AND account_id=$2", other, teacher); err != nil {
+			t.Fatal(err)
+		}
 		invite := `{"email":"example@example.invalid","staffId":"` + value.NewID().String() + `","roles":["principal"]}`
 		call(t, op, "POST", "auth/invitations", invite, 422, "role-not-grantable")
 		call(t, teacher, "POST", "auth/invitations", invite, 403, "forbidden")

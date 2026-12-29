@@ -26,6 +26,7 @@ type definition struct {
 var templates = map[Template]definition{
 	Invitation:          {"Undangan bergabung di Cendekia – {unitName}", "unitName roleLabel expiresOn", "", true},
 	SignInReset:         {"Akses masuk Cendekia Anda diatur ulang", "unitName expiresOn", "", true},
+	SignInMoved:         {"Alamat masuk Cendekia Anda akan diganti", "unitName", "", true},
 	VerificationPending: {"{count} serah terima menunggu verifikasi", "unitName count", "/savings/handovers", true},
 	ApprovalRequested:   {"{count} permintaan menunggu persetujuan Anda", "unitName count requestKind", "/approvals", true},
 	FinanceStatus:       {"Status transaksi tabungan", "unitName statusLabel link", "", false},
@@ -79,10 +80,10 @@ func validateSecrets(m Message) bool {
 
 func validRecipient(t Template, r Recipient) bool {
 	if r.Address == "" {
-		return r.StaffID != (value.ID{}) && t != Invitation && t != IncidentNotice
+		return r.StaffID != (value.ID{}) && t != Invitation && t != SignInMoved && t != IncidentNotice
 	}
 	a, err := mail.ParseAddress(r.Address)
-	return r.StaffID == (value.ID{}) && (t == Invitation || t == SignInReset || t == IncidentNotice) && err == nil && a.Address == r.Address && len(r.Address) <= 254
+	return r.StaffID == (value.ID{}) && (t == Invitation || t == SignInReset || t == SignInMoved || t == IncidentNotice) && err == nil && a.Address == r.Address && len(r.Address) <= 254
 }
 
 // Render validates the whole command before the first insert. Secret links never enter inbox text.
@@ -122,6 +123,8 @@ func Compose(t Template, p map[string]string) Content {
 		c.Body = p["roleLabel"] + " · Berlaku sampai " + p["expiresOn"]
 	case SignInReset:
 		c.Body = p["unitName"] + " · Berlaku sampai " + p["expiresOn"]
+	case SignInMoved:
+		c.Body = p["unitName"] + " · Petugas sekolah mengganti alamat email untuk masuk ke akun Anda. Jika bukan Anda yang memintanya, segera hubungi kepala sekolah."
 	case IncidentNotice:
 		c.Body = p["noticeText"] + "\n" + p["contact"]
 	case ApprovalRequested:

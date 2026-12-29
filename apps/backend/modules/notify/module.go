@@ -154,6 +154,10 @@ func invitationMailer(service Service, units org.Service) auth.InvitationMailer 
 		if err != nil {
 			return fmt.Errorf("invitation time zone: %w", err)
 		}
+		if mail.Moved {
+			return service.Enqueue(ctx, tx, Message{Template: SignInMoved, To: []Recipient{{Address: mail.Address}},
+				SourceKey: mail.ID.String(), Params: map[string]string{"unitName": unit.Name}})
+		}
 		msg := Message{Template: Invitation, To: []Recipient{{Address: mail.Address}}, SourceKey: mail.ID.String(),
 			Params:       map[string]string{"unitName": unit.Name, "expiresOn": mail.ExpiresAt.In(zone).Format(time.DateOnly)},
 			SecretParams: map[string]string{"link": mail.Link}}

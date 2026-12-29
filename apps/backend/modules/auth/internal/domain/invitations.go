@@ -19,11 +19,13 @@ type Invitation struct {
 	ID, UnitID, StaffID, InvitedBy     value.ID
 	AccountID                          *value.ID
 	Purpose, Status, Email, ProviderID string
-	Roles                              []string
-	TokenHash                          [32]byte
-	CreatedAt, ExpiresAt               time.Time
-	AcceptedAt                         *time.Time
-	Version                            int32
+	// PreviousEmail is the address a relink leaves. It is told once and never stored here.
+	PreviousEmail        string
+	Roles                []string
+	TokenHash            [32]byte
+	CreatedAt, ExpiresAt time.Time
+	AcceptedAt           *time.Time
+	Version              int32
 }
 
 // Errors identify the caller-visible refusal without disclosing an address.

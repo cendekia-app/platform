@@ -35,6 +35,18 @@ tickets or recovery codes. Use only synthetic identities in a sandbox.
    without them refuses to start. Add the console's origin to the API's `CORS_ORIGINS`, then seed the first member
    with [Seed console membership](seed-console-membership.md).
 
+## Recover a sign-in nobody at the school may move
+
+A school with one principal has nobody who may move that principal's sign-in to a new address, and neither may anybody
+move the sign-in of a person who holds a role in a school where the caller holds none.
+
+1. Confirm the person's identity outside email: call the school's number on the signed agreement and have the foundation
+   confirm the request in writing. Record who confirmed it and when.
+2. In the Clerk dashboard, open the existing user. Add the new address, have the person verify it, make it primary and
+   remove the old one. Do not create a second user: the account in Cendekia stays linked to this one.
+3. End the user's sessions and remove the second factor, so the person enrols again.
+4. Tell the foundation's contact that the address changed.
+
 ## Verify
 
 For the console, open its address in a private window and expect the Access page first. Sign in with three synthetic

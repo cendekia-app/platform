@@ -41,7 +41,7 @@ type readAllInput struct {
 type listDeliveriesInput struct {
 	Page
 	Status           string `query:"status" enum:"queued,rate_limited,sent,delivered,bounced,complained,failed,suppressed,coalesced,no_address" doc:"Only deliveries in this status."`
-	Template         string `query:"template" enum:"invitation,sign_in_reset,verification_pending,approval_requested,finance_status,weekly_report_ready,work_status,incident_notice" doc:"Only this template."`
+	Template         string `query:"template" enum:"invitation,sign_in_reset,sign_in_moved,verification_pending,approval_requested,finance_status,weekly_report_ready,work_status,incident_notice" doc:"Only this template."`
 	RecipientStaffID string `query:"recipientStaffId" format:"uuid" maxLength:"36" doc:"Only deliveries to this staff member."`
 	QueuedFrom       string `query:"queuedFrom" format:"date-time" maxLength:"35" doc:"Only deliveries queued at or after this."`
 	QueuedTo         string `query:"queuedTo" format:"date-time" maxLength:"35" doc:"Only deliveries queued before this."`

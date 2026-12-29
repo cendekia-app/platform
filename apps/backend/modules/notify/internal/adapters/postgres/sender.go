@@ -191,6 +191,9 @@ func (s *Store) attempt(ctx context.Context, tx pgx.Tx, d delivery, now time.Tim
 		}
 		link = s.BaseURL + c.Path + "?unit=" + scope.Unit.String()
 	}
+	if d.template == a.SignInMoved {
+		link = "" // the reader may no longer be the one who signs in
+	}
 	text := c.Body + "\n" + link + "\nEmail ini dikirim otomatis oleh Cendekia. Jangan membalas email ini."
 	provider, err := s.Sender.Send(ctx, a.Email{UnitID: scope.Unit, DeliveryID: d.id, Address: d.address, Subject: c.Title, Text: text})
 	d.attempts++

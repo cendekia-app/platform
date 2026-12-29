@@ -228,7 +228,7 @@ func (r Invitations) Resend(ctx context.Context, id value.ID, key string) (domai
 		if !errors.Is(err, domain.ErrInvitationNotFound) {
 			return err
 		}
-		if err := r.allowResend(ctx, old); err != nil {
+		if err := r.allowResend(ctx, actor, old); err != nil {
 			return err
 		}
 		if err := r.cancel(ctx, tx, &old); err != nil {
@@ -238,6 +238,9 @@ func (r Invitations) Resend(ctx context.Context, id value.ID, key string) (domai
 		var token string
 		next, token = domain.NewInvitation(r.Clock.Now(), s.Unit, old.StaffID, actor, old.Email, old.Roles)
 		next.AccountID, next.Purpose, next.Replaces = old.AccountID, old.Purpose, &old.ID
+		if next.PreviousEmail, err = r.leaves(ctx, next); err != nil {
+			return err
+		}
 		replay, err = r.issue(ctx, tx, key, &next, token)
 		return err
 	})
@@ -253,12 +256,32 @@ func (r Invitations) Resend(ctx context.Context, id value.ID, key string) (domai
 	return next, replay, err
 }
 
-func (r Invitations) allowResend(ctx context.Context, old domain.Invitation) error {
+// leaves returns the address a relink takes the account away from, as it is now: another move may have been accepted
+// since the first link. It is empty for a new account.
+func (r Invitations) leaves(ctx context.Context, i domain.Invitation) (string, error) {
+	if i.Purpose != "relink" {
+		return "", nil
+	}
+	user, err := Accounts{Pool: r.Pool}.Identity(ctx, *i.AccountID)
+	if err != nil {
+		return "", err
+	}
+	email, err := r.Identity.PrimaryVerifiedEmail(ctx, user)
+	if err != nil {
+		return "", application.ErrIdentityUnavailable
+	}
+	return email, nil
+}
+
+func (r Invitations) allowResend(ctx context.Context, actor value.ID, old domain.Invitation) error {
 	if old.Status != "pending" && old.Status != "expired" {
 		return application.ErrNotResendable
 	}
 	if old.Purpose == "relink" {
-		return r.target(ctx, *old.AccountID, true)
+		if err := r.target(ctx, *old.AccountID, true); err != nil {
+			return err
+		}
+		return r.mayMove(ctx, actor, *old.AccountID)
 	}
 	return r.Roles.CanGrant(ctx, old.Roles)
 }

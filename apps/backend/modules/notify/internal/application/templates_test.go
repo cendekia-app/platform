@@ -53,7 +53,7 @@ func TestTemplatePrivacy(t *testing.T) {
 			for _, field := range strings.Fields(d.fields) {
 				m.Params[field] = values[field]
 			}
-			if name == Invitation || name == IncidentNotice {
+			if name == Invitation || name == SignInMoved || name == IncidentNotice {
 				m.To = []Recipient{{Address: "test@example.invalid"}}
 			}
 			if name == Invitation || name == SignInReset {
