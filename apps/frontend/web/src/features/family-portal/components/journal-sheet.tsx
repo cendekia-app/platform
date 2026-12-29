@@ -4,6 +4,7 @@ import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { Field } from "@cendekia/ui/components/field";
 import { Select } from "@cendekia/ui/components/select";
 import { Textarea } from "@cendekia/ui/components/textarea";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { FormSheet } from "~/components/forms/form-sheet";
@@ -11,7 +12,7 @@ import { shortDay } from "~/lib/day-text";
 import { formText } from "~/lib/form-text";
 import { entryStatuses } from "~/lib/vocational";
 
-import { writeJournal } from "../hooks/child-api";
+import { childVocationalQuery, writeJournal } from "../hooks/child-api";
 
 const statuses = Object.keys(entryStatuses) as InternshipEntryStatus[];
 
@@ -27,6 +28,7 @@ export function JournalSheet({
   onSaved: () => void;
   onClose: () => void;
 }) {
+  const client = useQueryClient();
   const entryOf = (day: string) => journal.find((entry) => entry.day === day);
   const [day, setDay] = useState(writable[0] ?? "");
   const [status, setStatus] = useState<InternshipEntryStatus>(entryOf(day)?.status ?? "present");
@@ -36,9 +38,11 @@ export function JournalSheet({
       title={m.pkl_journal_write()}
       description={partner}
       submit={m.pkl_journal_save()}
-      send={(_, form) =>
-        writeJournal(child, day, { status, text: formText(form, "text") }, written?.version)
-      }
+      send={async (_, form) => {
+        await writeJournal(child, day, { status, text: formText(form, "text") }, written?.version);
+        // The sheet closes once the saved day is back, so opening it again never starts from the older page.
+        await client.invalidateQueries({ queryKey: childVocationalQuery(child).queryKey });
+      }}
       onSaved={onSaved}
       onClose={onClose}
     >

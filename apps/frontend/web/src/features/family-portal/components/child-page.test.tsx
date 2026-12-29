@@ -965,6 +965,39 @@ it("lets a pupil write today's journal", async () => {
   );
 });
 
+it("keeps the journal open until the saved day is back, so the next change starts from it", async () => {
+  const today = { ...internship, writable: ["2027-01-11"], journal: [] };
+  const entry = { day: "2027-01-11", status: "present" as const, text: "Ganti oli", version: 1 };
+  let arrive: (() => void) | undefined;
+  vi.mocked(getChildVocational)
+    .mockResolvedValueOnce(ok({ ...vocational, internships: [today] }))
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          arrive = () =>
+            resolve(
+              ok({
+                ...vocational,
+                internships: [{ ...today, journal: [{ ...entry, read: false }] }],
+              }),
+            );
+        }),
+    );
+  vi.mocked(writeJournalEntry).mockResolvedValue(done);
+  open({ ...child, self: true });
+  fireEvent.click(await screen.findByRole("button", { name: "Isi jurnal" }));
+  fireEvent.change(await screen.findByLabelText("Kegiatan hari itu"), {
+    target: { value: "Ganti oli" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Simpan jurnal" }));
+  await waitFor(() => expect(arrive).toBeDefined());
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  arrive?.();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Isi jurnal" }));
+  expect(await screen.findByLabelText("Kegiatan hari itu")).toHaveValue("Ganti oli");
+});
+
 it("opens an earlier day with what the pupil wrote, and saves over that version", async () => {
   vi.mocked(getChildVocational).mockResolvedValue(
     ok({ ...vocational, internships: [{ ...internship, writable: ["2027-01-08"] }] }),
