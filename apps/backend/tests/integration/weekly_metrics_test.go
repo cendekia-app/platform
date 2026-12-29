@@ -49,6 +49,14 @@ func TestWeeklyMetricsConsole(t *testing.T) {
  ($1,'2027-01-18',0,4,0,0,0,0,0,0,0,now()),
  ($1,'2027-01-25',5,4,4,0,0,1,15000,5,0,now())`, id)
 	}
+	large, first, units := value.NewID(), value.NewID(), make([]value.ID, 40)
+	seedOrgUnits(t, d.Owner, large, first)
+	for n := range units {
+		units[n] = value.NewID()
+	}
+	exec(`INSERT INTO org.unit(id,name,institution_id,level) SELECT u,u::text,(SELECT institution_id FROM org.unit WHERE id=$2),'mi' FROM unnest($1::uuid[]) u`, units, first)
+	exec(`INSERT INTO finance.pilot_usage_week
+ SELECT u,w,5,1,1,0,0,1,1000,5,0,now() FROM unnest($1::uuid[]) u, unnest('{2027-01-11,2027-01-18}'::date[]) w`, units)
 	cfg := testConfig(d.AppURL)
 	cfg.ConsoleDatabaseURL = d.ConsoleURL
 	var h http.Handler
@@ -97,5 +105,12 @@ func TestWeeklyMetricsConsole(t *testing.T) {
 		if holiday.UnitID != unit || school.UnitID != unit || holiday.State != "no_school" || school.State != "below_target" || school.ActiveShare != 7500 || school.DepositsTotal != 4200000 || month.CriticalOpened != 1 || month.CriticalOverThreeWorkingDays != 1 || month.MaxCriticalAgeWorkingDays != 4 {
 			t.Fatal("wrong foundation, weekly activity or incident age")
 		}
+	}
+	req := httptest.NewRequestWithContext(ctx, http.MethodGet, strings.Replace(path, foundation.String(), large.String(), 1), nil)
+	req.Header.Set("X-Test-Console", "yes")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if n := strings.Count(w.Body.String(), `"weekStart"`); w.Code != 200 || n != 80 {
+		t.Fatalf("a foundation with 40 schools: status %d, %d weeks", w.Code, n)
 	}
 }

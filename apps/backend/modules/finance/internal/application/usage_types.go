@@ -2,11 +2,14 @@ package application
 
 import "github.com/cendekia-app/platform/apps/backend/kernel/value"
 
+// MaxUsageWeeks fits 100 units for 26 weeks. The contract's maxItems repeats it.
+const MaxUsageWeeks = 2600
+
 type PilotMetrics struct {
 	FoundationID value.ID         `json:"foundationId" format:"uuid" maxLength:"36"`
 	From         string           `json:"from" format:"date" maxLength:"10"`
 	To           string           `json:"to" format:"date" maxLength:"10"`
-	Weeks        []UnitWeek       `json:"weeks" maxItems:"78"`
+	Weeks        []UnitWeek       `json:"weeks" maxItems:"2600"`
 	Months       []MonthIncidents `json:"months" maxItems:"7"`
 }
 

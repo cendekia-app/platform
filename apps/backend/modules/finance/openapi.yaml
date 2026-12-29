@@ -6060,7 +6060,7 @@ components:
         weeks:
           items:
             $ref: "#/components/schemas/UnitWeek"
-          maxItems: 78
+          maxItems: 2600
           type: array
       required:
         - foundationId

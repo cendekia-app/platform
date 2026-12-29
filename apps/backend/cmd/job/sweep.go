@@ -21,6 +21,9 @@ import (
 // Use a separate worker login. Reconcile's ledger login never gains relay privileges.
 func sweep(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if cfg.RelayDatabaseURL == "" {
+		if cfg.IsLocal() {
+			return nil
+		}
 		return errors.New("pilot-usage: missing nightly relay login")
 	}
 	consoleURL := cfg.ConsoleDatabaseURL

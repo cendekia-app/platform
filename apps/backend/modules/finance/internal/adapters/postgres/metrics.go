@@ -28,7 +28,7 @@ func (r *SavingsRepository) UsageWeeks(ctx context.Context, foundation value.ID,
 		rows, err := tx.Query(ctx, `SELECT unit_id,week_start,open_days,treasurers_total,treasurers_active,
    homeroom_total,homeroom_active,deposits_count,deposits_total,daily_closes,unexplained_differences
    FROM finance.pilot_usage_week WHERE unit_id=ANY($1::uuid[]) AND week_start>=$2 AND week_start<$3
-   ORDER BY week_start DESC,unit_id LIMIT 79`, units, from, to)
+   ORDER BY week_start DESC,unit_id LIMIT $4`, units, from, to, application.MaxUsageWeeks+1)
 		if err != nil {
 			return fmt.Errorf("query usage weeks: %w", err)
 		}
@@ -42,7 +42,7 @@ func (r *SavingsRepository) UsageWeeks(ctx context.Context, foundation value.ID,
 			if w.DepositsTotal > 9007199254740991 {
 				return ledger.ErrAmountOutOfRange
 			}
-			if len(weeks) == 78 {
+			if len(weeks) == application.MaxUsageWeeks {
 				return domain.ErrUnavailable
 			}
 			w.WeekStart = date.String()
