@@ -42,7 +42,7 @@ func TestReportNotes(t *testing.T) {
 func TestReportDelivery(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2027, 2, 15, 0, 0, 0, 0, time.UTC)
-	r := ClientReport{CreatedAt: now.Add(-time.Hour), Version: 1}
+	r := ReportHeader{CreatedAt: now.Add(-time.Hour), Version: 1}
 	for _, tc := range []struct {
 		at   time.Time
 		want error

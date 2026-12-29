@@ -12,6 +12,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/audit"
+	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/domain"
 )
 
@@ -22,8 +23,8 @@ type ClientReports struct {
 
 const reportSelect = `SELECT id,foundation_id,month,availability,backup_days_succeeded,restore_drill_outcome,coalesce(notes,''),figures,sent_at,coalesce(sent_channel,''),created_by,created_at,version FROM billing.client_report `
 
-func scanReport(row pgx.Row) (domain.ClientReport, error) {
-	var r domain.ClientReport
+func scanReport(row pgx.Row) (application.ClientReport, error) {
+	var r application.ClientReport
 	err := row.Scan(&r.ID, &r.FoundationID, &r.Month, &r.Availability, &r.BackupDaysSucceeded, &r.RestoreDrillOutcome, &r.Notes, &r.Figures, &r.SentAt, &r.SentChannel, &r.CreatedBy, &r.CreatedAt, &r.Version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, domain.ErrReportMissing
@@ -46,8 +47,8 @@ func (s *ClientReports) audit(ctx context.Context, tx pgx.Tx, action string, tar
 	return db.Doing("audit monthly report", s.Audit.Record(ctx, tx, entry))
 }
 
-func (s *ClientReports) List(ctx context.Context, foundation value.ID, cursor string, limit int) (domain.ClientReportPage, error) {
-	page := domain.ClientReportPage{Items: []domain.ClientReport{}}
+func (s *ClientReports) List(ctx context.Context, foundation value.ID, cursor string, limit int) (application.ClientReportPage, error) {
+	page := application.ClientReportPage{Items: []application.ClientReport{}}
 	var ts, id any
 	if cursor != "" {
 		c, err := decodeTimeIDCursor(cursor)
@@ -83,8 +84,8 @@ func (s *ClientReports) List(ctx context.Context, foundation value.ID, cursor st
 	return page, err
 }
 
-func (s *ClientReports) Get(ctx context.Context, foundation, id value.ID, pdf bool) (domain.ClientReport, error) {
-	var r domain.ClientReport
+func (s *ClientReports) Get(ctx context.Context, foundation, id value.ID, pdf bool) (application.ClientReport, error) {
+	var r application.ClientReport
 	err := inConsoleTx(ctx, s.Console, func(tx pgx.Tx) error {
 		var err error
 		r, err = scanReport(tx.QueryRow(ctx, reportSelect+"WHERE foundation_id=$1 AND id=$2", foundation, id))
@@ -100,8 +101,8 @@ func (s *ClientReports) Get(ctx context.Context, foundation, id value.ID, pdf bo
 	return r, err
 }
 
-func (s *ClientReports) Replay(ctx context.Context, actor value.ID, key string, in domain.CreateClientReportRequest) (domain.ClientReport, bool, error) {
-	var r domain.ClientReport
+func (s *ClientReports) Replay(ctx context.Context, actor value.ID, key string, in domain.CreateClientReportRequest) (application.ClientReport, bool, error) {
+	var r application.ClientReport
 	err := inConsoleTx(ctx, s.Console, func(tx pgx.Tx) error {
 		var err error
 		r, err = scanReport(tx.QueryRow(ctx, reportSelect+"WHERE created_by=$1 AND request_key=$2", actor, key))
@@ -120,7 +121,7 @@ func (s *ClientReports) Replay(ctx context.Context, actor value.ID, key string, 
 	return r, r.ID != (value.ID{}), err
 }
 
-func (s *ClientReports) Create(ctx context.Context, key string, r domain.ClientReport, start, end value.Date) (domain.ClientReport, bool, error) {
+func (s *ClientReports) Create(ctx context.Context, key string, r application.ClientReport, start, end value.Date) (application.ClientReport, bool, error) {
 	err := inConsoleTx(ctx, s.Console, func(tx pgx.Tx) error {
 		if err := freezeService(ctx, tx, &r, start, end); err != nil {
 			return err
@@ -144,7 +145,7 @@ func (s *ClientReports) Create(ctx context.Context, key string, r domain.ClientR
 	return r, false, err
 }
 
-func freezeService(ctx context.Context, tx pgx.Tx, r *domain.ClientReport, start, end value.Date) error {
+func freezeService(ctx context.Context, tx pgx.Tx, r *application.ClientReport, start, end value.Date) error {
 	err := tx.QueryRow(ctx, `SELECT count(*),percentile_disc(0.5) WITHIN GROUP(ORDER BY first_response_working_minutes)
  FROM billing.support_ticket WHERE foundation_id=$1 AND received_at >= $2::date::timestamp AT TIME ZONE 'Asia/Jakarta'
  AND received_at < $3::date::timestamp AT TIME ZONE 'Asia/Jakarta'`, r.FoundationID, start, end).Scan(&r.Figures.SupportContacts, &r.Figures.MedianFirstResponseWorkingMinutes)
@@ -160,7 +161,7 @@ func freezeService(ctx context.Context, tx pgx.Tx, r *domain.ClientReport, start
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var c domain.ReportCompleteness
+		var c application.ReportCompleteness
 		if err := rows.Scan(&c.UnitID, &c.StudentCompleteness, &c.ClassGroupCompleteness); err != nil {
 			return fmt.Errorf("read completeness: %w", err)
 		}
@@ -172,8 +173,8 @@ func freezeService(ctx context.Context, tx pgx.Tx, r *domain.ClientReport, start
 	return db.Doing("collect completeness", rows.Err())
 }
 
-func (s *ClientReports) Send(ctx context.Context, foundation, id value.ID, version int32, in domain.RecordClientReportSentRequest, now time.Time) (domain.ClientReport, error) {
-	var r domain.ClientReport
+func (s *ClientReports) Send(ctx context.Context, foundation, id value.ID, version int32, in domain.RecordClientReportSentRequest, now time.Time) (application.ClientReport, error) {
+	var r application.ClientReport
 	err := inConsoleTx(ctx, s.Console, func(tx pgx.Tx) error {
 		var err error
 		r, err = scanReport(tx.QueryRow(ctx, reportSelect+"WHERE foundation_id=$1 AND id=$2 FOR UPDATE", foundation, id))

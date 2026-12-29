@@ -12,11 +12,11 @@ import (
 )
 
 type ReportStore interface {
-	List(context.Context, value.ID, string, int) (domain.ClientReportPage, error)
-	Get(context.Context, value.ID, value.ID, bool) (domain.ClientReport, error)
-	Create(context.Context, string, domain.ClientReport, value.Date, value.Date) (domain.ClientReport, bool, error)
-	Replay(context.Context, value.ID, string, domain.CreateClientReportRequest) (domain.ClientReport, bool, error)
-	Send(context.Context, value.ID, value.ID, int32, domain.RecordClientReportSentRequest, time.Time) (domain.ClientReport, error)
+	List(context.Context, value.ID, string, int) (ClientReportPage, error)
+	Get(context.Context, value.ID, value.ID, bool) (ClientReport, error)
+	Create(context.Context, string, ClientReport, value.Date, value.Date) (ClientReport, bool, error)
+	Replay(context.Context, value.ID, string, domain.CreateClientReportRequest) (ClientReport, bool, error)
+	Send(context.Context, value.ID, value.ID, int32, domain.RecordClientReportSentRequest, time.Time) (ClientReport, error)
 }
 
 type ClientReports struct {
@@ -26,10 +26,10 @@ type ClientReports struct {
 	Store     ReportStore
 }
 
-func (s *ClientReports) Create(ctx context.Context, actor value.ID, key string, in domain.CreateClientReportRequest) (domain.ClientReport, bool, error) {
+func (s *ClientReports) Create(ctx context.Context, actor value.ID, key string, in domain.CreateClientReportRequest) (ClientReport, bool, error) {
 	start, end, err := in.Period(value.Today(s.Clock))
 	if err != nil {
-		return domain.ClientReport{}, false, err
+		return ClientReport{}, false, err
 	}
 	r, replay, err := s.Store.Replay(ctx, actor, key, in)
 	if err != nil || replay {
@@ -49,7 +49,28 @@ func (s *ClientReports) Create(ctx context.Context, actor value.ID, key string, 
 	if len(rows.Weeks) > 18 {
 		return r, false, domain.ErrReportLimit
 	}
-	r = domain.ClientReport{CreateClientReportRequest: in, ID: value.NewID(), CreatedAt: s.Clock.Now().UTC().Truncate(time.Microsecond), CreatedBy: actor, Version: 1,
-		Figures: domain.ReportFigures{Weeks: rows.Weeks, Incidents: rows.Months[0], Completeness: []domain.ReportCompleteness{}}}
+	r = ClientReport{ReportHeader: domain.ReportHeader{CreateClientReportRequest: in, ID: value.NewID(), CreatedAt: s.Clock.Now().UTC().Truncate(time.Microsecond), CreatedBy: actor, Version: 1},
+		Figures: ReportFigures{Weeks: rows.Weeks, Incidents: rows.Months[0], Completeness: []ReportCompleteness{}}}
 	return s.Store.Create(ctx, key, r, start, end)
+}
+
+type ClientReport struct {
+	domain.ReportHeader
+	Figures ReportFigures `json:"figures"`
+}
+type ReportFigures struct {
+	Weeks                             []finance.UnitWeek     `json:"weeks" maxItems:"18"`
+	Incidents                         finance.MonthIncidents `json:"incidents"`
+	SupportContacts                   int32                  `json:"supportContacts" format:"int32" minimum:"0" maximum:"2147483647"`
+	MedianFirstResponseWorkingMinutes *int32                 `json:"medianFirstResponseWorkingMinutes" nullable:"true" format:"int32" minimum:"0" maximum:"2147483647"`
+	Completeness                      []ReportCompleteness   `json:"completeness" maxItems:"3"`
+}
+type ReportCompleteness struct {
+	UnitID                 value.ID `json:"unitId" format:"uuid" maxLength:"36"`
+	StudentCompleteness    *int32   `json:"studentCompleteness" nullable:"true" format:"int32" minimum:"0" maximum:"10000"`
+	ClassGroupCompleteness *int32   `json:"classGroupCompleteness" nullable:"true" format:"int32" minimum:"0" maximum:"10000"`
+}
+type ClientReportPage struct {
+	Items      []ClientReport `json:"items" maxItems:"200"`
+	NextCursor string         `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$"`
 }

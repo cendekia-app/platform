@@ -4,7 +4,6 @@ import (
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
-	"github.com/cendekia-app/platform/apps/backend/modules/finance"
 )
 
 type CreateClientReportRequest struct {
@@ -21,30 +20,12 @@ type RecordClientReportSentRequest struct {
 	SentChannel string    `json:"sentChannel" enum:"email,whatsapp,in_person"`
 }
 
-type ClientReport struct {
+type ReportHeader struct {
 	CreateClientReportRequest
-	ID          value.ID      `json:"id" format:"uuid" maxLength:"36"`
-	Figures     ReportFigures `json:"figures"`
-	CreatedBy   value.ID      `json:"createdBy" format:"uuid" maxLength:"36"`
-	CreatedAt   time.Time     `json:"createdAt" format:"date-time" maxLength:"40"`
-	SentAt      *time.Time    `json:"sentAt,omitempty" format:"date-time" maxLength:"40"`
-	SentChannel string        `json:"sentChannel,omitempty" enum:"email,whatsapp,in_person"`
-	Version     int32         `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
-}
-
-type ReportFigures struct {
-	Weeks                             []finance.UnitWeek     `json:"weeks" maxItems:"18"`
-	Incidents                         finance.MonthIncidents `json:"incidents"`
-	SupportContacts                   int32                  `json:"supportContacts" format:"int32" minimum:"0" maximum:"2147483647"`
-	MedianFirstResponseWorkingMinutes *int32                 `json:"medianFirstResponseWorkingMinutes" nullable:"true" format:"int32" minimum:"0" maximum:"2147483647"`
-	Completeness                      []ReportCompleteness   `json:"completeness" maxItems:"3"`
-}
-type ReportCompleteness struct {
-	UnitID                 value.ID `json:"unitId" format:"uuid" maxLength:"36"`
-	StudentCompleteness    *int32   `json:"studentCompleteness" nullable:"true" format:"int32" minimum:"0" maximum:"10000"`
-	ClassGroupCompleteness *int32   `json:"classGroupCompleteness" nullable:"true" format:"int32" minimum:"0" maximum:"10000"`
-}
-type ClientReportPage struct {
-	Items      []ClientReport `json:"items" maxItems:"200"`
-	NextCursor string         `json:"nextCursor,omitempty" maxLength:"200" pattern:"^[A-Za-z0-9_-]+$"`
+	ID          value.ID   `json:"id" format:"uuid" maxLength:"36"`
+	CreatedBy   value.ID   `json:"createdBy" format:"uuid" maxLength:"36"`
+	CreatedAt   time.Time  `json:"createdAt" format:"date-time" maxLength:"40"`
+	SentAt      *time.Time `json:"sentAt,omitempty" format:"date-time" maxLength:"40"`
+	SentChannel string     `json:"sentChannel,omitempty" enum:"email,whatsapp,in_person"`
+	Version     int32      `json:"version" format:"int32" minimum:"1" maximum:"2147483647"`
 }

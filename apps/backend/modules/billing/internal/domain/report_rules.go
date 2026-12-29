@@ -41,7 +41,7 @@ type StaleReport struct{ Current int32 }
 
 func (StaleReport) Error() string { return "stale report version" }
 
-func (r ClientReport) CheckDelivery(expected int32, in RecordClientReportSentRequest, now time.Time) error {
+func (r ReportHeader) CheckDelivery(expected int32, in RecordClientReportSentRequest, now time.Time) error {
 	if expected != r.Version {
 		return StaleReport{r.Version}
 	}

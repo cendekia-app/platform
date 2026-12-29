@@ -17,14 +17,14 @@ type reportFixture struct {
 	replay, called bool
 }
 
-func (f *reportFixture) Replay(context.Context, value.ID, string, domain.CreateClientReportRequest) (domain.ClientReport, bool, error) {
-	return domain.ClientReport{}, f.replay, nil
+func (f *reportFixture) Replay(context.Context, value.ID, string, domain.CreateClientReportRequest) (ClientReport, bool, error) {
+	return ClientReport{}, f.replay, nil
 }
 func (f *reportFixture) Read(_ context.Context, id value.ID, from, to value.Date) (finance.PilotMetrics, error) {
 	f.called = true
 	return finance.PilotMetrics{FoundationID: id, Weeks: make([]finance.UnitWeek, f.count), Months: []finance.MonthIncidents{{Month: from.String()[:7]}}}, nil
 }
-func (f *reportFixture) Create(_ context.Context, _ string, r domain.ClientReport, _, _ value.Date) (domain.ClientReport, bool, error) {
+func (f *reportFixture) Create(_ context.Context, _ string, r ClientReport, _, _ value.Date) (ClientReport, bool, error) {
 	return r, false, nil
 }
 

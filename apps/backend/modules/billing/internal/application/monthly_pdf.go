@@ -34,7 +34,7 @@ func completeness(points *int32) string {
 	return reportPercent(*points)
 }
 
-func (s *ClientReports) PDF(ctx context.Context, r domain.ClientReport) ([]byte, error) {
+func (s *ClientReports) PDF(ctx context.Context, r ClientReport) ([]byte, error) {
 	if s.Directory == nil {
 		return nil, domain.ErrReportUnavailable
 	}
@@ -46,7 +46,7 @@ func (s *ClientReports) PDF(ctx context.Context, r domain.ClientReport) ([]byte,
 }
 
 // Only organisation labels and aggregate fields enter the template. Never print the console actor.
-func monthlyRows(r domain.ClientReport, names org.FoundationNames) []string {
+func monthlyRows(r ClientReport, names org.FoundationNames) []string {
 	f := r.Figures
 	unit := func(id value.ID) string {
 		if label := names.Units[id]; label != "" {

@@ -280,8 +280,8 @@ components:
           minimum: 1
           type: integer
       required:
-        - id
         - figures
+        - id
         - createdBy
         - createdAt
         - version
@@ -3148,8 +3148,12 @@ paths:
           in: header
           name: Accept
           schema:
+            default: application/json
             description: Request application/pdf to download the report.
-            maxLength: 256
+            enum:
+              - application/json
+              - application/pdf
+              - "*/*"
             type: string
       responses:
         "200":
