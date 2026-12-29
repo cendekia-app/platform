@@ -1,8 +1,10 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"testing"
@@ -59,6 +61,41 @@ func TestChildScopeAdmitsOnlyAResolvedChild(t *testing.T) {
 			})
 			if got := api.Get("/x", tenancy.ChildHeader+": "+tc.header).Code; got != tc.want {
 				t.Errorf("status %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+// A person who opens another page cancels the requests of the last one. Only a check that failed is an error.
+func TestLeavingAPageLogsNoError(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err    error
+		leaves bool
+		logged bool
+	}{
+		"left":                    {fmt.Errorf("read membership: %w", context.Canceled), true, false},
+		"left after it failed":    {errors.New("down"), true, true},
+		"cancelled by the server": {context.Canceled, false, true},
+		"failed":                  {errors.New("down"), false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var log bytes.Buffer
+			_, api := humatest.New(t)
+			source := familyResolver(func(string, value.ID) (tenancy.Scope, error) { return tenancy.Scope{}, tc.err })
+			api.UseMiddleware(func(c huma.Context, next func(huma.Context)) {
+				ctx, leave := context.WithCancel(tenancy.WithSubject(c.Context(), "wali"))
+				defer leave()
+				if tc.leaves {
+					leave()
+				}
+				next(huma.WithContext(c, ctx))
+			}, child(source, slog.New(slog.NewTextHandler(&log, nil)))(api))
+			huma.Register(api, huma.Operation{OperationID: "x", Method: http.MethodGet, Path: "/x"}, func(context.Context, *struct{}) (*struct{}, error) { return nil, nil })
+			if got := api.Get("/x", tenancy.ChildHeader+": "+value.NewID().String()).Code; got != 503 {
+				t.Errorf("status %d, want 503", got)
+			}
+			if logged := log.Len() > 0; logged != tc.logged {
+				t.Errorf("logged %v, want %v: %s", logged, tc.logged, log.String())
 			}
 		})
 	}

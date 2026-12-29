@@ -328,9 +328,8 @@ func (r *Relations) Bind(source interface {
 
 // Active requires a caller in the current unit. Only reads can use cached membership.
 func (r *Relations) Active(ctx context.Context, read bool) (Access, error) {
-	scope, ok := tenancy.From(ctx)
-	subject, signed := tenancy.SubjectFrom(ctx)
-	if !ok || !signed || scope.Unit == (value.ID{}) || scope.Subject != subject || (!read && !scope.Write) {
+	scope, subject, ok := caller(ctx)
+	if !ok || (!read && !scope.Write) {
 		return Access{}, authz.ErrForbidden
 	}
 	a, err := r.authz.access(ctx, subject, scope.Unit, true, read)
@@ -338,6 +337,29 @@ func (r *Relations) Active(ctx context.Context, read bool) (Access, error) {
 		return Access{}, authz.ErrForbidden
 	}
 	return a, nil
+}
+
+// caller is the signed-in subject and the one unit their request works in.
+func caller(ctx context.Context) (tenancy.Scope, string, bool) {
+	scope, ok := tenancy.From(ctx)
+	subject, signed := tenancy.SubjectFrom(ctx)
+	return scope, subject, ok && signed && scope.Unit != (value.ID{}) && scope.Subject == subject
+}
+
+// CurrentRoles skips the cache: money rules ask it who the caller is right now.
+func (r *Relations) CurrentRoles(ctx context.Context) ([]domain.Role, error) {
+	scope, subject, ok := caller(ctx)
+	if !ok {
+		return nil, authz.ErrForbidden
+	}
+	a, err := r.authz.access(ctx, subject, scope.Unit, true, false)
+	if err != nil {
+		return nil, err
+	}
+	if !a.Member || a.ReadOnly {
+		return nil, authz.ErrForbidden
+	}
+	return a.Roles, nil
 }
 
 // CurrentStaff refuses a caller without a staff record. A lookup that fails is its own error, so nobody reads it as

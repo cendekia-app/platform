@@ -21,6 +21,7 @@ type AccountStore interface {
 // AccountRoles resolves roles for the acting staff member in this unit.
 type AccountRoles interface {
 	CurrentStaff(context.Context) (value.ID, error)
+	CurrentRoles(context.Context) ([]string, error)
 	MembersWithRole(context.Context, string) ([]value.ID, error)
 }
 
@@ -83,15 +84,11 @@ func (s Accounts) Change(ctx context.Context, c domain.ChangeStatus) (domain.Acc
 	if err != nil {
 		return domain.Account{}, err
 	}
-	treasurers, err := s.Roles.MembersWithRole(ctx, "treasurer")
-	if err != nil {
-		return domain.Account{}, err
-	}
-	principals, err := s.Roles.MembersWithRole(ctx, "principal")
+	held, err := s.Roles.CurrentRoles(ctx)
 	if err != nil {
 		return domain.Account{}, err
 	}
 	c.Actor, c.On = actor, value.Today(s.Clock)
-	c.Principal, c.Treasurer = slices.Contains(principals, actor), slices.Contains(treasurers, actor)
+	c.Principal, c.Treasurer = slices.Contains(held, "principal"), slices.Contains(held, "treasurer")
 	return s.Store.ChangeStatus(ctx, c)
 }

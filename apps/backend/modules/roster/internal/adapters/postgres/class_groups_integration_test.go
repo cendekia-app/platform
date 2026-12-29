@@ -240,6 +240,12 @@ func TestHomeroomHistory(t *testing.T) {
 	if id, err := api.ClassGroupOf(read, student, feb); err != nil || id != g.ID {
 		t.Fatalf("placement: %v", err)
 	}
+	if groups, err := api.ClassGroupsOf(read, []value.ID{student, value.NewID()}, feb); err != nil || len(groups) != 1 || groups[student] != g.ID {
+		t.Fatalf("classes of a list: %v %v", groups, err)
+	}
+	if groups, err := api.ClassGroupsOf(other, []value.ID{student}, feb); err == nil && len(groups) != 0 {
+		t.Fatal("another unit read a placement")
+	}
 	if _, err := api.ClassGroupOf(other, student, feb); !errors.Is(err, roster.ErrNotFound) {
 		t.Fatalf("other placement: %v", err)
 	}

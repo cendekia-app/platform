@@ -185,6 +185,21 @@ func (s *service) CurrentStaff(ctx context.Context) (value.ID, error) {
 	return id, decision(err)
 }
 
+func (s *service) CurrentRoles(ctx context.Context) ([]string, error) {
+	roles, err := s.relations.CurrentRoles(ctx)
+	if err != nil {
+		if errors.Is(err, authz.ErrForbidden) {
+			return nil, ErrForbidden
+		}
+		return nil, fmt.Errorf("current roles: %w", err)
+	}
+	keys := make([]string, len(roles))
+	for i, role := range roles {
+		keys[i] = string(role)
+	}
+	return keys, nil
+}
+
 func (s *service) ClassGroupsOf(ctx context.Context, staff value.ID) ([]value.ID, error) {
 	groups, err := s.relations.ClassGroupsOf(ctx, staff)
 	return groups, decision(err)

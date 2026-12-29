@@ -39,6 +39,15 @@ func (c changing) Policy(_ context.Context, key string, on value.Date, out any) 
 	return nil
 }
 
+func (c changing) Policies(ctx context.Context, on value.Date, out map[string]any) error {
+	for key, dst := range out {
+		if err := c.Policy(ctx, key, on, dst); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Monday 8 to Sunday 14 February 2027.
 func TestSchoolDaysFollowTheCalendarOfEachDay(t *testing.T) {
 	t.Parallel()

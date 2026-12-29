@@ -132,6 +132,11 @@ func (a ReportAccount) Split(spans []roster.ReportSpan) (map[value.ID]ReportAmou
 	return rows, nil
 }
 
+// AddMovements adds the sum of the postings of one source.
+func (a *ReportAmounts) AddMovements(source ledger.Source, change value.Rupiah) error {
+	return a.Add(ReportPosting{Source: source, Change: change}.amounts())
+}
+
 func (a *ReportAccount) Append(p ReportPosting) error {
 	if err := a.Totals.Add(p.amounts()); err != nil {
 		return err

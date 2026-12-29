@@ -18,6 +18,7 @@ type cashRoles struct {
 }
 
 func (f cashRoles) CurrentStaff(context.Context) (value.ID, error) { return f.staff, nil }
+func (f cashRoles) CurrentRoles(context.Context) ([]string, error) { return []string{f.role}, nil }
 func (f cashRoles) MembersWithRole(_ context.Context, role string) ([]value.ID, error) {
 	if role == f.role {
 		return []value.ID{f.staff}, nil

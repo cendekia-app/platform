@@ -311,6 +311,21 @@ func (p *Policies) Decide(ctx context.Context, id value.ID, d domain.Decision, d
 	return out, nil
 }
 
+// InForceAll returns the approved changes in force on day on, by key.
+func (p *Policies) InForceAll(ctx context.Context, keys []string, on value.Date) (map[string]domain.Change, error) {
+	out := make(map[string]domain.Change, len(keys))
+	err := p.read(ctx, func(b *pgx.Batch) {
+		b.Queue(`SELECT DISTINCT ON (key) `+changeColumns+` FROM setting.policy_change
+ WHERE key = ANY($1) AND status = 'approved' AND effective_from <= $2 ORDER BY key, effective_from DESC`, keys, on).Query(func(rows pgx.Rows) error {
+			return collect(rows, func(c domain.Change) { out[c.Key] = c })
+		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("values in force: %w", err)
+	}
+	return out, nil
+}
+
 func rowsErr(rows pgx.Rows) error {
 	if err := rows.Err(); err != nil {
 		return fmt.Errorf("read changes: %w", err)

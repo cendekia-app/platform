@@ -30,7 +30,10 @@ type directory struct {
 func (f *directory) Authorize(context.Context, pgx.Tx, value.Date, domain.Selection, bool) (application.Access, error) {
 	return application.Access{Staff: f.staff, Role: "homeroom_teacher", Classes: []value.ID{f.class}}, nil
 }
-func (f *directory) Members(ctx context.Context, tx pgx.Tx, _ value.Date, _ domain.Selection, _ bool) ([]domain.Candidate, string, error) {
+func (f *directory) Placed(context.Context, pgx.Tx, value.Date, domain.Selection) (domain.Placed, error) {
+	return domain.Placed{Class: f.class}, nil
+}
+func (f *directory) Members(ctx context.Context, tx pgx.Tx, _ domain.Placed, _ domain.Selection, _ bool) ([]domain.Candidate, string, error) {
 	rows, err := tx.Query(ctx, `SELECT id,student_id,balance FROM savings_account ORDER BY id`)
 	if err != nil {
 		return nil, "", err

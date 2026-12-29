@@ -34,6 +34,8 @@ type ChangeCursor struct {
 type PolicyStore interface {
 	// InForce returns the approved change in force on day on, or nil when the default applies.
 	InForce(ctx context.Context, key string, on value.Date) (*domain.Change, error)
+	// InForceAll is InForce for several keys in one query. A key on its default is left out.
+	InForceAll(ctx context.Context, keys []string, on value.Date) (map[string]domain.Change, error)
 	Overview(ctx context.Context, today value.Date) (domain.Overview, error)
 	Changes(ctx context.Context, f ChangeFilter) ([]domain.Change, error)
 	Change(ctx context.Context, id value.ID) (domain.Change, error)
@@ -84,6 +86,26 @@ func (p *Policies) Value(ctx context.Context, key string, on value.Date) (domain
 		return d, d.Default, nil
 	}
 	return d, c.Value, nil
+}
+
+// Values returns the values in force on day on for keys.
+func (p *Policies) Values(ctx context.Context, keys []string, on value.Date) (map[string]domain.Value, error) {
+	out := make(map[string]domain.Value, len(keys))
+	for _, key := range keys {
+		d, ok := p.Def(key)
+		if !ok {
+			return nil, fmt.Errorf("policy %q: %w", key, domain.ErrUnknownPolicy)
+		}
+		out[key] = d.Default
+	}
+	changes, err := p.Store.InForceAll(ctx, keys, on)
+	if err != nil {
+		return nil, fmt.Errorf("policies: %w", err)
+	}
+	for key, c := range changes {
+		out[key] = c.Value
+	}
+	return out, nil
 }
 
 // State is one listed key with what it holds today.

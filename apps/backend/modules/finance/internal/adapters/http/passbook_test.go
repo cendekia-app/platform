@@ -50,8 +50,8 @@ func (unrestricted) Filter(context.Context, string, value.Date) (access.Filter, 
 
 type passbookRoster struct{ roster.Service }
 
-func (passbookRoster) ClassGroupOf(context.Context, value.ID, value.Date) (value.ID, error) {
-	return value.NewID(), nil
+func (passbookRoster) ClassGroupsOf(context.Context, []value.ID, value.Date) (map[value.ID]value.ID, error) {
+	return nil, nil
 }
 
 func TestPassbookRowLimit(t *testing.T) {

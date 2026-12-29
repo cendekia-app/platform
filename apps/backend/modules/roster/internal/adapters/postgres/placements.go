@@ -27,6 +27,29 @@ func (s *GroupStore) ClassGroupOf(ctx context.Context, student value.ID, on valu
 	return id, err
 }
 
+func (s *GroupStore) ClassGroupsOf(ctx context.Context, students []value.ID, on value.Date) (map[value.ID]value.ID, error) {
+	groups := make(map[value.ID]value.ID, len(students))
+	if len(students) == 0 {
+		return groups, nil
+	}
+	err := inTx(ctx, s.pool, func(q *Queries, _ value.ID) error {
+		rows, err := q.db.Query(ctx, `SELECT student_id,class_group_id FROM placement_span
+ WHERE unit_id=ANY((SELECT tenancy.readable_units())::uuid[]) AND student_id=ANY($1) AND $2 BETWEEN effective_from AND through_day`, students, on)
+		if err != nil {
+			return fmt.Errorf("read student placements: %w", err)
+		}
+		var student, group value.ID
+		if _, err := pgx.ForEachRow(rows, []any{&student, &group}, func() error {
+			groups[student] = group
+			return nil
+		}); err != nil {
+			return fmt.Errorf("collect student placements: %w", err)
+		}
+		return nil
+	})
+	return groups, err
+}
+
 func (s *GroupStore) StudentsIn(ctx context.Context, group value.ID, on value.Date) ([]value.ID, error) {
 	var ids []value.ID
 	err := inTx(ctx, s.pool, func(q *Queries, _ value.ID) error {
