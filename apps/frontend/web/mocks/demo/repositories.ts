@@ -15,6 +15,7 @@ import { createDemoShell, activeDemoPersona } from "./shell";
 import { createDemoStaffAccounts } from "./staff-accounts";
 import { createDemoStore, type DemoStore } from "./store";
 import { createDemoSupportAccess } from "./support-access";
+import { demoTeller } from "./teller";
 import { demoWithdrawals } from "./withdrawals";
 
 /**
@@ -39,7 +40,6 @@ export function createDemoRepositories(
     settings: demoSettings(now, newId, () => "demo-" + activeDemoPersona()),
     supportAccess: createDemoSupportAccess(now, newId),
     ...demoSavingsRequests(now),
-    // The demo desk keeps its own state (useDesk); its live deposit port is never reached in mock mode.
     classBalances: {
       ...apiRepositories.classBalances!,
       async listLive(unitId, classGroupId) {
@@ -70,7 +70,7 @@ export function createDemoRepositories(
     ),
     search: apiRepositories.search,
     gate: apiRepositories.gate,
-    tellerDeposits: apiRepositories.tellerDeposits,
+    tellerDeposits: demoTeller(store, apiRepositories.tellerDeposits, newId, now),
     staffAccounts: true,
     identity: { ...apiRepositories.identity, ...createDemoStaffAccounts(now, newId) },
     staff: apiRepositories.staff!,

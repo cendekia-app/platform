@@ -24,7 +24,7 @@ type UsualDeposit = { suggestedAmount?: number; depositedTodayAmount: number };
 
 /**
  * The teller desk's repository port for the live deposit: who can be served, recording the deposit and its receipts.
- * The composition root plugs in the API adapter; the demo desk (`useDesk`) stays separate.
+ * The composition root supplies the adapter.
  */
 export interface TellerDepositRepository {
   /** The signed-in person's own receipts, newest first. */
