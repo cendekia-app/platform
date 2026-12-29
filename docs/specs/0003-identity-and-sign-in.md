@@ -113,7 +113,8 @@ through an invitation (no shared accounts), and the deactivation test in AC-012 
 - FR-021: When an operator or principal resets an account's sign-in with a new email address, the system shall also
   create a relink invitation to that address; when it is accepted, the system shall link the account to the new Clerk
   user and ban the old Clerk user. The caller may do this only when they may grant (0005 FR-013) every role the account
-  holds, in every unit where it holds one; else the system shall refuse with `role-not-grantable`. The system shall
+  holds, in every unit where it holds one; else the system shall refuse with `role-not-grantable`. Nobody grants
+  a link to a child (0036), so an account that holds one is refused too, and so is a move whose sender is deactivated. The system shall
   check this again when the link is sent once more and when it is accepted, and shall tell the old address about the
   change in a message without a link.
 - FR-022: If the caller targets their own account with deactivate, reactivate or reset, then the system shall refuse
@@ -193,7 +194,7 @@ console operations live under `/console/` and need console staff; the three self
 | `acceptInvitation`      | `POST /invitations/accept`                              | `auth.invitation.accept` (token holder)     | key         | 200     | `invitation-no-longer-valid`, `invitation-not-found`, `invitation-expired`, `invitation-revoked`, `invitation-used`, `invitation-email-mismatch`, `account-in-other-foundation`, `identity-provider-unavailable` | FR-007–FR-010, FR-012, FR-021  |
 | `listInvitations`       | `GET /invitations`                                      | `auth.invitation.read`                      | —           | 200     | —                                                                                                                                                                                                                | FR-001, UX-006                 |
 | `createInvitation`      | `POST /invitations`                                     | `auth.invitation.create`                    | key         | 201     | `account-exists`, `invitation-pending`, `role-not-grantable`, `identity-provider-unavailable`                                                                                                                    | FR-001–FR-003, BR-006          |
-| `resendInvitation`      | `POST /invitations/{invitationId}/resend`               | `auth.invitation.resend`                    | key         | 201     | `invitation-not-resendable`, `identity-provider-unavailable`                                                                                                                                                     | FR-004                         |
+| `resendInvitation`      | `POST /invitations/{invitationId}/resend`               | `auth.invitation.resend`                    | key         | 201     | `invitation-not-resendable`, `role-not-grantable`, `identity-provider-unavailable`                                                                                                                               | FR-004                         |
 | `revokeInvitation`      | `POST /invitations/{invitationId}/revoke`               | `auth.invitation.revoke`                    | —           | 200     | `invitation-not-pending`                                                                                                                                                                                         | FR-005                         |
 | `listAccounts`          | `GET /accounts`                                         | `auth.account.read`                         | —           | 200     | —                                                                                                                                                                                                                | FR-023, UX-006                 |
 | `getAccount`            | `GET /accounts/{accountId}`                             | `auth.account.read`                         | —           | 200     | —                                                                                                                                                                                                                | FR-023                         |
@@ -1088,7 +1089,7 @@ invitation is sent to the new address; when it is accepted, the account ID, staf
 Covers: FR-021
 Given an operator, when they reset the sign-in of a principal, or of a teacher who is a principal in another unit of the
 foundation, with `newEmail`, then the response is 422 `role-not-grantable` and nothing changes. Given a relink whose
-sender has since lost that right, when it is sent again or accepted, then it is refused and the sign-in stays.
+sender has since lost that right or was deactivated, when it is sent again or accepted, then it is refused and the sign-in stays.
 
 ### AC-018: C3 permission: no action on one's own account
 

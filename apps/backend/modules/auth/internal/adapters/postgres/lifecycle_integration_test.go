@@ -110,6 +110,9 @@ func fixture(t *testing.T) (postgres.Invitations, context.Context, domain.Invita
 	if _, _, err := r.Create(scope, "create", i, func() (application.ClerkInvitation, error) { return application.ClerkInvitation{ID: "ticket"}, nil }); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := d.Owner.Exec(ctx, "INSERT INTO auth.account(id,clerk_user_id,kind,staff_id,foundation_id) VALUES($1,'sender','staff',$2,$3)", i.InvitedBy, value.NewID(), f.foundation); err != nil {
+		t.Fatal(err)
+	}
 	return r, scope, i, p, m
 }
 
@@ -231,6 +234,35 @@ func TestRelinkNeedsTheRightEveryTime(t *testing.T) {
 		t.Fatalf("link used after the right was lost: %v", err)
 	}
 	m.move = nil
+	resent, _, err := r.Resend(ctx, link.ID, "again")
+	if err != nil || resent.PreviousEmail != "staff@example.test" {
+		t.Fatalf("a resent link must tell the address in use: %q %v", resent.PreviousEmail, err)
+	}
+	link = &resent
+	sender := func(status string) {
+		if _, err := m.owner.Exec(ctx, "UPDATE auth.account SET status=$2,deactivated_at=CASE WHEN $2='deactivated' THEN now() END WHERE id=$1", i.InvitedBy, status); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sender("deactivated")
+	if _, _, _, err = r.Accept(t.Context(), "use", link.TokenHash, "new", email); !errors.Is(err, access.ErrInvitationInvalid) {
+		t.Fatalf("link used after its sender was deactivated: %v", err)
+	}
+	sender("active")
+	family := value.NewID()
+	if _, err = m.owner.Exec(ctx, "INSERT INTO auth.guardian_account(id,unit_id,foundation_id,guardian_id,account_id,linked_at) VALUES($1,$2,(SELECT foundation_id FROM auth.account WHERE id=$4),$3,$4,now())", family, i.UnitID, value.NewID(), a.ID); err != nil {
+		t.Fatal(err)
+	}
+	other := "other@example.test"
+	if _, _, _, err = r.Reset(ctx, a.ID, "parent", &other); !errors.Is(err, access.ErrRoleNotGrantable) {
+		t.Fatalf("a parent's sign-in moved without the PIN: %v", err)
+	}
+	if _, _, _, err = r.Accept(t.Context(), "use", link.TokenHash, "new", email); !errors.Is(err, access.ErrInvitationInvalid) {
+		t.Fatalf("link used on a parent's account: %v", err)
+	}
+	if _, err = m.owner.Exec(ctx, "UPDATE auth.guardian_account SET status='revoked',revoked_at=now() WHERE id=$1", family); err != nil {
+		t.Fatal(err)
+	}
 	if updated, _, _, err := r.Accept(t.Context(), "use", link.TokenHash, "new", email); err != nil || updated.ID != a.ID {
 		t.Fatalf("link used with the right: %v", err)
 	}

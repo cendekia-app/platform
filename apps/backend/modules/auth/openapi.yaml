@@ -2772,7 +2772,7 @@ paths:
       x-scope: global
   /invitations/{invitationId}/resend:
     post:
-      description: "Sends a new invitation that replaces this one; the old link stops working. Problems: invitation-not-resendable, identity-provider-unavailable."
+      description: "Sends a new invitation that replaces this one; the old link stops working. Problems: invitation-not-resendable, role-not-grantable, identity-provider-unavailable."
       operationId: resendInvitation
       parameters:
         - description: Invitation that is meant.

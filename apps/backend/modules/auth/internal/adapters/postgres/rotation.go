@@ -238,6 +238,16 @@ func (r Invitations) Resend(ctx context.Context, id value.ID, key string) (domai
 		var token string
 		next, token = domain.NewInvitation(r.Clock.Now(), s.Unit, old.StaffID, actor, old.Email, old.Roles)
 		next.AccountID, next.Purpose, next.Replaces = old.AccountID, old.Purpose, &old.ID
+		if next.Purpose == "relink" {
+			// Another move may have been accepted since: tell the address in use now.
+			user, err := Accounts{Pool: r.Pool}.Identity(ctx, *next.AccountID)
+			if err != nil {
+				return err
+			}
+			if next.PreviousEmail, err = r.Identity.PrimaryVerifiedEmail(ctx, user); err != nil {
+				return application.ErrIdentityUnavailable
+			}
+		}
 		replay, err = r.issue(ctx, tx, key, &next, token)
 		return err
 	})
@@ -261,7 +271,7 @@ func (r Invitations) allowResend(ctx context.Context, actor value.ID, old domain
 		if err := r.target(ctx, *old.AccountID, true); err != nil {
 			return err
 		}
-		return r.Roles.CanMoveSignIn(ctx, actor, *old.AccountID)
+		return r.mayMove(ctx, actor, *old.AccountID)
 	}
 	return r.Roles.CanGrant(ctx, old.Roles)
 }

@@ -166,7 +166,7 @@ func registerInvitations(c app.Contracts, h invitationHandlers) {
 	app.Handle(c, unitScope, "auth.invitation.resend", huma.Operation{
 		OperationID: "resendInvitation", Method: nethttp.MethodPost, Path: "/invitations/{invitationId}/resend",
 		Summary:       "Kirim ulang undangan",
-		Description:   "Sends a new invitation that replaces this one; the old link stops working. Problems: invitation-not-resendable, identity-provider-unavailable.",
+		Description:   "Sends a new invitation that replaces this one; the old link stops working. Problems: invitation-not-resendable, role-not-grantable, identity-provider-unavailable.",
 		DefaultStatus: nethttp.StatusCreated,
 		Errors:        []int{nethttp.StatusConflict},
 	}, h.resendInvitation)

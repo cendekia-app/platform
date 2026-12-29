@@ -18,6 +18,29 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/modules/auth/internal/domain"
 )
 
+// mayMove answers whether actor may move the sign-in of account to another address: an active account that may grant
+// everything account can do. Nobody grants a link to a child, which the guardian proves with the desk PIN (0036), so an
+// account that holds one is refused.
+func (r Invitations) mayMove(ctx context.Context, actor, account value.ID) error {
+	accounts := Accounts{Pool: r.Pool}
+	if _, err := accounts.Identity(ctx, actor); errors.Is(err, pgx.ErrNoRows) {
+		return access.ErrRoleNotGrantable
+	} else if err != nil {
+		return err
+	}
+	if err := r.Roles.CanMoveSignIn(ctx, actor, account); err != nil {
+		return err
+	}
+	links, err := accounts.FamilyLinks(ctx, account)
+	if err != nil {
+		return err
+	}
+	if len(links) > 0 {
+		return access.ErrRoleNotGrantable
+	}
+	return nil
+}
+
 func resetReplay(ctx context.Context, tx pgx.Tx, actor, id value.ID, key string, email *string, retryID *value.ID) (*domain.Invitation, bool, error) {
 	var previous value.ID
 	var link *value.ID
@@ -56,7 +79,7 @@ func (r Invitations) Reset(ctx context.Context, id value.ID, key string, email *
 	}
 	var pre preparedReset
 	if email != nil {
-		if err = r.Roles.CanMoveSignIn(ctx, actor, id); err != nil {
+		if err = r.mayMove(ctx, actor, id); err != nil {
 			return a.Account, nil, false, err
 		}
 		pre, err = r.prepareReset(ctx, id, actor, s.Unit, key, *email)
@@ -126,7 +149,7 @@ func (r Invitations) relink(ctx context.Context, tx pgx.Tx, i domain.Invitation,
 		return a.Account, application.ErrInactive
 	}
 	// Roles may have changed on either side since the link was sent.
-	if err := r.Roles.CanMoveSignIn(ctx, i.InvitedBy, a.ID); err != nil {
+	if err := r.mayMove(ctx, i.InvitedBy, a.ID); err != nil {
 		if errors.Is(err, access.ErrRoleNotGrantable) {
 			err = access.ErrInvitationInvalid
 		}
