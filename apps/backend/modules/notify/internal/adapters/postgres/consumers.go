@@ -190,7 +190,7 @@ func (c Consumers) route(ctx context.Context, tx pgx.Tx, e event.Event, r refs, 
 		p["count"] = "1"
 	case a.WeeklyReportReady:
 		p["link"] = rule.path
-	case a.Invitation, a.SignInReset, a.IncidentNotice:
+	case a.Invitation, a.SignInReset, a.SignInMoved, a.IncidentNotice:
 		return a.ErrInvalidMessage
 	case a.FinanceStatus, a.WorkStatus:
 		p["statusLabel"] = rule.label

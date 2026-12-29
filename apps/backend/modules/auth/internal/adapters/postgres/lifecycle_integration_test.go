@@ -71,7 +71,8 @@ type members struct {
 	board   value.ID
 	staff   value.ID
 	access.Service
-	id value.ID
+	id   value.ID
+	move error
 }
 
 func (m *members) AccountsInUnits(context.Context, []value.ID) ([]value.ID, error) {
@@ -87,6 +88,8 @@ func (p *provider) PrimaryVerifiedEmail(context.Context, string) (string, error)
 }
 
 func (*members) CanGrant(context.Context, []string) error { return nil }
+
+func (m *members) CanMoveSignIn(context.Context, value.ID, value.ID) error { return m.move }
 
 func fixture(t *testing.T) (postgres.Invitations, context.Context, domain.Invitation, *provider, *members) {
 	t.Helper()
@@ -195,6 +198,41 @@ func TestRelink(t *testing.T) {
 	updated, _, _, err := r.Accept(t.Context(), "right", link.TokenHash, "new", email)
 	if err != nil || updated.ID != a.ID || p.banned != "old" {
 		t.Fatalf("relink: %v", err)
+	}
+}
+
+// 0003 FR-021: the right to move the sign-in is asked again when the link is sent once more and when it is used.
+func TestRelinkNeedsTheRightEveryTime(t *testing.T) {
+	t.Parallel()
+	r, ctx, i, p, m := fixture(t)
+	a, _, _, err := r.Accept(t.Context(), "accept", i.TokenHash, "old", i.Email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.id, m.staff = a.ID, i.StaffID
+	email := "new@example.test"
+	m.move = access.ErrRoleNotGrantable
+	if _, _, _, err = r.Reset(ctx, a.ID, "refused", &email); !errors.Is(err, access.ErrRoleNotGrantable) || p.lookups != 0 || p.sessions != 0 {
+		t.Fatalf("reset without the right: %v", err)
+	}
+	if _, _, _, err = r.Reset(ctx, a.ID, "same address", nil); err != nil {
+		t.Fatalf("reset that keeps the address: %v", err)
+	}
+	m.move = nil
+	_, link, _, err := r.Reset(ctx, a.ID, "reset", &email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.move = access.ErrRoleNotGrantable
+	if _, _, err = r.Resend(ctx, link.ID, "again"); !errors.Is(err, access.ErrRoleNotGrantable) {
+		t.Fatalf("resend without the right: %v", err)
+	}
+	if _, _, _, err = r.Accept(t.Context(), "use", link.TokenHash, "new", email); !errors.Is(err, access.ErrInvitationInvalid) || p.banned != "" {
+		t.Fatalf("link used after the right was lost: %v", err)
+	}
+	m.move = nil
+	if updated, _, _, err := r.Accept(t.Context(), "use", link.TokenHash, "new", email); err != nil || updated.ID != a.ID {
+		t.Fatalf("link used with the right: %v", err)
 	}
 }
 

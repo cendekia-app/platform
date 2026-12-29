@@ -1218,7 +1218,7 @@ paths:
       x-scope: unit
   /accounts/{accountId}/reset-sign-in:
     post:
-      description: "Ends the account's sessions and removes its second factors; with a new email, sends a relink invitation that keeps the account. Problems: self-account-action, account-deactivated-target, identity-provider-unavailable."
+      description: "Ends the account's sessions and removes its second factors; with a new email, sends a relink invitation that keeps the account. Moving to a new email needs the right to grant every role the account holds, in every unit. Problems: self-account-action, account-deactivated-target, role-not-grantable, identity-provider-unavailable."
       operationId: resetAccountSignIn
       parameters:
         - description: Account that is meant.

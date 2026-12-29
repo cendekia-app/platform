@@ -69,6 +69,25 @@ func (r Role) GrantableBy() []Role {
 	return nil
 }
 
+// MayGrantAll reports whether an account with the roles held, by unit, may grant every role in wanted in the unit where it
+// applies. Nobody may vouch for an account without a role.
+func MayGrantAll[U comparable](held, wanted map[U][]Role) bool {
+	if len(wanted) == 0 {
+		return false
+	}
+	for unit, roles := range wanted {
+		if len(roles) == 0 {
+			return false
+		}
+		for _, role := range roles {
+			if !slices.ContainsFunc(role.GrantableBy(), func(r Role) bool { return slices.Contains(held[unit], r) }) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // Cell is one role's entry for one permission in the matrix.
 type Cell uint8
 

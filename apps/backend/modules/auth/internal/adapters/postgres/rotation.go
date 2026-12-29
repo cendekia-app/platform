@@ -228,7 +228,7 @@ func (r Invitations) Resend(ctx context.Context, id value.ID, key string) (domai
 		if !errors.Is(err, domain.ErrInvitationNotFound) {
 			return err
 		}
-		if err := r.allowResend(ctx, old); err != nil {
+		if err := r.allowResend(ctx, actor, old); err != nil {
 			return err
 		}
 		if err := r.cancel(ctx, tx, &old); err != nil {
@@ -253,12 +253,15 @@ func (r Invitations) Resend(ctx context.Context, id value.ID, key string) (domai
 	return next, replay, err
 }
 
-func (r Invitations) allowResend(ctx context.Context, old domain.Invitation) error {
+func (r Invitations) allowResend(ctx context.Context, actor value.ID, old domain.Invitation) error {
 	if old.Status != "pending" && old.Status != "expired" {
 		return application.ErrNotResendable
 	}
 	if old.Purpose == "relink" {
-		return r.target(ctx, *old.AccountID, true)
+		if err := r.target(ctx, *old.AccountID, true); err != nil {
+			return err
+		}
+		return r.Roles.CanMoveSignIn(ctx, actor, *old.AccountID)
 	}
 	return r.Roles.CanGrant(ctx, old.Roles)
 }

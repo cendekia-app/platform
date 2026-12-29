@@ -204,7 +204,7 @@ func registerAccounts(c app.Contracts, h invitationHandlers) {
 	app.Handle(c, unitScope, "auth.account.reset", huma.Operation{
 		OperationID: "resetAccountSignIn", Method: nethttp.MethodPost, Path: "/accounts/{accountId}/reset-sign-in",
 		Summary:     "Atur ulang cara masuk",
-		Description: "Ends the account's sessions and removes its second factors; with a new email, sends a relink invitation that keeps the account. Problems: self-account-action, account-deactivated-target, identity-provider-unavailable.",
+		Description: "Ends the account's sessions and removes its second factors; with a new email, sends a relink invitation that keeps the account. Moving to a new email needs the right to grant every role the account holds, in every unit. Problems: self-account-action, account-deactivated-target, role-not-grantable, identity-provider-unavailable.",
 		RequestBody: &huma.RequestBody{Description: "An optional new email address."},
 		Errors:      append([]int{nethttp.StatusConflict}, bodyErrors...),
 	}, h.resetAccountSignIn)

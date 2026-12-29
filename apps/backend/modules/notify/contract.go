@@ -15,6 +15,7 @@ type Template = application.Template
 const (
 	Invitation          = application.Invitation
 	SignInReset         = application.SignInReset
+	SignInMoved         = application.SignInMoved
 	VerificationPending = application.VerificationPending
 	ApprovalRequested   = application.ApprovalRequested
 	FinanceStatus       = application.FinanceStatus
