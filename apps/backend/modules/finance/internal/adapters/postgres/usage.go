@@ -14,13 +14,16 @@ import (
 // Use business dates for the books and Jakarta instants for events without a posting date.
 // Reversals void the old line. A replacement is its own line, while an adjustment changes
 // the amount of the credited line. Handover corrections are already in effective_deposit_line.
+// A reversal opens a school day only when the entry it takes back would have.
 const usageSQL = `WITH
  closes AS (SELECT * FROM day_close WHERE business_date >= $1 AND business_date < $2),
  days AS (
    SELECT business_date FROM closes
-   UNION SELECT posted_on FROM ledger_journal WHERE posted_on >= $1 AND posted_on < $2
-     AND NOT starts_with(source,'finance.fee_') AND NOT starts_with(source,'finance.gateway_')
-     AND source <> 'finance.migration'
+   UNION SELECT j.posted_on FROM ledger_journal j LEFT JOIN ledger_journal undone ON undone.id=j.reversal_of
+     CROSS JOIN LATERAL (SELECT coalesce(undone.source,j.source) AS source) origin
+     WHERE j.posted_on >= $1 AND j.posted_on < $2
+     AND NOT starts_with(origin.source,'finance.fee_') AND NOT starts_with(origin.source,'finance.gateway_')
+     AND origin.source <> 'finance.migration'
  ),
  deposits AS (SELECT * FROM deposit WHERE posted_on >= $1 AND posted_on < $2),
  amounts AS (

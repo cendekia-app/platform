@@ -143,6 +143,43 @@ func TestUsageBookedAndUnbookedDifferences(t *testing.T) {
 	}
 }
 
+// Taking back a fee entry is no savings activity, so it opens no school day. Taking back a savings entry does.
+func TestUsageReversedFeeOpensNoDay(t *testing.T) {
+	x, clock := dayCloseFixture(t, at("2027-01-11", 14))
+	scope, _ := tenancy.From(x.ctx)
+	tx, err := x.owner.Begin(x.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(x.ctx) }()
+	// Only the journals' dates and sources matter here, so they carry no postings to balance.
+	if _, err := tx.Exec(x.ctx, `SET LOCAL session_replication_role = replica`); err != nil {
+		t.Fatal(err)
+	}
+	for day, source := range map[string]string{"2027-01-12": "finance.fee_payment", "2027-01-13": "finance.gateway_settlement", "2027-01-14": "finance.deposit"} {
+		if _, err := tx.Exec(x.ctx, `WITH booked AS (
+  INSERT INTO finance.ledger_journal(id,unit_id,source,source_ref,posted_on,recorded_by) VALUES(gen_random_uuid(),$1,$2,gen_random_uuid(),'2026-12-01',$3) RETURNING id)
+ INSERT INTO finance.ledger_journal(id,unit_id,source,source_ref,posted_on,recorded_by,reversal_of,reason,correction_id,requested_by,approved_by)
+ SELECT gen_random_uuid(),$1,'ledger.reversal',id,$4::date,$3,id,'Tercatat dua kali',gen_random_uuid(),$3,gen_random_uuid() FROM booked`,
+			scope.Unit, source, x.counter.Staff, day); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.Commit(x.ctx); err != nil {
+		t.Fatal(err)
+	}
+	var before, after int
+	const opened = `SELECT count(DISTINCT posted_on) FROM finance.ledger_journal WHERE posted_on BETWEEN '2027-01-11' AND '2027-01-17' AND source NOT IN ('ledger.reversal')`
+	if err := x.owner.QueryRow(x.ctx, opened).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	clock.set(at("2027-01-15", 1))
+	measureUsage(t, x, clock)
+	if err := x.owner.QueryRow(x.ctx, `SELECT open_days FROM finance.pilot_usage_week WHERE week_start='2027-01-11'`).Scan(&after); err != nil || after != before+1 {
+		t.Fatalf("open days=%d, want %d: %v", after, before+1, err)
+	}
+}
+
 func TestUsageCorrectedDeposit(t *testing.T) {
 	clock := value.FixedClock{T: at("2027-01-11", 14)}
 	x := cashSetupClock(t, clock)

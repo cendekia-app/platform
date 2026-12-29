@@ -4,8 +4,10 @@ package integration
 
 import (
 	"context"
+	"errors"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -49,14 +51,16 @@ func TestPilotUsageWeekIsolation(t *testing.T) {
 
 	const insert = `INSERT INTO finance.pilot_usage_week (week_start, open_days, treasurers_total, treasurers_active,
 		homeroom_total, homeroom_active, deposits_count, deposits_total, daily_closes, unexplained_differences, computed_at, unit_id)
-		VALUES ('2027-01-11', 1, 1, 1, 0, 0, 1, 10000, 1, 0, now(), `
-	if n, err := asUnit(unitA, insert+"DEFAULT)"); err != nil || n != 1 {
+		VALUES ($1, 1, 1, 1, 0, 0, 1, 10000, 1, 0, now(), `
+	if n, err := asUnit(unitA, insert+"DEFAULT)", "2027-01-11"); err != nil || n != 1 {
 		t.Fatalf("unit A writing its own row: %d rows, %v", n, err)
 	}
 	if n, err := asUnit(unitB, `SELECT 1`); err != nil || n != 0 {
 		t.Fatalf("unit B sees %d of unit A's rows (%v), want 0", n, err)
 	}
-	if _, err := asUnit(unitB, insert+"$1)", unitA); err == nil {
-		t.Fatal("unit B wrote a row into unit A")
+	// A week unit A does not have, so only the tenant policy can refuse it.
+	_, err = asUnit(unitB, insert+"$2)", "2027-01-18", unitA)
+	if refused, ok := errors.AsType[*pgconn.PgError](err); !ok || refused.Code != "42501" {
+		t.Fatalf("unit B writing into unit A: %v, want the tenant policy to refuse it", err)
 	}
 }
