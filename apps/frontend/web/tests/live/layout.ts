@@ -1,40 +1,38 @@
-import { appendFileSync, mkdirSync } from "node:fs";
-
-import type { Page } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 /** One visible defect: what is wrong, the words it concerns and where they stand. */
 type Defect = { kind: "edge" | "cut" | "overlap" | "outside"; text: string; at: string };
 type Word = { el: Element; box: Element | null; rect: DOMRect; text: string };
 type Add = (kind: Defect["kind"], text: string, el: Element, box: Element | null) => void;
 
+/** The defects of one look at the page that were not reported before, with a picture of it. */
+type Report = (defects: Defect[], route: string, picture: Buffer | undefined) => Promise<void>;
+
 /**
  * Looks at the page each time it settles after a change, so every state a journey passes through is covered: words
  * against the edge of a card or dialog, words cut without an ellipsis, sentences cut at all, words over words, and controls outside their box.
- * With CDK_LIVE_LAYOUT=<folder> each new defect is written there with a picture.
  */
-export async function watchLayout(page: Page, who: string) {
-  const folder = process.env.CDK_LIVE_LAYOUT;
-  if (!folder) return;
-  mkdirSync(folder, { recursive: true });
+export async function watchLayout(page: Page, report: Report) {
   const seen = new Set<string>();
-  let count = 0;
   await page.exposeBinding("reportLayout", async ({ frame }, defects: Defect[]) => {
     const route = new URL(frame.url()).pathname.replaceAll(/[0-9a-f-]{36}/g, ":id");
     const fresh = defects.filter(({ kind, at }) => !seen.has(`${route} ${kind} ${at}`));
     if (fresh.length === 0) return;
     fresh.forEach(({ kind, at }) => seen.add(`${route} ${kind} ${at}`));
-    count += 1;
-    const picture = `${who}-${process.pid}-${Date.now()}-${count}.png`;
-    await page
-      .screenshot({ path: `${folder}/${picture}`, animations: "disabled" })
-      .catch(() => undefined);
-    appendFileSync(
-      `${folder}/defects.jsonl`,
-      fresh.map((defect) => `${JSON.stringify({ who, route, picture, ...defect })}\n`).join(""),
-    );
+    const picture = await page.screenshot({ animations: "disabled" }).catch(() => undefined);
+    await report(fresh, route, picture);
   });
   await page.addInitScript(inspect);
 }
+
+/** Fails the running test for each defect, at its end, and keeps the picture with its results. */
+export const failOnDefects =
+  (who: string): Report =>
+  async (defects, route, picture) => {
+    if (picture)
+      await test.info().attach(`${who} ${route}`, { body: picture, contentType: "image/png" });
+    expect.soft(defects, `${who} ${route} looks broken`).toEqual([]);
+  };
 
 /** Runs in the page, so everything it uses has to live inside it. */
 /* oxlint-disable unicorn/consistent-function-scoping */
