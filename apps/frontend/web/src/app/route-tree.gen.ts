@@ -15,6 +15,7 @@ import { Route as ApprovalsRouteImport } from "./routes/approvals";
 import { Route as CalendarRouteImport } from "./routes/calendar";
 import { Route as DeliveriesRouteImport } from "./routes/deliveries";
 import { Route as GuardianRouteImport } from "./routes/guardian";
+import { Route as HelpRouteImport } from "./routes/help";
 import { Route as MyChildrenRouteImport } from "./routes/my-children";
 import { Route as NotificationsRouteImport } from "./routes/notifications";
 import { Route as StudentRouteImport } from "./routes/student";
@@ -180,6 +181,7 @@ import { Route as TransportRoutesRouteImport } from "./routes/transport/routes";
 import { Route as VocationalPartnersRouteImport } from "./routes/vocational/partners";
 import { Route as VocationalPlacementsRouteImport } from "./routes/vocational/placements";
 import { Route as VocationalTestsRouteImport } from "./routes/vocational/tests";
+import { Route as HelpQuestionsQuestionIdRouteImport } from "./routes/help_.questions.$questionId";
 import { Route as MyChildrenChildIdExamsExamIdRouteImport } from "./routes/my-children_.$childId_.exams.$examId";
 
 const IndexRoute = IndexRouteImport.update({
@@ -210,6 +212,11 @@ const DeliveriesRoute = DeliveriesRouteImport.update({
 const GuardianRoute = GuardianRouteImport.update({
   id: "/guardian",
   path: "/guardian",
+  getParentRoute: () => rootRouteImport,
+} as any);
+const HelpRoute = HelpRouteImport.update({
+  id: "/help",
+  path: "/help",
   getParentRoute: () => rootRouteImport,
 } as any);
 const MyChildrenRoute = MyChildrenRouteImport.update({
@@ -1050,6 +1057,11 @@ const VocationalTestsRoute = VocationalTestsRouteImport.update({
   path: "/vocational/tests",
   getParentRoute: () => rootRouteImport,
 } as any);
+const HelpQuestionsQuestionIdRoute = HelpQuestionsQuestionIdRouteImport.update({
+  id: "/help_/questions/$questionId",
+  path: "/help/questions/$questionId",
+  getParentRoute: () => rootRouteImport,
+} as any);
 const MyChildrenChildIdExamsExamIdRoute =
   MyChildrenChildIdExamsExamIdRouteImport.update({
     id: "/my-children_/$childId_/exams/$examId",
@@ -1064,6 +1076,7 @@ export interface FileRoutesByFullPath {
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/help": typeof HelpRoute;
   "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
@@ -1229,6 +1242,7 @@ export interface FileRoutesByFullPath {
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
+  "/help/questions/$questionId": typeof HelpQuestionsQuestionIdRoute;
   "/my-children/$childId/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRoutesByTo {
@@ -1238,6 +1252,7 @@ export interface FileRoutesByTo {
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/help": typeof HelpRoute;
   "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
@@ -1403,6 +1418,7 @@ export interface FileRoutesByTo {
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
+  "/help/questions/$questionId": typeof HelpQuestionsQuestionIdRoute;
   "/my-children/$childId/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRoutesById {
@@ -1413,6 +1429,7 @@ export interface FileRoutesById {
   "/calendar": typeof CalendarRoute;
   "/deliveries": typeof DeliveriesRoute;
   "/guardian": typeof GuardianRoute;
+  "/help": typeof HelpRoute;
   "/my-children": typeof MyChildrenRoute;
   "/notifications": typeof NotificationsRoute;
   "/student": typeof StudentRoute;
@@ -1578,6 +1595,7 @@ export interface FileRoutesById {
   "/vocational/partners": typeof VocationalPartnersRoute;
   "/vocational/placements": typeof VocationalPlacementsRoute;
   "/vocational/tests": typeof VocationalTestsRoute;
+  "/help_/questions/$questionId": typeof HelpQuestionsQuestionIdRoute;
   "/my-children_/$childId_/exams/$examId": typeof MyChildrenChildIdExamsExamIdRoute;
 }
 export interface FileRouteTypes {
@@ -1589,6 +1607,7 @@ export interface FileRouteTypes {
     | "/calendar"
     | "/deliveries"
     | "/guardian"
+    | "/help"
     | "/my-children"
     | "/notifications"
     | "/student"
@@ -1754,6 +1773,7 @@ export interface FileRouteTypes {
     | "/vocational/partners"
     | "/vocational/placements"
     | "/vocational/tests"
+    | "/help/questions/$questionId"
     | "/my-children/$childId/exams/$examId";
   fileRoutesByTo: FileRoutesByTo;
   to:
@@ -1763,6 +1783,7 @@ export interface FileRouteTypes {
     | "/calendar"
     | "/deliveries"
     | "/guardian"
+    | "/help"
     | "/my-children"
     | "/notifications"
     | "/student"
@@ -1928,6 +1949,7 @@ export interface FileRouteTypes {
     | "/vocational/partners"
     | "/vocational/placements"
     | "/vocational/tests"
+    | "/help/questions/$questionId"
     | "/my-children/$childId/exams/$examId";
   id:
     | "__root__"
@@ -1937,6 +1959,7 @@ export interface FileRouteTypes {
     | "/calendar"
     | "/deliveries"
     | "/guardian"
+    | "/help"
     | "/my-children"
     | "/notifications"
     | "/student"
@@ -2102,6 +2125,7 @@ export interface FileRouteTypes {
     | "/vocational/partners"
     | "/vocational/placements"
     | "/vocational/tests"
+    | "/help_/questions/$questionId"
     | "/my-children_/$childId_/exams/$examId";
   fileRoutesById: FileRoutesById;
 }
@@ -2112,6 +2136,7 @@ export interface RootRouteChildren {
   CalendarRoute: typeof CalendarRoute;
   DeliveriesRoute: typeof DeliveriesRoute;
   GuardianRoute: typeof GuardianRoute;
+  HelpRoute: typeof HelpRoute;
   MyChildrenRoute: typeof MyChildrenRoute;
   NotificationsRoute: typeof NotificationsRoute;
   StudentRoute: typeof StudentRoute;
@@ -2277,6 +2302,7 @@ export interface RootRouteChildren {
   VocationalPartnersRoute: typeof VocationalPartnersRoute;
   VocationalPlacementsRoute: typeof VocationalPlacementsRoute;
   VocationalTestsRoute: typeof VocationalTestsRoute;
+  HelpQuestionsQuestionIdRoute: typeof HelpQuestionsQuestionIdRoute;
   MyChildrenChildIdExamsExamIdRoute: typeof MyChildrenChildIdExamsExamIdRoute;
 }
 
@@ -2322,6 +2348,13 @@ declare module "@tanstack/react-router" {
       path: "/guardian";
       fullPath: "/guardian";
       preLoaderRoute: typeof GuardianRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    "/help": {
+      id: "/help";
+      path: "/help";
+      fullPath: "/help";
+      preLoaderRoute: typeof HelpRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/my-children": {
@@ -3479,6 +3512,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof VocationalTestsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/help_/questions/$questionId": {
+      id: "/help_/questions/$questionId";
+      path: "/help/questions/$questionId";
+      fullPath: "/help/questions/$questionId";
+      preLoaderRoute: typeof HelpQuestionsQuestionIdRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
     "/my-children_/$childId_/exams/$examId": {
       id: "/my-children_/$childId_/exams/$examId";
       path: "/my-children/$childId/exams/$examId";
@@ -3496,6 +3536,7 @@ const rootRouteChildren: RootRouteChildren = {
   CalendarRoute: CalendarRoute,
   DeliveriesRoute: DeliveriesRoute,
   GuardianRoute: GuardianRoute,
+  HelpRoute: HelpRoute,
   MyChildrenRoute: MyChildrenRoute,
   NotificationsRoute: NotificationsRoute,
   StudentRoute: StudentRoute,
@@ -3661,6 +3702,7 @@ const rootRouteChildren: RootRouteChildren = {
   VocationalPartnersRoute: VocationalPartnersRoute,
   VocationalPlacementsRoute: VocationalPlacementsRoute,
   VocationalTestsRoute: VocationalTestsRoute,
+  HelpQuestionsQuestionIdRoute: HelpQuestionsQuestionIdRoute,
   MyChildrenChildIdExamsExamIdRoute: MyChildrenChildIdExamsExamIdRoute,
 };
 export const routeTree = rootRouteImport

@@ -3,13 +3,17 @@ import { toast } from "sonner";
 
 import { clearDrafts, expireDrafts } from "~/lib/deposit-draft";
 import { reporter } from "~/lib/reporter";
+import { clearTextDrafts } from "~/lib/text-draft";
 
 import { errorMessage, FormError, isClientError, isNetworkError } from "./errors";
 
 expireDrafts();
 function refreshAccess(error: unknown, key?: readonly unknown[]) {
   if (!isClientError(error)) return;
-  if (error.status === 401) clearDrafts();
+  if (error.status === 401) {
+    clearDrafts();
+    clearTextDrafts();
+  }
   if (error.status !== 403 || !error.type?.match(/\/problems\/module-(?:not-active|read-only)$/))
     return;
   // Mutations already display their own title. A failed context refresh must not trigger itself.

@@ -1,9 +1,9 @@
 import { m } from "@cendekia/i18n/messages";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@cendekia/ui/components/menu";
 import { cn } from "@cendekia/ui/lib/utils";
-import { GearSixIcon, UserCircleIcon, UsersIcon } from "@phosphor-icons/react";
+import { GearSixIcon, QuestionIcon, UserCircleIcon, UsersIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import { hasChildren } from "~/api/my-children";
@@ -11,8 +11,11 @@ import { env } from "~/lib/env";
 import { portalHome } from "~/lib/portal-paths";
 import { forgetWorkspace } from "~/lib/workspace-choice";
 
+import { useIsReleased, useReadPermission } from "../hooks/use-can-act";
 import { useShell } from "../hooks/use-shell";
+import { routeOfPath } from "../model/page-label";
 import { roleLabel } from "../model/role-label";
+import { isHelpRoute } from "../model/route-access";
 import { desktopSidebarQuery, focusMobileMenuOpener } from "../model/sidebar-presentation";
 import { EllipsisHorizontalMini, MoonMini, SunMini } from "./heroicons";
 import { PersonAvatar } from "./person-avatar";
@@ -103,6 +106,7 @@ export function UserMenu(props: {
           <GearSixIcon aria-hidden />
           {m.shell_account_settings()}
         </MenuItem>
+        <HelpItem onNavigate={onNavigate} />
         {open && <ChildrenItem />}
         <ThemeItem dark={theme.theme === "dark"} toggle={theme.toggle} />
         <ExitItem accountId={workspace?.accountId} />
@@ -140,6 +144,34 @@ function ProfileRow(props: {
         </>
       )}
     </>
+  );
+}
+
+/** Help opens with the way back to the page in view, where the person may be in the middle of something. */
+function HelpItem({ onNavigate }: { onNavigate: (() => void) | undefined }) {
+  const guides = useIsReleased("billing.help_guides");
+  const questions = useIsReleased("billing.support_questions");
+  const reads = useReadPermission("billing.support_question.read");
+  const navigate = useNavigate();
+  const router = useRouter();
+  if (!guides && !(questions && reads)) return null;
+  return (
+    <MenuItem
+      onSelect={() => {
+        onNavigate?.();
+        const { pathname, href } = router.state.location;
+        void navigate({
+          to: "/help",
+          search: ({ unit, from }: { unit?: string; from?: string }) => ({
+            unit,
+            from: isHelpRoute(routeOfPath(pathname)) ? from : href,
+          }),
+        });
+      }}
+    >
+      <QuestionIcon aria-hidden />
+      {m.help_title()}
+    </MenuItem>
   );
 }
 

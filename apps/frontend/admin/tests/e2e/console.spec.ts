@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { id, serveConsole } from "./console-api";
+import { id, questionTicket, serveConsole } from "./console-api";
 
 const pages = {
   "/": "Ringkasan",
@@ -124,6 +124,85 @@ test("a ticket is answered against the version that was read", async ({ page }) 
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]?.url()).toContain("/respond");
   expect(sent[0]?.headers()["if-match"]).toBe('"1"');
+});
+
+test("a question from the app is answered in its conversation, once", async ({ page }) => {
+  const sent = await serveConsole(page);
+  await page.goto("/support");
+  await page.getByRole("button", { name: /Struk setoran kelas tidak keluar/ }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByText("Struk setoran tidak tercetak.")).toBeVisible();
+  await expect(sheet.getByText("/finance/savings")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Catat balasan" })).toHaveCount(0);
+
+  // The first answer is lost: the text is locked and the same request asks what happened.
+  let lose = true;
+  await page.route("**/support-tickets/*/messages", (route) => {
+    if (route.request().method() !== "POST" || !lose) return route.fallback();
+    lose = false;
+    sent.push(route.request());
+    return route.abort();
+  });
+  await sheet.getByLabel("Balasan").fill("Cetak lagi dari rincian setoran.");
+  await sheet.getByRole("button", { name: "Kirim balasan" }).click();
+  const check = sheet.getByRole("button", { name: "Periksa pengiriman" });
+  await expect(check).toBeVisible();
+  await expect(sheet.getByLabel("Balasan")).toHaveAttribute("readonly");
+  await check.click();
+  await expect(sheet.getByLabel("Balasan")).toHaveValue("");
+  expect(sent).toHaveLength(2);
+  expect(sent[1]?.postDataJSON()).toEqual({ text: "Cetak lagi dari rincian setoran." });
+  expect(sent[1]?.headers()["idempotency-key"]).toBe(sent[0]?.headers()["idempotency-key"]);
+});
+
+test("solving a question is refused when the person wrote meanwhile, and shows what they wrote", async ({
+  page,
+}) => {
+  const sent = await serveConsole(page);
+  let written = false;
+  const newest = "Sudah dicoba, masih kosong.";
+  await page.route("**/support-tickets/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === "POST" && path.endsWith("/resolve") && !written) {
+      written = true;
+      return route.fulfill({
+        status: 412,
+        contentType: "application/problem+json",
+        body: JSON.stringify({
+          type: "https://cendekia.app/problems/version-conflict",
+          title: "Data sudah berubah",
+          status: 412,
+        }),
+      });
+    }
+    if (request.method() !== "GET" || !written) return route.fallback();
+    if (path.endsWith("/messages"))
+      return route.fulfill({
+        json: {
+          items: [{ id: "m2", fromSchool: true, text: newest, sentAt: "2026-12-28T02:00:00Z" }],
+        },
+      });
+    return route.fulfill({ json: { ...questionTicket, status: "open", version: 7 } });
+  });
+  await page.goto("/support");
+  await page.getByRole("button", { name: /Struk setoran kelas tidak keluar/ }).click();
+  await page.getByRole("button", { name: "Selesaikan" }).click();
+  const solve = page.getByRole("dialog").last();
+  await solve.getByRole("button", { name: "Selesaikan" }).click();
+  await expect(solve.getByRole("alert")).toBeVisible();
+  expect(written).toBe(false);
+  const last = solve.getByLabel("Pesan terakhir", { exact: true });
+  await last.fill("Senang bisa membantu.");
+  await solve.getByRole("button", { name: "Selesaikan" }).click();
+  await expect(solve.getByText(/Penanya baru saja menulis/)).toBeVisible();
+  await expect(solve.getByText(newest)).toBeVisible();
+  await expect(last).toHaveValue("Senang bisa membantu.");
+
+  await solve.getByRole("button", { name: "Selesaikan" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]?.headers()["if-match"]).toBe('"7"');
+  expect(sent[0]?.postDataJSON()).toEqual({ resolution: "Senang bisa membantu." });
 });
 
 test("a transfer is shown once more before it is matched", async ({ page }) => {

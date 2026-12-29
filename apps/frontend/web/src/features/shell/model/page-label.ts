@@ -3,6 +3,7 @@ import { m } from "@cendekia/i18n/messages";
 import { accountPageLabel } from "./account-navigation";
 import { findFeature } from "./catalogue";
 import { homePageLabel } from "./home-navigation";
+import { isHelpRoute } from "./route-access";
 
 /**
  * A browser address as the menu spells its routes: lower case, without a trailing slash. The router matches a URL
@@ -30,5 +31,6 @@ export function isListedPath(pathname: string): boolean {
 export function tabLabel(route: string, homeLabel?: () => string): string | undefined {
   if (route === "/") return (homeLabel ?? m.nav_home)();
   if (route === "/finance/savings") return m.savings_title();
+  if (isHelpRoute(route)) return m.help_title();
   return pageLabel(route)?.();
 }
