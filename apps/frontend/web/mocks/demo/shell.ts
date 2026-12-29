@@ -114,6 +114,7 @@ const unitActions = [
   "finance.fee_contribution.record",
   "finance.fee_handover.resolve",
   "notify.delivery.retry",
+  "notify.notification.read",
   "notify.notification.update",
   "billing.support_question.read",
   "billing.support_question.create",
@@ -128,6 +129,8 @@ export function accessOf(unitId: string | null, persona: DemoPersona = "superadm
       permissions: [
         { key: "org.unit.read", relation: "all" },
         { key: "org.official.read", relation: "all" },
+        { key: "notify.notification.read", relation: "own" },
+        { key: "notify.notification.update", relation: "own" },
         { key: "attendance.register.read", relation: "all" },
         { key: "attendance.register.create", relation: "all" },
         { key: "attendance.correction.create", relation: "all" },

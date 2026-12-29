@@ -39,6 +39,18 @@ const people = (): [Role, string, "all" | "new"][] => {
 /** Signing in is Clerk's, which the live stack does not have, so these two pages have nothing to show here. */
 const needsClerk = new Set(["/my-account/profile", "/my-account/security"]);
 
+/** Refusals a page expects and explains in words. Any other answer of 400 or more fails the journey. */
+const explained = [
+  // The bell asks before the person's rights are known, and hides for who has no inbox.
+  /^403 GET \/api\/v1\/notify\/notifications/,
+  // No subscription yet: the page offers the plans.
+  /^404 GET \/api\/v1\/billing\/plans\/lookup$/,
+  // The check of the books waits while a cash count is open.
+  /^409 GET \/api\/v1\/finance\/savings\/reports\/reconciliation$/,
+  // Open to the staff the school names for it, not to a whole role.
+  /^403 GET \/api\/v1\/(affairs\/counselling|boarding\/health\/visits|inclusive\/pupils|canteen\/pupils)$/,
+];
+
 /** Every page the search box offers with nothing typed, which is the person's whole menu. */
 async function menu(page: Page, unit: string) {
   await page.goto(`/?unit=${unit}`);
@@ -57,8 +69,13 @@ for (const width of [360, 1280]) {
       const page = await asRole(browser, role, { width });
       const refused: string[] = [];
       page.on("response", (r) => {
-        if (r.url().includes("/api/") && r.status() >= 400)
-          refused.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`);
+        const answer = `${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`;
+        if (
+          r.url().includes("/api/") &&
+          r.status() >= 400 &&
+          !explained.some((e) => e.test(answer))
+        )
+          refused.push(answer);
       });
       page.on("pageerror", (e) => refused.push(e.message));
       const routes = await menu(page, unit);

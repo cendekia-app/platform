@@ -12,6 +12,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 )
 
 type result[T any] struct{ Body T }
@@ -77,6 +78,8 @@ func respond[T any](body T, err error) (*result[T], error) {
 func problem(err error) error {
 	status, code, title := 503, "service-unavailable", "Layanan belum tersedia"
 	switch {
+	case errors.Is(err, access.ErrForbidden):
+		status, code, title = 403, "forbidden", "Anda tidak punya akses"
 	case errors.Is(err, a.ErrMissing):
 		status, code, title = 404, "not-found", "Notifikasi tidak ditemukan"
 	case errors.Is(err, a.ErrConflict):
