@@ -106,6 +106,7 @@ export function BillDialog({ child, bill, canPay, close }: Props) {
                 ))}
               </fieldset>
               <p className="text-sm">{m.fee_online_trial()}</p>
+              {command.busy && <output>{m.fee_online_preparing()}</output>}
               {command.failure && (
                 <p role="alert" className="text-sm text-destructive-ink">
                   {command.failure}
