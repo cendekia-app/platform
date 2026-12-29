@@ -271,7 +271,7 @@ func (DayCloseStream) SchemaDescription() string {
 
 // DayCloseLine describes day close line.
 type DayCloseLine struct {
-	Kind   string       `json:"kind" enum:"handover_in,shortage_settlement_in,bank_to_safe,safe_to_bank,withdrawal_out,purpose_payment_out,payout_out"`
+	Kind   string       `json:"kind" enum:"handover_in,shortage_settlement_in,bank_to_safe,safe_to_bank,withdrawal_out,purpose_payment_out,payout_out,deposit_correction_in,deposit_correction_out"`
 	Amount value.Rupiah `json:"amount" format:"int64" minimum:"0" maximum:"1000000000000"`
 	Count  int32        `json:"count" format:"int32" minimum:"0" maximum:"2147483647"`
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -140,5 +141,16 @@ func TestDayCloseBlindRecount(t *testing.T) {
 	f.row.Recounters = nil
 	if r = api.Get(path); r.Code != 200 || !strings.Contains(r.Body.String(), "expectedAmount") {
 		t.Fatal("principal cannot see results")
+	}
+}
+
+// Every line the API can name has words on the printed report, so no amount stands without a reason.
+func TestClosingReportNamesEveryLine(t *testing.T) {
+	t.Parallel()
+	field, _ := reflect.TypeFor[DayCloseLine]().FieldByName("Kind")
+	for kind := range strings.SplitSeq(field.Tag.Get("enum"), ",") {
+		if closeLineLabels[kind] == "" {
+			t.Errorf("the closing report has no label for %s", kind)
+		}
 	}
 }
