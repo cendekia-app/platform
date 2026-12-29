@@ -2,7 +2,6 @@ package domain
 
 import (
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
@@ -19,7 +18,13 @@ var (
 
 func (in CreateClientReportRequest) Period(today value.Date) (value.Date, value.Date, error) {
 	start, err := value.ParseDate(in.Month + "-01")
-	if err != nil || in.FoundationID == (value.ID{}) || strings.Contains(strings.ToLower(in.Notes), "pilot") {
+	// Only aggregate statements can be copied to a client PDF. Free text can identify a person.
+	switch in.Notes {
+	case "", "Tidak ada catatan.", "Penggunaan tabungan perlu ditinjau.", "Selisih masih dalam pemeriksaan.", "Uji pemulihan dijadwalkan ulang.":
+	default:
+		return start, start, ErrPersonalData
+	}
+	if err != nil || in.FoundationID == (value.ID{}) {
 		return start, start, ErrInvalidReport
 	}
 	end := MonthEnd(start).AddDays(1)

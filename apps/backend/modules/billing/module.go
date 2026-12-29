@@ -131,6 +131,7 @@ func (l *orgFoundationLookup) Exists(ctx context.Context, foundationID value.ID)
 }
 
 type reportInputs struct {
+	Directory org.ConsoleNames `optional:"true"`
 	fx.In
 	Clock   value.Clock
 	Console db.ConsolePool       `optional:"true"`
@@ -139,7 +140,7 @@ type reportInputs struct {
 }
 
 func newClientReports(in reportInputs) *application.ClientReports {
-	return &application.ClientReports{Clock: in.Clock, Metrics: in.Metrics, Store: &postgres.ClientReports{Console: in.Console, Audit: in.Audit}}
+	return &application.ClientReports{Directory: in.Directory, Clock: in.Clock, Metrics: in.Metrics, Store: &postgres.ClientReports{Console: in.Console, Audit: in.Audit}}
 }
 
 type activationInputs struct {

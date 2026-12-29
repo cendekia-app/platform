@@ -77,7 +77,11 @@ func TestMonthlyClientReport(t *testing.T) {
 			method = "POST"
 			reader = strings.NewReader(payload)
 		}
-		req := httptest.NewRequestWithContext(tenancy.WithSubject(ctx, subject), method, path, reader)
+		scope := tenancy.WithSubject(ctx, subject)
+		if subject == actor.String() {
+			scope = tenancy.WithConsoleIdentity(scope)
+		}
+		req := httptest.NewRequestWithContext(scope, method, path, reader)
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Idempotency-Key", key)
 		req.Header.Set("If-Match", match)
@@ -141,11 +145,16 @@ func TestMonthlyClientReport(t *testing.T) {
 		t.Fatal("sent report changed")
 	}
 	check(call(user, item+query, "", "", "", ""), 200, string(r.Figures))
+	pdf := call(user, item+query, "", "", "", "application/pdf")
+	check(pdf, 200, "99,87%")
+	if pdf.Header().Get("Content-Type") != "application/pdf" || !strings.Contains(pdf.Body.String(), "Rp4.200.000") || strings.Contains(pdf.Body.String(), user) {
+		t.Fatal("invalid report PDF")
+	}
 	var created, updated, read int
 	err = d.Owner.QueryRow(ctx, `SELECT count(*) FILTER(WHERE action='billing.client_report.create' AND changes::text LIKE '%9987%'),
  count(*) FILTER(WHERE action='billing.client_report.update' AND changes::text LIKE '%email%'),count(*) FILTER(WHERE action='billing.client_report.read')
  FROM audit.entry WHERE actor_subject=$1`, user).Scan(&created, &updated, &read)
-	if err != nil || created != 1 || updated != 1 || read < 5 {
+	if err != nil || created != 1 || updated != 1 || read < 6 {
 		t.Fatalf("audit %d/%d/%d: %v", created, updated, read, err)
 	}
 }

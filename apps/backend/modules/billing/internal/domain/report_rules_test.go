@@ -29,6 +29,16 @@ func TestReportMonth(t *testing.T) {
 	}
 }
 
+func TestReportNotes(t *testing.T) {
+	t.Parallel()
+	for _, note := range []string{"Nama siswa contoh", "NISN 1234567890", "Nama petugas contoh"} {
+		in := CreateClientReportRequest{FoundationID: value.NewID(), Month: "2027-01", Notes: note}
+		if _, _, err := in.Period(value.DayOf(time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC))); !errors.Is(err, ErrPersonalData) {
+			t.Fatal("accepted unreviewed report text")
+		}
+	}
+}
+
 func TestReportDelivery(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2027, 2, 15, 0, 0, 0, 0, time.UTC)

@@ -57,7 +57,7 @@ func (h *Console) registerReports(c app.Contracts) {
 	app.Handle(c, "console", "billing.client_report.update", huma.Operation{OperationID: "recordClientReportSent", Method: "POST", Path: path + "/{reportId}/sent", Summary: "Record delivery of a monthly report", Description: "Records an earlier delivery. Problems: report-already-sent, version-conflict.", Errors: []int{409, 412, 428}, RequestBody: &huma.RequestBody{Description: "Actual delivery time and channel."}}, h.sendReport)
 }
 func (h *Console) listReports(ctx context.Context, in *reportQuery) (*result[domain.ClientReportPage], error) {
-	if tenancy.HasTenantOrigin(ctx) {
+	if !tenancy.IsConsoleIdentity(ctx) || tenancy.HasTenantOrigin(ctx) {
 		return nil, reportForbidden()
 	}
 	page, err := h.Reports.Store.List(consoleContext(ctx), in.FoundationID, in.Cursor, int(in.Limit))
@@ -70,7 +70,7 @@ func (h *Console) listReports(ctx context.Context, in *reportQuery) (*result[dom
 func (h *Console) createReport(ctx context.Context, in *createReportInput) (*reportCreation, error) {
 	sub, _ := tenancy.SubjectFrom(ctx)
 	actor, err := value.ParseID(sub)
-	if err != nil || tenancy.HasTenantOrigin(ctx) {
+	if err != nil || !tenancy.IsConsoleIdentity(ctx) || tenancy.HasTenantOrigin(ctx) {
 		return nil, reportForbidden()
 	}
 	r, replay, err := h.Reports.Create(consoleContext(ctx), actor, in.Key, in.Body)
@@ -85,7 +85,7 @@ func (h *Console) createReport(ctx context.Context, in *createReportInput) (*rep
 }
 
 func (h *Console) getReport(ctx context.Context, in *getReportInput) (*reportOutput, error) {
-	if tenancy.HasTenantOrigin(ctx) {
+	if !tenancy.IsConsoleIdentity(ctx) || tenancy.HasTenantOrigin(ctx) {
 		return nil, reportForbidden()
 	}
 	pdf := in.Accept == "application/pdf"
@@ -93,15 +93,22 @@ func (h *Console) getReport(ctx context.Context, in *getReportInput) (*reportOut
 	if err != nil {
 		return nil, reportProblem(err)
 	}
+	var body []byte
 	if pdf {
-		return nil, reportProblem(domain.ErrReportUnavailable)
+		body, err = h.Reports.PDF(consoleContext(ctx), r)
+	} else {
+		body, err = json.Marshal(r)
 	}
-	body, err := json.Marshal(r)
 	if err != nil {
 		return nil, reportProblem(err)
 	}
 	return &reportOutput{Body: func(c huma.Context) {
-		c.SetHeader("Content-Type", "application/json")
+		if pdf {
+			c.SetHeader("Content-Type", "application/pdf")
+			c.SetHeader("Content-Disposition", "attachment; filename=laporan-"+r.Month+".pdf")
+		} else {
+			c.SetHeader("Content-Type", "application/json")
+		}
 		c.SetHeader("Cache-Control", "private, no-store")
 		c.SetHeader("Vary", "Accept")
 		_, _ = c.BodyWriter().Write(body)
@@ -109,7 +116,7 @@ func (h *Console) getReport(ctx context.Context, in *getReportInput) (*reportOut
 }
 
 func (h *Console) sendReport(ctx context.Context, in *sendReportInput) (*result[domain.ClientReport], error) {
-	if tenancy.HasTenantOrigin(ctx) {
+	if !tenancy.IsConsoleIdentity(ctx) || tenancy.HasTenantOrigin(ctx) {
 		return nil, reportForbidden()
 	}
 	version, err := parseIfMatch(in.IfMatch)
@@ -130,6 +137,8 @@ func reportProblem(err error) error {
 	switch {
 	case errors.As(err, &stale):
 		return &app.VersionConflict{ProblemDetails: app.ProblemDetails{Type: problemPrefix + "version-conflict", Title: "Data sudah berubah, muat ulang halaman", Status: 412}, CurrentVersion: stale.Current}
+	case errors.Is(err, domain.ErrPersonalData):
+		return namedProblem(422, "validation-error", "Pilih catatan tanpa data pribadi", nil)
 	case errors.Is(err, domain.ErrReportExists):
 		return namedProblem(409, "report-exists", "Laporan bulan ini sudah dibuat", nil)
 	case errors.Is(err, domain.ErrMonthOpen):

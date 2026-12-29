@@ -8,6 +8,7 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
 type ReportStore interface {
@@ -19,9 +20,10 @@ type ReportStore interface {
 }
 
 type ClientReports struct {
-	Clock   value.Clock
-	Metrics finance.UsageMetrics
-	Store   ReportStore
+	Directory org.ConsoleNames
+	Clock     value.Clock
+	Metrics   finance.UsageMetrics
+	Store     ReportStore
 }
 
 func (s *ClientReports) Create(ctx context.Context, actor value.ID, key string, in domain.CreateClientReportRequest) (domain.ClientReport, bool, error) {
