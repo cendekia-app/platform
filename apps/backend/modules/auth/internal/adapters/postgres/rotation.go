@@ -270,6 +270,9 @@ func (r Invitations) leaves(ctx context.Context, i domain.Invitation) (string, e
 	if err != nil {
 		return "", application.ErrIdentityUnavailable
 	}
+	if strings.EqualFold(email, i.Email) {
+		return "", application.ErrNotResendable // the account already signs in with the new address
+	}
 	return email, nil
 }
 
