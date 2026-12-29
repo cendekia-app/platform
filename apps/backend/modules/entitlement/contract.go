@@ -8,7 +8,9 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/db"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/entitlement/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/entitlement/internal/domain"
 	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
@@ -37,6 +39,22 @@ type PlanLookup interface {
 // PlanBinder attaches billing's PlanLookup after module construction.
 type PlanBinder interface {
 	BindPlans(PlanLookup)
+}
+
+// ActiveUnit is the scope a scheduled worker needs for an active module.
+type ActiveUnit = postgres.ActiveUnit
+
+// ActiveUnits reads the same agreement bounds as State, including units with no transactions.
+func ActiveUnits(ctx context.Context, consoleURL, module string, on value.Date) ([]ActiveUnit, error) {
+	pool, err := db.OpenConsolePool(ctx, consoleURL, 1)
+	if err != nil {
+		return nil, err
+	}
+	if pool.Pool == nil {
+		return nil, ErrConsoleUnconfigured
+	}
+	defer pool.Pool.Close()
+	return postgres.ActiveUnits(ctx, pool, module, on)
 }
 
 // State is a module's entitlement state for one unit on one day.

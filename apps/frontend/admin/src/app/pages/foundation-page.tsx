@@ -21,6 +21,7 @@ import { Summary } from "~/features/foundations/components/summary";
 import { foundationTabs, type FoundationTab } from "~/features/foundations/model/tabs";
 import { FoundationPrivacy } from "~/features/privacy/foundation-privacy";
 import { TicketList } from "~/features/support/components/ticket-list";
+import { WeeklyUsage } from "~/features/usage/weekly-usage";
 import { consoleError, ok, readOptions } from "~/lib/console-api";
 
 const labels: Record<FoundationTab, () => string> = {
@@ -29,6 +30,7 @@ const labels: Record<FoundationTab, () => string> = {
   licence: m.console_agreements,
   credits: m.console_tab_credits,
   fees: m.console_fee_rules,
+  usage: m.console_usage_tab,
   board: m.console_board,
   privacy: m.nav_privacy,
   support: m.console_support,
@@ -93,6 +95,7 @@ export function FoundationPage() {
             {tab === "licence" && <AgreementList foundation={id} />}
             {tab === "credits" && <FoundationCredits id={id} />}
             {tab === "fees" && <FoundationFees foundation={id} />}
+            {tab === "usage" && <WeeklyUsage foundationId={id} />}
             {tab === "board" && <Board foundation={id} />}
             {tab === "privacy" && <FoundationPrivacy foundation={id} />}
             {tab === "support" && <TicketList foundation={id} />}

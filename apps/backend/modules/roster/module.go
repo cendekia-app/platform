@@ -54,7 +54,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Foundation, Requires:
 		newGroups,
 		newHTTP,
 	),
-	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)), fx.As(new(DailyClasses)), fx.As(new(FeeRoster)), fx.As(new(IntakeYears)), fx.As(new(Terms)), fx.As(new(ClassCounter)))),
+	fx.Provide(fx.Annotate(newService, fx.As(new(Service)), fx.As(new(Homerooms)), fx.As(new(ClassNames)), fx.As(new(ReportPlacements)), fx.As(new(ImportGrades)), fx.As(new(DailyClasses)), fx.As(new(FeeRoster)), fx.As(new(IntakeYears)), fx.As(new(Terms)), fx.As(new(ClassCounter)))),
 	fx.Invoke(subscribe),
 	// The calendar shows Hijri dates by the ministry's month starts, or a day beside them (0062).
 	setting.ProvidePolicies(setting.KeyDef{Key: "roster.hijri_calendar", Module: Name, Type: "choice", Default: "hidden", Options: []string{"hidden", "official", "earlier", "later"}}),
@@ -229,6 +229,25 @@ func (s *service) HomeroomOf(ctx context.Context, id value.ID, on value.Date) (v
 		return value.ID{}, ErrNotFound
 	}
 	return *h.StaffID, nil
+}
+
+func (s *service) HomeroomsOn(ctx context.Context, days []value.Date) ([]value.ID, error) {
+	state, err := s.groups.Store.Read(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read homeroom history: %w", err)
+	}
+	seen := make(map[value.ID]bool)
+	var ids []value.ID
+	for _, g := range state.Groups {
+		for _, day := range days {
+			h, ok := g.Homeroom(day)
+			if ok && !g.Archived && !state.Over(g, day) && !seen[*h.StaffID] {
+				seen[*h.StaffID] = true
+				ids = append(ids, *h.StaffID)
+			}
+		}
+	}
+	return ids, nil
 }
 
 func (s *service) ClassGroupsLedBy(ctx context.Context, staff value.ID, on value.Date) ([]value.ID, error) {

@@ -284,7 +284,7 @@ components:
         foundationId: { type: string, format: uuid }
         from: { type: string, format: date }
         to: { type: string, format: date }
-        weeks: { type: array, maxItems: 78, items: { $ref: "#/components/schemas/UnitWeek" } }
+        weeks: { type: array, maxItems: 2600, items: { $ref: "#/components/schemas/UnitWeek" } }
         months: { type: array, maxItems: 7, items: { $ref: "#/components/schemas/MonthIncidents" } }
     CreateClientReportRequest:
       type: object
@@ -682,3 +682,5 @@ Rollback: the console screens can be hidden by reverting the admin deploy; recor
 - 5 December 2026: declared full data layouts (immutable activation history, per-unit current pointer and typed monthly report).
 
 - 6 December 2026: declared contracts requested by later specs (0018).
+
+- 29 December 2026: `PilotMetrics.weeks` holds up to 100 units for 26 weeks instead of 3, so a large foundation can be read.
