@@ -29,6 +29,13 @@ func (h *Savings) closingReport(ctx context.Context, d domain.DayClose) ([]byte,
 	return renderClose(head, d), nil
 }
 
+var closeLineLabels = map[string]string{
+	"handover_in": "Serah terima", "shortage_settlement_in": "Pelunasan kekurangan",
+	"bank_to_safe": "Penarikan dari bank", "safe_to_bank": "Setoran ke bank",
+	"withdrawal_out": "Penarikan", "purpose_payment_out": "Pembayaran keperluan", "payout_out": "Pengeluaran",
+	"deposit_correction_in": "Koreksi setoran, masuk", "deposit_correction_out": "Koreksi setoran, keluar",
+}
+
 func renderClose(head org.Letterhead, d domain.DayClose) []byte {
 	rows := []string{head.FoundationName, head.Unit.Name}
 	if head.Unit.NPSN != "" {
@@ -36,9 +43,8 @@ func renderClose(head org.Letterhead, d domain.DayClose) []byte {
 	}
 	rows = append(rows, head.AddressLines...)
 	rows = append(rows, "", "BERITA ACARA TUTUP KAS", "Nomor "+d.Report+"    Tanggal "+d.Date.String(), "", "Mutasi kas", "Saldo awal    "+d.Opening.String())
-	labels := map[string]string{"handover_in": "Serah terima", "shortage_settlement_in": "Pelunasan kekurangan", "safe_to_bank": "Setoran ke bank", "bank_to_safe": "Penarikan dari bank"}
 	for _, l := range d.Lines {
-		rows = append(rows, fmt.Sprintf("%-30s %4d   %18s", labels[l.Kind], l.Count, l.Amount.String()))
+		rows = append(rows, fmt.Sprintf("%-30s %4d   %18s", closeLineLabels[l.Kind], l.Count, l.Amount.String()))
 	}
 	rows = append(rows, "Saldo seharusnya    "+d.Expected.String(), "", "Pecahan                Bentuk        Jumlah              Nilai")
 	for _, c := range d.Denominations {

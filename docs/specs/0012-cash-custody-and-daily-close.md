@@ -113,7 +113,7 @@ Cross-cutting
 - BR-008: A unit has at most one day close per business date, and business dates with postings are locked in date order.
 - BR-009: Counts, corrections, transfers, settlements, cash differences and day close snapshots are append-only; only the state of a handover, a day close and the unit's lock pointer change, each through its own operation.
 - BR-010: A homeroom teacher or teller sees only their own custody account and its handovers.
-- BR-011: The expected amount of a day close equals the safe's ledger balance at the end of the business date: opening amount (the safe's balance at the end of the previous locked date, or zero) plus handovers received, shortage settlements and transfers from banks, minus transfers to banks and every outflow from the safe recorded by spec 0013 (withdrawals and purpose payments) and, from v0.5.0, spec 0029 (payouts).
+- BR-011: The expected amount of a day close equals the safe's ledger balance at the end of the business date: opening amount (the safe's balance at the end of the previous locked date, or zero) plus handovers received, shortage settlements, transfers from banks and approved corrections that raise a credited deposit (0001), minus transfers to banks, approved corrections that lower one and every outflow from the safe recorded by spec 0013 (withdrawals and purpose payments) and, from v0.5.0, spec 0029 (payouts).
 - BR-012: Every journal of this spec balances (sum of postings is zero) and is posted through `engines/ledger` (was 0001/R12).
 
 ## Quality Requirements
@@ -465,6 +465,8 @@ components:
               withdrawal_out,
               purpose_payment_out,
               payout_out,
+              deposit_correction_in,
+              deposit_correction_out,
             ]
         amount: { $ref: "#/components/schemas/Rupiah" }
         count: { type: integer, format: int32, minimum: 0 }
@@ -1322,6 +1324,10 @@ recorded in the release notes for the threshold decision (no pass or fail until 
   another treasurer or the principal counts them; a unit with one treasurer and no counter keeps them `pending`.
 
 ## Changes
+
+- 29 December 2026: the BR-011 lines name an approved correction of a credited deposit (0001) as
+  `deposit_correction_in` or `deposit_correction_out`. The expected amount is unchanged: it is still the safe's ledger
+  balance. The printed closing report names every line, withdrawals and payouts included.
 
 - 24 December 2026: FR-006 lets a holder without cash hand over when deposits still wait to be credited, and FR-008
   credits every line even when the holder paid a withdrawal or a payout from that cash (0013, 0029). Before this a teller

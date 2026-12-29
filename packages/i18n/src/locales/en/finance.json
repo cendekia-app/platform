@@ -744,6 +744,8 @@
   "cash_withdrawal_out": "Withdrawals",
   "cash_purpose_payment_out": "Purpose payments",
   "cash_payout_out": "Payouts",
+  "cash_deposit_correction_in": "Deposit corrections, in",
+  "cash_deposit_correction_out": "Deposit corrections, out",
   "cash_title": "School Cash",
   "cash_tasks": "Savings Tasks",
   "cash_empty": "No tasks are waiting.",

@@ -290,6 +290,7 @@ func TestStudentEventsWaitForTheirWebhooks(t *testing.T) {
 	if again := w.must(w.call(w.operator, "POST", hooksPath, form, "Idempotency-Key", "one"), 201); again["secret"] != made["secret"] {
 		t.Error("a retry has another secret")
 	}
+	w.refused(w.call(w.operator, "POST", hooksPath, `{"address":"https://belajar.contoh.sch.id/hook","events":["student.status_changed"]}`, "Idempotency-Key", "one"), 422, "idempotency-key-reused")
 	hook := hooksPath + "/" + made["webhook"].(map[string]any)["id"].(string)
 	w.must(w.call(w.operator, "POST", hooksPath, `{"address":"https://lain.contoh.sch.id/hook","events":["student.status_changed"]}`), 201)
 	stopped := w.must(w.call(w.operator, "POST", hooksPath, `{"address":"https://henti.contoh.sch.id/hook","events":["student.created"]}`), 201)["webhook"].(map[string]any)["id"].(string)
