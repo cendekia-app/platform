@@ -43,6 +43,8 @@ rules come from `@cendekia/contracts/<module>`. Copy is `m.<key>()` from `@cende
 `packages/i18n/src/locales/<locale>/<namespace>.json` (id is the base), and dates, numbers and rupiah are formatted
 with `@cendekia/i18n`. `route-tree.gen.ts` is generated; never edit it.
 
+See [core rules](../../../packages/core/README.md) before writing a form validator or school calendar calculation.
+
 ## Patterns
 
 ```ts

@@ -1,3 +1,4 @@
+import { isRupiah } from "@cendekia/core/finance";
 import { m } from "@cendekia/i18n/messages";
 
 import type { Handover, HandoverRepository } from "../model/handover-repository";
@@ -36,7 +37,7 @@ export function demoHandovers(): HandoverRepository {
     list: () => rows,
     compare(id, counted) {
       const amount = pending.get(id);
-      if (amount === undefined || !Number.isSafeInteger(counted) || counted <= 0) return rows;
+      if (amount === undefined || !isRupiah(counted) || counted <= 0) return rows;
       pending.delete(id);
       rows = rows.map((row) =>
         row.id !== id

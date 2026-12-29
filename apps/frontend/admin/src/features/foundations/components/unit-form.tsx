@@ -7,6 +7,7 @@ import {
   type UnitIdentifierCheck,
   type UnitSummary,
 } from "@cendekia/api-client/org";
+import { LEVELS, levelInfo, npsnPattern, nsmPattern } from "@cendekia/core/organization";
 import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
@@ -20,7 +21,6 @@ import { EvidenceField } from "~/components/evidence-field";
 import { type FormErrors, FormDialog, text } from "~/components/form-dialog";
 import { ChoiceField } from "~/components/record-fields";
 import { matchOptions, writeOptions } from "~/lib/console-api";
-import { levels } from "~/lib/levels";
 
 import { needsCheck } from "../model/identifiers";
 
@@ -125,7 +125,7 @@ export function UnitForm({
                   value={level}
                   onValueChange={setLevel}
                   placeholder={m.group_prompt()}
-                  options={Object.entries(levels).map(([value, label]) => ({ value, label }))}
+                  options={LEVELS.map((value) => ({ value, label: levelInfo(value).label }))}
                 />
               </Field>
               <ChoiceField
@@ -171,7 +171,7 @@ function NumberFields({
           value={npsn}
           onChange={(event) => onNpsn(event.target.value.trim().toUpperCase())}
           required={!nsm}
-          pattern="[0-9A-Z]{8}"
+          pattern={npsnPattern}
           title={m.console_npsn_hint()}
           className="tabular"
         />
@@ -183,7 +183,7 @@ function NumberFields({
           onChange={(event) => onNsm(event.target.value.trim())}
           required={!npsn}
           inputMode="numeric"
-          pattern="[0-9]{12}"
+          pattern={nsmPattern}
           title={m.console_nsm_hint()}
           className="tabular"
         />
@@ -212,9 +212,10 @@ function RegisterCheck({ errors }: { errors: FormErrors }) {
             name="registryUnitType"
             required
             placeholder={m.group_prompt()}
-            options={Object.entries(levels)
-              .filter(([value]) => value !== "office")
-              .map(([value, label]) => ({ value, label }))}
+            options={LEVELS.filter((value) => value !== "office").map((value) => ({
+              value,
+              label: levelInfo(value).label,
+            }))}
           />
         </Field>
       </div>

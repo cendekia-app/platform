@@ -1,4 +1,5 @@
 import type { Institution, UnitSummary } from "@cendekia/api-client/org";
+import { levelInfo } from "@cendekia/core/organization";
 import { m } from "@cendekia/i18n/messages";
 import { OrgAvatar } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
@@ -11,7 +12,6 @@ import { useState } from "react";
 import { RecordList } from "~/components/record-list";
 import { consoleError } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
-import { levels } from "~/lib/levels";
 import { useInstitutions } from "~/lib/use-institutions";
 
 import { InstitutionForm } from "./name-form";
@@ -89,7 +89,7 @@ export function Schools({ foundation }: { foundation: string }) {
                 </span>,
                 unit.npsn ?? "–",
                 unit.nsm ?? "–",
-                levels[unit.level],
+                levelInfo(unit.level).label,
               ],
             })}
             empty={{ title: m.console_units_none(), description: m.console_units_none_next() }}

@@ -1,5 +1,6 @@
 import { createOnboardingGrant } from "@cendekia/api-client/access";
 import { moveUnit, type Institution, type UnitSummary } from "@cendekia/api-client/org";
+import { levelInfo } from "@cendekia/core/organization";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { FactGrid } from "@cendekia/ui/components/detail-header";
@@ -13,7 +14,6 @@ import { useState } from "react";
 import { DetailSheet, Section } from "~/components/detail-sheet";
 import { FormDialog, text } from "~/components/form-dialog";
 import { matchOptions, writeOptions } from "~/lib/console-api";
-import { levels } from "~/lib/levels";
 
 import { UnitForm } from "./unit-form";
 
@@ -40,7 +40,7 @@ export function UnitSheet({
   return (
     <DetailSheet
       title={unit.name}
-      status={<Tag>{levels[unit.level]}</Tag>}
+      status={<Tag>{levelInfo(unit.level).label}</Tag>}
       onClose={onClose}
       actions={
         <>

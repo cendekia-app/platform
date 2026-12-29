@@ -1,4 +1,5 @@
 import type { PublishedPlan, Signup } from "@cendekia/api-client/billing";
+import { nsmPattern } from "@cendekia/core/organization";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
@@ -342,7 +343,7 @@ function UnitFields({
               name={`nsm-${unit.key}`}
               inputMode="numeric"
               maxLength={12}
-              pattern="[0-9]{12}"
+              pattern={nsmPattern}
               title={m.signup_nsm_wrong()}
               className="tabular"
               value={unit.nsm}

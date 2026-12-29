@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { digits } from "../validation/digits";
+import { phoneNumber } from "./phone-number";
 
 /**
  * An Indonesian phone number, mobile or landline, as typed ("0812-3456-7890", "+62 812 3456 7890",
@@ -8,10 +8,7 @@ import { digits } from "../validation/digits";
  */
 export const phone = z
   .string()
-  .transform((s) => s.replace(/[\s().-]/g, "").replace(/^(\+62|62|0)/, "+62"))
+  .transform(phoneNumber)
   .pipe(
     z.string().regex(/^\+62[1-9]\d{7,11}$/, "Nomor telepon tidak valid, contoh: 0812 3456 7890"),
   );
-
-/** Kode pos (postal code): 5 digits. */
-export const postalCode = digits(5, "Kode pos");

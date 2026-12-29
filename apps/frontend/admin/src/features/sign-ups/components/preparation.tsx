@@ -1,6 +1,7 @@
 import type { Signup, SignupUnit } from "@cendekia/api-client/billing";
 import type { Activation, Agreement } from "@cendekia/api-client/entitlement";
 import type { UnitSummary } from "@cendekia/api-client/org";
+import { levelInfo } from "@cendekia/core/organization";
 import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -13,7 +14,6 @@ import type { ReactNode } from "react";
 import { Section } from "~/components/detail-sheet";
 import { consoleError } from "~/lib/console-api";
 import { useDirectory } from "~/lib/directory";
-import { levels } from "~/lib/levels";
 import { useActivations } from "~/lib/use-activations";
 import { useAgreements } from "~/lib/use-agreements";
 
@@ -91,7 +91,7 @@ export function Preparation({
               <Step
                 key={asked.npsn ?? asked.nsm}
                 title={asked.name}
-                note={m.console_signup_unit_todo({ level: levels[asked.level] })}
+                note={m.console_signup_unit_todo({ level: levelInfo(asked.level).label })}
                 action={
                   <Button size="sm" onClick={() => onStep({ kind: "unit", asked })}>
                     {m.console_unit_new()}

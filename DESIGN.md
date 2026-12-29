@@ -600,6 +600,8 @@ own server state (TanStack Query) and are the only place that calls `@cendekia/a
 `features/<f>/model/` hold the rules (totals, eligibility, which lens a role gets) and have unit tests. Routes in
 `app/routes/` only compose a feature page.
 
+Use the [core rules](packages/core/README.md) for school identifiers, levels, school years and rupiah input.
+
 **SOLID, applied to React.**
 
 - _Single responsibility:_ one component, one job, in a file named for what it holds (`deposit-form.tsx`, not

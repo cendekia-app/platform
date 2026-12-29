@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { npsnPattern, nsmPattern } from "./registry-fields";
 import { npsn, nsm } from "./school-numbers";
 
 describe("nsm", () => {
@@ -17,4 +18,15 @@ describe("npsn", () => {
     expect(npsn.safeParse("2021456").success).toBe(false);
     expect(npsn.safeParse("2021-4567").success).toBe(false);
   });
+});
+
+it("keeps native school number fields stricter than the normalization schemas", () => {
+  const school = new RegExp(`^${npsnPattern}$`);
+  const madrasah = new RegExp(`^${nsmPattern}$`);
+  expect(school.test("A1234567")).toBe(true);
+  expect(school.test("a1234567")).toBe(false);
+  expect(school.test("1234567")).toBe(false);
+  expect(madrasah.test("0".repeat(12))).toBe(true);
+  expect(madrasah.test("0".repeat(11))).toBe(false);
+  expect(madrasah.test("0".repeat(6) + " " + "0".repeat(6))).toBe(false);
 });

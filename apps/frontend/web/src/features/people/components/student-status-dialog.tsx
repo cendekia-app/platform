@@ -6,6 +6,7 @@ import {
   transferStudentOutBodyDestinationTwoSchoolNameMax,
   transferStudentOutBodyNoteMax,
 } from "@cendekia/contracts/people";
+import { npsnPattern } from "@cendekia/core/organization";
 import { formatIsoDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -192,7 +193,7 @@ function Destination({ unit, errors }: { unit: string; errors: Readonly<Record<s
           <Field label={m.student_npsn()} optional hint={m.pupil_bad_npsn()} error={errors.npsn}>
             <Input
               name="npsn"
-              pattern="[0-9A-Z]{8}"
+              pattern={npsnPattern}
               maxLength={transferStudentOutBodyDestinationTwoNpsnMax}
             />
           </Field>

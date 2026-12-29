@@ -1,9 +1,9 @@
 import { ApiError } from "@cendekia/api-client";
 import type { Guardian } from "@cendekia/api-client/people";
+import { phoneNumber } from "@cendekia/core/identity";
 import { m } from "@cendekia/i18n/messages";
 import { describe, expect, it } from "vitest";
 
-import { phoneNumber } from "~/lib/phone";
 import { pinLockedText } from "~/lib/pin-lock";
 
 import {

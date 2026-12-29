@@ -1,32 +1,20 @@
 # @cendekia/core
 
-Rules every Cendekia frontend shares, with no framework and no I/O: what counts as a valid NISN, which grades an MTs
-has, which school year a date falls in, what a person may type as a rupiah amount. Not the product's Core module
-([ADR 0018](../../docs/adrs/0018-name-packages-for-what-they-hold-and-add-them-on-a-second-consumer.md)).
+Use these rules when an app accepts school data or calculates a school period.
+Keep React, network calls, storage and feature policy in the app. Use
+`@cendekia/i18n` for display and generated contracts for endpoint-specific limits.
 
-```ts
-import { schoolYearOf } from "@cendekia/core/academic";
-import { parseRupiah } from "@cendekia/core/finance";
-import { nisn } from "@cendekia/core/identity";
-import { levelInfo } from "@cendekia/core/organization";
-```
+| Job                                        | Import from                   | Use                                                                                                                                                             |
+| ------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Constrain a bare student number in a form  | `@cendekia/core/identity`     | Spread `nisnInput` on the input.                                                                                                                                |
+| Read a national identifier with separators | `@cendekia/core/identity`     | Parse with `nisn`, `nik`, `nkk`, `nip`, `nuptk` or `npwp`.                                                                                                      |
+| Look up or validate a phone                | `@cendekia/core/identity`     | Normalize with `phoneNumber` for a lookup. Use `phone.safeParse` to validate too.                                                                               |
+| Enter a school number                      | `@cendekia/core/organization` | Use `npsnPattern` or `nsmPattern` for strict fields. Parse typed values with `npsn` or `nsm` to normalize them.                                                 |
+| List levels and show their labels          | `@cendekia/core/organization` | Iterate `LEVELS` in order, narrow a code with `isLevel` and read `levelInfo` for its label, grades and ministry. Types are `Level`, `LevelInfo` and `Ministry`. |
+| Find the local school period               | `@cendekia/core/academic`     | Use `schoolYearOf` and `semesterOf` for a local date. Use `schoolYearDates` for its boundaries.                                                                 |
+| Read or write a school year                | `@cendekia/core/academic`     | `parseSchoolYear` reads consecutive years into a `SchoolYear`. `formatSchoolYear` writes the slash form.                                                        |
+| Check or read whole rupiah                 | `@cendekia/core/finance`      | Check a nonnegative number with `isRupiah`. Use `parseRupiah` for text and handle `null` for invalid input.                                                     |
 
-| Folder          | Holds                                                                  |
-| --------------- | ---------------------------------------------------------------------- |
-| `identity/`     | People's numbers (NISN, NIK, KK, NIP, NUPTK, NPWP), phone, postal code |
-| `organization/` | Unit levels (shared with the backend), NPSN and NSM                    |
-| `academic/`     | School year and semester                                               |
-| `finance/`      | Rupiah as people type it                                               |
-| `validation/`   | Internal schema helpers; not exported                                  |
-
-## Rules
-
-- A domain folder's `index.ts` is its public API, and `package.json` exports only those. Import from
-  `@cendekia/core/<domain>`, never from a file inside it.
-- Only `zod` and relative imports: no React, no `fetch`, no storage. `package.test.ts` checks both rules.
-- Validation messages are plain Indonesian for the person filling in the form. Formatting for display (dates,
-  numbers, rupiah) belongs in `@cendekia/i18n`.
-- Rules the backend also enforces name the backend source, and a test compares the two (`levels.test.ts`).
-- A new folder starts with its first real rule, is named for its domain (never `utils`, `types` or `constants`), and
-  gets an `index.ts` and an export.
-- One test file per source file, next to it.
+Import through each domain's `index.ts`. Only Zod and relative imports belong here.
+Keep tests beside the rule. The level tests compare codes, order, labels and ministries
+with the backend. See [ADR 0018](../../docs/adrs/0018-name-packages-for-what-they-hold-and-add-them-on-a-second-consumer.md).
