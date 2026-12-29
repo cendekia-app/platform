@@ -156,7 +156,7 @@ for (const [index, width] of [360, 1280].entries()) {
     for (const name of [pupil.fullName, third]) {
       await row(operator, name).click();
       await form.getByRole("button", { name: "Catat kursi diambil" }).click();
-      await expect(form.getByText("Kursi diambil").first()).toBeVisible();
+      await expect(form.getByText("Kursi diambil", { exact: true }).first()).toBeVisible();
       await expect(form.getByRole("button", { name: "Mundur" })).toBeEnabled(); // saved, so the window may close
       if (name === third) await reRegister(operator, width);
       await operator.keyboard.press("Escape");

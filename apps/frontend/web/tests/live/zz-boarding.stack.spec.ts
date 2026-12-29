@@ -193,8 +193,13 @@ for (const { width, group, dormitory, guardian: role } of journeys) {
     await dialog(keeper).getByRole("radio", { name: "Istirahat" }).click();
     await shot(keeper, "12-kunjungan", true);
     await gallery(keeper, width, "kunjungan");
+    // Another dormitory's pupil may rest today too: this visit adds exactly one.
+    const behind = await keeper.locator("main").innerText();
+    const resting = /Istirahat hari ini: (\d+)/.exec(behind)?.[1] ?? 0;
     await send(keeper, "Catat kunjungan");
-    await expect(main(keeper)).toContainText("Istirahat hari ini: 1");
+    await expect(main(keeper)).toContainText(
+      new RegExp(`Istirahat hari ini: ${Number(resting) + 1}(?!\\d)`),
+    );
     await shot(keeper, "13-pos-kesehatan");
     await gallery(keeper, width, "pos-kesehatan");
     await button(keeper, new RegExp(child)).first().click();

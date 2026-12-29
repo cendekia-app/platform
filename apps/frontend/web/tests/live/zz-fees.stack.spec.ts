@@ -79,6 +79,10 @@ for (const { width, fee, kind, pupil } of runs) {
     if (!kind) await expect(main.getByText(/^SPP [A-Z][a-z]+ \d{4}$/).first()).toBeVisible();
     await expect(main.getByText(refused.name)).toHaveCount(0);
     const childBills = main.getByRole("button", { name: new RegExp(child.name) });
+    // Both children are billed for both fees, so the older bill may show before the new one arrives.
+    await expect(
+      childBills.filter({ hasText: kind ? fee : /SPP [A-Z][a-z]+ \d{4}/ }).first(),
+    ).toBeVisible();
     const billCount = await childBills.count();
     await shot(treasurer, width, "4-tagihan");
 
@@ -179,6 +183,9 @@ for (const { width, fee, kind, pupil } of runs) {
     await principal.goto(`/billing/receivables?unit=${unit}`);
     const report = principal.getByRole("main");
     await expect(report.getByText("Total belum lunas")).toBeVisible();
+    const owed = await unpaid(principal, unit);
+    expect(owed).toBeGreaterThan(0);
+    await expect(report).toContainText(`Total belum lunas${rupiah(owed)}`);
     await expect(report.getByText(/Belum cocok|Selisih/)).toHaveCount(0);
     await shot(principal, width, "10-piutang");
     await principal.getByRole("tab", { name: "Ringkasan bulanan" }).click();
@@ -284,6 +291,20 @@ async function as(browser: Browser, role: Role, width: number) {
   page.setDefaultTimeout(15_000);
   return page;
 }
+/** Every unpaid bill, whichever day the books carry it on: after a day is closed, that is the next school day. */
+async function unpaid(page: Page, unit: string) {
+  const answer = await page.request.get("/api/v1/finance/fee-invoices?owing=any&limit=200", {
+    headers: { "X-Unit-ID": unit },
+  });
+  expect(answer.status()).toBe(200);
+  const { items, nextCursor } = (await answer.json()) as {
+    items: { balance: number }[];
+    nextCursor?: string;
+  };
+  expect(nextCursor ?? "").toBe("");
+  return items.reduce((all, { balance }) => all + balance, 0);
+}
+const rupiah = (amount: number) => `Rp ${new Intl.NumberFormat("id-ID").format(amount)}`;
 async function choose(page: Page, label: string, option: string | RegExp) {
   await page.getByRole("combobox", { name: label, exact: true }).click();
   await page.getByRole("option", { name: option }).click();

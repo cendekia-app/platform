@@ -159,8 +159,10 @@ export async function asRole(browser: Browser, role: Role, { width }: { width: n
     viewport: { width, height: width < 600 ? 780 : 800 },
     serviceWorkers: "block",
     locale: "id-ID",
-    // Each family sits at an address of its own (tests/live/gateway_test.go), as the limits on public forms expect.
-    ...(role === "visitor" ? { extraHTTPHeaders: { "X-Live-Address": familyAddress() } } : {}),
+    // Each family sits at an address of its own (tests/live/gateway_test.go), as the limits on public forms and invitations expect.
+    ...(/visitor|applicant|guardian|student/.test(role) && {
+      extraHTTPHeaders: { "X-Live-Address": familyAddress() },
+    }),
   });
   return context.newPage();
 }
