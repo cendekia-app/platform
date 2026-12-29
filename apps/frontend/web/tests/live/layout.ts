@@ -5,8 +5,12 @@ type Defect = { kind: "edge" | "cut" | "overlap" | "outside"; text: string; at: 
 type Word = { el: Element; box: Element | null; rect: DOMRect; text: string };
 type Add = (kind: Defect["kind"], text: string, el: Element, box: Element | null) => void;
 
-/** The defects of one look at the page that were not reported before, with a picture of it. */
-type Report = (defects: Defect[], route: string, picture: Buffer | undefined) => Promise<void>;
+/** Takes the defects of one look at the page that were not reported before. `picture` writes what the page looks like to a file. */
+type Report = (
+  defects: Defect[],
+  route: string,
+  picture: (path: string) => Promise<boolean>,
+) => Promise<void>;
 
 /**
  * Looks at the page each time it settles after a change, so every state a journey passes through is covered: words
@@ -19,20 +23,29 @@ export async function watchLayout(page: Page, report: Report) {
     const fresh = defects.filter(({ kind, at }) => !seen.has(`${route} ${kind} ${at}`));
     if (fresh.length === 0) return;
     fresh.forEach(({ kind, at }) => seen.add(`${route} ${kind} ${at}`));
-    const picture = await page.screenshot({ animations: "disabled" }).catch(() => undefined);
-    await report(fresh, route, picture);
+    await report(fresh, route, (path) =>
+      page.screenshot({ path, animations: "disabled" }).then(
+        () => true,
+        () => false,
+      ),
+    );
   });
   await page.addInitScript(inspect);
 }
 
 /** Fails the running test for each defect, at its end, and keeps the picture with its results. */
-export const failOnDefects =
-  (who: string): Report =>
-  async (defects, route, picture) => {
-    if (picture)
-      await test.info().attach(`${who} ${route}`, { body: picture, contentType: "image/png" });
+export function failOnDefects(who: string): Report {
+  const results = test.info();
+  let count = 0;
+  return async (defects, route, picture) => {
+    // First the failure, then the picture: a page that closes meanwhile loses only the picture.
     expect.soft(defects, `${who} ${route} looks broken`).toEqual([]);
+    const path = results.outputPath(
+      `${who} ${route}`.replaceAll(/[^\w-]+/g, "-") + `-${++count}.png`,
+    );
+    if (await picture(path)) await results.attach(`${who} ${route}`, { path });
   };
+}
 
 /** Runs in the page, so everything it uses has to live inside it. */
 /* oxlint-disable unicorn/consistent-function-scoping */
