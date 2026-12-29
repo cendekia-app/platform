@@ -972,6 +972,8 @@
   "cash_withdrawal_out": "Penarikan",
   "cash_purpose_payment_out": "Pembayaran keperluan",
   "cash_payout_out": "Pengeluaran",
+  "cash_deposit_correction_in": "Koreksi setoran, masuk",
+  "cash_deposit_correction_out": "Koreksi setoran, keluar",
   "cash_title": "Kas Sekolah",
   "cash_tasks": "Tugas Tabungan",
   "cash_empty": "Tidak ada tugas yang menunggu.",

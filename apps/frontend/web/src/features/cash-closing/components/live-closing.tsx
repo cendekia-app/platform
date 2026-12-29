@@ -39,6 +39,8 @@ const labels: Record<DayCloseLineKind, () => string> = {
   withdrawal_out: m.cash_withdrawal_out,
   purpose_payment_out: m.cash_purpose_payment_out,
   payout_out: m.cash_payout_out,
+  deposit_correction_in: m.cash_deposit_correction_in,
+  deposit_correction_out: m.cash_deposit_correction_out,
 };
 
 const DENOM_COLOR: Record<number, string> = {

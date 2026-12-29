@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/adapters/postgres"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/application"
 	"github.com/cendekia-app/platform/apps/backend/modules/finance/internal/domain"
@@ -356,6 +358,44 @@ func TestDayCloseAfterHandoverCorrection(t *testing.T) {
 	d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: closeCounts(5000), Counted: 5000})
 	if locked := x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version}); locked.Status != "locked" {
 		t.Fatalf("lock %+v", locked)
+	}
+}
+
+// BR-011: an approved correction of a credited deposit moves the safe, so the day shows it, counts and locks.
+func TestDayCloseAfterCreditedCorrection(t *testing.T) {
+	t.Parallel()
+	today := value.Today(&stepClock{now: at("2027-01-13", 14)})
+	for name, tc := range map[string]struct {
+		amount, expected value.Rupiah
+		line             domain.CloseLine
+	}{
+		"lower":  {9000, 9000, domain.CloseLine{Kind: "deposit_correction_out", Amount: 6000, Count: 1}},
+		"higher": {20000, 20000, domain.CloseLine{Kind: "deposit_correction_in", Amount: 5000, Count: 1}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			x, _ := dayCloseFixture(t, at("2027-01-13", 14))
+			x.store.Settings = &depositCap{limit: 100_000_000}
+			x.closeHandover(t, name)
+			scope := access.Filter{All: true}
+			r, err := x.store.ChangeCorrection(x.ctx, x.holder, application.CorrectionCommand{Key: "new", Action: "create", Line: x.line, Amount: &tc.amount, Decision: application.Decision{Reason: "Salah jumlah setoran"}, Scope: scope})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err = x.store.ChangeCorrection(x.ctx, x.counter, application.CorrectionCommand{Key: "approve", Action: "approve", Decision: application.Decision{ID: r.ID, Version: r.Version}, Scope: scope}); err != nil {
+				t.Fatal(err)
+			}
+			counts := closeCounts(tc.expected)
+			d := x.dayClose(t, application.DayCloseCommand{Action: "create", Key: "close", Date: today, Counts: counts, Counted: tc.expected})
+			want := []domain.CloseLine{{Kind: "handover_in", Amount: 15000, Count: 1}, tc.line}
+			if d.Expected != tc.expected || d.Difference() != 0 || len(d.Lines) != 2 || !slices.Contains(d.Lines, want[0]) || !slices.Contains(d.Lines, want[1]) {
+				t.Fatalf("day close %+v", d)
+			}
+			d = x.dayClose(t, application.DayCloseCommand{Action: "recount", Key: "recount", ID: d.ID, Version: d.Version, Counts: counts, Counted: tc.expected})
+			if locked := x.dayClose(t, application.DayCloseCommand{Action: "lock", Key: "lock", ID: d.ID, Version: d.Version}); locked.Status != "locked" {
+				t.Fatalf("lock %+v", locked)
+			}
+		})
 	}
 }
 
