@@ -29,8 +29,30 @@ func TestNightlyRelay(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.DatabaseURL = d.ReconcileURL
+	cfg.ConsoleDatabaseURL = d.ConsoleURL
+	missing := cfg
+	missing.ConsoleDatabaseURL = ""
+	if err := sweep(ctx, missing, log); err == nil || !strings.Contains(err.Error(), "pilot-usage") {
+		t.Fatalf("missing usage failure: %v", err)
+	}
+	var delivered bool
+	if err := d.Owner.QueryRow(ctx, `SELECT published_at IS NOT NULL FROM finance.outbox WHERE name='finance.synthetic'`).Scan(&delivered); err != nil || !delivered {
+		t.Fatalf("usage failure stopped the relay: %v", err)
+	}
+	if _, err := d.Owner.Exec(ctx, `WITH agreement AS (
+ INSERT INTO entitlement.agreement(id,foundation_id,reference,plan_code,student_quota,starts_on,ends_on,created_by)
+ VALUES(gen_random_uuid(),gen_random_uuid(),'test','core_finance',1000,current_date-10,current_date+10,'test') RETURNING id)
+ INSERT INTO entitlement.activation(id,agreement_id,unit_id,module,starts_on,ends_on,created_by)
+ SELECT gen_random_uuid(),id,gen_random_uuid(),'finance',current_date-10,current_date+delta,'test'
+ FROM agreement CROSS JOIN unnest(ARRAY[-2,10]) delta`); err != nil {
+		t.Fatal(err)
+	}
 	if err := sweep(ctx, cfg, log); err != nil {
 		t.Fatal(err)
+	}
+	var weeks int
+	if err := d.Owner.QueryRow(ctx, "SELECT count(*) FROM finance.pilot_usage_week WHERE open_days=0").Scan(&weeks); err != nil || weeks != 2 {
+		t.Fatalf("active unit without transactions: %d %v", weeks, err)
 	}
 	var done bool
 	if err := d.Owner.QueryRow(ctx, "SELECT published_at IS NOT NULL FROM finance.outbox WHERE name='finance.synthetic'").Scan(&done); err != nil || !done || !strings.Contains(logs.String(), `"stale_rows":1`) {

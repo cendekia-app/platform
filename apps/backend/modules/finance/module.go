@@ -70,6 +70,7 @@ var Module = app.Module(app.Manifest{Name: Name, Kind: app.Daily, Requires: []st
 		Code: postgres.ClosingReportSeries, Title: "Berita acara tutup kas", DefaultFormat: "BA/{YYYY}/{SEQ:4}", DefaultReset: "yearly",
 	}),
 	fx.Provide(func(r *postgres.SavingsRepository) sweeper { return sweeper{r} }),
+	fx.Provide(newUsageStep),
 	fx.Invoke(subscribeEnrolments),
 	fx.Provide(fx.Annotate(func(h *http.Savings) []export.Source {
 		return []export.Source{application.FeeExport{Fees: h.Fees}, application.FeeExport{Fees: h.Fees, Monthly: true}}
@@ -180,6 +181,8 @@ type accountInputs struct {
 	Console db.ConsolePool `optional:"true"`
 	fx.In
 	Org         org.Service                `optional:"true"`
+	Directory   org.ConsoleNames           `optional:"true"`
+	Incidents   privacy.Service            `optional:"true"`
 	Gateway     application.PaymentGateway `optional:"true"`
 	FeeRules    org.FeeAuthorityReader     `optional:"true"`
 	FeeRoster   roster.FeeRoster           `optional:"true"`
@@ -281,6 +284,7 @@ func newHTTP(in accountInputs) *http.Savings {
 	if in.Audit != nil {
 		in.Repo.Console = in.Console
 		h.Reconciliations = in.Repo
+		h.Metrics = application.Metrics{Directory: in.Directory, Incidents: in.Incidents, Store: in.Repo, Clock: in.Clock}
 	}
 	reads := &application.AccountReads{Store: in.Repo, Access: in.Access, People: in.People, Roster: in.Roster, Clock: in.Clock, Details: in.Repo.MovementDetails, Audit: in.Audit, Roles: in.Access}
 	h.WithReads(reads)
@@ -470,6 +474,18 @@ func (s *service) SeedRegionalCheck(ctx context.Context, unit value.ID) error {
 	}
 	_, err = s.repo.RecordRegionalCheck(ctx, domain.RegionalCheck{UnitID: unit, CheckedOn: day, ReviewBy: day.AddDays(3650), Authority: "Dinas Pendidikan Contoh", Region: SeedRegion, Scope: domain.VoluntarySavings, Outcome: "no_ban_found", Sources: "Contoh aturan tabungan sukarela untuk data uji", RecordedBy: recorder}, "seed-regional-v1")
 	return err
+}
+
+func newUsageStep(in accountInputs, homerooms roster.Homerooms) UsageStep {
+	return func(ctx context.Context, consoleURL string) error {
+		clock := value.FixedClock{T: in.Clock.Now()}
+		units, err := entitlement.ActiveUnits(ctx, consoleURL, Name, value.Today(clock))
+		if err != nil {
+			return fmt.Errorf("finance activations: %w", err)
+		}
+		step := application.Usage{Clock: clock, Store: in.Repo, Roles: in.Access, Roster: homerooms, Settings: in.Setting}
+		return step.Run(ctx, units)
+	}
 }
 
 // sweeper hands the worker the module's private repository.

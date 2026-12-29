@@ -57,6 +57,11 @@ type ClassGroupRow = application.ClassGroupRow
 // importer created or matched, and the class group named in the file.
 type PlacementRow = application.PlacementRow
 
+// Homerooms lists distinct teachers assigned on at least one of the supplied school days.
+type Homerooms interface {
+	HomeroomsOn(context.Context, []value.Date) ([]value.ID, error)
+}
+
 type Service interface {
 	ClassGroupOf(ctx context.Context, s people.StudentID, on value.Date) (ClassGroupID, error)
 	StudentsIn(ctx context.Context, c ClassGroupID, on value.Date) ([]people.StudentID, error)

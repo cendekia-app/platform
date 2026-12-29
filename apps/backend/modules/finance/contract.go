@@ -16,6 +16,9 @@ import (
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 )
 
+// UsageStep refreshes weekly aggregates under the worker login, using the console login only for activations.
+type UsageStep func(ctx context.Context, consoleURL string) error
+
 // ErrNoSavingsAccount means the student has no savings account in the scoped unit.
 var ErrNoSavingsAccount = errors.New("murid belum memiliki rekening tabungan")
 
