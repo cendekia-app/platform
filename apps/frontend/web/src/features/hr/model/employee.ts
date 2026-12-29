@@ -4,13 +4,12 @@ import type {
   EmploymentForm,
   StaffContract,
 } from "@cendekia/api-client/hr";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
 import { positionName } from "~/lib/positions";
 import type { ExportTable } from "~/lib/spreadsheet";
-
-import { day } from "./period";
 
 export const statusLabel: Record<EmploymentForm["status"], () => string> = {
   permanent: m.hr_status_permanent,
@@ -41,7 +40,7 @@ export function toCheck(one: EmployeeSummary): { tone: BadgeTone; text: string }
   if (one.alert === "lapsed") return { tone: "danger", text: m.hr_alert_lapsed() };
   const last = one.contract && lastDay(one.contract);
   if (one.alert === "ends-soon" && last)
-    return { tone: "warning", text: m.hr_alert_ends({ day: day(last) }) };
+    return { tone: "warning", text: m.hr_alert_ends({ day: formatDate(last) }) };
   return one.employment ? undefined : { tone: "neutral", text: m.hr_not_filled() };
 }
 
@@ -73,12 +72,12 @@ export const employeeTable = (items: readonly EmployeeSummary[]): ExportTable =>
       one.name,
       positionsOf(one),
       employment ? statusLabel[employment.status]() : "",
-      employment?.joinedOn ? day(employment.joinedOn) : "",
+      employment?.joinedOn ? formatDate(employment.joinedOn) : "",
       employment?.education ? educationLabel[employment.education]() : "",
       employment ? (employment.certified ? m.hr_yes() : m.hr_no()) : "",
       contract ? paperLabel[contract.kind]() : "",
       contract?.number ?? "",
-      last ? day(last) : "",
+      last ? formatDate(last) : "",
     ];
   }),
   text: [7],

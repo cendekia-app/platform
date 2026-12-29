@@ -1,4 +1,5 @@
 import type { LibraryLoan } from "@cendekia/api-client/library";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Card } from "@cendekia/ui/components/card";
@@ -18,7 +19,7 @@ import { usePages } from "~/hooks/use-pages";
 
 import { keys, libraryApi, type LoanFilter } from "../hooks/library-api";
 import { usePeople } from "../hooks/use-people";
-import { day, groupOf, lateText, loanTable, nameOf } from "../model/loan";
+import { groupOf, lateText, loanTable, nameOf } from "../model/loan";
 
 type When = "all" | "late";
 const everybody = "all";
@@ -135,7 +136,7 @@ function Loans({
               {lateText(loan.lateDays)}
             </Badge>
           ) : (
-            day(loan.dueOn)
+            formatDate(loan.dueOn)
           ),
         ],
       }))}

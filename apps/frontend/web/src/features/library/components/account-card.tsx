@@ -1,5 +1,5 @@
 import type { LibraryAccount, LibraryLoan } from "@cendekia/api-client/library";
-import { formatIsoDate, formatNumber } from "@cendekia/i18n";
+import { formatDate, formatIsoDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -11,7 +11,7 @@ import { BooksIcon, UserIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 
 import type { useLending } from "../hooks/use-lending";
-import { day, groupOf, lateText, nameOf } from "../model/loan";
+import { groupOf, lateText, nameOf } from "../model/loan";
 
 const userIcon = <UserIcon />;
 const booksIcon = <BooksIcon />;
@@ -90,7 +90,7 @@ function Loan({
           </Badge>
         ) : (
           <span className="shrink-0 text-right text-muted-foreground tabular">
-            {m.lib_until({ day: day(dueOn) })}
+            {m.lib_until({ day: formatDate(dueOn) })}
           </span>
         )}
       </div>

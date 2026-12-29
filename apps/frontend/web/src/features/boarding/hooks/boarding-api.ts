@@ -41,15 +41,7 @@ import { listStaff, type StaffSummary } from "@cendekia/api-client/people";
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
-
-/** Nothing about a pupil may stay in the browser's cache. */
-const read = (unit: string) => ({ ...json(unit), cache: "no-store" as const });
-const once = (unit: string, key: string) => ({
-  headers: { ...json(unit).headers, "Idempotency-Key": key },
-});
-const at = (unit: string, version: number) => ({
-  headers: { ...json(unit).headers, "If-Match": `"${version}"` },
-});
+import { uncachedJson, idempotentJson, jsonAtVersion } from "~/api/unit-requests";
 
 /** The most pupils one request takes. */
 const atOnce = 100;
@@ -78,11 +70,15 @@ export const keys = {
 };
 
 export const boardingApi = {
-  dormitories: (unit: string) => ok<Dormitories>(listDormitories(read(unit))),
+  dormitories: (unit: string) => ok<Dormitories>(listDormitories(uncachedJson(unit))),
   save: (unit: string, form: DormitoryForm, dormitory?: Dormitory) =>
     ok(
       dormitory
-        ? updateDormitory(dormitory.id, { ...form, archived: false }, at(unit, dormitory.version))
+        ? updateDormitory(
+            dormitory.id,
+            { ...form, archived: false },
+            jsonAtVersion(unit, dormitory.version),
+          )
         : createDormitory(form, json(unit)),
     ),
   close: (unit: string, { id, name, gender, staffId, rooms, version }: Dormitory) =>
@@ -96,16 +92,16 @@ export const boardingApi = {
           rooms: rooms.map((room) => ({ id: room.id, name: room.name, beds: room.beds })),
           archived: true,
         },
-        at(unit, version),
+        jsonAtVersion(unit, version),
       ),
     ),
   setRoom: (unit: string, student: string, roomId?: string) =>
     setResidentRoom(student, roomId ? { roomId } : {}, json(unit)),
-  leaves: (unit: string) => ok<ResidentLeaves>(listLeaves(read(unit))),
+  leaves: (unit: string) => ok<ResidentLeaves>(listLeaves(uncachedJson(unit))),
   options: (unit: string, student: string) =>
-    ok<LeaveOptions>(getLeaveOptions(student, read(unit))),
+    ok<LeaveOptions>(getLeaveOptions(student, uncachedJson(unit))),
   ask: (unit: string, key: string, leave: LeaveForm) =>
-    ok<LeaveRecord>(createLeave(leave, once(unit, key))),
+    ok<LeaveRecord>(createLeave(leave, idempotentJson(unit, key))),
   decide: (unit: string, id: string, approved: boolean, note = "") =>
     decideLeave(id, { approved, note }, json(unit)),
   go: (unit: string, id: string, identityChecked: boolean) =>
@@ -114,25 +110,29 @@ export const boardingApi = {
   cancel: (unit: string, id: string) => cancelLeave(id, json(unit)),
   saveHoliday: (unit: string, form: HolidayForm, holiday?: Holiday) =>
     holiday
-      ? updateHoliday(holiday.id, { ...form, cancelled: false }, at(unit, holiday.version))
+      ? updateHoliday(
+          holiday.id,
+          { ...form, cancelled: false },
+          jsonAtVersion(unit, holiday.version),
+        )
       : createHoliday(form, json(unit)),
   callOff: (unit: string, { id, version, ...form }: Holiday) =>
-    updateHoliday(id, { ...form, cancelled: true }, at(unit, version)),
+    updateHoliday(id, { ...form, cancelled: true }, jsonAtVersion(unit, version)),
   goHome: (unit: string, key: string, holiday: string, form: HolidayDepartureForm) =>
-    recordHolidayDeparture(holiday, form, once(unit, key)),
+    recordHolidayDeparture(holiday, form, idempotentJson(unit, key)),
   goTogether: (unit: string, holiday: string, ids: readonly string[]) =>
     inParts(ids, (studentIds) => recordHolidayGroup(holiday, { studentIds }, json(unit))),
   homeAgain: (unit: string, holiday: string, ids: readonly string[]) =>
     inParts(ids, (studentIds) => recordHolidayReturns(holiday, { studentIds }, json(unit))),
   keepers: (unit: string) => ok<HealthKeepers>(listHealthKeepers(json(unit))),
   setKeepers: (unit: string, staffIds: string[]) => setHealthKeepers({ staffIds }, json(unit)),
-  visits: (unit: string) => ok<HealthVisits>(listHealthVisits(read(unit))),
+  visits: (unit: string) => ok<HealthVisits>(listHealthVisits(uncachedJson(unit))),
   health: (unit: string, student: string) =>
-    ok<StudentHealth>(getStudentHealth(student, read(unit))),
+    ok<StudentHealth>(getStudentHealth(student, uncachedJson(unit))),
   setNote: (unit: string, student: string, note: string, version: number) =>
-    setStudentHealthNote(student, { note }, at(unit, version)),
+    setStudentHealthNote(student, { note }, jsonAtVersion(unit, version)),
   visit: (unit: string, key: string, visit: HealthVisitForm) =>
-    ok(recordHealthVisit(visit, once(unit, key))),
+    ok(recordHealthVisit(visit, idempotentJson(unit, key))),
   voidVisit: (unit: string, id: string, reason: string) =>
     voidHealthVisit(id, { reason }, json(unit)),
   staff: (unit: string) =>

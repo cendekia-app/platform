@@ -46,12 +46,7 @@ import {
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
-
-/** Nothing about a learner may stay in the browser's cache. */
-const read = (unit: string) => ({ ...json(unit), cache: "no-store" as const });
-const at = (unit: string, version = 0) => ({
-  headers: { ...json(unit).headers, "If-Match": `"${version}"` },
-});
+import { uncachedJson, jsonAtVersion } from "~/api/unit-requests";
 
 export const keys = {
   all: (unit: string) => ["course", unit],
@@ -68,30 +63,31 @@ export const courseApi = {
   saveProgramme: (unit: string, form: CourseProgrammeForm, programme?: CourseProgramme) =>
     ok(
       programme
-        ? updateProgramme(programme.id, form, at(unit, programme.version))
+        ? updateProgramme(programme.id, form, jsonAtVersion(unit, programme.version))
         : createProgramme(form, json(unit)),
     ),
   /** Version 0 records the first one. */
   accredit: (unit: string, form: CourseAccreditationForm, now?: CourseAccreditation) =>
-    setAccreditation(form, at(unit, now?.version)),
+    setAccreditation(form, jsonAtVersion(unit, now?.version ?? 0)),
   cohorts: (unit: string) => ok<CourseCohorts>(listCohorts(json(unit))),
-  cohort: (unit: string, id: string) => ok<CourseCohortPage>(getCohort(id, read(unit))),
+  cohort: (unit: string, id: string) => ok<CourseCohortPage>(getCohort(id, uncachedJson(unit))),
   openCohort: (unit: string, form: CourseCohortForm) =>
     ok<CourseCohortRef>(createCohort(form, json(unit))),
   changeCohort: (unit: string, { id, version }: CourseCohort, form: CourseCohortChange) =>
-    updateCohort(id, form, at(unit, version)),
+    updateCohort(id, form, jsonAtVersion(unit, version)),
   addLearner: (unit: string, cohort: string, form: CourseLearnerForm) =>
     addLearner(cohort, form, json(unit)),
   endLearner: (unit: string, learner: string, form: CourseLeaveForm) =>
     endLearner(learner, form, json(unit)),
   setScores: (unit: string, { id, version }: CourseLearner, items: CourseScoreForm[]) =>
-    setLearnerScores(id, { items }, at(unit, version)),
+    setLearnerScores(id, { items }, jsonAtVersion(unit, version)),
   plan: (unit: string, cohort: string, form: CourseSessionsForm) =>
     planSessions(cohort, form, json(unit)),
   agenda: (unit: string) => ok<CourseAgenda>(listCourseSessions(json(unit))),
-  session: (unit: string, id: string) => ok<CourseSessionPage>(getCourseSession(id, read(unit))),
+  session: (unit: string, id: string) =>
+    ok<CourseSessionPage>(getCourseSession(id, uncachedJson(unit))),
   attend: (unit: string, { id, version }: CourseSessionPage, items: CourseMark[]) =>
-    recordCourseAttendance(id, { items }, at(unit, version)),
+    recordCourseAttendance(id, { items }, jsonAtVersion(unit, version)),
   cancelSession: (unit: string, id: string, reason: string) =>
     cancelCourseSession(id, { reason }, json(unit)),
   certify: (unit: string, learner: string) => issueCertificate(learner, json(unit)),
@@ -103,7 +99,7 @@ export const courseApi = {
     ),
   findStudents: async (unit: string, q: string) => {
     const { items } = await ok<{ items: StudentSummary[] }>(
-      listStudents({ q, status: "active", limit: 10 }, read(unit)),
+      listStudents({ q, status: "active", limit: 10 }, uncachedJson(unit)),
     );
     return items.map(({ id, fullName, nis }) => ({ id, name: fullName, note: nis }));
   },

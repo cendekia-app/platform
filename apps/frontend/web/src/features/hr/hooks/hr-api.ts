@@ -29,16 +29,9 @@ import {
 } from "@cendekia/api-client/hr";
 
 import { json, ok } from "~/api/desk-requests";
+import { atVersion, idempotent } from "~/api/unit-requests";
 
 type Ref = { id: string; version: number };
-
-const at = (unit: string, version: number) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
-/** A retry after a lost answer carries the same key, so nothing is recorded twice. */
-const once = (unit: string, key: string) => ({
-  headers: { "X-Unit-ID": unit, "Idempotency-Key": key },
-});
 
 export const keys = {
   all: (unit: string) => ["hr", unit],
@@ -54,13 +47,13 @@ export const hrApi = {
   employees: (unit: string) => ok<EmployeeList>(listEmployees(json(unit))),
   employee: (unit: string, id: string) => ok<Employee>(getEmployee(id, json(unit))),
   saveTerms: (unit: string, { staffId, version }: Employee, body: EmploymentForm) =>
-    ok<Employee>(saveEmployment(staffId, body, at(unit, version))),
+    ok<Employee>(saveEmployment(staffId, body, atVersion(unit, version))),
   addPaper: (unit: string, key: string, staffId: string, body: StaffContractForm) =>
-    ok<Employee>(createStaffContract({ staffId, ...body }, once(unit, key))),
+    ok<Employee>(createStaffContract({ staffId, ...body }, idempotent(unit, key))),
   savePaper: (unit: string, paper: Ref, body: StaffContractForm) =>
-    ok<Employee>(updateStaffContract(paper.id, body, at(unit, paper.version))),
+    ok<Employee>(updateStaffContract(paper.id, body, atVersion(unit, paper.version))),
   endPaper: (unit: string, paper: Ref, body: StaffContractEnd) =>
-    ok<Employee>(endStaffContract(paper.id, body, at(unit, paper.version))),
+    ok<Employee>(endStaffContract(paper.id, body, atVersion(unit, paper.version))),
 
   leaves: (unit: string, state?: StaffLeave["state"], cursor?: string) =>
     ok<StaffLeavePage>(
@@ -73,12 +66,12 @@ export const hrApi = {
   days: (unit: string, startsOn: string, endsOn: string) =>
     ok<StaffLeaveDays>(measureLeave({ startsOn, endsOn }, json(unit))),
   ask: (unit: string, key: string, body: StaffLeaveForm) =>
-    ok<StaffLeave>(createStaffLeave(body, once(unit, key))),
+    ok<StaffLeave>(createStaffLeave(body, idempotent(unit, key))),
   decide: (unit: string, leave: Ref, state: StaffLeaveDecision["state"], note = "") =>
-    ok<StaffLeave>(decideStaffLeave(leave.id, { state, note }, at(unit, leave.version))),
+    ok<StaffLeave>(decideStaffLeave(leave.id, { state, note }, atVersion(unit, leave.version))),
   withdraw: (unit: string, leave: Ref) =>
-    ok<StaffLeave>(withdrawStaffLeave(leave.id, at(unit, leave.version))),
+    ok<StaffLeave>(withdrawStaffLeave(leave.id, atVersion(unit, leave.version))),
   rules: (unit: string) => ok<StaffLeaveRules>(getLeaveRules(json(unit))),
   saveRules: (unit: string, version: number, body: StaffLeaveRulesForm) =>
-    ok<StaffLeaveRules>(saveLeaveRules(body, at(unit, version))),
+    ok<StaffLeaveRules>(saveLeaveRules(body, atVersion(unit, version))),
 };

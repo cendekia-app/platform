@@ -1,8 +1,4 @@
 import type { UnitPulse, UnitsOverview } from "@cendekia/api-client/consolidation";
-import { formatDate } from "@cendekia/i18n";
-
-/** "11 Feb 2027" for an ISO day. */
-export const dayText = (iso: string) => formatDate(new Date(iso), { month: "short" });
 
 /** A share with one decimal at most, "96,4%"; undefined without anything to share. */
 export const shareText = (part: number, whole: number) =>

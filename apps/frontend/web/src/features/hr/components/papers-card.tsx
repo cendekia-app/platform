@@ -1,4 +1,5 @@
 import type { StaffContract } from "@cendekia/api-client/hr";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -8,7 +9,7 @@ import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { FileTextIcon } from "@phosphor-icons/react";
 
 import { lastDay, paperLabel } from "../model/employee";
-import { day, period } from "../model/period";
+import { period } from "../model/period";
 import { DetailSheet } from "./detail-sheet";
 
 const paperIcon = <FileTextIcon />;
@@ -82,11 +83,11 @@ export function PaperDetail({
       items={[
         { label: m.hr_number(), value: paper.number || "–" },
         { label: m.hr_duty(), value: paper.duty || "–" },
-        { label: m.hr_starts_on(), value: day(paper.startsOn) },
-        { label: m.hr_ends_on(), value: paper.endsOn ? day(paper.endsOn) : "–" },
+        { label: m.hr_starts_on(), value: formatDate(paper.startsOn) },
+        { label: m.hr_ends_on(), value: paper.endsOn ? formatDate(paper.endsOn) : "–" },
         ...(paper.endedOn
           ? [
-              { label: m.hr_ended_on(), value: day(paper.endedOn) },
+              { label: m.hr_ended_on(), value: formatDate(paper.endedOn) },
               { label: m.hr_reason(), value: paper.endReason },
             ]
           : []),

@@ -35,17 +35,10 @@ import {
 } from "@cendekia/api-client/accounting";
 
 import { json, ok } from "~/api/desk-requests";
+import { atVersion, idempotent } from "~/api/unit-requests";
 import type { Period } from "~/lib/period";
 
 export type Ref = { id: string; version: number };
-
-export const at = (unit: string, version: number) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
-/** A retry after a lost answer carries the same key, so nothing is recorded twice. */
-export const once = (unit: string, key: string) => ({
-  headers: { "X-Unit-ID": unit, "Idempotency-Key": key },
-});
 
 /** Everything under `all` depends on the entries, so one change refreshes it together. */
 export const keys = {
@@ -73,20 +66,21 @@ export const keys = {
 
 export const booksApi = {
   books: (unit: string) => ok<Books>(getBooks(json(unit))),
-  open: (unit: string, key: string, body: BooksForm) => ok<Books>(openBooks(body, once(unit, key))),
+  open: (unit: string, key: string, body: BooksForm) =>
+    ok<Books>(openBooks(body, idempotent(unit, key))),
   close: (unit: string, version: number, through: string) =>
-    ok<unknown>(closeBookMonth({ through }, at(unit, version))),
+    ok<unknown>(closeBookMonth({ through }, atVersion(unit, version))),
   reopen: (unit: string, version: number, reason: string) =>
-    ok<unknown>(reopenBookMonth({ reason }, at(unit, version))),
+    ok<unknown>(reopenBookMonth({ reason }, atVersion(unit, version))),
 
   addAccount: (unit: string, key: string, body: BookAccountForm) =>
-    ok<unknown>(createBookAccount(body, once(unit, key))),
+    ok<unknown>(createBookAccount(body, idempotent(unit, key))),
   saveAccount: (unit: string, one: Ref, body: BookAccountForm) =>
-    ok<unknown>(updateBookAccount(one.id, body, at(unit, one.version))),
+    ok<unknown>(updateBookAccount(one.id, body, atVersion(unit, one.version))),
   addFund: (unit: string, key: string, body: BookFundForm) =>
-    ok<unknown>(createBookFund(body, once(unit, key))),
+    ok<unknown>(createBookFund(body, idempotent(unit, key))),
   saveFund: (unit: string, one: Ref, body: BookFundChange) =>
-    ok<unknown>(updateBookFund(one.id, body, at(unit, one.version))),
+    ok<unknown>(updateBookFund(one.id, body, atVersion(unit, one.version))),
 
   entries: (unit: string, period: Period, q: string, cursor?: string) =>
     ok<BookEntryList>(
@@ -96,9 +90,9 @@ export const booksApi = {
       ),
     ),
   record: (unit: string, key: string, body: BookEntryForm) =>
-    ok<BookEntry>(createJournalEntry(body, once(unit, key))),
+    ok<BookEntry>(createJournalEntry(body, idempotent(unit, key))),
   cancel: (unit: string, key: string, id: string, reason: string) =>
-    ok<BookEntry>(reverseJournalEntry(id, { reason }, once(unit, key))),
+    ok<BookEntry>(reverseJournalEntry(id, { reason }, idempotent(unit, key))),
   finance: async (unit: string, period: Period) =>
     (await ok<FinanceJournal>(listFinanceJournal(period, json(unit)))).items,
   ledger: (unit: string, account: string, period: Period) =>
@@ -113,9 +107,9 @@ export const booksApi = {
 
   budget: (unit: string, year: number) => ok<BookBudget>(getBookBudget(year, json(unit))),
   saveBudget: (unit: string, year: number, version: number, lines: PlannedAmount[]) =>
-    ok<BookBudget>(updateBookBudget(year, { lines }, at(unit, version))),
+    ok<BookBudget>(updateBookBudget(year, { lines }, atVersion(unit, version))),
   approveBudget: (unit: string, year: number, version: number) =>
-    ok<BookBudget>(approveBookBudget(year, at(unit, version))),
+    ok<BookBudget>(approveBookBudget(year, atVersion(unit, version))),
   reopenBudget: (unit: string, year: number, version: number) =>
-    ok<BookBudget>(reopenBookBudget(year, at(unit, version))),
+    ok<BookBudget>(reopenBookBudget(year, atVersion(unit, version))),
 };

@@ -1,4 +1,4 @@
-import { formatRupiah } from "@cendekia/i18n";
+import { formatCalendarDay, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -27,7 +27,7 @@ import {
   type DepositLine,
 } from "../model/deposit-history";
 import { CorrectionForm, useCorrectionForm } from "./correction-form";
-import { channelText, dayText, lineMeta } from "./correction-status";
+import { channelText, lineMeta } from "./correction-status";
 
 type Props = {
   unit: string;
@@ -65,7 +65,7 @@ export function DepositSheet(props: Props) {
             {line
               ? m.correction_form_desc()
               : [
-                  deposit.day && dayText(deposit.day),
+                  deposit.day && formatCalendarDay(deposit.day),
                   deposit.className && m.cs_class({ group: deposit.className }),
                   deposit.channel && channelText(deposit.channel),
                 ]

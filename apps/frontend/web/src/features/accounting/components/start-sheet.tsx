@@ -1,4 +1,5 @@
 import type { Books, BooksForm } from "@cendekia/api-client/accounting";
+import { formatCalendarMonth } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Field } from "@cendekia/ui/components/field";
 import { Segmented } from "@cendekia/ui/components/segmented";
@@ -8,7 +9,7 @@ import { useState } from "react";
 import { FormDialog } from "~/components/forms/form-sheet";
 
 import { booksApi } from "../hooks/books-api";
-import { bookYearOf, monthName, monthOf, monthsBetween, moveMonth } from "../model/months";
+import { bookYearOf, monthOf, monthsBetween, moveMonth } from "../model/months";
 
 type FirstMonth = BooksForm["firstMonth"];
 const firstMonths: { value: `${FirstMonth}`; label: () => string }[] = [
@@ -65,7 +66,7 @@ export function StartSheet({
               }}
               options={monthsBetween(moveMonth(thisMonth, -23), thisMonth)
                 .toReversed()
-                .map((value) => ({ value, label: monthName(value) }))}
+                .map((value) => ({ value, label: formatCalendarMonth(value) }))}
             />
           </Field>
         </>

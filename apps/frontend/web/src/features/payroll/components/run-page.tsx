@@ -1,5 +1,5 @@
 import type { PayRun, PaySlip } from "@cendekia/api-client/payroll";
-import { formatNumber, formatRupiah } from "@cendekia/i18n";
+import { formatCalendarMonth, formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -29,7 +29,7 @@ import { LoadingPage } from "~/components/page/loading-page";
 
 import { keys, payApi } from "../hooks/pay-api";
 import { matching, moved, payTable, takenOff } from "../model/run";
-import { change, monthName, stateLabel, stateTone } from "../model/words";
+import { change, stateLabel, stateTone } from "../model/words";
 import { JournalCard } from "./journal-card";
 import { PrintSlips } from "./payslip-paper";
 import { RunDialog, type RunStep } from "./run-dialogs";
@@ -85,7 +85,7 @@ function Opened({
       <PageHeader
         title={
           <BackTitle back={m.pay_back()} onBack={onBack}>
-            {m.pay_run_title({ month: monthName(run.month) })}
+            {m.pay_run_title({ month: formatCalendarMonth(run.month) })}
           </BackTitle>
         }
         meta={[
@@ -278,7 +278,7 @@ function Slips({
                   {m.pay_print_all()}
                 </Button>
                 <ExportMenu
-                  subject={m.pay_run_subject({ month: monthName(run.month) })}
+                  subject={m.pay_run_subject({ month: formatCalendarMonth(run.month) })}
                   table={() => payTable(run)}
                 />
               </>

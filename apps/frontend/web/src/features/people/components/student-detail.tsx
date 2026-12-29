@@ -1,4 +1,5 @@
 import type { Student } from "@cendekia/api-client/people";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
@@ -31,7 +32,6 @@ import { classHistory, revealNik, statusHistory } from "../hooks/student-status-
 import type { GuardianAccess } from "../model/guardian";
 import type { Access } from "../model/student-form";
 import {
-  day,
   departure,
   eventLabel,
   placementEnd,
@@ -280,7 +280,7 @@ function Identity({ unit, student, reveal }: { unit: string; student: Student; r
           label: m.staff_gender(),
           value: student.gender === "male" ? m.staff_male() : m.staff_female(),
         },
-        { label: m.pupil_birthday(), value: day(student.birthDate) },
+        { label: m.pupil_birthday(), value: formatDate(student.birthDate) },
         { label: m.pupil_birthplace(), value: student.birthPlace || "-" },
         { label: m.pupil_origin(), value: student.originSchoolName || "-" },
         {
@@ -352,8 +352,8 @@ const classEntry = (row: ClassRows[number]): TrailEntry => ({
   tone: row.effectiveTo ? "default" : "success",
   note: [
     row.effectiveTo
-      ? m.student_range({ from: day(row.effectiveFrom), to: day(row.effectiveTo) })
-      : m.student_from({ from: day(row.effectiveFrom) }),
+      ? m.student_range({ from: formatDate(row.effectiveFrom), to: formatDate(row.effectiveTo) })
+      : m.student_from({ from: formatDate(row.effectiveFrom) }),
     row.endReason && placementEnd[row.endReason](),
   ]
     .filter(Boolean)
@@ -364,7 +364,7 @@ const statusEntry = (row: StatusRows[number]): TrailEntry => ({
   key: row.id,
   who: eventLabel[row.event](),
   what: row.destinationSchoolName ?? "",
-  when: day(row.effectiveOn),
+  when: formatDate(row.effectiveOn),
   note:
     [row.withdrawalReason && reasonLabel[row.withdrawalReason](), row.note]
       .filter(Boolean)

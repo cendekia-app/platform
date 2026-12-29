@@ -105,8 +105,6 @@ export function limitText(limit: GrantLimit, measure: "planned" | "spent") {
   };
 }
 
-const day = (iso: string) => formatDate(new Date(iso));
-
 /** What a report costs or asks today. */
 export function reportState({ stage, dueOn, sentOn, cut, lost, toSpend }: GrantReport) {
   const title = stage === "half" ? m.bos_report_half() : m.bos_report_year();
@@ -120,8 +118,8 @@ export function reportState({ stage, dueOn, sentOn, cut, lost, toSpend }: GrantR
   return {
     title,
     when: sentOn
-      ? m.bos_report_sent({ date: day(sentOn) })
-      : m.bos_report_due({ date: day(dueOn) }),
+      ? m.bos_report_sent({ date: formatDate(sentOn) })
+      : m.bos_report_due({ date: formatDate(dueOn) }),
     warning:
       penalty ?? (toSpend > 0 ? m.bos_report_spend({ amount: formatRupiah(toSpend) }) : undefined),
     done: !!sentOn,

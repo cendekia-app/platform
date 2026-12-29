@@ -9,7 +9,7 @@ export type TimeZone = "Asia/Jakarta" | "Asia/Makassar" | "Asia/Jayapura";
 
 /** "4 Desember 2026"; with weekday: "Jumat, 4 Desember 2026"; with the short month: "4 Des 2026". */
 export function formatDate(
-  date: Date,
+  date: Date | string,
   opts: { weekday?: boolean; month?: "long" | "short"; timeZone?: TimeZone } = {},
 ): string {
   return new Intl.DateTimeFormat(dateTag(), {
@@ -18,7 +18,7 @@ export function formatDate(
     year: "numeric",
     ...(opts.weekday ? { weekday: "long" } : {}),
     timeZone: opts.timeZone ?? "Asia/Jakarta",
-  }).format(date);
+  }).format(typeof date === "string" ? new Date(date) : date);
 }
 
 /** "Desember 2026": long month and year; use UTC for calendar-month snapshots. */
@@ -31,7 +31,7 @@ export function formatMonthYear(date: Date, opts: { timeZone?: TimeZone | "UTC" 
 }
 
 /** "4 Des 2026 14.05": short date and 24-hour time, the way Indonesian receipts print it. */
-export function formatDateTime(date: Date, opts: { timeZone?: TimeZone } = {}): string {
+export function formatDateTime(date: Date | string, opts: { timeZone?: TimeZone } = {}): string {
   return new Intl.DateTimeFormat(dateTag(), {
     day: "numeric",
     month: "short",
@@ -40,7 +40,7 @@ export function formatDateTime(date: Date, opts: { timeZone?: TimeZone } = {}): 
     minute: "2-digit",
     hourCycle: "h23",
     timeZone: opts.timeZone ?? "Asia/Jakarta",
-  }).format(date);
+  }).format(typeof date === "string" ? new Date(date) : date);
 }
 
 /** The short name people in the zone use. */

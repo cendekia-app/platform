@@ -1,10 +1,9 @@
 import type { DocumentHead, DocumentPupil } from "@cendekia/api-client/administration";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Fragment, type ReactNode } from "react";
 
 import { Letterhead, Paper } from "~/components/documents/paper";
-
-import { day } from "../model/letter";
 
 /** What a document shows where the school recorded nothing, or where a number is still to come. */
 export const blank = "…………";
@@ -45,7 +44,7 @@ export const Rows = ({ rows }: { rows: Row[] }) => (
 );
 
 export const birth = ({ birthPlace, bornOn }: DocumentPupil) =>
-  [birthPlace, bornOn && day(bornOn)].filter(Boolean).join(", ");
+  [birthPlace, bornOn && formatDate(bornOn)].filter(Boolean).join(", ");
 
 export const pupilRows = (pupil: DocumentPupil): Row[] => [
   [m.ofc_doc_name(), pupil.name],
@@ -55,7 +54,7 @@ export const pupilRows = (pupil: DocumentPupil): Row[] => [
 
 /** Place and day, with room for the day while there is none. */
 export const placeAndDay = (head: DocumentHead, date: string | undefined) =>
-  [head.place, date ? day(date) : blank].filter(Boolean).join(", ");
+  [head.place, date ? formatDate(date) : blank].filter(Boolean).join(", ");
 
 /** The principal's name under the room for their signature and the stamp. `on` is the line with place and day. */
 export function PrincipalSign({ head, on }: { head: DocumentHead; on?: string }) {

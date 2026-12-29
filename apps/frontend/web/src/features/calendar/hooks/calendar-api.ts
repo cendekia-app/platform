@@ -17,6 +17,7 @@ import { useQueries } from "@tanstack/react-query";
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
 import { readSchoolYears } from "~/api/school-years";
+import { atVersion } from "~/api/unit-requests";
 
 import {
   fromEvents,
@@ -25,10 +26,6 @@ import {
   holidaysOf,
   policyOn,
 } from "../model/school-calendar";
-
-const at = (unit: string, version: number) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
 
 export const eventsKey = (unit: string) => ["school-calendar", unit, "events"];
 
@@ -58,11 +55,11 @@ export const calendarApi = {
   save: (unit: string, key: string, details: SchoolEventDetails, event?: SchoolEvent) =>
     ok<SchoolEvent>(
       event
-        ? updateSchoolEvent(event.id, details, at(unit, event.version))
+        ? updateSchoolEvent(event.id, details, atVersion(unit, event.version))
         : createSchoolEvent(details, { headers: { "X-Unit-ID": unit, "Idempotency-Key": key } }),
     ),
   remove: (unit: string, event: SchoolEvent) =>
-    ok<SchoolEvent>(removeSchoolEvent(event.id, at(unit, event.version))),
+    ok<SchoolEvent>(removeSchoolEvent(event.id, atVersion(unit, event.version))),
 };
 
 /** Everything the calendar shows between two days, each part from the place that decides it. */

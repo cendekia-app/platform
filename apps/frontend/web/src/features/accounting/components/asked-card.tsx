@@ -1,5 +1,5 @@
 import type { Contribution } from "@cendekia/api-client/accounting";
-import { formatRupiah } from "@cendekia/i18n";
+import { formatCalendarMonth, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -9,7 +9,7 @@ import { EmptyState } from "@cendekia/ui/components/empty-state";
 import { Select } from "@cendekia/ui/components/select";
 import { useState } from "react";
 
-import { monthName, monthOf } from "../model/months";
+import { monthOf } from "../model/months";
 import { askedMonths, askedText, standingMark } from "../model/transfers";
 
 /** What the office asks and what each school sent for one month. */
@@ -38,7 +38,7 @@ export function AskedCard({
               className="w-44"
               value={month}
               onValueChange={pick}
-              options={months.map((value) => ({ value, label: monthName(value) }))}
+              options={months.map((value) => ({ value, label: formatCalendarMonth(value) }))}
             />
           )
         }

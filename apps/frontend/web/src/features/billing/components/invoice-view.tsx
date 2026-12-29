@@ -23,8 +23,6 @@ import { useRepositories } from "~/providers/repositories";
 import type { InvoiceReader } from "../model/billing-repository";
 import { InvoicePaper } from "./invoice-paper";
 
-const day = (on: string) => formatDate(new Date(on));
-
 /** One invoice from Cendekia: what is left to pay, how the amount came about and what has arrived. */
 export function InvoiceView({
   from,
@@ -95,9 +93,9 @@ function InvoiceCards({ invoice }: { invoice: Invoice }) {
           {due && <p className="text-sm text-muted-foreground">{m.sub_inv_how()}</p>}
           <Facts
             items={[
-              { label: m.sub_inv_due(), value: day(invoice.dueOn) },
+              { label: m.sub_inv_due(), value: formatDate(invoice.dueOn) },
               { label: m.sub_inv_months(), value: invoiceMonths(invoice) },
-              { label: m.sub_inv_issued(), value: day(invoice.issuedOn) },
+              { label: m.sub_inv_issued(), value: formatDate(invoice.issuedOn) },
               { label: m.sub_inv_for(), value: invoice.foundationName },
               { label: m.sub_inv_agreement(), value: invoice.reference },
               { label: m.sub_inv_plan(), value: invoice.planName },
@@ -123,7 +121,9 @@ function InvoiceCards({ invoice }: { invoice: Invoice }) {
                 {invoice.payments.map(({ id, amount, receivedOn, bankReference, reverses }) => (
                   <li key={id} className="flex items-start justify-between gap-4 py-2.5">
                     <span className="grid min-w-0 gap-0.5">
-                      <span>{reverses ? m.sub_inv_payment_reversal() : day(receivedOn)}</span>
+                      <span>
+                        {reverses ? m.sub_inv_payment_reversal() : formatDate(receivedOn)}
+                      </span>
                       <span className="text-xs text-muted-foreground">{bankReference}</span>
                     </span>
                     <span className="shrink-0 font-medium tabular">{formatRupiah(amount)}</span>

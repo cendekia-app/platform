@@ -78,7 +78,10 @@ function About({ exam }: Pick<Props, "exam">) {
         <Figure label={m.exr_questions()} value={formatNumber(questions)} />
       </dl>
       <p className="text-sm text-muted-foreground">
-        {m.exr_window({ from: at(opensAt), to: at(closesAt) })}
+        {m.exr_window({
+          from: formatDateTime(opensAt, { timeZone: deviceZone() }),
+          to: formatDateTime(closesAt, { timeZone: deviceZone() }),
+        })}
       </p>
       {instructions && <Words text={instructions} className="text-base leading-relaxed" />}
       <Rules exam={exam} />
@@ -125,8 +128,6 @@ function Rules({ exam: { guard, held } }: Pick<Props, "exam">) {
   );
 }
 
-const at = (moment: string) => formatDateTime(new Date(moment), { timeZone: deviceZone() });
-
 /** How it ended: the mark once there is one, and until then that everything arrived. */
 function Ending({ child, exam }: Pick<Props, "child" | "exam">) {
   const { id, title, subjectName, state, mark, finishedAt, endsAt, closesAt } = exam;
@@ -169,7 +170,9 @@ function Ending({ child, exam }: Pick<Props, "child" | "exam">) {
         )}
         {!closed && (
           <p className="text-muted-foreground">
-            {m.exr_handed_in({ time: at(finishedAt ?? endsAt ?? closesAt) })}
+            {m.exr_handed_in({
+              time: formatDateTime(finishedAt ?? endsAt ?? closesAt, { timeZone: deviceZone() }),
+            })}
           </p>
         )}
         {!closed && left > 0 && (

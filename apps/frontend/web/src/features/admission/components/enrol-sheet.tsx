@@ -4,7 +4,7 @@ import type {
   ApplicationRow,
   Intake,
 } from "@cendekia/api-client/admission";
-import { formatNumber } from "@cendekia/i18n";
+import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Checkbox } from "@cendekia/ui/components/checkbox";
 import { useQuery } from "@tanstack/react-query";
@@ -16,7 +16,6 @@ import { ListState } from "~/components/directory/directory-card";
 import { FormDialog } from "~/components/forms/form-sheet";
 
 import { admissionApi, keys } from "../hooks/admission-api";
-import { day } from "../model/intake";
 
 /** The server takes this many at once. */
 const most = 100;
@@ -157,7 +156,7 @@ function EnrolRow({
           )}
         </span>
         <span className="shrink-0 text-muted-foreground tabular">
-          {row.birthDate && day(row.birthDate)}
+          {row.birthDate && formatDate(row.birthDate)}
         </span>
       </label>
       {problem && (

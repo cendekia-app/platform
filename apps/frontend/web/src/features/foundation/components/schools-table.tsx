@@ -1,12 +1,12 @@
 import type { UnitPulse } from "@cendekia/api-client/consolidation";
-import { formatNumber, formatRupiah } from "@cendekia/i18n";
+import { formatShortDate, formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { DataList } from "@cendekia/ui/components/data-list";
 
 import type { ExportTable } from "~/lib/spreadsheet";
 
-import { dayText, shareText } from "../model/view";
+import { shareText } from "../model/view";
 
 const none = "–";
 const money = (amount: number | undefined) => (amount === undefined ? none : formatRupiah(amount));
@@ -39,7 +39,7 @@ export function SchoolsTable({
             <span className="block wrap-anywhere">{unit.name}</span>
             {unit.unlockedSince && (
               <Badge tone="warning" wrap className="mt-1">
-                {m.foundation_cash_open({ day: dayText(unit.unlockedSince) })}
+                {m.foundation_cash_open({ day: formatShortDate(unit.unlockedSince) })}
               </Badge>
             )}
           </span>,

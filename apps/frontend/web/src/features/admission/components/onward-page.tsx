@@ -1,4 +1,5 @@
 import type { OnwardPupil } from "@cendekia/api-client/admission";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ActionDock } from "@cendekia/ui/components/action-dock";
 import { Badge } from "@cendekia/ui/components/badge";
@@ -18,7 +19,6 @@ import { PageMessage } from "~/components/states/page-message";
 import { standingOf } from "~/lib/admission-standing";
 
 import { centralApi, centralKeys } from "../hooks/central-api";
-import { day } from "../model/intake";
 import { OnwardCodes } from "./onward-codes";
 import { OnwardDialog, type Sending } from "./onward-dialog";
 
@@ -124,14 +124,14 @@ function cells(row: OnwardPupil) {
       <span className="block wrap-anywhere">{row.schoolName}</span>
       <Tags items={[row.waveName, row.gradeLevel]} />
     </span>,
-    day(row.sentAt),
+    formatDate(row.sentAt),
     <span key="state" className="flex flex-col items-start gap-1">
       <Badge tone={tone} wrap>
         {title}
       </Badge>
       {row.state === "offered" && row.offerUntil && (
         <span className="text-xs text-muted-foreground">
-          {m.onward_until({ date: day(row.offerUntil) })}
+          {m.onward_until({ date: formatDate(row.offerUntil) })}
         </span>
       )}
     </span>,

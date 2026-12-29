@@ -22,8 +22,6 @@ const undoLabel = {
   refusal: m.acc_move_undo_refusal,
 };
 
-const day = (iso: string) => formatDate(new Date(iso));
-
 /** One transfer with its two days, and the way back for the unit that made a mistake. */
 export function TransferSheet({
   transfer,
@@ -53,8 +51,10 @@ export function TransferSheet({
               { label: out ? m.acc_move_to() : m.acc_move_from(), value: other.name },
               { label: m.acc_memo(), value: memo },
               ...(pays ? [{ label: m.acc_move_pays(), value: pays }] : []),
-              { label: m.acc_move_sent_on(), value: day(transfer.day) },
-              ...(receivedOn ? [{ label: m.acc_move_received_on(), value: day(receivedOn) }] : []),
+              { label: m.acc_move_sent_on(), value: formatDate(transfer.day) },
+              ...(receivedOn
+                ? [{ label: m.acc_move_received_on(), value: formatDate(receivedOn) }]
+                : []),
               { label: m.acc_proof(), value: proof || "–" },
               ...(reason ? [{ label: m.grd_reason(), value: reason }] : []),
             ]}

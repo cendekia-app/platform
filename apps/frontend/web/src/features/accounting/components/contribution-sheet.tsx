@@ -1,5 +1,5 @@
 import type { Contribution } from "@cendekia/api-client/accounting";
-import { formatRupiah } from "@cendekia/i18n";
+import { formatCalendarMonth, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -15,7 +15,7 @@ import {
 
 import { Facts } from "~/components/display/fact-list";
 
-import { monthName, monthOf } from "../model/months";
+import { monthOf } from "../model/months";
 import { askedText, standingMark } from "../model/transfers";
 
 /** One contribution with a year of its months. */
@@ -41,9 +41,9 @@ export function ContributionSheet({
             items={[
               { label: m.acc_due_school(), value: one.other.name },
               { label: m.acc_due_amount(), value: askedText(one) },
-              { label: m.acc_due_first(), value: monthName(monthOf(one.firstMonth)) },
+              { label: m.acc_due_first(), value: formatCalendarMonth(monthOf(one.firstMonth)) },
               ...(one.lastMonth
-                ? [{ label: m.acc_due_last(), value: monthName(monthOf(one.lastMonth)) }]
+                ? [{ label: m.acc_due_last(), value: formatCalendarMonth(monthOf(one.lastMonth)) }]
                 : []),
             ]}
           />
@@ -59,7 +59,7 @@ export function ContributionSheet({
               return {
                 key: month.month,
                 cells: [
-                  monthName(monthOf(month.month)),
+                  formatCalendarMonth(monthOf(month.month)),
                   formatRupiah(month.sent),
                   <Badge key="state" tone={mark.tone}>
                     {mark.text}

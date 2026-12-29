@@ -1,4 +1,5 @@
 import type { LetterLine } from "@cendekia/api-client/administration";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { DataList } from "@cendekia/ui/components/data-list";
@@ -20,7 +21,7 @@ import { PickUnit } from "~/components/states/pick-unit";
 
 import { keys, officeApi, type LetterState } from "../hooks/office-api";
 import type { OfficeAccess } from "../model/access";
-import { day, letterTable, stateLabel, toWhom } from "../model/letter";
+import { letterTable, stateLabel, toWhom } from "../model/letter";
 import { IncomingLetters } from "./incoming-letters";
 import { LetterPage } from "./letter-page";
 import { LetterSheet } from "./letter-sheet";
@@ -196,7 +197,7 @@ const LetterRows = ({
         </span>,
         toWhom(one),
         one.number ?? "–",
-        one.issuedOn ? day(one.issuedOn) : "–",
+        one.issuedOn ? formatDate(one.issuedOn) : "–",
         <StateBadge key="state" state={one.state} />,
       ],
     }))}

@@ -1,4 +1,5 @@
 import type { UnitOfFoundation, UnitTransfer } from "@cendekia/api-client/accounting";
+import { formatCalendarMonth } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Field } from "@cendekia/ui/components/field";
 import { RupiahInput } from "@cendekia/ui/components/rupiah-input";
@@ -10,7 +11,7 @@ import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { transfersApi } from "../hooks/transfers-api";
-import { monthName, monthOf } from "../model/months";
+import { monthOf } from "../model/months";
 import { left, type Owed } from "../model/transfers";
 import { EntryTextFields } from "./entry-fields";
 import { PurseFields, usePurse } from "./purse-fields";
@@ -38,7 +39,7 @@ export function SendDialog({
     owed &&
     m.acc_due_memo({
       name: owed.contribution.name,
-      month: monthName(monthOf(owed.month.month)),
+      month: formatCalendarMonth(monthOf(owed.month.month)),
     });
   return (
     <FormDialog

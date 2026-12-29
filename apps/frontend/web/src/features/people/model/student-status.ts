@@ -23,8 +23,6 @@ export type StatusChange =
 /** The destination option for a school that is not one of the foundation's units. */
 export const otherSchool = "other";
 
-export const day = (iso: string) => formatDate(new Date(iso));
-
 export const statusLabel: Record<StudentStatus, () => string> = {
   active: m.enrol_active,
   transferred_out: m.student_moved,
@@ -61,7 +59,7 @@ export const offerLabel: Record<IncomingTransferSummaryStatus, () => string> = {
 
 /** Says why and since when a student who left is read-only, for example "Pindah ke MTs Contoh pada 12 Januari 2027". */
 export function departure(student: Student, history: readonly StatusEntry[] = []): string {
-  const date = day(student.statusSince);
+  const date = formatDate(student.statusSince);
   if (student.status === "graduated") return m.student_since_graduated({ date });
   if (student.status === "withdrawn") return m.student_since_withdrawn({ date });
   const school = history.find((e) => e.event === "transferred_out")?.destinationSchoolName;
