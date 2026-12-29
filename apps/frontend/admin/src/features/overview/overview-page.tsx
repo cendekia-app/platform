@@ -1,3 +1,4 @@
+import { levelInfo } from "@cendekia/core/organization";
 import { formatDate, formatIsoDate, formatMonthYear, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { RankBars, TrendArea } from "@cendekia/ui/charts/plain-charts";
@@ -16,7 +17,6 @@ import { type ReactNode, useState } from "react";
 
 import { agreementState } from "~/lib/agreement-state";
 import { useDirectory } from "~/lib/directory";
-import { levels } from "~/lib/levels";
 import { useAgreements } from "~/lib/use-agreements";
 import { useChainBreaks } from "~/lib/use-chain-breaks";
 import { useIncidents } from "~/lib/use-incidents";
@@ -136,7 +136,7 @@ export function OverviewPage() {
             )}
           </CardBody>
         </Card>
-        <Levels kinds={units.map((unit) => levels[unit.level])} />
+        <Levels kinds={units.map((unit) => levelInfo(unit.level).label)} />
       </Block>
       {foundations.length > 0 && (
         <Block>

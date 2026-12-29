@@ -4,6 +4,7 @@ import {
   createCollectiveDepositBodyLinesItemAmountMin,
   createCollectiveDepositBodyLinesMax,
 } from "@cendekia/contracts/finance";
+import { parseRupiah } from "@cendekia/core/finance";
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -308,8 +309,8 @@ function AddLineButton({ onAdd }: { onAdd: () => void }) {
 
 export function parseAmount(raw: string) {
   if (!/^(?:Rp *)?(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)$/u.test(raw)) return 0;
-  const value = Number(raw.replace(/^Rp */u, "").replaceAll(".", ""));
-  return Number.isSafeInteger(value) &&
+  const value = parseRupiah(raw);
+  return value !== null &&
     value >= createCollectiveDepositBodyLinesItemAmountMin &&
     value <= createCollectiveDepositBodyLinesItemAmountMax
     ? value

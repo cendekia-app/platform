@@ -75,7 +75,7 @@ Present today:
 | `packages/contracts`       | `@cendekia/contracts`     | zod schemas generated from every module's `openapi.yaml`               | data-access |
 | `packages/i18n`            | `@cendekia/i18n`          | Messages per locale and namespace; date, number and rupiah formatting  | util        |
 | `packages/ui`              | `@cendekia/ui`            | shadcn components and design tokens                                    | ui          |
-| `packages/core`            | `@cendekia/core`          | NISN/NIK/NPSN/NUPTK checks, levels, school year, rupiah input          | util        |
+| `packages/core`            | `@cendekia/core`          | National identifiers, phones, levels, school years and rupiah input    | util        |
 | `packages/observability`   | `@cendekia/observability` | Frontend error reports with personal data redacted                     | util        |
 | `packages/config`          | `@cendekia/config`        | Shared tsconfig presets                                                | config      |
 | `tools`                    | `tools`                   | Generators and `modcheck`                                              | tool        |

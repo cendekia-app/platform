@@ -1,3 +1,5 @@
+import { isRupiah } from "@cendekia/core/finance";
+
 import type { WriteHeaders } from "~/components/desk/desk-request";
 
 export type PaymentStatus = "pending" | "paid" | "rejected";
@@ -58,8 +60,7 @@ export function paymentProblem(
   draft: PaymentDraft,
 ): { field: PaymentField; code: "missing" | "exceeds" | "short" } | null {
   if (!draft.purpose) return { field: "purpose", code: "missing" };
-  if (!Number.isSafeInteger(draft.amount) || draft.amount <= 0)
-    return { field: "amount", code: "missing" };
+  if (!isRupiah(draft.amount) || draft.amount <= 0) return { field: "amount", code: "missing" };
   if (draft.amount > draft.purpose.held) return { field: "amount", code: "exceeds" };
   if (!draft.sourceId) return { field: "source", code: "missing" };
   if (draft.recipient.trim().length < 3) return { field: "recipient", code: "short" };

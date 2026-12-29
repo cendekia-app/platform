@@ -1,3 +1,4 @@
+import { isRupiah } from "@cendekia/core/finance";
 export type Student = {
   portrait: number;
   name: string;
@@ -44,7 +45,7 @@ export function validAmount(desk: Desk, student: Student, amount: number) {
   return (
     !desk.sent &&
     amount > 0 &&
-    Number.isSafeInteger(amount) &&
+    isRupiah(amount) &&
     Number.isSafeInteger(student.balance + amount) &&
     Number.isSafeInteger(desk.opening + totals(desk.rows).deposit + amount)
   );

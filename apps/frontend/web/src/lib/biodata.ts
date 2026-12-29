@@ -1,9 +1,8 @@
 import type { BiodataAnswer, BiodataField } from "@cendekia/api-client/people";
+import { phoneNumber } from "@cendekia/core/identity";
 import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { getLocale } from "@cendekia/i18n/runtime";
-
-import { phoneNumber } from "./phone";
 
 /** One part of a form the server describes, with what was filled in: biodata of a pupil or a form of an applicant. */
 export type AnswerPart = {

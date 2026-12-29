@@ -1,10 +1,10 @@
+import { levelInfo } from "@cendekia/core/organization";
 import { m } from "@cendekia/i18n/messages";
 import { Field } from "@cendekia/ui/components/field";
 import { SearchSelect } from "@cendekia/ui/components/search-select";
 import { Select } from "@cendekia/ui/components/select";
 
 import { useDirectory } from "~/lib/directory";
-import { levels } from "~/lib/levels";
 
 /** Chooses a foundation by name. */
 export function FoundationField({
@@ -62,7 +62,7 @@ export function UnitField({
         options={shown.map((unit) => ({
           value: unit.id,
           label: unit.name,
-          hint: foundation ? levels[unit.level] : nameOf(unit.foundationId),
+          hint: foundation ? levelInfo(unit.level).label : nameOf(unit.foundationId),
         }))}
       />
     </Field>

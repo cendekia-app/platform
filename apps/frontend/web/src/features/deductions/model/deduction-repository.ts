@@ -1,3 +1,5 @@
+import { isRupiah } from "@cendekia/core/finance";
+
 import type { DeskPort, WriteHeaders } from "~/components/desk/desk-request";
 
 export type DeductionPurpose = {
@@ -116,8 +118,7 @@ export function deductionProblem(draft: {
   if (!draft.chosen) return { field: "target", code: "missing" };
   if (draft.charged === 0) return { field: "target", code: "nobody" };
   if (draft.asked > maxStudents) return { field: "target", code: "too_many" };
-  if (!Number.isSafeInteger(draft.amount) || draft.amount <= 0)
-    return { field: "amount", code: "missing" };
+  if (!isRupiah(draft.amount) || draft.amount <= 0) return { field: "amount", code: "missing" };
   if (draft.amount > draft.cap) return { field: "amount", code: "exceeds" };
   return null;
 }

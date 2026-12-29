@@ -1,4 +1,5 @@
 import type { CollectiveDeposit } from "@cendekia/api-client/finance";
+import { isRupiah } from "@cendekia/core/finance";
 import { formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
@@ -40,7 +41,7 @@ export function DepositForm({
   const [problem, setProblem] = useState<string>();
   // The usual amount fills an untouched field only: it never replaces what the teller typed.
   const amount = typed ?? usual?.suggestedAmount ?? 0;
-  const valid = amount > 0 && Number.isSafeInteger(amount);
+  const valid = amount > 0 && isRupiah(amount);
   // Two submissions can arrive before the mutation's pending state reaches the form.
   const sending = useRef(false);
 

@@ -1,5 +1,6 @@
 import type { GuardianMatch, GuardianSummary, Student } from "@cendekia/api-client/people";
 import { createGuardianBodyNikMax } from "@cendekia/contracts/people";
+import { phoneNumber } from "@cendekia/core/identity";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Checkbox } from "@cendekia/ui/components/checkbox";
@@ -10,7 +11,6 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { problemCode } from "~/api/errors";
-import { phoneNumber } from "~/lib/phone";
 
 import { findGuardians, link, register } from "../hooks/guardian-api";
 import {
