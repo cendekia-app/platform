@@ -19,10 +19,7 @@ import {
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
-
-const at = (unit: string, version: number) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
+import { atVersion } from "~/api/unit-requests";
 
 export const keys = {
   all: (unit: string) => ["announcements", unit],
@@ -40,11 +37,13 @@ export const announcementsApi = {
       createAnnouncement(body, { headers: { "X-Unit-ID": unit, "Idempotency-Key": key } }),
     ),
   change: (unit: string, row: Announcement, body: AnnouncementForm) =>
-    ok<Announcement>(updateAnnouncement(row.id, body, at(unit, row.version))),
+    ok<Announcement>(updateAnnouncement(row.id, body, atVersion(unit, row.version))),
   publish: (unit: string, row: Announcement) =>
-    ok<Announcement>(publishAnnouncement(row.id, at(unit, row.version))),
+    ok<Announcement>(publishAnnouncement(row.id, atVersion(unit, row.version))),
   withdraw: (unit: string, row: Announcement, reason?: string) =>
-    ok<Announcement>(withdrawAnnouncement(row.id, reason ? { reason } : {}, at(unit, row.version))),
+    ok<Announcement>(
+      withdrawAnnouncement(row.id, reason ? { reason } : {}, atVersion(unit, row.version)),
+    ),
   /** The classes of the running year the person may read: a homeroom teacher gets their own. */
   classes: async (unit: string) => {
     const years = await readAll<SchoolYear>((page) =>

@@ -31,15 +31,7 @@ import {
 } from "@cendekia/api-client/preschool";
 
 import { json, ok } from "~/api/desk-requests";
-
-/** Nothing about a child may stay in the browser's cache. */
-const read = (unit: string) => ({ ...json(unit), cache: "no-store" as const });
-const once = (unit: string, key: string) => ({
-  headers: { ...json(unit).headers, "Idempotency-Key": key },
-});
-const at = (unit: string, version: number) => ({
-  headers: { ...json(unit).headers, "If-Match": `"${version}"` },
-});
+import { uncachedJson, idempotentJson, jsonAtVersion } from "~/api/unit-requests";
 
 export const keys = {
   classes: (unit: string) => ["preschool", unit, "classes"],
@@ -61,34 +53,43 @@ export const keys = {
 };
 
 export const preschoolApi = {
-  classes: (unit: string) => ok<PreschoolClasses>(listPreschoolClasses(read(unit))),
+  classes: (unit: string) => ok<PreschoolClasses>(listPreschoolClasses(uncachedJson(unit))),
   gate: (unit: string, group: string, day: string) =>
-    ok<ClassGate>(getClassGate(group, { day }, read(unit))),
+    ok<ClassGate>(getClassGate(group, { day }, uncachedJson(unit))),
   arrive: (unit: string, key: string, group: string, children: string[]) =>
-    recordArrivals({ classGroupId: group, studentIds: children }, once(unit, key)),
+    recordArrivals({ classGroupId: group, studentIds: children }, idempotentJson(unit, key)),
   handOver: (unit: string, key: string, pickup: PickupForm) =>
-    ok<GateRecord>(recordPickup(pickup, once(unit, key))),
+    ok<GateRecord>(recordPickup(pickup, idempotentJson(unit, key))),
   void: (unit: string, record: string, reason: string) =>
     voidGateRecord(record, { reason }, json(unit)),
   collectors: (unit: string, child: string) =>
-    ok<StudentCollectors>(listCollectors(child, read(unit))),
+    ok<StudentCollectors>(listCollectors(child, uncachedJson(unit))),
   allow: (unit: string, key: string, child: string, permit: CollectorPermitForm) =>
-    ok<CollectorPermit>(createCollectorPermit(child, permit, once(unit, key))),
+    ok<CollectorPermit>(createCollectorPermit(child, permit, idempotentJson(unit, key))),
   stop: (unit: string, permit: string) => withdrawCollectorPermit(permit, json(unit)),
   diary: (unit: string, group: string, day: string) =>
-    ok<ClassDiary>(getClassDiary(group, { day }, read(unit))),
+    ok<ClassDiary>(getClassDiary(group, { day }, uncachedJson(unit))),
   saveDiary: (unit: string, diary: ClassDiary, form: ClassDiaryForm) =>
     ok<ClassDiary>(
-      saveClassDiary(diary.classGroupId, form, { day: diary.day }, at(unit, diary.version)),
+      saveClassDiary(
+        diary.classGroupId,
+        form,
+        { day: diary.day },
+        jsonAtVersion(unit, diary.version),
+      ),
     ),
   classGrowth: (unit: string, group: string, semester: string) =>
-    ok<ClassObservations>(getClassObservations(group, { semesterId: semester }, read(unit))),
+    ok<ClassObservations>(
+      getClassObservations(group, { semesterId: semester }, uncachedJson(unit)),
+    ),
   childGrowth: (unit: string, child: string, semester: string) =>
-    ok<StudentObservations>(listStudentObservations(child, { semesterId: semester }, read(unit))),
+    ok<StudentObservations>(
+      listStudentObservations(child, { semesterId: semester }, uncachedJson(unit)),
+    ),
   observe: (unit: string, key: string, observation: ObservationForm) =>
-    ok<Observation>(createObservation(observation, once(unit, key))),
+    ok<Observation>(createObservation(observation, idempotentJson(unit, key))),
   revise: (unit: string, { id, version }: Observation, text: ObservationText) =>
-    ok<Observation>(updateObservation(id, text, at(unit, version))),
+    ok<Observation>(updateObservation(id, text, jsonAtVersion(unit, version))),
   discard: (unit: string, { id, version }: Observation) =>
-    discardObservation(id, at(unit, version)),
+    discardObservation(id, jsonAtVersion(unit, version)),
 };

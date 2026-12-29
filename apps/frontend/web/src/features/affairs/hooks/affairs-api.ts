@@ -49,16 +49,10 @@ import { listStaff } from "@cendekia/api-client/people";
 
 import { json, ok } from "~/api/desk-requests";
 import { readAll } from "~/api/savings-accounts";
+import { atVersion, idempotent } from "~/api/unit-requests";
 
 type Ref = { id: string; version: number };
 
-const at = (unit: string, version: number) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
-/** A retry after a lost answer carries the same key, so nothing is added twice. */
-const once = (unit: string, key: string) => ({
-  headers: { "X-Unit-ID": unit, "Idempotency-Key": key },
-});
 const after = (cursor: string | undefined) => (cursor ? { cursor } : {});
 
 export type ReportState = ListConductReportsParams["state"];
@@ -84,37 +78,38 @@ export const affairsApi = {
 
   policy: (unit: string) => ok<ConductPolicy>(getConductPolicy(json(unit))),
   savePolicy: (unit: string, version: number, body: ConductPolicyForm) =>
-    ok<ConductPolicy>(saveConductPolicy(body, at(unit, version))),
+    ok<ConductPolicy>(saveConductPolicy(body, atVersion(unit, version))),
 
   reports: (unit: string, state: ReportState, cursor?: string) =>
     ok<ConductReportPage>(
       listConductReports({ limit: 50, ...(state ? { state } : {}), ...after(cursor) }, json(unit)),
     ),
   report: (unit: string, key: string, body: ConductReportForm) =>
-    ok<ConductReport>(createConductReport(body, once(unit, key))),
+    ok<ConductReport>(createConductReport(body, idempotent(unit, key))),
   saveReport: (unit: string, one: Ref, body: ConductReportForm) =>
-    ok<ConductReport>(updateConductReport(one.id, body, at(unit, one.version))),
+    ok<ConductReport>(updateConductReport(one.id, body, atVersion(unit, one.version))),
   conclude: (unit: string, one: Ref, body: ConductConclusion) =>
-    ok<ConductReport>(concludeConductReport(one.id, body, at(unit, one.version))),
+    ok<ConductReport>(concludeConductReport(one.id, body, atVersion(unit, one.version))),
   record: (unit: string, studentId: string) =>
     ok<PupilRecord>(getPupilRecord(studentId, json(unit))),
 
   achievements: (unit: string, cursor?: string) =>
     ok<AchievementPage>(listAchievements({ limit: 50, ...after(cursor) }, json(unit))),
   addAchievement: (unit: string, key: string, body: AchievementForm) =>
-    ok<Achievement>(createAchievement(body, once(unit, key))),
+    ok<Achievement>(createAchievement(body, idempotent(unit, key))),
   saveAchievement: (unit: string, one: Ref, body: AchievementForm) =>
-    ok<Achievement>(updateAchievement(one.id, body, at(unit, one.version))),
-  discardAchievement: (unit: string, one: Ref) => discardAchievement(one.id, at(unit, one.version)),
+    ok<Achievement>(updateAchievement(one.id, body, atVersion(unit, one.version))),
+  discardAchievement: (unit: string, one: Ref) =>
+    discardAchievement(one.id, atVersion(unit, one.version)),
 
   clubs: (unit: string) => ok<ClubList>(listClubs(json(unit))),
   club: (unit: string, id: string) => ok<Club>(getClub(id, json(unit))),
   addClub: (unit: string, key: string, body: ClubForm) =>
-    ok<Club>(createClub(body, once(unit, key))),
+    ok<Club>(createClub(body, idempotent(unit, key))),
   saveClub: (unit: string, one: Ref, body: ClubUpdate) =>
-    ok<Club>(updateClub(one.id, body, at(unit, one.version))),
+    ok<Club>(updateClub(one.id, body, atVersion(unit, one.version))),
   saveMembers: (unit: string, one: Ref, studentIds: string[]) =>
-    ok<Club>(saveClubMembers(one.id, { studentIds }, at(unit, one.version))),
+    ok<Club>(saveClubMembers(one.id, { studentIds }, atVersion(unit, one.version))),
   meeting: (unit: string, id: string, day: string) =>
     ok<ClubMeeting>(getClubMeeting(id, day, json(unit))),
   saveMeeting: (unit: string, id: string, day: string, body: ClubMeetingForm) =>
@@ -137,7 +132,7 @@ export const affairsApi = {
     (await ok<CounselledPupils>(listCounselled(json(unit)))).items,
   file: (unit: string, note: string) => ok<CounsellingFile>(getCounselling(note, json(unit))),
   addNote: (unit: string, key: string, body: CounsellingForm) =>
-    ok<CounsellingFile>(createCounsellingNote(body, once(unit, key))),
+    ok<CounsellingFile>(createCounsellingNote(body, idempotent(unit, key))),
   saveNote: (unit: string, one: Ref, body: CounsellingText) =>
-    ok<CounsellingFile>(updateCounsellingNote(one.id, body, at(unit, one.version))),
+    ok<CounsellingFile>(updateCounsellingNote(one.id, body, atVersion(unit, one.version))),
 };

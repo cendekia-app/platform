@@ -33,16 +33,10 @@ import {
 } from "@cendekia/api-client/library";
 
 import { json, ok } from "~/api/desk-requests";
+import { atVersion, idempotent } from "~/api/unit-requests";
 
 type Ref = { id: string; version: number };
 
-const at = (unit: string, version: number) => ({
-  headers: { "X-Unit-ID": unit, "If-Match": `"${version}"` },
-});
-/** A retry after a lost answer carries the same key, so nothing is added twice. */
-const once = (unit: string, key: string) => ({
-  headers: { "X-Unit-ID": unit, "Idempotency-Key": key },
-});
 const after = (cursor: string | undefined) => (cursor ? { cursor } : {});
 
 /** Which loans to list. */
@@ -63,19 +57,19 @@ export const libraryApi = {
     ),
   book: (unit: string, id: string) => ok<LibraryBook>(getBook(id, json(unit))),
   addBook: (unit: string, key: string, body: NewLibraryBook) =>
-    ok<LibraryBook>(createBook(body, once(unit, key))),
+    ok<LibraryBook>(createBook(body, idempotent(unit, key))),
   saveBook: (unit: string, one: Ref, body: LibraryBookForm) =>
-    ok<LibraryBook>(updateBook(one.id, body, at(unit, one.version))),
+    ok<LibraryBook>(updateBook(one.id, body, atVersion(unit, one.version))),
   addCopies: (unit: string, one: Ref, body: LibraryCopiesForm) =>
-    ok<LibraryBook>(addBookCopies(one.id, body, at(unit, one.version))),
+    ok<LibraryBook>(addBookCopies(one.id, body, atVersion(unit, one.version))),
   saveCopy: (unit: string, copy: Ref, state: LibraryCopyState["state"]) =>
-    ok<LibraryBook>(updateBookCopy(copy.id, { state }, at(unit, copy.version))),
+    ok<LibraryBook>(updateBookCopy(copy.id, { state }, atVersion(unit, copy.version))),
   importBooks: (unit: string, rows: NewLibraryBook[]) =>
     ok<LibraryImport>(importBooks({ rows }, json(unit))),
 
   rules: (unit: string) => ok<LendingRules>(getLendingRules(json(unit))),
   saveRules: (unit: string, version: number, body: LendingRulesForm) =>
-    ok<LendingRules>(saveLendingRules(body, at(unit, version))),
+    ok<LendingRules>(saveLendingRules(body, atVersion(unit, version))),
 
   /** The classes and the staff, and the pupils of one class. */
   people: (unit: string, classId?: string) =>
@@ -84,7 +78,8 @@ export const libraryApi = {
   loans: (unit: string, filter: LoanFilter, cursor?: string) =>
     ok<LibraryLoanPage>(listLoans({ limit: 50, ...filter, ...after(cursor) }, json(unit))),
   lend: (unit: string, key: string, body: LibraryLoanForm) =>
-    ok<LibraryAccount>(lendBook(body, once(unit, key))),
+    ok<LibraryAccount>(lendBook(body, idempotent(unit, key))),
   takeBack: (unit: string, code: string) => ok<LibraryLoan>(returnBook({ code }, json(unit))),
-  renew: (unit: string, loan: Ref) => ok<LibraryLoan>(renewLoan(loan.id, at(unit, loan.version))),
+  renew: (unit: string, loan: Ref) =>
+    ok<LibraryLoan>(renewLoan(loan.id, atVersion(unit, loan.version))),
 };
