@@ -25,7 +25,7 @@ it("keeps the new unit in place and offers recovery on Beranda when navigation f
     },
   });
   const main = within(await screen.findByRole("main"));
-  await main.findByText(m.dashboard_balance_by_institution());
+  await main.findByText(m.foundation_pupils_by_school());
 
   fireEvent.keyDown(
     screen.getByRole("button", { name: m.shell_pick_unit_current({ unit: m.shell_all_units() }) }),
@@ -35,7 +35,7 @@ it("keeps the new unit in place and offers recovery on Beranda when navigation f
   await waitFor(() => expect(reads).toBe(1));
   expect(await main.findByRole("status", { name: "Memuat Beranda" })).toBeVisible();
   expect(main.queryByRole("heading", { name: m.home_title() })).not.toBeInTheDocument();
-  expect(main.queryByText(m.dashboard_balance_by_institution())).not.toBeInTheDocument();
+  expect(main.queryByText(m.foundation_pupils_by_school())).not.toBeInTheDocument();
 
   first.reject(new Error("Synthetic destination navigation failure"));
   expect(await main.findByRole("alert")).toHaveTextContent(m.error_title());
@@ -43,7 +43,7 @@ it("keeps the new unit in place and offers recovery on Beranda when navigation f
   expect(retry).toBeVisible();
   fireEvent.click(retry);
 
-  expect(await main.findByText(m.dashboard_waiting_decision())).toBeVisible();
+  expect(await main.findByText(m.nav_approvals())).toBeVisible();
   expect(reads).toBe(2);
   expect(router.state.location.pathname).toBe("/");
   expect(router.state.location.search).toMatchObject({ unit: sd.id });
@@ -55,7 +55,7 @@ it("preserves the settled welcome when the API compatibility shell supplies no w
   const main = within(await screen.findByRole("main"));
   expect(await main.findByRole("heading", { name: m.home_title() })).toBeVisible();
   expect(main.queryByRole("alert")).not.toBeInTheDocument();
-  expect(main.queryByText(m.dashboard_balance_by_institution())).not.toBeInTheDocument();
+  expect(main.queryByText(m.foundation_pupils_by_school())).not.toBeInTheDocument();
 });
 
 it("AC-021: retries the same unit when the first Beranda context fails", async () => {
@@ -77,14 +77,14 @@ it("AC-021: retries the same unit when the first Beranda context fails", async (
   });
   const main = within(await screen.findByRole("main"));
   await waitFor(() => expect(attempts).toEqual([sd.id]));
-  expect(main.queryByText(m.dashboard_waiting_decision())).not.toBeInTheDocument();
+  expect(main.queryByText(m.nav_approvals())).not.toBeInTheDocument();
 
   initial.reject(new Error("Synthetic initial context failure"));
   expect(await main.findByRole("alert")).toHaveTextContent(m.error_title());
   expect(router.state.location.href).toBe(`/?unit=${sd.id}`);
   fireEvent.click(main.getByRole("button", { name: m.list_retry() }));
 
-  expect(await main.findByText(m.dashboard_waiting_decision())).toBeVisible();
+  expect(await main.findByText(m.nav_approvals())).toBeVisible();
   expect(attempts).toEqual([sd.id, sd.id]);
   expect(router.state.location.href).toBe(`/?unit=${sd.id}`);
   expect(main.queryByRole("alert")).not.toBeInTheDocument();

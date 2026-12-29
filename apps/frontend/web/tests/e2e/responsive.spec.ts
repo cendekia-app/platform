@@ -16,8 +16,10 @@ for (const theme of ["light", "dark"]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         if (path === "/") {
-          // The stacked chart and its accessible data table load after the page heading.
-          await expect(page.getByRole("columnheader", { name: "TK Bina Bangsa" })).toBeAttached();
+          // The school comparison loads after the page heading.
+          await expect(
+            page.getByRole("main").getByRole("button", { name: /^TK Bina Bangsa/ }),
+          ).toBeAttached();
         }
         await page.evaluate(() => document.fonts.ready);
         const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -43,13 +45,13 @@ for (const theme of ["light", "dark"]) {
     await page.addInitScript((value) => localStorage.setItem("cendekia-theme", value), theme);
     await page.setViewportSize({ width: 412, height: 850 });
     await page.goto("/");
-    const dataHeader = page.getByRole("columnheader", { name: "TK Bina Bangsa" });
-    await expect(dataHeader).toBeAttached();
+    const schoolRow = page.getByRole("main").getByRole("button", { name: /^TK Bina Bangsa/ });
+    await expect(schoolRow).toBeAttached();
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "200%";
       return document.fonts.ready;
     });
-    await expect(dataHeader).toBeAttached();
+    await expect(schoolRow).toBeAttached();
     const main = page.getByRole("main");
     const [width, scroll] = await main.evaluate((el) => [el.clientWidth, el.scrollWidth]);
     expect(scroll).toBeLessThanOrEqual(width);

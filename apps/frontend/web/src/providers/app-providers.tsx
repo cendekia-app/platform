@@ -47,6 +47,10 @@ const KioskPage = lazy(async () => ({
   default: (await import("~/features/attendance")).KioskPage,
 }));
 
+const DemoEntry =
+  import.meta.env.VITE_API_MOCK === "true"
+    ? lazy(async () => ({ default: (await import("../../mocks/demo/entry")).DemoEntry }))
+    : null;
 const entries = new Set([
   "/sign-in",
   "/mfa",
@@ -59,6 +63,40 @@ const entries = new Set([
   "/deactivated",
   "/invitations",
 ]);
+/** What an address opens before or instead of the app, for someone without a session of their own. */
+function Front({ children }: { children: ReactNode }) {
+  const path = window.location.pathname;
+  const admission = familyAdmission(path);
+  const invited = invitedTo(path);
+  if (admission)
+    return (
+      <Suspense>
+        {admission.page === "apply" ? (
+          <ApplyPage address={admission.address} />
+        ) : admission.page === "schools" ? (
+          <SchoolsToApply address={admission.address} />
+        ) : (
+          <FollowPage />
+        )}
+      </Suspense>
+    );
+  if (invited) return <InvitationPage who={invited} token={invitation?.token} />;
+  if (path === signUpPath)
+    return (
+      <Suspense>
+        <SignUpPage />
+      </Suspense>
+    );
+  if (DemoEntry && path === "/demo")
+    return (
+      <Suspense>
+        <DemoEntry />
+      </Suspense>
+    );
+  if (entries.has(path)) return <Entry demo={DemoEntry ? "/demo" : undefined} />;
+  return children;
+}
+
 /**
  * Global providers. Clerk is only active when VITE_CLERK_PUBLISHABLE_KEY is set,
  * so local development works without a Clerk account. Features get the API adapters unless the composition root
@@ -97,26 +135,8 @@ export function Providers({
               >
                 {children}
               </Session>
-            ) : admission ? (
-              <Suspense>
-                {admission.page === "apply" ? (
-                  <ApplyPage address={admission.address} />
-                ) : admission.page === "schools" ? (
-                  <SchoolsToApply address={admission.address} />
-                ) : (
-                  <FollowPage />
-                )}
-              </Suspense>
-            ) : invited ? (
-              <InvitationPage who={invited} token={invitation?.token} />
-            ) : window.location.pathname === signUpPath ? (
-              <Suspense>
-                <SignUpPage />
-              </Suspense>
-            ) : entries.has(window.location.pathname) ? (
-              <Entry />
             ) : (
-              children
+              <Front>{children}</Front>
             )}
           </RepositoriesProvider>
         </MotionConfig>

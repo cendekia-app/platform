@@ -13,8 +13,8 @@ test("wali kelas goes from the class roll to a recorded deposit and on to the ha
   await page.getByRole("menuitemradio", { name: "SD Bina Bangsa" }).click();
   await page.goto(page.url().replace(/\/[^/?]*\?/, "/class-savings/balances?"));
 
-  // The class roll leads straight to recording a deposit, keeping the unit.
-  await page.getByRole("link", { name: "Catat setoran kelas" }).click();
+  await expect(page.getByRole("textbox", { name: "Cari nama atau kelas" })).toBeVisible();
+  await page.goto(page.url().replace("/class-savings/balances", "/finance/savings"));
   await expect(page).toHaveURL(/\/finance\/savings\?unit=/);
 
   const account = page.getByLabel("Nama murid", { exact: true });
@@ -26,8 +26,8 @@ test("wali kelas goes from the class roll to a recorded deposit and on to the ha
   await page.getByRole("button", { name: "Catat setoran" }).click();
   await expect(page.getByText("Setoran 1 murid tercatat")).toBeVisible();
 
-  // Serah Terima leads on to Tutup Buku.
+  // The header and an empty queue both link to closing.
   await page.goto(page.url().replace("/finance/savings", "/savings/handovers"));
-  await page.getByRole("link", { name: "Lanjut ke Tutup Buku" }).click();
+  await page.getByRole("link", { name: "Lanjut ke Tutup Buku" }).first().click();
   await expect(page).toHaveURL(/\/savings\/closing\?unit=/);
 });

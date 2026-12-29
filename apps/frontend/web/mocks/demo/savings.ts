@@ -45,6 +45,7 @@ export function recordCollectiveDeposit(
   idempotencyKey: string,
   newId: () => string,
   now: () => Date = () => new Date(),
+  channel: "collective" | "teller" = "collective",
 ): { data: DemoData; deposit: CollectiveDeposit } {
   // Match RecordDeposit's SQL: order does not matter and a missing note is the empty note.
   const note = request.note ?? "";
@@ -56,6 +57,7 @@ export function recordCollectiveDeposit(
   );
   if (earlier) {
     if (
+      earlier.channel !== channel ||
       earlier.note !== note ||
       earlier.count !== amounts.size ||
       request.lines.some(({ accountId, amount }) => earlier.amounts.get(accountId) !== amount)
@@ -69,12 +71,14 @@ export function recordCollectiveDeposit(
     }
     return {
       data,
-      // The lines come from the stored deposit, in the order first sent, whatever order the retry used.
-      deposit: confirmed(
-        { id: earlier.id, total: earlier.total, count: earlier.count },
-        [...earlier.amounts].map(([accountId, amount]) => ({ accountId, amount })),
-        now,
-      ),
+      deposit: {
+        id: earlier.id,
+        total: earlier.total,
+        count: earlier.count,
+        lines: earlier.lines,
+        postedOn: earlier.postedOn,
+        channel,
+      },
     };
   }
 
@@ -87,14 +91,19 @@ export function recordCollectiveDeposit(
     total: request.lines.reduce((sum, line) => sum + line.amount, 0),
     count: request.lines.length,
   };
-  const lines = request.lines.map((line) => ({ id: newId(), ...line, reverses: null }));
+  const result = { ...confirmed(deposit, request.lines, now), channel };
+  const lines = request.lines.map((line, index) => ({
+    id: result.lines![index]!.journalId,
+    ...line,
+    reverses: null,
+  }));
   return {
     data: {
       ...data,
       ledger: appendToLedger(data.ledger, lines),
-      deposits: [...data.deposits, { ...deposit, unitId, idempotencyKey, note, amounts }],
+      deposits: [...data.deposits, { ...result, unitId, idempotencyKey, note, amounts }],
     },
-    deposit: confirmed(deposit, request.lines, now),
+    deposit: result,
   };
 }
 

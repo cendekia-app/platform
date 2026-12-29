@@ -1,7 +1,14 @@
 import { http, passthrough } from "msw";
 import { setupWorker } from "msw/browser";
 
+import type { Repositories } from "~/api/repositories";
+
+import { cashHandlers } from "./demo/cash";
 import { demoAccountHandler } from "./demo/fees";
+import { portalHandlers } from "./demo/portal";
+import { savingsHandlers } from "./demo/savings-handlers";
+import { calendarPolicyHandlers } from "./demo/settings";
+import type { DemoStore } from "./demo/store";
 import { handlers } from "./handlers";
 
 /** The fake API in the browser for local work without the backend (VITE_API_MOCK=true). */
@@ -16,3 +23,10 @@ export const worker = setupWorker(
   demoAccountHandler,
   ...handlers,
 );
+
+export const scenarioHandlers = (store: DemoStore, settings: Repositories["settings"]) => [
+  ...cashHandlers(store, settings),
+  ...calendarPolicyHandlers(settings),
+  ...portalHandlers(store),
+  ...savingsHandlers(store),
+];

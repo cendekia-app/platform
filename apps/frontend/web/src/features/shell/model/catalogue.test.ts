@@ -65,13 +65,9 @@ describe("catalogue", () => {
   });
 
   it("offers Pribadi only on pages a guardian has a stake in", () => {
-    const family = new Set(["student-savings", "student-learning", "messaging"]);
     expect(
       breaking(
-        ({ section, feature }) =>
-          !feature.lenses.includes("pribadi") ||
-          section.id.startsWith("family-") ||
-          family.has(section.id),
+        ({ section, feature }) => !feature.lenses.includes("pribadi") || section.id === "messaging",
       ),
     ).toEqual([]);
   });

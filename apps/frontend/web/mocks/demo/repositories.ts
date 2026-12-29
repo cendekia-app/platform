@@ -1,13 +1,13 @@
 import { apiRepositories, type Repositories } from "~/api/repositories";
 import { reportApi } from "~/features/importer/hooks/report-api";
+import { toAccountRecord } from "~/features/savings-accounts";
+import { isPortalPath, portalHome } from "~/lib/portal-paths";
 
 import { createDemoAccess } from "./access";
-import { createDemoAccount } from "./account";
 import { demoBilling } from "./billing";
-import { classSavingsOf } from "./class-savings";
-import { foundationOverviewOf, schoolOverviewOf } from "./dashboards";
 import { demoPeriods } from "./periods";
 import { accountsOf, recordCollectiveDeposit } from "./savings";
+import { accounts } from "./savings-handlers";
 import { demoSavingsRequests } from "./savings-requests";
 import { scenario } from "./scenario";
 import { demoSettings } from "./settings";
@@ -15,6 +15,7 @@ import { createDemoShell, activeDemoPersona } from "./shell";
 import { createDemoStaffAccounts } from "./staff-accounts";
 import { createDemoStore, type DemoStore } from "./store";
 import { createDemoSupportAccess } from "./support-access";
+import { demoTeller } from "./teller";
 import { demoWithdrawals } from "./withdrawals";
 
 /**
@@ -39,7 +40,15 @@ export function createDemoRepositories(
     settings: demoSettings(now, newId, () => "demo-" + activeDemoPersona()),
     supportAccess: createDemoSupportAccess(now, newId),
     ...demoSavingsRequests(now),
-    // The demo desk keeps its own state (useDesk); its live deposit port is never reached in mock mode.
+    classBalances: {
+      ...apiRepositories.classBalances!,
+      async listLive(unitId, classGroupId) {
+        const data = store.read();
+        const names = new Map(data.classGroups.map((g) => [g.id, g.name]));
+        return accounts(data, unitId, classGroupId).map((a) => toAccountRecord(a, names));
+      },
+    },
+    depositHistory: apiRepositories.depositHistory,
     ledger: { latest: async () => ({ status: "never_run" }) },
     periods: demoPeriods(
       (id) =>
@@ -61,20 +70,12 @@ export function createDemoRepositories(
     ),
     search: apiRepositories.search,
     gate: apiRepositories.gate,
-    tellerDeposits: apiRepositories.tellerDeposits,
+    tellerDeposits: demoTeller(store, apiRepositories.tellerDeposits, newId, now),
+    staffAccounts: true,
     identity: { ...apiRepositories.identity, ...createDemoStaffAccounts(now, newId) },
     staff: apiRepositories.staff!,
     shell: createDemoShell(store),
     billing: demoBilling(),
-    account: createDemoAccount(now),
-    classSavings: {
-      snapshot: (unitId, className) => classSavingsOf(store.read(), unitId, className),
-    },
-    dashboards: {
-      getSchoolOverview: async (unitId, period) =>
-        schoolOverviewOf(store.read(), unit(unitId), now(), period),
-      getFoundationOverview: async () => foundationOverviewOf(store.read(), now()),
-    },
     savings: {
       listAccounts: async (unitId) => accountsOf(store.read(), unit(unitId)),
       async recordCollectiveDeposit(form, idempotencyKey, unitId) {
@@ -98,8 +99,11 @@ export function createDemoRepositories(
  * Starts the demo for the app on the scenario's first tenant: its adapters, with onChange called after every change
  * so the app refetches.
  */
-export function startDemo(onChange: () => void): Repositories {
+export function startDemo(onChange: () => void) {
+  const persona = activeDemoPersona();
+  if ((persona === "guardian" || persona === "student") && !isPortalPath(window.location.pathname))
+    window.location.replace(portalHome + "?persona=" + persona);
   const store = createDemoStore(scenario.tenants[0]!);
   store.subscribe(onChange);
-  return createDemoRepositories(store);
+  return { store, repositories: createDemoRepositories(store) };
 }

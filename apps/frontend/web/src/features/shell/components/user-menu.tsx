@@ -7,7 +7,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import { hasChildren } from "~/api/my-children";
-import { env } from "~/lib/env";
+import { clerkKey } from "~/lib/env";
 import { portalHome } from "~/lib/portal-paths";
 import { forgetWorkspace } from "~/lib/workspace-choice";
 
@@ -198,7 +198,7 @@ function ThemeItem({ dark, toggle }: { dark: boolean; toggle: () => void }) {
 }
 
 function ExitItem({ accountId }: { accountId: string | undefined }) {
-  if (!env.VITE_CLERK_PUBLISHABLE_KEY || env.VITE_API_MOCK) return null;
+  if (!clerkKey) return null;
   return (
     <MenuItem
       onSelect={() => {

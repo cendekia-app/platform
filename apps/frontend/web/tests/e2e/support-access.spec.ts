@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("a principal grants Cendekia support access, then revokes it after a confirm", async ({
   page,
 }) => {
-  await page.goto("/access/support");
+  await page.goto("/access/support?persona=principal&lens=kelola");
   await expect(
     page.getByRole("heading", { name: "Akses dukungan Cendekia", level: 1 }),
   ).toBeVisible();

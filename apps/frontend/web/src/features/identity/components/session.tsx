@@ -13,7 +13,7 @@ import type { Repositories } from "~/api/repositories";
 import { AppVersion } from "~/components/app-version";
 import { invitation } from "~/entry-invitation";
 import { clearDrafts } from "~/lib/deposit-draft";
-import { env } from "~/lib/env";
+import { clerkKey } from "~/lib/env";
 import { clearExamDrafts } from "~/lib/exam-drafts";
 import { invitedTo, isPortalPath, portalHome } from "~/lib/portal-paths";
 import { signUpPath } from "~/lib/sign-up-path";
@@ -57,28 +57,9 @@ function Exit() {
   );
 }
 
-export function Entry() {
+/** `demo` is where the demo picks an account; without it the page leads to the sign-in. */
+export function Entry({ demo }: { demo?: string }) {
   const path = window.location.pathname;
-  if (path === "/demo" && env.VITE_API_MOCK)
-    return (
-      <Frame title={m.entry_demo()}>
-        {(
-          [
-            ["superadmin", m.role_superadmin()],
-            ["guardian", m.role_guardian()],
-            ["student", m.entry_student()],
-          ] as const
-        ).map(([role, label]) => (
-          <a
-            key={role}
-            className="rounded-lg border border-border p-3 hover:bg-muted"
-            href={"/?persona=" + role}
-          >
-            {label}
-          </a>
-        ))}
-      </Frame>
-    );
   return (
     <Frame
       title={
@@ -92,8 +73,8 @@ export function Entry() {
       }
     >
       <p>{m.entry_operator()}</p>
-      <a className="text-primary underline" href={env.VITE_API_MOCK ? "/demo" : "/sign-in"}>
-        {env.VITE_API_MOCK ? m.entry_demo() : m.entry_signin()}
+      <a className="text-primary underline" href={demo ?? "/sign-in"}>
+        {demo ? m.entry_demo() : m.entry_signin()}
       </a>
     </Frame>
   );
@@ -473,14 +454,22 @@ export function Session({
   );
 }
 
-export function AccountDetails({ security = false }: { security?: boolean }) {
+export function AccountDetails({ security = false, name }: { security?: boolean; name: string }) {
+  return (
+    <Frame title={security ? m.nav_security() : m.shell_account()}>
+      {clerkKey ? <ManagedAccount /> : <p className="break-words">{name}</p>}
+    </Frame>
+  );
+}
+
+function ManagedAccount() {
   const { user } = useUser();
   const clerk = useClerk();
   return (
-    <Frame title={security ? m.nav_security() : m.shell_account()}>
+    <>
       <p className="break-words">{user?.fullName ?? user?.primaryEmailAddress?.emailAddress}</p>
       <Button onClick={() => clerk.openUserProfile()}>{m.shell_account_settings()}</Button>
       <Exit />
-    </Frame>
+    </>
   );
 }

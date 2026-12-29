@@ -14,7 +14,9 @@ function school() {
 }
 
 async function openSearch() {
-  fireEvent.click(await screen.findByRole("button", { name: m.shell_search() }));
+  const trigger = await screen.findByLabelText(m.shell_search(), { selector: "button" });
+  expect(trigger).toHaveAccessibleName(m.shell_search());
+  fireEvent.click(trigger);
   const palette = within(
     await screen.findByRole("dialog", { name: m.shell_search_label() }, { timeout: 3000 }),
   );
@@ -25,24 +27,37 @@ async function openSearch() {
 describe("command search", () => {
   // The search loads on first open. Compiling it can outlast a query on a busy machine; command-palette.test.tsx
   // covers slow and failed loads.
-  beforeAll(() => import("~/features/shell/components/command-search"));
+  beforeAll(async () => {
+    await Promise.all([
+      import("~/features/shell/components/command-search"),
+      import("~/app/routes/index"),
+      import("~/app/routes/tasks"),
+    ]);
+  });
 
   it("opens tasks from home without a router destination mismatch", async () => {
     const warn = vi.spyOn(console, "warn");
     try {
       const { unit, repos } = school();
       const { router } = renderApp(`/?unit=${unit}`, repos);
-      expect(await screen.findByRole("link", { name: new RegExp(m.nav_tasks()) })).toHaveAttribute(
-        "href",
-        `/tasks?unit=${unit}`,
-      );
-      const { palette, input } = await openSearch();
+      const href = `/tasks?unit=${unit}`;
+      await waitFor(() => {
+        const link = document.querySelector(`a[href="${href}"]`);
+        expect(link).toBeVisible();
+        expect(link).toHaveRole("link");
+        expect(link).toHaveAccessibleName(new RegExp(m.nav_tasks()));
+        expect(link).toHaveAttribute("href", href);
+      });
+      const { input } = await openSearch();
       fireEvent.change(input, { target: { value: m.nav_tasks() } });
-      const task = (
-        await palette.findAllByRole("option", { name: new RegExp(m.nav_tasks()) })
-      ).find((item) => item.dataset.value === "/tasks");
-      expect(task).toBeDefined();
-      fireEvent.click(task!);
+      const task = await waitFor(() => {
+        const option = input.closest('[role="dialog"]')?.querySelector('[data-value="/tasks"]');
+        expect(option).toBeVisible();
+        expect(option).toHaveRole("option");
+        expect(option).toHaveAccessibleName(new RegExp(m.nav_tasks()));
+        return option!;
+      });
+      fireEvent.click(task);
       await waitFor(() => expect(router.state.location.pathname).toBe("/tasks"));
       expect(router.state.location.search).toEqual({ unit });
       expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("matched route"));
@@ -51,45 +66,31 @@ describe("command search", () => {
     }
   });
 
-  it("distinguishes passbooks for a guardian and opens the child route in the same unit", async () => {
+  it("distinguishes the pupil directory from attendance and keeps the unit", async () => {
     const { unit, repos } = school();
-    const { shell } = repos;
-    const { router } = renderApp(`/?unit=${unit}`, {
-      ...repos,
-      shell: {
-        ...shell,
-        getContext: async (active) => ({
-          ...(await shell.getContext(active)),
-          access: {
-            roles: ["guardian"],
-            readOnly: false,
-            permissions: [{ key: "finance.passbook.read", relation: "own" }],
-          },
-        }),
-      },
-    });
+    const { router } = renderApp(`/?unit=${unit}`, repos);
     const { palette, input } = await openSearch();
-    const child = `${m.nav_passbook()} ${m.nav_child_savings()}`;
-    const own = `${m.nav_passbook()} ${m.nav_my_savings()}`;
+    const child = `${m.nav_students()} ${m.nav_people()}`;
+    const own = `${m.nav_students()} ${m.nav_attendance()}`;
 
-    fireEvent.change(input, { target: { value: m.nav_passbook() } });
+    fireEvent.change(input, { target: { value: m.nav_students() } });
     const childOption = await palette.findByRole("option", { name: child });
     const ownOption = palette.getByRole("option", { name: own });
-    expect(within(childOption).getByText(m.nav_child_savings())).toBeVisible();
-    expect(within(ownOption).getByText(m.nav_my_savings())).toBeVisible();
-    expect(palette.queryByRole("option", { name: m.nav_passbook() })).toBeNull();
+    expect(within(childOption).getByText(m.nav_people())).toBeVisible();
+    expect(within(ownOption).getByText(m.nav_attendance())).toBeVisible();
+    expect(palette.queryByRole("option", { name: m.nav_students() })).toBeNull();
 
-    fireEvent.change(input, { target: { value: "buku anak" } });
+    fireEvent.change(input, { target: { value: "murid orang" } });
     await waitFor(() => expect(palette.getAllByRole("option")).toHaveLength(1));
     const selected = palette.getByRole("option", { name: child });
     fireEvent.keyDown(input, { key: "ArrowDown" });
     expect(selected).toHaveAttribute("aria-selected", "true");
     fireEvent.keyDown(input, { key: "Enter" });
 
-    await waitFor(() => expect(router.state.location.pathname).toBe("/family-savings/passbook"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/people-data/students"));
     expect(router.state.location.search).toEqual({ unit });
     expect(screen.queryByRole("dialog", { name: m.shell_search_label() })).toBeNull();
-    expect(await screen.findByText(m.family_live())).toBeVisible();
+    expect(await screen.findByRole("heading", { name: m.nav_students() })).toBeVisible();
   });
 
   it("announces no matching pages and clears the status without losing search focus", async () => {
