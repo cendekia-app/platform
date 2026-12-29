@@ -63,7 +63,6 @@ describe("navigationFor", () => {
     const entitlements = withFinance({ parts: ["fees"] });
     const listed = routes(navigationFor(context({ entitlements })));
     expect(listed).toContain("/billing/invoices");
-    expect(listed).toContain("/bookkeeping/ledger");
     expect(listed).not.toContain("/savings/accounts");
   });
 
@@ -126,10 +125,20 @@ describe("navigationFor", () => {
   });
 
   it("orders groups the way people work and gathers pages placed in another system", () => {
-    const savings = navigationFor(context()).find((s) => s.key === "savings");
+    const flags = sections.flatMap((s) =>
+      s.features.flatMap((f) => (f.flag ? [{ key: f.flag, enabled: true }] : [])),
+    );
+    const nav = navigationFor(context({ flags }));
+    const savings = nav.find((s) => s.key === "savings");
     expect(savings?.groups.map((g) => g.id)).toEqual(["transactions", "cash", "data", "reports"]);
-    const students = navigationFor(context()).find((s) => s.key === "students");
+    const students = nav.find((s) => s.key === "students");
     expect(students?.groups.map((g) => g.id)).toEqual([
+      "preschool",
+      "tahfizh",
+      "boarding",
+      "inclusive",
+      "course",
+      "vocational",
       "student-affairs",
       "counseling",
       "graduation",
@@ -174,7 +183,7 @@ describe("navigationFor", () => {
     ]);
   });
 
-  it("lists the subscription read pages in Pantau for a person who only reads them", () => {
+  it("lists the subscription's invoices in Pantau for a person who only reads them", () => {
     const viewer: Access = {
       roles: ["foundation_board"],
       readOnly: true,
@@ -186,9 +195,7 @@ describe("navigationFor", () => {
     };
     const account = navigationFor(context({ access: viewer, entitlements: [] }));
     expect(catalogueGroups(account).flatMap((g) => g.items)).toEqual([
-      expect.objectContaining({ route: "/subscription/overview", lenses: ["pantau"] }),
       expect.objectContaining({ route: "/subscription/invoices", lenses: ["pantau"] }),
-      expect.objectContaining({ route: "/subscription/usage", lenses: ["pantau"] }),
     ]);
   });
 });
@@ -209,7 +216,6 @@ describe("the person's own account", () => {
     expect(settings?.groups[0]?.items.map((i) => i.route)).toEqual([
       "/my-account/profile",
       "/my-account/security",
-      "/my-account/notifications",
       "/my-account/appearance",
     ]);
   });

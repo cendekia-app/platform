@@ -41,8 +41,7 @@ import { useWorkspaceSwitch } from "./use-workspace-switch";
 export const shellQueryKey = ["shell"] as const;
 
 /**
- * The rail, Beranda and the panels for the loaded context. Every page the person may open is listed, built or not,
- * as in the prototype; one not built yet opens a page that says so. The foundation overview (no unit) is the
+ * The rail, Beranda and the panels for the loaded context. Every page the person may open is listed. The foundation overview (no unit) is the
  * foundation tier, where Yayasan sits in the rail.
  */
 function useNavigation(context: NavigationContext | undefined, unit: string | null) {
@@ -53,7 +52,7 @@ function useNavigation(context: NavigationContext | undefined, unit: string | nu
     const listed = navigationFor(context);
     return {
       navigation: listed,
-      home: homeGroups(access.roles, entitlements, foundationTier),
+      home: homeGroups(access.roles),
       locked: isFamilyOnly(access.roles) ? [] : lockedSystems(entitlements, listed, foundationTier),
     };
   }, [context, unit]);

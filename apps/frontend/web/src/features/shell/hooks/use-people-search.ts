@@ -2,6 +2,7 @@ import { m } from "@cendekia/i18n/messages";
 import { useQueries } from "@tanstack/react-query";
 
 import { usePrivateList } from "~/components/directory/use-private-list";
+import type { PagePath } from "~/lib/page-path";
 import { useRepositories } from "~/providers/repositories";
 
 import type { PersonKind } from "../model/people-finder";
@@ -12,7 +13,7 @@ const peoplePages = {
   student: { heading: m.nav_students, route: "/people-data/students" },
   guardian: { heading: m.nav_guardians, route: "/people-data/guardians" },
   staff: { heading: m.nav_staff, route: "/people-data/staff" },
-} satisfies Record<PersonKind, { heading: () => string; route: string }>;
+} satisfies Record<PersonKind, { heading: () => string; route: PagePath }>;
 
 /** The people of the open unit this person may look up, on the pages their menu lists. The name typed stays private. */
 export function usePeopleSearch() {

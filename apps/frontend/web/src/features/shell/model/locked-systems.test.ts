@@ -26,8 +26,7 @@ describe("lockedSystems", () => {
 
   it("keeps every other system with modules of its own in the rail, in catalogue order", () => {
     const locked = lockedSystems([], [{ key: "savings" }], true);
-    // Kesehatan holds only pages placed there from Persuratan, so it sells nothing of its own.
-    const left = new Set(["savings", "account", "health"]);
+    const left = new Set(["savings", "account"]);
     expect(locked.map((l) => l.key)).toEqual(systems.map((s) => s.key).filter((k) => !left.has(k)));
   });
 

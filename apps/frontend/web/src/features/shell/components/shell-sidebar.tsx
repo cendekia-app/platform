@@ -3,7 +3,7 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { useNavigate } from "@tanstack/react-router";
 
 import { AppVersion } from "~/components/app-version";
-import { usePageDestination } from "~/hooks";
+import { pageDestination } from "~/lib/page-path";
 
 import { useCurrentRoute } from "../hooks/use-current-route";
 import { useShell } from "../hooks/use-shell";
@@ -36,7 +36,6 @@ export function ShellSidebar({
   const { navigation, home, locked } = useShell();
   const route = useCurrentRoute();
   const navigate = useNavigate();
-  const destination = usePageDestination();
   const systems = navigation ?? [];
   const system = systemOf(systems, route);
   const selected: RailKey = system?.key ?? "home";
@@ -48,7 +47,7 @@ export function ShellSidebar({
     const first = sections?.[0]?.items[0];
     if (!first) return;
     onNavigate?.();
-    void navigate(destination(first.route));
+    void navigate(pageDestination(first.route));
   };
 
   return (

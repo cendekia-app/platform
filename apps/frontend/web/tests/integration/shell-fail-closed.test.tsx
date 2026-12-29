@@ -126,11 +126,13 @@ describe("shell fail-closed access bootstrap (#863)", () => {
             permissions: [
               { key: "finance.deposit.create", relation: "all" },
               { key: "finance.account.read", relation: "all" },
-              { key: "administration.requests.read", relation: "all" },
+              { key: "administration.letter.read", relation: "all" },
             ],
           }),
         ),
-        http.get("*/api/v1/entitlement/flags", () => HttpResponse.json({ items: [] })),
+        http.get("*/api/v1/entitlement/flags", () =>
+          HttpResponse.json({ items: [{ key: "administration.office", enabled: true }] }),
+        ),
         http.get("*/api/v1/entitlement/entitlements", async () => {
           await answer.promise;
           return HttpResponse.json({

@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { NotFoundScreen } from "~/components/states/not-found-screen";
 import { AccountDetails } from "~/features/identity";
 import { ProfilePage } from "~/features/my-account";
-import { UpcomingPage, useAccountIdentity } from "~/features/shell";
+import { useAccountIdentity } from "~/features/shell";
 import { env } from "~/lib/env";
 import { useRepositories } from "~/providers/repositories";
 
@@ -16,6 +17,6 @@ function ProfilePageRoute() {
   ) : env.VITE_CLERK_PUBLISHABLE_KEY && !env.VITE_API_MOCK ? (
     <AccountDetails />
   ) : (
-    <UpcomingPage />
+    <NotFoundScreen />
   );
 }

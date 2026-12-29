@@ -1,7 +1,6 @@
 import { m } from "@cendekia/i18n/messages";
 import { fireEvent, screen, within, waitFor } from "@testing-library/react";
-import { toast } from "sonner";
-import { it, expect, vi } from "vitest";
+import { it, expect } from "vitest";
 
 import { createDemoRepositories } from "../../mocks/demo/repositories";
 import { scenario } from "../../mocks/demo/scenario";
@@ -48,17 +47,4 @@ it("requires matching PINs, clears the dialog and limits sign-out to the other d
   fireEvent.click(screen.getByRole("button", { name: m.account_end() }));
   expect(screen.getByText(m.account_current())).toBeVisible();
   expect(screen.queryByText(m.account_mobile())).toBeNull();
-});
-
-it("counts enabled categories and tests the selected notification channel", async () => {
-  const account = openAccount("notifications");
-  fireEvent.click((await screen.findAllByRole("switch"))[0]!);
-  expect(screen.getByText(m.account_active({ count: 2, total: 3 }))).toBeVisible();
-  fireEvent.keyDown(screen.getByRole("combobox", { name: m.account_channel() }), { key: "Enter" });
-  fireEvent.click(await screen.findByRole("option", { name: m.account_app() }));
-  expect(account.read().channel).toBe("app");
-  const success = vi.spyOn(toast, "success");
-  fireEvent.click(screen.getByRole("button", { name: m.account_send() }));
-  expect(success).toHaveBeenCalledWith(m.account_sent());
-  success.mockRestore();
 });

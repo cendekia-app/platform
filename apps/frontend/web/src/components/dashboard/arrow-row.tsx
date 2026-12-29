@@ -2,6 +2,8 @@ import { OrgAvatar } from "@cendekia/ui/components/avatar";
 import { Badge, type BadgeTone } from "@cendekia/ui/components/badge";
 import { ArrowRightIcon } from "@heroicons/react/20/solid";
 
+import type { PagePath } from "~/lib/page-path";
+
 import { RouteLink } from "./route-link";
 
 type ArrowRowProps = {
@@ -12,7 +14,7 @@ type ArrowRowProps = {
   status?: { label: string; tone: BadgeTone };
   valueLabel?: string;
   value?: string;
-  route: string;
+  route: PagePath;
 };
 
 function Lead({ lead }: Pick<ArrowRowProps, "lead">) {

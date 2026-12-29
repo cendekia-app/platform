@@ -54,7 +54,6 @@ const activityLabels = {
   pin_changed: m.account_pin_changed,
   verification: m.account_verification,
   ended: m.account_ended,
-  preferences: m.account_preferences,
 };
 function ActivityHistory({ history }: { history: Snapshot["history"] }) {
   const latest = history.some((item) => item.action === "saved")

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isListedPath, pageLabel, routeOfPath } from "./page-label";
+import { pageLabel, routeOfPath } from "./page-label";
 
 describe("pageLabel", () => {
   it.each([
@@ -20,12 +20,5 @@ describe("routeOfPath", () => {
     ["", "/"],
   ])("spells %s as %s", (pathname, route) => {
     expect(routeOfPath(pathname)).toBe(route);
-  });
-});
-
-describe("isListedPath", () => {
-  it("opens the person's own account pages whatever the spelling", () => {
-    expect(isListedPath("/My-Account/Security/")).toBe(true);
-    expect(isListedPath("/my-account/billing")).toBe(false);
   });
 });
