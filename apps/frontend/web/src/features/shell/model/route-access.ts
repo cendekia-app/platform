@@ -33,7 +33,14 @@ export function routeAccess(route: string, context: NavigationContext): RouteAcc
   return released ? "forbidden" : "not-found";
 }
 
-/** True when the shell decides whether `route` opens: a catalogue page or a Beranda topic dashboard. */
+/** Pusat Bantuan and the questions under it, which no menu section lists. */
+export const isHelpRoute = (route: string) => route === "/help" || route.startsWith("/help/");
+
+/**
+ * True when `route` waits for what the unit and the person may use: a catalogue page, a Beranda topic dashboard, or a
+ * help page, which decides by itself what to show and would flash a 404 without it.
+ */
 export const isGatedRoute = (route: string) =>
   sections.some((s) => s.features.some((f) => f.route === route)) ||
-  topicModules(route) !== undefined;
+  topicModules(route) !== undefined ||
+  isHelpRoute(route);

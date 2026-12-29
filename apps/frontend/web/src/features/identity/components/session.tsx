@@ -17,6 +17,7 @@ import { env } from "~/lib/env";
 import { clearExamDrafts } from "~/lib/exam-drafts";
 import { invitedTo, isPortalPath, portalHome } from "~/lib/portal-paths";
 import { signUpPath } from "~/lib/sign-up-path";
+import { clearTextDrafts } from "~/lib/text-draft";
 import { forgetWorkspace } from "~/lib/workspace-choice";
 import { useRepositories } from "~/providers/repositories";
 
@@ -36,6 +37,7 @@ function clearAccount(client: ReturnType<typeof useQueryClient>) {
   forgetWorkspace(workspace?.accountId ?? me?.account?.id);
   clearDrafts();
   clearExamDrafts();
+  clearTextDrafts();
 }
 
 function Exit() {

@@ -1,7 +1,7 @@
 // The app frame: rail, sidebar, header with the workspace scope and the lens, and the unit passed to every API call.
 export { AppShell } from "./components/app-shell";
 export { UpcomingPage } from "./components/upcoming-page";
-export { isListedPath } from "./model/page-label";
+export { isListedPath, pageLabel } from "./model/page-label";
 export { shellApi, authenticatedShell } from "./hooks/shell-api";
 export { peopleFinderApi } from "./hooks/people-finder-api";
 export { useAccountIdentity } from "./hooks/use-account-identity";

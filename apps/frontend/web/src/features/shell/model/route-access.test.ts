@@ -80,6 +80,8 @@ describe("isGatedRoute", () => {
   it("gates catalogue pages and topic dashboards, not the dashboard or shared pages", () => {
     expect(isGatedRoute("/finance/savings")).toBe(true);
     expect(isGatedRoute("/dashboards/savings")).toBe(true);
+    expect(isGatedRoute("/help/questions/$questionId")).toBe(true);
+    expect(isGatedRoute("/helper")).toBe(false);
     expect(isGatedRoute("/")).toBe(false);
     expect(isGatedRoute("/tasks")).toBe(false);
   });
