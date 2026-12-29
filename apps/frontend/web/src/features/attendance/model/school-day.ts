@@ -1,5 +1,4 @@
 import type { Class } from "@cendekia/api-client/attendance";
-import { formatMonthYear } from "@cendekia/i18n";
 
 export { longDay, plainDay, shortDay } from "~/lib/day-text";
 
@@ -11,8 +10,6 @@ export function recentMonths(today: string, count = 6): string[] {
     return at.toISOString().slice(0, 7);
   });
 }
-export const monthName = (month: string) =>
-  formatMonthYear(new Date(`${month}-01T00:00:00Z`), { timeZone: "UTC" });
 
 /** The whole share, rounded down so an incomplete class never reads 100%. */
 export const share = (part: number, whole: number) =>

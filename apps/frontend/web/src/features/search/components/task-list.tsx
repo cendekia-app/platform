@@ -1,5 +1,5 @@
 import type { FollowUpTask } from "@cendekia/api-client/search";
-import { formatDate } from "@cendekia/i18n";
+import { formatShortDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -13,8 +13,7 @@ import { useMemo, useState } from "react";
 import { matchingTasks } from "../model/records";
 
 const tasksIcon = <ListChecksIcon />;
-const day = (value: string) => formatDate(new Date(value), { month: "short" });
-export const since = (task: FollowUpTask) => m.search_since({ day: day(task.week) });
+export const since = (task: FollowUpTask) => m.search_since({ day: formatShortDate(task.week) });
 export const reason = ({ kind, observed, days }: FollowUpTask) =>
   (kind === "alpa" ? m.search_alpa_reason : m.search_late_reason)({ observed, days });
 
@@ -147,7 +146,7 @@ function TaskRow({
         <p className="text-muted-foreground tabular-nums">{since(task)}</p>
         {!open && (
           <p className="text-xs text-muted-foreground tabular-nums">
-            {m.search_assigned({ day: day(task.day) })}
+            {m.search_assigned({ day: formatShortDate(task.day) })}
           </p>
         )}
       </div>

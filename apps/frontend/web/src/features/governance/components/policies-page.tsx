@@ -1,4 +1,5 @@
 import type { FoundationPolicy } from "@cendekia/api-client/consolidation";
+import { formatShortDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -13,7 +14,6 @@ import { ListState } from "~/components/directory/directory-card";
 
 import { governanceQueries } from "../hooks/governance-api";
 import { useSteps } from "../hooks/use-steps";
-import { dayText } from "../model/day";
 import { policyMark, toConfirm } from "../model/policy";
 import type { Reader, Viewer } from "../model/reader";
 import { type PolicyCan, PolicyDialogs, type PolicyStep } from "./policy-dialogs";
@@ -101,7 +101,7 @@ function Unread({
             <div className="min-w-48 flex-1">
               <p className="font-medium wrap-anywhere">{one.title}</p>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                {m.gov_starts({ day: dayText(one.startsOn) })}
+                {m.gov_starts({ day: formatShortDate(one.startsOn) })}
               </p>
             </div>
             <Button variant="primary" className="max-sm:w-full" onClick={() => onOpen(one)}>
@@ -141,7 +141,7 @@ function PolicyList({
               {one.title}
             </span>,
             one.number || "–",
-            dayText(one.startsOn),
+            formatShortDate(one.startsOn),
             <Badge key="state" tone={mark.tone}>
               {mark.text}
             </Badge>,

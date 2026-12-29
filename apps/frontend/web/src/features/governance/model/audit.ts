@@ -1,8 +1,8 @@
 import type { AuditFinding, FoundationAudit } from "@cendekia/api-client/consolidation";
+import { formatShortDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
-import { dayText } from "./day";
 import type { Viewer } from "./reader";
 
 type Mark = { text: string; tone: BadgeTone };
@@ -44,7 +44,8 @@ export function findingMark(
         : { text: m.gov_finding_with_office(), tone: "info" };
     case "sent":
     default:
-      if (late) return { text: m.gov_finding_late({ day: dayText(dueOn) }), tone: "danger" };
+      if (late)
+        return { text: m.gov_finding_late({ day: formatShortDate(dueOn) }), tone: "danger" };
       return viewer === "school"
         ? { text: m.gov_finding_answer(), tone: "warning" }
         : { text: m.gov_finding_with_school(), tone: "info" };

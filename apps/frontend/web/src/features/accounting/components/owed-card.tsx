@@ -1,11 +1,11 @@
 import type { Contribution } from "@cendekia/api-client/accounting";
-import { formatRupiah } from "@cendekia/i18n";
+import { formatCalendarMonth, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { HandCoinsIcon } from "@phosphor-icons/react";
 
-import { monthName, monthOf } from "../model/months";
+import { monthOf } from "../model/months";
 import { askedText, left, owed, type Owed } from "../model/transfers";
 
 /** What the school owes the foundation, the oldest month first, each one tap away from being sent. */
@@ -32,7 +32,7 @@ export function OwedCard({
           {rows.map((row) => {
             const { contribution, month } = row;
             const { name } = contribution;
-            const when = monthName(monthOf(month.month));
+            const when = formatCalendarMonth(monthOf(month.month));
             return (
               <li
                 key={`${contribution.id}-${month.month}`}

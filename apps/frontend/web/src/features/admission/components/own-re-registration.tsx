@@ -1,4 +1,5 @@
 import type { OwnApplication, OwnLaterPart, OwnStatement } from "@cendekia/api-client/admission";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +10,6 @@ import { FormDialog } from "~/components/forms/form-sheet";
 
 import { ownApplicationApi } from "../hooks/own-application-api";
 import { missingNames } from "../model/form-plan";
-import { day } from "../model/intake";
 import { PhotoList } from "./photo-list";
 import { StatementList, StatementText, StatementWindow } from "./statement-list";
 
@@ -55,7 +55,7 @@ export function OwnReRegistration({
                 title: statement.title,
                 agreed:
                   statement.agreedAt &&
-                  m.apply_statement_agreed_on({ date: day(statement.agreedAt) }),
+                  m.apply_statement_agreed_on({ date: formatDate(statement.agreedAt) }),
                 read: () => read(statement),
               }))}
             />

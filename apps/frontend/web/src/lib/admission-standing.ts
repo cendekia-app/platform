@@ -3,8 +3,6 @@ import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
-const day = (iso: string) => formatDate(new Date(iso));
-
 type Standing = { title: string; text?: string | undefined; tone: BadgeTone };
 type Own = Pick<OwnApplication, "state" | "reason" | "offerUntil" | "reservePlace" | "later">;
 
@@ -20,7 +18,7 @@ const standings: Record<OwnApplication["state"], (own: Own) => Standing> = {
   }),
   offered: ({ offerUntil }) => ({
     title: m.apply_offered(),
-    text: offerUntil && m.apply_offered_about({ date: day(offerUntil) }),
+    text: offerUntil && m.apply_offered_about({ date: formatDate(offerUntil) }),
     tone: "warning",
   }),
   reserve: ({ reservePlace }) => ({

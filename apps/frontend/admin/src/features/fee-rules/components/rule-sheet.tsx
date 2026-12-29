@@ -3,6 +3,7 @@ import {
   decideFeeAuthorityBodyNoteMax,
   decideFeeAuthorityBodyNoteMin,
 } from "@cendekia/contracts/org";
+import { formatCalendarDay } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -16,7 +17,7 @@ import { DetailSheet, Section } from "~/components/detail-sheet";
 import { FormDialog, text } from "~/components/form-dialog";
 import { matchOptions } from "~/lib/console-api";
 
-import { dayText, feeKinds, sortRules, standing } from "../model";
+import { feeKinds, sortRules, standing } from "../model";
 import { RuleForm } from "./rule-form";
 
 type Decision = "approve" | "reject" | "revoke";
@@ -141,8 +142,8 @@ function PastRule({ rule, today }: { rule: FeeAuthority; today: string }) {
         <span className="truncate font-medium">{rule.decreeNumber}</span>
         <span className="text-xs text-muted-foreground">
           {m.console_fee_rule_range({
-            from: dayText(rule.validFrom),
-            through: dayText(rule.validThrough),
+            from: formatCalendarDay(rule.validFrom),
+            through: formatCalendarDay(rule.validThrough),
           })}
         </span>
       </span>
@@ -171,13 +172,13 @@ function Rule({ rule }: { rule: FeeAuthority }) {
         {
           label: m.console_fee_rule_valid(),
           value: m.console_fee_rule_range({
-            from: dayText(rule.validFrom),
-            through: dayText(rule.validThrough),
+            from: formatCalendarDay(rule.validFrom),
+            through: formatCalendarDay(rule.validThrough),
           }),
         },
         {
           label: m.console_fee_rule_decree(),
-          value: `${rule.decreeNumber}, ${dayText(rule.decreedOn)}`,
+          value: `${rule.decreeNumber}, ${formatCalendarDay(rule.decreedOn)}`,
         },
         { label: m.console_fee_rule_issuer(), value: rule.issuer },
         { label: m.console_fee_rule_office(), value: rule.jurisdiction },

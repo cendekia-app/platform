@@ -6,8 +6,6 @@ import { Tag } from "@cendekia/ui/components/tag";
 
 import { OutcomeBadge } from "./outcome-badge";
 
-const day = ({ happenedOn }: ConductReport) => formatDate(new Date(happenedOn));
-
 /** Reports with the pupil in front, for the desk. */
 export function ReportList({
   items,
@@ -38,7 +36,7 @@ export function ReportList({
           </span>,
           report.className,
           report.rule.title,
-          day(report),
+          formatDate(report.happenedOn),
           <OutcomeBadge key="status" outcome={report.outcome} />,
         ],
       }))}
@@ -60,7 +58,7 @@ export function PupilReports({ items }: { items: readonly ConductReport[] }) {
         key: report.id,
         cells: [
           report.rule.title,
-          day(report),
+          formatDate(report.happenedOn),
           <OutcomeBadge key="status" outcome={report.outcome} />,
           report.outcome === "confirmed" ? formatNumber(report.rule.points) : "–",
         ],

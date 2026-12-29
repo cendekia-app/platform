@@ -1,4 +1,5 @@
 import type { AuditFinding } from "@cendekia/api-client/consolidation";
+import { formatShortDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
@@ -13,7 +14,6 @@ import { formText } from "~/lib/form-text";
 
 import { governanceApi } from "../hooks/governance-api";
 import { weights } from "../model/audit";
-import { dayText } from "../model/day";
 
 type Weight = AuditFinding["weight"];
 
@@ -94,7 +94,7 @@ export function FindingForm({
         { label: m.gov_finding_criterion(), value: formText(form, "criterion") },
         { label: m.gov_finding_fix(), value: formText(form, "recommendation") },
         { label: m.gov_finding_weight(), value: weights[weight]() },
-        { label: m.gov_finding_due_label(), value: dayText(formText(form, "dueOn")) },
+        { label: m.gov_finding_due_label(), value: formatShortDate(formText(form, "dueOn")) },
       ]}
       send={(key, form) => {
         const body = {

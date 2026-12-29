@@ -1,5 +1,5 @@
 import type { UnitPulse, UnitsOverview } from "@cendekia/api-client/consolidation";
-import { formatNumber, formatRupiahCompact } from "@cendekia/i18n";
+import { formatShortDate, formatNumber, formatRupiahCompact } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
 import { Notice } from "@cendekia/ui/components/notice";
@@ -20,7 +20,7 @@ import { StatCard } from "~/components/dashboard/stat-card";
 import { ListState } from "~/components/directory/directory-card";
 
 import { useOverview } from "../hooks/use-overview";
-import { dayText, leftOpen, schoolsOf, shareText, totalsOf } from "../model/view";
+import { leftOpen, schoolsOf, shareText, totalsOf } from "../model/view";
 import { SchoolsTable } from "./schools-table";
 
 /**
@@ -66,7 +66,7 @@ function LeftOpen({ overview }: { overview: UnitsOverview }) {
   const open = leftOpen(overview);
   const [first] = open;
   if (!first) return null;
-  const day = dayText(first.since);
+  const day = formatShortDate(first.since);
   return (
     <Block>
       {open.length === 1 ? (
@@ -74,7 +74,7 @@ function LeftOpen({ overview }: { overview: UnitsOverview }) {
       ) : (
         <Notice tone="warning" title={m.foundation_open_many({ count: open.length })}>
           {open
-            .map(({ name, since }) => m.foundation_open_item({ name, day: dayText(since) }))
+            .map(({ name, since }) => m.foundation_open_item({ name, day: formatShortDate(since) }))
             .join(", ")}
         </Notice>
       )}
@@ -107,7 +107,7 @@ function Figures({ overview }: { overview: UnitsOverview }) {
         value={shareText(totals.present, totals.counted)}
         facts={[
           {
-            label: m.foundation_attendance_on({ day: dayText(totals.registerDay) }),
+            label: m.foundation_attendance_on({ day: formatShortDate(totals.registerDay) }),
             value: m.dashboard_x_of_y({
               done: formatNumber(totals.present),
               total: formatNumber(totals.counted),

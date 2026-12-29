@@ -1,5 +1,5 @@
 import type { SavingsAccount } from "@cendekia/api-client/finance";
-import { formatDate, formatIsoDate, formatRupiah } from "@cendekia/i18n";
+import { formatShortDate, formatIsoDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Button } from "@cendekia/ui/components/button";
@@ -48,8 +48,6 @@ const channelName = {
   collective: m.savings_accounts_via_collective,
   teller: m.savings_accounts_via_teller,
 };
-
-const day = (value: string) => formatDate(new Date(value), { month: "short" });
 
 /** One student's passbook: what the account holds, what moved it, and what this person may do with it. */
 export function LiveAccountSheet({
@@ -159,8 +157,12 @@ function Facts({ account }: { account: SavingsAccount }) {
                 ? m.savings_accounts_card_blocked()
                 : m.savings_accounts_card_none(),
         },
-        ...(openedOn ? [{ label: m.savings_accounts_opened_on(), value: day(openedOn) }] : []),
-        ...(closedOn ? [{ label: m.savings_accounts_closed_on(), value: day(closedOn) }] : []),
+        ...(openedOn
+          ? [{ label: m.savings_accounts_opened_on(), value: formatShortDate(openedOn) }]
+          : []),
+        ...(closedOn
+          ? [{ label: m.savings_accounts_closed_on(), value: formatShortDate(closedOn) }]
+          : []),
       ]}
     />
   );
@@ -213,7 +215,7 @@ function Movements({
                   {row.channel && ` ${channelName[row.channel]()}`}
                 </span>
                 <span className="block truncate text-xs font-normal text-muted-foreground">
-                  {[day(row.postedOn), row.recordedByName].filter(Boolean).join(", ")}
+                  {[formatShortDate(row.postedOn), row.recordedByName].filter(Boolean).join(", ")}
                 </span>
                 {row.receiptNumber && (
                   <span className="block truncate text-xs font-normal text-muted-foreground">

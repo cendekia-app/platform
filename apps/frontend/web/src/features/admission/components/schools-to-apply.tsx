@@ -1,4 +1,5 @@
 import type { SchoolOnPage } from "@cendekia/api-client/admission";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Skeleton } from "@cendekia/ui/components/skeleton";
@@ -8,7 +9,6 @@ import { errorMessage, refusalOf } from "~/api/errors";
 import { applyLink } from "~/lib/admission-paths";
 
 import { centralApi } from "../hooks/central-api";
-import { day } from "../model/intake";
 import { PublicFailure, PublicPage } from "./public-page";
 
 /** Every school of a foundation that takes applications, for a family that has not chosen yet (spec 0057 FR-002). */
@@ -61,7 +61,7 @@ function School({ school: { name, address, waves } }: { school: SchoolOnPage }) 
                   wave: wave.name,
                   grade: wave.gradeLevel,
                   year: wave.schoolYear,
-                  date: day(wave.endsOn),
+                  date: formatDate(wave.endsOn),
                 })}
               </li>
             ))}

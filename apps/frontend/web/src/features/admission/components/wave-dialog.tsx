@@ -1,9 +1,9 @@
 import type { Intake } from "@cendekia/api-client/admission";
-import { formatNumber } from "@cendekia/i18n";
+import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
 import { admissionApi } from "../hooks/admission-api";
-import { day, waveName } from "../model/intake";
+import { waveName } from "../model/intake";
 import { AskDialog } from "./ask-dialog";
 
 /** The principal opens a wave, or ends its registration early. */
@@ -36,8 +36,8 @@ export function WaveDialog({
       title={m.adm_open_ask({ name })}
       about={m.adm_open_about({
         seats: formatNumber(wave.seats),
-        from: day(wave.opensOn),
-        to: day(wave.endsOn),
+        from: formatDate(wave.opensOn),
+        to: formatDate(wave.endsOn),
       })}
       submit={m.adm_open()}
       send={() => admissionApi.open(unit, wave)}

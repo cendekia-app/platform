@@ -1,8 +1,8 @@
 import type { Graduate, Graduation } from "@cendekia/api-client/administration";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
 import { graduatesOf } from "../model/graduation";
-import { day } from "../model/letter";
 import { showMark } from "../model/marks";
 import {
   birth,
@@ -58,7 +58,7 @@ export function DecisionPaper({ g }: { g: Graduation }) {
         <Rows
           rows={[
             [m.ofc_doc_no(), number || blank],
-            [m.aff_date(), day(decidedOn)],
+            [m.aff_date(), formatDate(decidedOn)],
           ]}
         />
         <table className="doc-table mt-3">
@@ -130,7 +130,7 @@ export function GraduateLetterPaper({ g, one }: Of) {
           school,
           year,
           number: number || blank,
-          date: day(decidedOn),
+          date: formatDate(decidedOn),
           average: markText(one.average),
         })}
       </p>
@@ -155,7 +155,7 @@ export function TranscriptPaper({ g, one }: Of) {
           [m.ofc_doc_birth(), birth(one.pupil)],
           [m.pupil_nisn(), one.pupil.nisn],
           [m.ofc_diploma(), one.diplomaNumber || blank],
-          [m.ofc_doc_graduated_on(), day(decidedOn)],
+          [m.ofc_doc_graduated_on(), formatDate(decidedOn)],
         ]}
       />
       <table className="doc-table mt-2">

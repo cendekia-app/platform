@@ -268,12 +268,11 @@ export const reportPeriod = (first: string, last: string, today: string): Period
   return { from: monthDays(first).from, to: to < today ? to : today };
 };
 
-const day = (iso: string) => formatDate(new Date(iso));
 /** A position stands on one day, the other statements cover a period. */
 export const periodText = (kind: ReportKind, { from, to }: Period) =>
   kind === "position"
-    ? m.acc_on_day({ day: day(to) })
-    : m.acc_from_to({ from: day(from), to: day(to) });
+    ? m.acc_on_day({ day: formatDate(to) })
+    : m.acc_from_to({ from: formatDate(from), to: formatDate(to) });
 export const columnTitle = (kind: ReportKind, { from, to }: Period) =>
   kind === "position" || from.slice(0, 4) === to.slice(0, 4)
     ? to.slice(0, 4)

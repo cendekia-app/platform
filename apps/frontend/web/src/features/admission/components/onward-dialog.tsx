@@ -1,5 +1,5 @@
 import type { OnwardWave } from "@cendekia/api-client/admission";
-import { formatNumber } from "@cendekia/i18n";
+import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { ChoiceGroup, ChoiceItem } from "@cendekia/ui/components/choice-group";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
@@ -14,7 +14,6 @@ import { StepDialog } from "~/components/forms/step-dialog";
 
 import { centralApi, centralKeys } from "../hooks/central-api";
 import { type Candidate, departures, mostAtOnce } from "../model/central";
-import { day } from "../model/intake";
 import { OnwardPupils } from "./onward-pupils";
 
 export type Sending = ReturnType<typeof departures> & { wave: OnwardWave };
@@ -138,7 +137,7 @@ function WaveChoice({
                     wave: row.name,
                     grade: row.gradeLevel,
                     year: row.schoolYear,
-                    date: day(row.endsOn),
+                    date: formatDate(row.endsOn),
                   })}
                 </span>
               </ChoiceItem>

@@ -1,9 +1,7 @@
 import type { SeatMove } from "@cendekia/api-client/admission";
-import { formatNumber } from "@cendekia/i18n";
+import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardHeader } from "@cendekia/ui/components/card";
-
-import { day } from "../model/intake";
 
 /** Seats that came from another track of the wave or went there, so the seat count explains itself. */
 export function SeatMovesCard({ moves }: { moves: readonly SeatMove[] }) {
@@ -20,7 +18,7 @@ export function SeatMovesCard({ moves }: { moves: readonly SeatMove[] }) {
             </span>
             <span className="wrap-anywhere">{reason}</span>
             <span className="text-muted-foreground">
-              {[by.name, day(by.at)].filter(Boolean).join(", ")}
+              {[by.name, formatDate(by.at)].filter(Boolean).join(", ")}
             </span>
           </li>
         ))}

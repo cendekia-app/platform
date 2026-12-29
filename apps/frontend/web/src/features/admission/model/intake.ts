@@ -140,8 +140,6 @@ export const tracksBeside = (wave: Intake, waves: readonly Intake[] = []) =>
 export const seatsToMove = ({ status, freeSeats, seats }: Intake) =>
   status === "draft" ? 0 : Math.min(freeSeats, seats - 1);
 
-export const day = (iso: string) => formatDate(new Date(iso));
-
 /** What the list may be narrowed to; "ended" gathers everyone who will not come. */
 export const filters = {
   all: undefined,
@@ -203,7 +201,11 @@ export function tasksOf(wave: Intake, can: Access): Task[] {
     // An order that compares everyone needs everyone, so it waits for the last day.
     const early = wave.order !== "registered" && wave.takesApplicants;
     if (early)
-      tasks.push({ key: "propose", text, note: m.adm_task_early({ date: day(wave.endsOn) }) });
+      tasks.push({
+        key: "propose",
+        text,
+        note: m.adm_task_early({ date: formatDate(wave.endsOn) }),
+      });
     else if (can.propose) tasks.push({ key: "propose", text, move: m.adm_propose() });
     else tasks.push({ key: "propose", text, note: m.adm_task_propose_wait() });
   }

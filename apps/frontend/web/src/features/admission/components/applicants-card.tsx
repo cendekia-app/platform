@@ -1,5 +1,5 @@
 import type { ApplicationRow, Intake } from "@cendekia/api-client/admission";
-import { formatNumber } from "@cendekia/i18n";
+import { formatDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { DataList, NameCell, type DataColumn } from "@cendekia/ui/components/data-list";
@@ -12,7 +12,7 @@ import { DirectoryCard } from "~/components/directory/directory-card";
 import { usePrivateList } from "~/components/directory/use-private-list";
 
 import { admissionApi, keys } from "../hooks/admission-api";
-import { day, filterOptions, stateOf, type Filter } from "../model/intake";
+import { filterOptions, stateOf, type Filter } from "../model/intake";
 
 /** The families of a wave by registration number. A name never reaches the address or a query key. */
 export function ApplicantsCard({
@@ -58,7 +58,7 @@ export function ApplicantsCard({
           ...(row.unfinished ? [m.adm_reregister_open({ count: row.unfinished })] : []),
         ]}
       />,
-      row.birthDate ? day(row.birthDate) : "-",
+      row.birthDate ? formatDate(row.birthDate) : "-",
       ...(wave.documents.length
         ? [m.adm_papers_of({ seen: row.documentsSeen, total: wave.documents.length })]
         : []),

@@ -1,3 +1,4 @@
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { ReactNode } from "react";
 
@@ -5,7 +6,6 @@ import { Letterhead, Paper } from "~/components/documents/paper";
 import { answered, labelOf } from "~/lib/biodata";
 
 import type { RegisterRecord } from "../hooks/office-api";
-import { day } from "../model/letter";
 import { showMark } from "../model/marks";
 import { eventLabel, registerMarks, relationshipLabel } from "../model/register";
 import { Rows } from "./document-parts";
@@ -32,7 +32,7 @@ export function RegisterPaper({ school, record }: { school: School; record: Regi
             ],
             [
               m.ofc_doc_birth(),
-              [pupil.birthPlace, day(pupil.birthDate)].filter(Boolean).join(", "),
+              [pupil.birthPlace, formatDate(pupil.birthDate)].filter(Boolean).join(", "),
             ],
             [m.staff_gender(), pupil.gender === "male" ? m.staff_male() : m.staff_female()],
             [m.pupil_address(), pupil.address ?? ""],
@@ -77,7 +77,7 @@ export function RegisterPaper({ school, record }: { school: School; record: Regi
           <tbody>
             {statuses.toReversed().map((one) => (
               <tr key={one.id}>
-                <td>{day(one.effectiveOn)}</td>
+                <td>{formatDate(one.effectiveOn)}</td>
                 <td>{eventLabel[one.event]()}</td>
                 <td>{one.destinationSchoolName ?? "–"}</td>
               </tr>
@@ -101,7 +101,7 @@ export function RegisterPaper({ school, record }: { school: School; record: Regi
                 <td>{one.schoolYearName}</td>
                 <td className="text-center">{one.semesterNumber}</td>
                 <td>{one.classGroupName}</td>
-                <td>{day(one.effectiveFrom)}</td>
+                <td>{formatDate(one.effectiveFrom)}</td>
               </tr>
             ))}
           </tbody>
@@ -118,7 +118,7 @@ export function RegisterPaper({ school, record }: { school: School; record: Regi
           <Rows
             rows={[
               [m.ofc_school_year(), graduation.schoolYear],
-              [m.ofc_doc_graduated_on(), day(graduation.decidedOn)],
+              [m.ofc_doc_graduated_on(), formatDate(graduation.decidedOn)],
               [m.ofc_register_letter(), graduation.letterNumber],
               [m.ofc_register_transcript(), graduation.transcriptNumber],
               [m.ofc_diploma(), graduation.diplomaNumber ?? ""],

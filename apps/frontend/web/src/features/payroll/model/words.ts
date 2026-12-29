@@ -4,7 +4,7 @@ import type {
   PayRunSummary,
   PayTerms,
 } from "@cendekia/api-client/payroll";
-import { formatDate, formatMonthYear, formatNumber, formatRupiah } from "@cendekia/i18n";
+import { formatNumber, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import type { BadgeTone } from "@cendekia/ui/components/badge";
 
@@ -60,9 +60,6 @@ export function taxStatusLabel(status: PayTerms["taxStatus"]) {
   return married === "K" ? m.pay_status_married(values) : m.pay_status_single(values);
 }
 
-export const day = (iso: string) => formatDate(new Date(iso));
-export const monthName = (month: string) =>
-  formatMonthYear(new Date(`${month}-01T00:00:00Z`), { timeZone: "UTC" });
 /** Rates come in hundredths of a percent: 24 is 0,24%. */
 export const percent = (rate: number) => `${formatNumber(rate / 100)}%`;
 /** "+Rp 200.000" or "-Rp 50.000", and a dash without a change. */

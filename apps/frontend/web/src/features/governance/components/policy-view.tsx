@@ -1,4 +1,5 @@
 import type { FoundationPolicy } from "@cendekia/api-client/consolidation";
+import { formatShortDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -16,7 +17,6 @@ import { Failure } from "~/components/forms/form-sheet";
 import { useCommand } from "~/components/forms/use-command";
 
 import { governanceApi } from "../hooks/governance-api";
-import { dayText } from "../model/day";
 import { policyMark, toConfirm } from "../model/policy";
 import type { Viewer } from "../model/reader";
 import type { PolicyCan } from "./policy-dialogs";
@@ -54,7 +54,7 @@ export function PolicyView({
             items={[
               { label: m.gov_state(), value: <Badge tone={mark.tone}>{mark.text}</Badge> },
               ...(policy.number ? [{ label: m.gov_policy_number(), value: policy.number }] : []),
-              { label: m.gov_policy_starts(), value: dayText(policy.startsOn) },
+              { label: m.gov_policy_starts(), value: formatShortDate(policy.startsOn) },
               ...(policy.reason
                 ? [{ label: m.gov_policy_why_withdrawn(), value: policy.reason }]
                 : []),
@@ -85,7 +85,9 @@ function Readers({ receipts }: Pick<FoundationPolicy, "receipts">) {
       <Facts
         items={receipts.map(({ school, confirmedOn }) => ({
           label: school.name,
-          value: confirmedOn ? m.gov_read_on({ day: dayText(confirmedOn) }) : m.gov_not_read(),
+          value: confirmedOn
+            ? m.gov_read_on({ day: formatShortDate(confirmedOn) })
+            : m.gov_not_read(),
         }))}
       />
     </section>

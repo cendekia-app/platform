@@ -1,5 +1,5 @@
 import type { LeaveAllowance, StaffLeave } from "@cendekia/api-client/hr";
-import { formatIsoDate, formatNumber } from "@cendekia/i18n";
+import { formatDate, formatIsoDate, formatNumber } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
 import { EmptyState } from "@cendekia/ui/components/empty-state";
@@ -13,7 +13,6 @@ import { ListState } from "~/components/directory/directory-card";
 import { Facts } from "~/components/display/fact-list";
 
 import { hrApi, keys } from "../hooks/hr-api";
-import { day } from "../model/period";
 import { LeaveList } from "./leave-list";
 
 const leaveIcon = <CalendarDotsIcon />;
@@ -53,7 +52,7 @@ function Allowance({ year, days, used, left, from }: LeaveAllowance) {
           items={[
             { label: m.hr_left(), value: count(left), strong: true },
             { label: m.hr_used(), value: `${count(used)} / ${count(days)}` },
-            ...(from && from > today ? [{ label: m.hr_from(), value: day(from) }] : []),
+            ...(from && from > today ? [{ label: m.hr_from(), value: formatDate(from) }] : []),
           ]}
         />
       </CardBody>

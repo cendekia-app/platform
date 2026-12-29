@@ -82,8 +82,6 @@ function Actions({ invoice, onStep }: { invoice: Invoice; onStep: (step: Step) =
   );
 }
 
-const day = (on: string) => formatDate(new Date(on));
-
 function InvoiceFacts({ invoice }: { invoice: Invoice }) {
   return (
     <FactGrid
@@ -93,8 +91,8 @@ function InvoiceFacts({ invoice }: { invoice: Invoice }) {
         { label: m.sub_inv_agreement(), value: invoice.reference },
         { label: m.sub_inv_plan(), value: invoice.planName },
         { label: m.sub_inv_months(), value: invoiceMonths(invoice) },
-        { label: m.sub_inv_issued(), value: day(invoice.issuedOn) },
-        { label: m.sub_inv_due(), value: day(invoice.dueOn) },
+        { label: m.sub_inv_issued(), value: formatDate(invoice.issuedOn) },
+        { label: m.sub_inv_due(), value: formatDate(invoice.dueOn) },
         ...(invoice.cancelReason
           ? [{ label: m.sub_inv_cancel_reason(), value: invoice.cancelReason }]
           : [

@@ -1,5 +1,5 @@
 import type { PayRun } from "@cendekia/api-client/payroll";
-import { formatRupiah } from "@cendekia/i18n";
+import { formatCalendarMonth, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { DatePicker } from "@cendekia/ui/components/date-picker";
 import { Field } from "@cendekia/ui/components/field";
@@ -10,7 +10,6 @@ import { ReasonDialog } from "~/components/forms/reason-dialog";
 import { formText } from "~/lib/form-text";
 
 import { payApi } from "../hooks/pay-api";
-import { monthName } from "../model/words";
 
 export type RunStep = "submit" | "approve" | "return" | "void" | "pay" | "rebuild";
 
@@ -28,7 +27,7 @@ export function RunDialog({
   onDone: (run: PayRun, message: string) => void;
   onClose: () => void;
 }) {
-  const month = monthName(run.month);
+  const month = formatCalendarMonth(run.month);
   const about = m.pay_about({ month, count: run.people, amount: formatRupiah(run.net) });
   switch (step) {
     case "submit":

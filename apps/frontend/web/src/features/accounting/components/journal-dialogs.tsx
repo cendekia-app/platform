@@ -1,11 +1,12 @@
 import type { BookAccount, BookEntry, BookFund } from "@cendekia/api-client/accounting";
+import { formatCalendarMonth } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 
 import { AskDialog } from "~/components/forms/ask-dialog";
 import { ReasonDialog } from "~/components/forms/reason-dialog";
 
 import { booksApi } from "../hooks/books-api";
-import { monthName, monthOf } from "../model/months";
+import { monthOf } from "../model/months";
 import { AccountSheet } from "./account-sheet";
 import { EntryReader } from "./entry-reader";
 import { FundSheet } from "./fund-sheet";
@@ -79,7 +80,7 @@ export function JournalDialogs({
         />
       );
     case "close": {
-      const month = monthName(monthOf(step.through));
+      const month = formatCalendarMonth(monthOf(step.through));
       return (
         <AskDialog
           title={m.acc_close_ask({ month })}
@@ -92,7 +93,7 @@ export function JournalDialogs({
       );
     }
     case "reopen": {
-      const month = monthName(monthOf(step.through));
+      const month = formatCalendarMonth(monthOf(step.through));
       return (
         <ReasonDialog
           title={m.acc_reopen_ask({ month })}

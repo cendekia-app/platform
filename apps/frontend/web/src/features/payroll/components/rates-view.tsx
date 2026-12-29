@@ -1,5 +1,5 @@
 import type { NationalPayRate, PayRates, SchoolPayRates } from "@cendekia/api-client/payroll";
-import { formatIsoDate, formatRupiah } from "@cendekia/i18n";
+import { formatDate, formatCalendarMonth, formatIsoDate, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody, CardHeader } from "@cendekia/ui/components/card";
@@ -24,7 +24,7 @@ import { formText } from "~/lib/form-text";
 
 import { keys, payApi } from "../hooks/pay-api";
 import { ratesDue, rateMonths } from "../model/rates";
-import { day, monthName, percent } from "../model/words";
+import { percent } from "../model/words";
 
 const schoolIcon = <BankIcon />;
 const nationalIcon = <ScalesIcon />;
@@ -86,7 +86,7 @@ export function RatesView({ unit, canEdit }: { unit: string; canEdit: boolean })
                 key: one.month,
                 onClick: canEdit ? () => edit(one) : undefined,
                 cells: [
-                  monthName(one.month),
+                  formatCalendarMonth(one.month),
                   percent(one.accidentRate),
                   formatRupiah(one.minimumWage),
                   formatRupiah(one.pensionCeiling),
@@ -122,7 +122,7 @@ export function RatesView({ unit, canEdit }: { unit: string; canEdit: boolean })
                     {source}
                   </a>
                   <span className="text-muted-foreground">
-                    {m.pay_in_force_since({ day: day(from) })}
+                    {m.pay_in_force_since({ day: formatDate(from) })}
                   </span>
                 </li>
               ))}
@@ -204,7 +204,7 @@ function RatesSheet({
                 disabled={entry !== undefined}
                 options={(entry ? [entry.month] : months).map((value) => ({
                   value,
-                  label: monthName(value),
+                  label: formatCalendarMonth(value),
                 }))}
                 onValueChange={put(setMonth)}
               />

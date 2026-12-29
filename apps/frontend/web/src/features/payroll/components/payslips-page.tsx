@@ -1,5 +1,5 @@
 import type { OwnPayslip } from "@cendekia/api-client/payroll";
-import { formatRupiah } from "@cendekia/i18n";
+import { formatDate, formatCalendarMonth, formatRupiah } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Button } from "@cendekia/ui/components/button";
 import { Card, CardBody } from "@cendekia/ui/components/card";
@@ -17,7 +17,6 @@ import { BackTitle } from "~/components/page/back-title";
 import { PickUnit } from "~/components/states/pick-unit";
 
 import { keys, payApi } from "../hooks/pay-api";
-import { day, monthName } from "../model/words";
 import { PrintSlips } from "./payslip-paper";
 import { SlipFacts } from "./slip-facts";
 
@@ -62,7 +61,11 @@ function Payslips({ unit, name }: { unit: string; name: string }) {
                 rows={slips.map((one) => ({
                   key: one.runId,
                   onClick: () => void open(one.month),
-                  cells: [monthName(one.month), day(one.paidOn), formatRupiah(one.slip.net)],
+                  cells: [
+                    formatCalendarMonth(one.month),
+                    formatDate(one.paidOn),
+                    formatRupiah(one.slip.net),
+                  ],
                 }))}
               />
             )}
@@ -90,7 +93,7 @@ function Opened({
       <PageHeader
         title={
           <BackTitle back={m.pay_back_slips()} onBack={onBack}>
-            {monthName(one.month)}
+            {formatCalendarMonth(one.month)}
           </BackTitle>
         }
         actions={

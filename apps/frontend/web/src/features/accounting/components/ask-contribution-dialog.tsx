@@ -1,4 +1,5 @@
 import type { Contribution, UnitOfFoundation } from "@cendekia/api-client/accounting";
+import { formatCalendarMonth } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Field } from "@cendekia/ui/components/field";
 import { Input } from "@cendekia/ui/components/input";
@@ -13,7 +14,7 @@ import { FormDialog } from "~/components/forms/form-sheet";
 import { formText } from "~/lib/form-text";
 
 import { transfersApi } from "../hooks/transfers-api";
-import { monthName, monthOf, monthsBetween, moveMonth } from "../model/months";
+import { monthOf, monthsBetween, moveMonth } from "../model/months";
 import { shareOf } from "../model/transfers";
 
 type How = "fixed" | "share";
@@ -124,7 +125,7 @@ export function AskContributionDialog({
               defaultValue={now}
               options={monthsBetween(moveMonth(now, -5), moveMonth(now, 2)).map((value) => ({
                 value,
-                label: monthName(value),
+                label: formatCalendarMonth(value),
               }))}
             />
           </Field>

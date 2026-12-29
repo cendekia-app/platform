@@ -3,6 +3,7 @@ import {
   endGuardianLinkBodyReasonMax,
   endGuardianLinkBodyReasonMin,
 } from "@cendekia/contracts/people";
+import { formatDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Avatar } from "@cendekia/ui/components/avatar";
 import { Badge } from "@cendekia/ui/components/badge";
@@ -17,7 +18,6 @@ import { useState } from "react";
 
 import { editLink, endLink } from "../hooks/guardian-api";
 import { relationshipLabel } from "../model/guardian";
-import { day } from "../model/student-status";
 import { AuthorityState, CheckAuthority, RevokeAuthority } from "./guardian-authority";
 import {
   complete,
@@ -74,7 +74,7 @@ export function GuardianLinks(props: ListProps) {
               )}
               <span className="mt-1 flex flex-wrap items-center gap-1">
                 <Tag>{relationshipLabel[row.relationship]()}</Tag>
-                {row.endedAt && <Tag>{m.family_ended_on({ date: day(row.endedAt) })}</Tag>}
+                {row.endedAt && <Tag>{m.family_ended_on({ date: formatDate(row.endedAt) })}</Tag>}
                 {row.isPrimary && <Badge tone="info">{m.family_primary()}</Badge>}
               </span>
               <AuthorityState link={row} />

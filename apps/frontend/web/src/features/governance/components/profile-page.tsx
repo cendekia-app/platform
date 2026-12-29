@@ -1,4 +1,5 @@
 import type { FoundationMember, FoundationProfile } from "@cendekia/api-client/consolidation";
+import { formatShortDate } from "@cendekia/i18n";
 import { m } from "@cendekia/i18n/messages";
 import { Badge } from "@cendekia/ui/components/badge";
 import { Button } from "@cendekia/ui/components/button";
@@ -17,7 +18,6 @@ import { AskDialog } from "~/components/forms/ask-dialog";
 
 import { governanceApi, governanceQueries } from "../hooks/governance-api";
 import { useSteps } from "../hooks/use-steps";
-import { dayText } from "../model/day";
 import { formOf, isEmpty, organs, termMark, termText, withMember } from "../model/profile";
 import type { Reader } from "../model/reader";
 import { MemberDialog, ProfileDialog } from "./profile-dialogs";
@@ -150,7 +150,7 @@ function ProfileDialogs({
 }
 
 const paper = ({ number, on }: FoundationProfile["deed"]) =>
-  number ? (on ? m.gov_paper({ number, day: dayText(on) }) : number) : "–";
+  number ? (on ? m.gov_paper({ number, day: formatShortDate(on) }) : number) : "–";
 
 function Record({
   profile,
