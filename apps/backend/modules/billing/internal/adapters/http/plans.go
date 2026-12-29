@@ -21,6 +21,7 @@ const problemPrefix = "https://cendekia.app/problems/"
 
 // Console serves billing's tenant and console HTTP operations.
 type Console struct {
+	Reports     *application.ClientReports
 	Invoices    *application.Invoices
 	Signups     *application.Signups
 	Tickets     application.TicketStore

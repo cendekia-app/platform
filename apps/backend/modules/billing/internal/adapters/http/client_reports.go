@@ -2,13 +2,17 @@ package http
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"reflect"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/app"
+	"github.com/cendekia-app/platform/apps/backend/kernel/tenancy"
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
 	"github.com/cendekia-app/platform/apps/backend/modules/billing/internal/domain"
+	"github.com/cendekia-app/platform/apps/backend/modules/org"
 )
 
 type ReportScope struct {
@@ -42,6 +46,9 @@ type reportCreation struct {
 }
 
 func (h *Console) registerReports(c app.Contracts) {
+	if c.Global == nil {
+		return
+	}
 	const path = "/console/client-reports"
 	app.Handle(c, "console", "billing.client_report.read", huma.Operation{OperationID: "listClientReports", Method: "GET", Path: path, Summary: "List monthly reports", Description: "Newest report first, then descending ID."}, h.listReports)
 	app.Handle(c, "console", "billing.client_report.create", huma.Operation{OperationID: "createClientReport", Method: "POST", Path: path, Summary: "Freeze a monthly report", Description: "Problems: report-exists, month-not-closed, idempotency-key-reused.", DefaultStatus: 201, Errors: []int{409}, RequestBody: &huma.RequestBody{Description: "Service figures for a closed calendar month."}}, h.createReport)
@@ -50,14 +57,94 @@ func (h *Console) registerReports(c app.Contracts) {
 	app.Handle(c, "console", "billing.client_report.update", huma.Operation{OperationID: "recordClientReportSent", Method: "POST", Path: path + "/{reportId}/sent", Summary: "Record delivery of a monthly report", Description: "Records an earlier delivery. Problems: report-already-sent, version-conflict.", Errors: []int{409, 412, 428}, RequestBody: &huma.RequestBody{Description: "Actual delivery time and channel."}}, h.sendReport)
 }
 func (h *Console) listReports(ctx context.Context, in *reportQuery) (*result[domain.ClientReportPage], error) {
-	return nil, app.Problem(501, "Fitur ini belum tersedia", nil)
+	if tenancy.HasTenantOrigin(ctx) {
+		return nil, reportForbidden()
+	}
+	page, err := h.Reports.Store.List(consoleContext(ctx), in.FoundationID, in.Cursor, int(in.Limit))
+	if err != nil {
+		return nil, reportProblem(err)
+	}
+	return &result[domain.ClientReportPage]{Body: page}, nil
 }
+
 func (h *Console) createReport(ctx context.Context, in *createReportInput) (*reportCreation, error) {
-	return nil, app.Problem(501, "Fitur ini belum tersedia", nil)
+	sub, _ := tenancy.SubjectFrom(ctx)
+	actor, err := value.ParseID(sub)
+	if err != nil || tenancy.HasTenantOrigin(ctx) {
+		return nil, reportForbidden()
+	}
+	r, replay, err := h.Reports.Create(consoleContext(ctx), actor, in.Key, in.Body)
+	if err != nil {
+		return nil, reportProblem(err)
+	}
+	out := &reportCreation{Body: r}
+	if replay {
+		out.IdempotentReplayed = "true"
+	}
+	return out, nil
 }
+
 func (h *Console) getReport(ctx context.Context, in *getReportInput) (*reportOutput, error) {
-	return nil, app.Problem(501, "Fitur ini belum tersedia", nil)
+	if tenancy.HasTenantOrigin(ctx) {
+		return nil, reportForbidden()
+	}
+	pdf := in.Accept == "application/pdf"
+	r, err := h.Reports.Store.Get(consoleContext(ctx), in.FoundationID, in.ReportID, pdf)
+	if err != nil {
+		return nil, reportProblem(err)
+	}
+	if pdf {
+		return nil, reportProblem(domain.ErrReportUnavailable)
+	}
+	body, err := json.Marshal(r)
+	if err != nil {
+		return nil, reportProblem(err)
+	}
+	return &reportOutput{Body: func(c huma.Context) {
+		c.SetHeader("Content-Type", "application/json")
+		c.SetHeader("Cache-Control", "private, no-store")
+		c.SetHeader("Vary", "Accept")
+		_, _ = c.BodyWriter().Write(body)
+	}}, nil
 }
+
 func (h *Console) sendReport(ctx context.Context, in *sendReportInput) (*result[domain.ClientReport], error) {
-	return nil, app.Problem(501, "Fitur ini belum tersedia", nil)
+	if tenancy.HasTenantOrigin(ctx) {
+		return nil, reportForbidden()
+	}
+	version, err := parseIfMatch(in.IfMatch)
+	if err != nil {
+		return nil, reportProblem(domain.ErrInvalidReport)
+	}
+	r, err := h.Reports.Store.Send(consoleContext(ctx), in.FoundationID, in.ReportID, version, in.Body, h.Reports.Clock.Now())
+	if err != nil {
+		return nil, reportProblem(err)
+	}
+	return &result[domain.ClientReport]{Body: r}, nil
+}
+
+func reportForbidden() error { return namedProblem(403, "forbidden", "Anda tidak punya akses", nil) }
+
+func reportProblem(err error) error {
+	var stale domain.StaleReport
+	switch {
+	case errors.As(err, &stale):
+		return &app.VersionConflict{ProblemDetails: app.ProblemDetails{Type: problemPrefix + "version-conflict", Title: "Data sudah berubah, muat ulang halaman", Status: 412}, CurrentVersion: stale.Current}
+	case errors.Is(err, domain.ErrReportExists):
+		return namedProblem(409, "report-exists", "Laporan bulan ini sudah dibuat", nil)
+	case errors.Is(err, domain.ErrMonthOpen):
+		return namedProblem(422, "month-not-closed", "Bulan ini belum berakhir", nil)
+	case errors.Is(err, domain.ErrReportSent):
+		return namedProblem(409, "report-already-sent", "Laporan sudah dikirim", nil)
+	case errors.Is(err, domain.ErrReportMissing), errors.Is(err, org.ErrNotFound):
+		return namedProblem(404, "not-found", "Laporan atau yayasan tidak ditemukan", nil)
+	case errors.Is(err, domain.ErrActivationKey):
+		return activationProblem(err)
+	case errors.Is(err, domain.ErrReportLimit):
+		return namedProblem(422, "validation-error", "Data melebihi batas laporan uji coba", nil)
+	case errors.Is(err, domain.ErrInvalidReport), errors.Is(err, domain.ErrInvalidCursor):
+		return namedProblem(422, "validation-error", "Periksa bulan, hari pencadangan, catatan, dan waktu pengiriman", nil)
+	default:
+		return namedProblem(503, "service-unavailable", "Laporan belum tersedia. Coba lagi sebentar.", nil)
+	}
 }
