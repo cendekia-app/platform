@@ -34,7 +34,7 @@ test("the layout watcher accepts a card that is in order", async ({ page }) => {
     route.fulfill({
       contentType: "text/html",
       body: card(
-        '<p>Akses sedang berlaku</p><p style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Nama murid yang sangat panjang sekali</p><button>Simpan</button>',
+        '<p>Akses sedang berlaku</p><p style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Nama murid yang sangat panjang sekali</p><p style="margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden">Murid dan warga membersihkan saluran air di depan sekolah pada hari Sabtu pagi</p><p style="margin:0">Seluruh sekolah</p><button>Simpan</button>',
       ),
     }),
   );

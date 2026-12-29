@@ -65,6 +65,13 @@ function inspect() {
     return style.textOverflow !== "ellipsis" || /[.!?](\s|$)/.test(text);
   };
 
+  /** Where a text shortened to a number of lines ends. The lines after it still have a place, but nobody sees them. */
+  const lastLine = (el: Element, box: Element | null) => {
+    for (let at: Element | null = el; at && at !== box; at = at.parentElement)
+      if (getComputedStyle(at).webkitLineClamp !== "none") return at.getBoundingClientRect().bottom;
+    return Infinity;
+  };
+
   /** The lines of text on the page that are neither cut nor clipped on purpose. */
   const read = (add: Add) => {
     const words: Word[] = [];
@@ -78,8 +85,10 @@ function inspect() {
       if (getComputedStyle(el).textOverflow === "ellipsis" || apart(el, box)) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
+      const end = lastLine(el, box);
       for (const rect of range.getClientRects())
-        if (rect.width > 2 && rect.height > 2) words.push({ el, box, rect, text });
+        if (rect.width > 2 && rect.height > 2 && rect.top < end - 2)
+          words.push({ el, box, rect, text });
     }
     return words;
   };
