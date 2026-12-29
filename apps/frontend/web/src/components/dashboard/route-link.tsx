@@ -1,21 +1,19 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
-import { usePageDestination } from "~/hooks";
+import { pageDestination, type PagePath } from "~/lib/page-path";
 
 export function RouteLink({
   route,
   className,
   children,
 }: {
-  /** A catalogue route, "/attendance/students". */
-  route: string;
+  route: PagePath;
   className?: string;
   children: ReactNode;
 }) {
-  const destination = usePageDestination();
   return (
-    <Link {...destination(route)} className={className}>
+    <Link {...pageDestination(route)} className={className}>
       {children}
     </Link>
   );

@@ -25,6 +25,7 @@ import { StatCard } from "~/components/dashboard/stat-card";
 import { Timeline } from "~/components/dashboard/timeline";
 import { StatusWord } from "~/components/display/status-word";
 import type { BentoItem } from "~/components/page/bento";
+import type { PagePath } from "~/lib/page-path";
 
 import {
   CHILD_ATTENDANCE,
@@ -80,7 +81,7 @@ const TX_CODE: Record<string, string> = {
   "Kegiatan sekolah": "KGT",
 };
 
-const pageRoute = (who: FamilyAudience, guardianRoute: string, studentRoute: string) =>
+const pageRoute = (who: FamilyAudience, guardianRoute: PagePath, studentRoute: PagePath) =>
   who === "guardian" ? guardianRoute : studentRoute;
 
 export function buildFamilyStats(

@@ -52,24 +52,6 @@ describe("routeAccess", () => {
     ],
     ["a released flow", "/teller-desk/deposit", context([finance()]), "open"],
     ["Beranda, outside the catalogue", "/", context([], nobody), "open"],
-    [
-      "a topic dashboard whose module is bought",
-      "/dashboards/savings",
-      context([finance()]),
-      "open",
-    ],
-    [
-      "a topic dashboard whose module is off",
-      "/dashboards/savings",
-      context([finance({ state: "not_active" })]),
-      "module-not-active",
-    ],
-    [
-      "a topic dashboard the unit never bought",
-      "/dashboards/library",
-      context([]),
-      "module-not-active",
-    ],
     ["a shared Beranda page", "/tasks", context([], nobody), "open"],
   ] as const)("%s", (_, route, ctx, access) => {
     expect(routeAccess(route, ctx)).toBe(access);
@@ -77,9 +59,8 @@ describe("routeAccess", () => {
 });
 
 describe("isGatedRoute", () => {
-  it("gates catalogue pages and topic dashboards, not the dashboard or shared pages", () => {
+  it("gates catalogue and help pages, not the dashboard or shared pages", () => {
     expect(isGatedRoute("/finance/savings")).toBe(true);
-    expect(isGatedRoute("/dashboards/savings")).toBe(true);
     expect(isGatedRoute("/help/questions/$questionId")).toBe(true);
     expect(isGatedRoute("/helper")).toBe(false);
     expect(isGatedRoute("/")).toBe(false);

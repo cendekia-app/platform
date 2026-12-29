@@ -3,11 +3,9 @@ type AccountSettings = {
   pinChanged: boolean;
   twoStep: boolean;
   otherSession: boolean;
-  channel: string;
-  muted: string[];
 };
 
-type Activity = "saved" | "pin_changed" | "verification" | "ended" | "preferences";
+type Activity = "saved" | "pin_changed" | "verification" | "ended";
 export type Snapshot = AccountSettings & { history: { id: number; action: Activity; at: Date }[] };
 export type AccountRepository = {
   read: () => Snapshot;

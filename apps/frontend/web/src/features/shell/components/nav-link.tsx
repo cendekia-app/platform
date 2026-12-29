@@ -5,7 +5,7 @@ import { cn } from "@cendekia/ui/lib/utils";
 import { createLink } from "@tanstack/react-router";
 import type { ComponentProps } from "react";
 
-import { usePageDestination } from "~/hooks";
+import { pageDestination } from "~/lib/page-path";
 
 import type { NavItem } from "../model/navigation";
 import type { WorkCounts } from "../model/shell-repository";
@@ -36,14 +36,13 @@ type NavLinkProps = {
 };
 
 export function NavLink({ item, active, count, collapsed = false, onNavigate }: NavLinkProps) {
-  const destination = usePageDestination();
   const Glyph = item.icon;
   const label = titleCase(item.label());
   const waiting = count && count.count > 0 ? count : undefined;
   const waitingText = waiting ? m.shell_waiting({ count: waiting.count }) : "";
   const link = (
     <SidebarLink
-      {...destination(item.route)}
+      {...pageDestination(item.route)}
       activeOptions={{ exact: true }}
       onClick={onNavigate}
       currentPage={active}

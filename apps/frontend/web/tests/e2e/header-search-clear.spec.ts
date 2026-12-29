@@ -17,7 +17,7 @@ test("clearing a page search never activates its selected result", async ({ page
   await input.fill("Lembaga");
   const match = dialog.getByRole("option", { name: /^Lembaga/ }).first();
   await expect(match).toBeVisible();
-  await expect(dialog.getByRole("option", { name: /^Ringkasan/ })).toHaveCount(0);
+  await expect(dialog.getByRole("option", { name: /^Dasbor/ })).toHaveCount(0);
   await match.hover();
   await expect(input).toBeFocused();
   await expect(match).toHaveAttribute("aria-selected", "true");

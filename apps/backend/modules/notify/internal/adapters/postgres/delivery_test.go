@@ -894,3 +894,30 @@ func TestFourthAttemptSent(t *testing.T) {
 		t.Fatal("retry did not deliver")
 	}
 }
+
+// noStaff is a caller without a staff record in the unit, such as a member of the foundation board.
+type noStaff struct{ access.Service }
+
+func (noStaff) CurrentStaff(context.Context) (value.ID, error) {
+	return value.ID{}, access.ErrForbidden
+}
+
+func TestInboxIsEmptyWithoutAStaffRecord(t *testing.T) {
+	t.Parallel()
+	f := setup(t)
+	f.enqueue(t, "one")
+	f.Access = noStaff{}
+	page, err := f.List(f.ctx, a.Filter{Limit: 10})
+	if err != nil || page.Items == nil || len(page.Items) != 0 {
+		t.Fatalf("list: %+v %v", page, err)
+	}
+	if n, err := f.Count(f.ctx); err != nil || n.Unread != 0 {
+		t.Fatalf("count: %+v %v", n, err)
+	}
+	if done, err := f.ReadAll(f.ctx, f.clock.T); err != nil || done.Updated != 0 {
+		t.Fatalf("read all: %+v %v", done, err)
+	}
+	if _, err := f.Read(f.ctx, value.NewID()); !errors.Is(err, a.ErrMissing) {
+		t.Fatalf("read one: %v", err)
+	}
+}

@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useId, useMemo, useState } from "react";
 
+import { NotFoundScreen } from "~/components/states/not-found-screen";
 import { useActiveUnit } from "~/hooks";
 import { useRepositories } from "~/providers/repositories";
 
@@ -156,7 +157,7 @@ function NoticeBody({
 
 /** The bell in the header: the unread count on its badge, and the scope's notices in a popover. */
 export function Notifications() {
-  const { notices, noticesStatus, markNoticesRead, unreadCount: unread } = useShell();
+  const { hasInbox, notices, noticesStatus, markNoticesRead, unreadCount: unread } = useShell();
   const [unit] = useActiveUnit();
   const { writable } = useNoticeActions();
   const titleId = useId();
@@ -165,6 +166,7 @@ export function Notifications() {
 
   // Taken each time the panel opens, so a tab left open past midnight reads yesterday's notices as dates.
   const [now, setNow] = useState(() => new Date());
+  if (!hasInbox) return null;
   return (
     <Popover
       open={expanded}
@@ -209,7 +211,7 @@ export function Notifications() {
 export function InboxPage() {
   const [now] = useState(() => new Date());
   const [unit] = useActiveUnit();
-  const { notices, unreadCount, markNoticesRead } = useShell();
+  const { hasInbox, notices, unreadCount, markNoticesRead } = useShell();
   const { writable } = useNoticeActions();
   const next = notices.at(-1)?.nextCursor;
   const canMark = writable && unreadCount > 0;
@@ -225,6 +227,7 @@ export function InboxPage() {
       ) : undefined,
     [canMark, unit, markNoticesRead],
   );
+  if (!hasInbox) return <NotFoundScreen />;
   return (
     <Page>
       <PageHeader title={m.shell_notifications()} actions={markRead} />

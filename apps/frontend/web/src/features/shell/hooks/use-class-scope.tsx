@@ -7,6 +7,7 @@ import { ClassScopeContext } from "~/hooks";
 import { findFeature, isClassScoped } from "../model/catalogue";
 import { ALL_CLASSES, type ClassScope, classScope, type ScopeChild } from "../model/class-scope";
 import { pageLens } from "../model/page-lens";
+import { useReadPermission } from "./use-can-act";
 import { useCurrentRoute } from "./use-current-route";
 import { useShell } from "./use-shell";
 
@@ -44,7 +45,9 @@ function useResolvedScope(): UsedScope {
   const lens = item && context ? pageLens(lensParam, item.lenses, context.access) : undefined;
   const feature = findFeature(route)?.feature;
   const classScopedPage = !!feature && isClassScoped(feature);
-  const wantsClasses = !!item && classScopedPage && !!lens && lens !== "pribadi";
+  // A subject teacher works on these pages but may not list the classes, so there is nothing to select from.
+  const listsClasses = useReadPermission("roster.class_group.read");
+  const wantsClasses = listsClasses && !!item && classScopedPage && !!lens && lens !== "pribadi";
   const groups = useListClassGroups({ limit: 200 }, { query: { enabled: wantsClasses } });
   const grades = useListGradeLevels({ limit: 200 }, { query: { enabled: wantsClasses } });
   const classGroups = groups.data?.status === 200 ? groups.data.data.items : undefined;

@@ -13,18 +13,9 @@ export function routeOfPath(pathname: string): string {
   return pathname.toLowerCase().replace(/\/+$/, "") || "/";
 }
 
-/**
- * The name of a page the menu lists, whether or not it is built yet: a catalogue page, a Beranda page or an account
- * page. Undefined for
- * any other address, which is not found.
- */
+/** The name of a page the menu lists: a catalogue page, a Beranda page or an account page. */
 export function pageLabel(route: string): (() => string) | undefined {
   return findFeature(route)?.feature.label ?? homePageLabel(route) ?? accountPageLabel(route);
-}
-
-/** True when the menu lists the page at `pathname`, so the address opens rather than being not found. */
-export function isListedPath(pathname: string): boolean {
-  return pageLabel(routeOfPath(pathname)) !== undefined;
 }
 
 /** Fixed screen names for tabs. Person, unit and record text never enters the browser history. */

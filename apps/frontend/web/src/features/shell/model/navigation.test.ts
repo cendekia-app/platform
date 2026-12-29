@@ -28,6 +28,10 @@ const context = (over: Partial<NavigationContext> = {}): NavigationContext => ({
   entitlements: allModules,
   flags: [
     { key: "finance.teller_deposit", enabled: true },
+    { key: "finance.cash_custody", enabled: true },
+    { key: "finance.day_close", enabled: true },
+    { key: "finance.deduction", enabled: true },
+    { key: "finance.withdrawal", enabled: true },
     { key: "finance.fees", enabled: true },
     { key: "billing.subscription_invoices", enabled: true },
   ],
@@ -63,7 +67,6 @@ describe("navigationFor", () => {
     const entitlements = withFinance({ parts: ["fees"] });
     const listed = routes(navigationFor(context({ entitlements })));
     expect(listed).toContain("/billing/invoices");
-    expect(listed).toContain("/bookkeeping/ledger");
     expect(listed).not.toContain("/savings/accounts");
   });
 
@@ -74,8 +77,20 @@ describe("navigationFor", () => {
   });
 
   it("hides a page until its rollout flag is on", () => {
-    expect(routes(navigationFor(context({ flags: [] })))).not.toContain("/teller-desk/deposit");
-    expect(routes(navigationFor(context()))).toContain("/teller-desk/deposit");
+    const waiting = [
+      "/teller-desk/deposit",
+      "/teller-desk/handover",
+      "/savings/custody",
+      "/savings/handovers",
+      "/savings/withdrawals",
+      "/savings/deductions",
+      "/savings/purposes",
+      "/savings/purpose-payments",
+      "/savings/closing",
+    ];
+    const off = routes(navigationFor(context({ flags: [] })));
+    expect(off.filter((route) => waiting.includes(route))).toEqual([]);
+    expect(routes(navigationFor(context()))).toEqual(expect.arrayContaining(waiting));
   });
 
   it("hides every page the person has no lens on", () => {
@@ -126,10 +141,20 @@ describe("navigationFor", () => {
   });
 
   it("orders groups the way people work and gathers pages placed in another system", () => {
-    const savings = navigationFor(context()).find((s) => s.key === "savings");
+    const flags = sections.flatMap((s) =>
+      s.features.flatMap((f) => (f.flag ? [{ key: f.flag, enabled: true }] : [])),
+    );
+    const nav = navigationFor(context({ flags }));
+    const savings = nav.find((s) => s.key === "savings");
     expect(savings?.groups.map((g) => g.id)).toEqual(["transactions", "cash", "data", "reports"]);
-    const students = navigationFor(context()).find((s) => s.key === "students");
+    const students = nav.find((s) => s.key === "students");
     expect(students?.groups.map((g) => g.id)).toEqual([
+      "preschool",
+      "tahfizh",
+      "boarding",
+      "inclusive",
+      "course",
+      "vocational",
       "student-affairs",
       "counseling",
       "graduation",
@@ -174,7 +199,7 @@ describe("navigationFor", () => {
     ]);
   });
 
-  it("lists the subscription read pages in Pantau for a person who only reads them", () => {
+  it("lists the subscription's invoices in Pantau for a person who only reads them", () => {
     const viewer: Access = {
       roles: ["foundation_board"],
       readOnly: true,
@@ -186,9 +211,7 @@ describe("navigationFor", () => {
     };
     const account = navigationFor(context({ access: viewer, entitlements: [] }));
     expect(catalogueGroups(account).flatMap((g) => g.items)).toEqual([
-      expect.objectContaining({ route: "/subscription/overview", lenses: ["pantau"] }),
       expect.objectContaining({ route: "/subscription/invoices", lenses: ["pantau"] }),
-      expect.objectContaining({ route: "/subscription/usage", lenses: ["pantau"] }),
     ]);
   });
 });
@@ -209,7 +232,6 @@ describe("the person's own account", () => {
     expect(settings?.groups[0]?.items.map((i) => i.route)).toEqual([
       "/my-account/profile",
       "/my-account/security",
-      "/my-account/notifications",
       "/my-account/appearance",
     ]);
   });

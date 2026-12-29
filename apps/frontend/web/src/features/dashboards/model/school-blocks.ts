@@ -1,3 +1,5 @@
+import type { PagePath } from "~/lib/page-path";
+
 import type { BlockModule } from "./dashboard-repository";
 
 /** The module each block of the principal's overview reads (catalogue sections), and the page it opens. */
@@ -7,9 +9,9 @@ export const SCHOOL_BLOCKS = {
   reportCards: { module: "grading", route: "/assessment/report-cards" },
   staff: { module: "hr", route: "/hris/leave" },
   admissions: { module: "admission", route: "/admissions/waves" },
-  savings: { module: "finance", part: "savings", route: "/dashboards/savings" },
+  savings: { module: "finance", part: "savings", route: "/savings/accounts" },
   bos: { module: "quality", route: "/quality/bku" },
-} as const satisfies Record<string, BlockModule & { route: string }>;
+} as const satisfies Record<string, BlockModule & { route: PagePath }>;
 
 type SchoolBlock = keyof typeof SCHOOL_BLOCKS;
 

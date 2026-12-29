@@ -73,7 +73,7 @@ describe("AppShell", () => {
       "aria-current",
       "true",
     );
-    expect(await screen.findByRole("link", { name: m.nav_summary() })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: m.shell_dashboard() })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -128,29 +128,15 @@ describe("AppShell", () => {
     expect(card.firstElementChild).not.toHaveClass("w-72");
   });
 
-  it("lists every page the person may open, and one not built yet opens a page that says so", async () => {
-    const withBooks: Access = {
-      ...depositor,
-      permissions: [
-        ...depositor.permissions,
-        { key: "finance.business_day.read", relation: "all" },
-        { key: "finance.foundation_report.read", relation: "all" },
-      ],
-    };
-    const { router } = renderApp("/bookkeeping/ledger", repositories(withBooks));
-    fireEvent.click(await screen.findByRole("link", { name: m.nav_monthly_report() }));
-    await waitFor(() => expect(router.state.location.pathname).toBe("/bookkeeping/monthly"));
+  it("answers an address nobody has built with the 404 screen and never lists it", async () => {
+    renderApp("/bookkeeping/monthly", repositories());
     expect(
-      await screen.findByRole("heading", { level: 1, name: m.nav_monthly_report() }),
+      await screen.findByRole("heading", { level: 1, name: m.not_found() }),
     ).toBeInTheDocument();
-    expect(screen.getByText(m.shell_upcoming())).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: m.nav_monthly_report() })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(document.querySelector('a[href^="/bookkeeping/monthly"]')).toBeNull();
   });
 
-  it("lists Beranda's dashboards and shared pages, with the work waiting behind them", async () => {
+  it("lists Beranda's dashboard and shared pages, with the work waiting behind them", async () => {
     const counted: Repositories = {
       ...repositories(),
       shell: {
@@ -160,15 +146,9 @@ describe("AppShell", () => {
     };
     renderApp("/", counted);
     const beranda = await screen.findByRole("navigation", { name: m.nav_home() });
-    const dashboards = within(beranda).getByRole("region", { name: m.nav_dashboards() });
-    expect(
-      within(dashboards)
-        .getAllByRole("link")
-        .map((l) => l.textContent),
-    ).toEqual([m.nav_summary(), m.nav_topic_finance(), m.nav_topic_savings()]);
-    const work = within(beranda).getByRole("region", { name: m.nav_work() });
-    const tasks = within(work).getByRole("link", { name: new RegExp(`^${m.nav_tasks()}`) });
-    await waitFor(() => expect(tasks).toHaveTextContent(m.shell_waiting({ count: 5 })));
+    const links = within(beranda).getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href")?.split("?")[0])).toEqual(["/", "/tasks"]);
+    await waitFor(() => expect(links[1]).toHaveTextContent(m.shell_waiting({ count: 5 })));
   });
 
   it.each(["/finance/savings", "/Finance/Savings", "/finance/savings/"])(

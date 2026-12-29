@@ -558,6 +558,9 @@ hand; logos inside illustrations are flat and single colour.
   same 404 screen, so none is told apart, and the navigation redraws without a module that turned off (spec 0031
   FR-006). The API keeps its 403 problems (spec conventions "Errors"). Code for modules a school has not bought is
   not loaded. A lapsed module stays readable with export, without write actions.
+- **Only finished pages.** A page enters the menu together with its working screen, never before. Menus, cards and
+  buttons take their address as a `PagePath`, so a link to a page nobody built does not compile, and a live test opens
+  every menu entry of every role at 360 and 1280 px.
 - **Lenses, not permissions.** A feature declares lenses: Kelola (manage), Pantau (oversee), Kelas (one class) and
   Pribadi (own data). A role gets the lens it needs; a role that only reads gets the page without write actions,
   never a "Hanya lihat" label.

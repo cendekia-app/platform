@@ -7,8 +7,6 @@ export function createDemoAccount(now: () => Date): AccountRepository {
     pinChanged: false,
     twoStep: true,
     otherSession: true,
-    channel: "wa",
-    muted: [],
     history: [],
   };
   return {

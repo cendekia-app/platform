@@ -39,6 +39,19 @@ async function openWarmInbox(configureClient?: (client: QueryClient) => void) {
 }
 
 describe("shell notifications", () => {
+  it("shows no bell to a role without an inbox, and no failure either", async () => {
+    const access = { roles: ["teacher" as const], readOnly: false, permissions: [] };
+    const store = createDemoStore(scenario.tenants[0]!);
+    const unit = store.read().units.find((u) => u.key === "smp")!.id;
+    const repos = createDemoRepositories(store);
+    const context = await repos.shell.getContext(unit);
+    vi.spyOn(repos.shell, "getContext").mockResolvedValue({ ...context, access });
+    vi.spyOn(repos.shell, "getNotices").mockRejectedValue(new ApiError(403, "Tidak punya akses"));
+    renderApp(`/notifications?unit=${unit}`, repos);
+    expect(await screen.findByRole("heading", { level: 1, name: m.not_found() })).toBeVisible();
+    expect(screen.queryByRole("button", { name: m.shell_notifications() })).toBeNull();
+  });
+
   it("shows last data for an offline refresh of the same unit and removes the label after retry", async () => {
     const wasOnline = onlineManager.isOnline();
     const reply = Promise.withResolvers<Notice[]>();

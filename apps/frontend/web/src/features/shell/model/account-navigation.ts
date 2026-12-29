@@ -1,5 +1,5 @@
 import { m } from "@cendekia/i18n/messages";
-import { BellIcon, KeyIcon, PaintBrushIcon, UserCircleIcon } from "@phosphor-icons/react";
+import { KeyIcon, PaintBrushIcon, UserCircleIcon } from "@phosphor-icons/react";
 
 import type { NavGroup, NavItem } from "./navigation";
 
@@ -7,7 +7,6 @@ import type { NavGroup, NavItem } from "./navigation";
 const pages: readonly NavItem[] = [
   { route: "/my-account/profile", label: m.nav_profile, icon: UserCircleIcon, lenses: [] },
   { route: "/my-account/security", label: m.nav_security, icon: KeyIcon, lenses: [] },
-  { route: "/my-account/notifications", label: m.nav_my_notifications, icon: BellIcon, lenses: [] },
   { route: "/my-account/appearance", label: m.nav_appearance, icon: PaintBrushIcon, lenses: [] },
 ];
 
@@ -23,7 +22,7 @@ export function accountGroup(): NavGroup {
   };
 }
 
-/** The name of an account page, for a page that is not built yet. */
+/** The name of an account page. */
 export function accountPageLabel(route: string): (() => string) | undefined {
   return pages.find((p) => p.route === route)?.label;
 }

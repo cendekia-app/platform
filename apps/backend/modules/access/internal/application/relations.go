@@ -340,13 +340,18 @@ func (r *Relations) Active(ctx context.Context, read bool) (Access, error) {
 	return a, nil
 }
 
+// CurrentStaff refuses a caller without a staff record. A lookup that fails is its own error, so nobody reads it as
+// "this person has no record".
 func (r *Relations) CurrentStaff(ctx context.Context) (value.ID, error) {
 	a, err := r.Active(ctx, true)
 	if err != nil || a.ReadOnly {
 		return value.ID{}, authz.ErrForbidden
 	}
 	id, ok, err := r.callerStaff(ctx, true)
-	if err != nil || !ok {
+	if err != nil {
+		return value.ID{}, err
+	}
+	if !ok {
 		return value.ID{}, authz.ErrForbidden
 	}
 	return id, nil

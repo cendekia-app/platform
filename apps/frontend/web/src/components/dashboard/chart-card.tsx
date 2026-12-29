@@ -5,6 +5,8 @@ import { signed } from "@cendekia/ui/components/trend-pill";
 import { cn } from "@cendekia/ui/lib/utils";
 import type { ReactNode } from "react";
 
+import type { PagePath } from "~/lib/page-path";
+
 import type { Icon } from "./icon";
 import { Money } from "./money";
 import { RouteLink } from "./route-link";
@@ -53,7 +55,7 @@ type ChartCardProps = Headline & {
   /** Percent for a relative change, percentage points for the difference between rates. */
   changeUnit?: ChangeUnit;
   /** The full list behind the card, opened by "Semua"; a card with it runs its list to the edges. */
-  all?: string;
+  all?: PagePath;
   children: ReactNode;
   className?: string;
 };

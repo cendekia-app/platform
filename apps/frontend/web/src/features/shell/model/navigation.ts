@@ -1,5 +1,7 @@
 import type { ComponentType } from "react";
 
+import type { PagePath } from "~/lib/page-path";
+
 import { accountGroup } from "./account-navigation";
 import {
   groupLabel,
@@ -28,7 +30,7 @@ export type NavigationContext = {
 /** A page's glyph: a catalogue page's Phosphor icon, or the Heroicons outline glyph of a Beranda page. */
 export type NavGlyph = ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
 
-export type NavItem = { route: string; label: () => string; icon: NavGlyph; lenses: Lens[] };
+export type NavItem = { route: PagePath; label: () => string; icon: NavGlyph; lenses: Lens[] };
 export type NavGroup = { id: string; label: () => string; items: NavItem[] };
 export type NavSystem = System & { groups: NavGroup[] };
 

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/cendekia-app/platform/apps/backend/kernel/value"
+	"github.com/cendekia-app/platform/apps/backend/modules/access"
 	a "github.com/cendekia-app/platform/apps/backend/modules/notify/internal/application"
 )
 
@@ -33,6 +34,10 @@ func next(id value.ID) *string {
 
 func (s *Store) List(ctx context.Context, f a.Filter) (page a.NotificationPage, err error) {
 	staff, err := s.Access.CurrentStaff(ctx)
+	if errors.Is(err, access.ErrForbidden) { // no staff record here, so nothing is addressed to them
+		page.Items = []a.Notification{}
+		return page, nil
+	}
 	if err != nil {
 		return page, err
 	}
@@ -60,6 +65,9 @@ func (s *Store) List(ctx context.Context, f a.Filter) (page a.NotificationPage, 
 
 func (s *Store) Count(ctx context.Context) (out a.UnreadCount, err error) {
 	staff, err := s.Access.CurrentStaff(ctx)
+	if errors.Is(err, access.ErrForbidden) { // no staff record here, so nothing is addressed to them
+		return out, nil
+	}
 	if err != nil {
 		return out, err
 	}
@@ -71,6 +79,9 @@ func (s *Store) Count(ctx context.Context) (out a.UnreadCount, err error) {
 
 func (s *Store) Read(ctx context.Context, id value.ID) (out a.Notification, err error) {
 	staff, err := s.Access.CurrentStaff(ctx)
+	if errors.Is(err, access.ErrForbidden) { // no staff record here, so nothing is addressed to them
+		return out, a.ErrMissing
+	}
 	if err != nil {
 		return out, err
 	}
@@ -91,6 +102,9 @@ func (s *Store) Read(ctx context.Context, id value.ID) (out a.Notification, err 
 
 func (s *Store) ReadAll(ctx context.Context, before time.Time) (out a.ReadAllResult, err error) {
 	staff, err := s.Access.CurrentStaff(ctx)
+	if errors.Is(err, access.ErrForbidden) { // no staff record here, so nothing is addressed to them
+		return out, nil
+	}
 	if err != nil {
 		return out, err
 	}
