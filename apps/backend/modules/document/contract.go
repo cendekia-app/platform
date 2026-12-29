@@ -2,6 +2,7 @@ package document
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"time"
 
@@ -59,4 +60,18 @@ type LogoObjects interface {
 // PendingObjects removes temporary uploads. Deleting an absent key succeeds.
 type PendingObjects interface {
 	Delete(context.Context, string) error
+}
+
+// SignedReportPDF prints the savings reports with the two signature lines.
+func SignedReportPDF(title string, rows []string) []byte { return domain.ReportPDF(title, rows, true) }
+
+// RenderPDF selects an approved report layout. The caller supplies aggregate rows in display order.
+func RenderPDF(ctx context.Context, template string, rows []string) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("render document: %w", err)
+	}
+	if template != "client_report_monthly" {
+		return nil, fmt.Errorf("unknown report template %q", template)
+	}
+	return domain.ReportPDF("Laporan bulanan uji coba", rows, false), nil
 }

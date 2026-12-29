@@ -155,18 +155,13 @@ func (r FeeReliefTerms) fixedAmount() bool {
 	return r.Amount != nil && *r.Amount > 0 && *r.Amount <= 100000000 && r.BasisPoints == nil
 }
 
-var months = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
-
-// MonthName is the Indonesian name of a month, as bills and receipts print it.
-func MonthName(m time.Month) string { return months[m-1] }
-
 // BillTitle names one bill of the plan: families read "SPP Desember 2026", since every month of a plan shares its title.
 func (p FeePlan) BillTitle(occurrence string) string {
 	suffix := ""
 	title := p.Title
 	if at, e := time.Parse("2006-01", occurrence); e == nil {
 		title = strings.TrimSuffix(title, " bulanan")
-		suffix = fmt.Sprintf(" %s %d", MonthName(at.Month()), at.Year())
+		suffix = fmt.Sprintf(" %s %d", value.MonthName(at.Month()), at.Year())
 	} else if n, found := strings.CutPrefix(occurrence, "term_"); found {
 		suffix = ", cicilan " + strings.TrimPrefix(n, "0")
 	}
